@@ -27,7 +27,8 @@ void dom_observers_mutation_notify(DomJsMutationKind kind,
                                       const char* old_value, size_t old_value_length = SIZE_MAX);
 void dom_observers_child_replace_notify(void* parent, void* added,
                                            void* removed);
-void dom_observers_children_replace_notify(void* parent, Item added, Item removed);
+void dom_observers_children_replace_notify(void* parent, Item added, Item removed,
+    Item previous = ItemNull, Item next = ItemNull);
 // snapshot native nodes without invoking a script iterator (D9.5.6v2 / D6.3.3).
 Item dom_observers_node_snapshot(void* first, bool siblings);
 void dom_observers_signal_slot_change(DomElement* slot);

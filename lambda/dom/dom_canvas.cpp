@@ -8,7 +8,7 @@
  *   new OffscreenCanvas(w, h)
  *   canvas.getContext("2d")
  *   ctx.font = "16px sans-serif"
- *   ctx.measureText(text) → { width }
+ *   ctx.measureText(text) → advance width and vertical text bounds
  */
 
 #include "../js/js_runtime.h"
@@ -966,6 +966,13 @@ static Item js_canvas_context_clear_rect(Item callee, Item this_value,
     return js_canvas_context_rect(callee, this_value, args, argc, result_home, false, true);
 }
 
+static FontHandle* js_canvas_font_handle(Item handle_id) {
+    JsCanvasRuntimeState* state = canvas_runtime_state();
+    if (!state || get_type_id(handle_id) != LMD_TYPE_INT) return nullptr;
+    int64_t id = it2i(handle_id);
+    return id >= 0 && id < state->font_handle_count ? state->font_handles[id] : nullptr;
+}
+
 static Item js_canvas_context_fill_text(Item callee, Item this_value,
                                         Item* args, int argc, uint64_t* result_home) {
     (void)callee; (void)result_home;
@@ -990,18 +997,13 @@ static Item js_canvas_context_fill_text(Item callee, Item this_value,
     }
     void* element = js_canvas_context_element(context_root.get());
     if (!element) return dom_realm_throw_type_error("CanvasRenderingContext2D receiver required");
-    JsCanvasRuntimeState* state = canvas_runtime_state();
-    int handle_id = get_type_id(handle_id_root.get()) == LMD_TYPE_INT
-        ? (int)it2i(handle_id_root.get()) : -1; // INT_CAST_OK: FontHandle pool index.
-    if (!state || handle_id < 0 || handle_id >= state->font_handle_count ||
-        !state->font_handles[handle_id]) {
-        return js_throw_range_error("Canvas font resource is unavailable");
-    }
+    FontHandle* font = js_canvas_font_handle(handle_id_root.get());
+    if (!font) return js_throw_range_error("Canvas font resource is unavailable");
     CanvasGradientBorrow gradient = {};
     JS_RETURN_IF_ERROR(js_canvas_borrow_gradient(context_root.get(), false, &gradient));
     String* text = get_type_id(text_root.get()) == LMD_TYPE_STRING ? it2s(text_root.get()) : nullptr;
     if (!text) return js_throw_type_error("Canvas text is unavailable");
-    if (!dom_provider_call(dom_canvas_engine_ops(), &DomCanvasEngineOps::fill_text, element, state->font_handles[handle_id], text->chars,
+    if (!dom_provider_call(dom_canvas_engine_ops(), &DomCanvasEngineOps::fill_text, element, font, text->chars,
                                   text->len, values[0], values[1], max_width, gradient.get())) {
         return js_canvas_draw_failed();
     }
@@ -1017,25 +1019,29 @@ static Item js_canvas_measure_text(Item callee, Item this_value,
     Rooted<Item> context_root(roots, this_value);
     Rooted<Item> text_root(roots, argc > 0 && args
         ? js_to_string(args[0]) : js_name_item("undefined"));
-    Rooted<Item> metrics_root(roots, js_new_object());
     if (item_is_error(text_root.get())) return text_root.get();
+    Rooted<Item> metrics_root(roots, js_new_object());
 
+    FontHandle* font = js_canvas_font_handle(dom_realm_get_name(context_root.get(), "__font_handle_id"));
     String* text = get_type_id(text_root.get()) == LMD_TYPE_STRING
         ? it2s(text_root.get()) : nullptr;
     float width = 0.0f;
-    Item handle_id = dom_realm_get_name(context_root.get(), "__font_handle_id");
-    JsCanvasRuntimeState* state = canvas_runtime_state();
-    if (text && get_type_id(handle_id) == LMD_TYPE_INT && state) {
-        int id = (int)it2i(handle_id); // INT_CAST_OK: FontHandle pool index
-        if (id >= 0 && id < state->font_handle_count && state->font_handles[id]) {
-            width = font_measure_text(state->font_handles[id], text->chars,
-                text->len).width;
+    FontTextInkHeight ink = {};
+    if (text) {
+        if (font) {
+            width = font_measure_text(font, text->chars, text->len).width;
+            ink = font_measure_text_ink_height(font, text->chars, text->len);
+        } else {
+            width = (float)text->len * 8.0f;
         }
     }
-    if (text && width <= 0.0f) {
-        width = (float)text->len * 8.0f;
-    }
+    const FontMetrics* face = font ? font_get_metrics(font) : nullptr;
+    // Canvas reports both distances from the alphabetic baseline used by fillText.
     dom_realm_set_name(metrics_root.get(), "width", flt2it(width));
+    dom_realm_set_name(metrics_root.get(), "actualBoundingBoxAscent", flt2it(ink.ascent));
+    dom_realm_set_name(metrics_root.get(), "actualBoundingBoxDescent", flt2it(ink.descent));
+    dom_realm_set_name(metrics_root.get(), "fontBoundingBoxAscent", flt2it(face ? face->ascender : 0.0f));
+    dom_realm_set_name(metrics_root.get(), "fontBoundingBoxDescent", flt2it(face ? -face->descender : 0.0f));
     return metrics_root.get();
 }
 
@@ -1471,10 +1477,6 @@ extern "C" void dom_canvas_reset_context(Item canvas) {
     js_canvas_ctx_set_font(context_root.get(), font_root.get());
     s_in_canvas_property_intercept = false;
 }
-
-// ============================================================================
-// ctx.measureText(text) → { width }
-// ============================================================================
 
 // ============================================================================
 // Property set interception — for ctx.font = "..."

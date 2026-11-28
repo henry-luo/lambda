@@ -110,6 +110,22 @@ isolated processing. The original `svg_relative_resource` replay passes all
 5 assertions, the isolated foreign-object resource replay passes 12/12, and
 the ordinary and archive image preview replays both pass.
 
+<a id="lr12-76"></a>
+
+## LR12-76 — An unordered DOM property hides unrelated client-box values
+
+**Fixed in the working tree, 2026-11-28.** Adding `part` out of order in the
+DOM property table made binary search miss `part`, `clientHeight` and
+`clientLeft`. This broke scrolling, virtual grids and pointer geometry through
+the shared DOM adapter (**D8.4.4 / D9.5.6v2**). The row is ordered and a
+compile-time check now rejects unsorted or duplicate names. The positioning
+baseline passes 139/139; focused client-box, Element.part, DBench, Sheet and
+Scene3D checks pass. A separate DBench tab-restoration race was exposed by the
+full run; its cause and repair are recorded in the
+[DBench implementation plan](impl/Lambda_Impl_DBench.md#tab-viewport-restoration-race).
+The final Radiant full gate passed 9,613 tests, with 297 partial and 20 skipped.
+See `temp/radiant-full-failures/` for the test evidence.
+
 <a id="lr12-72"></a>
 
 ## LR12-72 — DOM mutation seam signature blocks the split build
@@ -3547,6 +3563,15 @@ Source sizes, current document and native capture are retained under
 `temp/online-visual-round123/`. Both existing high-severity rows are preserved.
 
 <a id="online-northstar-source-admission"></a>
+
+**2026-11-28 recheck.** Both current documents point to
+`vendor-5a236b3c01c7f31efa58.js`, which decodes to **6,044,673 bytes**. The
+configured per-source limit is **5,242,880 bytes**. Both standard Chromium
+captures return HTTP 200 and show the full page. Radiant completes with a
+blank viewport on About and home, at **75.11%** and **74.30%** mean error
+(**D9.1.3v2 / D10.1.7**). The prior controlled admission evidence below
+still applies. Current documents, the bundle and both pairs are under
+`temp/online-visual-goal-6026/northstar-recheck/`.
 
 **Status:** OPEN profile/capability limit; a new layout regression is excluded
 by identical-source controls. Lambda script-runner ownership follows

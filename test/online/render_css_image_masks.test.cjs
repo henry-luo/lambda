@@ -75,6 +75,27 @@ test('CSS mask compositing uses each selected URL and gradient in a layer list',
         [clear, red, half, clear, red, [127, 128, 0], red]);
 });
 
+test('percentage SVG axes use each mask tile viewport', async () => {
+    const stencil = `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect width="100%" height="100%" rx="10px" ry="10px" fill="black" /></svg>')`;
+    const {image} = await render('percentage-svg-mask', `<!doctype html><style>
+        body{margin:0;background:lime}
+        .probe{position:absolute;background:red;mask-image:${stencil}}
+        .wide{left:30px;top:10px;width:244px;height:183px}
+        .narrow{left:300px;top:10px;width:92px;height:118px;transform:translate3d(15px,7px,0);
+                mask-size:60px auto;mask-repeat:no-repeat}
+        .layered{left:30px;top:240px;width:260px;height:130px;mask-image:${stencil},${stencil};
+                 mask-position:left top,right bottom;mask-size:54px 32px,151px 87px;mask-repeat:no-repeat}
+        </style><div class="probe wide"></div><div class="probe narrow"></div><div class="probe layered"></div>`);
+    const red = [255, 0, 0], clear = [0, 255, 0];
+    const points = [
+        [30, 10, clear], [35, 18, red], [253, 12, red], [265, 180, red], [273, 192, clear],
+        [315, 17, clear], [320, 25, red], [369, 130, red], [380, 50, clear],
+        [30, 240, clear], [42, 250, red], [71, 269, red], [96, 265, clear],
+        [145, 295, red], [280, 361, red], [289, 369, clear],
+    ];
+    for (const [x, y, expected] of points) assert.deepEqual(rgb(image, x, y), expected, `pixel ${x},${y}`);
+});
+
 test('CSS gradient mask layers combine bottom to top in their own boxes', async () => {
     const operators = ['add', 'subtract', 'intersect', 'exclude'];
     const solid = 'linear-gradient(white 0 0)';

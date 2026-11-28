@@ -507,7 +507,7 @@ pn drag_finish(owner,current,cancelled=false) any^ {
     return if (cancelled) {*:next,row:active.previous.row,col:active.previous.col,anchor:active.previous.anchor} else next
 }
 
-edit <dbench_app> () any^ state st:INITIAL, worker:null, writer:null, tabs:INITIAL_TABS, active_tab:1, next_tab:2 { workspace(st,tabs,active_tab)^ }
+edit <dbench_app> () any^ state st:INITIAL, worker:null, writer:null, tabs:INITIAL_TABS, active_tab:1, next_tab:2, restoring_tab:false { workspace(st,tabs,active_tab)^ }
 on load(evt) {
     if (st.generation!=0) { return 'pass' }
     let generation=st.generation+1
@@ -526,7 +526,8 @@ on render(evt) {
 }
 on resize(evt) { dom.request_frame_once(node(evt.target,"dbench"),"dbench_measure"); return 'pass' }
 on dbench_measure(evt) {
-    if (evt.event_phase!=2) { return 'pass' }
+    // a queued measurement must not overwrite the saved viewport before restoration.
+    if (evt.event_phase!=2 or restoring_tab) { return 'pass' }
     let owner=evt.target
     let port=node(owner,"result-scroll")^
     let metrics=dom.scroll_metrics(port)
@@ -577,6 +578,7 @@ on dbench_tab_restore(evt) {
     dom.set_selected_index(node(evt.target,"driver")^,if (st.engine=="sqlite") 0 else if (st.engine=="mysql") 1 else 2)
     if (st.engine!="sqlite") dom.set_selected_index(node(evt.target,"tls")^,if (st.tls=="verify-full") 0 else if (st.tls=="require") 1 else 2)
     dom.set_scroll_state(node(evt.target,"result-scroll")^,st.viewport.x,st.viewport.y)
+    restoring_tab=false
     if (st.copy_ready!=null) {
         dom.clipboard_write(st.copy_ready)
         st={*:st,copy_ready:null,status:"Selection copied"}
@@ -945,6 +947,7 @@ on click(evt) {
             st=destination.state
             worker=destination.worker
         }
+        restoring_tab=true
         dom.request_frame(node(evt.target,"dbench")^,"dbench_tab_restore")
         return 'handled'
     }

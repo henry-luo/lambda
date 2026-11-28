@@ -1341,6 +1341,24 @@ static bool dom_node_is_connected(DomNode* node) {
 
 typedef void (*DomShadowElementVisit)(DomElement* element, void* context);
 
+static bool dom_has_inert_template_owner(const DomNode* node) {
+    for (; node; node = dom_shadow_including_parent(node)) {
+        const DomElement* element = node->as_element();
+        if (element && (element->template_content_host() ||
+                (element->rare_ext && element->rare_ext->detached_template_owner))) return true;
+    }
+    return false;
+}
+
+static void dom_mark_detached_template_owner(DomElement* element) {
+    if (DomStyleRareExt* state = element->ensure_rare_ext()) state->detached_template_owner = true;
+}
+
+static void dom_clear_detached_template_owner(DomNode* node) {
+    DomElement* element = node ? node->as_element() : nullptr;
+    if (element && element->rare_ext) element->rare_ext->detached_template_owner = false;
+}
+
 static void dom_walk_shadow_including_elements(DomNode* root, DomShadowElementVisit visit,
                                               void* context) {
     for (DomNode* node = root; node; node = dom_source_next_in_tree(root, node)) {
@@ -1350,6 +1368,25 @@ static void dom_walk_shadow_including_elements(DomNode* root, DomShadowElementVi
         if (DomElement* shadow = element->shadow_root_element())
             dom_walk_shadow_including_elements(shadow, visit, context);
     }
+}
+
+extern "C" Item dom_custom_element_upgrade_candidates(Item root) {
+    JS_ROOTS(roots, owner, root, candidates, ItemNull);
+    DomNode* node = (DomNode*)dom_unwrap_element(owner.get());
+    if (!node) return dom_raise_type_error("CustomElementRegistry.upgrade requires a Node");
+    if (!_js_current_document || dom_node_ancestor_document(node) != _js_current_document ||
+            dom_has_inert_template_owner(node)) return ItemNull;
+    candidates.set(js_array_new(0));
+    DomNodeValidationScope owners(_js_current_document);
+    // Keep the original candidates rooted before constructor reentrancy can change the tree.
+    dom_walk_shadow_including_elements(node, [](DomElement* element, void* context) {
+        const char* name = element->local_name();
+        if (!name || !strchr(name, '-') ||
+                strcmp(dom_element_namespace_uri(element), "http://www.w3.org/1999/xhtml") != 0 ||
+                dom_realm_custom_element_prototype(name).item == ITEM_NULL) return;
+        js_array_push(static_cast<Rooted<Item>*>(context)->get(), dom_wrap_element(element));
+    }, &candidates);
+    return candidates.get();
 }
 
 enum DomPopoverCloseFlags : unsigned {
@@ -1381,6 +1418,9 @@ static inline void dom_pre_remove(DomNode* child, bool record_mutation = true,
         dom_walk_shadow_including_elements(child, dom_remove_popup_visibility, nullptr);
         dom_note_selected_content_mutation(child, false);
         dom_custom_element_tree_changed(child, false);
+    } else if (child && child->as_element() && dom_has_inert_template_owner(child)) {
+        // Removal preserves the template registry association of the detached subtree.
+        dom_mark_detached_template_owner(child->as_element());
     }
     dom_node_iterators_pre_remove(child);
     DocState* st = dom_state_for_nodes(child, child ? child->parent : nullptr);
@@ -1446,6 +1486,8 @@ static void dom_pre_remove_if_attached(DomNode* node) {
 
 static inline void dom_post_insert(DomNode* parent, DomNode* node,
                                    bool record_mutation = true) {
+    // Once inserted, the new ancestors determine the registry association.
+    dom_clear_detached_template_owner(node);
     DocState* st = dom_state_for_nodes(node, parent);
     if (st && parent && node) dom_mutation_post_insert(st, parent, node);
     DomDocument* document = dom_mutation_document(node, parent);
@@ -2632,13 +2674,8 @@ extern "C" Item dom_get_prototype_value(Item obj) {
                     ? "HTMLElement" : "Element"));
         }
     }
-    if (node && node->is_element()) {
-        DomElement* elem = node->as_element();
-        if (elem && elem->tag_name() && strchr(elem->tag_name(), '-')) {
-            Item custom_proto = dom_realm_custom_element_prototype(elem->tag_name());
-            if (custom_proto.item != ItemNull.item) return custom_proto;
-        }
-    }
+    // HTMLElement construction installs the custom prototype on the wrapper.
+    // A registry definition alone does not upgrade inert template children.
     // A realm that publishes Element but not HTMLElement still has to answer
     // for HTML elements, so the miss falls back one interface up.
     Item proto = dom_realm_constructor_prototype(ctor_name);
@@ -2703,6 +2740,7 @@ typedef enum DomCollectionVArrayKind {
     DOM_VARRAY_REL_LIST,
     DOM_VARRAY_DATALIST_OPTIONS,
     DOM_VARRAY_CONTROL_LABELS,
+    DOM_VARRAY_PART_LIST,
 } DomCollectionVArrayKind;
 
 typedef struct DomCollectionVArray {
@@ -2723,6 +2761,7 @@ static const char* dom_token_list_attribute_name(const DomCollectionVArray* coll
     if (!collection) return nullptr;
     if (collection->kind == DOM_VARRAY_CLASS_LIST) return "class";
     if (collection->kind == DOM_VARRAY_REL_LIST) return "rel";
+    if (collection->kind == DOM_VARRAY_PART_LIST) return "part";
     return nullptr;
 }
 
@@ -2744,7 +2783,9 @@ static StrView dom_token_list_next(StrView& remaining) {
 static StrView dom_token_list_value(const DomCollectionVArray* collection) {
     DomElement* owner = collection ? dom_collection_varray_owner((void*)collection) : nullptr;
     const char* name = dom_token_list_attribute_name(collection);
-    return owner && name ? owner->get_attribute_view(name) : StrView{};
+    StrView value = {};
+    if (owner && name) value.str = dom_element_attribute_value_ns(owner, "", name, &value.length);
+    return value;
 }
 
 static bool dom_token_list_token_at(const DomCollectionVArray* collection,
@@ -2996,8 +3037,7 @@ static int64_t dom_collection_varray_count(void* data) {
     if (collection && collection->kind == DOM_VARRAY_ATTRIBUTES) {
         return dom_collection_attribute_count(dom_collection_varray_owner(data));
     }
-    if (collection && (collection->kind == DOM_VARRAY_CLASS_LIST ||
-                       collection->kind == DOM_VARRAY_REL_LIST)) {
+    if (dom_token_list_attribute_name(collection)) {
         return dom_token_list_count(dom_token_list_value(collection));
     }
     int64_t count = 0;
@@ -3018,8 +3058,7 @@ static VirtualOpStatus dom_collection_varray_get(void* data, int64_t index,
         return get_type_id(*out) == LMD_TYPE_VELMT
             ? VIRTUAL_OP_OK : VIRTUAL_OP_ERROR;
     }
-    if (collection && (collection->kind == DOM_VARRAY_CLASS_LIST ||
-                       collection->kind == DOM_VARRAY_REL_LIST)) {
+    if (dom_token_list_attribute_name(collection)) {
         const char* token_start = nullptr;
         size_t token_len = 0;
         if (!dom_token_list_token_at(collection, index, &token_start, &token_len)) {
@@ -4789,38 +4828,21 @@ static Item js_classlist_value_item(DomElement* elem) {
     return result;
 }
 
-static Item dom_get_classlist_wrapper(DomElement* elem, Item elem_item) {
+static Item dom_get_token_list_wrapper(DomElement* elem, Item elem_item,
+        DomCollectionVArrayKind kind, const char* cache_key) {
     if (!elem) return ItemNull;
     RootFrame roots(4);
     Rooted<Item> elem_root(roots, elem_item);
     Rooted<Item> expando_root(roots, expando_get_or_create_map((DomNode*)elem));
     // Creating the cache key may collect, so retain the expando before the
-    // allocation; otherwise repeated classList reads can lose their wrapper.
-    Rooted<Item> cache_key_root(roots, js_name_item("__classListWrapper"));
+    // allocation; otherwise repeated reads can lose their token-list wrapper.
+    Rooted<Item> cache_key_root(roots, js_name_item(cache_key));
     Rooted<Item> wrapper_root(roots,
         expando_root.get().item != ITEM_NULL
             ? dom_realm_get(expando_root.get(), cache_key_root.get())
             : ItemNull);
     if (get_type_id(wrapper_root.get()) != LMD_TYPE_VARRAY) {
-        wrapper_root.set(dom_token_list_collection_bridge(elem, DOM_VARRAY_CLASS_LIST));
-        if (expando_root.get().item != ITEM_NULL) {
-            dom_realm_set(expando_root.get(), cache_key_root.get(), wrapper_root.get());
-        }
-    }
-    return wrapper_root.get();
-}
-
-static Item dom_get_rellist_wrapper(DomElement* elem) {
-    if (!elem) return ItemNull;
-    RootFrame roots(3);
-    Rooted<Item> expando_root(roots, expando_get_or_create_map((DomNode*)elem));
-    Rooted<Item> cache_key_root(roots, js_name_item("__relListWrapper"));
-    Rooted<Item> wrapper_root(roots,
-        expando_root.get().item != ITEM_NULL
-            ? dom_realm_get(expando_root.get(), cache_key_root.get())
-            : ItemNull);
-    if (get_type_id(wrapper_root.get()) != LMD_TYPE_VARRAY) {
-        wrapper_root.set(dom_token_list_collection_bridge(elem, DOM_VARRAY_REL_LIST));
+        wrapper_root.set(dom_token_list_collection_bridge(elem, kind));
         if (expando_root.get().item != ITEM_NULL) {
             dom_realm_set(expando_root.get(), cache_key_root.get(), wrapper_root.get());
         }
@@ -6608,6 +6630,36 @@ extern "C" Item dom_parse_contextual_fragment(Item start, Item markup) {
     return dom_parse_insertion_fragment(start, markup, DomFragmentScriptMode::dynamic);
 }
 
+static Item dom_set_outer_html(Item receiver, Item value) {
+    RootFrame roots(5);
+    Rooted<Item> owner(roots, receiver), assigned(roots, value);
+    Rooted<Item> markup(roots, assigned.get().item == ItemNull.item
+        ? js_name_item("") : js_to_string(assigned.get()));
+    Rooted<Item> parent(roots, ItemNull), fragment(roots, ItemNull);
+    JS_RETURN_IF_ERROR(markup.get());
+    DomElement* element = (DomElement*)dom_unwrap_element(owner.get());
+    if (!element || !element->doc) return ItemError;
+    parent.set(dom_parent_node_or_null(element));
+    if (parent.get().item == ItemNull.item) return assigned.get();
+    Item kind = dom_core_node_type(parent.get());
+    if (get_type_id(kind) == LMD_TYPE_INT && it2i(kind) == 9)
+        return dom_raise_named("NoModificationAllowedError", "Cannot replace the document element with outerHTML");
+    if (element->doc->xml_document)
+        return dom_raise_named("NotSupportedError", "XML fragment parsing is unsupported");
+
+    // use the actual parent for table and foreign-content contexts. A fragment
+    // parent uses the existing body-context fallback and keeps scripts inert.
+    DomScriptReactionScope script_reactions(element->doc);
+    fragment.set(dom_is_element(parent.get())
+        ? dom_parse_fragment(parent.get(), markup.get(), DomFragmentScriptMode::inert)
+        : dom_parse_insertion_fragment(parent.get(), markup.get(), DomFragmentScriptMode::inert));
+    JS_RETURN_IF_ERROR(fragment.get());
+    if (fragment.get().item == ItemNull.item) return ItemError;
+    Item result = dom_core_replace_child(parent.get(), fragment.get(), owner.get());
+    JS_RETURN_IF_ERROR(result);
+    return result.item == ItemNull.item ? ItemError : assigned.get();
+}
+
 static Item dom_replace_children(Item parent_item, Item* args, int argc);
 
 static bool dom_replace_text_content(DomElement* elem, Item text) {
@@ -7441,7 +7493,7 @@ static bool dom_form_named_getter_reserved_name(const char* prop);
 // switches over the id.
 //
 // Rows are in ASCII order of the property name, which strcmp-based bsearch
-// relies on; dom_prop_id_selftest() checks that in debug builds.
+// relies on; a compile-time check below enforces this for every build.
 // ----------------------------------------------------------------------
 #define JS_DOM_PROPS(X) \
     X(RANGE,                     "Range") \
@@ -7553,6 +7605,7 @@ static bool dom_form_named_getter_reserved_name(const char* prop);
     X(OWNER_SVGELEMENT,          "ownerSVGElement") \
     X(PARENT_ELEMENT,            "parentElement") \
     X(PARENT_NODE,               "parentNode") \
+    X(PART,                      "part") \
     X(PATTERN,                   "pattern") \
     X(PLACEHOLDER,               "placeholder") \
     X(PREFIX,                    "prefix") \
@@ -7622,11 +7675,23 @@ typedef struct JsDomPropRow {
     JsDomPropId id;
 } JsDomPropRow;
 
-static const JsDomPropRow k_dom_props[] = {
+static constexpr JsDomPropRow k_dom_props[] = {
 #define JS_DOM_PROP_ROW(name, text) { text, JS_DOM_PROP_##name },
     JS_DOM_PROPS(JS_DOM_PROP_ROW)
 #undef JS_DOM_PROP_ROW
 };
+
+// binary search requires every property name to be unique and ordered.
+static constexpr bool dom_prop_rows_are_sorted() {
+    for (size_t i = 1; i < sizeof(k_dom_props) / sizeof(k_dom_props[0]); i++) {
+        const char* left = k_dom_props[i - 1].name;
+        const char* right = k_dom_props[i].name;
+        while (*left && *left == *right) { left++; right++; }
+        if ((unsigned char)*left >= (unsigned char)*right) return false;
+    }
+    return true;
+}
+static_assert(dom_prop_rows_are_sorted(), "DOM property names must be in ASCII order");
 
 static int dom_prop_row_compare(const void* key, const void* row) {
     return strcmp((const char*)key, ((const JsDomPropRow*)row)->name);
@@ -9064,18 +9129,18 @@ extern "C" void dom_after_set_attribute(void* elem_ptr,
     }
 }
 
-static bool dom_set_non_style_metadata_view(DomElement* element, const char* name, StrView value) {
+static bool dom_try_set_attribute_without_layout(DomElement* element, const char* name, StrView value) {
     if (!element || !element->doc || !name || !value.str || strchr(name, ':')) return false;
     bool metadata = dom_element_can_write_metadata(element, name);
-    bool scene_paint = !metadata && dom_engine_scene_paint_attribute(element, name);
-    if (!metadata && !scene_paint) return false;
+    bool inner_paint = !metadata && dom_engine_inner_paint_attribute(element, name);
+    if (!metadata && !inner_paint) return false;
     // namespace/case-sensitive writes keep the general attribute path.
     for (const char* character = name; *character; character++)
         if (*character >= 'A' && *character <= 'Z') return false;
     const char* local_name = nullptr;
     const char* uri = dom_element_attribute_namespace_uri(element, name, &local_name);
     StrView old_value = element->get_attribute_view(name);
-    // identical metadata cannot change CSS matching; observers may still perform their own writes.
+    // identical values cannot change CSS matching; observers may still perform their own writes.
     bool same_value = old_value.str && strview_eq(&old_value, &value);
     if ((uri && *uri) || (!same_value &&
             dom_engine_attribute_has_css_dependency(element->doc, element, name))) return false;
@@ -9086,10 +9151,9 @@ static bool dom_set_non_style_metadata_view(DomElement* element, const char* nam
     dom_after_set_attribute(element, name, value.str);
     if (dom_edit_transaction_defer_mutation(element->doc, DOM_JS_MUTATION_ATTRIBUTE,
             element, element->parent, name, old_value.str, old_value.length)) return true;
-    // observers/custom elements still see the write, but unrelated geometry
-    // reads must not recascade and reflow the document for application metadata.
+    // these writes keep the HTML box tree valid while still notifying observers.
     element->doc->advance_mutation_epoch();
-    if (scene_paint && !same_value) dom_engine_publish_scene_attribute_change(element);
+    if (inner_paint && !same_value) dom_engine_publish_inner_paint_attribute_change(element);
     dom_mutation_notify_observers(DOM_JS_MUTATION_ATTRIBUTE, element, element->parent,
                                   name, old_value.str, old_value.length);
     dom_engine_publish_metadata_change(element->doc);
@@ -9097,7 +9161,7 @@ static bool dom_set_non_style_metadata_view(DomElement* element, const char* nam
 }
 
 extern "C" bool dom_set_non_style_metadata(void* target, const char* name, const char* value) {
-    return value && dom_set_non_style_metadata_view((DomElement*)target, name, strview_from_cstr(value));
+    return value && dom_try_set_attribute_without_layout((DomElement*)target, name, strview_from_cstr(value));
 }
 
 extern "C" void dom_after_remove_attribute(void* elem_ptr,
@@ -11074,12 +11138,15 @@ extern "C" Item dom_get_property_impl(Item elem_item, Item prop_name) {
     if (prop_id == JS_DOM_PROP_CLASS_LIST) {
         // Nested member chains use the generic property path, so classList
         // must expose the same live owner-bound operations as the MIR fast path.
-        return dom_get_classlist_wrapper(elem, elem_item);
+        return dom_get_token_list_wrapper(elem, elem_item, DOM_VARRAY_CLASS_LIST, "__classListWrapper");
     }
+
+    if (prop_id == JS_DOM_PROP_PART)
+        return dom_get_token_list_wrapper(elem, elem_item, DOM_VARRAY_PART_LIST, "__partListWrapper");
 
     if (prop_id == JS_DOM_PROP_REL_LIST &&
             (_is_tag(elem, "link") || _is_tag(elem, "a") || _is_tag(elem, "area"))) {
-        return dom_get_rellist_wrapper(elem);
+        return dom_get_token_list_wrapper(elem, elem_item, DOM_VARRAY_REL_LIST, "__relListWrapper");
     }
 
     // style — live CSSStyleDeclaration-like wrapper for inline style.
@@ -12362,6 +12429,11 @@ extern "C" Item dom_set_property_impl(Item elem_item, Item prop_name, Item value
         JS_RETURN_IF_ERROR(dom_core_set_attribute(elem_item, js_name_item("class"), value));
         return value;
     }
+    if (prop_id == JS_DOM_PROP_PART) {
+        // PutForwards=value reflects the content attribute while retaining list identity.
+        JS_RETURN_IF_ERROR(dom_core_set_attribute_ns(elem_item, ItemNull, js_name_item("part"), value));
+        return value;
+    }
 
     // Radiant_Design_Editable.md §13:
     // contentEditable setter validates per HTML spec. Empty string maps to
@@ -12517,6 +12589,8 @@ extern "C" Item dom_set_property_impl(Item elem_item, Item prop_name, Item value
         dom_replace_inner_html(elem, strview_init(markup.get().get_chars(), markup.get().get_len()), true);
         return value;
     }
+    if (prop_id == JS_DOM_PROP_OUTER_HTML && dom_is_element(elem_item))
+        return dom_set_outer_html(elem_item, value);
 
     // ------------------------------------------------------------------
     // Boolean IDL setters that must update internal state, not just the
@@ -14558,7 +14632,9 @@ extern "C" Item dom_adopt_node_bridge(Item node_arg) {
     dom_remove_bridge((void*)node);
     // adoption must transfer detached node ownership, just as cross-document insertion does.
     DomElement* document_node = (DomElement*)dom_get_or_create_doc_node(_js_current_document);
-    return dom_prepare_cross_document_insertion(node, document_node) ? node_arg : ItemError;
+    if (!dom_prepare_cross_document_insertion(node, document_node)) return ItemError;
+    dom_clear_detached_template_owner(node);
+    return node_arg;
 }
 
 extern "C" Item dom_location_navigate_bridge(void* doc_ptr, Item next_url_item,
@@ -14747,7 +14823,12 @@ extern "C" Item dom_clone_node_bridge(void* elem_ptr, Item deep_arg, bool has_de
     DomNode* node = (DomNode*)elem_ptr;
     DomNode* clone = node ? dom_clone_node_into_document(node, dom_node_ancestor_document(node),
         has_deep && js_is_truthy(deep_arg)) : nullptr;
-    return clone ? dom_realm_custom_element_upgrade(dom_wrap_element(clone)) : ItemNull;
+    if (!clone) return ItemNull;
+    if (dom_has_inert_template_owner(node)) {
+        if (DomElement* element = clone->as_element()) dom_mark_detached_template_owner(element);
+        return dom_wrap_element(clone);
+    }
+    return dom_realm_custom_element_upgrade(dom_wrap_element(clone));
 }
 
 extern "C" Item dom_import_node_bridge(void* doc_ptr, void* elem_ptr, bool deep) {
@@ -14801,13 +14882,21 @@ extern "C" Item dom_replace_child_bridge(void* parent_ptr, Item new_child_arg,
     DomScriptReactionScope script_reactions(elem->doc);
     if (new_child->is_element() &&
         dom_is_document_fragment_element(new_child->as_element())) {
-        // DOM Standard replace inserts a fragment's children at the old
-        // child's position, then empties the fragment rather than retaining it.
-        if (!dom_insert_fragment_children_before(elem, new_child->as_element(), old_child)) {
-            return ItemNull;
-        }
+        DomElement* fragment = new_child->as_element();
+        DomNode* next = old_child->next_sibling;
+        RootFrame roots(4);
+        Rooted<Item> previous_root(roots, dom_node_link_item(old_child->prev_sibling));
+        Rooted<Item> next_root(roots, dom_node_link_item(next));
+        Rooted<Item> added(roots, dom_observers_node_snapshot(fragment->first_child, true));
+        Rooted<Item> removed(roots, dom_observers_node_snapshot(old_child, false));
+        JS_RETURN_IF_ERROR(added.get());
+        JS_RETURN_IF_ERROR(removed.get());
+        // remove first so live ranges in the replaced subtree collapse at its
+        // old index. Publish the replacement as one childList record.
         dom_pre_remove(old_child);
         if (!dom_remove_backed_child(elem, old_child)) return ItemNull;
+        if (!dom_insert_fragment_children_before(elem, fragment, next, false)) return ItemNull;
+        dom_observers_children_replace_notify(elem, added.get(), removed.get(), previous_root.get(), next_root.get());
         dom_mutation_notify();
         return old_child_arg;
     }
@@ -15595,7 +15684,7 @@ extern "C" Item dom_core_set_attribute(Item n, Item name, Item value) {
         return dom_raise_exception("InvalidCharacterError", "Invalid attribute name");
     if (!attr_name || dom_is_internal_attr(attr_name)) return ItemNull;
     StrView attr_val = dom_item_text_view(converted.get());
-    if (dom_set_non_style_metadata_view(elem, attr_name, attr_val)) return ItemNull;
+    if (dom_try_set_attribute_without_layout(elem, attr_name, attr_val)) return ItemNull;
     DomAttributeOldValue old_value(elem, attr_name);
     const char* local = nullptr;
     const char* uri = old_value.get() ? dom_element_attribute_namespace_uri(elem, attr_name, &local) : "";
@@ -15855,6 +15944,26 @@ static DomAttr* dom_attribute_from_item(Item item) {
 static Item dom_set_attribute_ns_value(Item n, Item ns, Item qname, Item value_arg,
     StrView replaced_value, bool replace_name = false);
 
+static Item dom_coerce_attribute_ns_names(Rooted<Item>& namespace_uri, Rooted<Item>& local_name) {
+    if (namespace_uri.get().item != ITEM_NULL && !is_js_undefined(namespace_uri.get())) {
+        namespace_uri.set(js_to_string(namespace_uri.get()));
+        JS_RETURN_IF_ERROR(namespace_uri.get());
+    }
+    local_name.set(js_to_string(local_name.get()));
+    return local_name.get();
+}
+
+extern "C" Item dom_core_has_attribute_ns(Item n, Item ns, Item local) {
+    JS_ROOTS(roots, owner, n, namespace_uri, ns, local_name, local);
+    JS_RETURN_IF_ERROR(dom_coerce_attribute_ns_names(namespace_uri, local_name));
+    if (dom_identifier_has_nul(namespace_uri.get()) || dom_identifier_has_nul(local_name.get()))
+        return (Item){.item = ITEM_FALSE};
+    // Presence uses the exact expanded name, including attributes with empty values.
+    const char* qualified = dom_element_find_qualified_attribute(dom_op_element(owner.get()),
+        fn_to_cstr(namespace_uri.get()), fn_to_cstr(local_name.get()));
+    return (Item){.item = b2it(qualified && !dom_is_internal_attr(qualified))};
+}
+
 extern "C" Item dom_core_get_attribute_node(Item n, Item name) {
     DomElement* element = dom_op_element(n);
     if (!element) return ItemNull;
@@ -15870,12 +15979,7 @@ extern "C" Item dom_core_get_attribute_node_ns(Item n, Item ns, Item name) {
     if (!element) return ItemNull;
     RootFrame roots(3);
     Rooted<Item> name_root(roots, name), namespace_root(roots, ns);
-    if (ns.item != ITEM_NULL && !is_js_undefined(ns)) {
-        namespace_root.set(js_to_string(ns));
-        JS_RETURN_IF_ERROR(namespace_root.get());
-    }
-    name_root.set(js_to_string(name_root.get()));
-    JS_RETURN_IF_ERROR(name_root.get());
+    JS_RETURN_IF_ERROR(dom_coerce_attribute_ns_names(namespace_root, name_root));
     if (dom_identifier_has_nul(name_root.get()) || dom_identifier_has_nul(namespace_root.get())) return ItemNull;
     const char* uri = fn_to_cstr(namespace_root.get());
     DomAttr* attribute = dom_element_attribute_node_ns(element, uri ? uri : "", fn_to_cstr(name_root.get()));
@@ -16011,9 +16115,9 @@ static Item dom_set_attribute_ns_value(Item n, Item ns, Item qname, Item value_a
     StrView previous = replaced_value;
     if (!previous.str)
         previous.str = dom_element_attribute_value_ns(elem, namespace_uri, local_name, &previous.length);
-    // null-namespace writes and reflected properties share ordinary metadata semantics.
+    // null-namespace writes can use the same metadata and paint paths as setAttribute.
     if (!*namespace_uri && !replace_name && !replaced_value.str &&
-        dom_set_non_style_metadata_view(elem, stored_name, value)) return ItemNull;
+        dom_try_set_attribute_without_layout(elem, stored_name, value)) return ItemNull;
     DomAttributeOldValue old_value(previous);
     if (!dom_element_set_attribute_ns(elem, namespace_uri, stored_name, value, replace_name)) return ItemNull;
     if (!*namespace_uri) dom_attribute_value_did_set(elem, stored_name, value, old_value.view());
@@ -17541,7 +17645,7 @@ static bool dom_token_list_rewrite(DomCollectionVArray* collection, StrView remo
     DomElement* elem = collection ? dom_collection_varray_owner(collection) : nullptr;
     const char* attr_name = dom_token_list_attribute_name(collection);
     if (!elem || !attr_name) return false;
-    StrView source = elem->get_attribute_view(attr_name);
+    StrView source = dom_token_list_value(collection);
     StrBuf* normalized = strbuf_new_cap(source.length + append_token.length + 2);
     if (!normalized) return false;
     StrView remaining = source;
@@ -17556,6 +17660,13 @@ static bool dom_token_list_rewrite(DomCollectionVArray* collection, StrView remo
     if (append_token.length) {
         if (normalized->length) strbuf_append_char(normalized, ' ');
         strbuf_append_str_n(normalized, append_token.str, append_token.length);
+    }
+    if (collection->kind == DOM_VARRAY_PART_LIST) {
+        // A part attribute in another namespace can have the same qualified name.
+        JS_ROOTS(roots, value, dom_string_from_view({normalized->str, normalized->length}));
+        strbuf_free(normalized);
+        return !item_is_error(value.get()) && !item_is_error(dom_core_set_attribute_ns(
+            collection->owner, ItemNull, js_name_item(attr_name), value.get()));
     }
     DomAttributeOldValue old_value(source);
     bool written = elem->set_attribute(attr_name, {normalized->str, normalized->length});
@@ -17584,10 +17695,12 @@ static bool dom_link_rel_is_supported(const char* token) {
 static Item js_token_list_operation(DomCollectionVArray* collection,
                                     JubeDomTokenListOperation operation,
                                     Item* args, int argc) {
-    if (!collection || (collection->kind != DOM_VARRAY_CLASS_LIST &&
-                        collection->kind != DOM_VARRAY_REL_LIST)) {
-        return ItemNull;
-    }
+    const char* attr_name = dom_token_list_attribute_name(collection);
+    if (!attr_name) return ItemNull;
+
+    if (operation == JUBE_DOM_TOKEN_LIST_SET_VALUE)
+        return dom_core_set_attribute_ns(collection->owner, ItemNull, js_name_item(attr_name),
+            argc ? args[0] : make_js_undefined());
 
     if (operation == JUBE_DOM_TOKEN_LIST_ADD) {
         for (int index = 0; index < argc; index++) {
@@ -17766,7 +17879,7 @@ extern "C" Item dom_dataset_set_property(Item elem_item, Item prop_name, Item va
     camel_to_data_attr(prop, attr_name, sizeof(attr_name));
 
     // dataset and setAttribute share dependency-aware metadata writes and observer delivery.
-    if (dom_set_non_style_metadata_view(elem, attr_name, attr_value)) return converted.get();
+    if (dom_try_set_attribute_without_layout(elem, attr_name, attr_value)) return converted.get();
     DomAttributeOldValue old_value(elem, attr_name);
     if (!elem->set_attribute(attr_name, attr_value)) return ItemNull;
     // Dataset writes must expose their data-* name so MutationObserver

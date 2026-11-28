@@ -682,13 +682,13 @@ static bool observer_attribute_filter_matches(JsObserverTarget* registration,
 
 static void observer_set_record_fields(Item record, Item type, Item target,
                                        Item added, Item removed, Item attribute,
-                                       Item old_value) {
+                                       Item old_value, Item previous = ItemNull, Item next = ItemNull) {
     dom_realm_set_name(record, "type", type);
     dom_realm_set_name(record, "target", target);
     dom_realm_set_name(record, "addedNodes", added);
     dom_realm_set_name(record, "removedNodes", removed);
-    dom_realm_set_name(record, "previousSibling", ItemNull);
-    dom_realm_set_name(record, "nextSibling", ItemNull);
+    dom_realm_set_name(record, "previousSibling", previous);
+    dom_realm_set_name(record, "nextSibling", next);
     dom_realm_set_name(record, "attributeName", attribute);
     dom_realm_set_name(record, "attributeNamespace", ItemNull);
     dom_realm_set_name(record, "oldValue", old_value);
@@ -702,7 +702,8 @@ static Item observer_record_node_list(Item nodes) {
 static void observer_queue_children_record(JsObserverState* observer,
                                         JsObserverTarget* registration,
                                         DomNode* parent,
-                                        Item added, Item removed) {
+                                        Item added, Item removed,
+                                        Item previous = ItemNull, Item next = ItemNull) {
     RootFrame roots(6);
     Rooted<Item> added_root(roots, added);
     Rooted<Item> removed_root(roots, removed);
@@ -717,7 +718,7 @@ static void observer_queue_children_record(JsObserverState* observer,
     type_root.set(js_make_string("childList"));
     parent_root.set(dom_wrap_element(parent));
     observer_set_record_fields(record_root.get(), type_root.get(),
-        parent_root.get(), added_root.get(), removed_root.get(), ItemNull, ItemNull);
+        parent_root.get(), added_root.get(), removed_root.get(), ItemNull, ItemNull, previous, next);
     observer_queue_record(observer, record_root.get());
 
     // A removed subtree remains observed through the microtask checkpoint,
@@ -825,18 +826,21 @@ extern "C" void dom_observers_child_replace_notify(void* parent_ptr,
     dom_observers_children_replace_notify(parent_ptr, added_root.get(), removed_root.get());
 }
 
-extern "C" void dom_observers_children_replace_notify(void* parent_ptr, Item added, Item removed) {
+extern "C" void dom_observers_children_replace_notify(void* parent_ptr, Item added, Item removed,
+                                                        Item previous, Item next) {
     DomNode* parent = (DomNode*)parent_ptr;
     if (!parent || (!js_array_length(added) && !js_array_length(removed))) return;
-    RootFrame roots(2);
+    RootFrame roots(4);
     Rooted<Item> added_root(roots, added), removed_root(roots, removed);
+    Rooted<Item> previous_root(roots, previous), next_root(roots, next);
     for (int i = 0; i < observer_count; i++) {
         JsObserverState* observer = observers[i];
         if (observer->kind != JS_OBSERVER_MUTATION) continue;
         for (int j = 0; j < observer->target_count; j++) {
             JsObserverTarget* registration = &observer->targets[j];
             if (!registration->child_list || !observer_registration_matches(registration, parent)) continue;
-            observer_queue_children_record(observer, registration, parent, added_root.get(), removed_root.get());
+            observer_queue_children_record(observer, registration, parent, added_root.get(), removed_root.get(),
+                previous_root.get(), next_root.get());
             break;
         }
     }

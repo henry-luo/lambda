@@ -105,8 +105,8 @@ bool dom_engine_attribute_has_relational_css_dependency(DomDocument* document, c
 bool dom_engine_attribute_has_css_dependency(DomDocument* document, DomElement* element, const char* name);
 bool dom_engine_inline_style_has_css_dependency(DomDocument* document, DomElement* element,
     const char* old_value, uint32_t property);
-bool dom_engine_scene_paint_attribute(DomElement* element, const char* name);
-void dom_engine_publish_scene_attribute_change(DomElement* element);
+bool dom_engine_inner_paint_attribute(DomElement* element, const char* name);
+void dom_engine_publish_inner_paint_attribute_change(DomElement* element);
 void dom_engine_publish_metadata_change(DomDocument* document);
 void dom_engine_sync_pseudo_state(void* view, uint32_t pseudo_flag, bool set);
 

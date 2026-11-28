@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {renderFixtures,rgb}=require('./render_fixture.cjs');
-const {fixtures,fixtureHtml}=require('./backdrop_visibility_fixtures.cjs');
+const {fixtures,clippedFixtures,fixtureHtml}=require('./backdrop_visibility_fixtures.cjs');
 const render=renderFixtures('backdrop-visibility');
 for(const [index,f]of fixtures.entries())test(f.name,async()=>{
     const {image}=await render('backdrop-'+index,fixtureHtml(f));
@@ -18,3 +18,16 @@ for(const [index,f]of fixtures.entries())test(f.name,async()=>{
         if(f.noBlur)assert.deepEqual(background,[0,255,0]);
     }
 });
+
+for (const [index, fixture] of clippedFixtures.entries()) {
+    test(fixture.name, async () => {
+        const {image} = await render('border-' + index, fixtureHtml(fixture, false));
+        for (const [x, y, expected] of [...fixture.unchanged, ...(fixture.filtered || [])]) {
+            assert.deepEqual(rgb(image, x, y), expected, `pixel at (${x}, ${y})`);
+        }
+        if (fixture.mixed) {
+            const [, green, blue] = rgb(image, ...fixture.mixed);
+            assert.ok(green > 0 && blue > 0, 'blur still mixes the colors inside the border');
+        }
+    });
+}

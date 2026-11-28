@@ -216,6 +216,43 @@ before(async () => {
             </script>`);
             return;
         }
+        if (url.pathname === '/late-sheet-page') {
+            response.writeHead(200, {'Content-Type': 'text/html'});
+            response.end(`<!doctype html><style>body{margin:0}</style><main></main><script>
+                window.addEventListener('load', function() {
+                    setTimeout(function() {
+                        const main = document.querySelector('main');
+                        main.innerHTML = '<section><link rel="stylesheet" href="/late-sheet.css?run=${run}">' +
+                            '<div class="revealed" style="visibility:hidden;opacity:0"></div>' +
+                            '<template><link rel="stylesheet" href="/late-inert.css?run=${run}"></template></section>';
+                        const link = main.querySelector('link');
+                        link.addEventListener('load', event => {
+                            const visibility = getComputedStyle(main.querySelector('.revealed')).visibility;
+                            console.log('LATE_CSS_LINK', JSON.stringify({target: event.target === link, sheet: !!link.sheet, visibility}));
+                        });
+                        const removed = document.createElement('div');
+                        removed.innerHTML = '<link rel="stylesheet" href="/late-detached.css?run=${run}">';
+                        main.appendChild(removed);
+                        removed.remove();
+                        const transient = document.createElement('div');
+                        transient.innerHTML = '<link rel="stylesheet" href="/late-transient.css?run=${run}">';
+                        main.appendChild(transient);
+                        setTimeout(() => transient.remove(), 200);
+                    }, 100);
+                });
+            </script>`);
+            return;
+        }
+        if (url.pathname === '/late-sheet.css') {
+            response.writeHead(200, {'Content-Type': 'text/css'});
+            response.end('.revealed{width:80px;height:80px;background:lime;visibility:visible !important;opacity:1 !important}');
+            return;
+        }
+        if (url.pathname === '/late-transient.css') {
+            response.writeHead(200, {'Content-Type': 'text/css'});
+            setTimeout(() => response.end('.revealed{background:red!important}'), 150);
+            return;
+        }
         if (url.pathname.endsWith('.svg')) {
             const fill = url.pathname === '/hero.svg' ? 'blue' : url.pathname === '/pseudo.svg' ? 'magenta' : 'lime';
             response.writeHead(200, {'Content-Type': 'image/svg+xml'});
@@ -258,10 +295,10 @@ after(async () => {
     fs.rmSync(scratch, {recursive: true, force: true});
 });
 
-async function renderHttpFixture(run, route = '/page') {
+async function renderHttpFixture(run, route = '/page', args = []) {
     const png = path.join(scratch, run + '.png');
     const result = await runLambdaRender({label: run, url: `${origin}${route}?run=${run}`},
-        png, parseOptions([], root), scratch);
+        png, parseOptions(args, root), scratch);
     assert.equal(result.ok, true, result.error);
     return {image: pngLibrary(root).sync.read(fs.readFileSync(png)),
         log: fs.readFileSync(path.join(scratch, result.outputLog), 'utf8')};
@@ -377,6 +414,15 @@ for (const run of ['before', 'after', 'empty', 'error', 'chain']) {
             run === 'before' || run === 'after' ? [0, 128, 0] : [255, 0, 0]);
     });
 }
+
+test('stylesheet links inserted after window load publish before snapshot export', async () => {
+    const run = 'late-sheet';
+    const {image, log} = await renderHttpFixture(run, '/late-sheet-page', ['--settle-ms=1000']);
+    const selected = requests.filter(row => row.run === run && row.path.endsWith('.css'));
+    assert.deepEqual(selected.map(row => row.path).sort(), ['/late-sheet.css', '/late-transient.css']);
+    assert.deepEqual(loggedResult(log, 'LATE_CSS_LINK'), {target: true, sheet: true, visibility: 'visible'});
+    assert.deepEqual(rgb(image, 40, 40), [0, 255, 0]);
+});
 
 for (const run of ['print', 'active', 'empty', 'error']) {
     test('Initial CSS link completion: ' + run, async () => {

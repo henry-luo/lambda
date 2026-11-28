@@ -21,7 +21,7 @@
         }
       ],
       "resolved_at": "2026-11-26T10:18:39.074Z",
-      "resolution": "JS13-L89 advances the authored document-timeline animations. Supabase’s customer stories title, supporting copy, filters and visible story cards are present. Two ordinary pairs show the restoration. The repeat has 2.77% mean error.",
+      "resolution": "JS13-L89 advances the authored document-timeline animations. Supabase’s customer stories title, supporting copy, filters and visible story cards are present. Two ordinary pairs show the restoration. The repeat has 2.77% mean diff.",
       "resolution_evidence": "comparison/repairs.html#round-211",
       "resolved_previous_manual_major_remaining": "Customer-stories heading, supporting copy, filters and all customer cards remain absent. Chromium records 52 Element.animate calls, confirming the existing automatic Web Animations playback gap (JS13-L44 / JS13-L66).",
       "resolved_capture_settle_ms": 1000
@@ -44,7 +44,7 @@
         {
           "rechecked_at": "2026-11-25T05:50:52.262Z",
           "evidence": "comparison/repairs.html#round-191",
-          "previous_manual_major_remaining": "Pitch remains almost blank despite a low mean error against its mostly white reference.",
+          "previous_manual_major_remaining": "Pitch remains almost blank despite a low mean diff against its mostly white reference.",
           "manual_major_remaining": "The current native frame contains the announcement, partial header and pale background but lacks the large hero heading, main media, primary action and most navigation. The current Chromium frame contains those regions. Initialization remains unresolved; caught analytics and React probes are not assigned as its cause."
         }
       ]
@@ -100,13 +100,13 @@
           "rechecked_at": "2026-11-25T05:41:06.654Z",
           "evidence": "comparison/repairs.html#round-190",
           "previous_manual_major_remaining": "Entire left-column hero heading, copy and primary action are absent.",
-          "manual_major_remaining": "The current application renders its own error screen because startup constructs the missing Intl.PluralRules (JS10-L2). Deleting only that constructor in Chromium reproduces this screen; the ordinary Chromium reference renders the full page. This substantial Intl feature gap remains high."
+          "manual_major_remaining": "The current application renders its own error screen because startup constructs the missing Intl.PluralRules (JS10-L2). Deleting only that constructor in Chromium reproduces this screen; the ordinary Chromium reference renders the full page. This substantial Intl feature gap remains poor."
         }
       ],
       "resolved_at": "2026-11-26T12:15:16.246Z",
-      "resolution": "JS13-L92 restores Cequence’s hero heading and description after JS10-L2 restores startup. Both ordinary pairs show the navigation, full hero copy, actions and product illustration at 0.39% mean error and 0.04% changed area.",
+      "resolution": "JS13-L92 restores Cequence’s hero heading and description after JS10-L2 restores startup. Both ordinary pairs show the navigation, full hero copy, actions and product illustration at 0.39% mean diff and 0.04% changed area.",
       "resolution_evidence": "comparison/repairs.html#round-216",
-      "resolved_previous_manual_major_remaining": "The current application renders its own error screen because startup constructs the missing Intl.PluralRules (JS10-L2). Deleting only that constructor in Chromium reproduces this screen; the ordinary Chromium reference renders the full page. This substantial Intl feature gap remains high.",
+      "resolved_previous_manual_major_remaining": "The current application renders its own error screen because startup constructs the missing Intl.PluralRules (JS10-L2). Deleting only that constructor in Chromium reproduces this screen; the ordinary Chromium reference renders the full page. This substantial Intl feature gap remains poor.",
       "resolved_capture_settle_ms": 1000
     },
     {
@@ -181,7 +181,7 @@
         }
       ],
       "resolved_at": "2026-11-26T13:15:46.323Z",
-      "resolution": "LI-126 and RI-041 restore Craft’s torn-paper artwork. It appears in both ordinary pairs at 1.53% mean error and 1.92% changed area. The wordmark and button contrast differ.",
+      "resolution": "LI-126 and RI-041 restore Craft’s torn-paper artwork. It appears in both ordinary pairs at 1.53% mean diff and 1.92% changed area. The wordmark and button contrast differ.",
       "resolution_evidence": "comparison/repairs.html#round-218",
       "resolved_previous_manual_major_remaining": "Large paper decorations still lack their authored URL image masks (RI-041), although heading, action and product panel are present.",
       "resolved_capture_settle_ms": 1000
@@ -199,7 +199,7 @@
         }
       ],
       "resolved_at": "2026-11-25T10:53:54.825Z",
-      "resolution": "The current ordinary native frame contains the main photograph, headline, side cards, navigation and consent panel, matching completed Chromium at 1.31% mean error /2.84% changed area. An initial Chromium frame had the primary image request pending; one unchanged-policy retry completes it. No unique attribution to the compiled-literal repair is established. Previous images and reviews are retained.",
+      "resolution": "The current ordinary native frame contains the main photograph, headline, side cards, navigation and consent panel, matching completed Chromium at 1.31% mean diff /2.84% changed area. An initial Chromium frame had the primary image request pending; one unchanged-policy retry completes it. No unique attribution to the compiled-literal repair is established. Previous images and reviews are retained.",
       "resolution_evidence": "comparison/repairs.html#round-193",
       "resolved_previous_manual_major_remaining": "The large primary news photograph remains a blank placeholder; right-column cards and headline are present.",
       "resolved_capture_settle_ms": 1000
@@ -263,7 +263,7 @@
         {
           "label": "saas_landing_271",
           "url": "https://www.pivotapp.ai/",
-          "manual_major_remaining": "The large cube illustration remains absent after the hero heading, copy, actions and customer logos were restored. High severity is retained for the missing primary hero artwork; its cause remains unisolated.",
+          "manual_major_remaining": "The large cube illustration remains absent after the hero heading, copy, actions and customer logos were restored. poor rating is retained for the missing primary hero artwork; its cause remains unisolated.",
           "review_history": [
             {
               "label": "saas_landing_271",
@@ -317,7 +317,7 @@
         {
           "rechecked_at": "2026-11-18T04:43:31.020Z",
           "evidence": "comparison/repairs.html#round-83",
-          "previous_manual_major_remaining": "The main hero heading, copy and product/person imagery remain absent. The earlier footer overlap is no longer visible; high severity is retained for the missing main hero content.",
+          "previous_manual_major_remaining": "The main hero heading, copy and product/person imagery remain absent. The earlier footer overlap is no longer visible; poor rating is retained for the missing main hero content.",
           "manual_major_remaining": "Foreground text and translucent-card fills differ substantially across the main hero: black native text/borders replace the white/light browser presentation."
         },
         {
@@ -430,7 +430,7 @@
     {
       "label": "saas_landing_446",
       "url": "https://www.affinity.studio/",
-      "manual_major_remaining": "The four large artwork panels remain absent because the admitted Rive renderer waits for WebAssembly before initializing its Canvas2D hero (JS13-L87). Native WebAssembly is unavailable. Removing only that namespace in Chromium leaves the canvas uninitialized with no drawing; denying both WebGL contexts still renders the artwork. Retain high for this substantial runtime feature gap; no source-budget, GPU or Blob-decoder cause is assigned.",
+      "manual_major_remaining": "The four large artwork panels remain absent because the admitted Rive renderer waits for WebAssembly before initializing its Canvas2D hero (JS13-L87). Native WebAssembly is unavailable. Removing only that namespace in Chromium leaves the canvas uninitialized with no drawing; denying both WebGL contexts still renders the artwork. Retain poor for this substantial runtime feature gap; no source-budget, GPU or Blob-decoder cause is assigned.",
       "reviewed_at": "2026-11-16T17:25:55.095666+00:00",
       "evidence": "comparison/repairs.html#round-45",
       "rechecks": [
@@ -450,7 +450,7 @@
           "rechecked_at": "2026-11-26T02:43:58.617Z",
           "evidence": "comparison/repairs.html#round-206",
           "previous_manual_major_remaining": "Four large hero artwork panels remain absent around the heading; navigation labels are now readable and aligned after RI-136.",
-          "manual_major_remaining": "The four large artwork panels remain absent because the admitted Rive renderer waits for WebAssembly before initializing its Canvas2D hero (JS13-L87). Native WebAssembly is unavailable. Removing only that namespace in Chromium leaves the canvas uninitialized with no drawing; denying both WebGL contexts still renders the artwork. Retain high for this substantial runtime feature gap; no source-budget, GPU or Blob-decoder cause is assigned."
+          "manual_major_remaining": "The four large artwork panels remain absent because the admitted Rive renderer waits for WebAssembly before initializing its Canvas2D hero (JS13-L87). Native WebAssembly is unavailable. Removing only that namespace in Chromium leaves the canvas uninitialized with no drawing; denying both WebGL contexts still renders the artwork. Retain poor for this substantial runtime feature gap; no source-budget, GPU or Blob-decoder cause is assigned."
         }
       ]
     },
@@ -520,7 +520,7 @@
     {
       "label": "saas_landing_426",
       "url": "https://rogo.ai/",
-      "manual_major_remaining": "Headline wrapping is repaired and supporting copy and primary action are present, but the main navigation and large patterned hero background remain absent.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-18T02:59:04.553163+00:00",
       "evidence": "comparison/repairs.html#round-81",
       "rechecks": [
@@ -536,7 +536,12 @@
           "previous_manual_major_remaining": "Headline, supporting copy and primary action are now restored, but the main navigation and large patterned hero background remain absent; headline wrapping differs substantially.",
           "manual_major_remaining": "Headline wrapping is repaired and supporting copy and primary action are present, but the main navigation and large patterned hero background remain absent."
         }
-      ]
+      ],
+      "resolved_at": "2026-11-28T06:09:59.324Z",
+      "resolution": "Rogo’s headline, copy and primary action match in two ordinary captures. Native restores the patterned background. The navigation is in its entrance animation at the selected frame and appears in both engines in a separate timeline diagnostic.",
+      "resolution_evidence": "comparison/repairs.html#round-228",
+      "resolved_previous_manual_major_remaining": "Headline wrapping is repaired and supporting copy and primary action are present, but the main navigation and large patterned hero background remain absent.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_003",
@@ -679,7 +684,7 @@
         }
       ],
       "resolved_at": "2026-11-26T12:37:18.292Z",
-      "resolution": "JS10-L3 restores Sierra’s localized storefront. The navigation, consent request and hero video appear in both ordinary pairs at 3.04% mean error and 8.45% changed area. A fading hero text overlay differs at the selected frame.",
+      "resolution": "JS10-L3 restores Sierra’s localized storefront. The navigation, consent request and hero video appear in both ordinary pairs at 3.04% mean diff and 8.45% changed area. A fading hero text overlay differs at the selected frame.",
       "resolution_evidence": "comparison/repairs.html#round-217",
       "resolved_previous_manual_major_remaining": "The current application renders its own error boundary because localization constructs the missing Intl.ListFormat (JS10-L3). Deleting only Intl.ListFormat in Chromium reproduces that boundary. Locale-aware list formatting remains a major feature gap.",
       "resolved_capture_settle_ms": 1000
@@ -699,7 +704,7 @@
         }
       ],
       "resolved_at": "2026-11-26T10:18:39.039Z",
-      "resolution": "JS13-L89 advances the authored document-timeline animations. Dia’s large wordmark, introduction and download action are visible. Two ordinary pairs show the restoration. The repeat has 3.13% mean error.",
+      "resolution": "JS13-L89 advances the authored document-timeline animations. Dia’s large wordmark, introduction and download action are visible. Two ordinary pairs show the restoration. The repeat has 3.13% mean diff.",
       "resolution_evidence": "comparison/repairs.html#round-211",
       "resolved_previous_manual_major_remaining": "The giant DIA wordmark, introductory heading and download action remain absent despite a low coarse score. The exact hero module and diagnostic Chromium trace confirm opacity [0,1] Web Animations for these regions. Automatic playback remains outside the existing explicit-seek profile (JS13-L66/L44); no forced visibility or API hiding is used.",
       "resolved_capture_settle_ms": 1000
@@ -707,7 +712,7 @@
     {
       "label": "saas_landing_456",
       "url": "https://gladia.io/",
-      "manual_major_remaining": "The navigation, main heading, copy and announcement remain restored. RI-236 corrects the primary action container horizontal placement. The large purple Canvas background remains absent, and the primary action text/filter rendering is still incorrect. Retain major review.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-20T05:08:00.293Z",
       "evidence": "comparison/repairs.html#round-101",
       "rechecks": [
@@ -729,7 +734,12 @@
           "previous_manual_major_remaining": "The navigation, main heading, supporting copy and announcement panel are restored after JS13-L76 prevents fingerprint probes from replacing the parent body. The large purple Canvas background remains absent and the primary action is displaced to the left. Retain major review for those remaining differences; the headline wording varies with the authored experiment.",
           "manual_major_remaining": "The navigation, main heading, copy and announcement remain restored. RI-236 corrects the primary action container horizontal placement. The large purple Canvas background remains absent, and the primary action text/filter rendering is still incorrect. Retain major review."
         }
-      ]
+      ],
+      "resolved_at": "2026-11-28T04:53:35.961Z",
+      "resolution": "The radial Canvas gradient restores the full hero background. RI-280 clips the announcement backdrop to its own transformed border, restoring the primary action. Both ordinary pairs contain the main UI.",
+      "resolution_evidence": "comparison/repairs.html#round-225",
+      "resolved_previous_manual_major_remaining": "The navigation, main heading, copy and announcement remain restored. RI-236 corrects the primary action container horizontal placement. The large purple Canvas background remains absent, and the primary action text/filter rendering is still incorrect. Retain major review.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "pnpm_docs",
@@ -750,7 +760,7 @@
       "reviewed_at": "2026-11-20T13:31:07.541Z",
       "evidence": "comparison/repairs.html#round-114",
       "resolved_at": "2026-11-26T10:33:54.979Z",
-      "resolution": "Hera’s animated hero title is visible in both independent Radiant captures and both ordinary Chromium references. It is still revealing letters at the selected frame. The round 211 release qualifies at 2.13% mean error.",
+      "resolution": "Hera’s animated hero title is visible in both independent Radiant captures and both ordinary Chromium references. It is still revealing letters at the selected frame. The round 211 release qualifies at 2.13% mean diff.",
       "resolution_evidence": "comparison/repairs.html#round-212",
       "resolved_previous_manual_major_remaining": "The primary animated headline remains absent in the matched browser/native frame, despite the restored blue background and logo.",
       "resolved_capture_settle_ms": 1000
@@ -779,12 +789,12 @@
           "rechecked_at": "2026-11-25T05:50:52.213Z",
           "evidence": "comparison/repairs.html#round-191",
           "previous_manual_major_remaining": "Hero media, heading and actions are present. The large browser consent dialog remains absent; retain the major review despite the lower coarse score.",
-          "manual_major_remaining": "The current page shows its own application-error screen after ReferenceError: Worker. Deleting only Worker in Chromium reproduces the same page, while the ordinary reference renders the full hero (JS13-L69). The consent panel now renders. The dedicated-worker feature gap remains high; no cause is assigned to the historical frame change."
+          "manual_major_remaining": "The current page shows its own application-error screen after ReferenceError: Worker. Deleting only Worker in Chromium reproduces the same page, while the ordinary reference renders the full hero (JS13-L69). The consent panel now renders. The dedicated-worker feature gap remains poor; no cause is assigned to the historical frame change."
         },
         {
           "rechecked_at": "2026-11-25T10:06:11.879Z",
           "evidence": "comparison/repairs.html#round-192",
-          "previous_manual_major_remaining": "The current page shows its own application-error screen after ReferenceError: Worker. Deleting only Worker in Chromium reproduces the same page, while the ordinary reference renders the full hero (JS13-L69). The consent panel now renders. The dedicated-worker feature gap remains high; no cause is assigned to the historical frame change.",
+          "previous_manual_major_remaining": "The current page shows its own application-error screen after ReferenceError: Worker. Deleting only Worker in Chromium reproduces the same page, while the ordinary reference renders the full hero (JS13-L69). The consent panel now renders. The dedicated-worker feature gap remains poor; no cause is assigned to the historical frame change.",
           "manual_major_remaining": "The current page still shows its own application-error screen with ReferenceError: Worker; consent renders. The current release has no reported parser failures, and the parser reductions/direct SDK parse are repaired (JS02-L1/L2), but full SDK lifecycle is not inferred. The previously confirmed dedicated-worker dependency remains (JS13-L69); no whole-page clearance."
         }
       ]
@@ -795,7 +805,7 @@
       "manual_major_remaining": "",
       "evidence": "comparison/repairs.html#round-149",
       "resolved_at": "2026-11-26T02:43:58.572Z",
-      "resolution": "The current ordinary release renders the complete navigation, hero heading, large photographs, query illustration, primary action and consent panel. Its previously declined 142207-byte framework now executes under the corrected normal admission policy. Clear the historical major omission: 1.16% mean error / 1.54% changed area against current Chromium. This qualifies accumulated repairs; no new Mode-specific implementation or unique attribution from the fresh pair.",
+      "resolution": "The current ordinary release renders the complete navigation, hero heading, large photographs, query illustration, primary action and consent panel. Its previously declined 142207-byte framework now executes under the corrected normal admission policy. Clear the historical major omission: 1.16% mean diff / 1.54% changed area against current Chromium. This qualifies accumulated repairs; no new Mode-specific implementation or unique attribution from the fresh pair.",
       "resolution_evidence": "comparison/repairs.html#round-206",
       "resolved_previous_manual_major_remaining": "The consent dialog and hero heading now render, but the main navigation remains unstyled and large hero photographs and the query illustration remain absent.",
       "resolved_capture_settle_ms": 1000
@@ -815,7 +825,7 @@
         }
       ],
       "resolved_at": "2026-11-26T10:33:55.028Z",
-      "resolution": "Anam’s introduction, headline and signup and demo actions are visible in both independent Radiant captures. They are visible in two of the three ordinary Chromium references. The round 211 release qualifies at 3.87% mean error.",
+      "resolution": "Anam’s introduction, headline and signup and demo actions are visible in both independent Radiant captures. They are visible in two of the three ordinary Chromium references. The round 211 release qualifies at 3.87% mean diff.",
       "resolution_evidence": "comparison/repairs.html#round-212",
       "resolved_previous_manual_major_remaining": "The final loader-linked release completes without the earlier experimental crash and renders the portrait cards and consent panel. The animated heading and signup/demo actions remain absent. Current Chromium also captures those regions hidden, so this early reference cannot clear the historical major omission. Retain review; no unique remaining cause is assigned.",
       "resolved_capture_settle_ms": 1000
@@ -869,7 +879,7 @@
       ],
       "resolved_previous_manual_major_remaining": "The ordinary native frame still omits the large hero image and retains its transparent placeholder despite a correct 1200x675 box. Native tracing confirms intersection and callback delivery. AST, an unmodified local replay and a timing-traced AUTO run show the image; the AUTO trace has zero compiled promotions. The task/resource-ordering cause remains unisolated. Diagnostic frames and tier restrictions are not promoted as a fix.",
       "resolved_at": "2026-11-25T11:45:39.116Z",
-      "resolution": "JS13-L82 keeps already-ready continuations in the selected snapshot frame after native requests finish. The ordinary AUTO capture restores Jetty’s full hero photograph, with 0.42% mean error /0.57% changed area against the preserved current Chromium reference. No tier restriction, forced visibility or timing/budget change is used.",
+      "resolution": "JS13-L82 keeps already-ready continuations in the selected snapshot frame after native requests finish. The ordinary AUTO capture restores Jetty’s full hero photograph, with 0.42% mean diff /0.57% changed area against the preserved current Chromium reference. No tier restriction, forced visibility or timing/budget change is used.",
       "resolution_evidence": "comparison/repairs.html#round-196",
       "resolved_capture_settle_ms": 1000
     },
@@ -878,7 +888,7 @@
       "url": "https://family.co/",
       "manual_major_remaining": "",
       "resolved_at": "2026-11-26T01:58:30.374Z",
-      "resolution": "The final release including JS13-L86 restores the supporting copy and both primary download/video actions. Navigation, heading and large artwork match current Chromium: 2.58% mean error / 8.02% changed area. Clear the major action omission; small font, decoration and animation-phase differences remain. No visibility, timer-budget or page-specific override.",
+      "resolution": "The final release including JS13-L86 restores the supporting copy and both primary download/video actions. Navigation, heading and large artwork match current Chromium: 2.58% mean diff / 8.02% changed area. Clear the major action omission; small font, decoration and animation-phase differences remain. No visibility, timer-budget or page-specific override.",
       "resolution_evidence": "comparison/repairs.html#round-204",
       "resolved_previous_manual_major_remaining": "Heading, navigation and hero artwork now render, but supporting copy remains faint and the primary download/video actions remain absent in the matched frame. Retain the major action omission despite the low image score.",
       "resolved_capture_settle_ms": 1000
@@ -886,7 +896,7 @@
     {
       "label": "saas_landing_342",
       "url": "https://teachable.com/",
-      "manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain high at 17.30% mean error and 35.60% changed area while the consent state and remaining hero differences are unresolved.",
+      "manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain poor at 17.30% mean diff and 35.60% changed area while the consent state and remaining hero differences are unresolved.",
       "reviewed_at": "2026-11-24T13:29:24.734Z",
       "evidence": "comparison/repairs.html#round-179",
       "rechecks": [
@@ -894,7 +904,7 @@
           "rechecked_at": "2026-11-26T08:54:20.771Z",
           "evidence": "comparison/repairs.html#round-207",
           "previous_manual_major_remaining": "Main navigation, heading, actions and product media now render. RI-227 repairs the consent notice width and fixed positioning, but missing :host custom-property styles leave transparent fill and unstyled text/buttons overlapping the product interface. Retain this large overlay defect under JS13-L2.",
-          "manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain high at 17.30% mean error and 35.60% changed area while the consent state and remaining hero differences are unresolved."
+          "manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain poor at 17.30% mean diff and 35.60% changed area while the consent state and remaining hero differences are unresolved."
         }
       ]
     },
@@ -934,7 +944,7 @@
     {
       "label": "saas_landing_370",
       "url": "https://dreamcut.ai/home",
-      "manual_major_remaining": "JS13-L80 repairs the compiled literal fallback and restores navigation, heading, copy and actions. The large embedded Vimeo hero regions remain black and the main download action is faded in the current matched frame; those remaining causes are unisolated. Retain high despite the cleared automated broad-difference flag.",
+      "manual_major_remaining": "JS13-L80 repairs the compiled literal fallback and restores navigation, heading, copy and actions. The large embedded Vimeo hero regions remain black and the main download action is faded in the current matched frame; those remaining causes are unisolated. Retain poor despite the cleared automated broad-difference flag.",
       "reviewed_at": "2026-11-25T10:06:11.915Z",
       "evidence": "comparison/repairs.html#round-192",
       "rechecks": [
@@ -942,7 +952,7 @@
           "rechecked_at": "2026-11-25T10:53:54.781Z",
           "evidence": "comparison/repairs.html#round-193",
           "previous_manual_major_remaining": "The admitted 2.09 MB main module leaves the native application root empty while current Chromium renders the full hero/navigation. A matching native view tree and unchanged-module replay reproduce the empty root; the Chromium replay renders. Startup cause remains unisolated (JS13-L80). No major-feature attribution, API hiding or forced visibility is used.",
-          "manual_major_remaining": "JS13-L80 repairs the compiled literal fallback and restores navigation, heading, copy and actions. The large embedded Vimeo hero regions remain black and the main download action is faded in the current matched frame; those remaining causes are unisolated. Retain high despite the cleared automated broad-difference flag."
+          "manual_major_remaining": "JS13-L80 repairs the compiled literal fallback and restores navigation, heading, copy and actions. The large embedded Vimeo hero regions remain black and the main download action is faded in the current matched frame; those remaining causes are unisolated. Retain poor despite the cleared automated broad-difference flag."
         }
       ]
     },
@@ -960,7 +970,7 @@
       "reviewed_at": "2026-11-25T11:34:10.765Z",
       "evidence": "comparison/repairs.html#round-195",
       "resolved_at": "2026-11-26T10:18:38.985Z",
-      "resolution": "JS13-L89 advances the authored document-timeline animations. Agora’s main artwork, heading, text, navigation and announcement are visible. Two ordinary pairs show the restoration. The repeat has 0.86% mean error.",
+      "resolution": "JS13-L89 advances the authored document-timeline animations. Agora’s main artwork, heading, text, navigation and announcement are visible. Two ordinary pairs show the restoration. The repeat has 0.86% mean diff.",
       "resolution_evidence": "comparison/repairs.html#round-211",
       "resolved_previous_manual_major_remaining": "The main wrapper remains invisible. Its actual browser animation is opacity [0,1], 500ms with fill both; the announcement also uses automatic playback. This matches the existing substantial Web Animations lifecycle gap (JS13-L66/L44), which is deferred. No visibility or API workaround is applied.",
       "resolved_capture_settle_ms": 1000
@@ -968,9 +978,22 @@
     {
       "label": "saas_landing_083",
       "url": "https://www.overpass.com/",
-      "manual_major_remaining": "Header and large hero remain hidden while the next section renders. First-party source gates page intro on WebFont active; its loader uses the existing pending FontFaceSet.load path (JS13-L33). This is a source-backed lead, without a native call-site proof or unique final root assignment. The separately traced load-handler TypeError is Bing analytics and is not assigned as the hero cause.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-25T11:34:10.809Z",
-      "evidence": "comparison/repairs.html#round-195"
+      "evidence": "comparison/repairs.html#round-195",
+      "rechecks": [
+        {
+          "rechecked_at": "2026-11-28T06:12:47.597Z",
+          "evidence": "comparison/repairs.html#round-229",
+          "previous_manual_major_remaining": "Header and large hero remain hidden while the next section renders. First-party source gates page intro on WebFont active; its loader uses the existing pending FontFaceSet.load path (JS13-L33). This is a source-backed lead, without a native call-site proof or unique final root assignment. The separately traced load-handler TypeError is Bing analytics and is not assigned as the hero cause.",
+          "manual_major_remaining": "The navigation, hero photo, supporting copy and hire form now render. The main headline remains hidden in both native frames, and the hero height and photo crop still differ. Visual review keeps Overpass poor."
+        }
+      ],
+      "resolved_at": "2026-11-28T06:25:43.469Z",
+      "resolution": "JS13-L100 lets the title splitter replace temporary elements with their letter markup. Two ordinary pairs show the complete three-line headline, navigation, hire form, and hero carousel. The repeat shows a different carousel slide in native.",
+      "resolution_evidence": "comparison/repairs.html#round-230",
+      "resolved_previous_manual_major_remaining": "The navigation, hero photo, supporting copy and hire form now render. The main headline remains hidden in both native frames, and the hero height and photo crop still differ. Visual review keeps Overpass poor.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_141",
@@ -983,19 +1006,19 @@
           "rechecked_at": "2026-11-25T12:30:24.649Z",
           "evidence": "comparison/repairs.html#round-199",
           "previous_manual_major_remaining": "Navigation and announcement render, but the main heading, actions and large portraits remain absent. The exact current Next.js bootstrap calls L.tee() on a newly constructed ReadableStream and aborts because tee is absent. The branching lifecycle is being assessed against existing stream machinery; no source workaround or repair is yet claimed. Fingerprinting AudioContext/Canvas errors are separate.",
-          "manual_major_remaining": "JS13-L83 restores the main heading, supporting copy, signup controls and large portraits through real default-stream branching. The large consent panel visible in the current Chromium reference remains absent. Retain manual high review despite the cleared automated broad-difference flag; consent startup is unisolated and later fingerprinting/analytics failures are separate."
+          "manual_major_remaining": "JS13-L83 restores the main heading, supporting copy, signup controls and large portraits through real default-stream branching. The large consent panel visible in the current Chromium reference remains absent. Retain manual poor review despite the cleared automated broad-difference flag; consent startup is unisolated and later fingerprinting/analytics failures are separate."
         },
         {
           "rechecked_at": "2026-11-25T13:00:30.697Z",
           "evidence": "comparison/repairs.html#round-200",
-          "previous_manual_major_remaining": "JS13-L83 restores the main heading, supporting copy, signup controls and large portraits through real default-stream branching. The large consent panel visible in the current Chromium reference remains absent. Retain manual high review despite the cleared automated broad-difference flag; consent startup is unisolated and later fingerprinting/analytics failures are separate.",
-          "manual_major_remaining": "JS13-L83 restores the hero through default-stream branching. JS13-L84/L85 repair consent configuration decoding and inherited message listeners. The panel now exists and is visible in the post-script tree, but its :host-scoped fixed positioning is unsupported (JS13-L2): it remains below the viewport. Retain manual high for the large missing consent panel; no full SDK or shadow-scope conformance claim."
+          "previous_manual_major_remaining": "JS13-L83 restores the main heading, supporting copy, signup controls and large portraits through real default-stream branching. The large consent panel visible in the current Chromium reference remains absent. Retain manual poor review despite the cleared automated broad-difference flag; consent startup is unisolated and later fingerprinting/analytics failures are separate.",
+          "manual_major_remaining": "JS13-L83 restores the hero through default-stream branching. JS13-L84/L85 repair consent configuration decoding and inherited message listeners. The panel now exists and is visible in the post-script tree, but its :host-scoped fixed positioning is unsupported (JS13-L2): it remains below the viewport. Retain manual poor for the large missing consent panel; no full SDK or shadow-scope conformance claim."
         }
       ],
       "resolved_at": "2026-11-26T08:54:20.678Z",
       "resolution": "LI-125 and RI-255 apply the consent host positioning and inheritance from its own shadow stylesheet. The ordinary paired capture restores the full consent panel at the reference position with a 1.45% mean difference. Clear the major omission.",
       "resolution_evidence": "comparison/repairs.html#round-207",
-      "resolved_previous_manual_major_remaining": "JS13-L83 restores the hero through default-stream branching. JS13-L84/L85 repair consent configuration decoding and inherited message listeners. The panel now exists and is visible in the post-script tree, but its :host-scoped fixed positioning is unsupported (JS13-L2): it remains below the viewport. Retain manual high for the large missing consent panel; no full SDK or shadow-scope conformance claim.",
+      "resolved_previous_manual_major_remaining": "JS13-L83 restores the hero through default-stream branching. JS13-L84/L85 repair consent configuration decoding and inherited message listeners. The panel now exists and is visible in the post-script tree, but its :host-scoped fixed positioning is unsupported (JS13-L2): it remains below the viewport. Retain manual poor for the large missing consent panel; no full SDK or shadow-scope conformance claim.",
       "resolved_capture_settle_ms": 1000
     },
     {
@@ -1007,7 +1030,7 @@
       "resolved_at": "2026-11-26T08:54:20.727Z",
       "resolution": "Both ordinary captures navigate from Bento to Linktree. LI-125 and RI-255 restore the full consent panel in the native viewport with a 1.14% mean difference. Clear the major omission.",
       "resolution_evidence": "comparison/repairs.html#round-207",
-      "resolved_previous_manual_major_remaining": "Bento now redirects to Linktree. Shared stream/startup repairs restore the heading, copy, actions and large portrait; the large consent panel remains absent, matching the known host-scoped cascade gap (JS13-L2). Retain manual high despite the cleared automatic broad-difference flag.",
+      "resolved_previous_manual_major_remaining": "Bento now redirects to Linktree. Shared stream/startup repairs restore the heading, copy, actions and large portrait; the large consent panel remains absent, matching the known host-scoped cascade gap (JS13-L2). Retain manual poor despite the cleared automatic broad-difference flag.",
       "resolved_capture_settle_ms": 1000
     },
     {
@@ -1021,6 +1044,25 @@
       "resolution_evidence": "comparison/repairs.html#round-223",
       "resolved_previous_manual_major_remaining": "The pricing heading, plan cards and consent dialog render. In Radiant the third and fourth plan cards overlap the first two and obscure several prices and descriptions. Chromium uses nested row subgrids to place those cards below the first row.",
       "resolved_capture_settle_ms": 1000
+    },
+    {
+      "label": "saas_landing_553",
+      "url": "https://claude.com/customers",
+      "manual_major_remaining": "",
+      "reviewed_at": "2026-11-28T05:34:20.715Z",
+      "evidence": "comparison/repairs.html#round-226",
+      "resolved_at": "2026-11-28T05:51:05.805Z",
+      "resolution": "RI-284 projects the text Range into the transformed client frame. The SVG filter retains the customer name. Both ordinary pairs show the full title, photograph, navigation and actions with minor animation phase differences.",
+      "resolution_evidence": "comparison/repairs.html#round-227",
+      "resolved_previous_manual_major_remaining": "Canvas metrics restore the lead lines and computed scroll margin starts the intended hero sequence. Both native frames still omit the customer name and show an earlier animation phase than Chromium. The observed native name line has a live SVG filter while the visible Chromium line has no filter at its selected phase.",
+      "resolved_capture_settle_ms": 1000
+    },
+    {
+      "label": "archive_org",
+      "url": "https://archive.org/",
+      "manual_major_remaining": "Radiant now shows the navigation, Wayback search, main intro and four distinct onboarding cards. Chromium's ordinary frames omit the lower page, and the repeat also omits the Wayback search at the selected frame. Keep this major frame difference under review. RI-289 corrects the native carousel geometry.",
+      "reviewed_at": "2026-11-28T12:01:06.404Z",
+      "evidence": "comparison/repairs.html#round-235"
     }
   ]
 }

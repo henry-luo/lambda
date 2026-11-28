@@ -621,6 +621,7 @@ typedef enum JubeDomTokenListOperation {
     JUBE_DOM_TOKEN_LIST_TO_STRING,
     JUBE_DOM_TOKEN_LIST_ITERATOR,
     JUBE_DOM_TOKEN_LIST_SUPPORTS,
+    JUBE_DOM_TOKEN_LIST_SET_VALUE,
 } JubeDomTokenListOperation;
 
 // DS13: the catalog rows again, this time as a flat index space, so a module's

@@ -20,6 +20,72 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-293"></a>
+
+- [RI-293 — Read-only CSS queries under display:none invalidate document flow](<Radiant_Issue_Ledger (fixed).md#ri-293>).
+
+<a id="ri-292"></a>
+
+- [RI-292 — SVG masks use the decoder size for percentage axes](<Radiant_Issue_Ledger (fixed).md#ri-292>).
+
+<a id="ri-291"></a>
+
+- [RI-291 — Attribute writes take unrelated CSS dependencies into layout](<Radiant_Issue_Ledger (fixed).md#ri-291>).
+
+<a id="ri-290"></a>
+
+- [RI-290 — SVG path data writes force HTML layout](<Radiant_Issue_Ledger (fixed).md#ri-290>).
+
+<a id="ri-289"></a>
+
+- [RI-289 — Flex and grid item sizing drops projected slot content](<Radiant_Issue_Ledger (fixed).md#ri-289>).
+
+<a id="ri-288"></a>
+
+- [RI-288 — Flex item flow takes children from the light tree](<Radiant_Issue_Ledger (fixed).md#ri-288>).
+
+<a id="ri-287"></a>
+
+- [RI-287 — Inline SVG paint omits shapes in shadow roots](<Radiant_Issue_Ledger (fixed).md#ri-287>).
+
+<a id="ri-286"></a>
+
+- [RI-286 — Inline style writes on boxless elements force document layout](<Radiant_Issue_Ledger (fixed).md#ri-286>).
+
+<a id="ri-285"></a>
+
+- [RI-285 — Default transform writes force document layout](<Radiant_Issue_Ledger (fixed).md#ri-285>).
+
+<a id="ri-284"></a>
+
+- [RI-284 — Range client rectangles omit text transforms](<Radiant_Issue_Ledger (fixed).md#ri-284>).
+
+<a id="ri-283"></a>
+
+- [RI-283 — Late stylesheet links fail document publication](<Radiant_Issue_Ledger (fixed).md#ri-283>).
+
+<a id="ri-282"></a>
+
+- [RI-282 — Computed scroll-margin longhands return empty strings](<Radiant_Issue_Ledger (fixed).md#ri-282>).
+
+<a id="ri-281"></a>
+
+### RI-281 — Transformed SVG export samples the backdrop before placement
+
+**Open, 2026-11-28.** Under **D5.5.1 / D9.1.3v2**, the bitmap for an SVG
+export effect uses the page backdrop in its untransformed coordinates and
+is then emitted inside the SVG transform. In the rotated fixture shared by
+`test/online/render_backdrop_visibility.test.cjs`, the SVG fallback inverts
+green into magenta where the placed box should invert blue into yellow.
+The same sampled pixel is magenta before and after RI-280. Native PNG,
+PDF and Chromium use the placed box for the tested sample. This issue
+does not block the PNG comparison. Evidence: `temp/online-visual-round249/`
+`backdrop-export.log` and `gladia-source/export-backdrop-2*`.
+
+<a id="ri-280"></a>
+
+- [RI-280 — Backdrop filtering writes outside the owner border](<Radiant_Issue_Ledger (fixed).md#ri-280>).
+
 <a id="ri-279"></a>
 
 - [RI-279 — Native regression fixtures use obsolete output, clipping and sizing inputs](<Radiant_Issue_Ledger (fixed).md#ri-279>).
@@ -780,6 +846,14 @@ Evidence: Lambda `temp/online-visual-round69/card-results.json`, the four
 minimal documents and native PNGs, and `operate-static-browser.png`.
 The existing qualified round68 renderer is unchanged. No additional baseline
 is needed for this read-only diagnosis.
+
+**2026-11-28 recheck.** The current native frame shows the headline, video
+background, navigation and consent controls. The white card is still absent
+at **18.04% mean error / 47.30% changed area** under **D10.1.7**. The current
+Chromium DOM again uses a path with a missing local mask in the card widget.
+The badge and animation phase have separate differences. Evidence:
+`temp/online-visual-round249/market-current/` and
+`temp/online-visual-round249/readymag-source/browser-styles.json`.
 
 <a id="ri-116"></a>
 

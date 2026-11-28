@@ -161,6 +161,7 @@ Item dom_fp_outer_html(Item n);
 Item dom_core_toggle_attribute(Item n, Item name, Item force);
 Item dom_core_set_attribute_ns(Item n, Item ns, Item qname, Item value);
 Item dom_core_get_attribute_ns(Item n, Item ns, Item local);
+Item dom_core_has_attribute_ns(Item n, Item ns, Item local);
 Item dom_core_remove_attribute_ns(Item n, Item ns, Item local);
 Item dom_core_elements_by_tag_name(Item n, Item name);
 Item dom_core_elements_by_class_name(Item n, Item name);
