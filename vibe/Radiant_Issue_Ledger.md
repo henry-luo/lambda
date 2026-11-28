@@ -47,8 +47,9 @@ evaluated for allocation cost, lifetime, or other host limits. Reproduce with
 `LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
 temp/midtown-downtown/city-preview.ls --headless --event-file
 temp/midtown-downtown/city-preview.json`. The source asset, preview and failure
-log are retained in `temp/midtown-downtown/`; the game's map has not been added
-to the repository, and permission to redistribute it remains unverified.
+log were recorded under `temp/midtown-downtown/`, but are absent from this
+checkout. The game's map has not been added to the repository, and permission
+to redistribute it remains unverified.
 
 **Resource investigation:** The GLB has 1,393 indexed primitives, each with a
 distinct position accessor, and 26,091 triangles. A temporary subset probe
@@ -80,10 +81,11 @@ unequal streams, pixels, edits and context loss; it failed the sharing check
 before the change. The full Scene3D native suite passed 660/660. The Radiant
 baseline passed with 8,194 passed, 296 partial and 20 skipped after installing
 its missing test-tool dependencies under `temp/`. Evidence and the compatible
-build details are in `temp/midtown-resource-study/`. These earlier checks did not
-validate the merge input revision or measure release performance;
-textures are still eagerly acquired and no spatial draw batching was
-implemented.
+build details were recorded under `temp/midtown-resource-study/`, which is
+absent from this checkout. On the merged revisions, the index-sharing fixture
+passes all 11 assertions; the original city asset is unavailable for replay.
+These checks do not measure release performance; textures are still eagerly
+acquired and no spatial draw batching was implemented.
 
 <a id="ri-295"></a>
 
@@ -105,9 +107,8 @@ permits alpha coverage with transmission. Expected: render the authored
 coverage and transmission, with correct pass ordering and without drawing a
 mesh twice. Existing renderer guards at projection and pose refresh explicitly
 reject this combination; removing them alone would draw it in both transmission
-and transparent passes. Evidence: `temp/midtown-downtown/vehicle-preview.ls`,
-`vehicle-preview.json`, and `preview.log`; the GLB is retained for the
-reproducer in `temp/midtown-downtown/porsche.glb`.
+and transparent passes. The investigation recorded the preview, log and GLB
+under `temp/midtown-downtown/`; those files are absent from this checkout.
 
 <a id="ri-294"></a>
 
