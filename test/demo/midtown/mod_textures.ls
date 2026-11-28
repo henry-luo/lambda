@@ -13,18 +13,20 @@ pub fn texture(id, picture, w, h, options = {}) element => fx.svg_texture(pictur
     'wrap-s': 10497, 'wrap-t': 10497, 'min-filter': 9987, *: options}) ^ { <texture id: id> }
 
 // ---- facades
-let WALL = ["#3c4a59", "#c9bca2", "#8e4b3b", "#e4e3dc"]
-let GLASS = ["#5d7891", "#2e3a46", "#2b3540", "#26313d"]
+let WALL = ["#3c4a59", "#c9bca2", "#8e4b3b", "#e4e3dc", "#929a9b"]
+let GLASS = ["#5d7891", "#2e3a46", "#2b3540", "#26313d", "#46555b"]
 let LIGHTS = ["#ffd58f", "#ffe9bf", "#fff3d6", "#d7e9ff", "#ffc978"]
 // the window opening inside one 64 px cell
 fn opening(style) => if (style == 0) {x: 3, y: 4, w: 58, h: 52} else if (style == 1) {x: 14, y: 14, w: 36, h: 38}
-    else if (style == 2) {x: 18, y: 14, w: 28, h: 38} else {x: 0, y: 30, w: 64, h: 24}
+    else if (style == 2) {x: 18, y: 14, w: 28, h: 38} else if (style == 3) {x: 0, y: 30, w: 64, h: 24}
+    else {x: 5, y: 10, w: 54, h: 14}
 fn lit(style, i, j) any^ => rng.unit(rng.derive(KEY, ["lit", style, i, j])) < (if (style == 0) 0.38 else 0.5)
 fn cell_detail(style, x, y) => if (style == 0) [rect(x, y + 56, 64, 8, "#26303a")]
     else if (style == 1) [rect(x + 11, y + 52, 42, 4, "#ddd3bf"), rect(x + 12, y + 10, 40, 4, "#b2a68f")]
     else if (style == 2) [rect(x + 15, y + 52, 34, 4, "#e6dccb"), rect(x + 15, y + 10, 34, 4, "#b56a55"),
         rect(x, y + 31, 64, 1, "#7b3f31"), rect(x, y + 47, 64, 1, "#7b3f31"), rect(x, y + 15, 64, 1, "#7b3f31")]
-    else [rect(x, y + 54, 64, 2, "#c9c8c0")]
+    else if (style == 3) [rect(x, y + 54, 64, 2, "#c9c8c0")]
+    else [for (i in 0 to 7) rect(x + i * 8, y, 2, 64, "#788284")]
 pub fn facade_svg(style, emissive) element {
     let o = opening(style)
     let cells = [for (j in 0 to 7, i in 0 to 7, let x = i * 64, let y = j * 64) *[
@@ -34,13 +36,43 @@ pub fn facade_svg(style, emissive) element {
         *(if (emissive or style != 0) [] else [rect(x + 31, y + o.y, 2, o.h, "#7e8d9a")])]];
     svg(512, 512, [rect(0, 0, 512, 512, if (emissive) "#000000" else WALL[style]), *cells])
 }
-// ---- the ground-floor shop band: four bays with awnings, signs and doors
-let AWNINGS = ["#b8433a", "#2f6f8f", "#3f7d4d", "#c58b2b", "#6b4d8f", "#c4572f"]
-pub fn storefront_svg(emissive) element => svg(512, 144, [rect(0, 0, 512, 144, if (emissive) "#000000" else "#4a4440"),
-    *[for (k in 0 to 3, let x = k * 128, let hue = AWNINGS[rng.below(rng.derive(KEY, ["awning", k]), len(AWNINGS))]) *(
+// ---- ground-floor bands: two shop palettes, residential entrances and office lobbies
+let AWNINGS = [["#b8433a", "#2f6f8f", "#3f7d4d", "#c58b2b", "#6b4d8f", "#c4572f"],
+    ["#3f5a68", "#794c46", "#53674c", "#8a724d", "#594c64", "#516c72"]]
+fn storefront_svg(emissive: bool, variant: int) element => svg(512, 144, [rect(0, 0, 512, 144, if (emissive) "#000000" else "#4a4440"),
+    *[for (k in 0 to 3, let x = k * 128, let colors = AWNINGS[variant], let hue = colors[rng.below(rng.derive(KEY, ["awning", variant, k]), len(colors))]) *(
         if (emissive) [rect(x + 10, 46, 72, 86, "#ffdca6"), rect(x + 14, 8, 100, 20, hue)]
         else [rect(x + 6, 6, 116, 26, "#d9d3c7"), rect(x + 14, 8, 100, 20, hue), rect(x, 30, 128, 10, hue),
             rect(x + 10, 46, 72, 86, "#2f3f4c"), rect(x + 90, 50, 28, 94, "#3a2b22"), rect(x + 8, 132, 76, 4, "#b7b0a4")])]])
+fn home_svg(brick: bool, emissive: bool) element {
+    let wall = if (brick) "#8e4b3b" else "#e1dfd7"
+    let trim = if (brick) "#d6c4ad" else "#b3b2a8"
+    let door = if (brick) "#48362f" else "#53636a";
+    svg(512, 144, [rect(0, 0, 512, 144, if (emissive) "#000000" else wall),
+        *(if (emissive or not brick) [] else [for (y in [30, 60, 90, 120]) rect(0, y, 512, 2, "#7b3f31")]),
+        *[for (k in 0 to 3, let x = k * 128) *(if (emissive)
+            (if (k == 1) [rect(x + 50, 65, 28, 22, "#bfa678")] else [rect(x + 31, 29, 66, 54, if (k == 2) "#000000" else "#f0cd98")])
+            else if (k == 1) [rect(x + 38, 36, 52, 108, trim), rect(x + 43, 42, 42, 102, door),
+                rect(x + 50, 65, 28, 22, "#75939c"), rect(x + 75, 98, 3, 4, "#d5c49b")]
+            else [rect(x + 25, 23, 78, 68, trim), rect(x + 31, 29, 66, 54, "#3d5665"),
+                rect(x + 62, 29, 4, 54, trim), rect(x + 25, 91, 78, 5, trim)] )],
+        *(if (emissive) [] else [rect(0, 135, 512, 9, trim)])])
+}
+fn lobby_svg(glass: bool, emissive: bool) element {
+    let wall = if (glass) "#647a87" else "#b4a994"
+    let trim = if (glass) "#364b59" else "#786e60";
+    svg(512, 144, [rect(0, 0, 512, 144, if (emissive) "#000000" else wall),
+        *[for (k in 0 to 3, let x = k * 128) *(if (emissive)
+            [rect(x + 16, 30, 96, 101, if (k == 2) "#000000" else if (k == 1) "#806e55" else "#aa9675")]
+            else [rect(x + 11, 23, 106, 112, trim), rect(x + 16, 30, 96, 101, "#4b6573"),
+                rect(x + 62, 30, 4, 101, trim), rect(x + 16, 77, 96, 3, trim),
+                *(if (k == 1) [rect(x + 50, 78, 28, 57, "#273d4a"), rect(x + 73, 102, 3, 5, "#c9c2aa")] else [])])],
+        *(if (emissive) [] else [rect(0, 0, 512, 12, trim), rect(0, 135, 512, 9, trim)])])
+}
+pub fn ground_floor_svg(style: string, emissive: bool) element =>
+    if (style == "shop-a" or style == "shop-b") storefront_svg(emissive, if (style == "shop-a") 0 else 1)
+    else if (style == "home-brick" or style == "home-light") home_svg(style == "home-brick", emissive)
+    else lobby_svg(style == "lobby-glass", emissive)
 
 // ---- ground surfaces, each one tile of world texture
 fn grains(id, width, height, colors, n, smallest, largest, color_key, opacity) {

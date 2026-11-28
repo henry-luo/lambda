@@ -326,7 +326,8 @@ pub fn cable_bridge(st) any^ {
     let at = sp.at, l = sp.length, mid = l / 2.0
     let foot = land.SEA - 5.0 - sp.y
     let lamps = [for (k in 0 to 6, let s = 12.0 + k * (l - 24.0) / 6.0) [s, if (k % 2 == 0) -7.2 else 7.2]];
-    {deck: m.merge([beam(at(-2.0, 0.0, -0.9), at(l + 2.0, 0.0, -0.9), 15.4, 1.8),
+    // keep the concrete below the road ribbon; coplanar tops alternate with asphalt as the camera moves.
+    {deck: m.merge([beam(at(-2.0, 0.0, -1.0), at(l + 2.0, 0.0, -1.0), 15.4, 1.8),
         *[for (s in [-1.5, l + 1.5]) beam(at(s, 0.0, -1.8), at(s, 0.0, -10.0), 16.0, 3.0, sp.r)],
         *[for (sd in [-1.0, 1.0]) beam(at(0.0, sd * 6.7, 0.12), at(l, sd * 6.7, 0.12), 0.6, 0.24)]]),
      pylon: m.merge([*[for (sd in [-1.0, 1.0]) beam(at(mid, sd * 9.0, foot), at(mid, sd * 7.3, 54.0), 2.2, 3.0, sp.r)],

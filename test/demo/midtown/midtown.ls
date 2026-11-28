@@ -15,12 +15,14 @@ import sc: .mod_scene
 import hud: .mod_hud
 import minimap: .mod_minimap
 import present: .mod_present
+import sound: .mod_sound
 
 let PROFILE = sys.proc.self.env.MIDTOWN_PROFILE == "1"
 // MIDTOWN_SPAWN=x,z,heading starts the car elsewhere, for replays of a particular corner of the city
 fn spawn_at(text) => (let parts = [for (p in split(text or "", ",") ^ { [] }) float(p) ^ { null }],
     if (len(parts) == 3 and all([for (p in parts) p is number])) {x: parts[0], z: parts[1], heading: parts[2]} else present.START)
-let START = present.initial(spawn_at(sys.proc.self.env.MIDTOWN_SPAWN))
+let START = {*: present.initial(spawn_at(sys.proc.self.env.MIDTOWN_SPAWN)), sound: sound.initial(),
+    garage: false, garage_was_paused: false, vehicle: "coupe"}
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target), "midtown")
 
 // one frame: step the city, hand the result to the host, and ask for the next frame
@@ -30,7 +32,10 @@ pn frame(owner, st, now) {
     let scene = present.scene_clock(st, dt)
     let stepped = present.advance(st, dt, scene.t, scene.lag)
     let simulated = if (PROFILE) clock() else 0
-    let next = present.sync(stepped)
+    let synced = present.sync(stepped)
+    let engine = if (synced.started and not synced.paused) sound.tick(synced.handles.scene, synced.sound, synced.car,
+        if (synced.keys.up or synced.touch.up or synced.auto != null) 1.0 else 0.0) else synced.sound
+    let next = {*: synced, sound: engine}
     if (PROFILE) {
         print("MIDTOWN_PROFILE frame_ms=" ++ string(if (st.last == null) 0.0 else now - st.last) ++ " step_ms=" ++ string((simulated - started) * 1000) ++
             " sync_ms=" ++ string((clock() - simulated) * 1000) ++ " debt_ms=" ++ string(scene.lag * 1000) ++
@@ -45,7 +50,8 @@ pn begin(owner, st, auto) {
     dom.set_attribute(owner, "data-started", "true")
     dom.focus_set(scene, false)
     present.apply_edits(st, [{id: "cam", key: "fov", value: cam.FOV.chase}])
-    let started = {*: st, started: true, camera: cam.cut_to(st.camera, st.car, "chase")}
+    let started = {*: st, started: true, camera: cam.cut_to(st.camera, st.car, "chase"), sound: sound.start(scene, st.sound)}
+    dom.set_attribute(owner, "data-engine", if (started.sound.active) "playing" else "unavailable")
     return if (auto) toggle_auto(started) else started
 }
 fn toggle_auto(st) any^ => if (st.auto != null) {*: st, auto: null} else present.engage_auto(st)
@@ -56,6 +62,53 @@ pn command(owner, st, act) {
     if (act == "start") { return begin(owner, st, false) }
     if (act == "auto-start") { return begin(owner, st, true) }
     if (not st.started) { return st }
+    if (act == "garage") {
+        if (not st.garage) {
+            if (not st.paused) {
+                runtime.pause(h.scene)^
+                if (st.token > 0) dom.cancel_frame(owner, st.token)
+            }
+            dom.set_attribute(owner, "data-garage", "true")
+            dom.set_attribute(owner, "data-engine", "paused")
+            return {*: st, garage: true, garage_was_paused: st.paused, paused: true, token: 0,
+                keys: present.NO_KEYS, touch: present.NO_KEYS, sound: sound.stop(h.scene, st.sound)}
+        }
+        dom.set_attribute(owner, "data-garage", "false")
+        if (st.garage_was_paused) { return {*: st, garage: false} }
+        runtime.play(h.scene)^
+        let audio = sound.start(h.scene, st.sound) ^ { st.sound }
+        dom.set_attribute(owner, "data-engine", if (audio.muted) "muted" else if (audio.active) "playing" else "unavailable")
+        return {*: st, garage: false, paused: false, sound: audio, last: null, token: dom.request_frame(owner, "drive_frame")}
+    }
+    if (st.garage and (act == "car-coupe" or act == "car-sedan")) {
+        let sedan = act == "car-sedan"
+        present.apply_edits(st, [{id: "player-body", key: "visible", value: not sedan},
+            {id: "player-sedan", key: "visible", value: sedan},
+            {id: "garage-coupe", key: "visible", value: not sedan}, {id: "garage-sedan", key: "visible", value: sedan},
+            *[for (side in ["l", "r"]) {id: "indicator-" ++ side ++ "-lamp", key: "visible", value: not sedan}]])^
+        dom.set_attribute(owner, "data-vehicle", if (sedan) "sedan" else "coupe")
+        for (kind in ["coupe", "sedan"]) dom.set_attribute(dom.get_element_by_id(dom.root_node(owner), "car-" ++ kind),
+            "aria-pressed", if ((kind == "sedan") == sedan) "true" else "false")
+        return {*: st, vehicle: if (sedan) "sedan" else "coupe"}
+    }
+    if (st.garage and (starts_with(act, "paint-") ^ { false })) {
+        let choices = [for (p in hud.PAINTS where act == "paint-" ++ p.id) p]
+        if (len(choices) == 0) { return st }
+        let selected = choices[0]
+        present.apply_edits(st, [{id: "m-paint-c0262d", key: "color", value: selected.color},
+            {id: "garage-m-paint", key: "color", value: selected.color}])^
+        dom.set_attribute(owner, "data-paint", selected.id)
+        for (p in hud.PAINTS) dom.set_attribute(dom.get_element_by_id(dom.root_node(owner), "paint-" ++ p.id),
+            "aria-pressed", if (p.id == selected.id) "true" else "false")
+        return st
+    }
+    if (st.garage) { return st }
+    if (act == "sound") {
+        let muted = not st.sound.muted
+        let next = (if (muted) sound.stop(h.scene, st.sound) else if (st.paused) st.sound else sound.start(h.scene, {*: st.sound, muted: false})) ^ { st.sound }
+        dom.set_attribute(owner, "data-engine", if (muted) "muted" else if (st.paused) "paused" else if (next.active) "playing" else "unavailable")
+        return {*: st, sound: {*: next, muted: muted}}
+    }
     if (act == "map-recenter") { return present.recenter_minimap(st) }
     if (act == "look") {
         let look = sc.next_look(st.look)
@@ -86,12 +139,15 @@ pn command(owner, st, act) {
         if (st.paused) {
             runtime.play(h.scene)^
             dom.set_attribute(owner, "data-paused", "false")
-            return {*: st, paused: false, last: null, token: dom.request_frame(owner, "drive_frame")}
+            let audio = sound.start(h.scene, st.sound) ^ { st.sound }
+            dom.set_attribute(owner, "data-engine", if (audio.muted) "muted" else if (audio.active) "playing" else "unavailable")
+            return {*: st, paused: false, last: null, token: dom.request_frame(owner, "drive_frame"), sound: audio}
         }
         runtime.pause(h.scene)^
         dom.set_attribute(owner, "data-paused", "true")
         if (st.token > 0) dom.cancel_frame(owner, st.token)
-        return {*: st, paused: true, token: 0, keys: present.NO_KEYS, touch: present.NO_KEYS}
+        dom.set_attribute(owner, "data-engine", "paused")
+        return {*: st, paused: true, token: 0, keys: present.NO_KEYS, touch: present.NO_KEYS, sound: sound.stop(h.scene, st.sound)}
     }
     if (act == "help") {
         dom.set_attribute(owner, "data-help", if (st.help) "false" else "true")
@@ -104,6 +160,8 @@ pn pressed_states(owner, st) {
         let node = dom.get_element_by_id(dom.root_node(owner), "btn-" ++ b.act)
         let on = if (b.act == "lights") st.lights else if (b.act == "auto") st.auto != null
             else if (b.act == "courier") st.mission.phase != "idle" else if (b.act == "pause") st.paused
+            else if (b.act == "sound") not st.sound.muted
+            else if (b.act == "garage") st.garage
             else if (b.act == "help") st.help else false
         if (node != null) dom.set_attribute(node, "aria-pressed", if (on) "true" else "false")
     }
@@ -137,6 +195,13 @@ on keydown(evt) {
     if ((st.handles == null or evt.metaKey or evt.ctrlKey or evt.altKey)^) { return 'pass' }
     let owner = owner_of(evt)
     let key = evt.key
+    if ((st.garage)^) {
+        if ((key == "Escape" or lower(key) == "g")^) {
+            st = command(owner, st, "garage")
+            pressed_states(owner, st)^
+        }
+        return 'prevent-default'
+    }
     let held = present.key_of(key)
     if ((held != null)^) {
         // a driving key takes the wheel back from Auto drive
@@ -149,7 +214,8 @@ on keydown(evt) {
     let act = if (key == "Enter" and not st.started) "start" else if (key == "Escape" or lower_key == "p") "pause"
         else if (lower_key == "n") "look" else if (lower_key == "l" or lower_key == "z") "lights" else if (lower_key == "v") "camera"
         else if (lower_key == "m") "courier" else if (lower_key == "o") "auto" else if (lower_key == "r") "reset"
-        else if (lower_key == "h") "help" else if (lower_key == "j") "jump" else null
+        else if (lower_key == "h") "help" else if (lower_key == "j") "jump" else if (lower_key == "u") "sound"
+        else if (lower_key == "g") "garage" else null
     if ((act == null or evt.repeat)^) { return if (act == null) 'pass' else 'prevent-default' }
     st = command(owner, st, act)
     pressed_states(owner, st)
@@ -249,6 +315,7 @@ on blur(evt) {
 }
 on closerequest(evt) {
     if ((st.token > 0 and st.handles != null)^) dom.cancel_frame((st.handles.owner)^, (st.token)^)
+    if ((st.handles != null)^) sound.stop(st.handles.scene, st.sound) ^ { null }
     st = {*: st, token: 0, paused: true}
     return 'pass'
 }

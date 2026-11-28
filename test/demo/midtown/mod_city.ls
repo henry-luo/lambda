@@ -18,8 +18,8 @@ pub let SHORE = LIMIT + 14.0        // harbour wall beyond the south promenade
 pub let SEED = "lumen-bay"
 
 // block kinds, one row per street band from north (z < 0) to the harbour (z > 0):
-// R residential, O offices, T towers, P park, X plaza, C construction yard, S stunt lot
-pub let PLAN = ["RROORR", "RPOOOR", "OOTTOC", "OOTTOO", "ROXOPR", "SRROPR"]
+// R residential, O offices, T towers, I industrial, P park, X plaza, C construction yard, S stunt lot
+pub let PLAN = ["RROORR", "RPOOOR", "OOTTOC", "OOTTOO", "ROXOPI", "SRROPI"]
 let KEY = rng.key(SEED)
 
 pub fn road(i) => (i - N / 2) * PITCH
@@ -41,22 +41,29 @@ pub fn block_at(x, z) any^ {
     if (bi < 0 or bj < 0 or bi >= N or bj >= N) null else BLOCKS[bj * N + bi]
 }
 
-// facade styles: 0 glass curtain wall, 1 stone offices, 2 brick flats, 3 white panels
-pub let STYLES = 4
+// facade styles: 0 glass curtain wall, 1 stone offices, 2 brick flats, 3 white panels, 4 industrial metal
+pub let STYLES = 5
+// ground floors are assigned separately from upper-wall style; "none" is used by crowns and warehouses.
+pub let GROUND_STYLES = ["shop-a", "shop-b", "home-brick", "home-light", "lobby-glass", "lobby-stone"]
 fn pick_style(k, kind) any^ {
     let r = rng.unit(rng.derive(k, "style"));
-    if (kind == "T") (if (r < 0.7) 0 else 3)
+    if (kind == "I") 4
+    else if (kind == "T") (if (r < 0.7) 0 else 3)
     else if (kind == "O") (if (r < 0.45) 1 else if (r < 0.7) 0 else 3)
     else (if (r < 0.6) 2 else 3)
 }
-fn building(k, kind, x0, x1, z0, z1, h, base = true) =>
-    {x0: x0, x1: x1, z0: z0, z1: z1, h: h, style: pick_style(k, kind), base: base, kind: kind,
+fn building(k, kind, x0, x1, z0, z1, h, base = true, use = "lobby") {
+    let style = pick_style(k, kind)
+    let ground_style = if (not base) "none" else if (kind == "R") (if (style == 2) "home-brick" else "home-light")
+        else if (use == "shop-a" or use == "shop-b") use else if (style == 0 or style == 3) "lobby-glass" else "lobby-stone";
+    {x0: x0, x1: x1, z0: z0, z1: z1, h: h, style: style, base: base, kind: kind, ground_style: ground_style,
      u0: rng.below(rng.derive(k, "u"), 8) / 8.0, v0: rng.below(rng.derive(k, "v"), 8) / 8.0}
+}
 // a parcel's building, set back a little and sometimes left open as a courtyard
-fn parcel(k, kind, x0, x1, z0, z1, lo, hi) any^ {
+fn parcel(k, kind, x0, x1, z0, z1, lo, hi, use = "lobby") any^ {
     let back = rng.between(rng.derive(k, "back"), 0.0, 1.5)
     if (rng.chance(rng.derive(k, "open"), 0.12)) []
-    else [building(k, kind, x0 + back, x1 - back, z0 + back, z1 - back, round(rng.between(rng.derive(k, "h"), lo, hi) / 3.5) * 3.5 + 1.0)]
+    else [building(k, kind, x0 + back, x1 - back, z0 + back, z1 - back, round(rng.between(rng.derive(k, "h"), lo, hi) / 3.5) * 3.5 + 1.0, true, use)]
 }
 // split [a, b] into n parcels with gaps between them
 fn spans(a, b, n, gap) => (let w = (b - a - gap * (n - 1)) / n, [for (i in 0 to (n - 1)) [a + i * (w + gap), a + i * (w + gap) + w]])
@@ -73,10 +80,18 @@ fn block_buildings(b) {
         let inset = 3.5;
         [podium, {*: building(rng.derive(k, "crown"), "T", cx - w / 2.0 + inset, cx + w / 2.0 - inset, cz - d / 2.0 + inset, cz + d / 2.0 - inset, h, false),
             style: podium.style, crown: true}]
+    } else if (b.kind == "I") {
+        // Warehouses occupy the north half; the south half remains a paved loading yard.
+        let xs = spans(b.lx0 + 2.0, b.lx1 - 2.0, 2, 3.0);
+        [for (i, sx in xs) building(rng.derive(k, ["warehouse", i]), "I", sx[0], sx[1], b.lz0 + 2.0, b.lz0 + 22.0,
+            rng.between(rng.derive(k, ["warehouse-height", i]), 7.0, 11.0), false)]
     } else if (b.kind == "O") {
         let wide = rng.chance(rng.derive(k, "wide"), 0.35)
         let xs = spans(b.lx0, b.lx1, 2, 2.0), zs = spans(b.lz0, b.lz1, if (wide) 1 else 2, 2.0);
-        [for (i, sx in xs, j, sz in zs) *parcel(rng.derive(k, [i, j]), "O", sx[0], sx[1], sz[0], sz[1], 16.0, 46.0)]
+        // Only some office parcels have retail; the rest keep a lobby at street level.
+        [for (i, sx in xs, j, sz in zs, let q = (b.bi * 7 + b.bj * 3 + i * 2 + j) % 8)
+            *parcel(rng.derive(k, [i, j]), "O", sx[0], sx[1], sz[0], sz[1], 16.0, 46.0,
+                if (q == 0) "shop-a" else if (q == 1) "shop-b" else "lobby")]
     } else if (b.kind == "R") {
         let xs = spans(b.lx0, b.lx1, 2, 1.5), zs = spans(b.lz0, b.lz1, 3, 1.5);
         [for (i, sx in xs, j, sz in zs) *parcel(rng.derive(k, [i, j]), "R", sx[0], sx[1], sz[0], sz[1], 8.0, 21.0)]
@@ -117,14 +132,18 @@ pub let CRANE = (let c = centre(YARD), {x: c[0] - 12.0, z: c[1] + 12.0, height: 
 
 // cars parked along the curb of homely and office streets, clear of the junction zones
 pub let PARKED_PAINTS = ["#d8d6cf", "#7d8691", "#20242b", "#2a4c7c", "#8b3a2f", "#3a6650", "#c9a24a", "#6e5a8a"]
-pub let PARKED = [for (b in BLOCKS, side in 0 to 3, slot in 0 to 1, let k = rng.derive(KEY, ["parked", b.bi, b.bj, side, slot]),
+pub let PARKED = [*[for (b in BLOCKS, side in 0 to 3, slot in 0 to 1, let k = rng.derive(KEY, ["parked", b.bi, b.bj, side, slot]),
         let t = (if (slot == 0) 15.0 else 41.0) + rng.between(rng.derive(k, "t"), -3.0, 4.0)
         where (b.kind == "R" or b.kind == "O") and rng.chance(rng.derive(k, "here"), 0.45)^)
     (let curb = ROAD - 1.05, {x: if (side == 0 or side == 1) b.x0 + t else if (side == 2) b.x0 + curb else b.x1 - curb,
         z: if (side == 0) b.z0 + curb else if (side == 1) b.z1 - curb else b.z0 + t,
         heading: if (side == 0) u.PI / 2.0 else if (side == 1) 0.0 - u.PI / 2.0 else if (side == 2) 0.0 else u.PI,
         kind: if (rng.chance(rng.derive(k, "kind"), 0.3)) "hatch" else "sedan",
-        paint: PARKED_PAINTS[rng.below(rng.derive(k, "paint"), len(PARKED_PAINTS))]})]
+        paint: PARKED_PAINTS[rng.below(rng.derive(k, "paint"), len(PARKED_PAINTS))]})],
+    // Leave the middle of each loading yard open to the street.
+    *[for (b in BLOCKS, side in [0, 1] where b.kind == "I")
+        {x: if (side == 0) b.lx0 + 4.0 else b.lx1 - 4.0, z: b.lz1 - 5.0,
+         heading: 0.0, kind: if (side == 0) "hatch" else "sedan", paint: PARKED_PAINTS[(b.bj + side) % len(PARKED_PAINTS)]}]]
 
 // loose props for the physics to scatter: crate pyramids and a cone slalom in the stunt lot,
 // barrels, cones and crates in the yard, and wheelie bins beside some lamps
@@ -200,6 +219,7 @@ pub fn district(x, z) any^ {
     else if (b == null) "City Limits"
     else if (b.kind == "T") "Downtown"
     else if (b.kind == "O") "Midtown"
+    else if (b.kind == "I") "Harbour Industrial"
     else if (b.kind == "R") (if (b.bj <= 2) "Northside" else "Harbourside")
     else if (b.kind == "P") (if (b.bj <= 2) "Linden Park" else "Seawall Park")
     else if (b.kind == "X") "Union Plaza"

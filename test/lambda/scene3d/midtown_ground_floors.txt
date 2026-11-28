@@ -1,0 +1,11 @@
+{
+  homes_are_residential: true,
+  towers_have_lobbies: true,
+  shops_are_a_minority: true,
+  both_shop_styles: true,
+  offices_have_lobbies: true,
+  every_style_is_used: true,
+  only_bases_have_bands: true,
+  bands_have_geometry: true,
+  lights_follow_look: true
+}
