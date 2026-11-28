@@ -2,8 +2,11 @@
 
 An open-city driving sandbox written in Lambda Script on native Scene3D. Drive
 around Lumen Bay, a procedural city of thirty-six blocks: towers downtown, offices
-and flats, two parks, a plaza with a fountain, a construction yard with a slewing
+and flats, a harbour industrial district with metal-clad warehouses, loading yards
+and parked cars, two parks, a plaza with a fountain, a construction yard with a slewing
 crane, a stunt lot, and a harbour promenade beyond the south barrier.
+Residential buildings have entrances and windows at street level; towers and most
+offices have lobbies, while a selection of office buildings has shops.
 
 ```sh
 ./lambda.exe demo midtown
@@ -19,6 +22,16 @@ prototype: an engine with automatic gears and a reverse speed limit, smoothed
 steering, a chase camera that swings with the car, headlights, and day and night.
 OpenLiberty loads the user's own copy of a commercial game's files; Midtown uses
 none of them. Its city, rules, models and textures are original and generated in Lambda.
+
+The industrial district also draws on the district and paved-lot ideas in
+[Overdrive City](https://github.com/appleweiping/overdrive-city). Overdrive generates
+one 768 m square city from a seed; it does not contain additional authored maps.
+Lumen Bay instead has a fixed city plan and the connected open-road region below.
+Overdrive has ten job types, on-foot movement and carjacking, weapons, escalating
+police pursuits, a continuous day/night cycle and a saved best score. Midtown has
+timed courier deliveries and manually selected lighting looks; it does not yet
+implement those other gameplay systems. Midtown additionally has signal-controlled
+traffic, stunt ramps, bridges, a tunnel and countryside roads.
 
 ## The open road
 
@@ -48,6 +61,12 @@ and rulings: [Midtown Open Road](../../../vibe/Lambda_Demo_Midtown_Open_Road.md)
 - **O** hands the car to Auto drive, which follows the lanes and signals like
   traffic. Any driving key takes the wheel back. **R** puts the car back on the
   nearest lane, **P** or **Esc** pauses, **H** lists the keys.
+- **G** opens the garage, pauses the drive and lets you choose the original
+  sport coupe or city sedan and a paint colour. Its preview uses the same car
+  geometry. Close it to resume, or return to the previous paused state.
+- **U** toggles the engine sound. The loop changes pitch with engine revs and
+  volume with throttle and speed; it stops while paused. The recording and its
+  provenance are in [assets/audio](assets/audio/README.md).
 - On small or touch screens, pedals and steering buttons appear at the bottom.
 
 Traffic keeps to the right-hand lane, picks a turn at every junction, stops for red
@@ -151,6 +170,9 @@ such as test suites running in another checkout, is the usual cause.
 LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view test/demo/midtown/midtown.ls \
   --headless --event-file test/demo/midtown/tests/desktop.json \
   --event-result temp/midtown/desktop-result.json
+# Garage, paint, engine audio and pause behavior (offline audio for CI)
+LAMBDA_HEADLESS_GLFW_WINDOW=1 LAMBDA_AUDIO_OUTPUT=offline ./lambda.exe view test/demo/midtown/midtown.ls \
+  --headless --event-file test/demo/midtown/tests/garage.json
 # Start westbound at the east end of Union Street and check the manual controls.
 LAMBDA_HEADLESS_GLFW_WINDOW=1 MIDTOWN_SPAWN=273,-3,-1.5707963267948966 \
   ./lambda.exe demo midtown --headless --event-file test/demo/midtown/tests/highspeed.json

@@ -56,10 +56,10 @@ pub fn tinted(b, rgb) any^ => {*: b, colors: [for (i in 1 to (len(b.positions)^ 
 // a vertical cylinder or cone from y0 to y1
 pub fn post(x, z, y0, y1, r0, r1, segments = 10) => prim.sweep([[x, y0, z], [x, y1, z]], [r0, r1], segments, true)
 
-// ---- buildings: walls carry a repeating facade, a storefront band and a flat roof
+// ---- buildings: walls carry a repeating facade, a ground-floor band and a flat roof
 pub let BAY = 4.0                  // facade texture: eight 4 m bays by eight 3.5 m storeys
 pub let STOREY = 3.5
-pub let BASE = 4.5                 // ground-floor shop band
+pub let BASE = 4.5                 // ground-floor band
 fn perimeter(b) => [[b.x0, b.z1], [b.x1, b.z1], [b.x1, b.z0], [b.x0, b.z0]]
 // walls between y0 and y1; u runs around the corners, v climbs from `from`
 pub fn walls(b, y0, y1, u_span, v_span, u0 = 0.0, v0 = 0.0, from = 0.0) {
@@ -71,7 +71,7 @@ pub fn walls(b, y0, y1, u_span, v_span, u0 = 0.0, v0 = 0.0, from = 0.0) {
         quad([p[k][0], y0, p[k][1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[k][0], y1, p[k][1]], [ua, va, ub, va, ub, vb, ua, vb])])
 }
 pub fn facade(b, ground) any^ => walls(b, if (b.base) ground + BASE else ground, b.h, 8.0 * BAY, 8.0 * STOREY, b.u0, b.v0, ground + BASE)
-pub fn storefront(b, ground) any^ => if (not b.base) EMPTY else walls(b, ground, ground + BASE, 4.0 * BAY, BASE, b.u0, 0.0, ground)
+pub fn ground_floor(b, ground) any^ => if (not b.base) EMPTY else walls(b, ground, ground + BASE, 4.0 * BAY, BASE, b.u0, 0.0, ground)
 pub fn roof(b) => quad([b.x0, b.h, b.z1], [b.x1, b.h, b.z1], [b.x1, b.h, b.z0], [b.x0, b.h, b.z0],
     [b.x0 / 8.0, b.z1 / 8.0, b.x1 / 8.0, b.z1 / 8.0, b.x1 / 8.0, b.z0 / 8.0, b.x0 / 8.0, b.z0 / 8.0])
 // rooftop clutter: plant rooms on offices and flats, a mast on each tower crown

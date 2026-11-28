@@ -1,18 +1,28 @@
 "city"
 {
   blocks: 36,
-  buildings: 113,
+  buildings: 105,
   lamps: 288,
-  trees: 172,
+  trees: 148,
   signals: 161,
-  parked: 102,
+  parked: 99,
   props: 59,
-  obstacles: 855,
+  obstacles: 820,
   tallest: 111.85,
-  styles: [18, 20, 30, 45],
+  styles: [18, 20, 24, 39, 4],
   ground: [0, 0.15, 1],
   places: ["Downtown", "Stunt Lot", "Harbour Promenade", "4th Avenue", "4th Ave & Union St"],
   near: [4, 3]
+}
+"industrial"
+{
+  blocks: 2,
+  warehouses: 4,
+  facades: 4,
+  clear_yards: 2,
+  solid: 4,
+  yard_cars: 4,
+  district: "Harbour Industrial"
 }
 "vehicle"
 {
@@ -71,7 +81,7 @@
   bodies: 124,
   clips: ["signals", "crane", "harbour-ripples", "clouds", "beacons", "walk", "turbines", "boats"],
   commands: 57,
-  looks: [35, 35, 35],
+  looks: [41, 41, 41],
   next_look: ["dusk", "night", "day"]
 }
 "governor"

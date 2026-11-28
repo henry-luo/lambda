@@ -20,6 +20,99 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+The concurrent merge renumbered the incoming RI-280–RI-283 as RI-294–RI-297,
+respectively, because those original IDs were already assigned on this branch.
+
+<a id="ri-297"></a>
+
+- [RI-297 — Configured input revision lacks Radiant gradient types](<Radiant_Issue_Ledger (fixed).md#ri-297>).
+
+<a id="ri-296"></a>
+
+### RI-296 — Reference city exhausts the native graphics resource quota
+
+**Status:** open. **Owner:** Radiant Scene3D / native graphics. **Blocks:**
+verification with the original reference asset. RI-297 no longer blocks the build.
+D9.5.6v2 defines the scene host boundary; D9.1.3v2 assigns the renderer to
+Radiant.
+
+The reference city GLB (SHA-256
+`35c0f9dff49e9dd5dc6d44705466e147700b4978b0a8977bc6d84c625e9cd719`)
+loads through `lambda.scene3d.load`, but its native preview draws zero meshes
+and reports `scene3d graphics: resource count quota exceeded`. The model has
+1,393 meshes; the native graphics context has 4,096 resource slots in
+`gl_core.cpp`. The expected result is a rendered city, or a documented and
+actionable limit before projection; simply increasing the quota has not been
+evaluated for allocation cost, lifetime, or other host limits. Reproduce with
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
+temp/midtown-downtown/city-preview.ls --headless --event-file
+temp/midtown-downtown/city-preview.json`. The source asset, preview and failure
+log are retained in `temp/midtown-downtown/`; the game's map has not been added
+to the repository, and permission to redistribute it remains unverified.
+
+**Resource investigation:** The GLB has 1,393 indexed primitives, each with a
+distinct position accessor, and 26,091 triangles. A temporary subset probe
+using the same native scene and viewport measured 368, 1,568, 3,068, 3,968 and
+4,058 live slots at 100, 500, 1,000, 1,300 and 1,330 meshes respectively:
+three slots per mesh plus 68 other slots for this setup. Each geometry creates
+a vertex and index buffer; each mesh also creates a vertex array. The entire
+asset would require approximately 4,247 slots in that setup. The 1,300-mesh
+probe reported 54,213,331 GPU-accounted bytes, well below the separate 512 MiB
+accounting quota; this does not establish the full scene's eventual memory
+usage. Frustum culling rejected 1,034 of 1,300 draws in that view, after the
+geometry had already been retained. The 100-mesh subset uses 34 materials but
+still acquires 60 textures because resource materials are prepared eagerly.
+Three repeated failed projections each returned to one four-byte graphics
+resource (`temp/midtown-resource-study/failed-cleanup.log`, 3/3 assertions);
+this rules out accumulation in that focused failure path, not all leaks.
+This is a resource-capacity and scene-granularity limitation; any capacity,
+batching, lazy acquisition or streaming change needs separate validation of
+resource lifetime, visual behavior, and release-build performance.
+
+**Candidate fix:** Scene3D now shares immutable index uploads by exact bytes
+within one projection, retaining each upload once for teardown. Against a
+compatible lambda-input `7f3e7c1` snapshot, the full reference city renders
+all 1,393 geometries using 3,279 slots, without changing the 4,096 limit.
+For the same 1,300-mesh subset, slots fell from 3,968 to 3,086 and the
+before/after PNGs are byte-identical. The owner-local
+`test-scene3d-index-sharing` fixture passes 11 assertions covering equal and
+unequal streams, pixels, edits and context loss; it failed the sharing check
+before the change. The full Scene3D native suite passed 660/660. The Radiant
+baseline passed with 8,194 passed, 296 partial and 20 skipped after installing
+its missing test-tool dependencies under `temp/`. Evidence and the compatible
+build details are in `temp/midtown-resource-study/`. These earlier checks did not
+validate the merge input revision or measure release performance;
+textures are still eagerly acquired and no spatial draw batching was
+implemented.
+
+<a id="ri-295"></a>
+
+### RI-295 — Blended transmission rejects detailed glTF vehicles
+
+**Status:** open. **Owner:** Radiant Scene3D. **Blocks:** porting the detailed
+Downtown Driving cars into Midtown. Under D9.5.6v2 the glTF asset is projected
+by Radiant; D9.1.3v2 assigns the renderer to Radiant.
+
+The reference project's Porsche 911 Carrera 4S GLB (SHA-256
+`513f5ea2151248801f111d1a80f4af0e087e9defddc3cdc6fefcc3b08d399a4c`, by
+Karol Miklas, CC BY-SA 4.0) loads through `lambda.scene3d.load`, but a scene
+containing it draws no meshes. `scene3d.cpp` rejects its `lights` material
+with `transmission requires color with opaque or masked coverage`: the glTF
+material combines `alphaMode: BLEND` and `KHR_materials_transmission`. Two
+other reference cars also combine these features. The
+[Khronos transmission specification](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_transmission/README.md#blend-mode)
+permits alpha coverage with transmission. Expected: render the authored
+coverage and transmission, with correct pass ordering and without drawing a
+mesh twice. Existing renderer guards at projection and pose refresh explicitly
+reject this combination; removing them alone would draw it in both transmission
+and transparent passes. Evidence: `temp/midtown-downtown/vehicle-preview.ls`,
+`vehicle-preview.json`, and `preview.log`; the GLB is retained for the
+reproducer in `temp/midtown-downtown/porsche.glb`.
+
+<a id="ri-294"></a>
+
+- [RI-294 — The macOS caret query aborts for a hidden text control](<Radiant_Issue_Ledger (fixed).md#ri-294>).
+
 <a id="ri-293"></a>
 
 - [RI-293 — Read-only CSS queries under display:none invalidate document flow](<Radiant_Issue_Ledger (fixed).md#ri-293>).

@@ -14,6 +14,7 @@ struct Scene3dCase {
     bool fails = false;
     bool malformed = false;
     bool without_graphics = false;
+    bool offline_audio = false;
 };
 static const Scene3dCase scene3d_cases[] = {
 #include "scene3d/cases.inc"
@@ -46,6 +47,7 @@ public:
         ShellEnvEntry environment[] = {
             {"LAMBDA_HEADLESS_GLFW_WINDOW", fixture->without_graphics ? nullptr : "1"},
             {"LAMBDA_EVENT_SIM_OUTPUT_DIR", "temp/scene3d"},
+            {fixture->offline_audio ? "LAMBDA_AUDIO_OUTPUT" : nullptr, "offline"},
             {nullptr, nullptr},
         };
         launch.env = environment;

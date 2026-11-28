@@ -6,6 +6,9 @@ import city: .mod_city
 import cam: .mod_camera
 import sc: .mod_scene
 import map_view: .mod_minimap
+import s: lambda.scene3d
+import m: .mod_mesh
+import cm: .mod_car_mesh
 
 // a readout cell stacks 0-9 and a blank, showing one at a time
 pub let GLYPHS = "0123456789 "
@@ -13,6 +16,8 @@ fn cell(id) element => <span class: "cell", *[for (k in 0 to 10)
     <span id: id ++ "-" ++ string(k), class: "glyph", style: if (k == 10) "opacity:1" else "opacity:0", *[slice(GLYPHS, k, k + 1)]>]>
 pub fn readout(id, width) element => <span class: "readout", id: id, *[for (i in 0 to (width - 1)) cell(id ++ "-" ++ string(i))]>
 pub let GEARS = ["R", "N", "1", "2", "3", "4", "5"]
+pub let PAINTS = [{id: "red", color: "#c0262d"}, {id: "blue", color: "#245fb3"},
+    {id: "white", color: "#e6ebed"}, {id: "black", color: "#252b34"}]
 
 // ---- the minimap: a clipped viewport with the courier marker and compass above it
 fn minimap() element => <div id: "map-disc", class: "map-disc", 'data-off-center': "false", *[
@@ -37,14 +42,33 @@ fn speedometer() element => <div class: "dial-wrap", *[<svg class: "dial", viewB
 pub let BUTTONS = [{act: "look", key: "N", label: "Day / Night"}, {act: "lights", key: "L", label: "Headlights"},
     {act: "camera", key: "V", label: "Camera"}, {act: "courier", key: "M", label: "Courier"},
     {act: "auto", key: "O", label: "Auto drive"}, {act: "reset", key: "R", label: "Reset car"},
-    {act: "pause", key: "P", label: "Pause"}, {act: "help", key: "H", label: "Keys"}]
+    {act: "pause", key: "P", label: "Pause"}, {act: "help", key: "H", label: "Keys"}, {act: "sound", key: "U", label: "Engine sound"},
+    {act: "garage", key: "G", label: "Garage"}]
 fn button(b) element => <button id: "btn-" ++ b.act, class: "hud-button", type: "button", 'data-act': b.act, 'aria-pressed': "false",
     title: b.label ++ " (" ++ b.key ++ ")", *[<span class: "key", *[b.key]>, <span class: "label", *[b.label]>]>
 fn pedal(hold, label, glyph) element => <button class: "pedal pedal-" ++ hold, type: "button", 'data-hold': hold, 'aria-label': label, *[glyph]>
 let KEYS = [["W / ↑", "Accelerate"], ["S / ↓", "Brake, then reverse"], ["A D / ← →", "Steer"], ["Space", "Handbrake (drift)"],
     ["C", "Look back (hold)"], ["V", "Change camera"], ["L or Z", "Headlights"], ["N", "Day, dusk or night"],
     ["M", "Start or stop a courier run"], ["O", "Auto drive"], ["R", "Put the car back on the road"], ["J", "Jump to the next place on the open road"],
-    ["P / Esc", "Pause"], ["Drag", "Look around"]]
+    ["P / Esc", "Pause"], ["U", "Engine sound on/off"], ["G", "Choose a car"], ["Drag", "Look around"]]
+
+// The chooser uses the same geometry as the street cars, lit independently of the current time of day.
+fn garage_car(id, parts, visible) => s.group([for (part in cm.ATLAS_PARTS)
+    s.mesh(m.geometry("garage-" ++ id ++ "-" ++ part, parts[part]), "garage-m-" ++ part)],
+    {id: "garage-" ++ id, visible: visible})
+fn garage_scene() element {
+    let coupe = cm.car("coupe", true) ^ { null };
+    s.scene([s.camera({id: "garage-camera", position: [4.7, 2.5, -4.7], target: [0.0, 0.7, 0.0], fov: 34.0}),
+        s.light('hemisphere', {color: "#e7f5ff", 'ground-color': "#344653", intensity: 1.3}),
+        s.light('directional', {position: [2.0, 6.0, -4.0], intensity: 2.3, color: "#ffffff"}),
+        s.resources([s.material('standard', {id: "garage-m-paint", color: "#c0262d", metalness: 0.7, roughness: 0.25}),
+            s.material('standard', {id: "garage-m-glass", color: "#344d5a", metalness: 0.4, roughness: 0.2}),
+            s.material('standard', {id: "garage-m-trim", color: "#1a2228", roughness: 0.7}),
+            s.material('standard', {id: "garage-m-head", color: "#e2e9ec", roughness: 0.2}),
+            s.material('standard', {id: "garage-m-tail", color: "#c53631", roughness: 0.3})]),
+        garage_car("coupe", coupe, true), garage_car("sedan", cm.CARS.sedan, false)],
+        {id: "garage-preview", camera: "garage-camera", width: 600, height: 300, background: "#102331", 'max-pixel-ratio': 1.0})
+}
 
 fn stage_scene(st) element {
     let look = sc.LOOKS[st.look];
@@ -52,7 +76,8 @@ fn stage_scene(st) element {
     sc.scene(st, {exposure: string(look.exposure), 'environment-intensity': string(look.env_i)})
 }
 
-pub fn page(st) element => <div id: "midtown", class: "drive", 'data-started': "false", 'data-help': "false", 'data-paused': "false", *[
+pub fn page(st) element => <div id: "midtown", class: "drive", 'data-started': "false", 'data-help': "false", 'data-paused': "false",
+    'data-garage': "false", 'data-vehicle': "coupe", 'data-paint': "red", *[
     <div id: "stage", class: "stage", *[stage_scene(st)]>,
     <header class: "panel location", *[
         <div class: "brand", "MIDTOWN">, <div id: "district", class: "district", *[city.district(st.car.x, st.car.z)]>,
@@ -78,6 +103,20 @@ pub fn page(st) element => <div id: "midtown", class: "drive", 'data-started': "
     <section id: "help", class: "panel help", *[<h2 "Keys">,
         <dl *[for (k in KEYS) <div class: "key-row", *[<dt *[k[0]]>, <dd *[k[1]]>]>]>]>,
     <div id: "paused", class: "paused", <div class: "paused-card", *[<strong "Paused">, <span "Press P or Pause to drive on">]>>,
+    <section id: "garage", class: "garage", 'aria-label': "Garage", <div class: "garage-card", *[
+        <div class: "garage-heading", *[<div *[<p class: "eyebrow", "MIDTOWN · GARAGE">, <h2 "Choose your car">,
+            <p "Select a car, then return to the road.">]>,
+            <button id: "garage-close", type: "button", 'data-act': "garage", "Close">]>,
+        <div class: "garage-main", *[<div class: "garage-preview", *[garage_scene()]>, <div class: "garage-choices", *[
+        <div class: "garage-options", *[
+            <button id: "car-coupe", class: "garage-option", type: "button", 'data-act': "car-coupe", 'aria-pressed': "true",
+                *[<strong "Sport coupe">, <span "Low roof · two doors">]>,
+            <button id: "car-sedan", class: "garage-option", type: "button", 'data-act': "car-sedan", 'aria-pressed': "false",
+                *[<strong "City sedan">, <span "Four doors · street touring">]>]>,
+        <p class: "garage-paint-label", "PAINT COLOUR">,
+        <div class: "garage-paints", 'aria-label': "Paint colour", *[for (p in PAINTS)
+            <button id: "paint-" ++ p.id, class: "paint-swatch", type: "button", 'data-act': "paint-" ++ p.id,
+                'aria-label': p.id, 'aria-pressed': if (p.id == "red") "true" else "false", style: "background:" ++ p.color>]>]>]>]>>,
     <section id: "intro", class: "intro", <div class: "intro-card", *[
         <p class: "eyebrow", "LAMBDA · SCENE3D · OPEN CITY">,
         <h1 "Midtown">,

@@ -27,10 +27,27 @@ let GAS = {*: v.IDLE, throttle: 1.0}
 "city";
 {blocks: len(city.BLOCKS), buildings: len(city.BUILDINGS), lamps: len(city.LAMPS), trees: len(city.TREES),
  signals: len(city.SIGNALS), parked: len(city.PARKED), props: len(city.PROPS), obstacles: len(city.OBSTACLES),
- tallest: r2(max([for (b in city.BUILDINGS) b.h])), styles: [for (k in 0 to 3) len([for (b in city.BUILDINGS where b.style == k) b])],
+ tallest: r2(max([for (b in city.BUILDINGS) b.h])), styles: [for (k in 0 to (city.STYLES - 1)) len([for (b in city.BUILDINGS where b.style == k) b])],
  ground: [city.ground(0.0, 0.0), city.ground(20.0, 20.0), r2(city.ground(city.RAMPS[0].x, city.RAMPS[0].z))],
  places: [city.district(10.0, 10.0), city.district(-160.0, 160.0), city.district(0.0, 210.0), city.street(3.0, 40.0), city.street(1.0, 2.0)],
  near: [len(city.near_obstacles(0.0, 0.0, 5.0)), len(city.near_obstacles(-160.0, -150.0, 5.0))]}
+
+// Warehouses retain a clear yard and participate in the same collision index as the city.
+"industrial";
+let industrial = [for (b in city.BLOCKS where b.kind == "I") b]
+let warehouses = [for (b in city.BUILDINGS where b.kind == "I") b]
+fn yard_clear(lot) => len([for (b in city.BUILDINGS where b.x0 < lot.lx1 and b.x1 > lot.lx0 and
+    b.z0 < lot.lz1 and b.z1 > lot.lz0 + 23.0) b]) == 0
+fn warehouse_solid(b) {
+    let nearby = city.near_obstacles((b.x0 + b.x1) / 2.0, (b.z0 + b.z1) / 2.0, 0.0) ^ { [] };
+    len([for (o in nearby where o[0] == b.x0 and o[1] == b.z0 and o[2] == b.x1 and o[3] == b.z1) o]) > 0
+}
+{blocks: len(industrial), warehouses: len(warehouses),
+ facades: len([for (b in warehouses where b.style == 4 and not b.base) b]),
+ clear_yards: len([for (lot in industrial where (yard_clear(lot) ^ { false })) lot]),
+ solid: len([for (b in warehouses where (warehouse_solid(b) ^ { false })) b]),
+ yard_cars: len([for (lot in industrial, c in city.PARKED where c.x > lot.lx0 and c.x < lot.lx1 and c.z > lot.lz0 and c.z < lot.lz1) c]),
+ district: city.district((industrial[0].lx0 + industrial[0].lx1) / 2.0, (industrial[0].lz0 + industrial[0].lz1) / 2.0)}
 
 // ---- the car: launch, top of third, braking, cornering, a wall and a ramp
 "vehicle";

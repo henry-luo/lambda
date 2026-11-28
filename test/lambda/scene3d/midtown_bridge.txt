@@ -1,0 +1,5 @@
+{
+  deck_below_road: true,
+  clearance_cm: 10,
+  bridge_level: true
+}

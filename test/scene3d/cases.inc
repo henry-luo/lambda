@@ -94,6 +94,7 @@
 {"MidtownMobilePedalsDriveTheCar", "test/demo/midtown/midtown.ls", "test/demo/midtown/tests/mobile.json", 23},
 {"MidtownMinimapZoomPanAndRecenter", "test/demo/midtown/midtown.ls", "test/demo/midtown/tests/minimap.json", 55},
 {"MidtownOpenRoadJumpAutoDriveAndNight", "test/demo/midtown/midtown.ls", "test/demo/midtown/tests/openroad.json", 31},
+{"MidtownGarageAndEngine", "test/demo/midtown/midtown.ls", "test/demo/midtown/tests/garage.json", 38, false, false, false, true},
 {"FishingRowCastReelAndRowAway", "test/demo/fishing/fishing.ls", "test/demo/fishing/tests/desktop.json", 36},
 {"FishingAssistedCatchCountsAndReleases", "test/demo/fishing/fishing.ls", "test/demo/fishing/tests/catch.json", 17},
 {"FishingClickCastsDragOrbitsClickReels", "test/demo/fishing/fishing.ls", "test/demo/fishing/tests/mouse.json", 21},

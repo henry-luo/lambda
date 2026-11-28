@@ -6,7 +6,7 @@ import roads: .mod_roads
 import minimap: .mod_minimap
 
 let PLAN_HALF = city.SHORE + 30.0
-fn kind_fill(kind) => if (kind == "P") "#4d7a45" else if (kind == "X") "#8a7967" else if (kind == "S") "#4a4c52"
+fn kind_fill(kind) => if (kind == "P") "#4d7a45" else if (kind == "X") "#8a7967" else if (kind == "S" or kind == "I") "#4a4c52"
     else if (kind == "C") "#8c7e63" else "#c8c3b8"
 fn plan() {
     let l = city.LIMIT, w = PLAN_HALF

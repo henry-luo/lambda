@@ -66,6 +66,8 @@ fn paint(id, color, glow) element => s.material('physical', {id: id, color: colo
     roughness: 1.0, metalness: 1.0, 'emissive-texture': "t-car-glow", emissive: "#ffffff", 'emissive-intensity': glow,
     clearcoat: 1.0, 'clearcoat-texture': "t-car-coat", 'clearcoat-roughness': 0.05})
 fn lamps(lights) => if (lights) 4.0 else 0.7
+fn ground_light(style, look) => if (style == "shop-a" or style == "shop-b") look.shops
+    else if (style == "home-brick" or style == "home-light") look.windows * 0.65 else look.windows * 0.4
 fn materials(look, lights) => [
     std("m-asphalt", "#ffffff", {texture: "t-asphalt", roughness: 0.93}),
     std("m-sidewalk", "#ffffff", {texture: "t-sidewalk", roughness: 0.9}),
@@ -78,7 +80,8 @@ fn materials(look, lights) => [
     *[for (k in 0 to (city.STYLES - 1)) std("m-facade-" ++ string(k), "#ffffff", {texture: "t-facade-" ++ string(k),
         'emissive-texture': "t-facade-" ++ string(k) ++ "-lit", emissive: "#ffffff", 'emissive-intensity': look.windows,
         'metal-rough-texture': "t-facade-" ++ string(k) ++ "-mr", roughness: 1.0, metalness: 1.0})],
-    std("m-store", "#ffffff", {texture: "t-store", 'emissive-texture': "t-store-lit", emissive: "#ffffff", 'emissive-intensity': look.shops, roughness: 0.55}),
+    *[for (style in city.GROUND_STYLES) std("m-ground-" ++ style, "#ffffff", {texture: "t-ground-" ++ style,
+        'emissive-texture': "t-ground-" ++ style ++ "-lit", emissive: "#ffffff", 'emissive-intensity': ground_light(style, look), roughness: 0.65})],
     std("m-roof", "#ffffff", {texture: "t-roof", roughness: 0.95}),
     std("m-concrete", "#a9a7a1", {roughness: 0.9}),
     std("m-metal", "#3b4047", {roughness: 0.45, metalness: 0.6}),
@@ -120,8 +123,8 @@ fn textures() => [
     *[for (a in [["t-car-base", ["#ffffff", "#0e1319", "#1b1c1f", "#f4f1e6", "#5c0d0c"], 'srgb'], ["t-car-mr", ["#006b8c", "#000ad9", "#00b400", "#003c00", "#005000"], 'linear'],
             ["t-car-glow", ["#000000", "#000000", "#000000", "#fff2d0", "#ff2a1a"], 'srgb'], ["t-car-coat", ["#ffffff", "#000000", "#000000", "#000000", "#000000"], 'linear']])
         tx.texture(a[0], tx.car_atlas_svg(a[1]), 80, 16, {'color-space': a[2], 'min-filter': 9728, 'mag-filter': 9728, 'wrap-s': 33071, 'wrap-t': 33071})],
-    tx.texture("t-store", tx.storefront_svg(false), 512, 144, {'wrap-t': 33071}),
-    tx.texture("t-store-lit", tx.storefront_svg(true), 512, 144, {'wrap-t': 33071}),
+    *[for (style in city.GROUND_STYLES) *[tx.texture("t-ground-" ++ style, tx.ground_floor_svg(style, false), 512, 144, {'wrap-t': 33071}),
+        tx.texture("t-ground-" ++ style ++ "-lit", tx.ground_floor_svg(style, true), 512, 144, {'wrap-t': 33071})]],
     tx.texture("t-asphalt", tx.asphalt_svg(), 256, 256), tx.texture("t-sidewalk", tx.sidewalk_svg(), 256, 256),
     tx.texture("t-grass", tx.grass_svg(), 256, 256), tx.texture("t-paving", tx.paving_svg(), 256, 256),
     tx.texture("t-gravel", tx.gravel_svg(), 256, 256), tx.texture("t-roof", tx.roof_svg(), 128, 128),
@@ -183,6 +186,7 @@ pub fn walk_clip(peds) any^ {
 fn shared_geometry() any^ => [
     *[for (kind in ["sedan", "hatch", "van", "taxi", "pickup", "suv"]) m.geometry("g-" ++ kind, cm.merged(cm.CARS[kind])^)],
     m.geometry("g-player", cm.merged(cm.CARS.player)^),
+    m.geometry("g-player-sedan", cm.merged(cm.car("sedan", false))^),
     m.geometry("g-tyre", m.tyre()), m.geometry("g-hub", m.hub()),
     m.geometry("g-indicator-l", cm.indicator(1.0)^), m.geometry("g-indicator-r", cm.indicator(-1.0)^),
     *person_geometry(),
@@ -216,9 +220,12 @@ fn markings() any^ {
 fn buildings() {
     let g = city.CURB;
     [*[for (k in 0 to (city.STYLES - 1)) mesh("facade-" ++ string(k), m.merge([for (b in city.BUILDINGS where b.style == k) m.facade(b, g)]), "m-facade-" ++ string(k))],
-     mesh("storefronts", m.merge([for (b in city.BUILDINGS) m.storefront(b, g)]), "m-store"),
+     *[for (style in city.GROUND_STYLES) mesh("ground-" ++ style, m.merge([for (b in city.BUILDINGS where b.ground_style == style) m.ground_floor(b, g)]), "m-ground-" ++ style)],
      mesh("roofs", m.merge([for (b in city.BUILDINGS) m.roof(b)]), "m-roof"),
-     mesh("rooftops", m.merge([for (b in city.BUILDINGS) m.rooftop(b)]), "m-concrete")]
+     mesh("rooftops", m.merge([for (b in city.BUILDINGS) m.rooftop(b)]), "m-concrete"),
+     // The loading doors face the open yard, and are merged into one static mesh.
+     mesh("warehouse-doors", m.merge([for (b in city.BUILDINGS where b.kind == "I")
+        m.block((b.x0 + b.x1) / 2.0, g, b.z1 + 0.04, 5.0, 3.7, 0.08)]), "m-metal")]
 }
 // parked cars in one draw: each car's paint is a vertex tint over the atlas's white paint cell
 let PARKED_SHAPES = {sedan: cm.tintable(cm.CARS.sedan) ^ { null }, hatch: cm.tintable(cm.CARS.hatch) ^ { null }}
@@ -311,6 +318,7 @@ fn ground_cover() {
      mesh("lots-park", kind_lots("P", 6.0), "m-grass", {'cast-shadow': false}),
      mesh("lots-plaza", kind_lots("X", 4.0), "m-paving", {'cast-shadow': false}),
      mesh("lots-stunt", kind_lots("S", 8.0), "m-asphalt", {'cast-shadow': false}),
+     mesh("lots-industrial", kind_lots("I", 8.0), "m-asphalt", {'cast-shadow': false}),
      mesh("lots-yard", kind_lots("C", 6.0), "m-gravel", {'cast-shadow': false}),
      mesh("lines-white", lines.white, "m-line-white", {'cast-shadow': false}),
      mesh("lines-yellow", lines.yellow, "m-line-yellow", {'cast-shadow': false}),
@@ -338,6 +346,7 @@ pub let WHEEL_IDS = ["wheel-fl", "wheel-fr", "wheel-rl", "wheel-rr"]
 fn player_body(car, look, lights) element => physics.body("player", [
     physics.collider("player-shape", 'box', {size: [1.86, 1.1, 4.5], position: [0.0, 0.85, 0.0], groups: {membership: PLAYER, filter: PROPS}}),
     s.mesh("g-player", "m-paint-c0262d", {id: "player-body"}),
+    s.mesh("g-player-sedan", "m-paint-c0262d", {id: "player-sedan", visible: false}),
     *[for (side in [-1.0, 1.0]) s.light('spot', {id: if (side < 0.0) "head-l" else "head-r", position: [side * 0.62, 0.7, 2.2],
         target: [side * 0.9, 0.0, 16.0], color: "#fff1d6", intensity: if (lights) HEADLIGHT else 0.0, angle: 0.48, penumbra: 0.5, distance: 55.0})]],
     {type: 'kinematic-position', position: [car.x, car.y, car.z], quaternion: u.quat(car.heading)})
@@ -441,7 +450,8 @@ pub fn look_edits(look_name, lights) {
      {id: "hemi", key: "color", value: look.sky}, {id: "hemi", key: "ground-color", value: look.ground}, {id: "hemi", key: "intensity", value: look.hemi_i},
      {id: "haze", key: "color", value: look.fog}, {id: "haze", key: "density", value: look.density},
      *[for (k in 0 to (city.STYLES - 1)) {id: "m-facade-" ++ string(k), key: "emissive-intensity", value: look.windows}],
-     {id: "m-store", key: "emissive-intensity", value: look.shops}, {id: "m-bulb", key: "emissive-intensity", value: look.bulbs},
+     *[for (style in city.GROUND_STYLES) {id: "m-ground-" ++ style, key: "emissive-intensity", value: ground_light(style, look)}],
+     {id: "m-bulb", key: "emissive-intensity", value: look.bulbs},
      {id: "pools", key: "visible", value: look.pools}, {id: "glow", key: "strength", value: look.bloom},
      *[for (name in LOOK_ORDER) {id: "sky-" ++ name, key: "visible", value: name == look_name}],
      {id: "m-lantern", key: "emissive-intensity", value: ls.lantern(look)},

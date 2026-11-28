@@ -1,7 +1,7 @@
 # Radiant Issue Ledger — Fixed Issues
 
-Resolved native Radiant issues under D9.1.1v4 and D9.1.3v2. Entries retain
-their original IDs, reproduction evidence, fixes and verification limits.
+Resolved native Radiant issues under D9.1.1v4 and D9.1.3v2. Entries record
+their IDs, reproduction evidence, fixes and verification limits.
 Active issues remain in the [Radiant Issue Ledger](Radiant_Issue_Ledger.md).
 
 Verification for RI-013/RI-014/RI-015 (2026-11-11): Lambda's final
@@ -13,6 +13,49 @@ recorded as LR12-45. References, tolerances, deadlines and expected outputs
 are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
+
+<a id="ri-297"></a>
+
+### RI-297 — Configured input revision lacks Radiant gradient types
+
+**Fixed, 2026-11-28.** Owner: Lambda / Radiant dependency integration under
+D9.1.1v4 and D9.1.3v2. The mismatch previously blocked rebuilding the
+configured checkout to verify RI-296.
+
+At Lambda revision `25cbba6d3`, the configured Radiant revision `2f2eac9`
+uses `RasterGradientStop` in `radiant/render.hpp`, but the configured
+lambda-input revision `6b66c40` does not define it. `make build` fails while
+compiling `radiant/browsing_session.cpp`, before compiling the RI-296 change;
+see `temp/midtown-resource-study/build.log`.
+The type was added by lambda-input commit `7f3e7c1`, which descends from but
+was not included in the configured input revision. The merge selects input
+`8692a53`, which includes that commit, and Radiant merge `38d3cfa`, which
+combines both lines of work. The combined debug host build passed using the
+merged Radiant checkout; see `temp/merge-conflict/build.log`. This confirms
+the build compatibility, not the original reference asset test for RI-296.
+
+<a id="ri-294"></a>
+
+### RI-294 — The macOS caret query aborts for a hidden text control
+
+**Fixed, 2026-11-27.** Homer Town Builder aborted when AppKit requested a
+caret rectangle after a camera gesture. A programmatic value write on its
+hidden textarea publishes a caret, while `display:none` leaves the element
+without a layout box. The caret geometry query used an asserting cast even
+though the DOM control and its selection can exist independently of layout.
+Radiant's caret, selection-rectangle, point-hit, and line-navigation queries
+now return unavailable when the text control has no box (D9.1.3v2).
+
+`DynamicLayoutTest.HiddenTextareaHasNoEditingGeometryAfterValueWrite`
+reproduced the same `view_type_is_block` assertion before the fix. After the
+fix, all 151 dynamic layout tests pass, including the visible textarea
+soft-wrap control. The rebuilt Lambda host passes the native Meadow zoom and
+pan replay with a copy of the saved board, plus the Harbour and Walk replays.
+The platform caret callback aborted after zoom in an isolated unfixed Meadow
+replay and returned no rectangle in the fixed replay. Both traces are in
+`temp/town-caret-control/probe.log`. The broader baseline's custom native
+test link error and `dom_view_role_nested` geometry mismatch also reproduce
+with the original editing geometry. See `temp/town-caret-control/`.
 
 RI-272 through RI-279 are recorded in the
 [test repair implementation note](impl/Radiant_Impl_Test_Repair_2026-11-28.md).
