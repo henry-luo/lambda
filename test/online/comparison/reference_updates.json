@@ -14,7 +14,7 @@
       "round": 54,
       "reason": "Changed live page design/content verified by different primary heading in archived and current HTTP HTML.",
       "lambda_pin": "1e1b4b6069dbca539c6ebfb24b4afac7bd0e1ddf8018965bb422c133e8294b0f",
-      "old_mean_error": 0.6619616394335336,
+      "old_mean_diff": 0.6619616394335336,
       "current_lambda_attempt_utc": "2026-11-16T22:49:14.137Z",
       "current_browser_attempt_utc": "2026-11-16T22:49:15.821Z",
       "old_lambda_sha256": "e60bb3e8045084102e7c730f24bf72b48686408e78d712c169c7b07b6bbd7982",
@@ -23,7 +23,7 @@
       "current_browser_sha256": "2391aaacfe040ee604dc677da93d269a9f132bf5b5a25785723fd8220c567528",
       "evidence": "temp/online-visual-round54/source-drift-evidence.json",
       "browser_status": 200,
-      "current_mean_error": 0.09848666802832277,
+      "current_mean_diff": 0.09848666802832277,
       "current_changed_area": 0.22666666666666666
     },
     {
@@ -39,7 +39,7 @@
       "round": 54,
       "reason": "Changed live page design/content verified by different primary heading in archived and current HTTP HTML.",
       "lambda_pin": "1e1b4b6069dbca539c6ebfb24b4afac7bd0e1ddf8018965bb422c133e8294b0f",
-      "old_mean_error": 0.41108640309818745,
+      "old_mean_diff": 0.41108640309818745,
       "current_lambda_attempt_utc": "2026-11-16T22:49:25.982Z",
       "current_browser_attempt_utc": "2026-11-16T22:49:27.766Z",
       "old_lambda_sha256": "39a922c7f20b084557bf515dc4248b2f757f0de3440673b17eb3fb6500b5c4dc",
@@ -48,7 +48,7 @@
       "current_browser_sha256": "deefdef4b85387cbf176997a8cc7259f6542685ff4adb8e5eb70ad8b53c3514f",
       "evidence": "temp/online-visual-round54/source-drift-evidence.json",
       "browser_status": 200,
-      "current_mean_error": 0.06108487204707557,
+      "current_mean_diff": 0.06108487204707557,
       "current_changed_area": 0.1403125
     },
     {
@@ -61,7 +61,7 @@
       "old_response_sha256": "16280603e20448e6a19b4fc8b33395ac6bf9e34a2d21263e5006f839c9b0e322",
       "new_response_sha256": "b14082e7a52e2089f0b1bb8155bc1c4c2dfb27cfd7a8c056660229bdeccea231",
       "round": 66,
-      "reason": "Changed live page title, primary heading and dark-to-light landing-page design verified in archived and current HTTP HTML. Reference maintenance is separate from RI-114. The major missing app image retains manual high severity.",
+      "reason": "Changed live page title, primary heading and dark-to-light landing-page design verified in archived and current HTTP HTML. Reference maintenance is separate from RI-114. The major missing app image retains manual poor rating.",
       "lambda_pin": "7924cfdde877253580d99f10a71d2a7b3f170a32315bfe207ddad966b4a7b196",
       "old_capture_utc": "2026-11-13T15:16:54.065Z",
       "current_lambda_attempt_utc": "2026-11-17T11:52:38.456Z",
@@ -92,12 +92,12 @@
       "current_browser_attempt_utc": "2026-11-17T14:42:03.950Z",
       "evidence": "temp/online-visual-round76/holocene-design-proof.json",
       "browser_status": "200",
-      "old_mean_error": 0.2989031604030514,
+      "old_mean_diff": 0.2989031604030514,
       "old_lambda_sha256": "6e32673aeb19ffa142fe33976caacceb9d7a937d613fc8f3b87faa3e01539e38",
       "old_browser_sha256": "7304c68a84d621f6a1bd6704504e2c35d56d024790287852d8386d695a171b93",
       "current_lambda_sha256": "f8c533139be32cabbe87827dada98a7d7ef8a33ede85def0982dc2bb76be6a01",
       "current_browser_sha256": "0d61f1fd46a548860bd39e993674855504e4558012506199235d0c4f7b821cff",
-      "current_mean_error": 0.005197372372805347,
+      "current_mean_diff": 0.005197372372805347,
       "current_changed_area": 0.005625
     },
     {
@@ -120,8 +120,8 @@
       "current_lambda_sha256": "2c5670c78ebd3c2896cfba927b749b0bbb6344983d5bb2b74b18ef3af7a05b38",
       "current_browser_sha256": "e70c2871b294f406df314c86ac4781dd755c7997e1a5ed79ccdaa2b184683cf2",
       "lambda_pin": "43699b11a65434287337be491ca4afa6ef1a7008cbcbf659512a73838e3d985a",
-      "old_mean_error": 0.17793082788670997,
-      "current_mean_error": 0.04699465332243987,
+      "old_mean_diff": 0.17793082788670997,
+      "current_mean_diff": 0.04699465332243987,
       "current_changed_area": 0.16229166666666667,
       "browser_status": 200,
       "evidence": "temp/online-visual-round97/circle-reference-evidence.json"
@@ -153,7 +153,7 @@
       "old_browser_snapshot": "../snapshots/comparison_review/round163-webkit_blog-browser-before.png",
       "type": "content_refresh",
       "browser_status": 200,
-      "current_mean_error": 0.07486018246187302,
+      "current_mean_diff": 0.07486018246187302,
       "current_changed_area": 0.13520833333333335
     }
   ]

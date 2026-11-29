@@ -9,6 +9,7 @@
 #include "lib/mempool.h"
 #include "lib/mem.h"
 #include "lib/log.h"
+#include "lib/arraylist.hpp"
 #include "lib/hashmap_typed.hpp"
 
 extern "C" bool ast_cow_path_segment_equal(AstNode* a, bool a_member,
@@ -826,21 +827,53 @@ static AstFunctionId ast_index_parent_function(const AstIndex* index,
     return AST_FUNCTION_ID_INVALID;
 }
 
+typedef struct AstIndexEdge {
+    AstNode* child;
+    AstNode* parent;
+    AstFunctionId owner_function;
+} AstIndexEdge;
+
 typedef struct AstIndexWalk {
     AstIndex* index;
-    AstFunctionId owner_function;
     const LangProfile* profile;
+    lam::ArrayList<AstIndexEdge> pending;
     bool failed;
 } AstIndexWalk;
 
-static void ast_index_visit(AstNode* child, AstNode* parent, void* opaque) {
-    AstIndexWalk* walk = (AstIndexWalk*)opaque;
-    if (!child || walk->failed) return;
+typedef struct AstIndexChildren {
+    AstIndexWalk* walk;
+    AstFunctionId owner_function;
+} AstIndexChildren;
+
+static void ast_index_collect_child(AstNode* child, AstNode* parent, void* opaque) {
+    auto* children = (AstIndexChildren*)opaque;
+    AstIndexWalk* walk = children->walk;
+    if (child && !walk->failed && !walk->pending.append({child, parent, children->owner_function}))
+        walk->failed = true;
+}
+
+static void ast_index_push_children(AstIndexWalk* walk, AstNode* node, AstFunctionId owner) {
+    size_t first = walk->pending.size();
+    AstIndexChildren children = {walk, owner};
+    ast_visit_core_children(node, ast_index_collect_child, &children);
+    if (walk->profile && walk->profile->visit_ext_children)
+        walk->profile->visit_ext_children(node, ast_index_collect_child, &children);
+    // reverse just these edges so the work list retains depth-first source order.
+    for (size_t end = walk->pending.size(); first + 1 < end; first++) {
+        AstIndexEdge edge = walk->pending[--end];
+        walk->pending[end] = walk->pending[first];
+        walk->pending[first] = edge;
+    }
+}
+
+static void ast_index_visit(AstIndexWalk* walk, const AstIndexEdge& edge) {
+    AstNode* child = edge.child;
+    AstNode* parent = edge.parent;
     // `next` is an intrusive sibling link, not a lexical parent edge. The
     // child-table visitor presents it as a child of the previous sibling; use
     // that sibling's published parent so indexed scope projection remains
     // faithful to the AST ownership contract.
-    AstFunctionId owner = walk->owner_function;
+    AstFunctionId owner = edge.owner_function;
     bool sibling_edge = parent && parent->next == child;
     AstNodeId parent_id = ast_index_find(walk->index, parent);
     if (sibling_edge) {
@@ -857,7 +890,7 @@ static void ast_index_visit(AstNode* child, AstNode* parent, void* opaque) {
             bool shared_function_fragment = sibling_function &&
                 child->source_span.start_byte >= sibling_function->source_span.start_byte &&
                 child->source_span.end_byte <= sibling_function->source_span.end_byte;
-            if (sibling_owner == walk->owner_function && shared_function_fragment) {
+            if (sibling_owner == edge.owner_function && shared_function_fragment) {
                 owner = sibling_owner;
             }
         }
@@ -870,17 +903,11 @@ static void ast_index_visit(AstNode* child, AstNode* parent, void* opaque) {
         bool is_function = ast_index_node_is_function(child);
         AstFunctionId child_owner = is_function
             ? walk->index->owner_functions[existing_id]
-            : (sibling_edge ? owner : walk->owner_function);
+            : (sibling_edge ? owner : edge.owner_function);
         if ((!is_function && walk->index->owner_functions[existing_id] == child_owner) ||
-                (is_function && child_owner == walk->owner_function)) return;
-        AstFunctionId previous_owner = walk->owner_function;
+                (is_function && child_owner == edge.owner_function)) return;
         if (!is_function) walk->index->owner_functions[existing_id] = child_owner;
-        walk->owner_function = child_owner;
-        ast_visit_core_children(child, ast_index_visit, walk);
-        if (walk->profile && walk->profile->visit_ext_children) {
-            walk->profile->visit_ext_children(child, ast_index_visit, walk);
-        }
-        walk->owner_function = previous_owner;
+        ast_index_push_children(walk, child, child_owner);
         return;
     }
     // Source spans recover the innermost function when a malformed or shared
@@ -912,9 +939,8 @@ static void ast_index_visit(AstNode* child, AstNode* parent, void* opaque) {
         walk->failed = true;
         return;
     }
-    bool is_function = ast_index_node_is_function(child);
-    AstFunctionId previous = walk->owner_function;
-    if (is_function) {
+    AstFunctionId child_owner = sibling_edge ? owner : edge.owner_function;
+    if (ast_index_node_is_function(child)) {
         owner = ast_index_add_function(walk->index, child,
             ast_index_parent_function(walk->index, parent_id));
         if (owner == AST_FUNCTION_ID_INVALID) {
@@ -922,16 +948,9 @@ static void ast_index_visit(AstNode* child, AstNode* parent, void* opaque) {
             return;
         }
         walk->index->owner_functions[id] = owner;
-        walk->owner_function = owner;
-    } else if (sibling_edge) {
-        // Keep a sibling's descendants out of the preceding function's walk.
-        walk->owner_function = owner;
+        child_owner = owner;
     }
-    ast_visit_core_children(child, ast_index_visit, walk);
-    if (walk->profile && walk->profile->visit_ext_children) {
-        walk->profile->visit_ext_children(child, ast_index_visit, walk);
-    }
-    walk->owner_function = previous;
+    ast_index_push_children(walk, child, child_owner);
 }
 
 static bool ast_index_walk_root(AstIndex* index, AstNode* root, AstNode* parent,
@@ -939,22 +958,23 @@ static bool ast_index_walk_root(AstIndex* index, AstNode* root, AstNode* parent,
     if (!root) return true;
     AstNodeId parent_id = ast_index_find(index, parent);
     AstFunctionId parent_function = ast_index_parent_function(index, parent_id);
-    AstIndexWalk walk = {index, parent_function, profile, false};
-    AstNodeId id = ast_index_add(index, root, parent_id, walk.owner_function);
+    AstFunctionId owner = parent_function;
+    AstNodeId id = ast_index_add(index, root, parent_id, owner);
     if (id == AST_NODE_ID_INVALID) return false;
     if (profile && profile->publish_ext_facts &&
             !profile->publish_ext_facts(root, index)) return false;
-    bool is_function = ast_index_node_is_function(root);
-    if (is_function) {
-        AstFunctionId function_id = ast_index_add_function(index, root,
-            parent_function);
-        if (function_id == AST_FUNCTION_ID_INVALID) return false;
-        index->owner_functions[id] = function_id;
-        walk.owner_function = function_id;
+    if (ast_index_node_is_function(root)) {
+        owner = ast_index_add_function(index, root, parent_function);
+        if (owner == AST_FUNCTION_ID_INVALID) return false;
+        index->owner_functions[id] = owner;
     }
-    ast_visit_core_children(root, ast_index_visit, &walk);
-    if (profile && profile->visit_ext_children) {
-        profile->visit_ext_children(root, ast_index_visit, &walk);
+    // long sibling chains must use work-list storage instead of native frames.
+    AstIndexWalk walk = {index, profile, lam::ArrayList<AstIndexEdge>(MEM_CAT_TEMP, 0), false};
+    ast_index_push_children(&walk, root, owner);
+    while (!walk.failed && !walk.pending.empty()) {
+        AstIndexEdge edge = walk.pending.back();
+        walk.pending.remove(walk.pending.size() - 1);
+        ast_index_visit(&walk, edge);
     }
     return !walk.failed;
 }

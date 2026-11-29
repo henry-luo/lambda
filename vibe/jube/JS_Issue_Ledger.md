@@ -850,6 +850,115 @@ high review resolves; localized card and text differences remain.
 
 ## 13. Web Platform: DOM, CSSOM, Events & Fetch (JS13)
 
+<a id="js13-l102"></a>
+
+### JS13-L102 — `Element.hasAttributeNS()` is absent — **FIXED**
+
+**2026-11-28.** After JS13-L101, Monarch's Mux template renderer aborts when
+it queries a boolean attribute by namespace and local name. `hasAttributeNS()`
+is now published on Element through the DOM catalog. It shares expanded-name
+lookup with the other native attribute operations and preserves nullable
+namespace conversion, exact local-name matching and empty-value presence
+(**D6.3.3 / D8.4.4 / D9.5.4 / D9.5.6v2**).
+[DOM Standard](https://dom.spec.whatwg.org/#dom-element-hasattributens).
+
+The focused fixture matches Chromium for parsed HTML and SVG, two namespaces
+sharing one qualified name, removal and argument and receiver validation.
+Both forced-collection tiers pass. The standalone package now creates the
+nested media tree and reaches `customElements.upgrade()` during media-control
+initialization. Both ordinary Monarch pairs reach the site's application
+error with consent still visible, at 47.77% and 47.89% mean error (**D10.1.7**).
+[Regression](../../test/online/render_attribute_presence_ns.test.cjs).
+
+<a id="js13-l101"></a>
+
+### JS13-L101 — Inert template children expose the registered custom prototype — **FIXED**
+
+**2026-11-28.** Monarch's Mux player clones inert template content and reads a
+part's property before setting it. The wrapped `media-theme` had never run its
+constructor, but the generic prototype lookup exposed the registered getter
+and its private-field read threw. Plain DOM wrappers now expose their native
+interface. The existing `HTMLElement` constructor installs the registered
+prototype when construction starts (**D6.3.3 / D8.4.4 / D9.5.4 / D9.5.6v2**).
+[HTML Standard upgrade steps](https://html.spec.whatwg.org/multipage/custom-elements.html#upgrades).
+
+The reduced control matches Chromium before and after insertion in a shadow
+root. It covers wrapper identity and preservation of a property assigned
+before upgrade. It passes in both JavaScript tiers under forced collection.
+The existing custom-element lifecycle golden and all 630 JavaScript layouts
+also pass. The standalone Mux distribution advances to its next template
+operation, a call to `Element.hasAttributeNS()`.
+[Regression](../../test/online/render_custom_element_template.test.cjs).
+
+<a id="js13-l100"></a>
+
+### JS13-L100 — `Element.outerHTML` assignment leaves the old node attached — **FIXED for HTML documents**
+
+**2026-11-28.** After JS13-L99 allows Overpass to mount, its title splitter
+generates letter markup but assigns it to a getter-only `outerHTML` surface.
+All three temporary nodes remain attached after the assignments, and the
+splitter discards them when assembling the lines. The declared Element
+accessor now parses in the parent context and uses the existing backed
+fragment replacement. Replacement removes the old child before insertion so
+live ranges collapse to its position. The grouped childList record includes
+the previous and next siblings (**D6.3.3 / D8.4.4 / D9.5.4 / D9.5.6v2**).
+[HTML Standard §8.5.6](https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#the-outerhtml-property).
+
+The focused controls cover table and SVG insertion, inert scripts, observer
+records, range rebasing, custom-element connection at the microtask
+checkpoint, branding and null assignment. Both native controls and their
+forced-collection repeat pass. Pinned Chromium 148 passes the connected-tree
+control and throws `NoModificationAllowedError` in the parentless and
+direct-fragment-parent cases. Those cases follow the HTML Standard's current
+steps in Radiant. [Regression](../../test/online/render_outer_html.test.cjs).
+
+<a id="js13-l99"></a>
+
+### JS13-L99 — XMLHttpRequest exposes raw HTTP status lines as response fields — **FIXED**
+
+**2026-11-28.** Overpass's Nuxt startup awaits the public CMS response through
+a fetch polyfill. XHR delivers the response, but `getAllResponseHeaders()`
+includes `HTTP/2 200` as its first line. Header validation throws inside
+the load callback and leaves the startup plugin promise pending. Both XHR
+modes now use Fetch's final, filtered response headers. The private XHR slot
+keeps the list traced through delivery and releases it when the request is
+reset. Single-field queries share the Fetch lookup. The full list uses XHR's
+uppercase comparison for field order (**D6.3.3 / D8.4.4 / D9.5.6v2**).
+[XMLHttpRequest Standard §3.6.4–5](https://xhr.spec.whatwg.org/#the-getallresponseheaders()-method).
+
+The same-origin redirect fixture fails on the preceding release and passes in
+both XHR modes in the new release and Chromium. It covers duplicate fields,
+order with punctuation, cookie-header filtering, response body consumption
+and reopen. All 45 focused native checks and the two forced-collection checks
+pass. Two ordinary Overpass pairs
+restore the navigation, hire form and hero photo at **11.62%** mean error.
+The main title stays hidden under the selected frame and the page stays high
+(**D10.1.7**). [Regression](../../test/online/render_xhr_response_headers.test.cjs).
+
+<a id="js13-l98"></a>
+
+### JS13-L98 — Canvas measurement omits vertical text bounds — **FIXED for the alphabetic baseline**
+
+**2026-11-28.** Claude Customers' hero reaches font settlement, then uses
+`actualBoundingBoxAscent` and `actualBoundingBoxDescent` to position the
+title. The existing width-only result turns the baseline variables into
+`NaN`. The Canvas binding now reads signed ink bounds and the resolved
+face's ascent and descent from Input's shared font handle. CoreText uses
+cached shaping and glyph outlines. The other backends use glyph bearings.
+HTML Canvas and the measurement-only OffscreenCanvas share the adapter
+(**D6.3.3 / D8.4.4 / D9.1.1v4 / D9.1.3v2 / D9.5.6v2**).
+[Canvas TextMetrics](https://html.spec.whatwg.org/multipage/canvas.html#textmetrics).
+
+The native regression fails on the preceding release and passes on the
+repaired release and Chromium. It covers signed ink, blanks, stable face
+metrics, font-size changes and styling a visible block from measured text.
+All 41 focused checks and the forced-collection repeat pass. Both ordinary
+Claude Customers pairs recover the title. The photo split remains and
+traces to the computed scroll margin (RI-282). Mean error is 14.10% and
+13.60% at the existing frame (**D10.1.7**). Branded `TextMetrics`, other
+text baselines and document-connected Canvas faces remain outside this
+qualification. [Regression](../../test/online/render_canvas_text_metrics.test.cjs).
+
 <a id="js13-l97"></a>
 
 ### JS13-L97 — The MVP console omits assert — **FIXED**
@@ -3453,7 +3562,7 @@ logs, HTTP checks and lifecycle replays). Early sandbox diagnostics stuck before
 JavaScript in dyld are excluded from the failure evidence.
 
 
-### JS13-L17 — Canvas gradient paint objects are absent — **FEATURE GAP**
+### JS13-L17 — Canvas gradient paint objects — **RADIAL FIXED, LINEAR OPEN**
 
 **2026-11-20.** Host profile **D8.4.4**; graphics boundary
 **D9.5.1 / D9.5.6v2**, ownership **D5.5.1**. No formal ruling changes.
@@ -3476,6 +3585,16 @@ live omissions solely to gradients. No timer advance, forced visibility or
 new Canvas subsystem is introduced in this major-difference round. Gladia
 remains high severity. Evidence: `temp/online-visual-round103/`, including
 `canvas-gradient-control.{html,log}`, downloaded scripts and the loaded pair.
+
+**2026-11-28 qualification.** Commit `fa3611b79` adds a branded
+`CanvasGradient` with ordered stops and retains its identity across Canvas
+state changes. The native painter synchronously borrows the resolved stops
+for two-circle radial fills, strokes and text (**D5.5.2 / D6.3.3 / D8.4.4 /
+D9.5.6v2**). Seven native, seven forced collection and seven Chromium
+controls cover the radial profile. Its ordinary Gladia pairs restore the
+purple background. RI-280 separately restores the primary action.
+[Round 225](../../test/online/comparison/repairs.html#round-225) clears Gladia
+under **D10.1.7**. The linear constructor remains open.
 
 ### JS13-L16 — Image request state, decode promises and initial completion — **FIXED for the native image profile**
 

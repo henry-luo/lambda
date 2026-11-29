@@ -55,13 +55,13 @@ function compareImages(left, right) {
         }
         if (Math.sqrt(square / 3) > 0.12) changed++;
     }
-    const meanError = error / a.length;
+    const meanDiff = error / a.length;
     const changedArea = changed / (a.length / 3);
     const blankMismatch = Math.min(leftVariation, rightVariation) < 0.001 &&
-        Math.max(leftVariation, rightVariation) > 0.01 && changedArea >= 0.12 && meanError >= 0.02;
-    return {mean_error: meanError, changed_area: changedArea,
+        Math.max(leftVariation, rightVariation) > 0.01 && changedArea >= 0.12 && meanDiff >= 0.02;
+    return {mean_diff: meanDiff, changed_area: changedArea,
         blank_mismatch: blankMismatch,
-        major_candidate: blankMismatch || (meanError >= 0.12 && changedArea >= 0.35),
+        major_candidate: blankMismatch || (meanDiff >= 0.12 && changedArea >= 0.35),
         dimensions_match: left.width === right.width && left.height === right.height};
 }
 
@@ -89,22 +89,22 @@ function captureTimingError(capture) {
 }
 
 function reviewHtml(rows, output, snapshots, generatedAt) {
-    const image = (file) => escapeHtml(path.relative(output, path.join(snapshots, file)));
-    const severityCounts = Object.fromEntries(['critical', 'high', 'low'].map((severity) =>
+    const image = (file) => escapeHtml(path.relative(path.resolve(output), path.resolve(snapshots, file)));
+    const severityCounts = Object.fromEntries(['miserable', 'poor', 'close'].map((severity) =>
         [severity, rows.filter((row) => row.severity === severity).length]));
     return `<!doctype html><meta charset="utf-8"><title>Online snapshot comparison</title>
 <style>body{font:16px system-ui;margin:24px;background:#eee}article{background:white;padding:12px;margin:16px 0}
 .pair{display:flex;gap:12px}.pair a{width:50%}img{width:100%;border:1px solid #aaa}h2{font-size:18px}
 input{padding:8px;width:360px}.hidden{display:none}small{display:block}.severity{font-weight:700;padding:2px 7px;border-radius:4px}
-.critical{background:#8b0000;color:white}.high{background:#b54708;color:white}.low{background:#e5e7eb;color:#222}</style>
-<h1>Online snapshot comparison</h1><p>Generated ${escapeHtml(generatedAt)}. ${rows.length} catalog pages, ordered by severity: ${severityCounts.critical} critical, ${severityCounts.high} high and ${severityCounts.low} low. Critical means the comparison is blocked by a capture or image problem; high means an automated major difference or a major omission retained in visual review; low means below the major triage threshold. Coarse 120 × 80 RGB averages suppress fine text noise.
-Major candidate: mean channel error ≥12% and changed area ≥35% (RGB distance &gt;12%),
-or a nearly uniform image against content with mean error ≥2% and changed area ≥12%.
+.miserable{background:#8b0000;color:white}.poor{background:#b54708;color:white}.close{background:#e5e7eb;color:#222}</style>
+<h1>Online snapshot comparison</h1><p>Generated ${escapeHtml(generatedAt)}. ${rows.length} catalog pages, ordered by severity: ${severityCounts.miserable} miserable, ${severityCounts.poor} poor and ${severityCounts.close} close. Miserable means the comparison is blocked by a capture or image problem; poor means an automated major difference or a major omission retained in visual review; close means below the major triage threshold. Coarse 120 × 80 RGB averages suppress fine text noise.
+Major candidate: mean channel diff ≥12% and changed area ≥35% (RGB distance &gt;12%),
+or a nearly uniform image against content with mean diff ≥2% and changed area ≥12%.
 These are review candidates, not confirmed engine defects. Live content, animation, consent and capture dates can differ.</p>
-<input id="filter" placeholder="Filter label or URL"><label><input id="high" type="checkbox" style="width:auto"> Critical and high severity only</label>
+<input id="filter" placeholder="Filter label or URL"><label><input id="poor-filter" type="checkbox" style="width:auto"> Miserable and poor pages only</label>
 ${rows.map((row) => `<article data-search="${escapeHtml(row.label + ' ' + row.url)}" data-severity="${row.severity}">
 <h2><span class="severity ${row.severity}">${row.severity.toUpperCase()}</span> ${escapeHtml(row.label)} — ${row.status === 'compared' ?
-    `${(row.mean_error * 100).toFixed(1)}% mean error; ${(row.changed_area * 100).toFixed(1)}% area${row.major_candidate ? ' · MAJOR CANDIDATE' : ''}` : escapeHtml(row.status)}</h2>
+    `${(row.mean_diff * 100).toFixed(1)}% mean diff; ${(row.changed_area * 100).toFixed(1)}% area${row.major_candidate ? ' · MAJOR CANDIDATE' : ''}` : escapeHtml(row.status)}</h2>
 <a href="${escapeHtml(row.url)}">${escapeHtml(row.url)}</a><small>${escapeHtml(row.error)}</small>
 ${row.lambda_settle_ms !== undefined || row.browser_settle_ms !== undefined ?
     `<small>Post-load window: Lambda ${escapeHtml(row.lambda_settle_ms)} ms · Chromium ${escapeHtml(row.browser_settle_ms)} ms.</small>` : ''}
@@ -119,8 +119,8 @@ ${row.status === 'compared' ? `<div class="pair"><a href="${image(row.lambda_sna
 <a href="${image(row.browser_snapshot)}">Chromium<img loading="lazy" src="${image(row.browser_snapshot)}"></a></div>` : ''}</article>`).join('\n')}
 <script>function filter(){for(const a of document.querySelectorAll('article'))a.classList.toggle('hidden',
 !a.dataset.search.toLowerCase().includes(document.querySelector('#filter').value.toLowerCase())||
-(document.querySelector('#high').checked&&a.dataset.severity==='low'))}
-document.querySelector('#filter').oninput=filter;document.querySelector('#high').onchange=filter;</script>`;
+(document.querySelector('#poor-filter').checked&&a.dataset.severity==='close'))}
+document.querySelector('#filter').oninput=filter;document.querySelector('#poor-filter').onchange=filter;</script>`;
 }
 
 function main(args = process.argv.slice(2)) {
@@ -173,13 +173,13 @@ function main(args = process.argv.slice(2)) {
     for (const row of rows) {
         row.manual_major_remaining = manualMajor.get(row.label) || '';
         if (row.status !== 'compared' || row.dimensions_match === false) {
-            row.severity = 'critical';
+            row.severity = 'miserable';
             row.severity_reason = row.dimensions_match === false ? 'Image dimensions differ.' : 'A complete image comparison is unavailable.';
         } else if (row.major_candidate || row.manual_major_remaining) {
-            row.severity = 'high';
+            row.severity = 'poor';
             row.severity_reason = row.manual_major_remaining || 'Automated broad-difference threshold reached.';
         } else {
-            row.severity = 'low';
+            row.severity = 'close';
             row.severity_reason = 'Below the major triage threshold.';
         }
     }
@@ -188,16 +188,16 @@ function main(args = process.argv.slice(2)) {
 }
 
 function writeComparisonReport(rows, output, snapshots, generatedAt = new Date().toISOString()) {
-    const severityRank = {critical: 0, high: 1, low: 2};
+    const severityRank = {miserable: 0, poor: 1, close: 2};
     rows.sort((a, b) => severityRank[a.severity] - severityRank[b.severity] ||
-        (b.mean_error || 0) - (a.mean_error || 0) ||
+        (b.mean_diff || 0) - (a.mean_diff || 0) ||
         (b.changed_area || 0) - (a.changed_area || 0) || a.label.localeCompare(b.label));
     fs.mkdirSync(output, {recursive: true});
     const summary = {catalog: rows.length, compared: rows.filter((r) => r.status === 'compared').length,
         generated_at: generatedAt,
         major_candidates: rows.filter((r) => r.major_candidate).length,
         manual_major_omissions: rows.filter((r) => r.manual_major_remaining && !r.major_candidate).length,
-        severity: Object.fromEntries(['critical', 'high', 'low'].map((severity) =>
+        severity: Object.fromEntries(['miserable', 'poor', 'close'].map((severity) =>
             [severity, rows.filter((r) => r.severity === severity).length])),
         unavailable: rows.filter((r) => r.status !== 'compared').length,
         dimension_mismatches: rows.filter((r) => r.dimensions_match === false).length};

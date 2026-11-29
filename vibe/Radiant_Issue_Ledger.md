@@ -20,33 +20,33 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
-<a id="ri-292"></a>
+<a id="ri-306"></a>
 
-- [RI-292 — A replacement scene starts its clock before a blocked load](<Radiant_Issue_Ledger (fixed).md#ri-292>).
+- [RI-306 — A replacement scene starts its clock before a blocked load](<Radiant_Issue_Ledger (fixed).md#ri-306>).
 
-<a id="ri-291"></a>
+<a id="ri-305"></a>
 
-- [RI-291 — DOM-mounted shader maps are read only as typed values](<Radiant_Issue_Ledger (fixed).md#ri-291>).
+- [RI-305 — DOM-mounted shader maps are read only as typed values](<Radiant_Issue_Ledger (fixed).md#ri-305>).
 
-<a id="ri-290"></a>
+<a id="ri-304"></a>
 
-- [RI-290 — Partial repaint after a composited frame obscures the Garage](<Radiant_Issue_Ledger (fixed).md#ri-290>).
+- [RI-304 — Partial repaint after a composited frame obscures the Garage](<Radiant_Issue_Ledger (fixed).md#ri-304>).
 
-<a id="ri-289"></a>
+<a id="ri-303"></a>
 
-- [RI-289 — Resumed Scene3D clocks mix native clock domains and stop ticking](<Radiant_Issue_Ledger (fixed).md#ri-289>).
+- [RI-303 — Resumed Scene3D clocks mix native clock domains and stop ticking](<Radiant_Issue_Ledger (fixed).md#ri-303>).
 
-<a id="ri-288"></a>
+<a id="ri-302"></a>
 
-- [RI-288 — Audio parameter edits rescan detailed visual scene sources](<Radiant_Issue_Ledger (fixed).md#ri-288>).
+- [RI-302 — Audio parameter edits rescan detailed visual scene sources](<Radiant_Issue_Ledger (fixed).md#ri-302>).
 
-<a id="ri-287"></a>
+<a id="ri-301"></a>
 
-- [RI-287 — Resuming a scene can count time spent in a blocked input handler](<Radiant_Issue_Ledger (fixed).md#ri-287>).
+- [RI-301 — Resuming a scene can count time spent in a blocked input handler](<Radiant_Issue_Ledger (fixed).md#ri-301>).
 
-<a id="ri-286"></a>
+<a id="ri-300"></a>
 
-### RI-286 — Native layout custom test fails to link with the compatible input revision
+### RI-300 — Native layout custom test fails to link with the compatible input revision
 
 **Status:** open; cause unconfirmed. **Owner:** Radiant native test build under
 D9.1.3v2. **Blocks:** the complete Radiant native test gate for the compatible
@@ -58,13 +58,13 @@ failure; this points to a pre-existing test-link issue but is not a clean-build
 proof. Logs: `temp/midtown-20ms/radiant-native-debug.log`,
 `radiant-native-final.log`, and `radiant-pristine-link.log` in that directory.
 
-<a id="ri-285"></a>
+<a id="ri-299"></a>
 
-- [RI-285 — Audio-only source edits recompile Scene3D physics](<Radiant_Issue_Ledger (fixed).md#ri-285>).
+- [RI-299 — Audio-only source edits recompile Scene3D physics](<Radiant_Issue_Ledger (fixed).md#ri-299>).
 
-<a id="ri-284"></a>
+<a id="ri-298"></a>
 
-### RI-284 — A dynamically replaced Scene3D viewport has no render surface
+### RI-298 — A dynamically replaced Scene3D viewport has no render surface
 
 **Status:** open, headless observation timing under investigation. **Owner:**
 Radiant Scene3D / document rendering under D9.1.3v2 and D9.5.6v2. **Blocks:**
@@ -87,33 +87,24 @@ window. In headless mode, explicitly processing the pending render before the
 last assertion also passes 3/3; querying layout alone still fails. The original
 headless result therefore observes the replacement before it is painted and
 does not establish a native-window defect. Midtown's larger replacement exposed
-separate structured-attribute failures, tracked in LI-133 and RI-291. Evidence:
+separate structured-attribute failures, tracked in LI-133 and RI-305. Evidence:
 `temp/midtown-map-switch/`. The headless observation timing remains open.
 
-<a id="ri-283"></a>
+The concurrent merge renumbered the incoming RI-280–RI-283 as RI-294–RI-297,
+respectively, because those original IDs were already assigned on this branch.
+The local Midtown issues formerly numbered RI-284–RI-292 use
+RI-298–RI-306 because the incoming ledger already uses those IDs.
 
-### RI-283 — Configured input revision lacks Radiant gradient types
+<a id="ri-297"></a>
 
-**Status:** open. **Owner:** Lambda / Radiant dependency integration under
-D9.1.1v4 and D9.1.3v2. **Blocks:** rebuilding the configured Lambda/Radiant
-checkout to verify RI-282.
+- [RI-297 — Configured input revision lacks Radiant gradient types](<Radiant_Issue_Ledger (fixed).md#ri-297>).
 
-At Lambda revision `25cbba6d3`, the configured Radiant revision `2f2eac9`
-uses `RasterGradientStop` in `radiant/render.hpp`, but the configured
-lambda-input revision `6b66c40` does not define it. `make build` fails while
-compiling `radiant/browsing_session.cpp`, before compiling the RI-282 change;
-see `temp/midtown-resource-study/build.log`.
-The type was added by lambda-input commit `7f3e7c1`, which descends from but
-is not included in the configured input revision. The owning integration must
-select compatible revisions and verify the combined build; no submodule pointer
-or input source was changed during the Radiant resource investigation.
+<a id="ri-296"></a>
 
-<a id="ri-282"></a>
-
-### RI-282 — Reference city exhausts the native graphics resource quota
+### RI-296 — Reference city exhausts the native graphics resource quota
 
 **Status:** open. **Owner:** Radiant Scene3D / native graphics. **Blocks:**
-verification in the configured checkout; RI-283 prevents its build.
+verification with the original reference asset. RI-297 no longer blocks the build.
 D9.5.6v2 defines the scene host boundary; D9.1.3v2 assigns the renderer to
 Radiant.
 
@@ -163,18 +154,19 @@ unequal streams, pixels, edits and context loss; it failed the sharing check
 before the change. The full Scene3D native suite passed 660/660. The Radiant
 baseline passed with 8,194 passed, 296 partial and 20 skipped after installing
 its missing test-tool dependencies under `temp/`. Evidence and the compatible
-build details are in `temp/midtown-resource-study/`. These checks do not
-validate the current configured input revision or measure release performance;
-textures are still eagerly acquired and no spatial draw batching was
-implemented.
+build details were recorded under `temp/midtown-resource-study/`, which is
+absent from this checkout. On the merged revisions, the index-sharing fixture
+passes all 11 assertions; the original city asset is unavailable for replay.
+These checks do not measure release performance; textures are still eagerly
+acquired and no spatial draw batching was implemented.
 
-<a id="ri-281"></a>
+<a id="ri-295"></a>
 
-- [RI-281 — Blended transmission rejects detailed glTF vehicles](<Radiant_Issue_Ledger (fixed).md#ri-281>).
+- [RI-295 — Blended transmission rejects detailed glTF vehicles](<Radiant_Issue_Ledger (fixed).md#ri-295>).
 
 <a id="ri-280"></a>
 
-- [RI-280 — The macOS caret query aborts for a hidden text control](<Radiant_Issue_Ledger (fixed).md#ri-280>).
+- [RI-280 — Backdrop filtering writes outside the owner border](<Radiant_Issue_Ledger (fixed).md#ri-280>).
 
 <a id="ri-279"></a>
 
@@ -936,6 +928,14 @@ Evidence: Lambda `temp/online-visual-round69/card-results.json`, the four
 minimal documents and native PNGs, and `operate-static-browser.png`.
 The existing qualified round68 renderer is unchanged. No additional baseline
 is needed for this read-only diagnosis.
+
+**2026-11-28 recheck.** The current native frame shows the headline, video
+background, navigation and consent controls. The white card is still absent
+at **18.04% mean error / 47.30% changed area** under **D10.1.7**. The current
+Chromium DOM again uses a path with a missing local mask in the card widget.
+The badge and animation phase have separate differences. Evidence:
+`temp/online-visual-round249/market-current/` and
+`temp/online-visual-round249/readymag-source/browser-styles.json`.
 
 <a id="ri-116"></a>
 

@@ -151,7 +151,7 @@ const char radiant_dom_interface_decl[] =
     "    tag_name: string, local_name: string, namespace_uri: string, prefix: any,\n"
     "    id: string, class_name: string, child_element_count: int, children: any,\n"
     "    attributes: any, first_element_child: dom_node, last_element_child: dom_node,\n"
-    "    inner_html: string, dataset: any,\n"
+    "    inner_html: string, outer_html: string, dataset: any, part: any,\n"
     "    next_element_sibling: dom_node, previous_element_sibling: dom_node,\n"
     "    disabled: bool, required: bool,\n"
     "    no_validate: bool, form_no_validate: bool, open: bool, autofocus: bool,\n"
@@ -166,7 +166,7 @@ const char radiant_dom_interface_decl[] =
     "    set_attribute_node: pn(attr: any) any, set_attribute_node_ns: pn(attr: any) any,\n"
     "    remove_attribute_node: pn(attr: any) any,\n"
     "    set_attribute_ns: pn(a0: any, a1: any, a2: any) any,\n"
-    "    get_attribute_ns: fn(a0: any, a1: any) any,\n"
+    "    get_attribute_ns: fn(a0: any, a1: any) any, has_attribute_ns: fn(ns: any, local: any) bool,\n"
     "    remove_attribute_ns: pn(a0: any, a1: any) any, remove_attribute: pn(a0: any) any,\n"
     "    toggle_attribute: pn(a0: any, a1: any) any, has_attribute: fn(a0: any) any,\n"
     "    set_pointer_capture: pn(id: any) any, release_pointer_capture: pn(id: any) any, has_pointer_capture: fn(id: any) bool,\n"
@@ -1058,7 +1058,11 @@ NATIVE_PROPERTY_SET(radiant_select_value_set, "value")
 NATIVE_PROPERTY_SET(radiant_option_text_set, "text")
 NATIVE_PROPERTY_GET(radiant_element_inner_html, "innerHTML")
 NATIVE_PROPERTY_SET(radiant_element_inner_html_set, "innerHTML")
+NATIVE_PROPERTY_GET(radiant_element_outer_html, "outerHTML")
+NATIVE_PROPERTY_SET(radiant_element_outer_html_set, "outerHTML")
 NATIVE_PROPERTY_GET(radiant_element_dataset, "dataset")
+NATIVE_PROPERTY_GET(radiant_element_part, "part")
+NATIVE_PROPERTY_SET(radiant_element_part_set, "part")
 // libraries capture these declaring-interface accessors before wrapping DOM writes.
 NATIVE_PROPERTY_GET(radiant_node_value, "nodeValue")
 NATIVE_PROPERTY_SET(radiant_node_value_set, "nodeValue")
@@ -1214,6 +1218,7 @@ static const JubeMemberBind radiant_dom_html_element_members[] = {
     {name, js, NULL, NULL, NULL, NULL, JUBE_MEMBER_REQUIRED_ARGS(count - 1), JUBE_DOM_ROW_##row, count}
     ATTR_ROW("get_attribute_node", "getAttributeNode", get_attribute_node, 2),
     ATTR_ROW("get_attribute_node_ns", "getAttributeNodeNS", get_attribute_node_ns, 3),
+    ATTR_ROW("has_attribute_ns", "hasAttributeNS", has_attribute_ns, 3),
     ATTR_ROW("set_attribute_node", "setAttributeNode", set_attribute_node, 2),
     ATTR_ROW("set_attribute_node_ns", "setAttributeNodeNS", set_attribute_node, 2),
     ATTR_ROW("remove_attribute_node", "removeAttributeNode", remove_attribute_node, 2),
@@ -1241,6 +1246,8 @@ static const JubeMemberBind radiant_dom_html_element_members[] = {
     BIND_FIELD("children", radiant_dom_member_children),
     BIND_FIELD("attributes", radiant_dom_member_attributes),
     BIND_FIELD_SET_JS("inner_html", "innerHTML", radiant_element_inner_html, radiant_element_inner_html_set),
+    BIND_FIELD_SET("part", radiant_element_part, radiant_element_part_set),
+    BIND_FIELD_SET_JS("outer_html", "outerHTML", radiant_element_outer_html, radiant_element_outer_html_set),
     BIND_GET_PROTO("dataset", radiant_element_dataset),
     BIND_FIELD("first_element_child", radiant_dom_member_first_element_child),
     BIND_FIELD("last_element_child", radiant_dom_member_last_element_child),
@@ -1813,9 +1820,14 @@ RADIANT_TOKEN_LIST_METHOD(radiant_token_list_contains, JUBE_DOM_TOKEN_LIST_CONTA
 RADIANT_TOKEN_LIST_METHOD(radiant_token_list_replace, JUBE_DOM_TOKEN_LIST_REPLACE)
 RADIANT_TOKEN_LIST_METHOD(radiant_token_list_to_string, JUBE_DOM_TOKEN_LIST_TO_STRING)
 RADIANT_TOKEN_LIST_METHOD(radiant_token_list_supports, JUBE_DOM_TOKEN_LIST_SUPPORTS)
+RADIANT_TOKEN_LIST_METHOD(radiant_token_list_set_value, JUBE_DOM_TOKEN_LIST_SET_VALUE)
 
 static int radiant_token_list_value_get(Item receiver, Item* out) {
     return radiant_token_list_to_string(receiver, NULL, 0, out);
+}
+
+static int radiant_token_list_value_set(Item receiver, Item value, Item* out) {
+    return radiant_token_list_set_value(receiver, &value, 1, out);
 }
 
 static int radiant_options_selected_index_get(Item receiver, Item* out) {
@@ -1930,7 +1942,7 @@ static const JubeMemberBind radiant_named_node_map_members[] = {
 
 static const JubeMemberBind radiant_dom_token_list_members[] = {
     BIND_FIELD("length", radiant_collection_length_get),
-    BIND_FIELD("value", radiant_token_list_value_get),
+    BIND_FIELD_SET("value", radiant_token_list_value_get, radiant_token_list_value_set),
     {"item", NULL, NULL, NULL, radiant_collection_item, NULL,
      JUBE_MEMBER_NON_ENUMERABLE},
     BIND_CALL("add", radiant_token_list_add),

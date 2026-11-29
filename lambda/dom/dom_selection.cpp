@@ -546,7 +546,8 @@ static RangeClientRectCollector js_range_collect_client_rects(
         // Editor decorations need the same glyph resolver as the caret; the
         // null-context fallback distributes offsets evenly across proportional text.
         UiContext* ui = doc ? static_cast<UiContext*>(doc->js.host_ui_context) : nullptr;
-        dom_range_for_each_rect(r, ui, js_range_collect_rect, &collector);
+        if (host) dom_range_for_each_rect(r, ui, js_range_collect_rect, &collector);
+        else dom_range_for_each_client_rect(r, ui, js_range_collect_rect, &collector);
     }
     collector.array = array_root.get();
     collector.array_handle = nullptr;

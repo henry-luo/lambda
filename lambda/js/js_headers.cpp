@@ -8,7 +8,10 @@
 #include "lambda/core/name_pool.hpp"
 #include "lib/utf.h"
 #include "lib/str.h"
+#include "lib/strbuf.h"
 #include "lib/mem.h"
+#include "lib/ownership.hpp"
+#include <cstdlib>
 #include <cstring>
 
 enum HeaderOperation {
@@ -307,6 +310,76 @@ Item js_headers_clone(Item headers) {
     return header_create_with_list(ItemNull, list.get(), immutable);
 }
 
+static Item header_lookup(Item entries, Item name, HeaderOperation operation) {
+    RootFrame roots(5);
+    Rooted<Item> list(roots, entries), key(roots, name), pair(roots, ItemNull);
+    Rooted<Item> value(roots, ItemNull), result(roots, ItemNull);
+    if (operation == HEADER_COOKIES) result.set(js_array_new(0));
+    for (int64_t i = 0, count = js_array_length(list.get()); i < count; i++) {
+        pair.set(js_elements_get_int(list.get(), i));
+        const String* candidate = it2s(js_elements_get_int(pair.get(), 0));
+        const String* search = it2s(key.get());
+        if (str_icmp(candidate->chars, candidate->len, search->chars, search->len)) continue;
+        if (operation == HEADER_HAS) return (Item){.item = ITEM_TRUE};
+        value.set(js_elements_get_int(pair.get(), 1));
+        if (operation == HEADER_COOKIES) JS_RETURN_IF_ERROR(js_array_push(result.get(), value.get()));
+        else if (result.get().item == ItemNull.item) result.set(value.get());
+        else {
+            result.set(js_add(result.get(), js_name_item(", ")));
+            JS_RETURN_IF_ERROR(result.get());
+            result.set(js_add(result.get(), value.get())); JS_RETURN_IF_ERROR(result.get());
+        }
+    }
+    return operation == HEADER_HAS ? (Item){.item = ITEM_FALSE} : result.get();
+}
+
+Item js_headers_response_value(Item headers, Item byte_name) {
+    Item state = header_state(headers, JS_CLASS_HEADERS);
+    JS_RETURN_IF_ERROR(state);
+    return header_lookup(js_elements_get_int(state, HEADER_LIST), byte_name, HEADER_GET);
+}
+
+Item js_headers_response_text(Item headers) {
+    Item state = header_state(headers, JS_CLASS_HEADERS);
+    JS_RETURN_IF_ERROR(state);
+    Item list = js_elements_get_int(state, HEADER_LIST);
+    size_t count = (size_t)js_array_length(list);
+    if (!count) return js_name_item("");
+    struct HeaderField { const String* name; const String* value; };
+    lam::Temp<HeaderField> ordered = lam::temp_array<HeaderField>(count, MEM_CAT_JS_RUNTIME);
+    if (!ordered) return ItemError;
+    size_t length = 0;
+    for (size_t i = 0; i < count; i++) {
+        Item pair = js_elements_get_int(list, i);
+        ordered[i] = {it2s(js_elements_get_int(pair, 0)), it2s(js_elements_get_int(pair, 1))};
+        length += ordered[i].name->len + ordered[i].value->len + 4;
+    }
+    // xhr retains an uppercase comparison for field names (XHR Standard §3.6.5).
+    qsort(ordered.get(), count, sizeof(HeaderField), [](const void* left, const void* right) {
+        const String* a = ((const HeaderField*)left)->name;
+        const String* b = ((const HeaderField*)right)->name;
+        size_t common = a->len < b->len ? a->len : b->len;
+        for (size_t i = 0; i < common; i++) {
+            unsigned char x = a->chars[i], y = b->chars[i];
+            if (x >= 'a' && x <= 'z') x -= 'a' - 'A';
+            if (y >= 'a' && y <= 'z') y -= 'a' - 'A';
+            if (x != y) return (int)x - (int)y;
+        }
+        return (a->len > b->len) - (a->len < b->len);
+    });
+    StrBuf* text = strbuf_new_cap(length + 1);
+    if (!text) return ItemError;
+    for (size_t i = 0; i < count; i++) {
+        const String* name = ordered[i].name;
+        const String* value = ordered[i].value;
+        strbuf_append_str_n(text, name->chars, name->len);
+        strbuf_append_str_n(text, ": ", 2);
+        strbuf_append_str_n(text, value->chars, value->len);
+        strbuf_append_str_n(text, "\r\n", 2);
+    }
+    return js_strbuf_take_item(text);
+}
+
 static Item header_constructor(Item callee, Item receiver, Item* args, int argc, uint64_t* home) {
     if (!js_is_object_value(js_get_new_target())) return js_throw_type_error("Headers requires new");
     RootFrame roots(2);
@@ -390,21 +463,7 @@ static Item header_method(Item callee, Item receiver, Item* args, int argc, uint
         JS_RETURN_IF_ERROR(js_elements_set_int_direct(state.get(), HEADER_LIST, result.get()));
         return make_js_undefined();
     }
-    if (operation == HEADER_COOKIES) result.set(js_array_new(0));
-    for (int64_t i = 0, count = js_array_length(list.get()); i < count; i++) {
-        pair.set(js_elements_get_int(list.get(), i));
-        if (strcmp(it2s(js_elements_get_int(pair.get(), 0))->chars, it2s(key.get())->chars)) continue;
-        if (operation == HEADER_HAS) return (Item){.item = ITEM_TRUE};
-        value.set(js_elements_get_int(pair.get(), 1));
-        if (operation == HEADER_COOKIES) JS_RETURN_IF_ERROR(js_array_push(result.get(), value.get()));
-        else if (result.get().item == ItemNull.item) result.set(value.get());
-        else {
-            result.set(js_add(result.get(), js_name_item(", ")));
-            JS_RETURN_IF_ERROR(result.get());
-            result.set(js_add(result.get(), value.get())); JS_RETURN_IF_ERROR(result.get());
-        }
-    }
-    return operation == HEADER_HAS ? (Item){.item = ITEM_FALSE} : result.get();
+    return header_lookup(list.get(), key.get(), operation);
 }
 
 Item js_install_headers(Item global) {

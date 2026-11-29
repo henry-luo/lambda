@@ -201,8 +201,7 @@ static size_t fetch_header_cb(char* buffer, size_t size, size_t nmemb, void* use
         if (fw->response.data) fw->response.data[0] = '\0';
     }
 
-    // XHR consumes these exact response header lines after the shared fetch
-    // transport returns to the document thread.
+    // preserve the transport blocks so Headers can select the final response.
     char* header = mem_dup_n(buffer, total, MEM_CAT_JS_RUNTIME);
     if (!header) return 0;
     size_t header_len = total;
@@ -383,8 +382,7 @@ static void fetch_work_cb(uv_work_t* req) {
 // =============================================================================
 
 static Item build_response_object(JsFetchWork* fw) {
-    RootFrame roots(4);
-    Rooted<Item> response(roots, ItemNull);
+    RootFrame roots(3);
     Rooted<Item> headers(roots, js_headers_create_http(fw->response_headers, fw->response_header_count));
     Rooted<Item> status_text(roots, ItemNull), url(roots, ItemNull);
     JS_RETURN_IF_ERROR(headers.get());
@@ -406,33 +404,9 @@ static Item build_response_object(JsFetchWork* fw) {
     url.set(make_string_item(fw->url));
     if (fw->response.length > INT_MAX) return dom_realm_throw_type_error("Response body is too large");
     // the response owns a traced byte buffer; no realm-wide body index or retention cap.
-    response.set(dom_realm_response_from_bytes(fw->response.data,
+    return dom_realm_response_from_bytes(fw->response.data,
         (int)fw->response.length, headers.get(), (int)fw->status_code,
-        status_text.get(), url.get(), fw->redirected));
-    JS_RETURN_IF_ERROR(response.get());
-
-    // XMLHttpRequest reuses fetch's worker transport. Preserve the response
-    // headers in its response handoff without exposing another curl path.
-    size_t headers_len = 0;
-    for (int i = 0; i < fw->response_header_count; i++) {
-        headers_len += strlen(fw->response_headers[i]) + 2;
-    }
-    char* headers_text = (char*)mem_calloc(1, headers_len + 1, MEM_CAT_JS_RUNTIME);
-    if (headers_text) {
-        char* cursor = headers_text;
-        for (int i = 0; i < fw->response_header_count; i++) {
-            size_t line_len = strlen(fw->response_headers[i]);
-            memcpy(cursor, fw->response_headers[i], line_len);
-            cursor += line_len;
-            *cursor++ = '\r';
-            *cursor++ = '\n';
-        }
-        dom_realm_set_cstr(response.get(), "__xhr_response_headers",
-                           make_string_item(headers_text, headers_len));
-        mem_free(headers_text);
-    }
-
-    return response.get();
+        status_text.get(), url.get(), fw->redirected);
 }
 
 // =============================================================================

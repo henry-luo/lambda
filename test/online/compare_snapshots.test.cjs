@@ -38,8 +38,8 @@ function image(width, height, pixel) {
 test('identical images and transparent white have no difference', () => {
     const white = image(1200, 800, () => [255, 255, 255, 255]);
     const transparent = image(1200, 800, () => [0, 0, 0, 0]);
-    assert.equal(compareImages(white, white).mean_error, 0);
-    assert.equal(compareImages(white, transparent).mean_error, 0);
+    assert.equal(compareImages(white, white).mean_diff, 0);
+    assert.equal(compareImages(white, transparent).mean_diff, 0);
 });
 
 test('missing a large hero region is a major review candidate', () => {
@@ -61,7 +61,7 @@ test('dimension mismatch stays explicit even when colors match', () => {
     const b = image(600, 400, () => [255, 255, 255, 255]);
     const result = compareImages(a, b);
     assert.equal(result.dimensions_match, false);
-    assert.equal(result.mean_error, 0);
+    assert.equal(result.mean_diff, 0);
 });
 
 test('blank output remains a candidate against sparse document content', () => {
@@ -71,5 +71,5 @@ test('blank output remains a candidate against sparse document content', () => {
     const result = compareImages(blank, document);
     assert.equal(result.blank_mismatch, true);
     assert.equal(result.major_candidate, true);
-    assert.ok(result.mean_error < 0.12);
+    assert.ok(result.mean_diff < 0.12);
 });
