@@ -2796,6 +2796,11 @@ degrees. CSS determines the viewport size; `viewBox` and
 | `clip(label, tracks, options?)`, `track(path, times, values, kind?, options?)` | Declarative animation clip/track; [character animation](#22-scene3dmotion--character-animation) adds motion tools |
 | `transform(position?, rotation?, scale?)^`, `multiply(a, b)^`, `point(matrix, position)^` | Pure matrix construction, composition and point transformation |
 
+`load` accepts `'cast-shadow': false` to disable shadow casting on every
+imported mesh while preserving its ability to receive shadows. Omitting the
+option leaves the meshes' existing flags unchanged. Asset loading constructs a
+scene value under S12.1.1v5; rendering crosses the D9.5.6v2 host boundary.
+
 ### Masked and reference-pose animation layers
 
 A `keyframe-track` accepts `weight` in [0,1] (default 1). Its contribution is
@@ -4643,8 +4648,9 @@ factor. Negative/out-of-range absorption colors diagnose when sampled.
 
 The native glass profile shares one opaque-scene capture, uses bounded rough
 screen refraction plus environment/background fallback, and renders before
-ordinary alpha blending. It supports opaque/masked coverage; alpha-blended
-transmission is diagnosed. Glass objects sample the same opaque image and do
+ordinary alpha blending. Opaque, masked and alpha-blended glass coverage draw
+once in the linear transmission pass; blended glass is sorted back to front.
+Glass objects sample the same opaque image and do
 not refract each other. HTML behind the viewport is not a refraction source.
 See the [limits and defaults](../vibe/radiant/Radiant_Design_WebGL.md#transmission-m5-selected-profile).
 

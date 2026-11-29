@@ -325,9 +325,11 @@ or the linear background when no environment is selected. Transmissive
 objects sample the same opaque image: they do not refract each other.
 Ordinary transparent objects behind glass can be occluded; HTML is never a
 refraction source. The
-first profile supports opaque/masked coverage and diagnoses alpha-blended
-transmission; existing ordinary transparency stays on its established path.
-Shadow casting is solid unless disabled. There are no caustics, multiple
+profile supports opaque, masked and alpha-blended transmission coverage.
+Blended glass draws once in the linear transmission pass, back to front after
+opaque-coverage glass; ordinary transparency stays on its established path
+(D9.5.6v2). Opaque glass casts solid shadows unless disabled; blended glass
+does not cast transmitting shadows. There are no caustics, multiple
 internal interfaces, dispersion or ray-traced volumes.
 
 Import/export represents the selected properties of

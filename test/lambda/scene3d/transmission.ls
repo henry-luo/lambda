@@ -2,7 +2,6 @@
 import s: lambda.scene3d
 fn scene(options = {}, kind = 'physical') any^ => s.scene([s.camera(), s.mesh(s.box(), s.material(kind, {id: "glass", *: options}))])
 fn message(description) any^ => s.normalize(description) ^ { ^.message }
-fn export_message(description) any^ => format(description, 'gltf') ^ { ^.message }
 fn animated(key, values, kind = 'number') any^ => s.scene([s.camera(), s.mesh(s.box(), s.material('physical', {id: "glass"})),
     s.clip("glass-change", [s.track("glass." ++ key, [0.0, 1.0], values, kind)])]);
 [
@@ -22,9 +21,9 @@ fn animated(key, values, kind = 'number') any^ => s.scene([s.camera(), s.mesh(s.
  contains(message(scene({'attenuation-distance': 0.0})), "physical material factor"),
  contains(message(scene({'attenuation-color': "#zzzzzz"})), "attenuation color"),
  contains(message(scene({transmission: 1.0}, 'standard')), "physical material factor"),
- contains(message(scene({transmission: 1.0, 'alpha-mode': 'blend'})), "coverage"),
- contains(message(scene({transmission: 1.0, opacity: 0.5})), "coverage"),
- contains(export_message(scene({transmission: 1.0, 'alpha-mode': 'blend'})), "coverage"),
+ s.validate(scene({transmission: 1.0, 'alpha-mode': 'blend'}))^,
+ s.validate(scene({transmission: 1.0, opacity: 0.5}))^,
+ (parse(format(scene({transmission: 1.0, 'alpha-mode': 'blend'}), 'gltf')^, 'json')^).materials[0].alphaMode == "BLEND",
  contains(message(scene({'thickness-texture': "missing"})), "reference"),
  s.validate(s.scene([s.camera(), s.resources([s.texture("glass.png", {id: "layer"})]),
     s.mesh(s.box(), s.material('physical', {transmission: 1.0, 'transmission-texture': "layer", 'thickness-texture': "layer"}))]))^

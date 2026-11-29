@@ -7,9 +7,12 @@ let REFERENCES = ["id", "geometry", "material", "texture", "skeleton",
 // shared with lambda.scene3d.motion, which compiles a character's body the same way
 pub fn rewrite(n, prefix, options) element {
     let kind = name(n)
-    let attrs = map([for (k, v in n where k is string or k is symbol)
+    let source_attrs = map([for (k, v in n where k is string or k is symbol)
         (string(k), if (contains(REFERENCES, string(k))) prefixed(v, prefix)
             else if (kind == 'keyframe-track' and string(k) == "path") prefixed(v, prefix) else v)])
+    // Imported meshes may opt out of casting while continuing to receive scene shadows.
+    let attrs = if (kind == 'mesh' and options["cast-shadow"] != null)
+        {*: source_attrs, 'cast-shadow': options["cast-shadow"]} else source_attrs
     // `lights: false` drops imported punctual lights so the caller's scene lighting stands alone.
     let children = [for (child in ((content(n)) ^ { [] }) where ((options.lights != false or name(child) != 'light') ^ { false })) rewrite(child, prefix, options)]
     // Lambda tags are static; share attribute/reference traversal across tag constructors.

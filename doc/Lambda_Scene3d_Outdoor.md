@@ -136,8 +136,8 @@ an explicitly chosen phase-rate mapping rather than an implied correspondence.
 
 Supply actual stream/pond geometry and optical depth from the world state. Use
 world-unit geometry (or account for the existing thickness/world-scale contract)
-and set the water drawable's `cast-shadow:false`: this transmission profile has
-opaque/masked coverage and does not implement transmitting shadows. A painted
+and set the water drawable's `cast-shadow:false`: the transmission profile
+does not implement transmitting shadows. A painted
 water material creates no source, volume or routing. Eden still owns its fixed
 hydrology step, surface storage, discharge and conservation ledger.
 

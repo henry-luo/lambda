@@ -22,6 +22,7 @@ import noise: lambda.procart.noise
 import rng: lambda.procart.rng
 import ls: .mod_land_scene
 import scenery: .mod_scenery
+import metropolis: .mod_metropolis
 
 // collision groups
 pub let STATIC = 1
@@ -347,6 +348,7 @@ fn player_body(car, look, lights) element => physics.body("player", [
     physics.collider("player-shape", 'box', {size: [1.86, 1.1, 4.5], position: [0.0, 0.85, 0.0], groups: {membership: PLAYER, filter: PROPS}}),
     s.mesh("g-player", "m-paint-c0262d", {id: "player-body"}),
     s.mesh("g-player-sedan", "m-paint-c0262d", {id: "player-sedan", visible: false}),
+    s.group([], {id: "player-reference-slot"}),
     *[for (side in [-1.0, 1.0]) s.light('spot', {id: if (side < 0.0) "head-l" else "head-r", position: [side * 0.62, 0.7, 2.2],
         target: [side * 0.9, 0.0, 16.0], color: "#fff1d6", intensity: if (lights) HEADLIGHT else 0.0, angle: 0.48, penumbra: 0.5, distance: 55.0})]],
     {type: 'kinematic-position', position: [car.x, car.y, car.z], quaternion: u.quat(car.heading)})
@@ -413,31 +415,37 @@ pub fn clips() any^ => [
 
 let SKY = s.environment('sky', {id: "sky", 'sun-direction': LOOKS.day.sun, 'sun-intensity': 12.0}) ^ { null }
 // ---- the whole scene
-pub fn scene(st, attributes = {}) element {
+pub let PHYSICS_TIMESTEP = 1.0 / 120.0
+pub let PHYSICS_MAX_SUBSTEPS = 24
+pub fn scene(st, attributes = {}) element^ {
     let look = LOOKS[st.look];
     s.scene([
         // 24 substeps of 1/120 s let a frame as slow as 200 ms (a debug build or a busy machine) catch up;
         // the default 8 covers only 67 ms, and the debt past that pauses the scene
-        physics.world({state: 'playing', gravity: [0.0, -9.81, 0.0], timestep: 1.0 / 120.0, 'solver-iterations': 10, 'max-substeps': 24}),
+        physics.world({state: 'playing', gravity: [0.0, -9.81, 0.0], timestep: PHYSICS_TIMESTEP, 'solver-iterations': 10, 'max-substeps': PHYSICS_MAX_SUBSTEPS}),
         s.light('directional', {id: "sun", position: [for (x in look.sun) x * 300.0], target: [0.0, 0.0, 0.0], color: look.sun_color,
             intensity: look.sun_i, 'cast-shadow': true, 'shadow-cascades': 3, 'shadow-distance': 220.0, 'shadow-map-size': 2048,
             'shadow-normal-bias': 0.05, 'shadow-softness': 1.5}),
         s.light('hemisphere', {id: "hemi", position: [0.0, 1.0, 0.0], color: look.sky, 'ground-color': look.ground, intensity: look.hemi_i}),
         o.fog('height', {id: "haze", color: look.fog, density: look.density, height: 0.0, falloff: 0.012}),
         s.resources([*(if (SKY == null) [] else [SKY]), *textures(), *materials(look, st.lights), *(shared_geometry() ^ { [] })]),
-        *ground_cover(), *buildings(), *parked_cars(), *street_furniture(look), *landmarks(), *surroundings(st.look), *(ls.elements() ^ { [] }), *(ls.scenery_elements() ^ { [] }),
-        city_body(), player_body(st.car, look, st.lights), *[for (id in WHEEL_IDS) wheel_body(id)],
+        *(if (st.terrain == null) [*ground_cover(), *buildings(), *parked_cars(), *street_furniture(look), *landmarks(),
+            *surroundings(st.look), *(ls.elements() ^ { [] }), *(ls.scenery_elements() ^ { [] }), city_body()]
+            else [metropolis.model(st.terrain)^]),
+        player_body(st.car, look, st.lights), *[for (id in WHEEL_IDS) wheel_body(id)],
         *[for (id in INDICATOR_IDS) indicator_body(id)],
-        *[for (a in st.traffic) traffic_body(a)], *[for (a in st.route) traffic_body(a)], *[for (p in st.peds) ped_body(p)], *[for (k, p in city.PROPS) prop_body(k, p)],
+        *[for (a in st.traffic) traffic_body(a)], *[for (a in st.route) traffic_body(a)], *[for (p in st.peds) ped_body(p)],
+        *(if (st.terrain == null) [for (k, p in city.PROPS) prop_body(k, p)] else []),
         beacon_body("pickup"), beacon_body("drop"), camera_body(st.camera),
-        *clips(), walk_clip(st.peds), *(ls.clips() ^ { [] }),
+        *(if (st.terrain == null) [*clips(), walk_clip(st.peds), *(ls.clips() ^ { [] })] else []),
         post.chain([post.effect('bloom', {id: "glow", strength: look.bloom, threshold: 1.0, radius: 3.0}),
             post.shader(GRADE, GRADE_UNIFORMS, {id: "grade", domain: 'display'}), post.effect('fxaa')])
     ], {id: "city", camera: "cam", width: 1280, height: 720, viewBox: "0 0 1280 720", preserveAspectRatio: "xMidYMid slice",
         background: look.background, environment: "sky", 'environment-intensity': look.env_i, 'tone-mapping': 'aces',
         // a full-window scene renders at one pixel per CSS pixel and is upsampled on the GPU for dense displays
         'max-pixel-ratio': 1.0,
-        exposure: look.exposure, tabindex: "0", role: "img", 'aria-label': "Lumen Bay, a city to drive around in 3D", *: attributes})
+        exposure: look.exposure, tabindex: "0", role: "img", 'aria-label': if (st.terrain == null) "Lumen Bay, a city to drive around in 3D"
+            else "Metropolis, a city to drive around in 3D", *: attributes})
 }
 
 // the attribute edits that switch the lighting look, applied once per change

@@ -14,6 +14,128 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-292"></a>
+
+### RI-292 — A replacement scene starts its clock before a blocked load
+
+**Fixed, 2026-11-29.** A replacement scene had no clock-domain anchor after a
+long input handler, so its first tick counted loading time as simulation debt
+and faulted (D10.1.7). The document's Scene3D registry retains the latest
+observed host/scheduler clock relation for new runtimes; existing runtimes
+continue to use their own samples. The expanded native `runtime-resume`
+fixture fails 3/4 before the fix and passes 4/4 in native and virtual-clock
+windows after it. Midtown's native round trip checks ticks and visible movement
+in both cities. Evidence: `temp/midtown-map-switch/`.
+
+<a id="ri-291"></a>
+
+### RI-291 — DOM-mounted shader maps are read only as typed values
+
+**Fixed, 2026-11-29.** A DOM-mounted shader's `uniforms` arrived as JSON text
+and was rejected by Scene3D, leaving the replacement city blank (D9.5.6v2,
+D10.1.7). Shader uniforms, uniform animation reads and instance data now decode
+structured DOM values in scoped storage. `ShaderStructuredDomAttributes`
+passes 8/8, covering changed pixels, valid instance data, malformed uniforms
+and recovery. The native Midtown round trip renders both cities. Evidence:
+`temp/midtown-map-switch/`.
+
+<a id="ri-290"></a>
+
+### RI-290 — Partial repaint after a composited frame obscures the Garage
+
+**Fixed, 2026-11-29.** A selectively repainted CPU surface retained pixels
+from a prior GPU-composited frame even though that surface omitted the GPU
+viewports and upper page segments (D9.1.3v2, D10.1.7). Midtown's Garage
+showed a large dark rectangle on the live native framebuffer. A full replay
+now reconstructs the page before a partial update can retain those pixels.
+The native Garage replay fails two pixel assertions on the earlier renderer
+and passes seven on each city map after the fix, including reopen and paint
+selection. A temporary GPU framebuffer readback confirmed the visible repair;
+the temporary instrumentation was removed. The imported-car replay passes
+32 assertions, and the movement replay passes four. Six compositor pages ran
+without reported presenter errors; release logging suppresses successful
+parity messages, so these are smoke checks rather than a proven parity gate.
+Evidence and build logs: `temp/midtown-garage-render/`. The configured input
+revision remains incompatible with Radiant (RI-283).
+
+<a id="ri-289"></a>
+
+### RI-289 — Resumed Scene3D clocks mix native clock domains and stop ticking
+
+**Fixed, 2026-11-29.** RI-287 assigned an absolute document-clock timestamp to
+the scheduler's display-link clock, which may use a different origin. After
+returning from Midtown's garage, the HUD advanced but the Scene3D runtime had
+zero additional ticks and the street view remained frozen (D10.1.7, D9.5.6v2).
+Resume now converts elapsed time through a previously sampled common frame,
+with the document's virtual-clock domain retained in headless tests. The
+strengthened owner fixture fails before the fix and passes in native and virtual
+windows with post-resume ticks. Native Midtown replays for all four imported
+cars verify ticking and changing street pixels; a Grand Commander replay also
+passes on Metropolis. Two post-fix real-window Metropolis runs with sound and
+explicit movement assertions average 22.19/22.09 ms per driven frame (p95
+33.34/33.35 ms); the 20 ms target is not met in those runs. Evidence is under
+`temp/midtown-car-motion/`.
+
+<a id="ri-288"></a>
+
+### RI-288 — Audio parameter edits rescan detailed visual scene sources
+
+**Fixed, 2026-11-29.** Pitch and gain changes advanced the Scene3D root
+generation and caused the visual source to be rehashed, despite audio nodes
+being excluded from that hash (D9.5.6v2, D10.1.7). A clean visual generation
+now survives an isolated audio edit; pending scene edits still force a scan.
+The expanded owner fixture verifies both cases. The native sample is
+`temp/midtown-more-cars/native-sample.txt`; the old link map suggests the
+recursive hot path is source hashing, but exact-symbol qualification is not
+available for that sample. The earlier 30.32 ms and 21.01/21.67 ms comparisons
+were collected while RI-289 stopped Scene3D's simulation, so they do not qualify
+as gameplay frame-time results.
+
+<a id="ri-287"></a>
+
+### RI-287 — Resuming a scene can count time spent in a blocked input handler
+
+**Fixed, 2026-11-29.** A scene resumed after a long blocking input handler used
+the scheduler's stale last-frame time as its new clock origin. It could count
+paused loading time as simulation debt and fault (D10.1.7, D9.5.6v2). A
+host-anchored driver excludes paused loading time using an anchor between the
+document clock and scheduler clock, and ignores a display sample preceding
+that origin. The first implementation incorrectly treated the two absolute
+origins as equal, causing RI-289; its original fixture checked only the absence
+of faults and missed the stopped clock. The strengthened native fixture also
+requires simulation ticks after resume.
+
+<a id="ri-281"></a>
+
+### RI-281 — Blended transmission rejects detailed glTF vehicles
+
+**Fixed, 2026-11-29.** The Porsche 911 Carrera 4S and other Midtown reference
+vehicles combine glTF alpha coverage and `KHR_materials_transmission`; Radiant
+rejected that valid combination (D9.1.3v2, D9.5.6v2). The transmission pass
+now blends such surfaces once in linear light, back to front after opaque
+coverage, and excludes them from the later ordinary transparency pass. Glass
+still samples the shared opaque capture and does not refract other glass. The
+owner fixture `transmission-alpha.html` failed before the fix and passes all
+13 assertions, including coverage changes and single-draw equivalence; the
+existing transmission replay also passes. The input exporter fix is LI-132.
+Both larger Lambda baselines remain blocked by the configured input mismatch
+RI-283; the compatible release host was used for these focused checks.
+
+<a id="ri-285"></a>
+
+### RI-285 — Audio-only source edits recompile Scene3D physics
+
+**Fixed, 2026-11-29.** A change to an `audio-source` pitch or gain advanced
+the general Scene3D mutation generation and caused the physics service to
+recompile, although neither field affects physics (D9.1.3v2, D10.1.7). The
+physics service retains a previously clean scene for an isolated audio edit;
+pending structural, transform, ID and physics changes still force a rebuild.
+The owner fixture passes all nine assertions, including a body edit followed
+by an audio edit, and active-audio playback passes seven assertions. Five
+sound-enabled native driving runs averaged 18.47–18.68 ms per driven frame;
+the 95th percentile remained about 33 ms. Broader qualification and evidence
+are recorded in `temp/midtown-20ms/checkpoint.md`.
+
 <a id="ri-280"></a>
 
 ### RI-280 — The macOS caret query aborts for a hidden text control

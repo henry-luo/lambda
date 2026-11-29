@@ -688,11 +688,13 @@ extension descriptors drive import/export. Declared tracks reserve the shader
 feature before playback, so numeric changes retain programs and targets.
 This preserves **S12.1.1v3, D10.1.7, D5.5.1–D5.5.3 and D9.3.4**.
 
-The selected profile is documented in the scene design: opaque/masked coverage,
+The original profile was documented in the scene design: opaque/masked coverage,
 bounded nine-tap rough filtering, environment/background fallback and one
 opaque image shared by overlapping glass. Alpha-blended transmission, nested
 interfaces, caustics and the glTF IOR 0 legacy mode remain unsupported.
-The profile does not claim full Three.js transmission pixel parity.
+The profile did not claim full Three.js transmission pixel parity. On
+2026-11-29 RI-281 added alpha-blended coverage in the linear transmission pass;
+the shared opaque capture and other limitations remain (D9.5.6v2).
 
 All 60 native units, 56 importer cases and 21 package checks pass. Native cases
 cover exact zero recovery, analytic IOR-1 transmission/absorption probes, IOR/

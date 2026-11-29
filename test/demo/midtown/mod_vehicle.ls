@@ -4,10 +4,11 @@
 import u: .mod_util
 import city: .mod_city
 import world: .mod_world
+import metropolis: .mod_metropolis
 
 pub let SPEC = {length: 4.5, width: 1.86, wheelbase: 2.7, track: 1.58, wheel_r: 0.36,
-    gears: [13.0, 22.0, 31.0, 40.0, 49.0],    // top speed of each gear, m/s
-    pull: [9.0, 7.4, 5.9, 4.6, 4.4],          // keep enough fifth-gear pull against drag to leave braking room
+    gears: [13.0, 22.0, 31.0, 40.0, 61.0],    // top speed of each gear, m/s
+    pull: [9.0, 7.4, 5.9, 4.6, 5.8],          // fifth gear can overcome drag through the speedometer's range
     reverse_max: 10.0, reverse_pull: 5.0, brake: 15.0, roll: 0.3, drag: 0.0012, engine_brake: 1.2,
     steer_max: 0.6, steer_rate: 2.6, steer_return: 4.5, grip: 11.0, lateral_damp: 8.0, drift_damp: 1.3,
     shift_time: 0.22, idle_rpm: 850.0, red_rpm: 7000.0, step_up: 0.5, gravity: 9.81}
@@ -58,9 +59,9 @@ fn collide_all(car, boxes, i) any^ => if (i >= len(boxes)) car
     else collide_all(collide(car, boxes[i].box, boxes[i].id), boxes, i + 1)
 // world boxes tall enough to meet the car (the city's axis-aligned ones, the open road's oriented
 // rails and walls), plus the traffic around it
-pub fn obstacles_near(car, traffic) any^ => [
-    *[for (o in city.near_obstacles(car.x, car.z, 4.0)^ where o[4] > car.y + 0.25) {box: aabb(o), id: null}],
-    *[for (b in world.near_solids(car.x, car.z, 4.0)^ where b.top > car.y + 0.25) {box: b, id: null}],
+pub fn obstacles_near(car, traffic, terrain = null) any^ => [
+    *(if (terrain != null) [] else [for (o in city.near_obstacles(car.x, car.z, 4.0)^ where o[4] > car.y + 0.25) {box: aabb(o), id: null}]),
+    *(if (terrain != null) [] else [for (b in world.near_solids(car.x, car.z, 4.0)^ where b.top > car.y + 0.25) {box: b, id: null}]),
     *[for (t in traffic where u.dist2(t.x, t.z, car.x, car.z)^ < 64.0) {box: box(t.x, t.z, t.heading, t.hl, t.hw), id: t.id}]]
 
 // ---- one integration step of at most 1/60 s
@@ -87,8 +88,9 @@ fn longitudinal(car, vf, pedals, box) {
         (if (pedals.handbrake) 7.0 else 0.0);
     {thrust: thrust, resist: resist}
 }
-fn ground_step(car, dt) any^ {
-    let g = world.ground(car.x, car.z)
+fn ground_at(car, terrain) any^ => if (terrain == null) world.ground(car.x, car.z) else metropolis.ground(terrain, car.x, car.z, car.y)
+fn ground_step(car, dt, height) any^ {
+    let g = if (height == null) car.y else height
     if (car.grounded) {
         // a sharp drop under a moving car (a ramp lip) launches it with its climbing speed
         if (g < car.y - 0.35) {*: car, grounded: false, air: 0.0}
@@ -104,7 +106,7 @@ fn ground_step(car, dt) any^ {
         else {*: car, y: y, vy: vy, air: car.air + dt}
     }
 }
-fn integrate(car, pedals, dt, boxes) any^ {
+fn integrate(car, pedals, dt, boxes, terrain) any^ {
     let h = car.heading
     let f = u.forward(h), r = u.right(h)
     let vf = car.vx * f[0] + car.vz * f[1]
@@ -130,9 +132,16 @@ fn integrate(car, pedals, dt, boxes) any^ {
         steer: steer, gear: gb.gear, shift: gb.shift, rpm: gb.rpm, accel: (vf2 - vf) / dt,
         spin: u.wrap(car.spin + vf2 / SPEC.wheel_r * dt), odometer: car.odometer + abs(vf2) * dt}
     // curbs and ramp faces taller than a step block the car like a wall
-    let blocked = moved.grounded and world.ground(moved.x, moved.z) > car.y + SPEC.step_up
-    let kept = if (blocked) {*: moved, x: car.x, z: car.z, vx: 0.0 - vx * 0.2, vz: 0.0 - vz * 0.2, impact: max(car.impact, abs(vf2))} else moved
-    ground_step(collide_all(collide_all(kept, boxes, 0), boxes, 0), dt)
+    let g = ground_at(moved, terrain)
+    let blocked = if (terrain == null) moved.grounded and g > car.y + SPEC.step_up
+        else g == null or not metropolis.drivable(terrain, moved.x, moved.z, car.y) or metropolis.blocked(terrain, car, moved)
+    let kept = if (not blocked) moved else if (terrain == null)
+        {*: moved, x: car.x, z: car.z, vx: 0.0 - vx * 0.2, vz: 0.0 - vz * 0.2, impact: max(car.impact, abs(vf2))}
+        else {*: moved, x: car.x, z: car.z, heading: car.heading, vx: 0.0, vz: 0.0, impact: max(car.impact, abs(vf2))}
+    let resolved = collide_all(collide_all(kept, boxes, 0), boxes, 0)
+    // A collision can move the car to another surface; otherwise the earlier probe is still valid.
+    let height = if (resolved.x == moved.x and resolved.z == moved.z) g else ground_at(resolved, terrain);
+    ground_step(resolved, dt, height)
 }
 // body attitude for presentation: nose follows the climb, leans against cornering and braking
 fn attitude(car, dt) {
@@ -144,12 +153,12 @@ fn attitude(car, dt) {
     {*: car, pitch: u.lerp(car.pitch, pitch, u.ease(9.0, dt)), roll: u.lerp(car.roll, roll, u.ease(7.0, dt))}
 }
 // advance by dt, in substeps short enough that the car moves under half a metre each
-pub fn step(car, pedals, dt, traffic = []) {
+pub fn step(car, pedals, dt, traffic = [], terrain = null) {
     let fresh = {*: car, impact: 0.0, landed: 0.0, airtime: 0.0, hits: []}
-    let boxes = obstacles_near(car, traffic)
+    let boxes = obstacles_near(car, traffic, terrain)
     let n = max(1, int(ceil(max(speed(car) * dt / 0.45, dt * 60.0))) ^ { 1 })
     let h = dt / n
-    let after = reduce([fresh, *[for (i in 1 to n) i]], (c, i) any^ => integrate(c, pedals, h, boxes))
+    let after = reduce([fresh, *[for (i in 1 to n) i]], (c, i) any^ => integrate(c, pedals, h, boxes, terrain))
     let hurt = max(0.0, after.impact - 5.0) * 1.6;
     attitude({*: after, damage: min(100.0, after.damage + hurt)}, dt)
 }

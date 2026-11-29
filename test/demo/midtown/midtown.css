@@ -14,6 +14,9 @@ body.midtown { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, s
 .district { font-size: 21px; font-weight: 700; margin-top: 4px; }
 .street { font-size: 13px; color: #c9d2de; margin-top: 2px; }
 .look { font-size: 11px; letter-spacing: 1.5px; color: #8fa1b6; margin-top: 8px; }
+.map-switch { pointer-events: auto; margin-top: 10px; padding: 6px 10px; border: 1px solid #71879a; border-radius: 8px;
+    background: #263c4d; color: #f3f5f8; font: inherit; font-size: 12px; cursor: pointer; }
+.map-switch:hover, .map-switch:focus-visible { background: #38576b; border-color: #a5eafa; }
 
 /* minimap, top right */
 .map-card { right: 18px; top: 18px; width: 200px; height: 200px; padding: 0; border-radius: 50%; overflow: hidden; }
@@ -122,17 +125,18 @@ body.midtown { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, s
 .garage-preview { width: 55%; height: 270px; overflow: hidden; border: 1px solid #314b5c; border-radius: 14px; }
 .garage-preview scene3d { display: block; width: 100%; height: 100%; }
 .garage-choices { flex: 1; }
-.garage-options { display: flex; flex-direction: column; gap: 10px; }
-.garage-option { min-height: 74px; padding: 12px 16px; text-align: left; }
+.garage-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.garage-option { box-sizing: border-box; flex: 1 1 45%; min-height: 60px; padding: 10px 12px; text-align: left; }
 .garage-option strong, .garage-option span { display: block; }
-.garage-option strong { font-size: 19px; }
-.garage-option span { margin-top: 10px; color: #9eb4c3; }
+.garage-option strong { font-size: 16px; }
+.garage-option span { margin-top: 5px; color: #9eb4c3; }
 .garage-option[aria-pressed="true"] { border-color: #64d4f0; background: #183b4c; }
 .garage-option:hover, .garage-heading button:hover { border-color: #a5eafa; }
 .garage-paint-label { margin: 22px 0 10px; font-size: 12px; letter-spacing: 2px; color: #a8bdca; }
 .garage-paints { display: flex; gap: 10px; }
 .paint-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #70818e; cursor: pointer; }
 .paint-swatch[aria-pressed="true"] { outline: 3px solid #79d5eb; outline-offset: 2px; }
+.paint-swatch:disabled { opacity: 0.35; cursor: default; }
 
 /* the title card over the skyline tour */
 .intro { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(6, 10, 18, 0.42); }
@@ -150,6 +154,10 @@ body.midtown { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, s
 .start { background: #ff5a4f; color: #ffffff; border: 1px solid #ff8a80; }
 .ghost { background: rgba(255, 255, 255, 0.08); color: #e6ebf2; border: 1px solid rgba(255, 255, 255, 0.22); }
 .intro-keys { margin: 16px 0 0 0; font-size: 12px; color: #8fa1b6; }
+
+.drive[data-map="metropolis"] .map-card, .drive[data-map="metropolis"] .mission,
+.drive[data-map="metropolis"] #btn-courier, .drive[data-map="metropolis"] #btn-auto,
+.drive[data-map="metropolis"] .intro-list, .drive[data-map="metropolis"] .intro-actions .ghost { display: none; }
 
 @media (max-width: 820px) {
     .location { left: 10px; top: 10px; min-width: 0; padding: 8px 12px; }
@@ -170,7 +178,6 @@ body.midtown { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, s
     .garage-heading h2 { font-size: 24px; }
     .garage-main { flex-direction: column; }
     .garage-preview { width: 100%; height: 180px; }
-    .garage-options { flex-direction: row; }
-    .garage-option { flex: 1; min-width: 0; }
+    .garage-option { min-width: 0; }
 }
 @media (pointer: coarse) { .pedals { display: block; } .steer { position: absolute; left: 6px; bottom: 6px; } .feet { position: absolute; right: 6px; bottom: 6px; } }

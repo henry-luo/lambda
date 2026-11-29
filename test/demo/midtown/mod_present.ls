@@ -24,6 +24,8 @@ import hud: .mod_hud
 import minimap: .mod_minimap
 
 pub let NO_KEYS = {up: false, down: false, left: false, right: false, brake: false, back: false}
+// Match the native physics catch-up budget instead of losing time below 20 fps.
+pub fn frame_delta(now, previous) => if (previous == null) 0.0 else u.clamp((now - previous) / 1000.0, 0.0, sc.PHYSICS_TIMESTEP * sc.PHYSICS_MAX_SUBSTEPS)
 // vehicles and people further than this from the camera are lost in the haze: their bodies keep their
 // last pose rather than take a command every frame
 pub let AWAY = 900.0
@@ -33,10 +35,11 @@ pub let TOWN = 400.0
 let TOWN_VIEW = AWAY - city.LIMIT
 fn seen(a, eye) any^ => abs(a.x - eye[0]) < AWAY and abs(a.z - eye[2]) < AWAY
 pub let START = {x: city.road(3) - city.LANE, z: city.road(1) + 26.0, heading: 0.0}
-pub fn initial(start = START) {
-    let car = v.spawn(start.x, start.z, start.heading);
+pub fn initial(start = START, terrain = null) {
+    let car = {*: v.spawn(start.x, start.z, start.heading), *: if (terrain == null) {} else {y: start.y}};
     {token: 0, last: null, t: 0.0, started: false, paused: false, help: false, handles: null, keys: NO_KEYS, touch: NO_KEYS,
-     car: car, traffic: tr.spawn(16), route: rt.spawn(7), peds: pd.spawn(24), mission: ms.initial(), camera: cam.initial(car),
+     terrain: terrain, car: car, traffic: if (terrain == null) tr.spawn(16) else [], route: if (terrain == null) rt.spawn(7) else [],
+     peds: if (terrain == null) pd.spawn(24) else [], mission: ms.initial(), camera: cam.initial(car),
      look: "day", lights: false, auto: null, map_zoom: minimap.DEFAULT_ZOOM, map_pan: null,
      shown: {speed: "   ", timer: "   ", gear: "N", place: "", street: "", look: "", mission: "", cash: "", map_pose: null},
      toast: "", toast_until: 0.0, smashed: [], best_air: 0.0, top_speed: 0.0, drag: null, tour: 0.0, frames: 0, speed_cap: null, spot: 0}
@@ -59,8 +62,9 @@ fn on_lane(car, a) => {*: car, x: a.x, z: a.z, y: world.ground(a.x, a.z), headin
 // outside town the nearest lane of the open road; in town the nearest grid lane
 fn reset_lane(car) any^ => if (world.outside(car.x, car.z)) {*: roads.nearest_lane(car.x, car.z, car.heading), speed: 0.0}
     else tr.nearest_run(car.x, car.z, car.heading)
-pub fn reset_car(st) any^ => (let a = reset_lane(st.car),
-    {*: st, car: {*: on_lane(st.car, a), steer: 0.0, damage: 0.0, gear: 1, rpm: v.SPEC.idle_rpm}, auto: null})
+pub fn reset_car(st) any^ => if (st.terrain != null) (let a = st.terrain.spawn,
+    {*: st, car: {*: v.spawn(a.x, a.z, a.heading), y: a.y}, auto: null})
+    else (let a = reset_lane(st.car), {*: st, car: {*: on_lane(st.car, a), steer: 0.0, damage: 0.0, gear: 1, rpm: v.SPEC.idle_rpm}, auto: null})
 // Auto drive keeps the car's speed and hands it to the nearest lane: a grid lane in town, the loop
 // road's path (either way round) outside it
 pub fn engage_auto(st) any^ => (let c = st.car, let a = if (world.outside(c.x, c.z)) rt.nearest(c.x, c.z, c.heading, v.forward_speed(c))^
@@ -122,19 +126,21 @@ pub fn advance(st, dt, t, lag = 0.0) any^ {
         let auto = if (st.auto == null) null else if (st.auto.path != null) rt.step_car(st.auto, st.route, dt, false)^
             else tr.step_car(st.auto, st.traffic, t, dt, false)^
         let car = if (auto != null) auto_drive(st.car, st.auto, auto, dt)
-            else v.step(st.car, if (drive) capped(controls(st), cap, st.car) else v.IDLE, dt, [*st.traffic, *st.route])
+            else v.step(st.car, if (drive) capped(controls(st), cap, st.car) else v.IDLE, dt, [*st.traffic, *st.route], st.terrain)
         // town traffic and people rest while the car is far out of town (no one is there to see them)
         let in_town = abs(car.x) < city.LIMIT + TOWN and abs(car.z) < city.LIMIT + TOWN
-        let traffic = if (in_town) tr.step(st.traffic, player_record(car), t, dt, car.hits, st.frames)^ else st.traffic
-        let route = rt.step(st.route, player_record(car), dt, car.hits, st.frames)^
-        let peds = if (in_town) pd.step(st.peds, car, dt) else st.peds
-        let mission = if (st.started) ms.step(st.mission, car, t) else st.mission
+        let traffic = if (st.terrain == null and in_town) tr.step(st.traffic, player_record(car), t, dt, car.hits, st.frames)^ else st.traffic
+        let route = if (st.terrain == null) rt.step(st.route, player_record(car), dt, car.hits, st.frames)^ else st.route
+        let peds = if (st.terrain == null and in_town) pd.step(st.peds, car, dt) else st.peds
+        let mission = if (st.terrain == null and st.started) ms.step(st.mission, car, t) else st.mission
         let jolt = max(car.impact, car.landed * 0.8)
         let rig = if (jolt > 5.0) cam.jolt(st.camera, jolt) else st.camera
         // the intro tours the skyline until the driver takes over
         let tour = st.tour + dt * 0.05
         // the camera body and the car body both apply their poses on the next tick, so the rig follows the new car
-        let camera = if (st.started) grounded(cam.follow({*: rig, look_back: st.keys.back}, car, dt))
+        let follow = cam.follow({*: rig, look_back: st.keys.back}, car, dt)
+        let camera = if (st.started) (if (st.terrain == null) grounded(follow) else follow)
+            else if (st.terrain != null) cam.initial(car)
             else {*: rig, position: [sin(tour) * 230.0, 105.0, 0.0 - cos(tour) * 230.0], target: [0.0, 20.0, 0.0], fov: 52.0}
         let speed = v.speed(car)
         let next = {*: st, t: t, car: car, auto: auto, traffic: traffic, route: route, peds: peds, mission: mission, camera: camera, tour: tour,
@@ -143,7 +149,7 @@ pub fn advance(st, dt, t, lag = 0.0) any^ {
         let air = car.airtime > 0.6
         let crash = car.impact > 9.0
         // a car that drives into the sea or the river is fished out onto the nearest lane
-        if (car.y < world.SUNK) say(reset_car(next)^, "Splash! Back on the road", t, 2.4)
+        if (st.terrain == null and car.y < world.SUNK) say(reset_car(next)^, "Splash! Back on the road", t, 2.4)
         else if (mission.message != null) say(next, mission.message, t, 3.5)
         else if (air) say({*: next, best_air: max(st.best_air, car.airtime)}, "Airtime " ++ numbers.fixed(car.airtime, 1) ++ " s" ++
             (if (car.airtime > st.best_air) "  · new best" else ""), t)
@@ -230,7 +236,7 @@ fn px(x) any^ => numbers.fixed(x, 2) ++ "px"
 // keep the courier marker the same screen size as the map zooms.
 let MAP_MARKER_SCALE = numbers.fixed(minimap.SCALES[minimap.DEFAULT_ZOOM], 3) ^ { "0.62" }
 pn map_frame(h, st) {
-    if ((not st.started)^) { return null }
+    if ((not st.started or st.terrain != null)^) { return null }
     let car = st.car
     let pose = minimap.view_pose(car, st.map_zoom, st.map_pan)^
     let previous = st.shown.map_pose
@@ -306,8 +312,8 @@ pn hud_frame(h, st) {
 pn hud_words(h, st) {
     let car = st.car
     if (st.frames % 15 == 0) {
-        words(h.district, world.district(car.x, car.z))^
-        words(h.street, world.street(car.x, car.z))^
+        words(h.district, if (st.terrain == null) world.district(car.x, car.z) else "Metropolis")^
+        words(h.street, if (st.terrain == null) world.street(car.x, car.z) else "Free roam")^
     }
     words(h.look, sc.LOOKS[st.look].label ++ " · " ++ cam.LABELS[st.camera.mode] ++ (if (st.auto != null) " · AUTO" else ""))^
     let m = st.mission

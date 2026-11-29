@@ -9,6 +9,7 @@ import map_view: .mod_minimap
 import s: lambda.scene3d
 import m: .mod_mesh
 import cm: .mod_car_mesh
+import reference_car: .mod_reference_car
 
 // a readout cell stacks 0-9 and a blank, showing one at a time
 pub let GLYPHS = "0123456789 "
@@ -18,6 +19,8 @@ pub fn readout(id, width) element => <span class: "readout", id: id, *[for (i in
 pub let GEARS = ["R", "N", "1", "2", "3", "4", "5"]
 pub let PAINTS = [{id: "red", color: "#c0262d"}, {id: "blue", color: "#245fb3"},
     {id: "white", color: "#e6ebed"}, {id: "black", color: "#252b34"}]
+pub fn map_description(choice) => if (choice == "metropolis") "Explore Metropolis, a second city of broad avenues, towers and elevated roads."
+    else "Lumen Bay is yours: thirty-six blocks of towers, parks and harbour streets, and beyond the gateway roundabout an open road over two bridges, through a ridge tunnel and along the coast."
 
 // ---- the minimap: a clipped viewport with the courier marker and compass above it
 fn minimap() element => <div id: "map-disc", class: "map-disc", 'data-off-center': "false", *[
@@ -56,7 +59,7 @@ let KEYS = [["W / ↑", "Accelerate"], ["S / ↓", "Brake, then reverse"], ["A D
 fn garage_car(id, parts, visible) => s.group([for (part in cm.ATLAS_PARTS)
     s.mesh(m.geometry("garage-" ++ id ++ "-" ++ part, parts[part]), "garage-m-" ++ part)],
     {id: "garage-" ++ id, visible: visible})
-fn garage_scene() element {
+fn garage_scene() element^ {
     let coupe = cm.car("coupe", true) ^ { null };
     s.scene([s.camera({id: "garage-camera", position: [4.7, 2.5, -4.7], target: [0.0, 0.7, 0.0], fov: 34.0}),
         s.light('hemisphere', {color: "#e7f5ff", 'ground-color': "#344653", intensity: 1.3}),
@@ -66,23 +69,26 @@ fn garage_scene() element {
             s.material('standard', {id: "garage-m-trim", color: "#1a2228", roughness: 0.7}),
             s.material('standard', {id: "garage-m-head", color: "#e2e9ec", roughness: 0.2}),
             s.material('standard', {id: "garage-m-tail", color: "#c53631", roughness: 0.3})]),
-        garage_car("coupe", coupe, true), garage_car("sedan", cm.CARS.sedan, false)],
+        garage_car("coupe", coupe, true), garage_car("sedan", cm.CARS.sedan, false),
+        s.group([], {id: "garage-reference-slot"})],
         {id: "garage-preview", camera: "garage-camera", width: 600, height: 300, background: "#102331", 'max-pixel-ratio': 1.0})
 }
 
-fn stage_scene(st) element {
+fn stage_scene(st) element^ {
     let look = sc.LOOKS[st.look];
     // the live controls edit these DOM attributes as numeric text.
     sc.scene(st, {exposure: string(look.exposure), 'environment-intensity': string(look.env_i)})
 }
 
-pub fn page(st) element => <div id: "midtown", class: "drive", 'data-started': "false", 'data-help': "false", 'data-paused': "false",
-    'data-garage': "false", 'data-vehicle': "coupe", 'data-paint': "red", *[
-    <div id: "stage", class: "stage", *[stage_scene(st)]>,
+pub fn page(st) element^ => <div id: "midtown", class: "drive", 'data-started': "false", 'data-help': "false", 'data-paused': "false",
+    'data-garage': "false", 'data-vehicle': "coupe", 'data-paint': "red", 'data-map': if (st.terrain == null) "lumen-bay" else "metropolis", *[
+    <div id: "stage", class: "stage", *[stage_scene(st)^]>,
     <header class: "panel location", *[
-        <div class: "brand", "MIDTOWN">, <div id: "district", class: "district", *[city.district(st.car.x, st.car.z)]>,
-        <div id: "street", class: "street", *[city.street(st.car.x, st.car.z)]>,
-        <div id: "look-name", class: "look", *[sc.LOOKS[st.look].label ++ " · " ++ cam.LABELS[st.camera.mode]]>]>,
+        <div class: "brand", "MIDTOWN">, <div id: "district", class: "district", *[if (st.terrain == null) city.district(st.car.x, st.car.z) else "Metropolis"]>,
+        <div id: "street", class: "street", *[if (st.terrain == null) city.street(st.car.x, st.car.z) else "Free roam"]>,
+        <div id: "look-name", class: "look", *[sc.LOOKS[st.look].label ++ " · " ++ cam.LABELS[st.camera.mode]]>,
+        <button id: "switch-map", class: "map-switch", type: "button", 'data-act': "switch-map",
+            *[if (st.terrain == null) "Switch to Metropolis" else "Switch to Lumen Bay"]>]>,
     <section class: "panel map-card", *[minimap()]>,
     <section id: "mission", class: "panel mission", 'data-phase': "idle", *[
         <div class: "mission-head", *[<span class: "mission-tag", "COURIER">, <span id: "cash", class: "cash", "$0">]>,
@@ -101,18 +107,21 @@ pub fn page(st) element => <div id: "midtown", class: "drive", 'data-started': "
         <div class: "steer", *[pedal("left", "Steer left", "◀"), pedal("right", "Steer right", "▶")]>,
         <div class: "feet", *[pedal("brake", "Handbrake", "⤿"), pedal("down", "Brake", "▼"), pedal("up", "Accelerate", "▲")]>]>,
     <section id: "help", class: "panel help", *[<h2 "Keys">,
-        <dl *[for (k in KEYS) <div class: "key-row", *[<dt *[k[0]]>, <dd *[k[1]]>]>]>]>,
+        <dl *[for (k in KEYS where (st.terrain == null or not contains(["M", "O", "J"], k[0]))^)
+            <div class: "key-row", *[<dt *[k[0]]>, <dd *[k[1]]>]>]>]>,
     <div id: "paused", class: "paused", <div class: "paused-card", *[<strong "Paused">, <span "Press P or Pause to drive on">]>>,
     <section id: "garage", class: "garage", 'aria-label': "Garage", <div class: "garage-card", *[
         <div class: "garage-heading", *[<div *[<p class: "eyebrow", "MIDTOWN · GARAGE">, <h2 "Choose your car">,
             <p "Select a car, then return to the road.">]>,
             <button id: "garage-close", type: "button", 'data-act': "garage", "Close">]>,
-        <div class: "garage-main", *[<div class: "garage-preview", *[garage_scene()]>, <div class: "garage-choices", *[
+        <div class: "garage-main", *[<div class: "garage-preview", *[garage_scene()^]>, <div class: "garage-choices", *[
         <div class: "garage-options", *[
             <button id: "car-coupe", class: "garage-option", type: "button", 'data-act': "car-coupe", 'aria-pressed': "true",
                 *[<strong "Sport coupe">, <span "Low roof · two doors">]>,
             <button id: "car-sedan", class: "garage-option", type: "button", 'data-act': "car-sedan", 'aria-pressed': "false",
-                *[<strong "City sedan">, <span "Four doors · street touring">]>]>,
+                *[<strong "City sedan">, <span "Four doors · street touring">]>,
+            *[for (car in reference_car.CARS) <button id: "car-" ++ car.id, class: "garage-option", type: "button", 'data-act': "car-" ++ car.id, 'aria-pressed': "false",
+                *[<strong *[car.label]>, <span "Detailed model">]>]]>,
         <p class: "garage-paint-label", "PAINT COLOUR">,
         <div class: "garage-paints", 'aria-label': "Paint colour", *[for (p in PAINTS)
             <button id: "paint-" ++ p.id, class: "paint-swatch", type: "button", 'data-act': "paint-" ++ p.id,
@@ -120,7 +129,7 @@ pub fn page(st) element => <div id: "midtown", class: "drive", 'data-started': "
     <section id: "intro", class: "intro", <div class: "intro-card", *[
         <p class: "eyebrow", "LAMBDA · SCENE3D · OPEN CITY">,
         <h1 "Midtown">,
-        <p class: "lede", "Lumen Bay is yours: thirty-six blocks of towers, parks and harbour streets, and beyond the gateway roundabout an open road over two bridges, through a ridge tunnel and along the coast.">,
+        <p id: "intro-lede", class: "lede", *[map_description(if (st.terrain == null) "lumen-bay" else "metropolis")]>,
         <ul class: "intro-list", *[<li "Drive anywhere, jump the ramps in the stunt lot, and knock the cones flying.">,
             <li "Take Union Street east for farms, wind turbines, cliffs, a beach and a lighthouse; J jumps ahead.">,
             <li "Run courier jobs across town against the clock.">, <li "Switch between day, dusk and night, and four cameras.">]>,

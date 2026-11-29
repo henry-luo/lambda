@@ -103,6 +103,15 @@
   under: true,
   open: true
 }
+"frame timing"
+{
+  first: 0,
+  backward: 0,
+  slow_frame: 0.1,
+  stall_limit: 0.2,
+  matching_distance: true,
+  matching_speed: true
+}
 "indicators"
 {
   left: "l",

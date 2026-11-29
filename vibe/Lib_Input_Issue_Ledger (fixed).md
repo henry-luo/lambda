@@ -6,6 +6,78 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-135"></a>
+
+### LI-135 — Repeated sibling reconstruction during DOM appends
+
+**Fixed, 2026-11-29.** After LI-134, a native release profile of Midtown's
+Metropolis switch still spent most scene-mount time rebuilding the entire DOM
+sibling list for each appended child. When the existing linked children match
+the backing prefix and the appended element is detached, the inline editor now
+links that element directly. Reordered values, duplicates, synthetic wrappers,
+and DOM-only children retain the general relink path (D5.5.1–D5.5.3,
+D9.1.1v4). A focused owner test covers identity, DOM-only siblings, and duplicate
+backings. Three interleaved native before/after map-switch replays each passed
+21/21 assertions: click-to-ready Metropolis times were 8.281–8.459 s before
+and 2.787–2.792 s after. The measurement includes the first rendered frame;
+results are for this host and replay. The input DOM suite had 25/27 passes,
+with the other two failures independently reproduced in the prior executable.
+Evidence: `temp/midtown-switch-under3/`; RI-283 still requires a compatible
+input snapshot for this host build.
+
+<a id="li-134"></a>
+
+### LI-134 — Repeated ownership scans during DOM child relinking
+
+**Fixed, 2026-11-29.** In a release native Midtown map-switch replay, mounting
+Metropolis took 24.3 s. Sampling showed repeated structural ownership walks
+while the inline editor relinked child nodes. The editor now shares the existing
+scoped ownership index within each relink; registration and retirement still
+invalidate that index (D5.5.1–D5.5.3, D9.1.1v4). The equivalent replay took
+7.6 s for the switch function and passed 21/21 assertions. The existing input
+DOM suite passed 24/26; the other two failed identically in the prior test
+executable. Evidence: `temp/midtown-switch-performance/`. The build uses the
+compatible input snapshot described by RI-283.
+
+<a id="li-133"></a>
+
+### LI-133 — DOM physics scene attributes lose structured collision groups
+
+**Fixed, 2026-11-29.** Scene3D's DOM mount serialized object-valued physics
+attributes as ordinary text while the shared physics compiler required typed
+maps. This rejected Midtown's replacement scene with `physics: invalid
+collision groups` (D9.1.1v4, D9.5.6v2). The DOM helper now serializes maps as
+JSON; the compiler decodes `groups` and `physics` into its compile-scoped
+scratch pool. Four focused physics compiler tests pass, including valid and
+invalid groups and nested physics metadata. The native Midtown round trip
+renders and drives in both maps. Evidence: `temp/midtown-map-switch/`.
+The build uses a compatible input snapshot because of RI-283.
+
+<a id="li-132"></a>
+
+### LI-132 — glTF export rejects transmission with alpha coverage
+
+**Fixed, 2026-11-29.** The glTF exporter rejected blended alpha coverage on
+physical transmissive materials, although glTF represents the two properties
+independently (D9.1.3v2, D9.4.5). It now preserves both. The owner test
+`TransmissionAndAlphaBlendSurviveGltfRoundTrips` checks glTF and GLB round trips;
+all three focused transmission importer/exporter tests pass. The package
+transmission golden also passes with the compatible host build. The broader
+input baseline retains the separate failures documented under LI-113/LI-114.
+
+<a id="li-131"></a>
+
+### LI-131 — Physics scene ID compilation scales quadratically
+
+**Fixed, 2026-11-29.** The Scene3D physics compiler repeatedly scanned scene
+identities and recounted linked DOM children while admitting a large Metropolis
+scene. A transient hash index and one child count per node remove those
+quadratic scans, retaining duplicate and hash-collision rejection and forward
+references (D9.1.1v4, D10.1.7). The native release sample is in
+`temp/midtown-20ms/sample.txt`. All 124 physics gtests and 17 physics script
+goldens pass; the broader input baseline has separate failures documented in
+`temp/midtown-20ms/input-native-partial.log`.
+
 <a id="li-130"></a>
 
 ### LI-130 — Attribute reads scanned all managed DOM backings

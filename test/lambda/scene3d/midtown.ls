@@ -146,8 +146,18 @@ let cruising = {*: lane, vx: 0.0, vz: 25.0}
 let pedals = {*: v.IDLE, throttle: 1.0};
 {free: present.govern(null, 0.05, 30.0, DT), held: present.govern(null, 0.3, 30.0, DT), ratchet: present.govern(30.0, 0.3, 20.0, DT),
  floor: present.govern(null, 0.3, 3.0, DT), kept: present.govern(20.0, 0.1, 25.0, DT), eased: r2(eased),
- lifting: present.govern(20.0, 0.05, 20.0, 0.5), lifted: present.govern(48.0, 0.05, 48.0, 0.5),
+ lifting: present.govern(20.0, 0.05, 20.0, 0.5), lifted: present.govern(v.SPEC.gears[4] - 1.0, 0.05, v.SPEC.gears[4] - 1.0, 0.5),
  over: present.capped(pedals, 20.0, cruising), under: present.capped(pedals, 30.0, cruising) == pedals, open: present.capped(pedals, null, cruising) == pedals}
+
+// A 100 ms presentation frame must advance a full tenth of a second, not half.
+"frame timing";
+let slow_dt = present.frame_delta(100.0, 0.0)
+let slow_frames = reduce([lane, *[for (i in 1 to 10) i]], (c, i) any^ => v.step(c, GAS, slow_dt))
+let normal_frames = drive_ticks(lane, GAS, 60);
+{first: present.frame_delta(100.0, null), backward: present.frame_delta(50.0, 100.0),
+ slow_frame: r2(slow_dt), stall_limit: r2(present.frame_delta(1000.0, 0.0)),
+ matching_distance: abs(slow_frames.odometer - normal_frames.odometer) < 0.05,
+ matching_speed: abs(v.speed(slow_frames) - v.speed(normal_frames)) < 0.05}
 
 // ---- rear indicators: the lamp on the side the wheels point toward blinks; at speed a smaller angle is a full turn
 "indicators";

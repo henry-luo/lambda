@@ -20,6 +20,76 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-292"></a>
+
+- [RI-292 — A replacement scene starts its clock before a blocked load](<Radiant_Issue_Ledger (fixed).md#ri-292>).
+
+<a id="ri-291"></a>
+
+- [RI-291 — DOM-mounted shader maps are read only as typed values](<Radiant_Issue_Ledger (fixed).md#ri-291>).
+
+<a id="ri-290"></a>
+
+- [RI-290 — Partial repaint after a composited frame obscures the Garage](<Radiant_Issue_Ledger (fixed).md#ri-290>).
+
+<a id="ri-289"></a>
+
+- [RI-289 — Resumed Scene3D clocks mix native clock domains and stop ticking](<Radiant_Issue_Ledger (fixed).md#ri-289>).
+
+<a id="ri-288"></a>
+
+- [RI-288 — Audio parameter edits rescan detailed visual scene sources](<Radiant_Issue_Ledger (fixed).md#ri-288>).
+
+<a id="ri-287"></a>
+
+- [RI-287 — Resuming a scene can count time spent in a blocked input handler](<Radiant_Issue_Ledger (fixed).md#ri-287>).
+
+<a id="ri-286"></a>
+
+### RI-286 — Native layout custom test fails to link with the compatible input revision
+
+**Status:** open; cause unconfirmed. **Owner:** Radiant native test build under
+D9.1.3v2. **Blocks:** the complete Radiant native test gate for the compatible
+input snapshot used by Midtown. Both debug and release links of
+`test_layout_custom_gtest` report nine duplicate layout and DOM symbols between
+the test stubs and `libradiant.a`. A separate tree with the original Radiant
+sources, rebuilt changed objects and a reused object cache reproduces the same
+failure; this points to a pre-existing test-link issue but is not a clean-build
+proof. Logs: `temp/midtown-20ms/radiant-native-debug.log`,
+`radiant-native-final.log`, and `radiant-pristine-link.log` in that directory.
+
+<a id="ri-285"></a>
+
+- [RI-285 — Audio-only source edits recompile Scene3D physics](<Radiant_Issue_Ledger (fixed).md#ri-285>).
+
+<a id="ri-284"></a>
+
+### RI-284 — A dynamically replaced Scene3D viewport has no render surface
+
+**Status:** open, headless observation timing under investigation. **Owner:**
+Radiant Scene3D / document rendering under D9.1.3v2 and D9.5.6v2. **Blocks:**
+no confirmed native-window blocker from this fixture; see the follow-up below.
+
+In `test/scene3d/events/ViewportReplacementRenders.ls`, the original Scene3D viewport renders a
+box. A click removes it and mounts a second viewport with the same scene. The
+event replay confirms that the first DOM node is gone and the second exists,
+but `assert_render_stats` for the second reports missing `meshes`; the expected
+result is a rendered box and normal viewport statistics. Reproduce with
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
+test/scene3d/events/ViewportReplacementRenders.ls --headless --event-file
+test/scene3d/events/ViewportReplacementRenders.json`. The observed result was two assertions
+passed and one failed (`temp/midtown-downtown/remount-result.json`). Root cause and ownership of the
+DOM-to-Radiant transition remain to be established; the screenshot can retain
+the previous frame and is not proof that the replacement rendered.
+
+**2026-11-29 follow-up:** The same six-event fixture passes 3/3 in a native
+window. In headless mode, explicitly processing the pending render before the
+last assertion also passes 3/3; querying layout alone still fails. The original
+headless result therefore observes the replacement before it is painted and
+does not establish a native-window defect. Midtown's larger replacement exposed
+separate structured-attribute failures, tracked in LI-133 and RI-291. Evidence:
+`temp/midtown-map-switch/`. The headless observation timing remains open.
+
 <a id="ri-283"></a>
 
 ### RI-283 — Configured input revision lacks Radiant gradient types
@@ -58,8 +128,10 @@ evaluated for allocation cost, lifetime, or other host limits. Reproduce with
 `LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
 temp/midtown-downtown/city-preview.ls --headless --event-file
 temp/midtown-downtown/city-preview.json`. The source asset, preview and failure
-log are retained in `temp/midtown-downtown/`; the game's map has not been added
-to the repository, and permission to redistribute it remains unverified.
+log are retained in `temp/midtown-downtown/`. The user subsequently authorized
+including the model with the uploader's CC BY attribution; its underlying game
+asset provenance remains unverified. The asset and attribution are now under
+`test/demo/midtown/assets/city/`.
 
 **Resource investigation:** The GLB has 1,393 indexed primitives, each with a
 distinct position accessor, and 26,091 triangles. A temporary subset probe
@@ -98,27 +170,7 @@ implemented.
 
 <a id="ri-281"></a>
 
-### RI-281 — Blended transmission rejects detailed glTF vehicles
-
-**Status:** open. **Owner:** Radiant Scene3D. **Blocks:** porting the detailed
-Downtown Driving cars into Midtown. Under D9.5.6v2 the glTF asset is projected
-by Radiant; D9.1.3v2 assigns the renderer to Radiant.
-
-The reference project's Porsche 911 Carrera 4S GLB (SHA-256
-`513f5ea2151248801f111d1a80f4af0e087e9defddc3cdc6fefcc3b08d399a4c`, by
-Karol Miklas, CC BY-SA 4.0) loads through `lambda.scene3d.load`, but a scene
-containing it draws no meshes. `scene3d.cpp` rejects its `lights` material
-with `transmission requires color with opaque or masked coverage`: the glTF
-material combines `alphaMode: BLEND` and `KHR_materials_transmission`. Two
-other reference cars also combine these features. The
-[Khronos transmission specification](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_transmission/README.md#blend-mode)
-permits alpha coverage with transmission. Expected: render the authored
-coverage and transmission, with correct pass ordering and without drawing a
-mesh twice. Existing renderer guards at projection and pose refresh explicitly
-reject this combination; removing them alone would draw it in both transmission
-and transparent passes. Evidence: `temp/midtown-downtown/vehicle-preview.ls`,
-`vehicle-preview.json`, and `preview.log`; the GLB is retained for the
-reproducer in `temp/midtown-downtown/porsche.glb`.
+- [RI-281 — Blended transmission rejects detailed glTF vehicles](<Radiant_Issue_Ledger (fixed).md#ri-281>).
 
 <a id="ri-280"></a>
 

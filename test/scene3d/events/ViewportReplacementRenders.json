@@ -1,0 +1,12 @@
+{
+  "name": "ViewportReplacementRenders",
+  "viewport": {"width": 700, "height": 500},
+  "events": [
+    {"type": "wait", "ms": 300},
+    {"type": "assert_render_stats", "source": "scene3d", "target": "#one", "fields": {"meshes": {"min": 1}}},
+    {"type": "click", "target": {"selector": "#swap"}},
+    {"type": "assert_script", "js": "document.getElementById('two') !== null && document.getElementById('one') === null"},
+    {"type": "wait", "ms": 500},
+    {"type": "assert_render_stats", "source": "scene3d", "target": "#two", "fields": {"meshes": {"min": 1}}}
+  ]
+}
