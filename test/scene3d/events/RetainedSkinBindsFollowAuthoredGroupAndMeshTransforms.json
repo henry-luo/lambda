@@ -1,0 +1,96 @@
+{
+  "name": "Derived skin bindings follow authored group and mesh edits",
+  "viewport": {
+    "width": 320,
+    "height": 240
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "scene3d",
+      "op": "snapshot",
+      "target": "#scene",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "scene3d",
+      "op": "seek",
+      "target": "#scene",
+      "seconds": 0.7
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene3d",
+      "target": "#scene",
+      "name": "before"
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('actor').setAttribute('position','0.7 0 0');document.getElementById('actor').setAttribute('rotation','0 0.25 0');document.getElementById('tile').setAttribute('position','0 0 0.4')"
+    },
+    {
+      "type": "scene3d",
+      "op": "snapshot",
+      "target": "#scene",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene3d",
+      "target": "#scene",
+      "width": 320,
+      "height": 240,
+      "pixels": [
+        [
+          215,
+          100,
+          233,
+          43,
+          43,
+          255,
+          3
+        ],
+        [
+          190,
+          132,
+          124,
+          124,
+          124,
+          255,
+          3
+        ],
+        [
+          140,
+          130,
+          255,
+          255,
+          255,
+          255,
+          3
+        ]
+      ]
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#actor"
+      },
+      "name": "position",
+      "equals": "0.7 0 0"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene3d",
+      "target": "#scene",
+      "fields": {
+        "projection_generation": {
+          "baseline": "before",
+          "eq": 0
+        }
+      }
+    }
+  ]
+}

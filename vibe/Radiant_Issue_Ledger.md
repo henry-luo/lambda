@@ -20,6 +20,36 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-284"></a>
+
+### RI-284 — Debug Scene3D frame rate remains below the Stillwater battle target
+
+**Status:** open, partially addressed. **Owner:** Radiant Scene3D under
+D9.5.6v2. **Blocks:** the requested 20 FPS debug-build target for a
+four-enemy Stillwater encounter.
+
+With the debug host and a 1000 × 900 native window, run
+`cd ../Homer && stillwater/tools/profile_debug.py`. The replay includes four
+active opponents, repeated strikes and movement, and no test-only DOM counters.
+With the current Stillwater batching and adaptive shadows, the original debug
+host measured 5.9 FPS on the development Mac; the rebuilt host measured
+13.3 FPS on the same replay. These are observations on one machine, not general speed
+claims.
+
+The original frame profile showed approximately 130–140 ms of scene setup on
+active frames: moving a group in a scene containing a skeleton caused
+`scene3d_frame` to recompile all geometry, textures and draw records. The
+retained-pose change refreshes derived skin binds after authored transform
+edits, shares document-ownership validation across each frame, and reuses
+projected bone poses. Scenes with transform-dependent physics, particle or
+environment sources continue to re-project conservatively. The 135-case
+Scene3D integration suite passed against the prototype; 12 focused tests and a
+moving-skin pixel/retention regression passed against the rebuilt debug host.
+
+Dynamic geometry edits used by combat effects still trigger full projection,
+and the active replay remains below 20 FPS; further cost attribution and
+optimization are required.
+
 <a id="ri-283"></a>
 
 ### RI-283 — Configured input revision lacks Radiant gradient types
