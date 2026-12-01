@@ -203,6 +203,14 @@ A new Jube **static module `"dom"`** (`lambda/dom/dom_module.cpp`, registered be
 
 **Catalog note (vs §7)**: this function list is designed as the **first tranche of the Phase-2 operation catalog** — names, signatures, and clusters chosen so the unification re-homes the registrations without changing the script-visible surface. F26 must not invent operations the catalog would reject (the budget rule applies from day one).
 
+**Drag transfer (D9.3.6v2, D9.5.4).** Lambda event procedures can call
+`dom.drag_set_data(event, type, value)` and
+`dom.drag_set_effect(event, field, value)` to populate the native drag event's
+transfer. The latter accepts `effectAllowed` and `dropEffect` as fields. Both
+return null and do nothing when the event has no transfer. Data writes share
+the DataTransfer implementation used by the JS adapter; the catalog entries
+are appended so existing operation slots stay stable.
+
 ### ES37 (ratified 2026-09-01) — peripherals move-and-rename only, for now
 
 `dom_canvas`/`dom_xhr`/`dom_fetch`/`dom_formdata`/`dom_clipboard`/`dom_history` relocate and rename but keep their JS residue: their surfaces (Promises, JS class objects, ctor publication) are inherently L4-shaped until the async/Promise seam is designed (ESO74). Applying ES33 to them now would either fake a split or stall the carve-out. They are *in* `lambda/dom/` because that is where the web platform lives; they are *exempt* from the purity grep until ESO74 resolves.

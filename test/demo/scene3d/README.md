@@ -34,7 +34,7 @@ material presets.
 | Ringworld | `ringworld.ls` | A procedural planet, rings, moons, and an automatic camera tour |
 | Crystal garden | `three-gallery.ls` | Instanced crystals, checkerboard, lighting, and transparency |
 | Kinetic observatory | `observatory.ls` | Materials, shadows, satellites, and camera interaction |
-| Shared animation | `shared-animation.html` | Native skinning/morphing and SVG timelines |
+| Shared animation | `shared-animation.ls` | Native skinning/morphing and SVG timelines |
 | Cube pets | `motion/pets.ls` | Kenney's CC0 Cube Pets switching clips together through motion controllers |
 | Animated robot | `motion/robot.ls` | Quaternius' CC0 robot walking, running, dancing and gesturing through a motion controller |
 
@@ -54,9 +54,9 @@ Shift-drag to move, and scroll to zoom. The toolbar and keyboard also offer
 orbit, pan, tilt, zoom and Reset view. `lambda.scene3d.viewer` keeps the live
 camera and pointer capture in the Lambda view (**D9.5.6**).
 
-The original `three-gallery.html` and `observatory.html` remain independent
+The [original gallery](../js/scene3d/three-gallery.html) and [observatory](../js/scene3d/observatory.html) remain independent
 Three.js/WebGL renderer fixtures. Their pinned library, addons, license and
-source hashes are under `vendor/three/`. Their renderer cases run in
+source hashes are under `../js/scene3d/vendor/three/`. Their renderer cases run in
 `make test-radiant-full`; the Lambda demos remain covered by the Radiant baseline.
 
 `ringworld.ls` uses the native `lambda.scene3d` package from Phase I.
@@ -98,7 +98,7 @@ FXAA. Drag to orbit, scroll to zoom, click a satellite or use Play / Pause.
 Lambda projects satellite centers through the active camera for selection;
 the native scene clock controls playback (**S12.1.1v3 / D9.5.6**).
 
-`shared-animation.html` combines native GPU skinning and relative morph targets
+`shared-animation.ls` combines native GPU skinning and relative morph targets
 with SVG/SMIL. Separate buttons pause/play/seek each timeline. Native deformation
 currently supports 16 bones, four normalized influences per vertex and two
 relative morph targets, including optional relative normals. Bone order is DFS

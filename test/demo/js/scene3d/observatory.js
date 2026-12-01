@@ -146,10 +146,10 @@ try {
         sample(0); status.textContent = 'PBR environment · PNG normal map · JPEG stone · moving shadows · FXAA';
         status.setAttribute('data-ready', 'true');
     }
-    loader.load('./assets/brushed-normal.png', texture => {
+    loader.load('../../scene3d/assets/brushed-normal.png', texture => {
         metal.normalMap = texture; metal.normalScale.set(0.4, 0.4); metal.needsUpdate = true; ready();
     }, undefined, error => { status.textContent = String(error); });
-    loader.load('./assets/stone.jpg', texture => {
+    loader.load('../../scene3d/assets/stone.jpg', texture => {
         texture.colorSpace = THREE.SRGBColorSpace; texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.set(4, 4); stone.map = texture; stone.needsUpdate = true; ready();
     }, undefined, error => { status.textContent = String(error); });

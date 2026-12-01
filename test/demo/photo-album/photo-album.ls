@@ -5,6 +5,7 @@ import dom
 import resources: ~~.mod_resources
 import updates: lambda.ui.core.publish
 import interaction: lambda.ui.core.interaction
+import component: lambda.ui.core.component
 import workspace_shell: lambda.ui.workspace.shell
 import corpus: .mod_corpus
 import L: .mod_library
@@ -56,13 +57,11 @@ pn region(owner, id, html) {
 
 fn grid_mode(st) => st.mode != "albums"
 
-fn css_px(value) => float(slice(value, 0, max(0, len(value) - 2))) ^ { 0.0 }
-
 // the port is always displayed (it also holds the album cards), so its content box gives the grid width
 pn measure(owner, st) {
     let port = node(owner, "port")
     let metrics = dom.scroll_metrics(port)
-    let padding = css_px(dom.computed_style(port, "padding-left")) + css_px(dom.computed_style(port, "padding-right"))
+    let padding = component.computed_pixels(dom.computed_style(port, "padding-left")) + component.computed_pixels(dom.computed_style(port, "padding-right"))
     return {*:st, width:float(metrics.client_width) - padding, height:float(metrics.client_height), top:float(dom.scroll_state(port).y)}
 }
 

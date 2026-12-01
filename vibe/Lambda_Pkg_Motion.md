@@ -496,7 +496,7 @@ Sampling, mixing, additive blending, context-loss restoration and the native dra
 Oracles, used only in tests and capture tooling:
 
 - **ufbx**, built in a test-only tool under `temp/`, never linked into `lambda.exe`: world joint matrices and skinned vertex positions at fixed times.
-- **The pinned Three.js 0.186.1** `FBXLoader`, `BVHLoader` and `SkeletonUtils`, added unmodified with hashes to `test/demo/scene3d/vendor/three/addons/` like the existing addons: sampled poses for both formats and retarget comparisons.
+- **The pinned Three.js 0.186.1** `FBXLoader`, `BVHLoader` and `SkeletonUtils`, added unmodified with hashes to `test/demo/js/scene3d/vendor/three/addons/` like the existing addons: sampled poses for both formats and retarget comparisons.
 
 ## 11. Test assets and licensing
 

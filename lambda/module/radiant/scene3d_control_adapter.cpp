@@ -9,6 +9,7 @@
 #include "radiant/scene3d/scene3d_source.hpp"
 #include "radiant/scene3d/scene3d_physics.hpp"
 #include "radiant/scene3d/scene3d_animation.hpp"
+#include "radiant/animation_mixer.hpp"
 #include "radiant/scene3d/scene3d_audio.hpp"
 #include "lambda/core/mark_reader.hpp"
 #include "lambda/core/physics_scene.hpp"
@@ -69,6 +70,23 @@ Item scene3d_control(DomElement* root, Item request) {
 
     if (op && !strcmp(op, "animation_read"))
         return scene3d_animation_snapshot(scene3d_control_services(entry).animation);
+    if (op && (!strcmp(op, "animation_pause") || !strcmp(op, "animation_seek") || !strcmp(op, "animation_play"))) {
+        auto* animation = scene3d_control_services(entry).animation;
+        auto fields = ItemReader(command.get().to_const()).asMap();
+        bool valid = false;
+        // Independent animation controls must not pause or rewind the scene's shared clock.
+        if (!strcmp(op, "animation_pause")) valid = scene3d_animation_automatic(animation, false);
+        else if (!strcmp(op, "animation_seek")) {
+            double seconds;
+            valid = physics_scene_real(fields.get("seconds"), NAN, &seconds) && scene3d_animation_seek(animation, seconds);
+        } else {
+            const char* clip = scene3d_command_name(fields.get("clip"));
+            auto* action = clip ? scene3d_animation_action(animation, clip) : nullptr;
+            valid = action && animation_action_play(action) && scene3d_animation_automatic(animation, true);
+        }
+        if (!valid) return err2it_or_error(err_create_heap(ERR_INVALID_OPERATION, "scene3d: invalid independent animation control", nullptr));
+        return ItemNull;
+    }
     if (op && !strcmp(op, "animation_commands"))
         return scene3d_animation_commands(scene3d_control_services(entry).animation,
                                           ItemReader(command.get().to_const()).asMap().get("batch").item());

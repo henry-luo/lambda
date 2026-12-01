@@ -2,9 +2,9 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const root = path.resolve(__dirname, '../../../..');
+const root = path.resolve(__dirname, '../../../../..');
 const puppeteer = require(path.join(root, 'node_modules/puppeteer'));
-const base = path.resolve(__dirname, '..');
+const base = path.join(root, 'test/demo/doom');
 const cases = [
   { name: 'depth-order', width: 440, height: 200 },
   { name: 'context-planes', width: 880, height: 660 },

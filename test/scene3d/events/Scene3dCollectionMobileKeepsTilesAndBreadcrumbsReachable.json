@@ -23,7 +23,7 @@
     {
       "type": "click",
       "target": {
-        "selector": ".demo-tile[href=\"shared-animation.html\"]"
+        "selector": ".demo-tile[href=\"shared-animation.ls\"]"
       },
       "scroll_into_view": true
     },

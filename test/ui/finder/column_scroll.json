@@ -1,0 +1,18 @@
+{
+  "name": "Finder windows a scrolled column",
+  "html": "test/demo/finder/finder.ls",
+  "viewport": {"width": 1000, "height": 650},
+  "events": [
+    {"type": "click", "target": {"selector": "#columns"}},
+    {"type": "click", "target": {"selector": "#go"}},
+    {"type": "type", "target": {"selector": "#folder-path"}, "text": "../../../../test", "clear": true},
+    {"type": "click", "target": {"selector": "#go-confirm"}},
+    {"type": "assert_script", "js": "globalThis.column=document.querySelector('#column-0 .column-list');globalThis.total=Number(column.querySelector('.listing-window').getAttribute('data-total'));total>100 && column.querySelectorAll('.file').length<total"},
+    {"type": "script", "js": "column.scrollTop=1000000;column.dispatchEvent(new Event('scroll'))"},
+    {"type": "assert_script", "js": "column.querySelector('.file:last-child').getAttribute('aria-posinset')===String(total)"},
+    {"type": "script", "js": "column.scrollTop=0;column.dispatchEvent(new Event('scroll'))"},
+    {"type": "assert_script", "js": "column.querySelector('.file:first-child').getAttribute('aria-posinset')==='1'"},
+    {"type": "window_close"},
+    {"type": "assert_window_closed", "closed": true}
+  ]
+}

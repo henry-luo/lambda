@@ -8624,7 +8624,7 @@ static void script_resource_retirement_probe_destroy(DomDocumentResourceData* da
 }
 
 TEST_F(Scene3dTest, NativeDocumentRootsDoNotBorrowAnotherDocumentsEvaluator) {
-    ASSERT_NE(load_page("test/demo/scene3d/shared-animation.html",500,720),nullptr);
+    ASSERT_NE(load_page("test/demo/js/scene3d/shared-animation.html",500,720),nullptr);
     Runtime* runtime = page->js.runtime;
     ASSERT_NE(runtime,nullptr);
     Context* owner = (Context*)runtime_get_eval_context(runtime);
@@ -8647,7 +8647,7 @@ TEST_F(Scene3dTest, NativeDocumentRootsDoNotBorrowAnotherDocumentsEvaluator) {
 }
 
 TEST_F(Scene3dTest, NativeAnimationRootsRetireBeforeStandaloneJsRuntime) {
-    ASSERT_NE(load_page("test/demo/scene3d/shared-animation.html",500,720),nullptr);
+    ASSERT_NE(load_page("test/demo/js/scene3d/shared-animation.html",500,720),nullptr);
     Runtime* runtime = page->js.runtime;
     ASSERT_NE(runtime,nullptr);
     ASSERT_NE(runtime,page->lambda_runtime);

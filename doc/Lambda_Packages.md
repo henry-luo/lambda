@@ -3251,6 +3251,7 @@ is procedural (**S12.1.1v3**) and uses the existing `radiant-dom` host boundary
 | `step(node, ticks = 1)` | Pause and advance all prepared native services by a bounded whole tick count, at most 100000 per call. |
 | `seek(node, seconds)`, `reset(node)` | Pause and reconstruct authored initial physics plus animation at the selected fixed-tick boundary; reset selects zero. Replay is bounded to 100000 ticks and emits no replay contact or animation cues. |
 | `snapshot(node)` | Read `tick`, `time`, `timestep`, `debt`, `time_scale`, `paused`, `active_services` and `faulted` without advancing the scene. |
+| `animation_pause(node)`, `animation_seek(node, seconds)`, `animation_play(node, clip)` | Control the animation timeline without pausing or rewinding the scene clock. Seek stops automatic animation and requires an uncoupled scene; play starts the named clip and automatic animation. |
 | `animation_commands(node, batch)` | Queue copied tick-targeted native playback commands; return acceptance metadata without stepping. |
 | `particle_commands(node, batch)` | Queue copied, bounded particle spawn requests for an unsampled future tick; return shared command acceptance metadata. |
 | `replay_animation_events(node, from, to, deliver = true)` | Reconstruct an authored cue window privately; return copied records and optionally admit deferred host delivery. |

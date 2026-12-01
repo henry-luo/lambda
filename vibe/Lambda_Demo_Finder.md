@@ -53,13 +53,12 @@ flowchart LR
 
 | Module | Responsibility |
 | --- | --- |
-| `finder.ls` | Session owner, command dispatch, retained publication, dialogs, selection events and preview resizing |
+| `finder.ls` | Session owner, command dispatch, retained publication, geometry measurement, drag and scroll events, dialogs and preview resizing |
 | `mod_model.ls` | Pure path/session transitions, ordering, selection, column snapshots, cache keys and row-window calculation |
 | `mod_io.ls` | Capture file metadata, navigate physical/archive locations, select preview representation, validate and perform operations |
 | `mod_ui.ls` | Pure element construction, file graphics, rows, columns, previews and destination picker |
 | `mod_thumbnails.ls` | Admission, priority, polling, cancellation and release of raster thumbnail slots |
 | `mod_dom.ls` | Attribute updates that avoid writing an unchanged value |
-| `finder.js` | Post-layout activation, geometry measurement, window/column event relay and native drag-and-drop relay |
 | `finder.css` | App chrome, responsive layout, selection states, tile geometry and preview layout |
 | `../mod_resources.ls` | Resolve bundled resources from the entry script independently of the current working directory |
 
@@ -185,15 +184,15 @@ compare small metadata tokens instead, preserving S14.3.1v3.
 
 ### 3.4 Measurement and resize notifications
 
-The bridge activates after the first layout. The main file scrollport requests a
-`finder_measure` frame; captured non-bubbling column scrolls relay measurements
-to `finder_viewport`. The handler republishes only if the computed window changes,
+The Lambda session activates after the first layout. The main file scrollport
+requests a `finder_measure` frame; captured non-bubbling column scrolls request
+the same measurement. The handler republishes only if the computed window changes,
 then updates thumbnail admission. Pixel motion within the same window does not
 rebuild the listing.
 
 Window resize, preview-divider changes and preview visibility changes all request
-measurements after layout. A `finder_measure` notification asks JS to obtain
-geometry; `finder_viewport` consumes that geometry. Sending an unmeasured frame
+measurements after layout. The Lambda `finder_measure` handler obtains geometry
+and sends it to `finder_viewport` (D9.3.6v2). Sending an unmeasured frame
 notification directly to the consumer loses the information needed to update the
 window. Geometry changes can reveal the current focus; ordinary manual scrolling
 does not continually pull the viewport back to the selected item.
@@ -512,7 +511,7 @@ while timing. The benchmark rejects known debug hosts.
 | --- | --- |
 | Ordering cache and virtual geometry | [mod_model.ls](../test/demo/finder/mod_model.ls): `visible_key`, `visible`, `prepare`, `window`, `listing`, `column` |
 | Retained publication and focus | [finder.ls](../test/demo/finder/finder.ls): `listing_key`, `publish`, `publish_columns`, `finder_viewport`, `keydown` |
-| Geometry/event transport | [finder.js](../test/demo/finder/finder.js): `finderMeasurements`, `finder_measure`, resize/column scroll and drag listeners |
+| Geometry/event transport | [finder.ls](../test/demo/finder/finder.ls): `viewport_measurements`, `finder_measure`, resize/column scroll and drag listeners |
 | Row slice, spacers and global indices | [mod_ui.ls](../test/demo/finder/mod_ui.ls): `file_rows`, `column`, `finder_scrollport`; [finder.css](../test/demo/finder/finder.css) |
 | Captured locations, previews and operations | [mod_io.ls](../test/demo/finder/mod_io.ls): `entry_info`, `read_location`, `archive_member`, `preview`, `plan`, `perform`, `reload` |
 | Thumbnail lifecycle | [mod_thumbnails.ls](../test/demo/finder/mod_thumbnails.ls): `measure`, `schedule`, `tick`, `cancel_jobs`, `release` |

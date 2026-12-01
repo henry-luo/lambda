@@ -1,6 +1,6 @@
 # Lambda Formal Design — Specification
 
-**Spec version:** 72.0.0 (2026-11-25)
+**Spec version:** 73.0.0 (2026-12-01)
 
 **Status:** normative. This document is the single source of truth for the
 design decisions that implement
@@ -1538,6 +1538,9 @@ loosely.
   package registry, and it is never tried against the working directory. A
   relative path resolves against the directory of the importing script. Thus a
   script with relative imports runs in place, not from a copy. [S16.9.8]
+- **D9.3.6v2* — Lambda packages and demo runtime paths must not use LambdaJS.**
+  Keep their implementations in Lambda Script. Integration tests may exercise
+  Lambda–LambdaJS interoperation. Test verification and tooling may use JavaScript.
 
 ### D9.4 Jube modules
 
@@ -1886,6 +1889,7 @@ the [implementation history §2](../vibe/impl/Lambda_Impl_Formal_Design_History.
 | D8.6.4 | Instrumentation is in place. The exit ratchets are not yet met. |
 | D9.1.1–D9.1.4, D9.2.1, D9.5.6 | The three-project extraction has started. Input and Radiant still depend on runtime providers. See `vibe/impl/Lambda_Impl_Radiant_Split.md`. |
 | D9.1.5 | Partial: input's dependency recipes use Premake and Make and were verified on macOS; Linux and Windows remain unverified. Lambda's standalone libpq recipe still invokes upstream `configure`. See `vibe/impl/Lambda_Impl_Formal_Design_History.md` §2 and `vibe/Lambda_Design_Radiant_Split.md` §6. |
+| D9.3.6v2 | Demo runtime migration is in place. JavaScript remains in test and tooling fixtures. Lambda and Test262 baselines pass; Radiant baseline has a separate Scene3D transmission-validation failure. |
 | D9.4.6 | In place on macOS. Linux is generated but not verified. Windows is not covered. |
 | D9.5.3 | Not active since guest-language hosting was removed (2026-10-07). |
 | D9.5.5 | Partial: distinct VArray/Velmt TypeIds and carrier dispatch are in place. Some live collections are pending. |
@@ -2037,7 +2041,7 @@ in the [implementation history §3](../vibe/impl/Lambda_Impl_Formal_Design_Histo
 | D8.5 | MC1–MC8; L3-1–L3-10 | `Lambda_Design_MIR_Cache.md`, `Lambda_Design_MIR_Cache_L3.md`, `Lambda_Design_Script_Cache.md` |
 | D8.6 | MT1–MT8; U33–U36 | `Lambda_Design_MIR_Emission_Test.md`, `Lambda_Design_Unified_AST.md` |
 | D9.1–D9.2 | SM1–SM17; Radiant_Split §2–§6 | `Lambda_Design_Static_Modules.md`, `Lambda_Design_Script_Cache.md`, `Lambda_Design_Radiant_Split.md` |
-| D9.3 | RG14; DF15; ER-D2; MC1; Demo_Mail ML11 | `Lambda_Design_Runtime_Globals.md`, `Lambda_Design_Exec_Recovery.md`, `Lambda_Demo_Mail.md` |
+| D9.3 | RG14; DF15; ER-D2; MC1; Demo_Mail ML11; package language boundary | `Lambda_Package.md`, `Lambda_Design_Runtime_Globals.md`, `Lambda_Design_Exec_Recovery.md`, `Lambda_Demo_Mail.md` |
 | D9.4–D9.5 | JA1–JA16 (D9.4.6: JA5.1); Native_Module §6–§10; Lang_Hosting §5–§13; DOM4 D4j–D4l; Radiant_Split §4 | `Lambda_Design_Jube_Architecture.md`, `Lambda_Design_Native_Module.md`, `Lambda_Design_Jube_Lang_Hosting.md`, `Lambda_Design_Type_Virtual.md`, `Lambda_Jube_DOM4.md`, `Lambda_Design_Radiant_Split.md` |
 | D10.1 | Mark file extensions; XHTML admission; SVG parsing admission and DOM export; lazy file nodes; CSS input normalization | `Lambda_Type_Path.md`, `input/Input_System.md`, `input/Input_XML.md`, `radiant/Radiant_SVG2.md`, `radiant/Radiant_Design_View_Prop_Groups.md` |
 | D10.2 | UA and document editing; TeX engine; Pkg_Math §8, §11 | `radiant/Radiant_Design_Editable.md` §20, `radiant/Radiant_Design_Edit_Mode.md` §2.1, `radiant/Radiant_Design_Source_Editor.md` §14.3, `latex/Lambda_Design_TeX_Engine.md`, `Lambda_Pkg_Math.md` |

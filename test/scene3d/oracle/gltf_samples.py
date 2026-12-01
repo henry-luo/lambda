@@ -43,7 +43,7 @@ def prepare(directory):
         target.write_bytes(content)
         records.append({'path': path, 'sha256': hashlib.sha256(content).hexdigest()})
     # Use the same authenticated npm package as the repository's pinned Three.js build.
-    vendor = json.loads((ROOT / 'test/demo/scene3d/vendor/three/manifest.json').read_text())
+    vendor = json.loads((ROOT / 'test/demo/js/scene3d/vendor/three/manifest.json').read_text())
     archive_path = directory / ('three-' + vendor['version'] + '.tgz')
     archive = archive_path.read_bytes() if archive_path.exists() else fetch(vendor['source'])
     assert 'sha512-' + base64.b64encode(hashlib.sha512(archive).digest()).decode() == vendor['integrity']

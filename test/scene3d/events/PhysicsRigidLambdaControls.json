@@ -1,0 +1,16 @@
+{
+  "name": "PhysicsRigidLambdaControls",
+  "viewport": {"width": 800, "height": 600},
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {"type": "click", "target": {"selector": "#pause"}},
+    {"type": "assert_text", "target": {"selector": "#status"}, "contains": "pause"},
+    {"type": "click", "target": {"selector": "#reset"}},
+    {"type": "assert_text", "target": {"selector": "#status"}, "contains": "reset — tick 0"},
+    {"type": "click", "target": {"selector": "#step"}},
+    {"type": "assert_text", "target": {"selector": "#status"}, "contains": "step — tick 1"},
+    {"type": "click", "target": {"selector": "#play"}},
+    {"type": "assert_text", "target": {"selector": "#status"}, "contains": "play"}
+  ]
+}

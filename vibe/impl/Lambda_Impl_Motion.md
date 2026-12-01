@@ -75,4 +75,4 @@ The branch adds about 2,970 lines of engine and package code (`lambda/`, `radian
 | `test/test_input_model_gtest.cpp` `Fbx*` | Binary property kinds, malformed records and arrays, ASCII errors, detection |
 | `test/scene3d/` cases | Palette, BVH mannequin, textured FBX body, Kenney's CC0 character, controller playback, invalid controllers |
 | `test/demo/scene3d/assets/motion/_generate.py` | CC0 fixtures: jump (BVH, FBX ×3), offsets, rig, giant, A-pose, twisted, and the reference evaluations |
-| `test/demo/scene3d/assets/motion/_oracle.mjs`, `_ufbx_dump.c` | `oracle.json` from the pinned Three.js addons and ufbx v0.23.1 |
+| `test/demo/js/tools/motion/_oracle.mjs`, `_ufbx_dump.c` | `oracle.json` from the pinned Three.js addons and ufbx v0.23.1 |

@@ -4,7 +4,7 @@
 // _ufbx_dump.c against pinned ufbx v0.23.1, ufbx. Writes oracle.json, which
 // test/lambda/scene3d/motion_oracle.ls compares the Lambda converters with.
 //
-//   UFBX_DUMP=temp/oracle/bin/ufbx_dump node test/demo/scene3d/assets/motion/_oracle.mjs
+//   UFBX_DUMP=temp/oracle/bin/ufbx_dump node test/demo/js/tools/motion/_oracle.mjs
 //
 // With MIXAMO_DIR set it runs the local-only Mixamo check instead (§11): Mixamo
 // exports are never committed, so it reads them from that directory and writes
@@ -17,8 +17,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const vendor = join(here, '../../vendor/three');
+const toolDir = dirname(fileURLToPath(import.meta.url));
+const here = resolve(toolDir, '../../../scene3d/assets/motion');
+const vendor = resolve(toolDir, '../../scene3d/vendor/three');
 // the vendored addons import 'three' unmodified; resolve it to the pinned build
 registerHooks({
   resolve(specifier, context, next) {

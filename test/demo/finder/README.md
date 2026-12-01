@@ -134,10 +134,11 @@ changes in procedures (**S12.1.1v3**). `mod_ui.ls` and `finder.css` present the 
 `finder.ls` handles events and updates retained regions, keeping native controls
 and row identities stable (**S12.1.3**, **D5.5.1**). Procedure errors are captured
 in statement handlers (**S7.6.7v4**). No language or runtime ruling changes.
-`finder.js` activates the session after the first layout and captures non-bubbling
-scroll events from retained columns, relaying them to the Lambda viewport handler.
-It also relays native drag-and-drop gestures. Navigation, operation validation,
-filesystem effects and thumbnail scheduling remain in the Lambda session.
+The Lambda session activates after the first layout, watches window resizes,
+captures non-bubbling column scroll events, measures the viewport and handles
+native drag-and-drop gestures. The DOM host operations set drag payloads and
+effects on the event's data transfer. Navigation, operation validation,
+filesystem effects and thumbnail scheduling remain in the session.
 
 Archive navigation retains a captured native `fs` tree (**S12.4.1v3**); member
 payloads are read and checked lazily when opened or previewed (**S14.3.1v3**).
@@ -157,7 +158,7 @@ replacement. Folder generations and native job tokens reject stale completions;
 window closure cancels and joins workers.
 
 Large listings retain the full directory in the model and render the viewport
-plus one surrounding row in icon, list and column views. JavaScript measures the
+plus one surrounding row in icon, list and column views. Lambda measures the
 CSS row height, gaps, padding and column count; spacer heights preserve the full
 scroll range. Icon labels reserve two lines so short and wrapped names share a
 row height. Window resizing and preview-divider changes remeasure the layout.

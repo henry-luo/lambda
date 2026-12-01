@@ -24,7 +24,7 @@ and its reasoning; where a point has no formal ruling it says so (§10).
 | §5 The `lambda.*` namespace | D9.3.4, S17.2.1, S17.2.2, S16.10.1v3 |
 | §6 Instantiation | D9.3.1–D9.3.3, S7.7.6, D6.4.3, D8.5.1 |
 | §7 Type identity | S2.1.4 |
-| §8 Cross-language packages | D8.2.1, D9.3.5, D9.2.2 |
+| §8 Cross-language packages | D8.2.1, D9.3.5, D9.3.6v2, D9.2.2 |
 | §11 Package organization | D9.3.1, D9.3.3, D9.3.4, D10.2.1, D9.3.5, D9.5.6; S2.1.4, S9.1.7v2, S12.1.1v3, S12.1.3v2, S16.9.1 |
 
 **Scope.** Lambda script packages (`.ls` files): what they export, how
@@ -354,6 +354,13 @@ Consequences:
 ---
 
 ## 8. Cross-language packages
+
+**Interop boundary (D9.3.6v2).** Lambda packages and demo runtime paths must
+not use LambdaJS. Keep their implementation in Lambda Script. Integration
+tests may exercise Lambda–LambdaJS interoperation. JavaScript for independent
+test verification and asset tooling may live under `test/demo/js`; it is not
+loaded by `lambda demo` runtime paths. This revises D9.3.6, which prohibited
+LambdaJS for demos without distinguishing test and tooling assets.
 
 - **`.js` fallback.** `import .name` loads `name.js` when there is no
   `name.ls` (D9.3.5). The JS file is its own compilation unit with its own

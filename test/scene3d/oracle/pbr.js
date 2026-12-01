@@ -1,7 +1,7 @@
 // Renders one standard-material case description (written by _dump.ls) with
 // the pinned Three.js r186, as the reference the native renderer is compared with.
 import * as THREE from 'three';
-import {RoomEnvironment} from '../../demo/scene3d/vendor/three/addons/environments/RoomEnvironment.js';
+import {RoomEnvironment} from '../../demo/js/scene3d/vendor/three/addons/environments/RoomEnvironment.js';
 
 const params = new URLSearchParams(location.search);
 const d = await (await fetch(params.get('data'))).json();

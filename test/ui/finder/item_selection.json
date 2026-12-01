@@ -4,7 +4,7 @@
   "viewport":{"width":1100,"height":720},
   "events":[
     {"type":"click","target":{"selector":"#go"}},
-    {"type":"type","target":{"selector":"#folder-path"},"text":"../tests/fixtures","clear":true},
+    {"type":"type","target":{"selector":"#folder-path"},"text":"../../js/fixtures/finder","clear":true},
     {"type":"key_press","key":"enter"},
     {"type":"click","target":{"selector":"#icons"}},
     {"type":"script","js":"window.getSelection().removeAllRanges()"},

@@ -14,6 +14,9 @@ pub pn particle_events(node, emitter = null, limit = 256) { return radiant.scene
 pub pn acknowledge_particle_events(node, emitter, through, session, generation) { return radiant.scene3d(node, {operation: "particle_events_ack", emitter: emitter, through: through, session: session, generation: generation}) }
 
 pub pn animation_snapshot(node) { return radiant.scene3d(node, {operation: "animation_read"}) }
+pub pn animation_pause(node) { return radiant.scene3d(node, {operation: "animation_pause"}) }
+pub pn animation_seek(node, seconds) { return radiant.scene3d(node, {operation: "animation_seek", seconds: seconds}) }
+pub pn animation_play(node, clip) { return radiant.scene3d(node, {operation: "animation_play", clip: clip}) }
 pub pn audio_snapshot(node) { return radiant.scene3d(node, {operation: "audio_read"}) }
 pub pn audio_clip(node, request) { return radiant.scene3d(node, {operation: "audio_clip", payload: request}) }
 pub pn audio_clip_drop(node, request) { return radiant.scene3d(node, {operation: "audio_clip_drop", payload: request}) }

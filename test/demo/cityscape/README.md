@@ -122,11 +122,9 @@ session sends a fifth of its sound to the document's Freeverb room on the audio 
 
 Music and Chinese narration start automatically when the demo first renders.
 Local documents opened with `view` or `demo` may start audible output from a `pn`
-handler under D11.3.1. The Lambda sound control starts the score at 0 and bumps `data-epoch`.
-[`cityscape.js`](cityscape.js) sees the change and does two things:
-- it rewinds the native clip through `RadiantAnimationHost`;
-- it toggles `.replay`, which swaps every caption's `animation-name` to a twin keyframe
-  set and so restarts the captions.
+handler under D11.3.1. The Lambda sound control starts the score at 0, rewinds
+the native clip and toggles `.replay` to restart the CSS captions. It also bumps
+`data-epoch` to record each start.
 
 Press **♪ 静音 · Mute** at the top right to stop the music and narration. Press
 **♪ 声音 · Sound** after muting, or after the music ends, to replay the film with both.
@@ -139,6 +137,9 @@ when it starts the score. Each line is then queued with
 share one clock on the document's audio mix
 ([Radiant_Design_Speech §3.4](../../../vibe/radiant/Radiant_Design_Speech.md)).
 Restarting the music also restarts the narration on the new film timeline.
+
+The soundtrack and film restart replay is `tests/soundtrack_sync.json`. It
+requires the native graphics and audio services.
 
 The narrator is the most natural **male** Mandarin voice installed, spoken at rate 0.9.
 `dom.speech_voices()` lists voices best first, and the page takes the first one with

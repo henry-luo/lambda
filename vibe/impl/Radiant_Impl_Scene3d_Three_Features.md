@@ -7,7 +7,7 @@ M0â€“M7 are delivered with the selected profiles and aggregate limits below. F1â
 **Baseline inspected:** `691aba4b8`. Scope is native `lambda.scene3d`, distinct
 from running Three.js in LambdaJS. The comparison oracle is the repository's
 pinned Three.js **0.186.1** in
-[the manifest](../../test/demo/scene3d/vendor/three/manifest.json). Current
+[the manifest](../../test/demo/js/scene3d/vendor/three/manifest.json). Current
 upstream documentation informs the roadmap; it does not silently upgrade the
 oracle or establish compatibility with every Three.js backend or addon.
 

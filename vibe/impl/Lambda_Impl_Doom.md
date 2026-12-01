@@ -460,7 +460,7 @@ landmarks at densities 1 and 2. Six named map/camera poses validate 19 texture a
 geometry patches against Chromium 154.0.8037.57. An actor-visible/actor-hidden
 pair independently verifies the E1M8 Spectre's SVG fuzz graph. Canonical browser
 and native images, binary/image hashes and numeric results live in `reference/`.
-`tools/capture_poses.cjs` rejects a missing landmark or filtered actor.
+`test/demo/js/tools/doom/capture_poses.cjs` rejects a missing landmark or filtered actor.
 
 The reduced `tests/render/viewer-concave.html` fixture records a Chromium 154
 limitation: reversing intersecting planes removes a near-clipped ceiling. The

@@ -17,7 +17,7 @@ make test-scene3d
 | `unavailable.html` | Captures on hosts without a graphics provider must be green: WebGL returns null and leaves Canvas 2D available |
 | `loss.html` | Trusted cancelable WebGLContextEvents, consumed loss error, invalid old/lost-created wrappers and fresh native resources after restoration |
 | `three-lifecycle.html` | Unmodified Three.js startup, indexed geometry, bitmap resize, density, two renderers, resource disposal and native error checks |
-| `../demo/scene3d/three-gallery.html` | Unmodified pinned WebGLRenderer/addon, Lambert/basic materials, indexed geometry, texture/transparency, instancing and image output |
+| `../demo/js/scene3d/three-gallery.html` | Unmodified pinned WebGLRenderer/addon, Lambert/basic materials, indexed geometry, texture/transparency, instancing and image output |
 
 `Scene3dTest.WebGlVectorPaintRefreshesSnapshotsAndPreservesRetainedPixels` also
 uses `api.html`: vector paint runs before raster setup, unchanged reads retain
@@ -47,7 +47,7 @@ pixels (requires Python Pillow):
 
 ```sh
 mkdir -p temp/webgl2
-LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe render test/demo/scene3d/three-gallery.html \
+LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe render test/demo/js/scene3d/three-gallery.html \
   -o temp/webgl2/three-gallery-native.png -vw 848 -vh 650
 python3 test/webgl/compare_pixels.py temp/webgl2/three-gallery-native.png \
   --reference temp/webgl2/browser/three-gallery-chromium.png \

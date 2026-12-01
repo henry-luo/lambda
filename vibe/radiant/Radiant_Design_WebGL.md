@@ -979,7 +979,7 @@ References: [AnimationClip](https://threejs.org/docs/pages/AnimationClip.html),
 [AnimationMixer](https://threejs.org/docs/pages/AnimationMixer.html), and
 [PropertyBinding](https://threejs.org/docs/pages/PropertyBinding.html).
 The checked-in Three.js 0.186.1 source, identified by its
-[manifest](../../test/demo/scene3d/vendor/three/manifest.json), is the versioned
+[manifest](../../test/demo/js/scene3d/vendor/three/manifest.json), is the versioned
 oracle when rolling documentation differs; record the tested methods and
 type/interpolation pairs.
 

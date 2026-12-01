@@ -880,3 +880,7 @@ DOM_OP(CORE, location_hash, navigation, 1, "fn(n: any) -> string|null", dom_core
 
 // Append without changing published catalog slots (D9.5.4).
 DOM_OP(CORE, has_attribute_ns, attr, 3, "fn(n: any, ns: any, local: string) -> bool", dom_core_has_attribute_ns, 0, "", none, "", "")
+
+// Append drag-transfer writes without changing published catalog slots (D9.5.4).
+DOM_OP(CORE, drag_set_data, event, 3, "pn(event: any, type: string, value: string) -> null", dom_core_drag_set_data, DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
+DOM_OP(CORE, drag_set_effect, event, 3, "pn(event: any, field: string, value: string) -> null", dom_core_drag_set_effect, DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")

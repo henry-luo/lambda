@@ -21,6 +21,7 @@ These rules MUST be followed. Violations are considered errors.
 18. **When js262/Test262 tests fail, crash, or time out, NEVER modify `test_js_test262_gtest` to mask the issue.** Investigate and fix the root cause or instability in the JS runtime.
 19. When asked to reduce LOC, **NEVER ever remove blank/comment lines, or reformat the code to reduce LOC**. Simplify the code itself.
 20.  **In `radiant/` layout code, NEVER use `int` for position/dimension variables**. All layout dimensions are `float`. If an `(int)` cast is truly needed (e.g., string length, repeat count), mark it with `// INT_CAST_OK: <reason>`. Run `make lint ARGS='--rule ^no-int-cast-radiant$'` to verify (or `make lint` for the full sweep).
+21. **Lambda packages and demo runtime paths MUST NOT use LambdaJS.** Keep their implementation in Lambda Script. JavaScript for test verification and tooling may live under `test/demo/js`; integration tests may exercise Lambda–LambdaJS interoperation.
 
 | DON'T | DO |
 |-------|-----|

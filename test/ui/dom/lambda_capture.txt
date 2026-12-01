@@ -1,0 +1,5 @@
+<html
+  <body
+    <main id: "capture-owner", data-captured: "no",
+      <div id: "capture-child",
+        "Child">>>>

@@ -4,8 +4,8 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const base = path.resolve(__dirname, '..');
-const root = path.resolve(base, '../../..');
+const root = path.resolve(__dirname, '../../../../..');
+const base = path.join(root, 'test/demo/doom');
 const source = path.resolve(process.argv[2] || path.join(root, 'temp/cssdoom-upstream'));
 const pin = JSON.parse(fs.readFileSync(path.join(base, 'upstream.json'))).revision;
 if (execFileSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).trim() !== pin ||

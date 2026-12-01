@@ -26,5 +26,5 @@ The game loads `chevelle-ss-paint.glb` (SHA-256
 `a9b0bf566ffd3b842c55bc71b4a5f92a84ec1e95774628adc6b23d2993c7b6c5`), a
 CC BY-NC-SA 4.0 adaptation of `chevelle-ss.glb`. Its red body texture is
 neutralized so swatches can change the body colour while keeping its stripes
-and shading. `tools/prepare_vehicle_paint.cjs` regenerates it using Node and
+and shading. `test/demo/js/tools/midtown/prepare_vehicle_paint.cjs` regenerates it using Node and
 the `sharp` package. The other model files remain unmodified.
