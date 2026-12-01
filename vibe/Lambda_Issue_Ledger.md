@@ -17,6 +17,24 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## Papertrails intermittent native crash during frame evaluation
+
+**Status:** open; ownership and trigger unconfirmed. **Blocks:** reliable Homer
+Papertrails walking-performance qualification. The user reported a native
+`SIGSEGV` during `./homer_papertrail.sh`; the 2026-12-01 21:43 macOS crash
+report shows `map_field_store` through `map_literal_spread` and
+`interp_eval_view_activation`. During release profiling on 2026-12-01, two
+instrumented walking replays of the in-progress Radiant retained-update build
+also faulted with matching stripped-binary offsets `0xab0afc` and `0xab08a8`;
+a separate temporary replay with hinge writes disabled faulted at different
+stripped offsets. These incidents are not yet established as the same defect.
+A 45-second uninstrumented replay and a 30-second debug replay passed, and a
+30-second run of the hinge diagnostic on the original release runtime passed;
+these passes do not disprove an intermittent failure. Obtain symbols and a
+minimal reproducer, determine whether D6.3 precise rooting or another lifetime
+invariant is involved, and retain the crash evidence until resolved. The related
+performance blocker is [RI-309](Radiant_Issue_Ledger.md#ri-309).
+
 ## LR09-37 — Hot typed error handlers linked an unavailable predicate
 
 Fixed and archived. See [the root cause and verification](<Lambda_Issue_Ledger (fixed).md#lr09-37>).

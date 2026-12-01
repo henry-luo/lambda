@@ -20,6 +20,25 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-309"></a>
+
+### RI-309 — Moving Papertrails repeatedly rebuilds its Scene3D projection
+
+**Status:** open; retained-update changes in progress. **Owner:** Radiant Scene3D
+(`radiant/radiant/scene3d/scene3d.cpp`, D9.1.1v4 / D9.1.3v2). **Blocks:**
+Homer Papertrails' 30 fps walking target. A 1280 × 800 native release replay
+using `papertrail/tools/walking_perf.py` averaged about 4.3 fps with the original
+runtime. Numeric shader uniforms, changing instance data and counts, light
+targets, and transform edits in a scene with animation clips could all force
+full projection rebuilds. Expected: compatible value and pose changes update
+retained resources while structural changes and invalid values remain validated.
+The in-progress renderer changes retain compatible edits and pass focused shader,
+instance-count, invalid-data and animation-pose checks. With application-side
+particle and tile lookup improvements, an initial 12-second replay reached
+about 8 fps; this does not satisfy the target. A profiling-instrumented replay
+also faulted in the Lambda interpreter; its ownership and trigger are still
+unconfirmed. Continue profiling and preserve the failing result.
+
 <a id="ri-306"></a>
 
 - [RI-306 — A replacement scene starts its clock before a blocked load](<Radiant_Issue_Ledger (fixed).md#ri-306>).
