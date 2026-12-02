@@ -8,7 +8,7 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "width": 320,
@@ -16,7 +16,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "before"
     },
@@ -25,7 +25,7 @@
       "js": "document.getElementById('actor').setAttribute('position','0.7 0 0')"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "width": 320,
@@ -33,7 +33,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "projection_generation": {

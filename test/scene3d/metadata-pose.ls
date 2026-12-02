@@ -1,6 +1,6 @@
-import s: lambda.scene3d
+import s: lambda.scene
 import physics: lambda.physics
-<html <head <style "html,body{margin:0} scene3d{display:block}">>
+<html <head <style "html,body{margin:0} scene{display:block}">>
  <body (s.scene([
   physics.world({state:'paused'}),
   s.camera({id:"camera",position:[0.0,3.0,6.0],target:[0.0,0.0,0.0]}),

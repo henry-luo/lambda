@@ -39,12 +39,17 @@ claims.
 The original frame profile showed approximately 130–140 ms of scene setup on
 active frames: moving a group in a scene containing a skeleton caused
 `scene3d_frame` to recompile all geometry, textures and draw records. The
-retained-pose change refreshes derived skin binds after authored transform
-edits, shares document-ownership validation across each frame, and reuses
-projected bone poses. Scenes with transform-dependent physics, particle or
-environment sources continue to re-project conservatively. The 135-case
+prototype in Radiant commit `62b0a2e` refreshed derived skin binds, shared
+document-ownership validation and reused projected bone poses. The 135-case
 Scene3D integration suite passed against the prototype; 12 focused tests and a
-moving-skin pixel/retention regression passed against the rebuilt debug host.
+moving-skin pixel/retention regression passed against its rebuilt debug host.
+That commit was absent from the current Radiant revision. The retained-bind fix
+now refreshes authored derived binds, including after a rejected frame, while
+keeping physics, audio, particle and environment sources conservative
+(D9.5.6v2). On 2026-12-02 the Radiant baseline passed with 8,204 passes,
+295 partials and 20 skips, including 660/660 Scene3D unit tests and both
+retained-pose regressions. The fix has not been qualified against the
+frame-rate target.
 
 Dynamic geometry edits used by combat effects still trigger full projection,
 and the active replay remains below 20 FPS; further cost attribution and
