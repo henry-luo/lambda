@@ -8,7 +8,13 @@ fn shader(uniforms, options = {}) element^ => s.shader_material(VERTEX, FRAGMENT
 fn scene(mesh_options, uniforms = {time: 0.0}, extra = []) element^ => s.scene([camera,
     s.resources([s.texture("image.png", {id: "atlas"})]),
     s.mesh(s.plane(), shader(uniforms, {id: "wing"}), {id: "flock", *: mesh_options}), *extra]);
-fn shadow_scene(options, uniforms = {}) element^ => s.scene([camera, s.mesh(s.plane(), shader(uniforms, options)^)]);
+fn shadow_scene(options, uniforms = {}) element^ => s.scene([camera, s.mesh(s.plane(), shader(uniforms, options)^)])
+fn skin_scene(options, mesh_options = {}, uniforms = {}) element^ {
+ let rig = <skeleton id:"rig", <bone id:"bone">>
+ let g = s.geometry([0,0,0,1,0,0,0,1,0], {'skin-indices':[0,0,0,0,0,0,0,0,0,0,0,0],
+  'skin-weights':[1,0,0,0,1,0,0,0,1,0,0,0]})
+ s.scene([camera,rig,s.mesh(g,shader(uniforms,options)^,{skeleton:"rig",*:mesh_options})^])
+};
 [
  s.validate(scene({'instance-count': 4, 'instance-data': {seed: [0.0, 1.0, 2.0, 3.0], offset: [0, 0, 1, 1, 2, 2, 3, 3]}},
     {time: 0.0, tint: "#ff8800", atlas: "atlas", weights: [1.0, 2.0, 3.0, 4.0]},
@@ -30,6 +36,16 @@ fn shadow_scene(options, uniforms = {}) element^ => s.scene([camera, s.mesh(s.pl
  contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("wing.uniforms.time", [0.0, 1.0], [0, 0, 1, 1], 'vector')])])), "binding type"),
  contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("wing.uniforms.missing", [0.0, 1.0], [0.0, 1.0])])])), "binding type"),
  contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("camera-less.uniforms.time", [0.0, 1.0], [0.0, 1.0])])])), "target"),
+ s.validate(skin_scene({'skin-input': true})^) ^ { false },
+ s.validate(shadow_scene({'skin-input': true})^) ^ { false },
+ s.validate(shadow_scene({}, {scene_skin_active: 0.0})^) ^ { false },
+ contains(message(skin_scene({})^), "without skin input"),
+ contains(message(shadow_scene({'skin-input': "yes"})^), "invalid shader material"),
+ contains(message(skin_scene({'skin-input': true}, {}, {scene_skin_palette: 0.0})^), "host-owned"),
+ contains(message(skin_scene({'skin-input': true}, {'instance-data':{seed:[0.0]}})^), "instance data locations"),
+ contains(message(skin_scene({'skin-input': true}, {'instance-data':[1.0]})^), "instance-data must be a map"),
+ contains(message(skin_scene({'skin-input': true}, {'instance-count':2})^), "skinned instances"),
+ contains(message(skin_scene({'skin-input': true}, {'morph-weights':[0.0]})^), "skinned or morphed"),
  s.validate(shadow_scene({'shadow-input': true})^) ^ { false },
  contains(message(shadow_scene({'shadow-input': "yes"})^), "invalid shader material"),
  contains(message(shadow_scene({'shadow-input': true}, {scene_shadow_active: 0.0})^), "host-owned"),

@@ -117,7 +117,7 @@ Implemented in `radiant/scene3d.cpp` on top of the PBR/shadow renderer (`Radiant
 - `NativeGlDraw.alpha_to_coverage` (`gl_core`) enables `GL_SAMPLE_ALPHA_TO_COVERAGE` for one draw.
 - The package validator (`lmd/package/scene/model.ls`) mirrors these rules, including the uniform track paths `<material>.uniforms.<name>` and `<mesh>.material.uniforms.<name>`; `lambda.scene.shader_material(vertex, fragment, uniforms, options)` builds the element.
 
-Deviations from §3: `mat3` uniforms are not supported (the GL waist sets 1–4 and 16 components; nothing needs mat3 yet). Shader materials draw no skinned or morphed geometry (the prefix has no deformation lanes).
+At M1, `mat3` uniforms and skinned or morphed shader geometry were unsupported. Skinning was subsequently added as described below; morph targets and `mat3` uniforms remain unsupported.
 
 Evidence: `Scene3dTest.ShaderMaterialPlacesInstancesAnimatesUniformsAndKeepsItsProgram` (`test/scene3d/shader-material.ls`, 24 events, 19 assertions): three instances placed from `instance-data` sample exact texture quadrants; a `time` track at π closes them; a template re-render changing only `flex` reopens them with `shader_links` unchanged; four malformed scenes report their diagnostics; a minimal shader draws. `test/lambda/scene3d/shader.ls` covers the package validator (16 cases).
 
@@ -147,6 +147,23 @@ Evidence: `Scene3dTest.ButterfliesSwarmFliesAndSlidersRetuneOneWing` (20 events,
 
 ### M5 — documentation
 
-`Radiant_Design_WebGL.md` §4 gained the shader-material, instance and `<simulation>` vocabulary; `doc/Lambda_Packages.md` §27 has a "Shader materials and GPU simulations" subsection with a validated example; `test/README.md`, `test/demo/scene3d/README.md` and the demo's README list the new cases. Remaining limits: shader meshes cast no shadows and draw no skinned or morphed geometry; no `mat3` uniforms; a looping time track restarts a simulation at the loop; the per-frame readback (Phase I presentation) dominates large viewports.
+`Radiant_Design_WebGL.md` §4 gained the shader-material, instance and `<simulation>` vocabulary; `doc/Lambda_Packages.md` §27 has a "Shader materials and GPU simulations" subsection with a validated example; `test/README.md`, `test/demo/scene3d/README.md` and the demo's README list the new cases. Limits at M5 included the lack of shader shadows and deformation; subsequent work added shader shadows and optional skinning. Remaining limits include morph targets and `mat3` uniforms; a looping time track restarts a simulation at the loop; the per-frame readback (Phase I presentation) dominates large viewports.
 
 Qualification (2026-10-27, worktree, debug build): `make test-scene3d` passes 98/98 view cases and 44 native units after two older collection tests were updated from 12 to 13 tiles. `make test-radiant-baseline` reported failures that are all independent of this work: the video and media/jQuery UI fixtures need the tracked `test/media` and `test/jquery-ui` links, which do not resolve inside `.claude/worktrees/`; the layout failures (`wpt-css-sizing` 6, `wpt-css-text` 1, `wpt-css-inline` 1), `CssCascadeMemory.PageLoadAndRecascadeStayWithinBaseline` (identical byte counts) and `dom_browser_global_profile` (8/10) reproduce identically with this branch's `radiant/` changes reverted to master `e18e28acc`.
+
+
+### Custom shader skinning
+
+The optional `skin-input` profile exposes a host-owned
+`scene_skin_matrix()` in the vertex stage, using the existing animated bone
+palette. It returns identity for an unskinned mesh, and the same transform is
+available in visible and shader shadow-caster passes. This reserves attribute
+locations 8 and 9, so the profile rejects `instance-data`. Shader morph
+targets remain unsupported. Palette ownership follows D5.5.1–D5.5.2.
+
+`make test-scene3d-shader-skin` compares native and custom shader positions
+with blended high-index bones at rest and while moving, compares their animated
+shadows, and tests invalid opt-in flags, reserved names, conflicting instance
+data, absent opt-in and morph targets. The package validator has matching
+cases. Aquaria's original crab and shrimp rigs also match their original
+Three.js silhouette samples through this profile.

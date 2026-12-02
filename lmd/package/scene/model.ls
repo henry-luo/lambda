@@ -94,7 +94,7 @@ fn check_shader(n, by_id) bool^ {
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
+        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
     let blend = n["blend-mode"]
     let checked_mode = if (blend != null and not contains(['normal', 'additive'], blend)) raise fail("invalid shader blend mode")
@@ -107,6 +107,9 @@ fn check_shader(n, by_id) bool^ {
         raise fail("shader shadow input uniforms are host-owned")
     let checked_shadow_pass = if (n["shadow-caster"] == true and any([for (k, v in u) string(k) == "scene_shadow_pass"]))
         raise fail("shader shadow caster uniforms are host-owned")
+    let skin_names = ["scene_skin_palette", "scene_skin_active", "scene_skin_indices", "scene_skin_weights", "scene_skin_matrix", "scene_skin_bone"]
+    let checked_skin = if (n["skin-input"] == true and any([for (k, v in u) contains(skin_names, string(k))]))
+        raise fail("shader skin input names are host-owned")
     let checked_values = [for (k, v in u) if (check_uniform(k, v, true)^ and uniform_type(v) == null) check_sampler(by_id, v)^ else true]
     if (len([for (k, v in u where ((uniform_type(v) == null) ^ { false })) k]) > 8) raise fail("shader sampler quota exceeded") else true
 }
@@ -488,7 +491,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_skeleton = if (n.skeleton != null) {
             let rig = definition(by_id, n.skeleton, 'skeleton')^
             let bones = [for (b in nodes(rig)^ where ((name(b) == 'bone') ^ { false })) b]
-            if (len(bones) == 0 or len(bones) > 256 or n.instances != null) raise fail("invalid skeleton or skinned instances") else true
+            if (len(bones) == 0 or len(bones) > 256 or n.instances != null or
+                (n["instance-count"] != null and n["instance-count"] != 1)) raise fail("invalid skeleton or skinned instances") else true
         } else true
         let checked_shadows = if (any([for (key in ["cast-shadow", "receive-shadow"] where n[key] != null) not (n[key] is bool)]))
             raise fail("invalid mesh shadow flags")
@@ -531,8 +535,12 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let count_value = n["instance-count"], data = n["instance-data"]
         let checked_shaded = if (not shaded and (count_value != null or data != null))
             raise fail("instance-count and instance-data require a shader material")
-            else if (shaded and (n.skeleton != null or n["morph-weights"] != null))
+            else if (shaded and (n["morph-weights"] != null or drawn_geometry["morph-positions"] != null))
             raise fail("shader materials cannot draw skinned or morphed geometry")
+            else if (shaded and (n.skeleton != null or drawn_geometry["skin-indices"] != null) and drawn_with["skin-input"] != true)
+            raise fail("shader materials cannot draw skinned or morphed geometry without skin input")
+            else if (shaded and drawn_with["skin-input"] == true and data is map and len(data) > 0)
+            raise fail("shader skin input cannot share instance data locations")
         let checked_count = if (count_value != null and (not numeric(count_value) or floor(count_value) != count_value or
             count_value < 1 or count_value > INSTANCE_LIMIT or n.instances != null))
             raise fail("instance-count must be an integer in 1..16384 without instance matrices")

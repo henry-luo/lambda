@@ -4688,6 +4688,16 @@ rebuilds its draw records; resource retention follows D5.5.1–D5.5.2.
 
 With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch; they cast shadows only when their material opts into the opaque depth profile below.
 
+Set `skin-input:true` on a shader material to draw a skinned mesh. Its vertex
+shader may call the host-provided `mat4 scene_skin_matrix()` to transform
+`position` and `mat3(scene_skin_matrix())` to transform `normal` or `tangent`
+in mesh-local coordinates. The function returns the identity for an unskinned
+mesh. It reads the same animated bone palette in visible and shadow passes,
+and its names are host-owned. Skinning uses the instance-data attribute
+locations, so a skin-enabled shader cannot take `instance-data`; skinned
+meshes also require one identity instance. Morph targets remain unsupported by
+shader materials. The palette follows D5.5.1–D5.5.2 resource ownership.
+
 A casting light may set `shadow-update-interval` in seconds to limit animated
 shadow-map refreshes. The default 0 refreshes whenever casters change. The
 renderer refreshes immediately on projection edits, light-frame changes,
