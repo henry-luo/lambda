@@ -32,7 +32,9 @@ let glb = format(scene, 'glb')^;
 [type(glb), len(glb) % 4];
 // a back-facing spot cone wider than a right angle is not a light
 (s.validate(s.scene([s.light('spot', {angle: 2.0})])) ^ { ^.message }) != true;
-(format(s.load("test/demo/scene3d/assets/loading/articulated.gltf", {id: "flag"})^, 'gltf') ^ { contains(^.message, "glTF export") });
+let rigged = parse(format(s.load("test/demo/scene3d/assets/loading/articulated.gltf", {id: "flag"})^, 'gltf')^, 'json')^;
+len(rigged.skins) == 1 and len(rigged.animations) == 1 and
+    rigged.meshes[0].primitives[0].attributes.JOINTS_0 != null and len(rigged.meshes[0].primitives[0].targets) == 2;
 // glTF metallic-roughness materials arrive as standard ones with their maps, mask and tangents
 let pbr = s.load("test/scene3d/assets/pbr/pbr.gltf", {id: "pbr"})^;
 let keys = ["name", "type", "metalness", "roughness", "alpha-mode", "alpha-cutoff", "side", "normal-scale", "occlusion-strength",

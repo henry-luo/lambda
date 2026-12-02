@@ -1,0 +1,22 @@
+{
+  "name":"VRM 0.x viewer projects legacy MToon materials",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"assert_text","target":{"selector":".model-format"},"equals":"VRM 0.x · glTF core preview"},
+    {"type":"assert_text","target":{"selector":"#model-vrm0-title"},"equals":"Lambda Legacy Fixture"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade","equals":"#3066cd"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade-texture","equals":"model-asset-texture-2"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","different_from_pixel":[0,0],"count":{"min":500}},
+    {"type":"click","target":{"selector":"[data-vrm-expression=happy]"}},
+    {"type":"key_press","key":"Home"},
+    {"type":"key_press","key":"End"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade","equals":"#ff0000"},
+    {"type":"key_press","key":"Home"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade","equals":"#3066cd"},
+    {"type":"click","target":{"selector":"#model-play"}},
+    {"type":"animation_tick","seconds":0.5},
+    {"type":"assert_render_stats","source":"animation","target":"#model-scene","clip":"model-asset-clip-0","fields":{"time":{"min":0.45}}}
+  ]
+}

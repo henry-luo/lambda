@@ -1,0 +1,26 @@
+{
+  "name": "VRM glTF core preview opens a skinned animated fixture",
+  "viewport": {"width": 1140, "height": 940},
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {"type":"assert_text","target":{"selector":".model-header h1"},"equals":"avatar.vrm"},
+    {"type":"assert_text","target":{"selector":".model-format"},"equals":"VRM · glTF core preview"},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Lambda Rig Fixture"},
+    {"type":"assert_text","target":{"selector":"#model-avatar-authors"},"equals":"Lambda"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","different_from_pixel":[0,0],"count":{"min":500}},
+    {"type":"click","target":{"selector":"[data-vrm-expression=happy]"}},
+    {"type":"key_press","key":"Home"},
+    {"type":"snapshot_surface","source":"scene","target":"#model-scene","name":"neutral"},
+    {"type":"key_press","key":"End"},
+    {"type":"assert_text","target":{"selector":"#model-expression-value-0"},"equals":"1"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","reference":"neutral","count":{"min":10}},
+    {"type":"key_press","key":"Home"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","reference":"neutral","count":{"max":0}},
+    {"type":"assert_checked","target":{"selector":"[data-model-clip=model-asset-clip-0]"},"checked":true},
+    {"type":"click","target":{"selector":"#model-play"}},
+    {"type":"assert_text","target":{"selector":"#model-play"},"equals":"Pause"},
+    {"type":"animation_tick","seconds":0.5},
+    {"type":"assert_render_stats","source":"animation","target":"#model-scene","clip":"model-asset-clip-0","fields":{"time":{"min":0.45}}}
+  ]
+}

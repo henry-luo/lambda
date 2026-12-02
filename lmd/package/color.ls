@@ -59,3 +59,9 @@ pub fn rgb(h,s,v,alpha=1.0) array {
 let digits = "0123456789abcdef"
 pub fn hex_byte(v) any^ => slice(digits,v div 16,v div 16+1) ++ slice(digits,v%16,v%16+1)
 pub fn hex(rgba) string => "#" ++ join([for (v in ((slice(rgba,0,3)) ^ { [] })) hex_byte(int(round(max(0,min(1,v))*255)))],"")
+
+// Encode a linear scene color component for the renderer's sRGB text boundary.
+pub fn srgb_from_linear(value) number^ {
+    if (not finite(value) or value < 0 or value > 1) raise error("color: linear component must be within [0,1]")
+    else if (value <= 0.0031308) 12.92 * value else 1.055 * (value ** (1.0 / 2.4)) - 0.055
+}

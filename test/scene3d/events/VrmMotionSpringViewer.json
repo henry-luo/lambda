@@ -1,0 +1,25 @@
+{
+  "name":"VRMA playback advances and resets a spring chain",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"type","target":{"selector":"#model-vrma-path"},"text":"test/scene3d/assets/vrm/avatar-motion.vrma","clear":true},
+    {"type":"click","target":{"selector":"#model-vrma-load"}},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","equals":"[\n  0,\n  0,\n  0,\n  1\n]"},
+    {"type":"click","target":{"selector":"#model-vrma-play"}},
+    {"type":"wait","ms":300},
+    {"type":"click","target":{"selector":"#model-vrma-play"}},
+    {"type":"assert_text","target":{"selector":"#model-vrma-play"},"equals":"Play"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","contains":"-"},
+    {"type":"click","target":{"selector":"#model-vrma-seek"}},
+    {"type":"assert_text","target":{"selector":"#model-vrma-time"},"equals":"1"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","equals":"[\n  0,\n  0,\n  0,\n  1\n]"},
+    {"type":"click","target":{"selector":"#model-vrma-play"}},
+    {"type":"wait","ms":200},
+    {"type":"click","target":{"selector":"#model-vrma-play"}},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","contains":"-"},
+    {"type":"click","target":{"selector":"#model-vrma-reset"}},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","equals":"[\n  0,\n  0,\n  0,\n  1\n]"}
+  ]
+}

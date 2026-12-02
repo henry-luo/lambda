@@ -1,0 +1,33 @@
+{
+  "name":"VRM viewer edits metadata and saves a retained avatar",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"write_file","path":"temp/glb-vrm/viewer-saved.vrm","content":"previous"},
+    {"type":"type","target":{"selector":"#model-vrm-edit-name"},"text":"Viewer Edited Avatar","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-apply"}},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Viewer Edited Avatar"},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Unsaved changes"},
+    {"type":"click","target":{"selector":"#model-vrm-undo"}},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Lambda Rig Fixture"},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"No unsaved changes"},
+    {"type":"click","target":{"selector":"#model-vrm-redo"}},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Viewer Edited Avatar"},
+    {"type":"click","target":{"selector":"#model-vrm-undo"}},
+    {"type":"type","target":{"selector":"#model-vrm-edit-name"},"text":"Alternate Avatar","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-apply"}},
+    {"type":"click","target":{"selector":"#model-vrm-redo"}},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Alternate Avatar"},
+    {"type":"type","target":{"selector":"#model-vrm-edit-name"},"text":"Viewer Edited Avatar","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-apply"}},
+    {"type":"type","target":{"selector":"#model-vrm-save-path"},"text":"temp/glb-vrm/viewer-saved.vrm","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-save"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Saved"},
+    {"type":"assert_file","path":"temp/glb-vrm/viewer-saved.vrm","exists":true},
+    {"type":"click","target":{"selector":"#model-vrm-undo"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Unsaved changes"},
+    {"type":"click","target":{"selector":"#model-vrm-redo"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"No unsaved changes"}
+  ]
+}

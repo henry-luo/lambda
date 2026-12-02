@@ -1,0 +1,16 @@
+{
+  "name":"VRM 0.x viewer applies VRMA bone gaze",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"type","target":{"selector":"#model-vrma-path"},"text":"test/scene3d/assets/vrm/avatar-motion-gaze.vrma","clear":true},
+    {"type":"click","target":{"selector":"#model-vrma-load"}},
+    {"type":"click","target":{"selector":"#model-vrma-seek"}},
+    {"type":"assert_text","target":{"selector":"#model-vrma-time"},"equals":"1"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","contains":"0.022220"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-28"},"attribute":"quaternion","contains":"0.022220"},
+    {"type":"click","target":{"selector":"#model-vrma-reset"}},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-node-27"},"attribute":"quaternion","equals":"[\n  0,\n  0,\n  0,\n  1\n]"}
+  ]
+}

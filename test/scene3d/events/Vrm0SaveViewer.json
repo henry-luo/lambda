@@ -1,0 +1,23 @@
+{
+  "name":"VRM 0.x viewer edits, undoes and saves legacy metadata",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"type","target":{"selector":"#model-vrm-edit-name"},"text":"Edited Viewer Legacy","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-apply"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm0-title"},"equals":"Edited Viewer Legacy"},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Unsaved changes"},
+    {"type":"click","target":{"selector":"#model-vrm-undo"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm0-title"},"equals":"Lambda Legacy Fixture"},
+    {"type":"click","target":{"selector":"#model-vrm-redo"}},
+    {"type":"type","target":{"selector":"#model-vrm-save-path"},"text":"temp/glb-vrm/viewer-saved-vrm0.vrm","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-save"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Saved"},
+    {"type":"assert_file","path":"temp/glb-vrm/viewer-saved-vrm0.vrm","exists":true},
+    {"type":"click","target":{"selector":"#model-vrm-undo"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Unsaved changes"},
+    {"type":"click","target":{"selector":"#model-vrm-redo"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"No unsaved changes"}
+  ]
+}

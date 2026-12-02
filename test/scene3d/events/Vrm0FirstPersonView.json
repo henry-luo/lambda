@@ -1,0 +1,80 @@
+{
+  "name": "VRM 0.x first-person viewer controls",
+  "viewport": {
+    "width": 1140,
+    "height": 1200
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "scene",
+      "op": "automatic",
+      "target": "#model-scene",
+      "enabled": false
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#model-scene",
+      "seconds": 0
+    },
+    {
+      "type": "wait",
+      "ms": 250
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "different_from_pixel": [
+        0,
+        0
+      ],
+      "count": {
+        "min": 500
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "name": "third"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-first-view"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-view-status"
+      },
+      "equals": "First-person visibility"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-third-view"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-view-status"
+      },
+      "equals": "Third-person visibility"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "reference": "third",
+      "count": {
+        "max": 0
+      }
+    }
+  ]
+}

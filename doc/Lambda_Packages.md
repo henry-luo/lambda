@@ -4797,12 +4797,143 @@ their existing warnings/errors.
 `format(scene, 'gltf')^` returns JSON with an embedded buffer;
 `format(scene, 'glb')^` returns GLB bytes. Export preserves supported PBR
 factors/maps, their UV0/UV1 selectors and TRS transforms, RGB/RGBA colors,
-cameras, masks and tangents; image URIs remain references, including
-in GLB. Export supports a static subset: skeletons, deformation, animation
-and depth-only materials raise errors. Environment resources, tone mapping
+cameras, masks and tangents. GLB embeds PNG/JPEG data-URI images; external
+image URIs remain references. Node position, quaternion, scale and morph-weight
+tracks export with linear, discrete or Hermite interpolation; multiple morph
+targets are supported. Skinning preserves authored inverse binds and infers
+missing binds from the authored bone and mesh world transforms; singular
+bind transforms are rejected. Instanced skins or morph targets, unsupported animation tracks and
+depth-only materials raise errors. Environment resources, tone mapping
 and shadow settings are not encoded. See the
 [export profile](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export)
 for the precise mapping and refusals.
+
+Skins use at most 256 `<bone>` palette entries. A `<bone-group>` inside a
+skeleton or bone is a transform-only ancestor whose child bones and groups
+inherit its transform; it does not consume a palette entry. The glTF importer
+uses these nodes when non-joint ancestors would exceed that limit.
+
+`lambda.scene.glb` also exposes `read_document(path)`, `parse_document(bytes)`
+and `write_document(document)` for retaining a GLB JSON map and its ordered
+binary and unknown chunks. `edit_node_transform(document, index, changes)`
+validates translation, quaternion and scale changes for unextended TRS nodes,
+preserving node indices and chunks; matrix and extended nodes are rejected.
+`edit_node_morph_weights` changes default weights for an unextended mesh node
+after checking every primitive's target count.
+`edit_material_factors` edits supported PBR, emissive and alpha fields while
+preserving resources; unknown material extensions are rejected.
+`reparent_node` changes a static, unextended single-scene hierarchy without
+renumbering nodes; animated, skinned and extended graphs are rejected.
+`embed_core_resources(document, source_uri)` captures local external buffers
+and PNG/JPEG images as data URIs without changing their indices; it leaves
+extension-specific resources untouched and rejects remote dependencies.
+`lambda.scene.vrm` can inspect a VRM 1.0 metadata
+envelope, check basic humanoid role indices, and edit supported metadata fields;
+`vrm.write_document` checks metadata, humanoid hierarchy and supported source
+references before writing
+the retained GLB chunks. By default it preserves external URIs; options
+`{'embed-core': true, 'source-uri': path}` embed supported local core resources.
+This does not perform full VRM schema validation or embed extension-specific
+resources. `load` returns the core
+scene and source-index-based humanoid bindings, and `node_bindings` exposes
+the represented scene and skin copies for a source node. `preview_core` loads a
+generic glTF projection from captured bytes. Relative buffers and images resolve
+against a file or URL source; binary callers supply `source-uri` when external
+resources are present. The retained document keeps its original URIs. Guarded
+remote dependencies are rejected until network authority is available.
+`check_humanoid_hierarchy` checks mapped ancestry, required optional parents
+and direct positive scales. `edit_humanoid_nodes` changes role-to-node indices
+and validates these checks without renumbering the glTF nodes.
+Retained VRM 1.0 export also checks expression morph/material references,
+first-person mesh annotations, look-at ranges, spring indices and node-constraint sources;
+it is not a complete schema validator.
+`expression_morphs` calculates supported VRM morph bindings and `apply_expression_morphs` updates a mounted scene; the VRM viewer
+provides expression sliders for supported morph, material color and texture
+transform bindings. `edit_expression_settings` changes binary and override
+settings after checking the loaded avatar's supported expression bindings;
+`edit_expression_morph_weights` updates weights without changing target indices.
+`expression_material_colors` calculates additive base and emissive color factors
+from retained source data; `apply_expressions` preflights and applies supported
+morph, material and texture updates together. Texture transforms retain each
+map's original scale, offset and rotation. MToon shade color is supported;
+other MToon-specific colors, unrepresented texture references and
+renderer-unrepresentable colors are rejected. `look_at_expression_weights` maps VRM look-at-space yaw and
+pitch to expression weights; `look_at_morphs` calculates the morph subset,
+while `look_at_updates` and `apply_look_at` combine supported morph, material
+and texture bindings with expression overrides. `look_at_target_angles` and `apply_look_at_target`
+accept a world-space target and a caller-supplied live look-at-space matrix;
+automatic host tracking is not yet implemented. `look_at_bone_rotations`
+and `apply_look_at_bones` support bone gaze using caller-supplied eye rest
+frames; `look_at_target_bone_rotations` accepts a world target and live
+look-at-space matrix. `edit_look_at` validates and merges supported look-at
+and range fields in the retained document.
+`first_person_visibility` and `apply_first_person_visibility`
+support explicitly annotated visibility modes and head-weighted triangle masking
+for supported imported skins. `edit_first_person_annotations` validates and
+updates annotations by source node while retaining other annotation fields.
+The VRM 1.0 viewer can edit these annotations with undo, redo and retained
+export. The core-preview viewer does not switch cameras
+or apply first-person mode automatically. These operations do not yet validate
+all glTF/VRM references or supply complete avatar animation.
+`spring_profile` reads VRM 1.0 spring chains and colliders while checking node
+ancestry and chain overlap; `spring_world_colliders` resolves collider offsets
+using caller-supplied live node matrices. `edit_spring_joint` validates changes
+to existing joint parameters without renumbering referenced data.
+`spring_initialize` and `spring_step`
+expose a caller-driven world-space joint with sphere and capsule collision.
+`spring_initialize_center` and `spring_step_center` additionally accept a
+caller-supplied live center transform. `spring_initialize_chain` and
+`spring_step_chain` evaluate a source chain in order using a host callback
+that supplies updated frames and collider matrices after each parent rotation.
+The callback `frame_at(segment, node, child, rotations)` receives prior
+source-node rotations in order and returns `frame` (`origin`, `restWorld`,
+`length`), `child` and `restRotation` for initialization, plus a `matrices`
+array indexed by source node for collider resolution during stepping. For a
+centered chain, it also supplies the live `center` matrix. Each step returns
+new `states` and source-node `rotations`; initialize again to reset history.
+`spring_initialize_all` and `spring_step_all` derive frames from source-indexed
+local poses and order supported chains by their dependencies. Animated spring
+joint rotations, cyclic dependencies and nonuniform world scale are rejected.
+`constraint_profile` validates and orders VRM node constraints; `constraint_rotation`
+evaluates roll, aim or rotation from supplied frames, and `constraint_rotations`
+evaluates an ordered profile with host-provided updated frames.
+`edit_node_constraint` checks edited sources, weights and axes for invalid
+references and dependency cycles.
+`solve_constraints` can instead derive ordered frames from retained node TRS
+and source-indexed local pose overrides. It rejects matrix nodes and nonuniform
+scale where a world quaternion would be ambiguous. `apply_constraint_rotations`
+updates supported projected source-node copies after checking all targets. `lambda.scene.vrm.animation` reads and validates VRMA 1.0 source mappings,
+loads glTF animation tracks, samples them at fixed times and retargets samples
+through `scene.motion`. `apply_sample` updates a mounted avatar. The VRM
+viewer accepts a VRMA file path and provides play, pause, seek and reset. It
+applies supported constraints and fixed-step springs after retargeting; seek,
+reset and clip loops reset spring history.
+Matrix-backed rigs, nonuniform rest scale and animated unmapped humanoid
+ancestors are rejected; missing target expressions or look-at are reported.
+Other playback sources do not yet schedule avatar springs or constraints.
+MToon preview supports direct shade and shift factors and their textures, but
+not the complete material model; projected MToon scenes cannot be exported
+without losing extension data, so use retained-document export.
+
+`lambda.scene.vrm.v0` provides separate VRM 0.0 `read_document`,
+`parse_document`, `describe`, `humanoid_nodes`, `edit_metadata`, `load` and
+`write_document` operations. It retains legacy bone names and metadata without
+conversion, and checks known legacy morph, material, spring and first-person
+references before export. The viewer displays a labeled glTF-core preview for VRM 0.x; its
+title can be edited and saved with undo/redo and optional core-resource
+embedding. The viewer adjusts the legacy forward direction; package loading
+keeps the source orientation unless the caller supplies a transform. A bounded
+legacy MToon material adapter affects the projection only. `expression_names`,
+`expression_updates` and `apply_expressions` map supported legacy morph,
+base/emissive/shade color and texture-transform bindings; unsupported material
+expression properties are rejected. Other material and
+avatar-behavior adapters remain incomplete. `lambda.scene.vrm.v0_animation`
+retargets VRMA clips onto legacy rigs with identity bone rest rotations, and
+supports blend-shape or bone gaze with linear legacy maps; the viewer offers
+the same bounded playback controls and fixed-step spring playback. Asymmetric vertical bone gaze and
+nonlinear maps are rejected.
+See the
+[GLB and VRM design](../vibe/radiant/Radiant_Design_GLB_VRM.md).
 
 Anisotropy, iridescence, dispersion, cascaded shadows, global illumination/SSAO and
 depth-dependent postprocessing remain follow-on scope. The

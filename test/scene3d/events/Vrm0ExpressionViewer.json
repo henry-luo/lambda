@@ -1,0 +1,16 @@
+{
+  "name":"VRM 0.x viewer applies and resets legacy morph expressions",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"click","target":{"selector":"[data-vrm-expression=happy]"}},
+    {"type":"key_press","key":"Home"},
+    {"type":"snapshot_surface","source":"scene","target":"#model-scene","name":"neutral"},
+    {"type":"key_press","key":"End"},
+    {"type":"assert_text","target":{"selector":"#model-expression-value-0"},"equals":"1"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","reference":"neutral","count":{"min":10}},
+    {"type":"key_press","key":"Home"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","reference":"neutral","count":{"max":0}}
+  ]
+}

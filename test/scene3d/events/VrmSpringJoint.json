@@ -1,0 +1,123 @@
+{
+  "name": "VRM spring joint steps and resets a skinned mesh",
+  "viewport": {
+    "width": 300,
+    "height": 300
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#world",
+      "name": "rest"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#step"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#joint"
+      },
+      "attribute": "quaternion",
+      "present": true
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "rest",
+      "count": {
+        "min": 20
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#reset"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "rest",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#chain"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#tip"
+      },
+      "attribute": "quaternion",
+      "present": true
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "rest",
+      "count": {
+        "min": 20
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#reset"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "rest",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#constraint"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "rest",
+      "count": {
+        "min": 20
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#reset"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "rest",
+      "count": {
+        "max": 0
+      }
+    }
+  ]
+}

@@ -934,11 +934,57 @@ static Type* sys_func_array_of_argument_type(Transpiler* tp, Type* element) {
     return (Type*)out;
 }
 
+static AstNode* ast_literal_map_field(AstNode* node, const char* name) {
+    node = ast_unwrap_primary(node);
+    if (!node || node->node_type != AST_NODE_MAP) return nullptr;
+    for (AstNode* item = ((AstMapNode*)node)->item; item; item = item->next) {
+        if (item->node_type != AST_NODE_KEY_EXPR) continue;
+        AstNamedNode* named = (AstNamedNode*)item;
+        if (named->name && named->name->len == strlen(name) &&
+                memcmp(named->name->chars, name, named->name->len) == 0)
+            return named->as;
+    }
+    return nullptr;
+}
+
+
+bool ast_static_literal_item(Transpiler* tp, AstNode* node, Item* out);
+
 static Type* sys_func_success_shape_type(Transpiler* tp, SysFuncInfo* info,
         AstNode* arguments, AstNode* injected_argument) {
     Type* success = info && info->success_type ? info->success_type :
         info ? info->return_type : NULL;
     if (!info) return success ? success : &TYPE_ANY;
+
+    if (info->result_kind == SYS_RESULT_FORMAT) {
+        AstNode* source = sys_func_argument_at(arguments, injected_argument, 0);
+        AstNode* selector = sys_func_argument_at(arguments, injected_argument, 1);
+        Item literal = ItemNull;
+        // datetime uses its second argument as a pattern even when it says "glb".
+        if (source && source->type && source->type->type_id == LMD_TYPE_DTIME) return &TYPE_STRING;
+        AstNode* map = selector ? ast_unwrap_primary(selector) : nullptr;
+        if (map && map->node_type == AST_NODE_MAP) {
+            bool fixed_keys = true; unsigned type_keys = 0;
+            for (AstNode* item = ((AstMapNode*)map)->item; item; item = item->next) {
+                if (item->node_type != AST_NODE_KEY_EXPR || !((AstNamedNode*)item)->name) {
+                    fixed_keys = false; break;
+                }
+                auto* name = ((AstNamedNode*)item)->name;
+                if (name->len == 4 && !memcmp(name->chars, "type", 4)) type_keys++;
+            }
+            if (fixed_keys && type_keys == 0) return &TYPE_STRING;
+            if (fixed_keys && type_keys == 1) selector = ast_literal_map_field(map, "type");
+        }
+        if (selector && ast_static_literal_item(tp, selector, &literal)) {
+            if (get_type_id(literal) == LMD_TYPE_NULL) return &TYPE_STRING;
+            if (is_text_type_id(get_type_id(literal))) {
+                bool glb = literal.get_len() == 3 && !memcmp(literal.get_chars(), "glb", 3);
+                if (!glb) return &TYPE_STRING;
+                if (source && source->type && source->type->type_id == LMD_TYPE_ELEMENT) return &TYPE_BINARY;
+            }
+        }
+        return lambda_type_union_normalized(tp->pool, &TYPE_STRING, &TYPE_BINARY);
+    }
 
     // Search and ordinal operations have one optional scalar result: a valid
     // non-negative integer or no value. Their former -1 sentinel made the
@@ -1091,7 +1137,6 @@ static Type* sys_func_call_result_type(Transpiler* tp, SysFuncInfo* info,
         ? lambda_type_union_normalized(tp->pool, success, &TYPE_ERROR) : success;
 }
 
-bool ast_static_literal_item(Transpiler* tp, AstNode* node, Item* out);
 static bool sys_conversion_literal_is_error_free(Transpiler* tp, SysFuncInfo* info,
         AstNode* first_arg);
 
@@ -19153,23 +19198,11 @@ static void resolver_object_begin(LambdaResolver* r, AstObjectTypeNode* object,
     r->type_object_depth++;
 }
 
-static AstNode* binary_schema_metadata(AstNode* node, const char* name) {
-    node = ast_unwrap_primary(node);
-    if (!node || node->node_type != AST_NODE_MAP) return nullptr;
-    for (AstNode* item = ((AstMapNode*)node)->item; item; item = item->next) {
-        if (item->node_type != AST_NODE_KEY_EXPR) continue;
-        AstNamedNode* named = (AstNamedNode*)item;
-        if (named->name && named->name->len == strlen(name) &&
-                memcmp(named->name->chars, name, named->name->len) == 0)
-            return named->as;
-    }
-    return nullptr;
-}
 
 static bool binary_schema_metadata_text(Transpiler* tp, AstNode* metadata,
         const char* name, const char* expected) {
     Item value = ItemNull;
-    AstNode* node = binary_schema_metadata(metadata, name);
+    AstNode* node = ast_literal_map_field(metadata, name);
     return node && ast_static_literal_item(tp, node, &value) &&
         is_text_type_id(get_type_id(value)) && value.get_len() == strlen(expected) &&
         memcmp(value.get_chars(), expected, value.get_len()) == 0;
@@ -19279,7 +19312,7 @@ static void resolve_binary_schema(LambdaResolver* r) {
         return;
     }
     Item binding = ItemNull;
-    AstNode* binding_node = binary_schema_metadata(metadata, "binding");
+    AstNode* binding_node = ast_literal_map_field(metadata, "binding");
     if (binding_node && ast_static_literal_item(tp, binding_node, &binding) &&
             is_text_type_id(get_type_id(binding))) {
         char* copy = (char*)pool_calloc(tp->pool, binding.get_len() + 1);
@@ -19291,7 +19324,7 @@ static void resolve_binary_schema(LambdaResolver* r) {
             "native binary schema requires a binding name");
     }
     Item version = ItemNull;
-    AstNode* version_node = binary_schema_metadata(metadata, "version");
+    AstNode* version_node = ast_literal_map_field(metadata, "version");
     if (version_node && ast_static_literal_item(tp, version_node, &version) &&
             is_text_type_id(get_type_id(version))) {
         char* copy = (char*)pool_calloc(tp->pool, version.get_len() + 1);
@@ -19400,7 +19433,7 @@ static void resolve_binary_schema(LambdaResolver* r) {
         if (physical.nullable && physical.kind != BINARY_FIELD_REFERENCE && physical.kind != BINARY_FIELD_ITEM && !span)
             record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                 "nullable binary fields require a native reference or boxed native value");
-        AstNode* at = binary_schema_metadata(field_metadata, "offset");
+        AstNode* at = ast_literal_map_field(field_metadata, "offset");
         int64_t explicit_offset = 0;
         if (at && (!ast_constant_integer_value(tp, at, &explicit_offset) || explicit_offset < 0)) {
             record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,

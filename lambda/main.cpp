@@ -4404,6 +4404,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
             printf("  .latex     LaTeX (converted to HTML)\n");
             printf("  .pgf       TikZ/PGF picture fragments\n");
             printf("  .glb       Binary glTF 3D model\n");
+            printf("  .vrm       VRM avatar (glTF core preview)\n");
             printf("  .ls        Lambda script (evaluated and rendered)\n");
             printf("  .xml       Extensible Markup Language (CSS styled or source view)\n");
             printf("  .rst       reStructuredText (planned support)\n");
@@ -4622,13 +4623,18 @@ static int lambda_main_impl(int argc, char *argv[]) {
             exit_code = view_lambda_document_transform_with_events(filename, transform,
                 nullptr, 0, event_file, headless, font_dirs, font_dir_count,
                 event_log, state_dump, launch.fullscreen, launch.microphone);
-        } else if (ext && str_ieq_cstr(ext, ".glb")) {
-            // A model needs a camera and lights before it can be displayed (D9.3.4).
-            static const LambdaDocumentTransformConfig model_transform = {
+        } else if (ext && (str_ieq_cstr(ext, ".glb") || str_ieq_cstr(ext, ".vrm"))) {
+            // a model needs a camera and lights before it can be displayed (D9.3.4).
+            static const LambdaDocumentTransformConfig glb_transform = {
                 "glb", "lambda.scene.document", "render_document_file",
                 LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
             };
-            exit_code = view_lambda_document_transform_with_events(filename, &model_transform,
+            static const LambdaDocumentTransformConfig vrm_transform = {
+                "vrm", "lambda.scene.document", "render_vrm_document_file",
+                LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
+            };
+            const LambdaDocumentTransformConfig* transform = str_ieq_cstr(ext, ".vrm") ? &vrm_transform : &glb_transform;
+            exit_code = view_lambda_document_transform_with_events(filename, transform,
                 nullptr, 0, event_file, headless, font_dirs, font_dir_count, event_log, state_dump, launch.fullscreen, launch.microphone);
         } else if (is_graph_file && graph_view_key) {
             const LambdaDocumentTransformConfig* transform =

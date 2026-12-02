@@ -17,6 +17,14 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## GLB format result has an incorrect static type
+
+[Fixed 2026-12-02](<Lambda_Issue_Ledger (fixed).md#glb-format-result-has-an-incorrect-static-type>).
+
+## Scene inner-paint writes skip scene mutation coverage
+
+[Fixed 2026-12-02](<Lambda_Issue_Ledger (fixed).md#scene-inner-paint-writes-skip-scene-mutation-coverage>).
+
 ## Papertrails intermittent native crash during frame evaluation
 
 **Status:** open; ownership and trigger unconfirmed. **Blocks:** reliable Homer
@@ -34,6 +42,27 @@ these passes do not disprove an intermittent failure. Obtain symbols and a
 minimal reproducer, determine whether D6.3 precise rooting or another lifetime
 invariant is involved, and retain the crash evidence until resolved. The related
 performance blocker is [RI-309](Radiant_Issue_Ledger.md#ri-309).
+
+On 2026-12-02 at 21:42, an ordinary 1280 × 800 crossing and resize replay
+crashed after initial render. A linker map from a release relink with the
+same `__TEXT,__text` address, length and SHA-256 as the crash executable
+identified `map_field_store+0x50`, `map_extend_open_shape`, `fn_map_set`,
+`map_literal_spread` and the interpreter's `eval_map`. The faulting
+instruction read through the payload of an item tagged `LMD_TYPE_INT64`.
+The matching prior and candidate release replays passed afterward, and
+forced collection passed on the candidate. The evidence locates this
+failure in an interpreter map spread. The reason the payload had become
+invalid remains unconfirmed under D6.3.
+
+On 2026-12-02 at 21:59, a full-workload 1280 × 800 walk crashed after
+initial render and before its first timed sample. The crash binary matched
+the mapped 21:42 release byte for byte across `array_push_spread` and the
+first 904 instruction bytes of `array_push_spread_array_items`. These ranges
+contain the two fault frames `array_push_spread_array_items+0x198` and
+`array_push_spread+0x30`. The faulting instruction loaded array slot zero
+through an invalid items pointer. The candidate retry passed. This frame
+sequence differs from the 21:42 map-spread fault. The reason for the invalid
+items pointer remains unconfirmed under D6.3.
 
 ## LR09-37 — Hot typed error handlers linked an unavailable predicate
 

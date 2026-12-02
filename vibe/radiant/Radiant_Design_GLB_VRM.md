@@ -1,7 +1,7 @@
-# GLB and VRM in Lambda Scene3D
+# GLB and VRM in Lambda Scene
 
-**Status:** proposed design, 2026-12-02. Existing behavior is identified
-explicitly; proposed packages and capabilities are not yet implemented.
+**Status:** implementation in progress, 2026-12-02. Existing behavior and
+remaining proposed capabilities are identified separately.
 **Scope:** loading, viewing, animation, editing and export of binary glTF and
 VRM avatars through Lambda packages and Radiant. This record refines the
 [Scene3D asset design](Radiant_Design_WebGL.md#15-asset-loading-into-native-scenes);
@@ -33,25 +33,135 @@ extensions, rather than claiming complete support from file extension alone.
 
 ## 2. Present support and ownership
 
-There is currently **no `lambda.scene.glb` or `lambda.scene.vrm` package**.
+`lambda.scene.glb` currently exposes loading, scene export and a preliminary
+retained-document reader and writer. `lambda.scene.vrm` can inspect a VRM 1.0
+metadata envelope; it does not yet validate or render a complete avatar.
+A bounded TRS edit preserves node indices and chunks for unextended nodes;
+reference-aware hierarchy and material editing remain planned.
 GLB support is shared across these existing components:
 
 | Component | Current responsibility |
 |---|---|
 | [`lambda.scene`](../../lmd/package/scene.ls) | Public `load` delegates to `lambda.scene.asset`; constructs and validates scenes. |
-| [`lambda.scene.asset`](../../lmd/package/scene/asset.ls) | Calls `input` with `scene3d-asset`, then prefixes IDs and builds a scene group. |
-| [`lambda.scene.document`](../../lmd/package/scene/document.ls) | Builds the viewer document, framing and controls; CLI dispatches `.glb` to `render_document_file`. |
+| [`lambda.scene.glb`](../../lmd/package/scene/glb.ls) | `load(source, options)` delegates to the shared asset loader; `encode(scene)` uses the native GLB formatter; `read_document(source)` and `parse_document(bytes)` retain the JSON map and ordered non-JSON chunks, and `write_document(document)` serializes them. The viewer uses the loader. |
+| [`lambda.scene.asset`](../../lmd/package/scene/asset.ls) | Calls `input` with `scene3d-asset` (the existing native input type), then prefixes IDs and builds a scene group. |
+| [`lambda.scene.document`](../../lmd/package/scene/document.ls) | Builds the viewer document, framing and controls; CLI dispatches `.glb` to `render_document_file` and `.vrm` to the explicitly labelled glTF core preview. An offscreen native replay covers core-preview pixels and glTF animation playback. |
 | `lambda-input` | Native scene asset acquisition and GLB/glTF conversion; native glTF/GLB formatter. |
 | Radiant | Native Scene3D rendering, interaction and animation playback. |
 | [`lambda.scene.motion`](../../lmd/package/scene/motion.ls) | Character motion and humanoid role mapping, including VRM-named roles; this is not a VRM file loader. |
+| [`lambda.scene.vrm`](../../lmd/package/scene/vrm.ls) | `read_document`, `parse_document` and `describe` expose a VRM 1.0 metadata envelope. `humanoid_nodes` checks required role presence and distinct in-range node indices; `check_metadata_fields` checks required metadata, scalar types and permissions without validating thumbnail content. `edit_metadata` updates supported description and permission fields while preserving other data. `write_document` checks metadata, humanoid hierarchy, expression and first-person references, spring indices and node-constraint sources before serializing retained chunks. It preserves external URIs by default, can embed supported local core resources on request, and is not full VRM schema validation. `preview_core` loads the generic glTF projection from captured bytes; the hierarchy check covers mapped ancestry and direct positive scales. Morph expression calculation and mounted-scene application support the subset described below. |
+
+`vrm.load` returns the retained document, projected scene, role-to-source-node
+indices and role bindings. `vrm.node_bindings` resolves a source node index to
+projected IDs, identifying scene nodes, skin copies and represented mesh
+primitives. These identities come from the importer and do not depend on
+authored names. Split static primitives do not yet expose every generated
+chunk as a primitive binding. The current projection is a glTF core preview;
+the viewer applies supported morph, material color and texture-transform
+expression bindings through sliders. Retained expression binary settings,
+overrides and morph binding weights can be edited after projection checks.
+Source-level `expression_material_colors` calculates base and emissive
+factors; projected material updates use source identities and preflight all
+targets together with morph and texture updates. Original texture scale, offset
+and rotation are retained for expression evaluation. MToon-specific colors and
+unsafe texture projections are rejected. Look-at-space yaw and pitch can
+drive supported expression bindings with the VRM range maps and expression overrides;
+a world-space target can use a caller-supplied live look-at-space matrix.
+Bone gaze supports both eye range maps with caller-supplied rest frames, and
+can use a world target through a live look-at-space matrix. Retained look-at
+fields and individual range settings can be edited with validation. Automatic
+host tracking remains open. The first-person visibility API
+handles explicit annotations and filters head-weighted triangles for imported
+skins. Retained-document annotation edits validate mesh identities and preserve
+other annotation fields. The viewer offers manual first- and third-person
+visibility controls. The VRM 0.x API maps mesh-indexed annotations to every
+node that uses the mesh and uses the legacy first-person bone for automatic
+masking. The legacy viewer can edit those annotations and save them without
+converting versions. Viewer pixel restoration passes after the initial surface
+settles; independent comparison of automatic masking remains open. A
+caller-driven world-space spring-joint step supports sphere
+and capsule collision. `spring_profile` validates source chain identities,
+collider groups and ancestry; `spring_world_colliders` resolves collider
+offsets from caller-provided world transforms. Caller-driven joint steps also
+accept a live center transform, and a host callback can supply updated frames
+for an ordered source chain. Automatic playback and cross-chain scheduling
+are currently limited to the VRMA path described below. Node constraint
+profiles can be ordered and evaluated through caller-supplied live frames or
+source-indexed local pose overrides, then applied to supported source-node
+projection copies. Constraint source, weight and axis edits are revalidated
+against the dependency graph. Matrix-backed nodes and nonuniform scale in world-frame
+calculation are explicitly rejected. VRMA 1.0 source mappings and glTF tracks
+can be loaded, sampled and retargeted through `scene.motion`; the viewer offers
+path-based VRMA loading, play, pause, seek and reset. Retargeting rejects matrix
+rest joints, nonuniform rest scale and animated unmapped humanoid ancestors.
+Supported node constraints are solved after retargeting each VRMA pose; their
+automatic scheduling for other animation sources remains open.
+MToon preview currently supports base and shade colors, shading shift and
+toony factor under direct lighting, core base/normal/emissive maps, and shade
+and shift textures with their UV transforms. It takes precedence over the
+unlit fallback. Rim and its maps, outline, UV animation, blend ordering and
+full indirect lighting remain incomplete;
+the loader emits a diagnostic. Projected MToon scenes refuse native GLB export
+because they omit extension data; retained-document export preserves it.
+Spring chains can be initialized and stepped from source-indexed local poses,
+with dependency ordering and caller-owned simulation history. Existing spring
+joint parameters can be edited without renumbering nodes or colliders. Animated spring
+joint rotations and cyclic chain dependencies are currently rejected. During
+VRMA playback the viewer advances supported chains after retargeting and
+constraints at 1/60 s, with up to three catch-up steps per frame. Pause retains
+history; seeking, resetting or looping resets it. Other playback sources do not
+yet schedule springs automatically.
+Core external buffers and PNG/JPEG images can be embedded as data URIs without
+renumbering; extension-specific resources remain outside that operation.
+The viewer can edit an avatar name and VRM 1.0 first-person mesh annotations,
+undo and redo retained-document edits, and save the VRM to an explicit path.
+It requires core embedding when the source
+has external core resources; this does not embed resources referenced only by
+extensions. Other viewer editing operations remain planned.
+`lambda.scene.vrm.v0` retains VRM 0.0 metadata and legacy bone names, supports
+bounded metadata edits and retained export, checks known legacy references,
+and projects the glTF core. The
+viewer labels this as a core preview and displays its title, author and license;
+it can edit and save the title with undo/redo and optional core embedding. It
+rotates the 0.x forward direction for the viewer, while the package load keeps
+the source orientation unless the caller supplies a transform. A bounded
+render-only adapter maps VRM 0.x MToon colors, shading and texture transforms
+to the current preview without changing the retained source. Mesh-indexed
+legacy morph expressions map to source nodes and are available in the viewer;
+supported base/emissive/shade colors and texture transforms map by material
+name, and unsupported material expression properties are rejected. VRMA
+retargeting supports legacy rigs with identity bone rest rotations and
+blend-shape or bone gaze with linear degree maps. Legacy spring roots and
+descendants use the same fixed-step viewer playback, with terminal tails and
+colliders projected from the retained source. Asymmetric vertical bone
+gaze and nonlinear maps are rejected. Other legacy materials,
+avatar behavior and conversion remain open.
+
+Retained-document editing also supports node morph defaults, bounded material-factor changes and
+source-index-preserving reparenting in a static, unextended single scene.
+Unknown material extensions and animated, skinned or extended hierarchy edits
+are rejected until their dependencies can be preserved safely.
+
+The retained GLB reader accepts files up to 72 MiB. It checks container framing
+and the glTF version, and copies its JSON and chunks into Input-owned values
+(**D5.1.3**). It does not yet validate all glTF references or resolve external
+resources. Empty chunks have no `data` attribute because empty binary values
+are not admitted (**S2.2.2v2**).
+The writer rejects non-JSON values, invalid chunk kinds, duplicate BIN chunks
+and unaligned chunk data. It preserves unknown chunks and extension data but
+does not validate references or guarantee that arbitrary edits produce a valid
+glTF asset.
 
 The [current import profile](#current-gltf-and-glb-import-profile)
 includes a bounded set of glTF geometry, materials, skins, morphs and clips.
 The [current export profile](#gltf-and-glb-export)
-is static: skeletons, deformation and animation clips are rejected; GLB image
-URIs remain references. A renderable scene conversion is therefore not an
-editable, lossless GLB document. VRM-specific loading, behavior and export are
-planned here, not established by the motion package's role names.
+supports node transforms, skinning and multiple morph targets, subject to the
+bind and instancing limits below. Scene import and rendering still admit at
+most two morph targets per primitive.
+GLB embeds PNG/JPEG data-URI images; external image URIs remain references.
+A renderable scene conversion is therefore not an editable, lossless GLB
+document. VRM-specific loading, behavior and retained export currently cover
+only the bounded profiles described above; full VRM support remains planned.
 
 ### Current glTF and GLB import profile
 
@@ -62,8 +172,12 @@ The shared asset-loading API and other formats are described in [WebGL §15](Rad
 |---|---|---|
 | glTF 2.0 JSON / GLB v2 | Selected scene, node hierarchy and TRS/matrices, multiple primitives, triangles/strips/fans and selected unlit point/line modes 0/1/3, normals, UV0/UV1, RGB/RGBA colors, perspective/orthographic cameras, standard metallic-roughness factors (glTF defaults both to 1), base-color/metal-rough/normal/occlusion/emissive maps, normal scale, occlusion strength, opaque/blended/masked alpha with cutoff, tangents, skinning, inverse-bind matrices, relative position/normal morph targets, clips and channels. Extensions: `KHR_mesh_quantization`, `KHR_materials_unlit` (basic), `EXT_meshopt_compression`, `KHR_texture_transform` (independent per map, including its `texCoord` override), core `emissiveFactor` with `KHR_materials_emissive_strength`, `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1), `KHR_materials_volume`, and `KHR_lights_punctual` (intensity divided by π). | Other required extensions are rejected; other optional extensions use the core fallback with warnings. UV sets beyond 0/1, line loops and point/line deformation, Draco, Basis/KTX2 and other `KHR_materials_*` shading extensions are unsupported. Unlit materials omit normal/emissive maps with a warning. Camera nodes keep stable occurrence IDs and node transforms; an explicit viewport camera ID overrides their default selection. Omitted perspective `zfar` remains infinite. GLB validates its JSON/BIN chunks and reuses this same conversion profile. Float `COLOR_0` components outside [0,1] are clamped, with one warning per asset, as MTL diffuse colors are (ruled 2026-11-20: exporters write facet multipliers slightly above 1, which Three.js draws unclamped). |
 
-glTF buffer/image URIs resolve against the glTF URL. The loader uses the existing
-input and image services, not a second network stack. Data URIs use the shared
+glTF buffer/image URIs resolve against the glTF URL. The VRM loader preserves
+the captured document and resolves core resource URIs in a temporary projection;
+binary callers must provide `source-uri` for external resources. Guarded remote
+model dependencies are rejected pending a network capability (LI-147). Nested
+local dependencies retain the caller's IO authority (**D11.1.2**, **D11.2.1**).
+The loader uses the existing input and image services, not a second network stack. Data URIs use the shared
 base64 decoder. Images stored in glTF buffer views become image data URIs for
 the existing image acquisition path. Missing dependencies produce input errors
 (**D9.1.2v2**).
@@ -138,20 +252,29 @@ native draw path consumes the resulting bone matrices and morph weights.
 
 | Scene element | glTF |
 |---|---|
-| `<scene>` children / any other root element | Scene root nodes |
+| `<scene>` / any other root element | A scene with an `id` or transform becomes a root node; otherwise its children are root nodes. Other elements become a root node. |
 | `<group>`, `<rigid-body>` | Nodes with TRS or `matrix`; Euler XYZ becomes a quaternion |
-| `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh |
+| `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh. Multiple relative position/normal morph targets and node weights are exported; importer and renderer support at most two. |
+| `<skeleton>`, `<bone>`, `<bone-group>` and skin attributes | A skin with preorder bone joints, inverse-bind matrices, `JOINTS_0` and `WEIGHTS_0`. Transform-only `bone-group` nodes retain their hierarchy and animation without consuming palette entries. An omitted inverse bind is inferred from the authored bone and mesh world transforms, matching Radiant. |
 | `instances` | One child node per instance matrix |
 | Physical / standard / Lambert / basic material | Standard `pbrMetallicRoughness` factors; Lambert exports metalness 0/roughness 1, basic also uses `KHR_materials_unlit`. Linear base color and opacity; `OPAQUE`, `BLEND` or `MASK` with cutoff; automatic transparency if no alpha mode is set |
 | Standard material maps | `metallicRoughnessTexture`, `normalTexture` with scale, `occlusionTexture` with strength, `emissiveTexture`, alongside base color |
 | Physical transmission / IOR / volume | `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1) and represented volume properties/maps; omitted attenuation distance remains infinite |
 | Physical clearcoat / sheen | `KHR_materials_clearcoat` / `KHR_materials_sheen`, factors and all five maps with their own UV coordinates; native sheen factor folds into linear sheen color |
 | `emissive` × `emissive-intensity` | `emissiveFactor`, with `KHR_materials_emissive_strength` above 1 |
-| `<texture>` | Image `uri` (the `src` as given), authored sampler, and per-map `texCoord` / `KHR_texture_transform`; affine shear is diagnosed because glTF texture transforms encode TRS |
+| `<texture>` | PNG/JPEG data-URI images become GLB buffer views; other images use the `src` URI. Authored sampler and per-map `texCoord` / `KHR_texture_transform` are retained; affine shear is diagnosed because glTF texture transforms encode TRS |
 | `<camera>` | Perspective (`yfov` in radians, omitted `zfar` for `infinite-far`) or orthographic camera; a `target` becomes a look-at rotation |
 | Directional, point, spot `<light>` | `KHR_lights_punctual`, intensity multiplied by π; aimed lights get a look-at rotation; spot `angle`/`penumbra` become outer/inner cones |
+| `<animation-clip>` tracks | Position, quaternion, scale and morph-weight tracks become node channels with LINEAR, STEP or CUBICSPLINE interpolation; targets must be unique exported nodes. A longer explicit duration adds a constant final segment; a duration that ends before a track is rejected. Transform tracks require TRS rather than matrix transforms. Quaternion values must be normalized and times remain strictly increasing after float32 conversion. |
 
-Ambient lights, resource subtrees (including environments kept there), physics, colliders and joints have no glTF node and are left out, as are invisible subtrees. Scene tone mapping and shadow settings are not encoded. Hemisphere lights and environment elements outside resources are unsupported and raise errors. Skeletons, skinned or morphing meshes, animation clips, motion controllers and depth-only materials are also refused with an error naming the construct. Back-side materials export double-sided, since glTF cannot cull front faces only. Texture URIs are written as resolved, so models loaded from files reference absolute `file:` URLs, and GLB output references images rather than embedding them.
+Ambient lights, resource subtrees (including environments kept there), physics, colliders and joints have no glTF node and are left out, as are invisible subtrees. Scene tone mapping and shadow settings are not encoded. Hemisphere lights and environment elements outside resources are unsupported and raise errors. Singular inferred binds, instanced skins or morph targets, motion controllers, unsupported animation tracks and depth-only materials are also refused with an error naming the construct. Back-side materials export double-sided, since glTF cannot cull front faces only. GLB embeds PNG/JPEG data-URI images in binary buffer views. Other image URIs remain references; models loaded from files may therefore retain absolute `file:` URLs. glTF JSON retains image URIs.
+
+When glTF joint ancestors would exceed the 256-bone palette, import represents
+non-joint ancestors as `<bone-group>` nodes inside the skeleton. Their
+transforms and animation channels are retained, but only `<bone>` nodes
+occupy palette slots. Smaller imports retain their existing representation for
+compatibility. Both forms use the existing scene animation and rendering
+boundary (**D9.5.6v2**).
 
 ### Current glTF and GLB verification
 
@@ -189,7 +312,7 @@ Under **D9.3.4**, introduce two shipped Lambda Script packages:
 | `lambda.scene.vrm` | Interpret and validate VRM extensions over the shared GLB document; expose avatar editing, expression and humanoid controls, and VRM export. |
 
 These packages use shared functionality rather than copy the decoder, resource
-resolution, viewer, animation system or formatter. Existing `scene3d.load`
+resolution, viewer, animation system or formatter. Existing `scene.load`
 and direct GLB viewing remain compatible entry points; any migration delegates
 to common code and preserves their established contracts. Native codecs and
 formatters belong to lambda-input; package logic is Lambda Script; Radiant
@@ -282,7 +405,7 @@ Opening `.vrm` directly in the CLI is a goal, not current documented behavior.
    verify unknown-extension and invalid-reference diagnostics.
 2. **GLB editing and export:** cover graph, geometry, material, texture, skin,
    morph and clip edits. Export embedded resources and animated assets; retain
-   existing `scene3d.load`, static export and viewer compatibility.
+   existing `scene.load`, static export and viewer compatibility.
 3. **VRM 1.0:** validate avatar extensions, show metadata and render supported
    materials; then add expressions, gaze, humanoid motion, constraints and
    spring behavior with editing and export.
@@ -307,7 +430,7 @@ separately from focused results.
   rules, including how package results expose recoverable warnings.
 - Define extension-preservation rules for edits that change indexed objects,
   and the supported resource embedding and size policies.
-- Specify animation evaluation order and mapping to `scene3d.motion`, including
+- Specify animation evaluation order and mapping to `scene.motion`, including
   VRM 0.x conversion and VRM animation files.
 - Select exact VRM versions, extensions and rendering requirements for each
   release; document any remaining unsupported constructs in the user reference.

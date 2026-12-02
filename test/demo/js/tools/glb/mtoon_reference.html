@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"/temp/glb-vrm/three-vrm-oracle/node_modules/three/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {MToonMaterial} from '/temp/glb-vrm/three-vrm-oracle/node_modules/@pixiv/three-vrm-materials-mtoon/lib/three-vrm-materials-mtoon.module.js';
+
+const renderer = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
+renderer.setSize(300,100);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#000000');
+const camera = new THREE.OrthographicCamera(-3,3,1,-1,0.1,100);
+camera.position.set(0,0,4);
+const light = new THREE.DirectionalLight('#ffffff',1);
+light.position.set(0,0,5);
+scene.add(light);
+const shadeTexture = new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+shadeTexture.colorSpace = THREE.SRGBColorSpace; shadeTexture.needsUpdate = true;
+const shiftTexture = new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1);
+shiftTexture.needsUpdate = true;
+for (const [x, normal] of [[-2,[0,0,1]],[0,[1,0,0]],[2,[0,0,-1]]]) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute([-0.5,-0.5,0, 0.5,-0.5,0, 0.5,0.5,0, -0.5,0.5,0],3));
+    geometry.setAttribute('normal',new THREE.Float32BufferAttribute([...normal,...normal,...normal,...normal],3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));
+    geometry.setIndex([0,1,2,0,2,3]);
+    const material = new MToonMaterial({color:new THREE.Color('#ff0000'),shadeColorFactor:new THREE.Color('#0000ff'),
+        shadingShiftFactor:0,shadingToonyFactor:0.8});
+    if (x === 0) { material.shadeMultiplyTexture = shadeTexture; material.shadingShiftTexture = shiftTexture;
+        material.shadingShiftTextureScale = 0.2; }
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.position.x = x;
+    scene.add(mesh);
+}
+renderer.render(scene,camera);
+globalThis.mtoonReady = true;
+</script>

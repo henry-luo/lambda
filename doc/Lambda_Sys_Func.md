@@ -1562,7 +1562,7 @@ let document = parse("= Title =\n\n**Text**", "wiki:creole")^
 format(document, {type:"wiki", flavor:"jira"})^
 ```
 
-`format(scene, 'gltf')` serializes a `lambda.scene` element tree, such as a `scene()` or a `load()` result, as a glTF 2.0 JSON string with an embedded geometry buffer; `format(scene, 'glb')` returns GLB bytes as a binary value. Images remain URI references in both formats. Groups, meshes (buffer, box and plane geometry), Lambert/basic materials, textures, cameras and directional/point/spot lights are exported; skeletons, morphs and animation clips raise an error naming the construct. See the [export mapping](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export).
+`format(scene, 'gltf')` serializes a `lambda.scene` element tree, such as a `scene()` or a `load()` result, as a glTF 2.0 JSON string with an embedded geometry buffer; `format(scene, 'glb')` returns GLB bytes as a binary value. GLB embeds PNG/JPEG data-URI images; external image URIs remain references. Groups, meshes, materials, textures, cameras, punctual lights, skinning, morph targets and supported animation tracks are exported. Missing inverse binds are inferred from the authored bone and mesh world transforms; unsupported or singular constructs raise an error. See the [export mapping](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export).
 
 `asciidoc`/`adoc`, `man`/`troff`, `typst`, `eml`, `vcf`/`vcard`, and
 `ics`/`ical`/`icalendar` use the shipped `lambda.doc.misc` package (D9.3.4).
