@@ -4,6 +4,8 @@ import particles: .particles
 
 // the native per-mesh admission bound; generators must partition larger instance sets.
 pub let INSTANCE_LIMIT = 16384
+// Matches the native per-stream deformation budget.
+pub let MORPH_COMPONENT_LIMIT = 1572864
 
 // the texture maps a standard material may name, beside its base color `texture`
 let STANDARD_MAPS = ["metal-rough-texture", "normal-texture", "occlusion-texture", "emissive-texture"]
@@ -179,7 +181,8 @@ pub fn check_geometry(n) bool^ {
         } else true
         let morph = n["morph-positions"], normals = n["morph-normals"]
         let checked_morph = if (morph != null or normals != null) {
-            if (not (morph is array) or not contains([len(p), len(p) * 2], len(morph)) or not all([for (x in morph) numeric(x)]) or
+            if (not (morph is array) or len(morph) == 0 or len(morph) % len(p) != 0 or
+                len(morph) > MORPH_COMPONENT_LIMIT or len(morph) / len(p) > animation.COMPONENT_LIMIT or not all([for (x in morph) numeric(x)]) or
                 (normals != null and (not (normals is array) or len(normals) != len(morph) or not all([for (x in normals) numeric(x)]))))
                 raise fail("invalid relative morph targets") else true
         } else true
@@ -472,7 +475,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_shadows = if (any([for (key in ["cast-shadow", "receive-shadow"] where n[key] != null) not (n[key] is bool)]))
             raise fail("invalid mesh shadow flags")
         let checked_weights = if (n["morph-weights"] != null and
-            (not (n["morph-weights"] is array) or len(n["morph-weights"]) < 1 or len(n["morph-weights"]) > 2 or
+            (not (n["morph-weights"] is array) or len(n["morph-weights"]) < 1 or len(n["morph-weights"]) > animation.COMPONENT_LIMIT or
             not all([for (x in n["morph-weights"]) numeric(x)]))) raise fail("invalid morph weights")
         // SH3: a shader mesh may draw instances its vertex shader places, with named per-instance numbers
         let drawn_with = mesh_material(n, by_id)^
@@ -502,6 +505,11 @@ fn check_node(n, all_nodes, by_id) bool^ {
             raise fail("instance-count and instance-data require a shader material")
             else if (shaded and (n.skeleton != null or n["morph-weights"] != null))
             raise fail("shader materials cannot draw skinned or morphed geometry")
+        let morph = drawn_geometry["morph-positions"]
+        let checked_morph_weights = if ((morph == null and n["morph-weights"] != null) or
+            (morph != null and (n["morph-weights"] == null or
+                len(morph) / len(drawn_geometry.positions) != len(n["morph-weights"]))))
+            raise fail("morph weights must match geometry targets")
         let checked_count = if (count_value != null and (not numeric(count_value) or floor(count_value) != count_value or
             count_value < 1 or count_value > INSTANCE_LIMIT or n.instances != null))
             raise fail("instance-count must be an integer in 1..16384 without instance matrices")

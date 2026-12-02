@@ -1,5 +1,7 @@
 // S12.1.1v2/D9.5.4: clips are pure data; playback belongs to the declared document host.
 import transforms: .transform
+// Matches the native Scene3D track component budget.
+pub let COMPONENT_LIMIT = 2048
 
 pub fn clip(label, tracks, options = {}) element => <'animation-clip' id: label, duration: -1.0, *: options, *tracks>
 pub fn track(path, times, values, kind = 'number', options = {}) element =>
@@ -16,7 +18,7 @@ pub fn valid_track(n) bool^ {
         (times is array) and len(times) > 0 and len(times) <= 1048576 and
         all([for (t in times) transforms.numeric(t)]) and
         (len(times) == 1 or all([for (i in ((1 to (len(times) - 1)) ^ { [] })) times[i] >= times[i - 1]])) and
-        (values is array) and components >= 1 and components <= 16 and floor(components) == components and len(values) == len(times) * components and
+        (values is array) and components >= 1 and components <= COMPONENT_LIMIT and floor(components) == components and len(values) == len(times) * components and
         all([for (v in values) if (kind == 'bool') v is bool else if (kind == 'string') (v is string) and len(v) < 256 else transforms.numeric(v)]) and
         (kind != 'quaternion' or all([for (i in ((0 to (len(times) - 1)) ^ { [] })) sum([for (j in 0 to 3) values[i * 4 + j] ** 2]) > 0])) and
         (if (kind == 'quaternion') contains(['discrete', 'linear', 'hermite'], interpolation)
