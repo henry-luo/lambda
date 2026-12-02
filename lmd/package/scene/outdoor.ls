@@ -14,7 +14,7 @@ pub fn water(depth=0.5,options={}) element => <material type:'physical',color:"#
 fn cycle(material_id,kind,property,duration,options) element^ {
     let id=string(material_id)
     let checked=if (len(id)==0 or len(id)>110 or contains(id,".") or not t.numeric(duration) or duration<=0)
-        raise error("scene3d.outdoor: cycle needs a material ID without dots and positive duration")
+        raise error("scene.outdoor: cycle needs a material ID without dots and positive duration")
     animation.clip(id++"-"++kind,[animation.track(id++"."++property,
         [0.0,duration],[0.0,2.0*math.pi])],{autoplay:true,*:options,duration:duration})
 }

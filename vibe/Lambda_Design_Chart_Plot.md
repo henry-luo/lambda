@@ -9,7 +9,7 @@ the language's formal rulings.
 
 **Scope:** extend `lambda.chart` with scientific data models and analysis,
 retaining the existing chart grammar, composition, guides, selections, and
-explicit-time animation. Reuse `lambda.scene3d` and Radiant for 3D rendering.
+explicit-time animation. Reuse `lambda.scene` and Radiant for 3D rendering.
 
 **Relationship:** extends [Lambda Chart Package](Lambda_Pkg_Chart.md), especially
 its marks, transforms, coordinates, and scope boundaries. This extension
@@ -72,7 +72,7 @@ Two distinctions matter:
   It is useful for polygon rendering, but it is not point-cloud Delaunay
   triangulation or an unstructured scientific mesh model.
 
-Lambda also has `lambda.scene3d`, with a native depth-buffered renderer.
+Lambda also has `lambda.scene`, with a native depth-buffered renderer.
 It is not yet a scientific chart API. Chart should provide data scales, mesh
 preparation, guides, and record identity around that renderer. The Three.js
 controls demonstrated by the WebGL design are not evidence that equivalent
@@ -267,7 +267,7 @@ is explicitly a shape cue that alters the displayed colors.
 
 ### 4.3 Rendering and presentation
 
-The 3D figure consists of a sized native `<scene3d>` plot viewport and aligned
+The 3D figure consists of a sized native `<scene>` plot viewport and aligned
 SVG guides/annotations inside one positioned wrapper. Geometry, camera, and
 material descriptions remain values. Radiant owns context acquisition,
 depth testing, resource upload, and image presentation under **D9.5.6** and

@@ -28,7 +28,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#ringworld",
       "width": 624,
       "height": 342,
@@ -56,7 +56,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#ringworld",
       "width": 624,
       "height": 342,
@@ -155,7 +155,7 @@
       "js": "if(rDist(rPose().target,targetBefore)<.1)throw new Error('pan mode did not move the target')"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#ringworld",
       "width": 624,

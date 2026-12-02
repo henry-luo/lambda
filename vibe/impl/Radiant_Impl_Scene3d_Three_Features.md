@@ -4,7 +4,7 @@
 `temp/scene3d-three-features`, branch `codex/scene3d-three-features`.
 M0–M7 are delivered with the selected profiles and aggregate limits below. F1–F10 remain separate follow-on work.
 
-**Baseline inspected:** `691aba4b8`. Scope is native `lambda.scene3d`, distinct
+**Baseline inspected:** `691aba4b8`. Scope is native `lambda.scene`, distinct
 from running Three.js in LambdaJS. The comparison oracle is the repository's
 pinned Three.js **0.186.1** in
 [the manifest](../../test/demo/js/scene3d/vendor/three/manifest.json). Current
@@ -72,7 +72,7 @@ work; do not recreate implemented shader, SVG or simulation facilities.
 | Authority | Consequence for every milestone |
 |---|---|
 | **S12.1.1v3**, **S12.1.3** in [formal semantics](../../doc/Lambda_Formal_Semantics.md#s121-the-one-bit-effect-system) | Constructors and geometry transforms remain pure values; GPU work and playback belong to the host; event mutations remain procedural. |
-| **D9.3.4**, **D9.5.6** in [formal design](../../doc/Lambda_Formal_Design.md) | Public helpers stay under `lambda.scene3d.*`; native rendering stays behind the existing Lambda/Radiant boundary. |
+| **D9.3.4**, **D9.5.6** in [formal design](../../doc/Lambda_Formal_Design.md) | Public helpers stay under `lambda.scene.*`; native rendering stays behind the existing Lambda/Radiant boundary. |
 | **D5.5.1**, **D5.5.2** | Retained descriptions, shader source and buffers are document/native-owned. Borrowed GC values never become unrooted retained pointers. |
 | **D5.5.3** | Preserve presentation ownership and reuse valid downstream state through template regeneration. |
 | **D10.1.7** | Fixed-time captures settle the selected frame; taking another snapshot does not independently advance simulation or animation. |
@@ -97,7 +97,7 @@ an actual formal ruling changes, following
 
 | Owner | Existing source / entry points | Planned responsibility |
 |---|---|---|
-| Pure public API and validation | `lmd/package/scene3d.ls`, `scene3d/model.ls`, `shape.ls`, `camera.ls` | Constructors, schema validation, geometry utilities and pure camera/picking calculations |
+| Pure public API and validation | `lmd/package/scene.ls`, `scene3d/model.ls`, `shape.ls`, `camera.ls` | Constructors, schema validation, geometry utilities and pure camera/picking calculations |
 | Scene projection and drawing | `radiant/scene3d.cpp`: `scene3d_compile`, `scene3d_source_key`, `scene3d_snapshot`, `scene3d_draw_mesh` | Build normalized render data, execute passes, preserve invalidation and publish the final image |
 | Material and shader state | `scene3d_shader_material`, `scene3d_shader_validate`, `scene3d_shader_prune`, `scene3d_program` | Shared shader features, reflection, binding plans and retained programs |
 | Native GL waist | `radiant/gl_core.hpp/.cpp`: `native_gl_float_target`, `native_gl_begin_region`, `native_gl_draw`, `native_gl_snapshot` | Typed target formats, resolves, sampling, draw state, accounting and context loss |
@@ -216,7 +216,7 @@ independent scene construction and host execution.
 options)` elements. Initial effects are `bloom`, `fxaa` and `shader`; a shader
 effect reads the previous color texture, uses the existing uniform/reflection
 machinery and may use scene textures. Constructors live in
-`lambda.scene3d.postprocessing`. Names and exact fields are proposed.
+`lambda.scene.postprocessing`. Names and exact fields are proposed.
 
 **Implement:** bloom threshold/downsample/blur/composite operates in linear HDR;
 tone mapping follows bloom; FXAA operates on the defined display-color output.
@@ -544,7 +544,7 @@ weakened to hide those failures.
 
 ### M2 qualification record — 2026-10-27
 
-The delivered native profile is `lambda.scene3d.postprocessing`: at most eight
+The delivered native profile is `lambda.scene.postprocessing`: at most eight
 ordered effects, linear passes before display passes, opaque-background bloom,
 directional FXAA and GLSL color passes that preserve coverage. It reuses the
 shader/reflection cache and shared fullscreen draw; one final snapshot publishes

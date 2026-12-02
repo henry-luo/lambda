@@ -9,7 +9,7 @@
 .tree-app .grammar-sidebar { width:300px; flex:none; }
 .tree-workspace { flex:1; min-width:0; display:flex; flex-direction:column; gap:20px; }
 .tree-hero,.tree-growth { flex:none; }
-.tree-hero scene3d { height:320px; }
+.tree-hero scene { height:320px; }
 .tree-hero .grammar-caption { padding-top:16px; padding-bottom:16px; }
 .tree-growth-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:14px; }
 .tree-growth-heading .eyebrow { margin:0 0 7px; font-size:9px; letter-spacing:1.5px; }
@@ -22,7 +22,7 @@
 .tree-stage-heading { display:flex; justify-content:space-between; gap:4px; padding:13px 14px 0; color:#86806d;
  font-size:9px; letter-spacing:1px; text-transform:uppercase; }
 .tree-stage-current { color:#526c50; font-size:8px; letter-spacing:0.7px; }
-.tree-stage-tile scene3d { height:160px; pointer-events:none; }
+.tree-stage-tile scene { height:160px; pointer-events:none; }
 .tree-stage-caption { padding:12px 14px; border-top:1px solid #ded9cd; background:#faf7ef; }
 .tree-stage-caption strong { display:block; margin-bottom:5px; font:17px Georgia,serif; font-weight:400; }
 .tree-stage-caption > span { color:#8b8b7b; font-size:10px; }
@@ -39,7 +39,7 @@
  .tree-growth-heading h3 { font-size:20px; }
  .tree-growth-heading > span { max-width:105px; font-size:10px; }
  .tree-growth-strip { gap:7px; }
- .tree-stage-tile scene3d { height:130px; }
+ .tree-stage-tile scene { height:130px; }
  .tree-stage-heading { padding:10px 8px 0; font-size:8px; letter-spacing:0.4px; flex-wrap:wrap; min-height:22px; }
  .tree-stage-current { font-size:7px; }
  .tree-stage-caption { padding:10px 8px; }

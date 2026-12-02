@@ -2,8 +2,8 @@
 // The template owns the requested clip and the motion controller crossfades to
 // it; gestures play once and return to idling (Lambda_Pkg_Motion.md §9.2).
 import dom
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 import ui: ._ui
 
 let clip = (name) => "RobotArmature|Robot_" ++ name

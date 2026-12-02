@@ -39,7 +39,7 @@ pub fn chart_grid(field, label = "value") map^ {
     core.grid_data(field, label)
 }
 
-// buffer-geometry arrays accepted by lambda.scene3d.geometry; +Y is up.
+// buffer-geometry arrays accepted by lambda.scene.geometry; +Y is up.
 pub fn heightfield(field, options = {}) map^ {
     let h = len(field)
     let w = if (h == 0) 0 else len(field[0])

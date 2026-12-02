@@ -2,8 +2,8 @@
 import M: ~~.mod_meadow
 import P: ~~.mod_pond
 import E: lambda.procart.environment
-import S: lambda.scene3d
-import T: lambda.scene3d.transform
+import S: lambda.scene
+import T: lambda.scene.transform
 let doc=input("test/demo/procart/meadow.mark",'mark')^
 let definitions=[for (n in ((content(doc)) ^ { [] }) where ((name(n)=='resources') ^ { false })) n][0]
 let small=<meadow version:1,seed:2026,width:28.0,depth:20.0,relief:0.8,terrain:{width:17,height:13,octaves:2},

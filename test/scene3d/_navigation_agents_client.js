@@ -1,5 +1,5 @@
 import {agent_attach,agent_target,agent_snapshot,agent_avoidance,agent_cancel,agent_release} from '../../lmd/package/navigation/scene.ls';
-import {step} from '../../lmd/package/scene3d/runtime.ls';
+import {step} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world');
 globalThis.agentEvents=[];
 for(const type of ['navigationpathchanged','navigationstatechanged','navigationlinkrequired','navigationarrived'])

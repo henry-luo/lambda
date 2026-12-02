@@ -1,9 +1,9 @@
 // Kinetic Observatory: the document supplies the scene; Radiant owns its native clock and GPU resources.
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
-import viewer: lambda.scene3d.viewer
-import runtime: lambda.scene3d.runtime
-import scene_dom: lambda.scene3d.dom
+import s: lambda.scene
+import camera: lambda.scene.camera
+import viewer: lambda.scene.viewer
+import runtime: lambda.scene.runtime
+import scene_dom: lambda.scene.dom
 import dom
 import mesh: .skymaster.mod_mesh
 import geometry: ._geometry

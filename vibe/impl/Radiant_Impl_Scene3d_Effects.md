@@ -15,7 +15,7 @@ ruling changes or new rendering backend are needed.
 
 | Milestone | Observable behavior | Owning code and verification |
 |---|---|---|
-| Image materials | Channel split, liquid distortion, rolling distortion, sliding doors and flies sample the same texture interface; amount zero is identity | `lmd/package/scene3d/effects.ls`; package golden and fixed-time native comparisons |
+| Image materials | Channel split, liquid distortion, rolling distortion, sliding doors and flies sample the same texture interface; amount zero is identity | `lmd/package/scene/effects.ls`; package golden and fixed-time native comparisons |
 | Animation | Periodic phase clips autoplay; pause/play/restart and source/intensity updates preserve playback | Existing native mixer; gallery replay with scheduler advancement and paused-time invariants |
 | SVG sources | SVG files and pure SVG values rasterize and sample alongside raster images; semi-transparent colour composites correctly | `scene3d_texture`, existing `render_media_rasterize_svg_picture` and `render_pixel_unpremultiply_abgr`; quadrant and alpha pixel checks |
 | Demo | One page shows all five effects and original source; source/intensity/playback controls work; mobile and index navigation remain reachable | `test/demo/scene3d/effects/`, index tile, desktop/mobile replays |

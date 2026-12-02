@@ -21,7 +21,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -62,7 +62,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -95,7 +95,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -116,7 +116,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -161,7 +161,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -185,13 +185,13 @@
       ]
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,

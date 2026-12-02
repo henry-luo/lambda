@@ -8,14 +8,14 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#chain65",
       "width": 256,
       "height": 96
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#chain65",
       "seconds": 0
@@ -23,14 +23,14 @@
     {
       "type": "snapshot_surface",
       "name": "rest65",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain65",
       "width": 256,
       "height": 96
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain65",
       "width": 256,
       "height": 96,
@@ -60,7 +60,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain65",
       "width": 256,
       "height": 96,
@@ -89,14 +89,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#chain65",
       "seconds": 1
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain65",
       "width": 256,
       "height": 96,
@@ -113,7 +113,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain65",
       "width": 256,
       "height": 96,
@@ -129,14 +129,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#chain256",
       "width": 256,
       "height": 96
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#chain256",
       "seconds": 0
@@ -144,14 +144,14 @@
     {
       "type": "snapshot_surface",
       "name": "rest256",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain256",
       "width": 256,
       "height": 96
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain256",
       "width": 256,
       "height": 96,
@@ -181,7 +181,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain256",
       "width": 256,
       "height": 96,
@@ -210,14 +210,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#chain256",
       "seconds": 1
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain256",
       "width": 256,
       "height": 96,
@@ -234,7 +234,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#chain256",
       "width": 256,
       "height": 96,
@@ -250,7 +250,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#chain257",
       "width": 256,

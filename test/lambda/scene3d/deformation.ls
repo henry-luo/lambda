@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 let rig = <skeleton id: "rig", <bone id: "root", <bone id: "tip", position: [0, 1, 0]>>>
 let geometry = s.geometry([0, 0, 0, 1, 0, 0, 0, 1, 0], {
     'skin-indices': [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],

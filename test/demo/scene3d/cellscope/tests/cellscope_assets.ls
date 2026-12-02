@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 import assets: ~~.mod_assets
 import data: ~~.mod_data
 

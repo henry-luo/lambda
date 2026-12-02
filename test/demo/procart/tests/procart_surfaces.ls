@@ -1,7 +1,7 @@
 // a saved material study exercises mineral atlases and instanced plant surfaces together (PG14).
 import G: ~~.mod_grammar
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 let source=input("test/demo/procart/samples/surfaces.mark",'mark')^
 let model=G.model(source)^
 let trees=[for (p in model.parts where p.kind=="tree") p]

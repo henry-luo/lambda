@@ -88,17 +88,17 @@ this project. [Rapier soft bodies](https://rapier.rs/docs/user_guides/c/soft_bod
 
 ### 3.1 Tags and their ownership
 
-Use ordinary Lambda elements inside `<scene3d>`; no new language syntax is
+Use ordinary Lambda elements inside `<scene>`; no new language syntax is
 required. Extend the existing
 [Scene3D design](radiant/Radiant_Design_WebGL.md#4-lambda-package-and-scene-elements)
-and `lambda.scene3d` normalization to recognize the following vocabulary.
+and `lambda.scene` normalization to recognize the following vocabulary.
 
 | Tag | Placement and meaning | Principal attributes |
 |---|---|---|
-| `<physics>` | One direct child of a physics-bearing `<scene3d>`; nonvisual world configuration. | `gravity`, `timestep`, `state`, `solver-iterations`, `length-scale`, `max-substeps`, `limits` |
+| `<physics>` | One direct child of a physics-bearing `<scene>`; nonvisual world configuration. | `gravity`, `timestep`, `state`, `solver-iterations`, `length-scale`, `max-substeps`, `limits` |
 | `<rigid-body>` | A transform-bearing scene node, containing visuals and direct collider children. | `id`, `type`, `position`, `rotation` or `quaternion`, `linear-velocity`, `angular-velocity`, `linear-damping`, `angular-damping`, `gravity-scale`, `ccd`, `metadata` |
 | `<collider>` | A direct child of one body; collision geometry and its local rigid transform. | `id`, `shape`, shape dimensions or `geometry`, `position`, `rotation` or `quaternion`, `density`, `friction`, `restitution`, `sensor`, `groups`, `metadata` |
-| `<joint>` | A direct child of `<scene3d>`, referring to two bodies by ID. | `id`, `type`, `body-a`, `body-b`, anchors, axes, limits, motor/spring settings |
+| `<joint>` | A direct child of `<scene>`, referring to two bodies by ID. | `id`, `type`, `body-a`, `body-b`, anchors, axes, limits, motor/spring settings |
 
 `state` is `'paused'` or `'playing'`, initially `'paused'`. Rendering the
 initial scene therefore gives a stable authored pose. Playing begins only
@@ -125,7 +125,7 @@ just to be recognized by Radiant.
 
 ```lambda no-run
 // no-run: proposed physics tags are not implemented yet.
-<scene3d width: 720, height: 420, camera: "camera", background: "#20242b",
+<scene width: 720, height: 420, camera: "camera", background: "#20242b",
     <physics gravity: [0.0, -9.81, 0.0], timestep: 0.008333333333333333,
         state: 'playing'>
     <camera id: "camera", position: [5.0, 3.0, 7.0], target: [0.0, 1.0, 0.0]>
@@ -480,7 +480,7 @@ Rapier likewise distinguishes snapshots from stable interchange formats.
 
 `lambda.physics` can convert a trace to chart records such as
 `{tick, time, body, position, velocity, angular_velocity, energy}` and to
-`lambda.scene3d` animation tracks. Energy diagnostics state which terms are
+`lambda.scene` animation tracks. Energy diagnostics state which terms are
 included and account for dissipation, applied work and solver approximation;
 contact dynamics does not imply exact energy conservation.
 
@@ -581,7 +581,7 @@ This appendix locates the work; a detailed implementation tracker belongs in
 | `lib/physics/` private C sources | Shape storage, broad/narrow phase, manifolds, constraints, integration and queries; keep the public header small. |
 | Shared code below runtime/Radiant | One scene-description compiler over a read-only scene-source adapter; Item and DOM sources feed the same validation and body/geometry resolution. Promote applicable existing source-reader/transform helpers rather than copying them. |
 | `lambda/runtime/lambda-physics.cpp` and builtin registry | Boxed system-function wrappers, pure-run allocation boundary, resource lifecycle, error conversion and precise rooting. |
-| `lmd/package/scene3d/model.ls` | Extend structural tag/attribute validation and preserve physics metadata through normalization. |
+| `lmd/package/scene/model.ls` | Extend structural tag/attribute validation and preserve physics metadata through normalization. |
 | `radiant/scene3d.cpp`, scene source/animation helpers | Document-owned physics state, pose override, edit invalidation, tick scheduling and event delivery. |
 | `lambda/module/radiant/` | Existing host boundary for live scene commands/reads/queries. |
 | `lmd/package/physics.ls`, `lmd/package/physics/` | Constructors, analysis, recipes and optional presentation adapter. |

@@ -1,6 +1,6 @@
 // The Dreamhome planner's pure parts: the catalog, the starter homes, home
 // edits with joined corners, floors, the plan and the 3D scene, and picking.
-import s: lambda.scene3d
+import s: lambda.scene
 import D: ~~.~~.mod_document
 import C: ~~.mod_catalog
 import M: ~~.mod_model

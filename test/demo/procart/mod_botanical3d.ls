@@ -1,7 +1,7 @@
 // S12.1.3 / D9.5.6: pure scene descriptions; camera events update retained DOM.
-import s: lambda.scene3d
+import s: lambda.scene
 import viewer: .mod_scene_view
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 import geometry: ~~.scene3d._geometry
 import solids: .mod_plant_solids
 import bloom: .mod_bloom

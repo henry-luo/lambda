@@ -4,7 +4,7 @@ import meadow: .mod_meadow
 import botanical: .mod_botanical3d
 import grass: .mod_grass
 import geometry: ~~.scene3d._geometry
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 import plants: lambda.procart.plant
 fn generated(request) map^ {
     let model = meadow.specimen(request)^;

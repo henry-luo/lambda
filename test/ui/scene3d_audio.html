@@ -1,14 +1,14 @@
 <!doctype html>
 <html><head><style>body {margin:0} scene3d {display:block;width:160px;height:120px}</style></head>
-<body><div id="result"><scene3d id="world" camera="main">
+<body><div id="result"><scene id="world" camera="main">
 <camera id="main" type="perspective" position="0 0 0" target="0 0 -1" fov="90"></camera>
 <audio-source id="speaker" clip="tone" position="1 0 0" smoothing="0" loop="true"></audio-source>
 <mesh position="0 0 -3"><geometry type="box"></geometry><material type="basic" color="#f06030"></material></mesh>
-</scene3d></div><script type="module">
+</scene></div><script type="module">
 import {wav} from '../../lmd/package/audio/pcm.ls';
-import {audio_snapshot, audio_clip, audio_clip_drop, audio_command, audio_schedule, audio_cues_cancel, play, pause, time_scale, reset} from '../../lmd/package/scene3d/runtime.ls';
-import {audio_render_open,audio_render_step,audio_render_snapshot,audio_render_read,audio_render_file,audio_render_cancel,audio_render_close} from '../../lmd/package/scene3d/runtime.ls';
-import {audio_provider_read,audio_provider_route} from '../../lmd/package/scene3d/runtime.ls';
+import {audio_snapshot, audio_clip, audio_clip_drop, audio_command, audio_schedule, audio_cues_cancel, play, pause, time_scale, reset} from '../../lmd/package/scene/runtime.ls';
+import {audio_render_open,audio_render_step,audio_render_snapshot,audio_render_read,audio_render_file,audio_render_cancel,audio_render_close} from '../../lmd/package/scene/runtime.ls';
+import {audio_provider_read,audio_provider_route} from '../../lmd/package/scene/runtime.ls';
 import {provider_request} from './fixtures/_audio_shared_bridge.ls';
 const world = document.getElementById('world');
 globalThis.sceneAudio = null;

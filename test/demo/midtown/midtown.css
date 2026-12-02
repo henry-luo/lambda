@@ -3,7 +3,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f17; }
 body.midtown { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #f3f5f8; }
 .drive { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
 .stage { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.stage scene3d { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.stage scene { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 
 .panel { position: absolute; background: rgba(12, 16, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); }
@@ -123,7 +123,7 @@ body.midtown { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, s
 .garage-heading button { padding: 10px 18px; }
 .garage-main { display: flex; align-items: stretch; gap: 18px; margin-top: 18px; }
 .garage-preview { width: 55%; height: 270px; overflow: hidden; border: 1px solid #314b5c; border-radius: 14px; }
-.garage-preview scene3d { display: block; width: 100%; height: 100%; }
+.garage-preview scene { display: block; width: 100%; height: 100%; }
 .garage-choices { flex: 1; }
 .garage-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .garage-option { box-sizing: border-box; flex: 1 1 45%; min-height: 60px; padding: 10px 12px; text-align: left; }

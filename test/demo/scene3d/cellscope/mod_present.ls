@@ -1,5 +1,5 @@
 import dom
-import scene_dom: lambda.scene3d.dom
+import scene_dom: lambda.scene.dom
 import data: .mod_data
 import model: .mod_model
 import assets: .mod_assets

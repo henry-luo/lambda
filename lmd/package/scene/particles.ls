@@ -1,10 +1,10 @@
-// Particle emitters for the scene3d package: the builder and validation slice of M13 over the native M6
+// Particle emitters for the scene package: the builder and validation slice of M13 over the native M6
 // emitter (Radiant_Design_Scene3D §8; S12.1.1v3, D9.5.6). Builders make the emitter and its controls; the
 // checks mirror what the native emitter admits, so a bad description fails validation with a message
 // instead of blanking the scene. Presets, effect sequences and sub-emitter rules remain M13.
 import t: .transform
 
-fn fail(message) error => error("scene3d: " ++ message)
+fn fail(message) error => error("scene: " ++ message)
 let LIMIT = 1000000.0
 // per curve kind: components per key, and the range every value must stay in
 let CURVES = {'particle-size-curve': [1, 0.0, 1000000.0], 'particle-rotation-curve': [3, -1000000.0, 1000000.0],

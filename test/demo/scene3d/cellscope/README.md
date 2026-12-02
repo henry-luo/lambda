@@ -71,7 +71,7 @@ reaches its clearance distance, further zoom narrows the field of view;
 the camera stays outside the specimen. Comparison views use the same zoom.
 
 The application, event handlers, and frame callbacks are Lambda. The
-`lambda.scene3d` package describes retained geometry and materials (**D9.3.4**);
+`lambda.scene` package describes retained geometry and materials (**D9.3.4**);
 handlers update DOM attributes (**S12.1.3**, **D5.5.1**). GLB decoding uses the
 native input layer and Input-owned values (**D5.1.3**). Runtime operation needs
 no React, Three.js, JavaScript application, or npm installation.

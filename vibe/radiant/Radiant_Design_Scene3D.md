@@ -76,7 +76,7 @@ delivery and acceptance boundaries.
 
 | Existing facility | Continue from | Remaining gaming work |
 |---|---|---|
-| Native scenes | `radiant/scene3d.cpp`, `lmd/package/scene3d/`: cameras, meshes, instances, resources, PBR/physical materials, HDR environments, shadows including the current directional-cascade work, fog, culling and LOD | Shared simulation/presentation coordination and the advanced lighting profiles below. |
+| Native scenes | `radiant/scene3d.cpp`, `lmd/package/scene/`: cameras, meshes, instances, resources, PBR/physical materials, HDR environments, shadows including the current directional-cascade work, fog, culling and LOD | Shared simulation/presentation coordination and the advanced lighting profiles below. |
 | Graphics/effects | `radiant/gl_core.*`, shader materials, retained float-target simulations, bloom/FXAA/custom color passes | Reusable depth/normal inputs, visibility histories and bounded volumetric resources. |
 | Animation | `radiant/animation_mixer.*`, `animation_value.*`, Scene3D bindings, skinning/morphs, FBX/BVH conversion, retargeting and motion controllers | Wider native plan/root-consumer profiles and qualification remain in M5; deferred Lambda graph control and blend-space weights in M13. |
 | Physics | `lib/physics/`, `lambda/core/physics_scene.*`, `lambda/runtime/lambda-physics.*`, Scene3D adapter | Current sphere/box 3D profile needs the additional shapes, solvers, controllers and dimensions in §4. |
@@ -428,7 +428,7 @@ The first M4 graph/grid provider implements these bounded queries through the
 pure `lambda.navigation` package, with immutable owned graph data, weighted
 admissible A*, stable ties and 2D/3D corner clearance (**S12.1.1v3 /
 D9.1.1–D9.1.3 / D9.3.4**). Scene3D graph/grid assets now reuse that provider
-through `lambda.navigation.scene` and the existing `radiant.scene3d` host waist.
+through `lambda.navigation.scene` and the existing `radiant.scene` host waist.
 The document owns copied graphs separately from GPU projection/physics; staged
 multi-asset reconciliation retains the prior cache on invalid edits, and path
 results carry integer asset generations (**D10.1.7 / D5.5.2 / D6.3.3 /
@@ -1084,7 +1084,7 @@ retain **D11.3.1** activation behavior for every audible game source.
 
 ## 10. Public descriptions and runtime boundary
 
-Keep ordinary `<scene3d>` and existing physics/animation elements. Extend the
+Keep ordinary `<scene>` and existing physics/animation elements. Extend the
 native schema with versioned descriptions for navigation assets/agents,
 animation blend plans, emitters, lighting/bake profiles, sound sources/listeners
 and bus graphs. M13's logical animation graphs and other package descriptions
@@ -1092,7 +1092,7 @@ normalize to those native inputs. Preserve existing meanings and defaults;
 schema upgrades are explicit and validated.
 
 Recommended package homes are `lambda.physics` for reusable physics and
-`lambda.scene3d.navigation`, `.animation`, `.particles`, `.lighting` and `.audio`
+`lambda.scene.navigation`, `.animation`, `.particles`, `.lighting` and `.audio`
 for scene descriptions and runtime APIs. Extend existing modules where those
 paths already exist. These names are proposed package organization, not new
 shipped APIs.
@@ -1255,8 +1255,8 @@ to be designed when a concrete game needs them.
 
 ### 13.1 Package and state ownership
 
-Candidate source home: `lmd/package/scene3d/gameplay/`, imported through the
-existing `lambda.scene3d.*` namespace (**D9.3.4**). This is a proposed package
+Candidate source home: `lmd/package/scene/gameplay/`, imported through the
+existing `lambda.scene.*` namespace (**D9.3.4**). This is a proposed package
 location, not a shipped API. Reuse existing package helpers before
 introducing another blackboard, history store or reservation
 implementation.
@@ -1352,7 +1352,7 @@ consolidated subsystem declarations; do not introduce one header per source.
 | `radiant/audio_bus.*`, `audio_reverb.*`, audio/device providers | Shared window output, document submix and device/DSP mechanisms. Scene routing/spatial integration goes in the new directory. |
 | `lambda/input/`, `lambda/format/`, `lambda/io/`, lower `lib` asset helpers | Existing codecs/acquisition/formatters and context-free providers retain their ownership. |
 | `lambda/module/radiant/` | Existing public host adapter; includes the relocated facade without new runtime-to-Radiant imports. |
-| `lmd/package/scene3d/`, `lmd/package/physics/` and existing feature packages | M13's graph/policy algorithms, composition, presets, validation/serialization and procedural orchestration; earlier phases retain existing packages and only add needed thin bindings/fixtures. |
+| `lmd/package/scene/`, `lmd/package/physics/` and existing feature packages | M13's graph/policy algorithms, composition, presets, validation/serialization and procedural orchestration; earlier phases retain existing packages and only add needed thin bindings/fixtures. |
 | `test/lambda/scene3d/`, existing physics tests, `test/scene3d/` and View/native tests | Golden, numerical, visual, lifecycle and script-control acceptance through existing registrations. |
 
 The folder requirement applies to Scene3D-owned code. Moving shared providers

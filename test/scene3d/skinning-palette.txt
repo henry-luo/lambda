@@ -3,7 +3,7 @@
     <style
       "html,body{margin:0;background:#ffffff}">>
   <body
-    <scene3d id: "chain65", camera: "chain65-camera", width: 256, height: 96, viewBox: "0 0 256 96", background: "#ffffff", style: "display:block",
+    <scene id: "chain65", camera: "chain65-camera", width: 256, height: 96, viewBox: "0 0 256 96", background: "#ffffff", style: "display:block",
       <camera fov: 50, near: 0.1, far: 1000, type: 'perspective', position: [0, 0, 3], target: [0, 0, 0], id: "chain65-camera">
       <skeleton id: "chain65-rig",
         <bone id: "chain65-root",
@@ -83,7 +83,7 @@
         <keyframe-track path: "chain65-b61.position", type: 'vector', times: [0, 1], values: [1.10625, 0, 0, 1.10625, 0.6, 0]>
         <keyframe-track path: "chain65-b62.position", type: 'vector', times: [0, 1], values: [1.14375, 0, 0, 1.14375, 0.6, 0]>
         <keyframe-track path: "chain65-b63.position", type: 'vector', times: [0, 1], values: [1.1812500000000001, 0, 0, 1.1812500000000001, 0.6, 0]>>>
-    <scene3d id: "chain256", camera: "chain256-camera", width: 256, height: 96, viewBox: "0 0 256 96", background: "#ffffff", style: "display:block",
+    <scene id: "chain256", camera: "chain256-camera", width: 256, height: 96, viewBox: "0 0 256 96", background: "#ffffff", style: "display:block",
       <camera fov: 50, near: 0.1, far: 1000, type: 'perspective', position: [0, 0, 3], target: [0, 0, 0], id: "chain256-camera">
       <skeleton id: "chain256-rig",
         <bone id: "chain256-root",
@@ -354,7 +354,7 @@
         <keyframe-track path: "chain256-b252.position", type: 'vector', times: [0, 1], values: [1.1764705882352942, 0, 0, 1.1764705882352942, 0.6, 0]>
         <keyframe-track path: "chain256-b253.position", type: 'vector', times: [0, 1], values: [1.1858823529411764, 0, 0, 1.1858823529411764, 0.6, 0]>
         <keyframe-track path: "chain256-b254.position", type: 'vector', times: [0, 1], values: [1.1952941176470586, 0, 0, 1.1952941176470586, 0.6, 0]>>>
-    <scene3d id: "chain257", camera: "chain257-camera", width: 256, height: 96, viewBox: "0 0 256 96", background: "#ffffff", style: "display:block",
+    <scene id: "chain257", camera: "chain257-camera", width: 256, height: 96, viewBox: "0 0 256 96", background: "#ffffff", style: "display:block",
       <camera type: 'perspective', fov: 50, near: 0.1, far: 1000, position: [0, 0, 3], target: [0, 0, 0], id: "chain257-camera">
       <skeleton id: "chain257-rig",
         <bone id: "chain257-root",

@@ -1,7 +1,7 @@
 import physics: lambda.physics
 
 // The demo and interoperability fixture share one authored physics scene.
-pub let scene = <scene3d id:"world",width:720,height:440,camera:"main",background:"#202936",
+pub let scene = <scene id:"world",width:720,height:440,camera:"main",background:"#202936",
             *[physics.world({state:'playing'}),
               <camera id:"main",type:'perspective',position:[6.0,4.0,8.0],target:[0.0,1.0,0.0]>,
               <light type:'ambient',intensity:0.4>,

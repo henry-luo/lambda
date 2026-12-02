@@ -1,6 +1,6 @@
 // SVG organs share the turtle's coordinate system, so leaves follow their stems.
 import solids: .mod_plant_solids
-import transforms: lambda.scene3d.transform
+import transforms: lambda.scene.transform
 import bloom: .mod_bloom
 fn leaf_shape(leaf, color) element => <g class:"leaf",
     transform:"translate("++string(leaf.x)++" "++string(-leaf.y)++") rotate("++string(leaf.angle)++") scale("++string(leaf.size)++")",

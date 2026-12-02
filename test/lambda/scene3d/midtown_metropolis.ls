@@ -1,8 +1,8 @@
 // Mesh probes must select the right deck and detect a wall across a grid boundary.
 import city: ~~.~~.demo.midtown.mod_metropolis
 import vehicle: ~~.~~.demo.midtown.mod_vehicle
-import assets: lambda.scene3d.asset
-import scene: lambda.scene3d
+import assets: lambda.scene.asset
+import scene: lambda.scene
 
 let data = {grid: 4.0,
     triangles: [[0.0, 0.0, 0.0, 0.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 1.0, 0.0, false],

@@ -7,7 +7,7 @@ fn owner_of(evt) => dom.closest(evt.target,".three-dimensional")
 pn publish(owner,next,action=null) {
     scene_dom.camera_sync(dom.query_selector(owner,"camera"),next)
     // paired views can follow the live camera without rebuilding procedural geometry.
-    let event=dom.get_attribute(dom.query_selector(owner,"scene3d"),"data-camera-event")
+    let event=dom.get_attribute(dom.query_selector(owner,"scene"),"data-camera-event")
     if (event!=null) dom.dispatch(owner,{type:event,bubbles:true,detail:{camera:next,action:action}})
     return next
 }
@@ -42,7 +42,7 @@ fn moved(current,action,reset_pose,options={}) map^ {
 }
 
 pn framed_pose(owner,home,radius) {
-    let box = dom.bounding_box(dom.query_selector(owner,"scene3d"))
+    let box = dom.bounding_box(dom.query_selector(owner,"scene"))
     let width = max(1.0,box.width), height = max(1.0,box.height)
     if (radius == null) { return camera.prepare(home,width,height) }
     // Fit the bounding sphere against the shorter side of the current viewport.
@@ -111,7 +111,7 @@ on click(evt) {
     'handled'
 }
 on pointerdown(evt) {
-    let viewport = dom.closest(evt.target,"scene3d")
+    let viewport = dom.closest(evt.target,"scene")
     if (viewport == null or evt.button != 0) { return 'pass' }
     let pose = if (~.options.frame_radius == null) current else framed_pose(owner_of(evt),current,null)
     drag = {x:evt.clientX,y:evt.clientY,camera:pose,pan:mode == "pan" or evt.shiftKey}
@@ -128,13 +128,13 @@ on pointermove(evt) {
 }
 on pointerup(evt) {
     if (drag == null) { return 'pass' }
-    dom.release_pointer_capture(dom.query_selector(owner_of(evt),"scene3d"),evt.pointerId)
+    dom.release_pointer_capture(dom.query_selector(owner_of(evt),"scene"),evt.pointerId)
     drag = null
     'prevent-default'
 }
 on pointercancel(evt) { drag = null; 'pass' }
 on wheel(evt) {
-    if (dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null) { return 'pass' }
     current = publish(owner_of(evt),moved(current,if (evt.deltaY < 0) "in" else "out",~.camera,~.options))
     'prevent-default'
 }
@@ -168,7 +168,7 @@ pub fn controls(labels={}) element =>
 
 pub fn source(scene,lens,initial=null,labels={},chrome=true) element^ {
     // camera readback must keep full precision when the author later snapshots the live pose.
-    let rendered=<scene3d *:map(scene),*[for (child in ((content(scene)) ^ { [] })) if (name(child)=='camera')
+    let rendered=<scene *:map(scene),*[for (child in ((content(scene)) ^ { [] })) if (name(child)=='camera')
         <camera *:map([for (key,value in map(child)) (key,scene_dom.attribute(value))])> else child]>;
     <orbit camera:lens,initial:(if (initial==null) lens else initial),options:labels,rendered:
     <div class:"three-dimensional",

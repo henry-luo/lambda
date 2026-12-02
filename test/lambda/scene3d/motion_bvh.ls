@@ -2,7 +2,7 @@
 // <character> schema, and compiles into scene3d content (Lambda_Pkg_Motion.md
 // §5, §7.3, §8). World joint positions are checked against the fixture
 // generator's own forward-kinematics pass.
-import motion: lambda.scene3d.motion
+import motion: lambda.scene.motion
 
 let dir = "test/demo/scene3d/assets/motion/"
 let raw = input(dir ++ "jump.bvh")^

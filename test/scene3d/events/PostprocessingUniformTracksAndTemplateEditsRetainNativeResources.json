@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -25,12 +25,12 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "authored"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "configure",
       "target": "#scene",
       "clip": "fade",
@@ -38,20 +38,20 @@
       "clamp": true
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "play",
       "target": "#scene",
       "clip": "fade"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 1
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -67,7 +67,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "projection_generation": {
@@ -85,14 +85,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "stop",
       "target": "#scene",
       "clip": "fade"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -114,7 +114,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -132,7 +132,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "shader_links": {
@@ -143,13 +143,13 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#scene"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -166,20 +166,20 @@
       ]
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "play",
       "target": "#scene",
       "clip": "fade"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 0.5
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -197,13 +197,13 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "fixed"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -221,7 +221,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "snapshot_generation": {

@@ -1,7 +1,7 @@
 // a saved pond carves the terrain and owns a stable horizontal water level (PG15).
 import c: lambda.procart._common
 import field: lambda.procart.field
-import s: lambda.scene3d
+import s: lambda.scene
 import color: lambda.color
 
 pub fn from_document(doc) map?^ {

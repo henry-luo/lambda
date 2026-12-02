@@ -3,9 +3,9 @@ import E: lambda.procart.environment
 import H: lambda.procart.herb
 import R: lambda.procart.rng
 import C: lambda.procart._common
-import T: lambda.scene3d.transform
-import S: lambda.scene3d
-import V: lambda.scene3d.camera
+import T: lambda.scene.transform
+import S: lambda.scene
+import V: lambda.scene.camera
 import A: lambda.procart.scene
 
 let noon=E.sample({latitude:0.0,day:81,time:12.0})^

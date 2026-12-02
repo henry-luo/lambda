@@ -44,7 +44,7 @@ pub fn sky(options = {}) element^ {
     let ground = options.ground or [0.36, 0.33, 0.30]
     let toward = options["sun-direction"] or [0.4, 0.8, 0.45]
     let length = math.sqrt(sum([for (x in toward) x * x]))
-    let checked = if (not (length > 0.0)) raise error("scene3d: sun direction must not be zero")
+    let checked = if (not (length > 0.0)) raise error("scene: sun direction must not be zero")
     let size = options["sun-size"] or 0.04, glow = options["sun-intensity"] or 40.0
     let radius = 50.0
     let dome = shape.sphere(24, 48)

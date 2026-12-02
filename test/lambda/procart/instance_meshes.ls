@@ -1,7 +1,7 @@
 import scene: lambda.procart.scene
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
-import model: lambda.scene3d.model
+import s: lambda.scene
+import t: lambda.scene.transform
+import model: lambda.scene.model
 let identity=t.matrix([0.0,0.0,0.0],[0.0,0.0,0.0],[1.0,1.0,1.0])^
 let part={id:"leaf",geometry:"unit",matrix:identity,kind:"tree",role:"leaf",surface:null,color:"#708641",opacity:1.0}
 let parts=[part,{*:part,id:"bark",role:"bark",color:"#725237"}]

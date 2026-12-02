@@ -1,8 +1,8 @@
 // PG17 / S12.1.1v3: saved character recipes generate articulated Scene3D values.
 import c: ._common
 import rng: .rng
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import t: lambda.scene.transform
 import color: lambda.color
 
 pub let FORMS=["plush","robot","human","fairy","genie"]

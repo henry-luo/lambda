@@ -23,7 +23,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_paused": 1,
@@ -35,7 +35,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "width": 640,
       "height": 400,
@@ -65,7 +65,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_ticks": {
@@ -90,7 +90,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "width": 640,
       "height": 400,
@@ -113,7 +113,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_ticks": 840,
@@ -122,7 +122,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "width": 640,
       "height": 400,
@@ -145,7 +145,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_paused": 0,
@@ -276,7 +276,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_ticks": 960,
@@ -308,7 +308,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_paused": 0,
@@ -485,7 +485,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_ticks": 960,
@@ -494,7 +494,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#gear-scene",
       "width": 640,
@@ -502,12 +502,12 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "name": "retained"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#gear-scene",
       "width": 640,
@@ -515,7 +515,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "graphics.frames": {

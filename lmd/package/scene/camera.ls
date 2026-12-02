@@ -1,4 +1,4 @@
-// Shared pure projection, clipping and ray queries; native scene3d uses the same RH/Y-up convention.
+// Shared pure projection, clipping and ray queries; native scene uses the same RH/Y-up convention.
 import t: .transform
 
 pub fn dot(a,b) => sum([for (i in 0 to 2) a[i]*b[i]])
@@ -17,10 +17,10 @@ pub fn prepare(options={},width=640,height=440) any^ {
     let z=subtract(camera.position,camera.target);
     let x=cross(camera.up,z);
     if (not contains(["perspective","orthographic"],camera.type) or not t.vector(camera.position,3) or not t.vector(camera.target,3) or not t.vector(camera.up,3) or
-        dot(z,z)<=1e-20 or dot(x,x)<=1e-20 or not (camera["infinite-far"] is bool) or (camera["infinite-far"] and camera.type!="perspective")) error("scene3d.camera: invalid camera vectors or projection")
+        dot(z,z)<=1e-20 or dot(x,x)<=1e-20 or not (camera["infinite-far"] is bool) or (camera["infinite-far"] and camera.type!="perspective")) error("scene.camera: invalid camera vectors or projection")
     else if (not all([for (v in [width,height,camera.aspect,camera.far,camera.fov,camera.view_height]) t.numeric(v) and v>0]) or
         not t.numeric(camera.near) or (if (camera.type=="orthographic") camera.near<0 else camera.near<=0) or
-        (not camera["infinite-far"] and camera.far<=camera.near) or camera.fov>=180) error("scene3d.camera: invalid camera dimensions or frustum")
+        (not camera["infinite-far"] and camera.far<=camera.near) or camera.fov>=180) error("scene.camera: invalid camera dimensions or frustum")
     else {*:camera,right:unit(x),vertical:cross(unit(z),unit(x)),back:unit(z),tangent:math.tan(camera.fov*math.pi/360.0)}
 }
 pub fn camera_space(camera,point) => (let p=subtract(point,camera.position),[dot(p,camera.right),dot(p,camera.vertical),0-dot(p,camera.back)])
@@ -54,7 +54,7 @@ fn clip_planes(camera,a,b,index=0,end=6) any^ {
 pub fn clip_segment(camera,a,b) any^ => clip_planes(camera,camera_space(camera,a),camera_space(camera,b))
 pub fn clip_near(camera,a,b) any^ => clip_planes(camera,camera_space(camera,a),camera_space(camera,b),0,1)
 
-// Triangles used by chart picking are the same clipped/billboard geometry sent to scene3d.
+// Triangles used by chart picking are the same clipped/billboard geometry sent to scene.
 pub fn triangle_hit(ray,a,b,c) any^ {
     let e1=subtract(b,a);
     let e2=subtract(c,a);
@@ -121,5 +121,5 @@ pub fn control(camera,action) any^ {
             {*:camera,position:add(camera.target,times(direction,distance)),up:if (action.name=="top") [0.0,0.0,-1.0] else [0.0,1.0,0.0]})
         else null;
     if (moved==null or not all([for (v in [option(action,"yaw",0.0),option(action,"pitch",0.0),option(action,"dx",0.0),option(action,"dy",0.0),zoom]) t.numeric(v)]) or zoom<=0)
-        error("scene3d.camera: invalid control action") else prepare(moved,camera.width,camera.height)
+        error("scene.camera: invalid control action") else prepare(moved,camera.width,camera.height)
 }

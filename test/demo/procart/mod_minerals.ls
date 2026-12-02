@@ -1,8 +1,8 @@
 // faceted geology uses native scene buffers and seeded geometry (S12.1.1v3 / D9.5.6).
 import rng: lambda.procart.rng
-import s: lambda.scene3d
+import s: lambda.scene
 import geometry: ~~.scene3d._geometry
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 import solid: .mod_plant_solids
 import viewer: .mod_scene_view
 

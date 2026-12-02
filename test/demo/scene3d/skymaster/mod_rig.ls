@@ -2,7 +2,7 @@
 // with them stowed. Every part pose, keyframe track, panel value and label anchor comes from here.
 // World frame: +X forward, +Y up, +Z to starboard; metres. Geometry is authored in the gear-down
 // pose, so each moving part is a rigid transform {q, p}: x -> rotate(q, x) + p.
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 
 pub fn add(a: any, b: any) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 pub fn sub(a: any, b: any) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]

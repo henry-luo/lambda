@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 let identity = s.transform()^
 let parent = s.transform([10.0, 20.0, 30.0])^
 let child = s.transform([1.0, 2.0, 3.0], [0.0, 0.0, 0.0], [2.0, 3.0, 4.0])^

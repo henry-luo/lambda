@@ -1,7 +1,7 @@
 # Aquarium
 
 A native Lambda aquarium builder. Everything in the tank is generated in code;
-the application runs in Radiant using `lambda.scene3d`.
+the application runs in Radiant using `lambda.scene`.
 
 ```sh
 ./lambda.exe demo aquarium
@@ -68,7 +68,7 @@ application, Three.js runtime, model downloads, or textures are required.
 
 The package boundary follows **D9.3.4 / D9.5.6**; pure scene construction
 and effectful event handlers follow **S12.1.3**. Scene nodes and controls are
-retained under **D5.5.1**. The shared `lambda.scene3d.dom.mount` helper was
+retained under **D5.5.1**. The shared `lambda.scene.dom.mount` helper was
 extracted from CellScope so both demos preserve typed geometry/transform arrays
 when creating DOM nodes. No language or engine ruling changes are introduced.
 

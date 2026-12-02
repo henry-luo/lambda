@@ -1,5 +1,5 @@
-import s: lambda.scene3d
-import o: lambda.scene3d.outdoor
+import s: lambda.scene
+import o: lambda.scene.outdoor
 fn stage(children) element^ => s.scene([s.camera(),*children])
 fn bad(children) bool => (s.validate(stage(children)) ^ {false}) == false
 fn export_error(material) any^ => format(stage([s.mesh(s.box(),material)]),'gltf') ^ {^.message}

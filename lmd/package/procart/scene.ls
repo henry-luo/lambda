@@ -4,9 +4,9 @@ import a: .adjust
 import p: .primitive
 import rules: .rules
 import rng: .rng
-import s: lambda.scene3d
-import native_model: lambda.scene3d.model
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import native_model: lambda.scene.model
+import t: lambda.scene.transform
 import surface: .surface
 import environment: .environment
 pub let OBJECTS = ["tree","flower","stone","grass"]

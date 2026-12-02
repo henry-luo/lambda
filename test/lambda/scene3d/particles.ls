@@ -1,5 +1,5 @@
 // S12.1.1v3 / D9.5.6: particle emitter builders and validation stay pure, and reject what the native emitter rejects.
-import s: lambda.scene3d
+import s: lambda.scene
 let disc = s.geometry([-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0])
 let basic = s.material('basic', {transparent: true})
 fn scene(node) any^ => s.scene([s.camera(), node])
@@ -37,5 +37,5 @@ let by_id = s.scene([s.camera(), s.resources([s.geometry([-1.0, 0.0, 0.0, 0.0, 1
  contains(message(emitter({}, [s.particle_trail({segments: 0})])), "segments"),
  contains(message(emitter({}, [s.light('point')])), "child"),
  contains(message(<'particle-emitter' disc>), "material"),
- (s.particle_curve('spin', [0.0, 1.0], [0.0, 1.0]) ^ { ^.message }) == "scene3d: unknown particle curve kind"
+ (s.particle_curve('spin', [0.0, 1.0], [0.0, 1.0]) ^ { ^.message }) == "scene: unknown particle curve kind"
 ]

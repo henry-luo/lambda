@@ -3,10 +3,10 @@ import c: ._common
 import rng: .rng
 import plant: .plant
 import primitive: .primitive
-import shapes: lambda.scene3d.shape
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
+import shapes: lambda.scene.shape
+import s: lambda.scene
+import t: lambda.scene.transform
+import v: lambda.scene.camera
 import color: lambda.color
 
 pub let FLOWERS=["none","blossom","bell","catkin"]

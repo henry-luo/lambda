@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 let viewport = s.normalize(s.scene([
     s.camera({id: "main", fov: 90.0}),
     s.light('ambient'),

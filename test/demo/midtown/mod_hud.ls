@@ -6,7 +6,7 @@ import city: .mod_city
 import cam: .mod_camera
 import sc: .mod_scene
 import map_view: .mod_minimap
-import s: lambda.scene3d
+import s: lambda.scene
 import m: .mod_mesh
 import cm: .mod_car_mesh
 import reference_car: .mod_reference_car

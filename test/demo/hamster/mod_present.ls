@@ -1,6 +1,6 @@
 // D5.5.1 / S12.1.3: geometry stays mounted while simulation updates poses and care meters.
 import dom
-import scene_dom: lambda.scene3d.dom
+import scene_dom: lambda.scene.dom
 import cage: .mod_cage
 import model: .mod_model
 import sim: .mod_sim

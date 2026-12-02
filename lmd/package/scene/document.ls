@@ -301,7 +301,7 @@ pub fn render_document_file(source, options = null) element^ {
     let lights = has_kind(asset, 'light')^
     let skeleton = has_kind(asset, 'skeleton')^
     let filename = paths.basename(source)^
-    let scene = <scene3d id:"model-scene",camera:"model-camera",width:800,height:600,tabindex:"0",'aria-label':"3D model",
+    let scene = <scene id:"model-scene",camera:"model-camera",width:800,height:600,tabindex:"0",'aria-label':"3D model",
         background:HOME_BACKGROUND,'tone-mapping':"neutral",environment:"model-studio",
         <camera id:"model-camera",type:'perspective',position:position,target:center,fov:lens.fov,near:lens.near,far:lens.far>
         <light id:"model-ambient",type:'ambient',color:"#ffffff",intensity:0.3>

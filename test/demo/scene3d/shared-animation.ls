@@ -1,6 +1,6 @@
 // S12.1.3 / D9.5.6: the document owns the two independent animation controls.
 import dom
-import runtime: lambda.scene3d.runtime
+import runtime: lambda.scene.runtime
 import navigation: ._navigation
 
 view <animation_controls> { ~.rendered }
@@ -23,11 +23,11 @@ on click(evt) {
 
 <html <head <meta name:"viewport",content:"width=device-width,initial-scale=1">
     <link rel:"stylesheet",href:"demo.css"><meta charset:"utf-8"><title "Shared animation / Scene3D">
-    <style "body{margin:0;background:#101b2a;color:#e8f1ef;font-family:sans-serif}scene3d{display:block;width:400px;max-width:100%;height:auto}svg{display:block;max-width:100%;height:auto;margin-top:16px}p{color:#a4b8ba}">>
+    <style "body{margin:0;background:#101b2a;color:#e8f1ef;font-family:sans-serif}scene{display:block;width:400px;max-width:100%;height:auto}svg{display:block;max-width:100%;height:auto;margin-top:16px}p{color:#a4b8ba}">>
     <body apply(<animation_controls rendered:<main class:"scene3d-page",
         navigation.breadcrumbs("Shared animation");
         <h1 "One engine, two painters"><p "Native bone skinning and a relative morph target, alongside SVG/SMIL.">
-        <scene3d id:"deformation",width:400,height:260,camera:"camera",background:"#182e41",
+        <scene id:"deformation",width:400,height:260,camera:"camera",background:"#182e41",
             <camera id:"camera",type:"perspective",position:"0 0 4",target:"0 0 0",fov:"55">
             <skeleton id:"rig",position:"-0.85 -0.7 0", <bone id:"base", <bone id:"tip",position:"0 0.7 0">>>
             <mesh id:"ribbon",position:"-0.85 -0.7 0",skeleton:"rig",

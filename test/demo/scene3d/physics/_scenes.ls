@@ -26,7 +26,7 @@ pub fn camera(kind) map =>
     else if (kind == "sorter") {position:[11.0,10.0,13.0],target:[0.0,0.2,0.0],fov:43.0}
     else {position:[8.2,5.8,11.5],target:[0.0,1.6,0.0],fov:42.0}
 
-fn viewport(kind, objects, config) element => <scene3d id:"world",camera:"main",width:1040,height:500,
+fn viewport(kind, objects, config) element => <scene id:"world",camera:"main",width:1040,height:500,
     background:"#101b2b",tabindex:"0",role:"img",'aria-label':kind++" physics scene",
     'data-demo':kind,'data-camera':format(camera(kind),'json'),'data-playing':string(config.state == 'playing'),
     *[physics.world({timestep:1.0/120.0,'solver-iterations':18,*:config}),

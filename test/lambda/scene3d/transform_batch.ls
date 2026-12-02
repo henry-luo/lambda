@@ -1,5 +1,5 @@
 // S1.6 / S12.1.1v3: buffer and upright batch transforms retain scalar results.
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 let matrix=t.matrix([1.0,-2.0,3.0],[0.2,-0.3,0.7],[-2.0,1.2,0.4])^
 let points=[0.0,0.0,0.0,1.0,-2.0,3.0,-4.0,5.0,6.0]
 let poses=[[0.0,1.0,2.0],[-3.0,4.0,-5.0]]

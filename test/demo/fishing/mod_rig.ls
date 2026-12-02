@@ -4,10 +4,10 @@
 // A skinned buffer is {positions, normals, colors, indices, skin, weights}, four influences per
 // vertex. A vertex's bone blend `b` is [i0, i1, w0, w1], or [i0, i1, i2, i3, w0, w1, w2, w3] for
 // sculpted bodies that blend up to four bones.
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
-import shape: lambda.scene3d.shape
+import s: lambda.scene
+import t: lambda.scene.transform
+import v: lambda.scene.camera
+import shape: lambda.scene.shape
 
 // ---- vectors and quaternions
 pub fn add(a, b) any^ => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]

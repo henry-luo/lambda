@@ -1,5 +1,5 @@
 // S12.1.1v3 / D9.3.4: drawable constructors and validation remain pure.
-import s: lambda.scene3d
+import s: lambda.scene
 let one = s.geometry([0.0,0.0,0.0])
 let two = s.geometry([-1.0,0.0,0.0,1.0,0.0,0.0])
 let three = s.geometry([-1.0,0.0,0.0,0.0,1.0,0.0,1.0,0.0,0.0])

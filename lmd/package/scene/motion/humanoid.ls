@@ -1,4 +1,4 @@
-// Humanoid roles for lambda.scene3d.motion (vibe/Lambda_Pkg_Motion.md §8.2).
+// Humanoid roles for lambda.scene.motion (vibe/Lambda_Pkg_Motion.md §8.2).
 // The canonical roles are the VRM 1.0 humanoid bone names; each rig profile
 // maps one source naming, without namespace prefixes, onto them.
 

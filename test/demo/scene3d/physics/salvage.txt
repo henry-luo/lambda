@@ -58,7 +58,7 @@
           "Top view">>
       <div class: "stage",
         <div class: "three-dimensional",
-          <scene3d id: "world", camera: "main", width: 1040, height: 500, background: "#101b2b", tabindex: "0", role: "img", aria-label: "salvage physics scene", data-demo: "salvage", data-camera: "{\n  \"position\": [\n    11.5,\n    8,\n    13\n  ],\n  \"target\": [\n    0,\n    3.1,\n    0\n  ],\n  \"fov\": 43\n}", data-playing: "true",
+          <scene id: "world", camera: "main", width: 1040, height: 500, background: "#101b2b", tabindex: "0", role: "img", aria-label: "salvage physics scene", data-demo: "salvage", data-camera: "{\n  \"position\": [\n    11.5,\n    8,\n    13\n  ],\n  \"target\": [\n    0,\n    3.1,\n    0\n  ],\n  \"fov\": 43\n}", data-playing: "true",
             <physics timestep: 0.008333333333333333, solver-iterations: 18, state: 'playing', gravity: [0, 0, 0]>
             <camera id: "main", type: "perspective", position: "[\n  11.5,\n  8,\n  13\n]", target: "[\n  0,\n  3.1,\n  0\n]", fov: "43">
             <light type: 'ambient', intensity: 0.48, color: "#c5d6ff">

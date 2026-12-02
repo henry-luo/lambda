@@ -1,7 +1,7 @@
 // Procedural SVG textures, rasterised by Radiant as scene textures. Facades are 8 x 8 window cells
 // (one cell per 4 m bay and 3.5 m storey); each has a twin emission map of lit windows for night.
 // Image rows run top to bottom; texture v = 0 is the bottom row, so v climbs with the wall.
-import fx: lambda.scene3d.effects
+import fx: lambda.scene.effects
 import rng: lambda.procart.rng
 import city: .mod_city
 

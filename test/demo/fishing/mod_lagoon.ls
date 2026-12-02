@@ -4,12 +4,12 @@
 // (strap weed, kelp, sword plants, lettuce and a carpet of leafy sheets) whose leaves wave in the plant
 // shader. Everything that does
 // not move shares a few merged buffers; colour lives in the vertices (linear light).
-import s: lambda.scene3d
-import o: lambda.scene3d.outdoor
-import shape: lambda.scene3d.shape
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import o: lambda.scene.outdoor
+import shape: lambda.scene.shape
+import t: lambda.scene.transform
 import prim: lambda.procart.primitive
-import v: lambda.scene3d.camera
+import v: lambda.scene.camera
 import m: ~~.midtown.mod_mesh
 import u: ~~.midtown.mod_util
 import w: .mod_world

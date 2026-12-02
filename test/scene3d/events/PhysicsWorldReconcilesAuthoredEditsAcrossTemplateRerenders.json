@@ -24,7 +24,7 @@
       "js": "globalThis.fallen = boxHeight()"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -33,7 +33,7 @@
     {
       "type": "snapshot_surface",
       "name": "fallen",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 160,
       "height": 120
@@ -53,7 +53,7 @@
       "equals": "1"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -61,7 +61,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 160,
       "height": 120,
@@ -99,7 +99,7 @@
       "equals": "-19.62"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -136,7 +136,7 @@
       "equals": "6"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -165,7 +165,7 @@
       "equals": "3"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -194,7 +194,7 @@
       "equals": "true"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -202,7 +202,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 160,
       "height": 120,

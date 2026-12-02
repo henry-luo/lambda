@@ -1,7 +1,7 @@
 // Procedural mesh buffers for the gear: {p: points, n: normals, i: triangle indices}, merged per
 // material and flattened into scene3d buffer geometry. Every builder winds triangles counter-clockwise
 // seen from outside, so single-sided materials and shadow maps agree.
-import s: lambda.scene3d
+import s: lambda.scene
 import rig: .mod_rig
 
 let TAU = 2.0 * rig.PI

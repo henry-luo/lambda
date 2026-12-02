@@ -151,7 +151,7 @@ visibility independently of the leaves. Every study supports both illustration
 and native 3D, using the same curved leaf geometry and seeded dimensions.
 
 **Illustration / 3D** switches the selected specimen between SVG and native
-`lambda.scene3d`. All eighteen have geometry, lighting and depth. L-system forms
+`lambda.scene`. All eighteen have geometry, lighting and depth. L-system forms
 grow three radial whorls from their 2D turtle recipe, with volumetric stems,
 leaves, petals and flower centers. This is a demo adapter, not a new 3D L-system
 turtle API. Solid-organ recipes share geometry between both views. Layered blooms

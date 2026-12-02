@@ -76,7 +76,7 @@ h2, h3, p { margin: 0; }
 .plan-svg .item, .plan-svg .wall, .plan-svg .opening { cursor: move; }
 .plan-svg .handle { cursor: pointer; }
 .plan-svg .walker { cursor: grab; }
-.pane-3d scene3d { display: block; }
+.pane-3d scene { display: block; }
 .pane-tools { position: absolute; top: 10px; display: flex; gap: 4px; background: rgba(255, 255, 255, .94); border-radius: 10px; padding: 4px;
     box-shadow: 0 1px 4px rgba(15, 23, 42, .16); }
 .pane-tools.left { left: 10px; }

@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 import model: .mod_model
 
 pub fn viewport(id) element^ => s.scene([

@@ -2,7 +2,7 @@
 // pedestrians, the courier cycle, camera rigs, the assembled native scene, and the open road beyond
 // the city (land, loop road, bridges, tunnel, open-road traffic). Values are rounded so interpreter
 // and JIT tiers print the same text.
-import s: lambda.scene3d
+import s: lambda.scene
 import city: ~~.~~.demo.midtown.mod_city
 import v: ~~.~~.demo.midtown.mod_vehicle
 import tr: ~~.~~.demo.midtown.mod_traffic

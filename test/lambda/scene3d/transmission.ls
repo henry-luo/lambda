@@ -1,5 +1,5 @@
 // S12.1.1v3 / D9.3.4: glass properties and tracks are pure descriptions.
-import s: lambda.scene3d
+import s: lambda.scene
 fn scene(options = {}, kind = 'physical') any^ => s.scene([s.camera(), s.mesh(s.box(), s.material(kind, {id: "glass", *: options}))])
 fn message(description) any^ => s.normalize(description) ^ { ^.message }
 fn animated(key, values, kind = 'number') any^ => s.scene([s.camera(), s.mesh(s.box(), s.material('physical', {id: "glass"})),

@@ -17,7 +17,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "name": "before"
     },
@@ -39,7 +39,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "name": "animated",
       "width": 128,
@@ -55,7 +55,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "reference": "animated",
       "width": 128,
@@ -66,7 +66,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "name": "fallen",
       "width": 128,
@@ -82,7 +82,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -112,7 +112,7 @@
       "js": "document.getElementById('person').setAttribute('bones','base-bone base-bone')"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "success": false,
@@ -128,7 +128,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "name": "recovered",
       "width": 128,
@@ -136,7 +136,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "fields": {
         "graphics.resources": {
@@ -167,7 +167,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "name": "seek",
       "width": 128,
@@ -183,7 +183,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "reference": "seek",
       "width": 128,

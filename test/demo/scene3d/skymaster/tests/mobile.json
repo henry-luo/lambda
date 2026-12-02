@@ -85,7 +85,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "fields": {
         "runtime_ticks": 960,
@@ -113,7 +113,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "width": 390,
       "height": 400,
@@ -129,7 +129,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#gear-scene",
       "width": 390,
       "height": 400,

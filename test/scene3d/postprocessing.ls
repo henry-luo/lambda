@@ -1,7 +1,7 @@
 // S12.1.1v3 / D5.5.2: template values describe passes; native playback owns time/resources.
 import dom
-import s: lambda.scene3d
-import post: lambda.scene3d.postprocessing
+import s: lambda.scene
+import post: lambda.scene.postprocessing
 let GRADE = "uniform float amount;void main(){vec4 c=texture(color_input,gl_FragCoord.xy/resolution);fragment_color=vec4(c.rgb*amount,c.a);}"
 fn stage(amount) element => s.scene([
     s.camera({id: "camera", type: 'orthographic', view_height: 2.0}),

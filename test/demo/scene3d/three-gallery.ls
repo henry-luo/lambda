@@ -1,7 +1,7 @@
 // Crystal Garden uses native Scene3D geometry, materials and Lambda camera controls.
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
-import viewer: lambda.scene3d.viewer
+import s: lambda.scene
+import camera: lambda.scene.camera
+import viewer: lambda.scene.viewer
 import geometry: ._geometry
 import mesh: .skymaster.mod_mesh
 import navigation: ._navigation

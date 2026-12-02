@@ -2,8 +2,8 @@
 // "The Rings of a City": Chengdu inside the Third Ring Road at 1:10,000, from the
 // Jinsha Sun Bird (c. 1250 BC) to 2022, as one native scene3d clip. Build assets/
 // with _generate.py first (OpenStreetMap data); see README.md.
-import s: lambda.scene3d
-import runtime: lambda.scene3d.runtime
+import s: lambda.scene
+import runtime: lambda.scene.runtime
 import dom
 import score: ._score
 

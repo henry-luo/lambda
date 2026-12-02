@@ -3,8 +3,8 @@
 // swarm (a <simulation>), bends every wing (a shader material) and paints from a Lambda-drawn SVG atlas.
 // Open with ./lambda.exe view test/demo/scene3d/butterflies/butterflies.ls
 import dom
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
+import s: lambda.scene
+import fx: lambda.scene.effects
 import navigation: ~~._navigation
 import atlas: .mod_atlas
 import glsl: .mod_glsl

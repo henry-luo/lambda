@@ -2,7 +2,7 @@
 import B: ~~.mod_plants
 import solids: ~~.mod_plant_solids
 import three: ~~.mod_botanical3d
-import scene: lambda.scene3d
+import scene: lambda.scene
 
 [for (recipe in B.SPECIES) (let p = B.generate(2026,recipe.id,3,25)^,
     let parts = solids.pieces(p),let box = solids.bounds(parts),

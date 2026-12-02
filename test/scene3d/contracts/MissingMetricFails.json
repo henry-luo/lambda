@@ -10,7 +10,7 @@
   "events": [
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "fields": {
         "no_such_field": 0
       }

@@ -1,5 +1,5 @@
 // S12.1.1v3 / D9.3.4: levels, bounds and culling remain pure scene descriptions.
-import s: lambda.scene3d
+import s: lambda.scene
 let mesh=s.mesh(s.box(),s.material())
 let levels=[s.group([mesh]),s.group([s.points(s.geometry([0,0,0]),s.material())]),s.group([s.sprite(s.material())])]
 fn scene(node,opts={}) any^ => s.scene([s.camera(),node],opts)

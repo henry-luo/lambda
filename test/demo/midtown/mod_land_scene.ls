@@ -1,7 +1,7 @@
 // The scene beyond the city: terrain chunks and the far land, the loop road with its verges, the
 // gateway roundabout, the truss and cable-stayed bridges, the ridge tunnel and the guardrails.
 // Everything here is static geometry built once (OR7); nothing is edited per frame.
-import s: lambda.scene3d
+import s: lambda.scene
 import u: .mod_util
 import m: .mod_mesh
 import city: .mod_city
@@ -9,8 +9,8 @@ import land: .mod_land
 import roads: .mod_roads
 import lm: .mod_land_mesh
 import tx: .mod_textures
-import t: lambda.scene3d.transform
-import o: lambda.scene3d.outdoor
+import t: lambda.scene.transform
+import o: lambda.scene.outdoor
 import scenery: .mod_scenery
 import sm: .mod_scenery_mesh
 

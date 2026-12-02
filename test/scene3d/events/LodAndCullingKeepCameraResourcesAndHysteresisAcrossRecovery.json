@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "pixels": [
         [
@@ -23,7 +23,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "start"
     },
@@ -35,7 +35,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "pixels": [
         [
@@ -49,7 +49,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "near"
     },
@@ -59,7 +59,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -74,7 +74,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -82,13 +82,13 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "lose_context"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -101,7 +101,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "pixels": [
         [
@@ -115,13 +115,13 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "far"
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "far"
     },
@@ -131,7 +131,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "far",
       "count": {
@@ -140,7 +140,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "graphics.draws": {
@@ -165,7 +165,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -178,7 +178,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "steady"
     },
@@ -188,7 +188,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -201,7 +201,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "projection_generation": {
@@ -230,7 +230,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -239,7 +239,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "lods": {
@@ -258,7 +258,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "pixels": [
         [
@@ -278,7 +278,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "pixels": [
         [
@@ -298,7 +298,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "near",
       "count": {
@@ -307,19 +307,19 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "settled"
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "repeat"
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "snapshot_generation": {

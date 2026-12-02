@@ -3,7 +3,7 @@
     <style
       "html,body{margin:0;background:#000} scene3d{display:block}">>
   <body
-    <scene3d id: "scene", camera: "camera", width: 320, height: 240,
+    <scene id: "scene", camera: "camera", width: 320, height: 240,
       <camera type: 'perspective', fov: 45, near: 0.1, far: 1000, position: [0, 5, 4], target: [0, 0, 0], id: "camera">
       <light type: 'ambient', color: "#ffffff", intensity: 0.2>
       <light type: 'directional', color: "#ffffff", intensity: 1, position: [2, 5, 0], target: [0, 0, 0], cast-shadow: true, shadow-map-size: 1024, shadow-softness: 1>

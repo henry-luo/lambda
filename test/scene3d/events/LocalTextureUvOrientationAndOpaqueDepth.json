@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -46,7 +46,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "textures": 1
@@ -57,7 +57,7 @@
       "js": "document.getElementById(\"texture\").setAttribute(\"src\",\"missing.png\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false,

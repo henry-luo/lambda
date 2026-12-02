@@ -76,8 +76,8 @@ Compiled programs move to an entry-level cache keyed by shader source, so a temp
 
 `test/demo/scene3d/butterflies/butterflies.ls`, a new tile in the Scene3D collection:
 
-- **Centre:** one `<scene3d>` with the swarm: a wing-grid geometry (12 × 8 cells), the shader material (flap, span-wise curl, chord-wise lag, size-scaled flex — the same model as the three.js page), 4,096 instances, and the `swarm` simulation (curl noise, five wandering attractors, group switching, all in GLSL).
-- **Right column:** three small `<scene3d>` viewports, each with one butterfly from a chosen species, circling slowly. Under each, sliders for species, flex, curl, chord lag, flap speed and flap amplitude. The sliders are Lambda view state; each change re-renders the template and only the uniforms change (**SH7**: three single-butterfly viewports plus the swarm makes 4 of the 8 allowed viewports per document).
+- **Centre:** one `<scene>` with the swarm: a wing-grid geometry (12 × 8 cells), the shader material (flap, span-wise curl, chord-wise lag, size-scaled flex — the same model as the three.js page), 4,096 instances, and the `swarm` simulation (curl noise, five wandering attractors, group switching, all in GLSL).
+- **Right column:** three small `<scene>` viewports, each with one butterfly from a chosen species, circling slowly. Under each, sliders for species, flex, curl, chord lag, flap speed and flap amplitude. The sliders are Lambda view state; each change re-renders the template and only the uniforms change (**SH7**: three single-butterfly viewports plus the swarm makes 4 of the 8 allowed viewports per document).
 - The settings start from the three tuned presets (stiff small, medium, large and very flexible).
 
 ## 5. Milestones
@@ -100,7 +100,7 @@ Verification budget: scene3d unit and integration tests in the edit loop; releas
 - **SH4** Lambda paints the wing atlas as inline SVG, rasterized by Radiant into a texture.
 - **SH5** A `<simulation>` element (ping-pong RGBA32F variables) that steps on its `time` uniform and resets when time goes backwards.
 - **SH6** Simulation state and compiled programs survive reprojection while their structure is unchanged.
-- **SH7** The page uses four `<scene3d>` viewports: the swarm plus three single butterflies.
+- **SH7** The page uses four `<scene>` viewports: the swarm plus three single butterflies.
 
 ## 7. Progress
 
@@ -115,7 +115,7 @@ Implemented in `radiant/scene3d.cpp` on top of the PBR/shadow renderer (`Radiant
 - SH2: `scene3d_animation_initial` binds `uniforms.<name>` on materials through the shared reader `scene3d_uniform_numbers` (`scene3d_source.hpp`); `scene3d_refresh_pose` restarts each uniform from its authored value and applies playback.
 - SH6: `Scene3dEntry.shader_programs` caches up to 32 linked programs by source hash; a successful projection prunes the ones it no longer uses. `Scene3dStats.shader_links` / `shader_programs` expose it to tests.
 - `NativeGlDraw.alpha_to_coverage` (`gl_core`) enables `GL_SAMPLE_ALPHA_TO_COVERAGE` for one draw.
-- The package validator (`lmd/package/scene3d/model.ls`) mirrors these rules, including the uniform track paths `<material>.uniforms.<name>` and `<mesh>.material.uniforms.<name>`; `lambda.scene3d.shader_material(vertex, fragment, uniforms, options)` builds the element.
+- The package validator (`lmd/package/scene/model.ls`) mirrors these rules, including the uniform track paths `<material>.uniforms.<name>` and `<mesh>.material.uniforms.<name>`; `lambda.scene.shader_material(vertex, fragment, uniforms, options)` builds the element.
 
 Deviations from §3: `mat3` uniforms are not supported (the GL waist sets 1–4 and 16 components; nothing needs mat3 yet). Shader materials draw no skinned or morphed geometry (the prefix has no deformation lanes).
 
@@ -123,7 +123,7 @@ Evidence: `Scene3dTest.ShaderMaterialPlacesInstancesAnimatesUniformsAndKeepsItsP
 
 ### M2 — SVG textures (delivered by 7a4d19af0)
 
-The Scene3D effects work rasterizes SVG textures through the shared SVG image renderer, from a file or a `data:` URL, at the texture's `width`/`height` within `max-size`, and uploads a straight-alpha copy. `lambda.scene3d.effects.svg_texture(svg, options)` serializes a Lambda-built `<svg>` element into such a `data:` URL, so a Lambda-painted atlas reaches the GPU without a file, which is SH4's intent. Inline `<svg>` children of `<texture>` were therefore not added. A mipmapped `min-filter` (9987) builds mipmaps (`native_gl_texture`), which the small butterflies need.
+The Scene3D effects work rasterizes SVG textures through the shared SVG image renderer, from a file or a `data:` URL, at the texture's `width`/`height` within `max-size`, and uploads a straight-alpha copy. `lambda.scene.effects.svg_texture(svg, options)` serializes a Lambda-built `<svg>` element into such a `data:` URL, so a Lambda-painted atlas reaches the GPU without a file, which is SH4's intent. Inline `<svg>` children of `<texture>` were therefore not added. A mipmapped `min-filter` (9987) builds mipmaps (`native_gl_texture`), which the small butterflies need.
 
 ### M3 — GPU simulation (built 2026-10-27)
 
@@ -131,7 +131,7 @@ The Scene3D effects work rasterizes SVG textures through the shared SVG image re
 - Each variable owns two exact float targets: `native_gl_float_target(..., exact)` now makes RGBA32F nearest-sampled targets, and `native_gl_float_target_update` uploads whole records (`gl_core`). A pass draws one full-screen triangle per variable (`scene3d_simulation_pass`); every variable reads the previous step's records, as `GPUComputationRenderer` does. The host prefix declares `resolution`, `delta`, every variable's sampler and `fragment_color`; `#line 1` keeps driver line numbers.
 - `scene3d_simulations_advance` runs after the pose refresh in `scene3d_snapshot`: fixed steps toward the `time` uniform (at most 240 per frame, then resynchronize); a rewind beyond the step tolerance restarts from the initial records. `Scene3dStats.simulation_steps` counts steps.
 - Shared with M1, not duplicated: `scene3d_shader_uniforms` parses both uniform maps (samplers only for materials: texture IDs or `"<simulation>.<variable>"`), `scene3d_shader_validate` takes the host-bound names, `scene3d_refresh_uniforms` applies playback to both. `scene3d_shader_name` distinguishes the material and simulation reserved names, so a variable may be called `position`.
-- Package: `lambda.scene3d.simulation(id, width, height, variables, uniforms, options)` and `variable(name, shader, initial)`; the validator mirrors the engine (`check_simulation`, `check_sampler`, `<simulation>.uniforms.<name>` tracks).
+- Package: `lambda.scene.simulation(id, width, height, variables, uniforms, options)` and `variable(name, shader, initial)`; the validator mirrors the engine (`check_simulation`, `check_sampler`, `<simulation>.uniforms.<name>` tracks).
 
 Evidence: `Scene3dTest.GpuSimulationStepsKeepsStateAcrossUniformRerendersAndRestartsOnRewind` (`test/scene3d/simulation.ls`, 32 events, 25 assertions): four particles drift by a second variable's velocities; eight 0.25 s steps at time 2 lift them one unit; a template re-render changing only `speed` keeps the state and takes no steps; time 2.5 adds one step at the old and one at the new velocity; rewinding to 0.5 restarts from the initial records; three malformed scenes report their diagnostics. `test/lambda/scene3d/simulation.ls` covers the validator (14 cases).
 

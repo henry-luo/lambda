@@ -1,19 +1,19 @@
 // D9.3.4/S12.1.1v2: a source package builds values; the Radiant host owns GPU effects.
-import model: lambda.scene3d.model
-import transforms: lambda.scene3d.transform
-import clips: lambda.scene3d.animation
-import assets: lambda.scene3d.asset
-import shapes: lambda.scene3d.shape
-import environments: lambda.scene3d.environment
-import effects: lambda.scene3d.effects
-import post: lambda.scene3d.postprocessing
-import particles: lambda.scene3d.particles
+import model: lambda.scene.model
+import transforms: lambda.scene.transform
+import clips: lambda.scene.animation
+import assets: lambda.scene.asset
+import shapes: lambda.scene.shape
+import environments: lambda.scene.environment
+import effects: lambda.scene.effects
+import post: lambda.scene.postprocessing
+import particles: lambda.scene.particles
 
 pub type Vector3 = [number, number, number]
 pub type Matrix4 = number[]
-pub type Scene = <scene3d>
+pub type Scene = <scene>
 
-pub fn scene(children, options = {}) element => <scene3d *: options, *children>
+pub fn scene(children, options = {}) element => <scene *: options, *children>
 pub fn group(children, options = {}) element => <group *: options, *children>
 pub fn lod(levels, distances, options = {}) element => <lod distances:distances, hysteresis:0.1, *:options, *levels>
 pub fn camera(options = {}) element => <camera type: 'perspective', fov: 50.0, near: 0.1,
@@ -69,7 +69,7 @@ pub fn line(geometry, material, options = {}) element^ => drawable('line', geome
 pub fn line_segments(geometry, material, options = {}) element^ => drawable('line-segments', geometry, material, options)
 // a native particle emitter: geometry and material as for a mesh (inline or by resource ID), emitter
 // attributes in `options`, and its controls (particle_curve, particle_noise, particle_sheet, particle_trail,
-// particle_collision); spawn commands go through lambda.scene3d.runtime.particle_commands
+// particle_collision); spawn commands go through lambda.scene.runtime.particle_commands
 pub fn particle_emitter(geometry, material, options = {}, controls = []) element => drawable('particle-emitter', geometry, material, options, controls)
 pub fn particle_curve(kind, times, values) element^ => particles.curve(kind, times, values)^
 pub fn particle_noise(options = {}) element => particles.noise(options)

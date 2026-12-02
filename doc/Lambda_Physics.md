@@ -8,7 +8,7 @@ computation are pure; live scene controls are procedures. Package paths follow
 
 ## Scene descriptions
 
-A physics-bearing `<scene3d>` contains one `<physics>` configuration and
+A physics-bearing `<scene>` contains one `<physics>` configuration and
 `<'rigid-body'>` nodes. Each body contains explicit `<collider>` descriptions
 and may contain ordinary meshes. The quoted tag spelling is required for the
 hyphenated Lambda element name.
@@ -16,7 +16,7 @@ hyphenated Lambda element name.
 ```lambda
 import physics: lambda.physics
 
-let scene = <scene3d
+let scene = <scene
     <physics gravity: [0.0, -9.81, 0.0], timestep: 0.01>
     <'rigid-body' id: "ball", type: 'dynamic', position: [0.0, 3.0, 0.0],
         <collider id: "ball-shape", shape: 'sphere', radius: 0.5>
@@ -107,7 +107,7 @@ for referenced instances.
 
 ```lambda
 import physics: lambda.physics
-let scene=<scene3d <physics>
+let scene=<scene <physics>
     <'rigid-body' id:"ground",type:'fixed',
         physics.collider("ground-shape",'mesh',{geometry:"floor-data"})>
     <resources physics.geometry("floor-data",'mesh',{
@@ -179,7 +179,7 @@ for ordinary and metadata bodies through the shared compiler
 
 ```lambda
 import physics: lambda.physics
-let scene=<scene3d
+let scene=<scene
     physics.world({timestep:0.01})
     physics.joint("rod",'distance',"anchor","weight",{length:2.0})
     physics.body("anchor",[],{type:'fixed'})
@@ -270,7 +270,7 @@ capsule is a sphere). Active joint attachments reject controller movement.
 ```lambda
 import physics: lambda.physics
 
-let scene = <scene3d
+let scene = <scene
     physics.world({gravity:[0.0,0.0,0.0]})
     physics.body("floor", [physics.collider("ground", 'box', {size:[20.0,1.0,20.0]})],
         {type:'fixed',position:[0.0,-0.5,0.0]})

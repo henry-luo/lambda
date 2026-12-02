@@ -1,6 +1,6 @@
 # The Rings of a City · 一座城的年轮
 
-A native `lambda.scene3d` reproduction of Eian's short film
+A native `lambda.scene` reproduction of Eian's short film
 [《一座城的年轮》](https://x.com/EianLu/status/2111662397278847478). The film shows
 Chengdu inside the Third Ring Road as a 1:10,000 white model, from the Jinsha Sun Bird
 (c. 1250 BC) to 2022. This demo rebuilds the model from OpenStreetMap and plays the
@@ -35,7 +35,7 @@ Buildings are split into 15 growth bands, three per zone: old city, First, Secon
 Third Ring, and outside. Each zone has its own material. Water is cut into eight
 slices along the north-west → south-east axis, so it can "flow in" for Dujiangyan.
 glTF node and material names carry these roles, and `cityscape.ls` finds the prefixed
-ids by name after `lambda.scene3d.load()`.
+ids by name after `lambda.scene.load()`.
 
 Historical outlines are **schematic**. The Qin "Turtle City" is a shrunken moat loop.
 The Imperial City follows the old 御河 streets and Tianfu Square. The Lesser City is the

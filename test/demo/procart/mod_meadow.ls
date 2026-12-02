@@ -7,9 +7,9 @@ import rocks: .mod_minerals
 import solid: .mod_plant_solids
 import viewer: .mod_scene_view
 import geometry: ~~.scene3d._geometry
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
-import camera: lambda.scene3d.camera
+import s: lambda.scene
+import t: lambda.scene.transform
+import camera: lambda.scene.camera
 import rng: lambda.procart.rng
 import terrain: lambda.procart.terrain
 import field: lambda.procart.field

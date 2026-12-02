@@ -1,7 +1,7 @@
 // A skinned caster's shadow follows its pose: a horizontal tile bound to one bone
 // slides along x under a clip, and its shadow slides with it across a Lambert
 // ground lit by a casting sun (Radiant_Scene3d_PBR_Shadows.md M4).
-import s: lambda.scene3d
+import s: lambda.scene
 
 let tile = [-0.9, 1.0, -0.3, -0.3, 1.0, -0.3, -0.3, 1.0, 0.3, -0.9, 1.0, 0.3]
 let ground = [-3.0, 0.0, -3.0, 3.0, 0.0, -3.0, 3.0, 0.0, 3.0, -3.0, 0.0, 3.0]

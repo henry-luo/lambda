@@ -6,8 +6,8 @@ import rules: .rules
 import colors: lambda.color
 import image: lambda.image
 import media: lambda.doc.media
-import native: lambda.scene3d.model
-import t: lambda.scene3d.transform
+import native: lambda.scene.model
+import t: lambda.scene.transform
 pub let KINDS = ["noise","stripes","marble","bark","leaf-veins","spots","feathers","scales"]
 pub let FIELDS = ["surface","surfaces"]
 pub fn normalize(definition) map^ {

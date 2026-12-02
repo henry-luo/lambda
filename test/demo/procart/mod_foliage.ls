@@ -2,7 +2,7 @@
 import rng: lambda.procart.rng
 import solid: .mod_plant_solids
 import bloom: .mod_bloom
-import transforms: lambda.scene3d.transform
+import transforms: lambda.scene.transform
 
 pub let CATALOG = [
     {id:"olive",title:"Olive sprig",tag:"LEAVES / FRUIT",note:"Slender paired leaves and dark olives follow a gently curved twig.",

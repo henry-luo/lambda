@@ -4,11 +4,11 @@
 // skinned ribbon whose bones sit at the rod tip, mid-line, bobber and hook. Every motion of the
 // boat's contents is a clip sampled from one pose function, so the host only starts clips, and
 // the same functions tell it where oar blades, the bobber and a hooked fish are at any moment.
-import s: lambda.scene3d
+import s: lambda.scene
 import physics: lambda.physics
-import shape: lambda.scene3d.shape
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
+import shape: lambda.scene.shape
+import t: lambda.scene.transform
+import v: lambda.scene.camera
 import prim: lambda.procart.primitive
 import m: ~~.midtown.mod_mesh
 import u: ~~.midtown.mod_util

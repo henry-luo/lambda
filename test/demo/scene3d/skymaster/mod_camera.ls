@@ -1,6 +1,6 @@
 // Camera presets, orbit/zoom, eased transitions and projection into the stage's CSS pixels.
 // A camera is {yaw, pitch, dist, target, fov}; yaw 0 looks from starboard, so forward reads to the right.
-import c: lambda.scene3d.camera
+import c: lambda.scene.camera
 import rig: .mod_rig
 
 pub let VIEWS = [

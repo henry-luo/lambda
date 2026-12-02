@@ -9,8 +9,8 @@
 // tilted ground, from a directional and a spot light; `lamp` lights a closed
 // room from a point light whose cube map throws shadows on every surface; `hdr`
 // lights the grid only by a generated HDR studio image (assets/hdr/).
-import s: lambda.scene3d
-import shape: lambda.scene3d.shape
+import s: lambda.scene
+import shape: lambda.scene.shape
 
 let SUN = {type: "directional", color: "#ffffff", intensity: 1.0, position: [3.0, 4.0, 5.0]}
 let LIGHTS = {

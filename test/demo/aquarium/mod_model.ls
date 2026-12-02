@@ -1,6 +1,6 @@
 // S12.1.3: the tank and all editor operations are values, independent of the DOM.
-import camera: lambda.scene3d.camera
-import numeric: lambda.scene3d.transform
+import camera: lambda.scene.camera
+import numeric: lambda.scene.transform
 import history: lambda.editor.core.history
 
 pub let catalog = [

@@ -1,5 +1,5 @@
 // Built-in display-space blending is opt-in and needs an opaque background.
-import s: lambda.scene3d
+import s: lambda.scene
 fn check(space, background) any^ => s.validate(s.scene([
     s.camera({id:"main"}), s.mesh(s.plane(), s.material('basic', {transparent:true, opacity:0.5, 'blend-space':space}))^],
     {background:background})) ^ { ^.message }

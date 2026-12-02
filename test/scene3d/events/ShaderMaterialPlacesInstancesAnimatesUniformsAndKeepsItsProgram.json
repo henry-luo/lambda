@@ -12,19 +12,19 @@
       "message": "time 0: three flat textured quads placed by their instance offsets"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "play",
       "target": "#flock",
       "clip": "beat"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#flock",
       "seconds": 0
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#flock",
       "width": 192,
@@ -32,7 +32,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flock",
       "width": 192,
       "height": 64,
@@ -149,7 +149,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flock",
       "fields": {
         "shader_links": {
@@ -162,7 +162,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flock",
       "name": "flat"
     },
@@ -171,13 +171,13 @@
       "message": "time pi: the time track closes every quad (flex 0.5)"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#flock",
       "seconds": 3.141592653589793
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#flock",
       "width": 192,
@@ -185,7 +185,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flock",
       "width": 192,
       "height": 64,
@@ -319,7 +319,7 @@
       "equals": "0.25"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#flock",
       "width": 192,
@@ -327,7 +327,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flock",
       "width": 192,
       "height": 64,
@@ -498,7 +498,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flock",
       "fields": {
         "projection_generation": {
@@ -519,7 +519,7 @@
       "message": "engine diagnostics for malformed shader scenes; a minimal shader draws"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#syntax",
       "width": 32,
@@ -528,7 +528,7 @@
       "diagnostic": "shader material:"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#unset",
       "width": 32,
@@ -537,7 +537,7 @@
       "diagnostic": "shader uniform flex has no value"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#mismatch",
       "width": 32,
@@ -546,7 +546,7 @@
       "diagnostic": "shader uniform flex does not match its declared type"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#unshaded",
       "width": 32,
@@ -555,7 +555,7 @@
       "diagnostic": "instance-count and instance-data require a shader material"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#plain",
       "width": 32,
@@ -563,7 +563,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#plain",
       "width": 32,
       "height": 32,

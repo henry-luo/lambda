@@ -163,7 +163,7 @@
     {
       "type": "assert_count",
       "target": {
-        "selector": "scene3d"
+        "selector": "scene"
       },
       "count": 2
     },

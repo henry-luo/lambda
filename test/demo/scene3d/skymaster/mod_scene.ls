@@ -1,7 +1,7 @@
 // The native scene: materials, light, the runway, and every part under its explode wrapper. The gear
 // moves through one native clip sampled from mod_rig, so playback, seeking and speed stay on the
 // scene clock; display modes are one-off DOM edits handled by skymaster.ls.
-import s: lambda.scene3d
+import s: lambda.scene
 import m: .mod_mesh
 import rig: .mod_rig
 import model: .mod_model

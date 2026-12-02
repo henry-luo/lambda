@@ -1,6 +1,6 @@
 // S12.1.1v3: the existing procedural Meadow supplies geometry; this adapter studies outdoor rendering.
-import s: lambda.scene3d
-import o: lambda.scene3d.outdoor
+import s: lambda.scene
+import o: lambda.scene.outdoor
 import meadow: ~~.procart.mod_meadow
 
 // propagate camera preparation errors before spreading its fields.
@@ -23,7 +23,7 @@ fn decorate(n,path,organ,options) element^ {
     else if (tag=='camera') <camera *:attrs>
     else if (tag=='resources') <resources *:attrs,*children>
     else if (tag=='group') <group *:attrs,*children>
-    else if (tag=='scene3d') <scene3d *:{*:attrs,id:"outdoor-scene",environment:"outdoor-sky",
+    else if (tag=='scene') <scene *:{*:attrs,id:"outdoor-scene",environment:"outdoor-sky",
         'tone-mapping':'aces',exposure:1.1,background:"#bac9c9",width:1100,height:680,
         style:"display:block;width:100%;height:570px;touch-action:none"},*children;
         s.environment('sky',{id:"outdoor-sky",'sun-direction':[0.5,0.4,0.3],'sun-intensity':12.0})^;
@@ -39,5 +39,5 @@ fn tracks(n) array => [
 pub fn viewport(model,options,lens=home()^) element^ {
     let base=decorate(meadow.viewport(model,{},false,lens)^,"root","",options)^
     let motion=tracks(base);
-    <scene3d *:map(base),*content(base);s.clip("outdoor-motion",motion,{duration:8.0,autoplay:options.motion})>
+    <scene *:map(base),*content(base);s.clip("outdoor-motion",motion,{duration:8.0,autoplay:options.motion})>
 }

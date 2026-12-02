@@ -15,7 +15,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#tank-scene",
       "width": 320,
       "height": 300,

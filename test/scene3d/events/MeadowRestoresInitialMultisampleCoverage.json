@@ -23,7 +23,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 600,
       "height": 420,
@@ -38,7 +38,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 600,
       "height": 420,
@@ -56,7 +56,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 600,
       "height": 420,
@@ -74,7 +74,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 600,
       "height": 420,
@@ -92,7 +92,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 600,
       "height": 420,

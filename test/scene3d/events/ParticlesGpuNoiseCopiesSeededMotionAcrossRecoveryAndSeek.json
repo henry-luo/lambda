@@ -36,7 +36,7 @@
       "js": "Math.abs(particleResult.emitters[0].samples[0].position[2]+.7337132643127442)<3e-6"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },

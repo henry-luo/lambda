@@ -1,6 +1,6 @@
 // known points and colors exercise inherited state independently of the renderer (PG12.3–4).
 import a: lambda.procart.adjust
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 let root = a.identity()
 let small = a.compose(root,{scale:[0.9,0.1]})^
 let rotate_move = a.compose(a.compose(root,{rotate:90})^,{position:[1.0,0.0,0.0]})^

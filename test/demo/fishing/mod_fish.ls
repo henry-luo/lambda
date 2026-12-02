@@ -4,7 +4,7 @@
 // waves swims it (amplitude grows toward the tail, as in carangiform swimmers). The spotted ray is
 // a flat disc with a whip tail whose wings flap on their own bones. A fish faces +Z with its nose at
 // +L/2; its kinematic body carries the skeleton, so the host moves it with one pose target.
-import s: lambda.scene3d
+import s: lambda.scene
 import physics: lambda.physics
 import u: ~~.midtown.mod_util
 import w: .mod_world

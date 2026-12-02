@@ -2,7 +2,7 @@
 // collection, a title and introduction, then the page's own (templated) stage.
 // Each page lists its choices as {id, label, clip, once}: one button and one
 // controller state each; a `once` state plays through and returns to `rest`.
-import motion: lambda.scene3d.motion
+import motion: lambda.scene.motion
 import collection: ~~._navigation
 
 pub fn page(title, eyebrow, description, stage) element => <html

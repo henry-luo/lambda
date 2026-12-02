@@ -27,7 +27,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "fields": {
         "meshes": {
@@ -51,13 +51,13 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "start-image"
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "start"
     },
@@ -71,7 +71,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -85,7 +85,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -99,7 +99,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -113,7 +113,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -127,7 +127,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -141,7 +141,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -155,7 +155,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -169,13 +169,13 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "orbit-image"
     },
@@ -189,7 +189,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "fields": {
         "projection_generation": {
@@ -212,7 +212,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "fields": {
         "snapshot_generation": {
@@ -244,7 +244,7 @@
     },
     {
       "type": "measure_frames",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#home3d",
       "name": "dreamhome-orbit",
       "enabled_env": "LAMBDA_SCENE3D_MEASURE_FRAMES",

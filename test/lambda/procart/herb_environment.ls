@@ -2,10 +2,10 @@
 import H: lambda.procart.herb
 import E: lambda.procart.environment
 import R: lambda.procart.rng
-import T: lambda.scene3d.transform
-import V: lambda.scene3d.camera
-import S: lambda.scene3d
-import D: lambda.scene3d.dom
+import T: lambda.scene.transform
+import V: lambda.scene.camera
+import S: lambda.scene
+import D: lambda.scene.dom
 let day=E.sample({time:12.0})^
 let night=E.sample({time:0.0})^
 let key=R.key(2026)

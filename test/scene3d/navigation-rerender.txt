@@ -7,7 +7,7 @@
         "redraw">
       <button id: "open",
         "open">
-      <scene3d id: "world", width: 160, height: 120, camera: "main", style: "display:none",
+      <scene id: "world", width: 160, height: 120, camera: "main", style: "display:none",
         <camera id: "main", type: 'perspective', position: [0, 0, 4], target: [0, 0, 0]>
         <resources
           <navigation-grid version: 1, id: "routes", blocked: [[1, 0], [1, 1]], size: [3, 3]>

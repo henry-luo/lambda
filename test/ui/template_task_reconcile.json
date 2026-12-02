@@ -41,7 +41,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#task-scene",
       "width": 240,
       "height": 180,
@@ -49,7 +49,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#task-scene",
       "width": 240,
       "height": 180,
@@ -105,7 +105,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#task-scene",
       "width": 240,
       "height": 180,

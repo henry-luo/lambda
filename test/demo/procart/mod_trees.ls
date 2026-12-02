@@ -1,8 +1,8 @@
 // workshop controls preserve the architecture when only mesh detail changes (PG13.2).
 import plant: lambda.procart.plant
 import scene: lambda.procart.scene
-import camera: lambda.scene3d.camera
-import native: lambda.scene3d
+import camera: lambda.scene.camera
+import native: lambda.scene
 import shapes: lambda.procart.primitive
 
 pub let CATALOG=[
@@ -29,7 +29,7 @@ pub fn viewport(st,options={}) element {
         lights:[native.light('hemisphere',{color:"#fff7df",'ground-color':"#7e896e",intensity:0.7}),
             native.light('directional',{position:[-4.0,9.0,7.0],color:"#fff1cd",intensity:0.9}),
             native.light('ambient',{color:"#dde8d3",intensity:0.35})]});
-    <scene3d *:{*:map(rendered),style:"display:block;width:100%;touch-action:none",tabindex:if (preview) "-1" else "0",role:"img",
+    <scene *:{*:map(rendered),style:"display:block;width:100%;touch-action:none",tabindex:if (preview) "-1" else "0",role:"img",
         'aria-label':if (preview) stage_label(st,options.level)++" tree preview" else "Selected tree; drag to orbit"},*content(rendered)>
 }
 // derive each stage from the saved levels, preserving seed, force and organ settings.

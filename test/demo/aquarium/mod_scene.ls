@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 import geometry: ~~.scene3d._geometry
 import model: .mod_model
 

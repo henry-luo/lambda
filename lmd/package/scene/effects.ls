@@ -85,22 +85,22 @@ pub fn catalog() array => [for (p in PRESETS) {id: p.id, title: p.title, descrip
 
 pub fn material(kind, texture, uniforms = {}, options = {}) element^ {
     let matches = [for (p in PRESETS where ((string(p.id) == string(kind)) ^ { false })) p]
-    let checked_kind = if (len(matches) != 1) raise error("scene3d.effects: unknown effect")
+    let checked_kind = if (len(matches) != 1) raise error("scene.effects: unknown effect")
     let checked_texture = if (not (texture is string or texture is symbol) or len(string(texture)) == 0)
-        raise error("scene3d.effects: expected a texture ID")
+        raise error("scene.effects: expected a texture ID")
     let preset = matches[0]
     let defaults = {phase: 0.0, amount: 0.06, rotation: 0.0, aspect: 2.0, tint: "#ffffff", *: preset.uniforms}
-    let checked_map = if (not (uniforms is map)) raise error("scene3d.effects: expected a uniforms map")
+    let checked_map = if (not (uniforms is map)) raise error("scene.effects: expected a uniforms map")
     let checked_keys = [for (k, v in uniforms where defaults[k] == null)
-        raise error("scene3d.effects: unknown uniform " ++ string(k))]
+        raise error("scene.effects: unknown uniform " ++ string(k))]
     let u = {*: defaults, *: uniforms}
     let checked_numbers = [for (k, v in u where ((k != 'tint' and not transforms.numeric(v)) ^ { false }))
-        raise error("scene3d.effects: uniform requires a finite number")]
+        raise error("scene.effects: uniform requires a finite number")]
     let checked_ranges = if (u.aspect <= 0 or u.amount < 0 or
         (u.frequency != null and u.frequency <= 0) or (u.spread != null and u.spread <= 0) or
         (u.divisions != null and (u.divisions < 1 or u.divisions > 512)) or
         (u.cells != null and (u.cells < 1 or u.cells > 1024)) or
-        (u.radius != null and (u.radius <= 0 or u.radius > 0.5))) raise error("scene3d.effects: uniform out of range");
+        (u.radius != null and (u.radius <= 0 or u.radius > 0.5))) raise error("scene.effects: uniform out of range");
     <material side: 'double', transparent: true, *: options, type: 'shader',
         vertex: VERTEX, fragment: COMMON ++ preset.body, uniforms: {*: u, source_image: string(texture)}>
 }
@@ -108,15 +108,15 @@ pub fn material(kind, texture, uniforms = {}, options = {}) element^ {
 // one cycle is phase 0..1; every preset closes that cycle without a jump at loop boundaries.
 pub fn animate(material_id, duration = 8.0, options = {}) element^ {
     let checked_id = if (not (material_id is string or material_id is symbol) or len(string(material_id)) == 0 or contains(string(material_id), "."))
-        raise error("scene3d.effects: expected a material ID without dots")
+        raise error("scene.effects: expected a material ID without dots")
     let checked_duration = if (not transforms.numeric(duration) or duration <= 0)
-        raise error("scene3d.effects: duration must be positive");
+        raise error("scene.effects: duration must be positive");
     animation.clip(string(material_id) ++ "-cycle", [animation.track(string(material_id) ++ ".uniforms.phase",
         [0.0, duration], [0.0, 1.0])], {autoplay: true, *: options, duration: duration})
 }
 
 // serialize through XML so paths, text and attribute characters retain their SVG meaning.
 pub fn svg_texture(svg, options = {}) element^ {
-    let checked = if (not (svg is element) or name(svg) != 'svg') raise error("scene3d.effects: expected an SVG element");
+    let checked = if (not (svg is element) or name(svg) != 'svg') raise error("scene.effects: expected an SVG element");
     <texture *: options, src: "data:image/svg+xml," ++ url_encode(format(svg, 'xml'))>
 }

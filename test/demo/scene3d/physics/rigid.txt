@@ -31,7 +31,7 @@
         "Reset">>
     <p id: "status",
       "Playing">
-    <scene3d id: "world", width: 720, height: 440, camera: "main", background: "#202936",
+    <scene id: "world", width: 720, height: 440, camera: "main", background: "#202936",
       <physics state: 'playing'>
       <camera id: "main", type: 'perspective', position: [6, 4, 8], target: [0, 1, 0]>
       <light type: 'ambient', intensity: 0.4>

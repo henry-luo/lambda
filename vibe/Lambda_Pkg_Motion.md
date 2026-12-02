@@ -1,8 +1,8 @@
 # Lambda Motion — FBX/BVH Character Animation for Scene3D
 
-**Status:** proposal, 2026-10-21; on 2026-10-21 the user selected every recommended option in §13 and asked for M0–M5 to be implemented on the `motion` branch. All six milestones landed there the same day; acceptance status, deviations and open items are in the implementation record, [Lambda_Impl_Motion.md](impl/Lambda_Impl_Motion.md). The user asked for (1) FBX and BVH parsing into Lambda element trees and (2) rendering and animating the loaded characters in `<scene3d>`, packaged as `lambda.scene3d.motion`. On 2026-10-21 the user selected a **common, renderer-independent `<character>` schema** that both formats map into (§6); the earlier draft converted each format straight into the scene vocabulary (Appendix C). The choices collected in §13 were selected as recommended.
+**Status:** proposal, 2026-10-21; on 2026-10-21 the user selected every recommended option in §13 and asked for M0–M5 to be implemented on the `motion` branch. All six milestones landed there the same day; acceptance status, deviations and open items are in the implementation record, [Lambda_Impl_Motion.md](impl/Lambda_Impl_Motion.md). The user asked for (1) FBX and BVH parsing into Lambda element trees and (2) rendering and animating the loaded characters in `<scene>`, packaged as `lambda.scene.motion`. On 2026-10-21 the user selected a **common, renderer-independent `<character>` schema** that both formats map into (§6); the earlier draft converted each format straight into the scene vocabulary (Appendix C). The choices collected in §13 were selected as recommended.
 
-**Scope:** two new `input()` formats (`fbx`, `bvh`) with faithful raw mappings; the `<character>` schema with Lambda type definitions; one native converter per format into that schema; a source package that validates, edits, retargets and compiles characters into `<scene3d>` content; and the Radiant host changes that need (a larger skinning palette and retained controller playback). Root motion, blend spaces, IK, VRM and FBX blend shapes are later stages (§12).
+**Scope:** two new `input()` formats (`fbx`, `bvh`) with faithful raw mappings; the `<character>` schema with Lambda type definitions; one native converter per format into that schema; a source package that validates, edits, retargets and compiles characters into `<scene>` content; and the Radiant host changes that need (a larger skinning palette and retained controller playback). Root motion, blend spaces, IK, VRM and FBX blend shapes are later stages (§12).
 
 **Builds on:** [Radiant 3D and WebGL design](radiant/Radiant_Design_WebGL.md) — §8 Phase III (shared SVG/3D animation engine, Three.js-style clip/action/mixer), §14 (raw textual model inputs), §15 (asset loading into native scenes) — and the [asset implementation record](impl/Radiant_Scene3d_Assets.md). This proposal extends those designs; it does not restate them.
 
@@ -10,7 +10,7 @@
 
 | Ruling | Applied here |
 |---|---|
-| **D9.3.4**, **S16.9.6**, **S16.9.8** | `lambda.scene3d.motion` is a shipped source package under the reserved root, mapped to `<lambda-home>/package/scene3d/motion.ls`; ordinary dotted import. |
+| **D9.3.4**, **S16.9.6**, **S16.9.8** | `lambda.scene.motion` is a shipped source package under the reserved root, mapped to `<lambda-home>/package/scene3d/motion.ls`; ordinary dotted import. |
 | **S12.1.1v3** | Loading, validation, editing, retargeting and scene compilation are pure `fn` data transforms; playback is a host effect. |
 | **S12.4.1v3** | `input()` returns an acquired value; dependency acquisition (FBX external textures) uses the existing input/URL path. |
 | **D9.1.2** | All resource IO stays in `lambda-io`; Radiant never fetches. |
@@ -26,7 +26,7 @@
 
 ## 0. Summary
 
-- **Three layers.** Raw format trees (`<fbx>`, `<bvh>`) are faithful to their files. Both convert into one **common `<character>` schema**: a skeleton of named joints with rest poses, an optional skinned body, and baked clips whose channels address joints by name. The package compiles a character into ordinary `<scene3d>` content.
+- **Three layers.** Raw format trees (`<fbx>`, `<bvh>`) are faithful to their files. Both convert into one **common `<character>` schema**: a skeleton of named joints with rest poses, an optional skinned body, and baked clips whose channels address joints by name. The package compiles a character into ordinary `<scene>` content.
 - **The schema is the contract.** It is defined as Lambda types (`Character`, `Joint`, `Clip`, `Channel`, `Body`) plus invariants checked by `motion.validate`. Every converter must produce it, and every package operation consumes and returns it.
 - **Format differences end at the converter.** Units, axes, Euler orders, FBX pivots and pre-rotations, curve interpolation, and cluster binds are normalized once, natively. A BVH file and an FBX file of the same motion yield characters that agree within tolerance (an acceptance test, §12).
 - **Portable motion.** Clips name joints, not generated IDs, so a clip from one file drives any character with the same rig, and retargets onto a different rig through humanoid tags. IDs and track paths exist only after `motion.scene` compiles a character.
@@ -43,8 +43,8 @@
 | Raw model inputs (`obj`, `mtl`, `gltf`, `a3d`) with MIME/extension detection | `lambda/input/input-model.cpp`, WebGL design §14 | Pattern for `<fbx>` and `<bvh>` raw mappings. |
 | `SceneAsset` builder: Input-owned element/attribute/array construction, dependency resolution | `lambda/input/input-scene3d.hpp` | The character converters build with the same helpers. |
 | Polygon triangulation | `asset_triangulate` | FBX polygons. |
-| Skeletons, bones, `inverse-bind-matrix`, skinned buffer geometry | `radiant/scene3d.cpp`, `lmd/package/scene3d/model.ls` | Target of `motion.scene`. |
-| ID-prefixing rewrite of loaded resources | `rewrite` in `lmd/package/scene3d/asset.ls` | Compiling a character's body (promoted, not copied; Appendix A). |
+| Skeletons, bones, `inverse-bind-matrix`, skinned buffer geometry | `radiant/scene3d.cpp`, `lmd/package/scene/model.ls` | Target of `motion.scene`. |
+| ID-prefixing rewrite of loaded resources | `rewrite` in `lmd/package/scene/asset.ls` | Compiling a character's body (promoted, not copied; Appendix A). |
 | Shared clip/action/mixer engine: linear/SLERP/Hermite sampling, fades, crossfades, warps, loop modes, additive blending | `radiant/animation_mixer.*`, `radiant/scene3d_animation.cpp` | Playback and controller transitions (§9.2). |
 | Fixed-time seek, automatic scheduling, context-loss pose restoration | same | Deterministic captures of motion. |
 
@@ -69,7 +69,7 @@ flowchart TD
     RAWF --> CONV["input type character: one native converter per format"]
     RAWB --> CONV
     CONV --> CHAR["character: skeleton, body, baked clips (common schema)"]
-    CHAR --> OPS["lambda.scene3d.motion: validate, humanoid, attach, retarget, clip ops, mannequin"]
+    CHAR --> OPS["lambda.scene.motion: validate, humanoid, attach, retarget, clip ops, mannequin"]
     OPS --> CHAR
     CHAR --> COMPILE["motion.scene: compile to scene3d group"]
     COMPILE --> CTRL["motion.control: append motion controller"]
@@ -83,10 +83,10 @@ flowchart TD
 |---|---|---|
 | Raw input (`lambda-io`) | Decode bytes into a faithful element tree; no interpretation. | Reads the supplied document only. |
 | Character conversion (`lambda-io`) | Interpret a bounded profile of each format into the `<character>` schema: units/axes, transforms, geometry, materials, skin, binds, curve baking. | Acquires declared dependencies (FBX external textures) through the existing input path. |
-| `lambda.scene3d.motion` (source package) | Validate, edit, retarget and compile characters; construct controllers. | None (`fn`). |
+| `lambda.scene.motion` (source package) | Validate, edit, retarget and compile characters; construct controllers. | None (`fn`). |
 | Radiant host | Skinning palette upload, controller reconciliation, transitions, events. | Graphics and playback. |
 
-The conversion and compile steps are each the *only* place their work happens: no other path interprets FBX or BVH, and no other path assigns scene IDs or track paths to a character. `lambda.scene3d.load` keeps its current formats; characters enter scenes through `motion.load` and `motion.scene` (§13 decision 12).
+The conversion and compile steps are each the *only* place their work happens: no other path interprets FBX or BVH, and no other path assigns scene IDs or track paths to a character. `lambda.scene.load` keeps its current formats; characters enter scenes through `motion.load` and `motion.scene` (§13 decision 12).
 
 ## 3. Format detection
 
@@ -201,7 +201,7 @@ The scene vocabulary is the wrong meeting point for formats. It addresses everyt
 
 ### 6.2 Types
 
-These are the package's exported types (`lmd/package/scene3d/motion/schema.ls`, re-exported by `motion.ls`), in the element-type style of `lmd/package/doc/doc_schema.ls`.
+These are the package's exported types (`lmd/package/scene/motion/schema.ls`, re-exported by `motion.ls`), in the element-type style of `lmd/package/doc/doc_schema.ls`.
 
 ```lambda
 type Vec3 = float[3]
@@ -337,9 +337,9 @@ Because both converters target one schema, the same motion written as BVH, binar
 
 Existing scene-asset limits apply to body geometry unchanged (vertices, indices, draw splits, 64 MiB buffers, hierarchy depth 64). Schema limits: 1,024 joints, 1,024 clips per character, and 8,388,608 values per channel array. Renderer limits apply when compiling (§8.7, §9.1).
 
-## 8. The `lambda.scene3d.motion` package
+## 8. The `lambda.scene.motion` package
 
-`lmd/package/scene3d/motion.ls`, with helpers under `lmd/package/scene3d/motion/` (`schema.ls`, `humanoid.ls`, `retarget.ls`, `clips.ls`, `compile.ls`). Quaternion helpers (multiply, inverse, from-Euler, normalize) join `lmd/package/scene3d/transform.ls` beside the existing matrix helpers. Every export is a pure `fn` (S12.1.1v3), and everything except `scene`, `control` and `state` takes and returns `<character>` values.
+`lmd/package/scene/motion.ls`, with helpers under `lmd/package/scene/motion/` (`schema.ls`, `humanoid.ls`, `retarget.ls`, `clips.ls`, `compile.ls`). Quaternion helpers (multiply, inverse, from-Euler, normalize) join `lmd/package/scene/transform.ls` beside the existing matrix helpers. Every export is a pure `fn` (S12.1.1v3), and everything except `scene`, `control` and `state` takes and returns `<character>` values.
 
 ### 8.1 Exports
 
@@ -354,7 +354,7 @@ Existing scene-asset limits apply to body geometry unchanged (vertices, indices,
 | `in_place(character, axes)` / `mirror(character)` / `trim(character, from, to)` | `character^` | Operations on every clip of a character. |
 | `pose(character, clip, key)` | `map^` | World transforms of every joint at one key. |
 | `mannequin(character, options)` | `character^` | Add a capsule-figure body to a bodiless skeleton. |
-| `scene(character, options)` | `group^` | Compile to `<scene3d>` content (§8.7). |
+| `scene(character, options)` | `group^` | Compile to `<scene>` content (§8.7). |
 | `control(group, states, options)` / `motion_state(name, clip, options)` | `group^` / `element` | Append a `<motion-controller>` to a compiled group (§9.2). `state` is a reserved word in Lambda, so the state constructor is named after its element. |
 
 ### 8.2 Loading and humanoid roles
@@ -419,15 +419,15 @@ Resampling a clip onto new times would need interpolation. Rather than re-implem
 | `<clip>` (index `n`) | `<animation-clip id: "<id>-clip-<n>", label: name, duration>` |
 | `<channel>` | `<keyframe-track path: "<id>-bone-<k>.position" \| ".quaternion" \| ".scale", type: 'vector' \| 'quaternion', interpolation: 'linear', times, values>` |
 
-Options: `id` (required, the same rules as `lambda.scene3d.load`), `transform` (attributes for the group) and `autoplay` (a clip name). The renderer's limits are checked here with a specific error: the palette cap (§9.1) and the clip track cap.
+Options: `id` (required, the same rules as `lambda.scene.load`), `transform` (attributes for the group) and `autoplay` (a clip name). The renderer's limits are checked here with a specific error: the palette cap (§9.1) and the clip track cap.
 
 Compile once and keep the group. `control(group, states, options)` only appends a controller, resolving each state's clip name to the clip ID through `label`, so regenerating a template on every state change does not recompile the clips.
 
 ### 8.8 Example
 
 ```lambda
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 // Mixamo downloads: the character "With Skin", the clips "Without Skin"
 let hero = motion.load("assets/hero.fbx", {rig: 'mixamo'})^
@@ -479,7 +479,7 @@ The validators (`model.ls` skeleton and skin-index checks), the A3D quota and §
 - **Reconciliation:** `state` and `cue` are excluded from `scene3d_animation_source_hash`; everything else about the controller, its states and its clips stays in the hash. When a regenerated scene keeps the hash but changes `(state, cue)`, the host resets and plays the new state's action and calls the existing `animation_action_crossfade(from, to, fade, false)`. Other mutations that keep the hash leave playback untouched, which is the rule the current code already applies to sibling UI mutations.
 - **Automatic transitions:** when a `once` state with `next` finishes, the host crossfades to `next` using the mixer's existing `finished` event. The template's `state` attribute is not rewritten. Requesting the same state again needs a new `cue`.
 - **Deterministic seek:** exact-time sampling (render captures, tests) replays the requested state from time 0, including its `next` chain, so `lambda render … -o frame.png` at time `t` is reproducible.
-- **Events:** state changes and finishes reach the document as events on the `<scene3d>` element through the existing host path (D9.5.6, D9.5.2), so a template can react (for example, re-enable a "Jump" button). The event names and payload follow the mixer's existing `finished`/`loop` events plus one `statechange {controller, from, to, time}`. Lambda template handlers receive them (`on statechange(evt)`; §13 decision 10, confirmed by `test/scene3d/motion-control.ls`).
+- **Events:** state changes and finishes reach the document as events on the `<scene>` element through the existing host path (D9.5.6, D9.5.2), so a template can react (for example, re-enable a "Jump" button). The event names and payload follow the mixer's existing `finished`/`loop` events plus one `statechange {controller, from, to, time}`. Lambda template handlers receive them (`on statechange(evt)`; §13 decision 10, confirmed by `test/scene3d/motion-control.ls`).
 
 ### 9.3 What stays the same
 
@@ -534,9 +534,9 @@ Each milestone ends at its named gate (D9.4.5). Required aggregate gates (`make 
 7. **Rest-pose alignment for retargeting:** comparable rest poses plus `rest_frame` initially (*recommended*), or automatic T/A-pose alignment now.
 8. **BVH position channels on non-root joints:** replace `OFFSET` (proposed), to be confirmed against the pinned `BVHLoader`. *Resolved:* `BVHLoader` adds them to `OFFSET`, and so does the converter.
 9. **Clip track cap:** raise from 256 to 1,024 alongside the palette.
-10. **Event delivery to Lambda templates:** confirm the existing DOM event path covers `<scene3d>` events for Lambda handlers, or scope the gap. *Confirmed at M5:* the timing-event path delivers `statechange` and `finished` to `on …` handlers in a Lambda view.
+10. **Event delivery to Lambda templates:** confirm the existing DOM event path covers `<scene>` events for Lambda handlers, or scope the gap. *Confirmed at M5:* the timing-event path delivers `statechange` and `finished` to `on …` handlers in a Lambda view.
 11. **Skin binding in the schema:** body geometry in character space with one `inverse_bind` per joint and skin indices in skeleton preorder (*recommended*; matches the native bone-level binds), or a per-mesh palette of joint names with per-mesh inverse binds (handles inconsistent per-mesh bind poses, at the cost of a remap and duplicated skeletons in the scene).
-12. **`lambda.scene3d.load` routing:** keep it to its current formats, with characters through `motion.load` + `motion.scene` (*recommended*), or route FBX/BVH through the character path inside `load`.
+12. **`lambda.scene.load` routing:** keep it to its current formats, with characters through `motion.load` + `motion.scene` (*recommended*), or route FBX/BVH through the character path inside `load`.
 
 ## Appendix A. Implementation seams
 
@@ -548,8 +548,8 @@ Each milestone ends at its named gate (D9.4.5). Required aggregate gates (`make 
 | Character conversion | new `lambda/input/input-character.cpp` (dispatch and BVH) and `lambda/input/input-character-fbx.cpp`; declarations next to the `SceneAsset` helpers in `input-scene3d.hpp`. |
 | Typed streams | `SceneAsset::array` in `input-scene3d.hpp`. |
 | Palette | `radiant/scene3d.cpp` (mesh bone arrays, vertex shader, upload); `radiant/gl_core.cpp` if a texture helper is missing. |
-| Controller | `radiant/scene3d_animation.cpp` (parse, source-hash exclusion, transitions, `next`); `lmd/package/scene3d/model.ls` (new tags and attributes, caps). |
-| Package | `lmd/package/scene3d/motion.ls`, `lmd/package/scene3d/motion/*.ls`; quaternion helpers in `lmd/package/scene3d/transform.ls`; the ID-prefixing `rewrite` promoted from `asset.ls` to a shared helper that both `load` and `motion.scene` call. |
+| Controller | `radiant/scene3d_animation.cpp` (parse, source-hash exclusion, transitions, `next`); `lmd/package/scene/model.ls` (new tags and attributes, caps). |
+| Package | `lmd/package/scene/motion.ls`, `lmd/package/scene/motion/*.ls`; quaternion helpers in `lmd/package/scene/transform.ls`; the ID-prefixing `rewrite` promoted from `asset.ls` to a shared helper that both `load` and `motion.scene` call. |
 | Tests | `test/test_input_model_gtest.cpp`, `test/input/model/`, `test/lambda/` goldens (`.ls` + `.txt`), `test/scene3d/`, `test/demo/scene3d/assets/motion/` with its generator. |
 | Docs at delivery | WebGL design §14 rows for the raw formats and §15 limits; `doc/Lambda_Packages.md`; an implementation record `vibe/impl/Lambda_Impl_Motion.md`. |
 
@@ -568,7 +568,7 @@ Each milestone ends at its named gate (D9.4.5). Required aggregate gates (`make 
 - **2026-10-21, schema detail:** the first chat sketch of the schema gave each mesh a palette of joint names with per-mesh inverse binds. The proposal instead stores body geometry in character space with one `inverse_bind` per joint, because the native renderer stores binds on bones; the alternative remains §13 decision 11.
 - **2026-10-21, decisions selected:** the user took every recommended option in §13 and asked for M0–M5 in a worktree branch.
 - **2026-10-21, implementation (M4):** §8.3 step 1 matched joints by name before roles. Tested against a CMU-named source and a Mixamo-named target, that paired CMU `Spine` (chest) with Mixamo `Spine` (spine) and shifted the whole spine. Roles now take precedence wherever both joints are tagged, and names remain the fallback for untagged joints.
-- **2026-10-21, implementation (M5):** a Lambda view's re-render rebuilds its DOM subtree rather than patching it, so §9.2's reconciliation could not see a `<scene3d>` survive regeneration. Radiant now carries a scene's entry, GL context and playback to the structurally corresponding viewport (`scene3d_follow_rebuild`, beside the other `*_follow_rebuild` hooks), and the animation source hash covers content rather than node identity; bindings still require their bone and mesh nodes to stay connected. `state` is a reserved word in Lambda, so the state constructor is `motion.motion_state`.
+- **2026-10-21, implementation (M5):** a Lambda view's re-render rebuilds its DOM subtree rather than patching it, so §9.2's reconciliation could not see a `<scene>` survive regeneration. Radiant now carries a scene's entry, GL context and playback to the structurally corresponding viewport (`scene3d_follow_rebuild`, beside the other `*_follow_rebuild` hooks), and the animation source hash covers content rather than node identity; bindings still require their bone and mesh nodes to stay connected. `state` is a reserved word in Lambda, so the state constructor is `motion.motion_state`.
 - **2026-10-22, Cube Pets:** Kenney's Cube Pets (CC0) have no skeleton: each pet is a stack of meshes animated directly, with eight shared clips. The profile now reads such a file as a rigid rig (§7.2 Joints), whose parts become joints, so the pets reach the controller like any character. They also write weighted tangents, which the converter had evaluated unweighted with a warning; against ufbx that put a pet's head 4 cm off mid-segment, so weighted segments are now solved as ufbx solves them. And their textures name Windows paths (`Textures\colormap.png`). Quaternius' Animated Robot (CC0) followed: its Blender n-gons repeat corners, which the shared triangulator now drops when no ear remains. The collection gains two committed character tiles, the pets switching clips together and the robot; the Mixamo dance stays a local-only page.
 - **2026-10-21, Mixamo:** the two Mixamo exports Three.js r186 ships (Mixamo's site needs an account) load, match ufbx and `FBXLoader` in joints and every skinned vertex, retarget and play. They exposed three points. Mixamo writes `InheritType` Rrs on spine and eye joints, so the profile now accepts RrSs and Rrs under a uniform parent scale (§7.2). Mixamo writes a cluster for every bone in every mesh, most without `Indexes` or `Weights`, and the converter reused the previous cluster's arrays for them, giving vertices weights the file does not have. And two Mixamo characters need not share joint frames: only 6 of 64 bone offsets of these two point the same way, so `attach` correctly retargets one's samba onto the other.
 - **2026-10-21, oracles:** comparing with the pinned Three.js loaders, ufbx v0.23.1 and Kenney's CC0 character corrected four points. `BVHLoader` adds position channels to `OFFSET` (decision 8). A cluster's `Transform` record is bone-relative, not the mesh's absolute bind. Cubic keys in auto tangent mode are solved from their neighbours rather than read from the stored slopes. And a rig's animation files carry posed rests, so `attach` decides copy or retarget by bone-offset directions rather than rest rotations, keeps (scaled) translations on the copy path, and holds rest values the clip omits.

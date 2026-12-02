@@ -1,5 +1,5 @@
 import cage: .mod_cage
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 import items: .mod_items
 
 pub let coats = ["#c8945d","#d4c9b5","#8c8079","#ead6b1"]

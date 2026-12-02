@@ -51,7 +51,7 @@ fn bevel(camera,before,center,after,width,world_width) any^ {
 pub fn hit(camera,node,geometry,x,y,world=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]) any^ {
     let kind=name(node);
     // S7.4.1: an invalid query returns a value error before geometry work.
-    if (not contains(['points','sprite','line','line-segments'],kind) or geometry.type!='buffer' or not t.affine(world)) error("scene3d.picking: expected a drawable, source buffer and final affine matrix")
+    if (not contains(['points','sprite','line','line-segments'],kind) or geometry.type!='buffer' or not t.affine(world)) error("scene.picking: expected a drawable, source buffer and final affine matrix")
     else {
     let count=len(geometry.positions)/3;
     let indices=if (geometry.indices!=null and len(geometry.indices)>0) geometry.indices else [for (i in ((0 to (count-1)) ^ { [] })) i];

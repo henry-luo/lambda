@@ -6,7 +6,7 @@
     <div id: "bench", data-flex: "0.5",
       <button id: "soften",
         "soften">
-      <scene3d id: "flock", width: 192, height: 64, camera: "main", background: "#000000", style: "display:block",
+      <scene id: "flock", width: 192, height: 64, camera: "main", background: "#000000", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 2>
         <resources
           <texture src: "quadrants.png", id: "quadrants", min-filter: 9728, mag-filter: 9728>>
@@ -22,29 +22,29 @@
             }, id: "wing", side: 'double'>>
         <animation-clip id: "beat", duration: 4,
           <keyframe-track path: "wing.uniforms.time", type: 'number', times: [0, 4], values: [0, 4]>>>
-      <scene3d id: "syntax", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "syntax", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 2>
         <mesh
           <geometry type: 'plane'>
           <material type: 'shader', vertex: "void main() { gl_Position = ; }", fragment: "void main() { fragment_color = vec4(1.0); }", uniforms: {}>>>
-      <scene3d id: "unset", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "unset", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 2>
         <mesh
           <geometry type: 'plane'>
           <material type: 'shader', vertex: "uniform float flex; void main() { gl_Position = vec4(position * flex, 1.0); }", fragment: "void main() { fragment_color = vec4(1.0); }", uniforms: {}>>>
-      <scene3d id: "mismatch", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "mismatch", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 2>
         <mesh
           <geometry type: 'plane'>
           <material type: 'shader', vertex: "uniform float flex; void main() { gl_Position = vec4(position * flex, 1.0); }", fragment: "void main() { fragment_color = vec4(1.0); }", uniforms: {
               flex: [1, 2]
             }>>>
-      <scene3d id: "unshaded", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "unshaded", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 2>
         <mesh instance-count: 2,
           <geometry type: 'plane'>
           <material type: 'basic'>>>
-      <scene3d id: "plain", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "plain", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 2>
         <mesh
           <geometry type: 'plane'>

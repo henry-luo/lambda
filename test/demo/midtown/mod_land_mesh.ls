@@ -4,7 +4,7 @@
 // mod_mesh: {positions, normals, uvs, indices[, colors]}, counter-clockwise seen from outside.
 import u: .mod_util
 import m: .mod_mesh
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 import field: lambda.procart.field
 import city: .mod_city
 import land: .mod_land

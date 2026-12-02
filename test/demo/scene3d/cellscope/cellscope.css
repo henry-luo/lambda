@@ -4,7 +4,7 @@ button, select { font-family: inherit; font-size: 12px; }
 button { cursor: pointer; border: 1px solid #e1e5eb; border-radius: 8px; background: #fff; color: #626b7c; padding: 9px 12px; }
 button:hover { background: #edf3ff; border-color: #a1b8e7; }
 button[aria-pressed="true"] { color: #285cbb; background: #edf3ff; border-color: #bbcff2; }
-button:focus-visible, select:focus-visible, scene3d:focus-visible { outline: 2px solid #7299e1; outline-offset: 2px; }
+button:focus-visible, select:focus-visible, scene:focus-visible { outline: 2px solid #7299e1; outline-offset: 2px; }
 #cellscope { max-width: 1640px; margin: 0 auto; padding: 24px; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; gap: 20px; }
 .brand { display: flex; align-items: center; gap: 13px; }

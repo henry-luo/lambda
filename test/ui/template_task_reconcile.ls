@@ -1,6 +1,6 @@
 // S12.1.1v3 / D6.1.1: task notifications write state; the host projects the pure view.
 import dom
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 
 fn layers(depth,day) element^ => if (depth==0)
  <mesh geometry:"blade",material:"leaf",instances:[for (i in 0 to (if (day==0) 0 else 399))
@@ -14,7 +14,7 @@ fn generated(depth,day) element {
  <group 'data-recipe-layer':depth,part[0]>
 }
 
-fn scene(day) element => <scene3d id:"task-scene",width:240,height:180,camera:"camera",background:"#18242c",
+fn scene(day) element => <scene id:"task-scene",width:240,height:180,camera:"camera",background:"#18242c",
  <resources
   <geometry id:"blade",type:"buffer",positions:[-0.035,0.0,0.0,0.035,0.0,0.0,0.0,0.6,0.0],normals:[0.0,0.0,1.0,0.0,0.0,1.0,0.0,0.0,1.0]>;
   <material id:"leaf",type:"lambert",color:"#74b84b",side:"double">>;

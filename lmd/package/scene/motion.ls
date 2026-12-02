@@ -1,11 +1,11 @@
-// lambda.scene3d.motion: characters in the common <character> schema
+// lambda.scene.motion: characters in the common <character> schema
 // (vibe/Lambda_Pkg_Motion.md §6, §8). FBX and BVH convert into it once, in
 // lambda-io; every function here is pure data (S12.1.1v3), and playback
 // belongs to the Radiant host.
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
-import assets: lambda.scene3d.asset
-import h: lambda.scene3d.motion.humanoid
+import t: lambda.scene.transform
+import v: lambda.scene.camera
+import assets: lambda.scene.asset
+import h: lambda.scene.motion.humanoid
 
 pub type Vec3 = float[3]
 pub type Quat = float[4]
@@ -17,7 +17,7 @@ pub type Joint = <joint name: string, humanoid?: symbol?, position: Vec3, quater
 pub type Channel = <channel joint: string, position?: float[]?, quaternion?: float[]?, scale?: float[]?>
 // a baked clip: every channel has one value per key of `times`
 pub type Clip = <clip name: string, duration: float, rate?: float?, times: float[], Channel*>
-// scene3d mesh vocabulary with body-local resource IDs, geometry in character space
+// scene mesh vocabulary with body-local resource IDs, geometry in character space
 pub type Body = <body <resources>?, <mesh>+>
 pub type Character = <character name?: string?, source: symbol, units: symbol, rig?: symbol?,
     <skeleton Joint+>, Body?, Clip*>

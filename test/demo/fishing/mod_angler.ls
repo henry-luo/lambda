@@ -3,9 +3,9 @@
 // ([sweep, lift]), the rod (grip position and turn) and the line (how the bobber and hook hang).
 // The host starts clips; it reads the same functions for where the bobber, oar blades and a
 // hooked fish are, so ripples and the fish land exactly where the animation puts them.
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
+import s: lambda.scene
+import t: lambda.scene.transform
+import v: lambda.scene.camera
 import u: ~~.midtown.mod_util
 import boat: .mod_boat
 import fisher: .mod_fisher

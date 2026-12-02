@@ -11,6 +11,6 @@
     {"type": "wait", "ms": 3000},
     {"type": "assert_script", "js": "window.readSpeed() > 60"},
     {"type": "key_up", "key": "ArrowUp"},
-    {"type": "assert_render_stats", "source": "scene3d", "target": "#city", "fields": {"runtime_paused": 0, "runtime_faulted": 0, "meshes": {"min": 1300}}}
+    {"type": "assert_render_stats", "source": "scene", "target": "#city", "fields": {"runtime_paused": 0, "runtime_faulted": 0, "meshes": {"min": 1300}}}
   ]
 }

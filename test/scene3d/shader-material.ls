@@ -3,7 +3,7 @@
 // keyframe track drives (SH2). `soften` re-renders the template with a new `flex` value only,
 // which must keep the linked program (SH6). The other scenes fail with engine diagnostics.
 import dom
-import s: lambda.scene3d
+import s: lambda.scene
 
 // the quad narrows by mix(1, cos(time), flex): flat at time 0, closed at time π when flex is 0.5
 let VERTEX = "uniform float time, flex;
@@ -23,7 +23,7 @@ void main() { fragment_color = vec4(texture(quadrants, surface).rgb * tint, 1.0)
 fn camera() element => s.camera({id: "main", type: 'orthographic', view_height: 2.0, position: [0.0, 0.0, 4.0]})
 
 // three unit quads at x = -2, 0 and 2: 32 pixels per unit in a 192 × 64 view
-fn stage(flex) element => <scene3d id: "flock", width: 192, height: 64, camera: "main", background: "#000000",
+fn stage(flex) element => <scene id: "flock", width: 192, height: 64, camera: "main", background: "#000000",
     style: "display:block",
     camera();
     // nearest sampling keeps each quadrant's color exact at the asserted pixels
@@ -34,7 +34,7 @@ fn stage(flex) element => <scene3d id: "flock", width: 192, height: 64, camera: 
             {id: "wing", side: 'double'})>
     s.clip("beat", [s.track("wing.uniforms.time", [0.0, 4.0], [0.0, 4.0])], {duration: 4.0})>
 
-fn broken(id, vertex, uniforms) element => <scene3d id: id, width: 32, height: 32, camera: "main", style: "display:block",
+fn broken(id, vertex, uniforms) element => <scene id: id, width: 32, height: 32, camera: "main", style: "display:block",
     camera();
     <mesh <geometry type: 'plane'> s.shader_material(vertex, "void main() { fragment_color = vec4(1.0); }", uniforms)>>
 
@@ -48,7 +48,7 @@ view <bench> state flex: 0.5 {
         broken("syntax", "void main() { gl_Position = ; }", {})
         broken("unset", WITH_FLEX, {})
         broken("mismatch", WITH_FLEX, {flex: [1.0, 2.0]});
-        <scene3d id: "unshaded", width: 32, height: 32, camera: "main", style: "display:block",
+        <scene id: "unshaded", width: 32, height: 32, camera: "main", style: "display:block",
             camera();
             <mesh 'instance-count': 2, <geometry type: 'plane'> <material type: 'basic'>>>
         broken("plain", PLAIN, {})>

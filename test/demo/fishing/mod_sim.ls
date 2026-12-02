@@ -3,7 +3,7 @@
 // come to the bobber, a sea otter that keeps the angler company, and a camera that follows. Each
 // step also lists what the host must do this frame: clips to switch, fish swim rates to change,
 // and ripples and splashes to spawn. Headings are radians about +Y with forward [sin h, cos h].
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 import u: ~~.midtown.mod_util
 import w: .mod_world
 import fish: .mod_fish

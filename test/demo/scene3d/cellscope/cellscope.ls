@@ -70,7 +70,7 @@ on change(evt) {
     return 'handled'
 }
 on pointerdown(evt) {
-    if (evt.button != 0 or dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (evt.button != 0 or dom.closest(evt.target,"scene") == null) { return 'pass' }
     session = publish(owner_of(evt),session,{*:session,rotating:false,
         drag:{x:evt.clientX,y:evt.clientY,yaw:session.yaw,pitch:session.pitch,
             pan_x:session.pan_x,pan_y:session.pan_y,pan:evt.shiftKey}})
@@ -96,13 +96,13 @@ on pointerup(evt) {
 }
 on pointercancel(evt) { session = {*:session,drag:null}; return 'pass' }
 on wheel(evt) {
-    if (dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null) { return 'pass' }
     session = model.zoom(session,if (evt.deltaY < 0) 0.9 else 1/0.9)
     present.camera(owner_of(evt),session)
     return 'prevent-default'
 }
 on keydown(evt) {
-    if (dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null) { return 'pass' }
     let key = evt.key
     let next = if (key == "ArrowLeft") model.orbit(session,-0.12,0.0)
         else if (key == "ArrowRight") model.orbit(session,0.12,0.0)

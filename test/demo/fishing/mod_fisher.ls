@@ -4,8 +4,8 @@
 // with shoulder, elbow and wrist bones per arm; the legs ride the pelvis. Poses name where the
 // hands are; a two-bone IK solve turns that into shoulder and elbow turns, so the hands really hold
 // the oar handles and the rod.
-import s: lambda.scene3d
-import shape: lambda.scene3d.shape
+import s: lambda.scene
+import shape: lambda.scene.shape
 import u: ~~.midtown.mod_util
 import w: .mod_world
 import rig: .mod_rig

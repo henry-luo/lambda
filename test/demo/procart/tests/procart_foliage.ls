@@ -3,8 +3,8 @@ import B: ~~.mod_plants
 import F: ~~.mod_foliage
 import S: ~~.mod_plant_solids
 import bloom: ~~.mod_bloom
-import camera: lambda.scene3d.camera
-import scene: lambda.scene3d
+import camera: lambda.scene.camera
+import scene: lambda.scene
 import three: ~~.mod_botanical3d
 
 [for (r in F.CATALOG) (let p = B.generate(2026,r.id,4,25)^,

@@ -2,7 +2,7 @@
 import dom
 import nav: lambda.navigation
 
-fn stage(blocked) element => <scene3d id: "world", width: 160, height: 120, camera: "main", style: "display:none",
+fn stage(blocked) element => <scene id: "world", width: 160, height: 120, camera: "main", style: "display:none",
     <camera id: "main", type: 'perspective', position: [0,0,4], target: [0,0,0]>
     <resources *[
         nav.grid([3,3], {id:"routes",blocked:if (blocked) [[1,0],[1,1]] else []}),

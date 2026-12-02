@@ -4,7 +4,7 @@
 // throat and belly. The bind pose faces +Z with the back up. The sim turns the whole body (it floats on
 // its back, rolls over to dive and back again); the clips bend the spine, tail and limbs: floating with
 // a clam on its chest, paddling on its back, the dive, swimming under water and surfacing.
-import s: lambda.scene3d
+import s: lambda.scene
 import physics: lambda.physics
 import u: ~~.midtown.mod_util
 import w: .mod_world

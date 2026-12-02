@@ -3,7 +3,7 @@ import common: lambda.procart._common
 import environment: lambda.procart.environment
 import pond: .mod_pond
 import rng: lambda.procart.rng
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 
 let KINDS = ["flower","tree","stone","grass"]
 let GENERATORS = {flower:"plant",tree:"plant",stone:"rock.faceted",grass:"grass.blades"}

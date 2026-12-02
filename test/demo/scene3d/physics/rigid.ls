@@ -17,7 +17,7 @@ on click(evt) {
 }
 
 <html
-    <head <link rel:"stylesheet",href:"../demo.css"><title "Lambda physics"><style "body { margin: 24px; background: #171c25; color: #edf2f8; font-family: sans-serif; } scene3d { display: block; }">>
+    <head <link rel:"stylesheet",href:"../demo.css"><title "Lambda physics"><style "body { margin: 24px; background: #171c25; color: #edf2f8; font-family: sans-serif; } scene { display: block; }">>
     apply(<rigid_controls rendered:<body
         navigation.breadcrumbs("Basic rigid bodies", "../index.html");
         <h1 "Native rigid-body physics">

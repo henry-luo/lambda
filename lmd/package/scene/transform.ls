@@ -9,7 +9,7 @@ pub fn affine(m) bool^ => vector(m, 16) and m[3] == 0 and m[7] == 0 and m[11] ==
 
 pub fn matrix(position, rotation, scale) array^ {
     let checked = if (not vector(position, 3) or not vector(rotation, 3) or not vector(scale, 3) or any([for (x in scale) x == 0]))
-        raise error("scene3d: invalid transform")
+        raise error("scene: invalid transform")
     let cx = cos(rotation[0]), sx = sin(rotation[0])
     let cy = cos(rotation[1]), sy = sin(rotation[1])
     let cz = cos(rotation[2]), sz = sin(rotation[2]);
@@ -19,12 +19,12 @@ pub fn matrix(position, rotation, scale) array^ {
      position[0], position[1], position[2], 1.0]
 }
 pub fn multiply(a, b) array^ {
-    let checked = if (not vector(a, 16) or not vector(b, 16)) raise error("scene3d: expected 4x4 matrices");
+    let checked = if (not vector(a, 16) or not vector(b, 16)) raise error("scene: expected 4x4 matrices");
     [for (c in 0 to 3) for (r in 0 to 3) sum([for (k in 0 to 3) a[k * 4 + r] * b[c * 4 + k]])]
 }
 // the inverse of an affine matrix: the 3x3 adjugate over its determinant, then the translation
 pub fn inverse(m) array^ {
-    let checked = if (not affine(m)) raise error("scene3d: expected an invertible affine matrix")
+    let checked = if (not affine(m)) raise error("scene: expected an invertible affine matrix")
     let d = determinant(m)
     let r = [(m[5] * m[10] - m[6] * m[9]) / d, (m[9] * m[2] - m[1] * m[10]) / d, (m[1] * m[6] - m[5] * m[2]) / d,
              (m[8] * m[6] - m[4] * m[10]) / d, (m[0] * m[10] - m[8] * m[2]) / d, (m[4] * m[2] - m[0] * m[6]) / d,
@@ -35,14 +35,14 @@ pub fn inverse(m) array^ {
      0.0 - (r[2] * m[12] + r[5] * m[13] + r[8] * m[14]), 1.0]
 }
 pub fn point(m, p) array^ {
-    let checked = if (not vector(m, 16) or not vector(p, 3)) raise error("scene3d: invalid matrix or point");
+    let checked = if (not vector(m, 16) or not vector(p, 3)) raise error("scene: invalid matrix or point");
     [for (r in 0 to 2) m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]]
 }
 
 // validate a static buffer once; column operations use the native numeric array lanes.
 pub fn points(m, coordinates) array^ {
     let checked=if (not vector(m,16) or not (coordinates is array) or len(coordinates)%3!=0 or
-        not all(coordinates |> numeric(~))) raise error("scene3d: invalid matrix or position buffer")
+        not all(coordinates |> numeric(~))) raise error("scene: invalid matrix or position buffer")
     let count=len(coordinates) div 3
     let axes=[for (axis in 0 to 2) [for (i in 0 to (count-1)) coordinates[i*3+axis]]]
     let transformed=[for (r in 0 to 2) m[r]*axes[0]+m[4+r]*axes[1]+m[8+r]*axes[2]+m[12+r]];
@@ -53,7 +53,7 @@ pub fn points(m, coordinates) array^ {
 pub fn scatter(positions,yaws,scale:float) array^ {
     let checked=if (not (positions is array) or not (yaws is array) or len(positions)!=len(yaws) or
         not numeric(scale) or scale==0 or not all(yaws |> numeric(~)) or
-        not all([for (p in positions) vector(p,3)])) raise error("scene3d: invalid scatter transforms");
+        not all([for (p in positions) vector(p,3)])) raise error("scene: invalid scatter transforms");
     [for (i,p in positions,let angle=float(yaws[i]),let cy=cos(angle),let sy=sin(angle))
         [cy*scale,(0.0*sy+0.0)*scale,(-sy+0.0)*scale,0.0,
          -cy*0.0*scale,(-0.0*sy*0.0+1.0)*scale,(sy*0.0+0.0)*scale,0.0,
@@ -64,7 +64,7 @@ pub fn scatter(positions,yaws,scale:float) array^ {
 // an affine axis extremum selects one endpoint per input axis; eight corner transforms are redundant.
 pub fn bounds(m,lo,hi) map^ {
     let checked=if (not vector(m,16) or not vector(lo,3) or not vector(hi,3))
-        raise error("scene3d: invalid matrix or bounds");
+        raise error("scene: invalid matrix or bounds");
     {lo:[for (r in 0 to 2)
         m[r]*(if (m[r]<0) hi[0] else lo[0])+m[4+r]*(if (m[4+r]<0) hi[1] else lo[1])+
         m[8+r]*(if (m[8+r]<0) hi[2] else lo[2])+m[12+r]],

@@ -1,6 +1,6 @@
 // Metropolis uses the reference's mesh-derived ground and wall probes.
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
+import s: lambda.scene
+import camera: lambda.scene.camera
 import resources: ~~.mod_resources
 
 pub let GROUND_NORMAL = 0.72

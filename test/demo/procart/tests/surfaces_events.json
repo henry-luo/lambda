@@ -59,7 +59,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280,
@@ -79,7 +79,7 @@
     {
       "type": "snapshot_surface",
       "name": "surfaces-seed",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280
@@ -100,7 +100,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280,
@@ -118,7 +118,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280,
@@ -149,7 +149,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280,
@@ -167,7 +167,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280,
@@ -187,7 +187,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#grammar-scene",
       "width": 400,
       "height": 280,

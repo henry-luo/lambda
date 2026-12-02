@@ -2,7 +2,7 @@
 // every fish, the otter and the camera rig), sun and sky light, the cove, the ripple and splash
 // emitters, and every clip. After this the host only sends pose targets, clip commands and
 // particle spawns; the scene's DOM never changes, so it is never re-projected.
-import s: lambda.scene3d
+import s: lambda.scene
 import physics: lambda.physics
 import cam: ~~.midtown.mod_camera
 import u: ~~.midtown.mod_util

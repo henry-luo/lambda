@@ -1,4 +1,4 @@
-let scene=<scene3d
+let scene=<scene
     <physics gravity: [0.0,-10.0,0.0], timestep: 0.01>
     <'rigid-body' id: "ball", type: 'dynamic', position: [0.0,10.0,0.0],
         <collider id: "ball-shape", shape: 'sphere', radius: 0.5, density: 2.0>

@@ -43,7 +43,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -51,7 +51,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "fields": {
         "runtime_faulted": 0,
@@ -72,7 +72,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -93,7 +93,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#city",
       "fields": {
         "runtime_faulted": 0
@@ -133,7 +133,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -141,7 +141,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "fields": {
         "runtime_faulted": 0,
@@ -162,7 +162,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -183,7 +183,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#city",
       "fields": {
         "runtime_faulted": 0
@@ -223,7 +223,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -231,7 +231,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "fields": {
         "runtime_faulted": 0,
@@ -252,7 +252,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -287,7 +287,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#city",
       "fields": {
         "runtime_faulted": 0
@@ -327,7 +327,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -335,7 +335,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "fields": {
         "runtime_faulted": 0,
@@ -356,7 +356,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garage-preview",
       "width": 600,
       "height": 300,
@@ -377,7 +377,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#city",
       "fields": {
         "runtime_faulted": 0

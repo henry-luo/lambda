@@ -19,7 +19,7 @@ which deferred "GPU compositing of layers" (its §5). Design items continue that
 document's ledger as C1–C7; questions continue its Q-series from Q7.
 
 **Scope:** the live window's presentation of native graphics viewports
-(`<scene3d>` now, WebGL2 `<canvas>` in Phase II) and of the page content around
+(`<scene>` now, WebGL2 `<canvas>` in Phase II) and of the page content around
 them. Every CPU output path keeps the published-snapshot path: PNG/JPEG/SVG/PDF
 export, paged output, headless replays, and pixels read by tests or scripts.
 
@@ -50,7 +50,7 @@ its §5 and Appendix S.
 
 ## 1. The problem, measured
 
-Midtown, a full-window `<scene3d>` under a translucent HUD, on a 2× Retina
+Midtown, a full-window `<scene>` under a translucent HUD, on a 2× Retina
 MacBook in a 1280×800 window, release build
 ([evidence](../impl/Radiant_Scene3d_Phase1.md#retina-frame-pacing-midtown-2026-11-02)):
 
@@ -74,7 +74,7 @@ per frame ([Animation_Repaint §2.4](Radiant_Design_Animation_Repaint.md#24-how-
 
 Verified against the working tree of 2026-11-02:
 
-1. **Produce.** Each `<scene3d>` owns a `NativeGlContext`. Each WebGL canvas
+1. **Produce.** Each `<scene>` owns a `NativeGlContext`. Each WebGL canvas
    does too. A context is a hidden 1×1 GLFW window with a 4.1 core profile on
    macOS, created with no share context: no two contexts share objects. Before
    the page records, `scene3d_prepare_document` renders each dirty scene into an

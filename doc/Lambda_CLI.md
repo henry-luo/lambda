@@ -190,7 +190,7 @@ lambda convert <input> [-f <from>] -t <to> -o <output> [options]
 
 `mark`, `json`, `xml`, `html`, `yaml`, `toml`, `ini`, `css`, `jsx`, `mdx`, `latex`, `rst`, `org`, `wiki`/`wiki:<flavor>`, `asciidoc`/`adoc`, `man`/`troff`, `typst`, `eml`, `vcf`/`vcard`, `ics`/`ical`/`icalendar`, `textile`, `text`, `markdown`/`md`, `math-ascii`, `math-latex`, `math-typst`, `math-mathml`, `properties`, `docx`, `gltf`, `glb`
 
-For `gltf` and `glb` the input is loaded as a 3D scene asset (OBJ/MTL, glTF/GLB, A3D, STL or PLY); `-f` then names the source model format instead of a data format. `glb` is written as binary. See the [glTF export mapping](../vibe/radiant/Radiant_Design_WebGL.md#gltf-and-glb-export).
+For `gltf` and `glb` the input is loaded as a 3D scene asset (OBJ/MTL, glTF/GLB, A3D, STL or PLY); `-f` then names the source model format instead of a data format. `glb` is written as binary. See the [glTF export mapping](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export).
 
 The input format flag `-f` supports colon-separated `type:flavor` syntax (e.g., `graph:mermaid`).
 
@@ -438,13 +438,8 @@ lazy (**S12.4.1v2/S14.3.1v2**). Members are read directly from the retained
 archive without extraction. Invalid archives and deferred member failures use
 the existing input errors.
 
-**Binary glTF models:** `lambda view model.glb` opens the light Scene3D viewer
-through the bundled `lambda.scene3d` package (D9.3.4, D9.5.6v2). Drag to orbit,
-Shift-drag to pan, scroll to zoom, and press **R** to fit the model. The right
-panel exposes display and lighting settings, with skeleton, point size,
-imported lights, and animation controls available when the model contains them.
-Checked animation clips play and loop together. **Play all** starts every clip
-from its first frame.
+**Binary glTF models:** `lambda view model.glb` opens the Scene3D viewer. See
+the [GLB viewer controls and supported profile](../vibe/radiant/Radiant_Design_GLB_VRM.md#current-glb-viewer).
 
 **Word documents:** `lambda view report.docx` renders the supported paragraphs,
 headings, text formatting, lists, tables, links, and embedded images through

@@ -1,6 +1,6 @@
 // Bounds are measured from the GLBs using their authored node transforms;
 // scale and offsets follow Downtown Driving's 4.65 m footprint and ground alignment.
-import s: lambda.scene3d
+import s: lambda.scene
 import resources: ~~.mod_resources
 
 pub let CARS = [

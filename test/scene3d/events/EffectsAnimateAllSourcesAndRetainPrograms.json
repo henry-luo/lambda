@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_script",
-      "js": "document.querySelectorAll('scene3d').length===5 && document.querySelectorAll('.effect-card').length===5"
+      "js": "document.querySelectorAll('scene').length===5 && document.querySelectorAll('.effect-card').length===5"
     },
     {
       "type": "click",
@@ -32,14 +32,14 @@
       "js": "document.querySelector('#source-text').getAttribute('aria-pressed')==='true'"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -47,7 +47,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -60,14 +60,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -77,14 +77,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -95,7 +95,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "fields": {
         "shader_links": {
@@ -107,14 +107,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -122,7 +122,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -135,14 +135,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -152,14 +152,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -170,7 +170,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "fields": {
         "shader_links": {
@@ -182,14 +182,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -197,7 +197,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -210,14 +210,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -227,14 +227,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -245,7 +245,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "fields": {
         "shader_links": {
@@ -257,14 +257,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -272,7 +272,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -285,14 +285,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -302,14 +302,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -320,7 +320,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "fields": {
         "shader_links": {
@@ -332,14 +332,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -347,7 +347,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -360,14 +360,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -377,14 +377,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -395,7 +395,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "fields": {
         "shader_links": {
@@ -407,38 +407,38 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 480,
       "height": 240,
@@ -460,14 +460,14 @@
       "js": "document.querySelector('#source-svg').getAttribute('aria-pressed')==='true'"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -475,7 +475,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -488,14 +488,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -505,14 +505,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -523,7 +523,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "fields": {
         "shader_links": {
@@ -535,14 +535,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -550,7 +550,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -563,14 +563,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -580,14 +580,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -598,7 +598,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "fields": {
         "shader_links": {
@@ -610,14 +610,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -625,7 +625,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -638,14 +638,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -655,14 +655,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -673,7 +673,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "fields": {
         "shader_links": {
@@ -685,14 +685,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -700,7 +700,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -713,14 +713,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -730,14 +730,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -748,7 +748,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "fields": {
         "shader_links": {
@@ -760,14 +760,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -775,7 +775,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -788,14 +788,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -805,14 +805,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -823,7 +823,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "fields": {
         "shader_links": {
@@ -835,31 +835,31 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 2
@@ -880,14 +880,14 @@
       "js": "document.querySelector('#source-raster').getAttribute('aria-pressed')==='true' && document.querySelector('#original-image').getAttribute('src')==='../../photo/assets/coast.jpg' && Array.from(document.querySelectorAll('scene3d texture')).every(t=>t.getAttribute('src')==='../../photo/assets/coast.jpg')"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -895,7 +895,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -908,14 +908,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -925,14 +925,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -943,7 +943,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "fields": {
         "shader_links": {
@@ -955,14 +955,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -970,7 +970,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -983,14 +983,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -1000,14 +1000,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -1018,7 +1018,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "fields": {
         "shader_links": {
@@ -1030,14 +1030,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -1045,7 +1045,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -1058,14 +1058,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -1075,14 +1075,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -1093,7 +1093,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "fields": {
         "shader_links": {
@@ -1105,14 +1105,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -1120,7 +1120,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -1133,14 +1133,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -1150,14 +1150,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -1168,7 +1168,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "fields": {
         "shader_links": {
@@ -1180,14 +1180,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -1195,7 +1195,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -1208,14 +1208,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 2
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -1225,14 +1225,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 8
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -1243,7 +1243,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "fields": {
         "shader_links": {
@@ -1255,31 +1255,31 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 2
@@ -1298,28 +1298,28 @@
       "js": "document.querySelector('#strength-value').textContent==='0%' && document.querySelector('#gallery').getAttribute('data-strength')==='0'"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
       "name": "zero-channel-split"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#channel-split",
       "op": "seek",
       "seconds": 3
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "width": 240,
       "height": 120,
@@ -1330,7 +1330,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#channel-split",
       "fields": {
         "shader_links": {
@@ -1342,28 +1342,28 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
       "name": "zero-liquid-distort"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#liquid-distort",
       "op": "seek",
       "seconds": 3
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 240,
       "height": 120,
@@ -1374,7 +1374,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "fields": {
         "shader_links": {
@@ -1386,28 +1386,28 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
       "name": "zero-rolling-distort"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#rolling-distort",
       "op": "seek",
       "seconds": 3
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "width": 240,
       "height": 120,
@@ -1418,7 +1418,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#rolling-distort",
       "fields": {
         "shader_links": {
@@ -1430,28 +1430,28 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
       "name": "zero-sliding-door"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#sliding-door",
       "op": "seek",
       "seconds": 3
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "width": 240,
       "height": 120,
@@ -1462,7 +1462,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#sliding-door",
       "fields": {
         "shader_links": {
@@ -1474,28 +1474,28 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
       "name": "zero-flies"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#flies",
       "op": "seek",
       "seconds": 3
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "width": 240,
       "height": 120,
@@ -1506,7 +1506,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#flies",
       "fields": {
         "shader_links": {
@@ -1590,7 +1590,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#liquid-distort",
       "width": 480,
       "height": 240,

@@ -1,5 +1,5 @@
 // S12.1.3: topology, placement and routing are pure values shared by the builder and simulation.
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 import items: .mod_items
 
 pub let span = 2.6

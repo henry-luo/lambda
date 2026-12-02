@@ -141,7 +141,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#cove",
       "fields": {
         "runtime_faulted": 0

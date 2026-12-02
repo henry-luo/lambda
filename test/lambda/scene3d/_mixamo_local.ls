@@ -3,7 +3,7 @@
 // README lists the steps: fetch the two Mixamo exports Three.js r186 ships into
 // temp/mixamo/, write their reference poses there with _oracle.mjs, then run
 // this script. Every line should read true.
-import motion: lambda.scene3d.motion
+import motion: lambda.scene.motion
 import o: .mod_motion_oracle
 
 let dir = "temp/mixamo/"

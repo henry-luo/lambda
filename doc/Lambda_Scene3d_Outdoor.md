@@ -7,8 +7,8 @@ remain authoritative. See the [design](../vibe/radiant/Radiant_Design_WebGL.md#o
 and [qualification record](../vibe/impl/Radiant_Impl_Scene3d_Eden.md).
 
 ```lambda
-import s: lambda.scene3d
-import o: lambda.scene3d.outdoor
+import s: lambda.scene
+import o: lambda.scene.outdoor
 let grass=o.foliage({id:"grass",'wind-strength':0.2,'wind-height':1.0})
 let water=o.water(0.4,{id:"water"})
 s.normalize(s.scene([

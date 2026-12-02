@@ -6,8 +6,8 @@
 // as the OpenLiberty project's Godot vehicle prototype; the city, rules and art are original.
 // Open with ./lambda.exe demo midtown
 import dom
-import runtime: lambda.scene3d.runtime
-import scene_dom: lambda.scene3d.dom
+import runtime: lambda.scene.runtime
+import scene_dom: lambda.scene.dom
 import v: .mod_vehicle
 import ms: .mod_mission
 import cam: .mod_camera
@@ -371,7 +371,7 @@ on pointerdown(evt) {
         st = {*: manual, touch: present.set_key(manual.touch, held, true), drag: {pedal: held}}
         return 'prevent-default'
     }
-    if (dom.closest(evt.target, "scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target, "scene") == null) { return 'pass' }
     dom.focus_set((st.handles.scene)^, false)
     dom.set_pointer_capture(st.handles.scene, evt.pointerId)
     st = {*: st, drag: {pedal: null, x: evt.clientX, y: evt.clientY}}

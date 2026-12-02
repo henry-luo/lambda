@@ -3,10 +3,10 @@
 // command, camera attributes, and HUD changes through the presentation channel. Bodies apply their
 // targets on the next physics tick, so the camera follows the pose sent last frame, the one on screen.
 import dom
-import runtime: lambda.scene3d.runtime
+import runtime: lambda.scene.runtime
 import ps: lambda.physics.scene
-import scene_dom: lambda.scene3d.dom
-import t: lambda.scene3d.transform
+import scene_dom: lambda.scene.dom
+import t: lambda.scene.transform
 import numbers: ~~.mod_number_text
 import u: .mod_util
 import city: .mod_city

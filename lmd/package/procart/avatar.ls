@@ -3,7 +3,7 @@ import c: ._common
 import old: ._avatar_v1
 import forms: ._avatar_forms
 import motion: ._avatar_motion
-import s: lambda.scene3d
+import s: lambda.scene
 import color: lambda.color
 
 pub let FORMS=old.FORMS

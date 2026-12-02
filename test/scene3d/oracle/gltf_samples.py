@@ -71,7 +71,7 @@ def run(directory, executable, minimum):
     for model in MODELS:
         description = directory / f'{model}.json'
         # input reads the browser's shared framing; model conversion still starts from the original glTF.
-        script = ('import s: lambda.scene3d\nlet d = input(' + json.dumps(str(description.relative_to(ROOT))) + ", 'json')^\n" +
+        script = ('import s: lambda.scene\nlet d = input(' + json.dumps(str(description.relative_to(ROOT))) + ", 'json')^\n" +
             'let asset = s.load(' + json.dumps(str((directory / f'Models/{model}/glTF/{model}.gltf').relative_to(ROOT))) + ')^;\n' +
             '''<html <head <style "html,body{margin:0;background:#202428}scene3d{display:block}">>
 <body (s.scene([s.camera({id: "camera", position: d.position, target: d.target, near: d.near, far: d.far, fov: 45}),

@@ -1,10 +1,10 @@
 // Mesh buffers for Midtown: {positions, normals, uvs, indices[, colors]}, merged per material and
 // turned into scene3d buffer geometry. Faces wind counter-clockwise seen from outside. People are
 // modelled facing +Z with the ground at y = 0; car bodies live in mod_car_mesh, trees in mod_scenery_mesh.
-import s: lambda.scene3d
+import s: lambda.scene
 import prim: lambda.procart.primitive
-import v: lambda.scene3d.camera
-import t: lambda.scene3d.transform
+import v: lambda.scene.camera
+import t: lambda.scene.transform
 import u: .mod_util
 
 let UNIT_UV = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0]

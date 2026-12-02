@@ -1,6 +1,6 @@
 // PG16 / S12.1.1v3: family activity changes articulated presentation without regenerating morphology.
 import animal: lambda.procart.animal
-import s: lambda.scene3d
+import s: lambda.scene
 fn description(family) element {
  let attrs={version:1,generator_version:1,seed:2026,parameters:{}}
  if (family=="bird") <bird *:attrs> else if (family=="rabbit") <rabbit *:attrs> else if (family=="frog") <frog *:attrs>

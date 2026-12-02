@@ -10,7 +10,7 @@ h1{font-size:38px;font-weight:400;letter-spacing:6px;margin:0}
 button{border:1px solid #33445c;border-radius:5px;background:#142238;color:#cfdef0;padding:7px 10px;font-size:12px;cursor:pointer}
 button:hover{background:#243c58;border-color:#74ded3}
 button[aria-pressed="true"]{background:#244a51;border-color:#74ded3;color:#b9fff0}
-button:focus-visible,scene3d:focus-visible{outline:2px solid #74ded3;outline-offset:3px}
+button:focus-visible,scene:focus-visible{outline:2px solid #74ded3;outline-offset:3px}
 #navigation-help{font-size:11px;max-width:none;color:#849bb7;margin:0 0 4px}
 .caption{display:flex;justify-content:space-between;gap:24px;border-top:1px solid #243044;padding-top:18px}
 h2{font-size:15px;font-weight:400;color:#e6c9a5;margin:0 0 8px}

@@ -71,7 +71,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -85,7 +85,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -133,7 +133,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -147,7 +147,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -195,7 +195,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -209,7 +209,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -257,7 +257,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -271,7 +271,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -319,7 +319,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -333,7 +333,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -381,7 +381,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -395,7 +395,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -443,7 +443,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -457,7 +457,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 700,
       "height": 600,
@@ -618,7 +618,7 @@
     {
       "type": "snapshot_surface",
       "name": "foliage-seed",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320
@@ -639,7 +639,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -664,7 +664,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,
@@ -691,7 +691,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 400,
       "height": 320,

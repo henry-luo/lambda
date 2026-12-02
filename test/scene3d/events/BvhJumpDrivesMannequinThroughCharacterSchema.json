@@ -8,14 +8,14 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#jumper-view",
       "width": 200,
       "height": 240
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#jumper-view",
       "seconds": 0
@@ -23,14 +23,14 @@
     {
       "type": "snapshot_surface",
       "name": "rest",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#jumper-view",
       "width": 200,
       "height": 240
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#jumper-view",
       "width": 200,
       "height": 240,
@@ -59,14 +59,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#jumper-view",
       "seconds": 0.5
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#jumper-view",
       "width": 200,
       "height": 240,
@@ -83,7 +83,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#jumper-view",
       "width": 200,
       "height": 240,

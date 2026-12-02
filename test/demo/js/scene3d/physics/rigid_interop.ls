@@ -2,7 +2,7 @@ import rigid: ~~.~~.~~.scene3d.physics.mod_rigid
 import navigation: ~~.~~.~~.scene3d._navigation
 
 <html
-    <head <link rel:"stylesheet",href:"../../../scene3d/demo.css"><title "Lambda physics"><style "body { margin: 24px; background: #171c25; color: #edf2f8; font-family: sans-serif; } scene3d { display: block; }">>
+    <head <link rel:"stylesheet",href:"../../../scene3d/demo.css"><title "Lambda physics"><style "body { margin: 24px; background: #171c25; color: #edf2f8; font-family: sans-serif; } scene { display: block; }">>
     <body
         navigation.breadcrumbs("Basic rigid bodies", "../../../scene3d/index.html");
         <h1 "Native rigid-body physics">

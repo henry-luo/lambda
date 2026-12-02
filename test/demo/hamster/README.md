@@ -176,7 +176,7 @@ handles native events, files, and frame scheduling.
 
 Scene descriptions and simulation are pure values (**S12.1.3**); handlers own
 effects through the documented package boundary (**D9.3.4 / D9.5.6**).
-Retained DOM ownership follows **D5.5.1**. Shared `lambda.scene3d.dom` helpers
+Retained DOM ownership follows **D5.5.1**. Shared `lambda.scene.dom` helpers
 serve Hamlet, Aquarium, and CellScope. `history_snapshot` reuses the existing
 editor undo/redo implementation, and shared surface grid indices serve sphere,
 torus, and tunnel geometry. No engine or formal-spec ruling changes are made.

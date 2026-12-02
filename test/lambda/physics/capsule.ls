@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-let scene=<scene3d
+let scene=<scene
     <physics gravity:[0.0,-10.0,0.0],timestep:0.01>
     <'rigid-body' id:"floor",type:'fixed',position:[0.0,-0.5,0.0],
         <collider id:"floor-shape",shape:'box',size:[20.0,1.0,20.0]>>
@@ -9,7 +9,7 @@ let scene=<scene3d
 >;
 let trace=physics.simulate(scene,{steps:1000,sample_every:100,bodies:["capsule"]})^;
 let settled=trace.frames[10].bodies[0];
-let queries=<scene3d <physics>
+let queries=<scene <physics>
     <'rigid-body' id:"capsule",type:'fixed',
         <collider id:"shape",shape:'capsule',radius:0.25,height:1.0>>
 >;
@@ -20,12 +20,12 @@ let hits=physics.query(queries,[
     {type:"point",origin:[0.24,0.74,0.0]},
     {type:"aabb",origin:[0.24,0.74,0.0],size:[0.0,0.0,0.0]}
 ])^;
-let metadata=<scene3d *[<physics gravity:[0.0,0.0,0.0]>,
+let metadata=<scene *[<physics gravity:[0.0,0.0,0.0]>,
     physics.attach(<mesh>,{id:"logical",type:'dynamic',
         colliders:[{id:"metadata-shape",shape:'capsule',radius:0.25,height:0.0}]})^]
 >;
 let sphere=physics.simulate(metadata,{steps:0})^;
-let invalid=<scene3d <physics>
+let invalid=<scene <physics>
     <'rigid-body' id:"bad",type:'dynamic',<collider id:"bad-shape",shape:'capsule',height:-1.0>>
 >;
 let checks={

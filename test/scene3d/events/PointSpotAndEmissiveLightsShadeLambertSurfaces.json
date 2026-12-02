@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#point",
       "width": 128,
       "height": 128,
@@ -36,7 +36,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#cutoff",
       "width": 128,
       "height": 128,
@@ -54,7 +54,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#spot",
       "width": 128,
       "height": 128,
@@ -81,7 +81,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#emissive",
       "width": 128,
       "height": 128,

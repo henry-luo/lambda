@@ -9,8 +9,8 @@ in [the Phase II evidence](../impl/Radiant_WebGL_Phase2.md). On 2026-10-08 the u
 Lambda-element scene package and native Radiant rendering for Phase I, with
 the JS WebGL wrapper and Three.js execution deferred to Phase II. First-party
 system OpenGL, ANGLE as reference only, and desktop GLSL acceptance remain
-selected. The user also selected `<scene3d>` and SVG-style HTML sizing through
-`viewBox`. Phase I implements the explicit `lambda.scene3d` package and the
+selected. The user also selected `<scene>` and SVG-style HTML sizing through
+`viewBox`. Phase I implements the explicit `lambda.scene` package and the
 bounded native 3D mapping below.
 On 2026-10-08 the user selected Phase III: richer interactive Three.js scenes
 and Three.js-style animation evaluated by an extension of the existing SVG
@@ -27,8 +27,8 @@ for §7's later presentation path; it revises §5's context sharing (Appendix S)
 
 **Date:** 2026-10-08
 
-**Scope:** Phase I provides the `lambda.scene3d` package and
-`<scene3d>` element, embedded alongside HTML/SVG and rendered by Radiant over
+**Scope:** Phase I provides the `lambda.scene` package and
+`<scene>` element, embedded alongside HTML/SVG and rendered by Radiant over
 system OpenGL. Phase II adds the JS WebGL API around the shared graphics core
 and validates Three.js. Phase III adds image textures, PBR, shadows,
 postprocessing, controls/picking, complete selected Three.js recovery, and
@@ -166,21 +166,21 @@ are context infrastructure, not native child-window overlays in the page.
 
 ### Selected viewport name and recommended package
 
-**`<scene3d>` is the selected embedded viewport name.** It identifies the 3D
+**`<scene>` is the selected embedded viewport name.** It identifies the 3D
 scene when mixed with HTML and SVG. Its HTML sizing follows SVG viewport and
 `viewBox` behavior (§7). The earlier tag alternatives are retained in Appendix S.
 
-**`lambda.scene3d`** is the implemented general 3D graphics package, alongside
-the selected `<scene3d>` element name.
+**`lambda.scene`** is the implemented general 3D graphics package, alongside
+the selected `<scene>` element name.
 
 The earlier `import graphics: lambda.3d` suggestion fails current parsing, while
-`lambda.scene3d` uses the existing dotted-name syntax (S16.9.6/S16.9.8).
+`lambda.scene` uses the existing dotted-name syntax (S16.9.6/S16.9.8).
 This recommends an ordinary name, not a grammar exception. Under D9.3.4 this
 is a general graphics package beneath `lambda.<package>`; document-format
 adapters may consume it without changing the reserved namespace hierarchy.
 
-Provide an explicit public `lmd/package/scene3d.ls` entry module, with helpers
-under `lmd/package/scene3d/`, following the existing `lambda.slide` pattern.
+Provide an explicit public `lmd/package/scene.ls` entry module, with helpers
+under `lmd/package/scene/`, following the existing `lambda.slide` pattern.
 There is no implicit directory index. The package provides scene types,
 constructors, reusable geometry/material descriptions, validation, and pure
 transform helpers. GPU creation and drawing remain in Radiant; package
@@ -201,7 +201,7 @@ vocabulary.
 ```lambda
 <div class: "preview",
     <h2 "Native 3D preview">
-    <scene3d width: 640, height: 360, viewBox: "0 0 640 360",
+    <scene width: 640, height: 360, viewBox: "0 0 640 360",
         preserveAspectRatio: "xMidYMid meet", camera: "main", background: "#20242b",
         <camera id: "main", type: 'perspective', fov: 50,
             near: 0.1, far: 100.0, position: [0.0, 0.0, 4.0],
@@ -235,7 +235,7 @@ class and option.
 
 | Lambda description | Native meaning / Three.js concept |
 |---|---|
-| `<scene3d>` | Scene plus embedded viewport; SVG-style width/height, `viewBox`/`preserveAspectRatio`, background, active camera ID, and a 3D subtree. `environment` names an environment resource; `environment-intensity` defaults to 1. `tone-mapping` is `'none'` (default), `'neutral'` or `'aces'`; `exposure` defaults to 1. `max-pixel-ratio` (positive, default unlimited) caps the device pixels per CSS pixel the scene renders at; above the cap the frame renders at the cap and the GPU upsamples it once, filtering the encoded sRGB bytes, into the published snapshot at the page's raster scale. Render stats report both `raster_*` (rendered) and `output_*` (published) sizes. |
+| `<scene>` | Scene plus embedded viewport; SVG-style width/height, `viewBox`/`preserveAspectRatio`, background, active camera ID, and a 3D subtree. `environment` names an environment resource; `environment-intensity` defaults to 1. `tone-mapping` is `'none'` (default), `'neutral'` or `'aces'`; `exposure` defaults to 1. `max-pixel-ratio` (positive, default unlimited) caps the device pixels per CSS pixel the scene renders at; above the cap the frame renders at the cap and the GPU upsamples it once, filtering the encoded sRGB bytes, into the published snapshot at the page's raster scale. Render stats report both `raster_*` (rendered) and `output_*` (published) sizes. |
 | `<group>` | Hierarchy and inherited transforms, corresponding to Group/Object3D. |
 | `<camera type:'perspective'/'orthographic'>` | Position/target or orientation, near/far planes; perspective uses FOV and optional `infinite-far:true`, orthographic permits near 0 and uses positive `view_height` (full vertical scene span). |
 | `<light type:'ambient'/'hemisphere'/'directional'/'point'/'spot'>` | Color/intensity; directional and spot lights aim from `position` toward `target`. Point and spot lights fall off with inverse-square distance, cut off smoothly at `distance` (0 = unbounded). A spot's `angle` (radians, default π/3, at most π/2) is its outer cone edge; `penumbra` (0..1) softens that fraction of the cone. At most eight directional/point/spot lights, plus ambient and one hemisphere light per scene/environment. Hemisphere light uses `color`, `ground-color` (default white), and the direction toward its position. Directional, spot and point lights opt into shadows with `cast-shadow`; settings and limits are in §5. |
@@ -246,7 +246,7 @@ class and option.
 | Shader material | `type:'shader'` takes GLSL 330 `vertex` and `fragment` bodies behind a host prefix (the built-in attributes `position`, `normal`, `uv`, `uv1`, `color`, `tangent`, `instance_matrix`; the uniforms `model_matrix`, `view_matrix`, `projection_matrix`, `camera_position`; the output `fragment_color`, linear and premultiplied when `transparent`), `color` stays vec3 for RGB/default geometry and becomes vec4 for RGBA geometry; custom shaders apply their own map coordinates. Plus a `uniforms` map of numbers, number arrays, `#rrggbb` colors (linear) or texture IDs for `sampler2D`. Every active uniform needs a value of its declared type. Tracks animate them as `<material>.uniforms.<name>`; linked programs survive re-projection while their source is unchanged ([SH1, SH2, SH6](../impl/Radiant_Impl_Scene3d_Shaders.md)). `alpha-to-coverage` antialiases cut-out alpha. A sampler uniform may also name a simulation variable as `"<simulation>.<variable>"`, read at its latest records. |
 | `<simulation>` | GPU simulation state ([SH5, SH6](../impl/Radiant_Impl_Scene3d_Shaders.md)): `id` (no dots), integer `width` × `height` records (at most 262144), `timestep` (default 1/60 s, in (0, 1]), a `uniforms` map of numbers, number arrays and colors that must include a numeric `time`, and one to four `<variable name shader initial?>` children. Each variable is a pair of RGBA32F targets; a step renders every variable with its fragment `shader` body, which reads all variables' previous records through samplers named after them, plus `resolution` (vec2) and `delta` (the timestep), and writes `fragment_color`. The simulation advances in fixed steps toward its `time` uniform (driven by a track such as `<simulation>.uniforms.time`), at most 240 per frame before it resynchronizes; time moving backwards restarts it from `initial` (zeros when omitted). It belongs to the viewport and survives re-projection while its id, size, timestep, variables, shaders and initial records are unchanged. |
 | `<environment>` | Scene content captured from its origin for lighting/reflections, or `src` naming a local equirectangular Radiance `.hdr` image; content and `src` are exclusive. Content may contain groups, meshes, lights and resources, but no cameras, nested environments or shadow-casting lights. `background` defaults to black, `near` to 0.1 and `far` to 100. It is never drawn in the view. `s.environment('room'/'sky'/'image', options)` constructs one. |
-| Image effect presets | `lambda.scene3d.effects` builds channel split, liquid/rolling distortion, sliding doors and flies as ordinary shader materials, with a periodic `phase` clip. Raster images, SVG files and pure SVG values share the texture path; SVG rasterization uses the existing image renderer with bounded dimensions and a separate straight-alpha upload. **S12.1.1v3 / D9.3.4 / D9.5.6** retain the package/host boundary. See the [API](../../doc/Lambda_Scene3d_Effects.md) and [implementation record](../impl/Radiant_Impl_Scene3d_Effects.md). |
+| Image effect presets | `lambda.scene.effects` builds channel split, liquid/rolling distortion, sliding doors and flies as ordinary shader materials, with a periodic `phase` clip. Raster images, SVG files and pure SVG values share the texture path; SVG rasterization uses the existing image renderer with bounded dimensions and a separate straight-alpha upload. **S12.1.1v3 / D9.3.4 / D9.5.6** retain the package/host boundary. See the [API](../../doc/Lambda_Scene3d_Effects.md) and [implementation record](../impl/Radiant_Impl_Scene3d_Effects.md). |
 | `<postprocessing>` / `<effect>` | One direct scene child holds up to eight ordered color effects. `type:'bloom'` reads opaque HDR radiance and takes nonnegative `strength`/`threshold`/`radius`; defaults 1/1/2, with radius in logical viewport pixels and an opaque background required. `type:'fxaa'` is a directional display-color FXAA profile. `type:'shader'` takes a GLSL fragment body and authored `uniforms`, behind host `color_input`, `resolution` and `fragment_color`, preserving input alpha. Linear effects precede display effects; custom `domain` defaults to `'linear'`, or `'display'` after tone mapping and transparent draws. Effect IDs bind numeric/uniform tracks through the shared clock (**S12.1.1v3 / D5.5.2**). [Continuation](../impl/Radiant_Impl_Scene3d_Three_Features.md) |
 | Scene-local resource definitions/references | Optional shared geometry/material/texture IDs; native caches own derived GPU resources. |
 
@@ -262,7 +262,7 @@ ranges, malformed arrays, or unknown geometry/material types produce diagnostics
 instead of silent output.
 
 The scientific chart extension reuses this native boundary (**D9.5.6**):
-`lambda.scene3d.camera` provides pure projection, clipping, rays, billboards,
+`lambda.scene.camera` provides pure projection, clipping, rays, billboards,
 and orbit/pan/zoom calculations under **S12.1.1v3**. SVG/PDF export embeds the
 same document-owned scene snapshot (**D5.5.1**), with labels remaining vector
 content. Full Radiant exports lazily acquire a hidden graphics host when scene
@@ -396,7 +396,7 @@ point/sprite/line export are diagnosed. The default 1px viewport sizing follows
 the unlit restriction is Lambda's selected profile, including when source
 normals are present.
 
-`lambda.scene3d.picking.hit(camera,node,geometry,x,y,world?)` queries resolved
+`lambda.scene.picking.hit(camera,node,geometry,x,y,world?)` queries resolved
 buffer data using a prepared `scene3d.camera` and final group/object/instance
 matrix (identity by default). It returns the nearest covered source vertex or
 segment with `object`, `source_index`, `primitive_index`, `position` and ray
@@ -781,7 +781,7 @@ last published page snapshot.
 
 ### SVG-style HTML sizing, viewBox, and resize
 
-**Selected policy:** `<scene3d>` follows inline SVG sizing within HTML. CSS
+**Selected policy:** `<scene>` follows inline SVG sizing within HTML. CSS
 determines its viewport; `viewBox` determines how a logical projected frame
 fits that viewport. Use the existing replaced-content sizing machinery for
 width/height, percentages, `auto`, min/max constraints, and flex/grid placement.
@@ -922,7 +922,7 @@ extension only when its native support and adapter behavior are implemented.
 
 On this path, Three.js retains its own scene graph in LambdaJS and submits
 imperative WebGL calls. It does not require a second native scene graph or
-round-trip through `<scene3d>` for each draw. Both clients reuse the GL provider,
+round-trip through `<scene>` for each draw. Both clients reuse the GL provider,
 resource mechanisms, shader services, and image-presentation path.
 
 Phase II's initial library fixtures cover renderer startup/indexed drawing,
@@ -1029,7 +1029,7 @@ flowchart TD
 
 Add typed vector/quaternion samplers and weighted action mixing to that shared
 engine where SVG has no equivalent. Keep parsing and property bindings at the
-edges: SVG resolves presentation attributes, native `<scene3d>` resolves
+edges: SVG resolves presentation attributes, native `<scene>` resolves
 document-owned animated scene properties, and a declared JS/native animation
 bridge applies sampled values to Three.js objects. Native samples use an
 animated-value overlay without rewriting authored Lambda data or SVG base
@@ -1256,7 +1256,7 @@ scene or Three.js GPU resources.
 | STL, ASCII or binary | `.stl` | `model/stl` | `<stl format, name/header, normals, positions, attributes>` |
 | PLY, ASCII or binary (either byte order) | `.ply` | `model/x-ply` | `<ply format, version, comments, obj_info, <element count, property…>…>` |
 
-FBX and BVH were added on 2026-10-21 by [Lambda_Pkg_Motion.md](../Lambda_Pkg_Motion.md) §3–§5: the binary FBX signature and the ASCII `; FBX` header, and BVH's leading `HIERARCHY`, are sniffed without a filename. Their scene path is not `scene3d-asset` but `input(source, {type: 'character'})`, converted by `lambda.scene3d.motion` (§15 below keeps its formats).
+FBX and BVH were added on 2026-10-21 by [Lambda_Pkg_Motion.md](../Lambda_Pkg_Motion.md) §3–§5: the binary FBX signature and the ASCII `; FBX` header, and BVH's leading `HIERARCHY`, are sniffed without a filename. Their scene path is not `scene3d-asset` but `input(source, {type: 'character'})`, converted by `lambda.scene.motion` (§15 below keeps its formats).
 
 STL and PLY were added on 2026-10-26; unlike the formats above they may be binary, so they parse in `lambda/input/input-mesh.cpp` from the byte span. An STL whose size equals `84 + 50 × facets` is binary even when its header begins with `solid`. STL facet arrays are typed ndarrays: binary files keep `float32`, ASCII text `float64`; `normals` is `[facets, 3]`, `positions` `[facets × 3, 3]`, and the binary per-facet attribute word appears as a `uint16` array only when one is nonzero. Each PLY element becomes a child named after it, with `count` and one attribute per property: scalar properties are typed columns (`uchar` → `uint8`, `float` → `float32`, …), list properties are arrays of row arrays. A property named `count` is rejected, as is a property-less element that declares rows. Both formats are detected by extension.
 
@@ -1267,7 +1267,7 @@ such as `v` and `newmtl` are too ambiguous for content sniffing. Filename-free
 glTF JSON follows ordinary JSON detection; use `gltf` explicitly for its
 minimal document checks. HTTP Content-Type lookup recognizes the four MIME
 types above. This raw mapping profile excludes GLB, binary M3D, IQM, and VOX.
-Native GLB scene conversion is covered separately in §15.
+See the [GLB scene conversion profile](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile).
 
 ```lambda
 let geometry = input("model.obj")^
@@ -1443,7 +1443,7 @@ extensions; selected macOS Phase III evidence is recorded
 
 | Location | Responsibility |
 |---|---|
-| `lmd/package/scene3d.ls` and `lmd/package/scene3d/` | Explicit public module, scene types/constructors, pure normalization and transform/geometry helpers (D9.3.1 / D9.3.4, S12.1.1v3). |
+| `lmd/package/scene.ls` and `lmd/package/scene/` | Explicit public module, scene types/constructors, pure normalization and transform/geometry helpers (D9.3.1 / D9.3.4, S12.1.1v3). |
 | Existing Lambda element/DOM admission and `radiant-dom` boundary | Admit the root/scene subtree as document-owned values; no direct runtime-to-GL link (D9.5.6). |
 | `radiant/layout_block.cpp`, `radiant/render_svg_inline.cpp`, shared declarations in `radiant/render.hpp`, and existing replaced-content dispatch | Reuse/extract SVG intrinsic sizing, viewBox validation, and fitting helpers; keep scene children out of HTML box layout; use float layout dimensions. |
 | `radiant/scene3d.cpp` and `radiant/scene3d_math.hpp` | Scene projection with SVG-style projected-frame fitting, references, transforms/cameras, geometry, materials/lights, draw ordering, invalidation, and document-owned caches. |
@@ -1531,7 +1531,7 @@ The following earlier directions were replaced by the user's revisions of
 2026-10-08, unless a later date is noted. They remain as history and do not
 constrain the current design.
 
-- ~~The root name remains proposed, with `<scene>` as an alternative to `<scene3d>`.~~ Replaced by §4: the user selected `<scene3d>`. `<scene>` was more generic; numeric-leading `<3d_scene>` failed bare parsing; `<canvas type:'webgl'>` described a backend rather than the declarative vocabulary. The package spelling remains a recommendation.
+- ~~The root name remains proposed, with `<scene>` as an alternative to `<scene>`.~~ Replaced by §4: the user selected `<scene>`. `<scene>` was more generic; numeric-leading `<3d_scene>` failed bare parsing; `<canvas type:'webgl'>` described a backend rather than the declarative vocabulary. The package spelling remains a recommendation.
 - ~~Default intrinsic size is 300 × 150 CSS pixels; resize updates the auto-aspect camera to the used viewport ratio.~~ Replaced by §7: SVG-style intrinsic sizing and viewBox fitting. A valid viewBox fixes the default camera's logical frame ratio; CSS resize fits that frame. The viewport ratio supplies the default camera aspect only without a valid viewBox.
 - ~~Implement JavaScript WebGL through the existing Canvas/DOM boundary, using ANGLE for OpenGL ES execution and shader translation.~~ Replaced by §1/§5: first-party host implementation over system desktop OpenGL; ANGLE is reference only.
 - ~~One native graphics provider owns its EGL display/device services. Each canvas owns an isolated EGL context and drawing-buffer resources.~~ Replaced by §4/§5: native desktop GL contexts and private FBO drawing buffers.
@@ -1546,7 +1546,7 @@ constrain the current design.
 
 ## 15. Asset loading into native scenes
 
-**D9.3.4**, **D5.1.3**, and **S12.1.1v3** apply: `lambda.scene3d` exposes
+**D9.3.4**, **D5.1.3**, and **S12.1.1v3** apply: `lambda.scene` exposes
 source-package constructors; the input layer resolves model dependencies and
 owns the resulting values; the document host owns graphics and playback.
 Section 14's raw `obj`, `mtl`, `gltf`, and `a3d` inputs retain their original
@@ -1554,7 +1554,7 @@ Lambda mappings. Asset loading is an additional conversion, selected internally
 by `input(source, {type: 'scene3d-asset', flavor: 'auto'})`.
 
 ```lambda
-import s: lambda.scene3d
+import s: lambda.scene
 let model = s.load("test/demo/scene3d/assets/loading/articulated.gltf",
     {id: "flag", autoplay: true, clip: "Wave"})^
 let viewport = s.normalize(s.scene([
@@ -1590,11 +1590,9 @@ The native scene's 127-byte ID limit also applies to composed IDs.
 
 OBJ material libraries resolve against the OBJ URL, and diffuse texture paths
 resolve against their own MTL URL. Library declarations are collected before
-meshes are converted. glTF buffer/image URIs resolve against the glTF URL.
-Existing URL/input services perform dependency acquisition; images use the
-existing document image path. The loader has no second network stack. Data URIs use the shared
-base64 decoder. Images stored in glTF buffer views become image data URIs for
-the existing image acquisition path. Missing dependencies produce input errors.
+meshes are converted. Existing URL/input services perform dependency acquisition;
+images use the existing document image path. Missing dependencies produce input
+errors. See the [glTF resource rules](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile).
 
 Decoded buffers are Input-owned binary values. Geometry, materials, skeletons,
 and tracks are rebuilt in the destination Input arena (**D5.1.3**), with no
@@ -1608,40 +1606,15 @@ component boundaries under **S2.6.4**. No new runtime value type is required.
 |---|---|---|
 | OBJ | Polygon faces, signed relative indices at the statement position, independent position/normal/UV references, homogeneous positions, object/group/material boundaries, concave polygon triangulation, authored normals or generated flat normals. | Smoothing groups require authored normals. Lines, points, free-form curves/surfaces, legacy texture commands, `call` and `csh` are rejected. No commands execute. |
 | MTL | One-component gray or three-component RGB diffuse color, opacity (`d`/`Tr`), unlit `illum 0` or Lambert shading, diffuse images, repeat wrapping and `-clamp on/off`. Explicit `Pr`, `Pm`, `map_Pr`, `map_Pm` or `norm` select standard shading independently of `illum` order. Factors are [0,1]; scalar-map R channels pack into linear G roughness/B metalness. A metallic map without an explicit factor uses 1; absent map channels stay white. Normal maps support `-bm` scale. | Scalar roughness/metalness images must share dimensions and wrap modes; incompatible inputs fail. Decode is bounded at 4096 pixels per axis and 64 MiB. Spectral/XYZ colors, halo dissolve and unsupported texture options are errors. Out-of-range diffuse colors are clipped with a warning. Other specular, ambient, emissive and physical-extension properties retain warnings. |
-| glTF 2.0 JSON / GLB v2 | Selected scene, node hierarchy and TRS/matrices, multiple primitives, triangles/strips/fans and selected unlit point/line modes 0/1/3, normals, UV0/UV1, RGB/RGBA colors, perspective/orthographic cameras, standard metallic-roughness factors (glTF defaults both to 1), base-color/metal-rough/normal/occlusion/emissive maps, normal scale, occlusion strength, opaque/blended/masked alpha with cutoff, tangents, skinning, inverse-bind matrices, relative position/normal morph targets, clips and channels. Extensions: `KHR_mesh_quantization`, `KHR_materials_unlit` (basic), `EXT_meshopt_compression`, `KHR_texture_transform` (independent per map, including its `texCoord` override), core `emissiveFactor` with `KHR_materials_emissive_strength`, `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1), `KHR_materials_volume`, and `KHR_lights_punctual` (intensity divided by π). | Other required extensions are rejected; other optional extensions use the core fallback with warnings. UV sets beyond 0/1, line loops and point/line deformation, Draco, Basis/KTX2 and other `KHR_materials_*` shading extensions are unsupported. Unlit materials omit normal/emissive maps with a warning. Camera nodes keep stable occurrence IDs and node transforms; an explicit viewport camera ID overrides their default selection. Omitted perspective `zfar` remains infinite. GLB validates its JSON/BIN chunks and reuses this same conversion profile. Float `COLOR_0` components outside [0,1] are clamped, with one warning per asset, as MTL diffuse colors are (ruled 2026-11-20: exporters write facet multipliers slightly above 1, which Three.js draws unclamped). |
+| glTF 2.0 JSON / GLB v2 | See the [GLB/glTF import profile](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile). | See the same profile for limitations. |
 | STL | Facet triangles with flat normals from their winding (stored facet normals are often zero or stale and are ignored); zero-area facets are dropped; the ASCII solid name becomes the group `name`. | Binary per-facet color conventions are not interpreted. Coordinates are used as authored; Z-up CAD parts need a `transform` rotation. |
 | PLY | `vertex` `x/y/z` with optional `nx/ny/nz` normals, `red/green/blue` (or `diffuse_*`, `r/g/b`) colors normalized by their unsigned type, and `s/t` (or `u/v`, `texture_u/v`) UVs; `face` `vertex_indices`/`vertex_index` polygons, triangulated and stripped of zero-area triangles; per-corner `texcoord` lists; a `comment TextureFile <image>` texture. Missing normals become area-weighted smooth normals. | Point clouds without faces, incomplete attribute groups, signed or mixed color types and out-of-range indices are errors. Vertex alpha is warned and ignored. Other elements and properties remain available through the raw mapping only. |
 | A3D | Polygon meshes/materials, zero-based references, vertex color/UV/normal data, model scale, parent-relative bone transforms and persistent partial action-frame overrides. Actions become position and quaternion tracks in seconds. | At most four influences per skinned vertex; vertices in skinned meshes need weights. Texture-name/embedded-asset resolution, maximum-vertex/parametric records, mathematical shapes, voxels and procedural/unknown chunks are rejected. Preview, labels, asset lists and extra application bytes remain available through raw parsing and are omitted from rendering. |
 
-The glTF decoder supports little-endian signed/unsigned byte/short, unsigned
-int and float components, normalized integer attributes, accessor/view offsets,
-interleaved strides, and sparse overrides. It validates reference indices,
-component encodings, declared buffer lengths, accessor bounds and increasing
-sparse indices. Required `KHR_mesh_quantization` enables integer positions,
-normalized signed byte/short normals, signed or unnormalized UVs, and signed
-position/normal morph displacements. Dequantization uses the existing node or
-skin transforms and copies decoded values into the destination Input (**D5.1.3**).
-`KHR_texture_transform` remains per textureInfo: geometry UVs are not baked.
-Both streams flip from glTF's top origin into native lower-origin coordinates.
-The affine matrix is conjugated by that flip (`F · T · R · S · F`), including
-rotation, negative/zero scale and offset. The transform's `texCoord` overrides
-the core selector. See the [Khronos definition](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_texture_transform).
-Authored tangents remain usable for unrotated/unscaled UV0 normal maps; other
-normal-map frames come from the actual transformed UV derivatives. Without
-normals, tangents are ignored and flat normals are generated. These are
-Input-owned descriptions under **D5.1.3 / D5.5.2**, with native projection
-ownership unchanged (**D5.5.1**).
-`EXT_meshopt_compression` views decode once, before any accessor reads them, through a bounds-checked implementation of the extension's attribute, triangle and index codecs and its octahedral, quaternion and exponential filters (`lambda/input/input-meshopt.cpp`). Decoded bytes are loader scratch; accessors copy their values into the destination Input as before (**D5.1.3**). Fallback buffers are never read, so an optional meshopt extension still decodes the compressed data. Only bitstream version 0 attributes and version 1 index streams, the versions this extension defines, are accepted.
-It is a supported-profile loader, not a complete glTF schema
-validator. Raster sampling honors glTF wrap and min/mag filters, generates
-mipmaps when requested, and accounts for their GPU storage. glTF's top-origin
-UVs convert to the native raster convention; OBJ UVs already use that convention.
-Materials carry `alpha-mode: 'opaque'`, `'blend'` or `'mask'`; glTF's default
-`OPAQUE` ignores factor, texture and vertex alpha, `BLEND` uses the ordered transparent
-pass, and `MASK` tests their multiplied alpha before opaque output and discards fragments below `alphaCutoff` (default 0.5). A zero
-glTF cutoff becomes opaque in the native profile. See the
-[glTF alpha-coverage specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage).
-Hand-authored native materials without this attribute retain automatic alpha detection.
+See the [GLB/glTF decoder and extension profile](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile).
+
+See the [glTF sampling and alpha profile](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile).
+Hand-authored native materials without an `alpha-mode` attribute retain automatic alpha detection.
 Static GPU vertices omit unused skin/morph lanes and default-white color lanes;
 vertex and instance buffers omit CPU copies, while index buffers retain their
 validation data. Native textures optionally
@@ -1650,25 +1623,7 @@ downsampling with alpha-weighted RGB, preserving the source image. Mip memory
 accounting uses the uploaded size. The graphics-context budget is 512 MiB
 (revised from 128 MiB on 2026-10-19, see §13).
 
-Resource limits include 64 MiB per glTF buffer or HTTP scene-asset response,
-8,388,608 decoded components per accessor, 1,048,576 source vertices and
-8,388,608 source indices. Static primitives split into draws of at most 262,144
-vertices and 1,572,864 indices, retaining every triangle and attribute seam.
-Missing static glTF normals produce flat per-face normals (glTF §3.7.2.1),
-with zero-area faces omitted. Polygon corners remain bounded at 4,096,
-glTF nodes at 4,096 and hierarchy depth at 64. Native deformation retains 256 bones per
-skeleton (including joint ancestors; a float palette texture since 2026-10-21, Lambda_Pkg_Motion.md
-§9.1), four normalized influences per vertex, and two relative morph targets. A clip holds at most
-1,024 tracks. A glTF source clip admits at most 1,024 authored channels; channels
-expanded to scene nodes, skeleton copies or morph primitives count separately
-against the native track limit. Both limits are checked before appending their
-respective records, with no channel or generated track dropped. An animation
-state retains at most 1,048,576 decoded numeric components (8 MiB of doubles);
-bit-identical immutable times, values and tangents share storage within that
-source generation, while track bindings and playback remain independent.
-Oversized animated primitives report a limit error. Singular matrices and zero-scale poses
-are unsupported by the native transform path. These limits are separate from
-whether their raw data maps naturally into Lambda.
+See the [asset and animation limits](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile), which also include shared native scene limits.
 
 ### Bind poses, transforms, and shared animation
 
@@ -1680,56 +1635,19 @@ the base pose, so stopping a clip restores the imported pose.
 A bone may carry `inverse-bind-matrix`. For these authored binds the skin
 matrix is `inverse(meshWorld) * boneWorld * inverseBind`; native scenes without
 an authored inverse bind retain their existing inferred bind-pose behavior.
-The importer remaps glTF joint indices to native skeleton preorder and includes
-joint ancestors, retaining their animation channels. This avoids replacing an
-authored bind with a guess from the current hierarchy.
+See the [glTF bind-pose and animation mapping](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-import-profile).
 
-Per the [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html),
-`STEP` maps to shared discrete sampling, `LINEAR` to linear/vector or quaternion
-SLERP, and `CUBICSPLINE` to shared Hermite sampling. Hermite tangents are
-derivatives per second; the sampler multiplies them by the segment duration
-and normalizes sampled quaternion results. Native `hermite` tracks carry one
-`in-tangents` / `out-tangents` value per value component, unlike Bezier's absolute
-time/value pairs. The evaluator, mixer, actions, scheduler, seek, and context-loss
-lifetime are the existing SVG/native animation machinery from §8; only the
-native draw path consumes the resulting bone matrices and morph weights.
-A3D quaternion actions use this engine's SLERP interpolation.
+A3D quaternion actions use the shared animation engine's SLERP interpolation.
 
 ### glTF and GLB export
 
-`format(scene, 'gltf')` returns a self-contained glTF 2.0 JSON string with its buffer in a data URI; `format(scene, 'glb')` returns GLB 2.0 bytes as a binary value. `lambda convert model.obj -t glb -o model.glb` loads any supported model through `scene3d-asset` (`-f` names the source format) and writes the result. The exporter lives in `lambda/format/format-gltf.cpp`, below the runtime and Radiant (**D9.1.1**), and reads the same vocabulary the renderer draws. Box and plane geometry come from the shared generator in `lib/mesh_primitive.h`, and buffer geometry without normals receives the renderer's area-weighted normals, so an exported scene shades as it rendered.
-
-| Scene element | glTF |
-|---|---|
-| `<scene3d>` children / any other root element | Scene root nodes |
-| `<group>`, `<rigid-body>` | Nodes with TRS or `matrix`; Euler XYZ becomes a quaternion |
-| `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh |
-| `instances` | One child node per instance matrix |
-| Physical / standard / Lambert / basic material | Standard `pbrMetallicRoughness` factors; Lambert exports metalness 0/roughness 1, basic also uses `KHR_materials_unlit`. Linear base color and opacity; `OPAQUE`, `BLEND` or `MASK` with cutoff; automatic transparency if no alpha mode is set |
-| Standard material maps | `metallicRoughnessTexture`, `normalTexture` with scale, `occlusionTexture` with strength, `emissiveTexture`, alongside base color |
-| Physical transmission / IOR / volume | `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1) and represented volume properties/maps; omitted attenuation distance remains infinite |
-| Physical clearcoat / sheen | `KHR_materials_clearcoat` / `KHR_materials_sheen`, factors and all five maps with their own UV coordinates; native sheen factor folds into linear sheen color |
-| `emissive` × `emissive-intensity` | `emissiveFactor`, with `KHR_materials_emissive_strength` above 1 |
-| `<texture>` | Image `uri` (the `src` as given), authored sampler, and per-map `texCoord` / `KHR_texture_transform`; affine shear is diagnosed because glTF texture transforms encode TRS |
-| `<camera>` | Perspective (`yfov` in radians, omitted `zfar` for `infinite-far`) or orthographic camera; a `target` becomes a look-at rotation |
-| Directional, point, spot `<light>` | `KHR_lights_punctual`, intensity multiplied by π; aimed lights get a look-at rotation; spot `angle`/`penumbra` become outer/inner cones |
-
-Ambient lights, resource subtrees (including environments kept there), physics, colliders and joints have no glTF node and are left out, as are invisible subtrees. Scene tone mapping and shadow settings are not encoded. Hemisphere lights and environment elements outside resources are unsupported and raise errors. Skeletons, skinned or morphing meshes, animation clips, motion controllers and depth-only materials are also refused with an error naming the construct. Back-side materials export double-sided, since glTF cannot cull front faces only. Texture URIs are written as resolved, so models loaded from files reference absolute `file:` URLs, and GLB output references images rather than embedding them.
+See the [glTF and GLB export mapping](Radiant_Design_GLB_VRM.md#gltf-and-glb-export).
 
 ### Verification fixtures
 
-`test/scene3d/imported-assets.ls` exercises the OBJ, glTF and A3D mesh formats; `test/lambda/scene3d/formats.ls` covers `tetra.stl`, `pyramid.ply` and `lit.gltf`, a meshopt-compressed panel with a texture transform, emission and two punctual lights, plus export. Its CC0
-assets and dependency files are under `test/demo/scene3d/assets/loading/`, with a reproducible
-Python standard-library generator. The glTF fixture includes an external buffer
-and an equivalent data-URI version, an interleaved vertex stream, normalized
-byte colors/weights, a sparse morph target, reversed joint order, authored bind
-matrices, a transformed mesh node, static quaternion/matrix markers, and STEP,
-LINEAR and CUBICSPLINE playback. The A3D fixture exercises two-bone actions.
-An alpha-bearing embedded texture verifies default glTF OPAQUE rendering
-against an explicit BLEND rendering of the same material.
-`test/scene3d/assets/pbr/pbr.gltf` and `formats.ls` cover standard factors,
-all material maps, alpha masks, tangent handedness and shared UV transforms
-through import/export. The native renderer's independent Three.js pixel
+`test/scene3d/imported-assets.ls` exercises OBJ, glTF and A3D mesh formats; the A3D fixture exercises two-bone actions. See the [glTF/GLB verification fixtures](Radiant_Design_GLB_VRM.md#current-gltf-and-glb-verification) for format-specific coverage.
+
+The native renderer's independent Three.js pixel
 fixtures cover direct light, maps, room/HDR environments and all three shadow
 light types; acceptance results are in the
 [PBR implementation record](../impl/Radiant_Scene3d_PBR_Shadows.md#11-progress).

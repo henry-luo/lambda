@@ -4,7 +4,7 @@ fn prefixed(value, prefix) => prefix ++ "-" ++ string(value)
 let REFERENCES = ["id", "geometry", "material", "texture", "skeleton",
     "metal-rough-texture", "normal-texture", "occlusion-texture", "emissive-texture",
     "clearcoat-texture", "clearcoat-roughness-texture", "clearcoat-normal-texture", "sheen-color-texture", "sheen-roughness-texture", "transmission-texture", "thickness-texture"]
-// shared with lambda.scene3d.motion, which compiles a character's body the same way
+// shared with lambda.scene.motion, which compiles a character's body the same way
 pub fn rewrite(n, prefix, options) element {
     let kind = name(n)
     let source_attrs = map([for (k, v in n where k is string or k is symbol)
@@ -38,12 +38,12 @@ pub fn rewrite(n, prefix, options) element {
 pub fn load(source, options = {}) element^ {
     let prefix = if (options.id == null) "model" else string(options.id)
     let checked_prefix = if (len(prefix) == 0 or len(prefix) > 48 or contains(prefix, "."))
-        raise error("scene3d asset: id must be nonempty, at most 48 characters, and contain no dot")
+        raise error("scene asset: id must be nonempty, at most 48 characters, and contain no dot")
     let source_format = if (options.format == null) 'auto' else options.format
     let raw = input(source, {type: 'scene3d-asset', flavor: source_format})^
     let clips = [for (c in ((content(raw)) ^ { [] }) where ((name(c) == 'animation-clip') ^ { false })) c]
     let matches = if (options.clip == null) clips else [for (c in clips where c.id == options.clip or c.label == options.clip) c]
-    let checked_clip = if (options.clip != null and len(matches) != 1) raise error("scene3d asset: clip selection must match exactly one clip")
+    let checked_clip = if (options.clip != null and len(matches) != 1) raise error("scene asset: clip selection must match exactly one clip")
     let loaded = rewrite(raw, prefix, {*: options, clip_id: matches[0].id});
     <group *: (if (options.transform is map) options.transform else {}), id: prefix, loaded>
 }

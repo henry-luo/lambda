@@ -21,7 +21,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -53,13 +53,13 @@
       "js": "Math.abs(particleResult.emitters[0].samples[0].color[2]-1)<1e-6"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -80,7 +80,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -104,13 +104,13 @@
       "js": "particleResult.emitters[0].backend==='gpu'&&Math.abs(particleResult.emitters[0].samples[0].color[2]-1)<1e-6&&particleResult.emitters[0].samples[1].color[0]===1"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,

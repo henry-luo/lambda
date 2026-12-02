@@ -3,7 +3,7 @@
 // batch, and HUD text only when it changes. Batches share the scene's command sequence and land
 // on its next command tick.
 import dom
-import runtime: lambda.scene3d.runtime
+import runtime: lambda.scene.runtime
 import ps: lambda.physics.scene
 import cam: ~~.midtown.mod_camera
 import u: ~~.midtown.mod_util

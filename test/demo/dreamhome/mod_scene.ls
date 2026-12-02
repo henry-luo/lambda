@@ -6,8 +6,8 @@
 import C: .mod_catalog
 import M: .mod_model
 import P: .mod_plan
-import lens: lambda.scene3d.camera
-import s: lambda.scene3d
+import lens: lambda.scene.camera
+import s: lambda.scene
 
 fn m(cm) => cm / 100.0
 fn r3(v) => [for (x in v) round(x * 1000.0) / 1000.0]
@@ -185,7 +185,7 @@ pub fn scene(home, st, width, height) any^ {
         for (o in home.items where o.wall != null and not cut) opening_node(o);
         for (it in M.furniture(home) where not cut or it.elev < 100.0) item_node(it, glow)>
     let mats = unique(materials_in(body));
-    <scene3d id: "home3d", camera: "cam", width: width, height: height, background: if (st.evening) "#1b2130" else "#e9eef3",
+    <scene id: "home3d", camera: "cam", width: width, height: height, background: if (st.evening) "#1b2130" else "#e9eef3",
         environment: "interior", 'environment-intensity': if (st.evening) .12 else .35, 'tone-mapping': 'neutral',
         <camera id: "cam", type: 'perspective', fov: if (st.mode3d == "walk") 70.0 else 45.0, near: .05, far: 200.0,
             position: cam.position, target: cam.target>

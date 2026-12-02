@@ -9,7 +9,7 @@ import sim: ~~.~~.demo.fishing.mod_sim
 import otter: ~~.~~.demo.fishing.mod_otter
 import boat: ~~.~~.demo.fishing.mod_boat
 import scene: ~~.~~.demo.fishing.mod_scene
-import s: lambda.scene3d
+import s: lambda.scene
 
 fn r2(x) => round(x * 100.0) / 100.0
 fn v2(p) => [for (x in p) r2(x)]

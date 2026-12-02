@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 200,
       "height": 100,
@@ -37,7 +37,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 200,
       "height": 100,
@@ -65,7 +65,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 200,
       "height": 100,
@@ -93,7 +93,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 200,
       "height": 100,
@@ -113,7 +113,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 200,
       "height": 100,
@@ -137,7 +137,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 200,
       "height": 100,
@@ -160,7 +160,7 @@
       ]
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "width": 200,
@@ -169,7 +169,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "raster_width": 400,
@@ -182,7 +182,7 @@
       "js": "document.getElementById(\"scene\").setAttribute(\"viewBox\",\"0 0 0 100\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "width": 200,
@@ -194,7 +194,7 @@
       "js": "document.getElementById(\"scene\").setAttribute(\"viewBox\",\"0 0 -100 100\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "width": 200,
@@ -202,7 +202,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "camera_aspect": 2

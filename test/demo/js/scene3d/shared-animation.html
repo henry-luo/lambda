@@ -1,8 +1,8 @@
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../scene3d/demo.css"><meta charset="utf-8"><title>Shared animation / Scene3D</title>
-<style>body{margin:0;background:#101b2a;color:#e8f1ef;font-family:sans-serif}scene3d{display:block;width:400px;max-width:100%;height:auto}svg{display:block;max-width:100%;height:auto;margin-top:16px}p{color:#a4b8ba}</style>
+<style>body{margin:0;background:#101b2a;color:#e8f1ef;font-family:sans-serif}scene{display:block;width:400px;max-width:100%;height:auto}svg{display:block;max-width:100%;height:auto;margin-top:16px}p{color:#a4b8ba}</style>
 </head><body><main class="scene3d-page">
 <nav class="scene3d-breadcrumbs" aria-label="Breadcrumb" data-current="Shared animation"><a href="../../scene3d/index.html">Scene3D</a></nav><h1>One engine, two painters</h1><p>Native bone skinning and a relative morph target, alongside SVG/SMIL.</p>
-<scene3d id="deformation" width="400" height="260" camera="camera" background="#182e41">
+<scene id="deformation" width="400" height="260" camera="camera" background="#182e41">
 <camera id="camera" type="perspective" position="0 0 4" target="0 0 0" fov="55"></camera>
 <skeleton id="rig" position="-0.85 -0.7 0"><bone id="base"><bone id="tip" position="0 0.7 0"></bone></bone></skeleton>
 <mesh id="ribbon" position="-0.85 -0.7 0" skeleton="rig">
@@ -17,7 +17,7 @@
 <keyframe-track path="tip.quaternion" type="quaternion" times="0 1 2" values="0 0 0 1  0 0 0.5 0.8660254038  0 0 0 1"></keyframe-track>
 <keyframe-track path="morph.morph-weights" type="vector" times="0 1 2" values="0 1 0"></keyframe-track>
 </animation-clip>
-</scene3d>
+</scene>
 <svg id="wave" width="400" height="80" viewBox="0 0 400 80"><rect width="400" height="80" fill="#182e41"/>
 <circle id="pulse" cx="35" cy="40" r="15" fill="#5ce3c0"><animate attributeName="cx" values="35;365;35" dur="2s" repeatCount="indefinite"/></circle></svg>
 <p>The SVG and 3D timelines use the document scheduler and shared numeric sampler. Their adapters retain their own timing rules.</p>

@@ -1,7 +1,7 @@
 import plant: lambda.procart.plant
 import rng: lambda.procart.rng
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 let params={levels:[{length:1.0,radius:0.03,children:0,sections:3}],leaves:{count:4,shape:"maple",length:0.3,width:0.25}};
 let a=plant.generate(rng.key(42),params)^,b=plant.generate(rng.key(42),params)^;
 let leaf=a.resources[1];

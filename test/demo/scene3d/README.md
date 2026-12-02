@@ -17,7 +17,7 @@ Individual demos retain their own controls and color themes. The collection
 uses one CLI catalog entry; individual pages can still be opened with `view`.
 
 Native scenes can also use the ordered bloom/FXAA/custom color-pass API in
-[`lambda.scene3d.postprocessing`](../../../doc/Lambda_Packages.md#native-postprocessing).
+[`lambda.scene.postprocessing`](../../../doc/Lambda_Packages.md#native-postprocessing).
 The focused [postprocessing fixture](../../scene3d/postprocessing.ls) demonstrates
 uniform playback and template edits; it is separate from the Make waves image
 material presets.
@@ -51,7 +51,7 @@ shows how to fetch them.
 `three-gallery.ls` constructs 49 native instanced crystals, a vertex-colored
 checkerboard, a torus and a transparent halo. Drag to orbit, use Pan or
 Shift-drag to move, and scroll to zoom. The toolbar and keyboard also offer
-orbit, pan, tilt, zoom and Reset view. `lambda.scene3d.viewer` keeps the live
+orbit, pan, tilt, zoom and Reset view. `lambda.scene.viewer` keeps the live
 camera and pointer capture in the Lambda view (**D9.5.6**).
 
 The [original gallery](../js/scene3d/three-gallery.html) and [observatory](../js/scene3d/observatory.html) remain independent
@@ -59,7 +59,7 @@ Three.js/WebGL renderer fixtures. Their pinned library, addons, license and
 source hashes are under `../js/scene3d/vendor/three/`. Their renderer cases run in
 `make test-radiant-full`; the Lambda demos remain covered by the Radiant baseline.
 
-`ringworld.ls` uses the native `lambda.scene3d` package from Phase I.
+`ringworld.ls` uses the native `lambda.scene` package from Phase I.
 It starts with a spinning storm-banded planet and three orbiting moons, sampled
 by the shared SVG/native animation engine (S12.1.1v2, D9.5.4). Pause / Play and
 Restart control that timeline independently of the camera. Drag to orbit,

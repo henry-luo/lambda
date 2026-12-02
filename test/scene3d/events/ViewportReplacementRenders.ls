@@ -1,7 +1,7 @@
 // RI-284: the replacement is in the DOM but must also acquire a native viewport.
 import dom
-import s: lambda.scene3d
-import scene_dom: lambda.scene3d.dom
+import s: lambda.scene
+import scene_dom: lambda.scene.dom
 
 fn scene(id) element^ => s.scene([
     s.camera({id: "cam-" ++ id, position: [4.0, 3.0, 5.0], target: [0.0, 0.0, 0.0]}),

@@ -3,7 +3,7 @@
     <style
       "html,body{margin:0;background:#000}">>
   <body
-    <scene3d id: "file-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
+    <scene id: "file-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
       <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "camera", view_height: 2>
       <resources
         <texture src: "assets/effects-quadrants.svg", id: "art", max-size: 32, min-filter: 9728, mag-filter: 9728>>
@@ -17,7 +17,7 @@
             tint: "#ffffff",
             source_image: "art"
           }>>>
-    <scene3d id: "value-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
+    <scene id: "value-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
       <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "camera", view_height: 2>
       <resources
         <texture id: "art", width: 128, height: 64, max-size: 32, min-filter: 9728, mag-filter: 9728, src: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2232%22%3E%3Cpath%20d%3D%22M0%200h32v16H0z%22%20fill%3D%22%23ff0000%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M32%200h32v16H32z%22%20fill%3D%22%2300ff00%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M0%2016h32v16H0z%22%20fill%3D%22%230000ff%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M32%2016h32v16H32z%22%20fill%3D%22%23ffffff%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E">>
@@ -31,7 +31,7 @@
             tint: "#ffffff",
             source_image: "art"
           }>>>
-    <scene3d id: "raster", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
+    <scene id: "raster", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
       <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "camera", view_height: 2>
       <resources
         <texture src: "quadrants.png", id: "art", min-filter: 9728, mag-filter: 9728>>
@@ -45,14 +45,14 @@
             tint: "#ffffff",
             source_image: "art"
           }>>>
-    <scene3d id: "basic-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
+    <scene id: "basic-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
       <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "camera", view_height: 2>
       <resources
         <texture src: "assets/effects-quadrants.svg", id: "art", min-filter: 9728, mag-filter: 9728>>
       <mesh
         <geometry type: 'plane', size: [4, 2, 1]>
         <material type: 'basic', color: "#ffffff", opacity: 1, texture: "art">>>
-    <scene3d id: "alpha-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
+    <scene id: "alpha-svg", width: 96, height: 48, camera: "camera", background: "#000000", style: "display:block",
       <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "camera", view_height: 2>
       <resources
         <texture id: "art", src: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2232%22%3E%3Cpath%20d%3D%22M0%200h64v32H0z%22%20fill%3D%22%23ff0000%22%20opacity%3D%220.5%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E">>

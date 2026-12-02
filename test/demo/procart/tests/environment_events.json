@@ -58,7 +58,7 @@
     {
       "type": "snapshot_surface",
       "name": "summer-day",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310
@@ -106,7 +106,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310,
@@ -117,7 +117,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "file": "temp/procart-p10/meadow-night.png",
       "width": 880,
@@ -160,7 +160,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310,
@@ -206,7 +206,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310,
@@ -217,7 +217,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "file": "temp/procart-p10/meadow-rain.png",
       "width": 880,
@@ -246,7 +246,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310,
@@ -311,7 +311,7 @@
     {
       "type": "snapshot_surface",
       "name": "wind-start",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310
@@ -326,7 +326,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310,
@@ -341,7 +341,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "file": "temp/procart-p10/meadow-wind.png",
       "width": 880,
@@ -357,7 +357,7 @@
     {
       "type": "snapshot_surface",
       "name": "paused",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310
@@ -368,7 +368,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#meadow-scene",
       "width": 440,
       "height": 310,

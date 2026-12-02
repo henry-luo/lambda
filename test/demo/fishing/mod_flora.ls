@@ -3,8 +3,8 @@
 // and star lilies; lotus stands with round wavy leaves (some held above the water on stems), tall
 // layered flowers and buds; and underwater lettuce rosettes, kelp, sea fans and moss balls.
 // Colours are linear light in the vertices; every buffer is {positions, normals, colors, indices}.
-import shape: lambda.scene3d.shape
-import t: lambda.scene3d.transform
+import shape: lambda.scene.shape
+import t: lambda.scene.transform
 import noise: lambda.procart.noise
 import prim: lambda.procart.primitive
 import rng: lambda.procart.rng

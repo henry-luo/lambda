@@ -1,6 +1,6 @@
 // D5.5.1 / S12.1.3: retain geometry and native controls across frame updates.
 import dom
-import scene_dom: lambda.scene3d.dom
+import scene_dom: lambda.scene.dom
 import model: .mod_model
 import scene: .mod_scene
 import ui: .mod_ui

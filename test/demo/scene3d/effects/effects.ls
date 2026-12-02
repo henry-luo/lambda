@@ -1,7 +1,7 @@
 import dom
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
-import runtime: lambda.scene3d.runtime
+import s: lambda.scene
+import fx: lambda.scene.effects
+import runtime: lambda.scene.runtime
 import navigation: ~~._navigation
 
 let SOURCES = [
@@ -69,7 +69,7 @@ on click(evt) {
     let owner = dom.get_element_by_id(dom.root_node(evt.target), "effects-page")
     if (action == "play") { playing = not playing }
     // Resolve the current scenes after gallery regeneration replaces its nodes.
-    for (scene in dom.query_selector_all(owner, "scene3d")) {
+    for (scene in dom.query_selector_all(owner, "scene")) {
         if (action == "restart") { runtime.seek(scene, 0.0)^ }
         if (playing) { runtime.play(scene)^ } else { runtime.pause(scene)^ }
     }

@@ -23,7 +23,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#outdoor-scene",
       "width": 600,
       "height": 420,
@@ -37,7 +37,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#outdoor-scene",
       "width": 600,
       "height": 420,
@@ -63,7 +63,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#outdoor-scene",
       "width": 600,
       "height": 420,
@@ -99,28 +99,28 @@
       "equals": "Clear \u00b7 1 shadow maps \u00b7 Motion playing"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#outdoor-scene",
       "op": "seek",
       "seconds": 1.0
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#outdoor-scene",
       "width": 600,
       "height": 420,
       "name": "flow"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#outdoor-scene",
       "op": "seek",
       "seconds": 3.0
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#outdoor-scene",
       "width": 600,
       "height": 420,

@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-let scene=<scene3d
+let scene=<scene
     physics.world({gravity:[0.0,-10.0,0.0],timestep:0.01})
     physics.joint("rod",'distance',"anchor","weight",{})
     physics.body("anchor",[physics.collider("anchor-shape",'box',{size:[0.2,0.2,0.2]})],{type:'fixed'})
@@ -8,25 +8,25 @@ let scene=<scene3d
 >;
 let trace=physics.simulate(scene,{steps:100,sample_every:100})^;
 let final_frame=trace.frames[1];
-let spring=<scene3d <physics gravity:[0.0,0.0,0.0],timestep:0.01>
+let spring=<scene <physics gravity:[0.0,0.0,0.0],timestep:0.01>
     <joint id:"spring",type:'spring','body-a':"spring-anchor",'body-b':"spring-body",length:1.0,stiffness:20.0,damping:3.0>
     <'rigid-body' id:"spring-anchor",type:'fixed'>
     physics.attach(<group id:"visual">,{id:"spring-body",type:'dynamic',colliders:[{id:"spring-shape",shape:'sphere',radius:0.5}]})^
 >;
 // metadata transforms come from the visual node; the joint precedes the referenced metadata body.
-let metadata=<scene3d <physics gravity:[0.0,0.0,0.0]>
+let metadata=<scene <physics gravity:[0.0,0.0,0.0]>
     <joint id:"metadata-joint",type:'distance','body-a':"metadata-anchor",'body-b':"logical-body">
     <'rigid-body' id:"metadata-anchor",type:'fixed'>
     physics.attach(<group id:"visual-body",position:[2.0,0.0,0.0]>,{id:"logical-body",type:'dynamic',colliders:[{id:"metadata-shape",shape:'sphere'}]})^
 >;
-let breaking=<scene3d <physics gravity:[0.0,-10.0,0.0],timestep:0.01>
+let breaking=<scene <physics gravity:[0.0,-10.0,0.0],timestep:0.01>
     <joint id:"breakable",type:'distance','body-a':"anchor",'body-b':"ball",'break-force':0.01>
     <'rigid-body' id:"anchor",type:'fixed'>
     <'rigid-body' id:"ball",type:'dynamic',position:[0.0,-2.0,0.0],<collider id:"ball-shape",shape:'sphere'>>
 >;
 let broken=physics.simulate(breaking,{steps:2})^;
-let invalid=<scene3d <physics><joint id:"missing",type:'distance','body-a':"absent",'body-b':"also-absent">>;
-fn articulated(kind, options) => <scene3d <physics gravity:[0.0,0.0,0.0],timestep:0.01>
+let invalid=<scene <physics><joint id:"missing",type:'distance','body-a':"absent",'body-b':"also-absent">>;
+fn articulated(kind, options) => <scene <physics gravity:[0.0,0.0,0.0],timestep:0.01>
     physics.joint("articulation",kind,"base","moving",options)
     physics.body("base",[],{type:'fixed'})
     physics.body("moving",[physics.collider("moving-shape",'sphere')])

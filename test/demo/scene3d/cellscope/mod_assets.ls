@@ -1,6 +1,6 @@
-import s: lambda.scene3d
+import s: lambda.scene
 import dom
-import scene_dom: lambda.scene3d.dom
+import scene_dom: lambda.scene.dom
 import data: .mod_data
 
 let REMOTE = "https://raw.githubusercontent.com/cclank/cell-architecture-studio/1cab982e7a0f96af854a696430c0724707764358/public/"

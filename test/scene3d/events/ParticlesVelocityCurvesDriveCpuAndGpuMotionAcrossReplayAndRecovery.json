@@ -21,7 +21,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -61,13 +61,13 @@
       "js": "Math.abs(particleResult.emitters[0].samples[0].velocity[0]-1.8)<1e-5"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -96,7 +96,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -128,13 +128,13 @@
       "js": "Math.abs(particleResult.emitters[0].samples[0].position[0]-.9)<1e-5&&Math.abs(particleResult.emitters[0].samples[0].velocity[0]-3)<1e-5&&particleResult.emitters[0].gpu_history_ticks===6n"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -171,7 +171,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -208,7 +208,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -240,13 +240,13 @@
       "js": "Math.abs(particleResult.emitters[0].samples[0].position[0]-1.4)<1e-5&&Math.abs(particleResult.emitters[0].samples[0].velocity[0]-1)<1e-5&&particleResult.emitters[0].gpu_history_ticks===0n"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,

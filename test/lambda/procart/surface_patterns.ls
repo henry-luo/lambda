@@ -1,7 +1,7 @@
 // patterns remain data; seeded color fields and shared bindings are pure across tiers (PG14 / S1.6).
 import surface: lambda.procart.surface
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 import image: lambda.image
 import media: lambda.doc.media
 let pattern=<pattern id:"grain",generator:"noise",version:1,parameters:{colors:["#304030","#e0e8c0"],frequency:4}>

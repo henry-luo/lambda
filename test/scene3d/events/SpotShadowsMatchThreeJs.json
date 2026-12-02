@@ -13,7 +13,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#spheres",
       "width": 560,
       "height": 420,

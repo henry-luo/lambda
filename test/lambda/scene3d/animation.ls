@@ -1,5 +1,5 @@
-import s: lambda.scene3d
-import a: lambda.scene3d.animation
+import s: lambda.scene
+import a: lambda.scene.animation
 
 let motion = s.track("cube.position", [0.0, 1.0, 2.0], [-1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 0.0], 'vector')
 let playback = s.clip("travel", [motion], {autoplay: true})

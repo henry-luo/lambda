@@ -1,8 +1,8 @@
 // shared retained orbit controls and instanced scene construction (S12.1.3 / D9.5.6).
 import drawing: lambda.procart.scene
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
-import viewer: lambda.scene3d.viewer
+import s: lambda.scene
+import camera: lambda.scene.camera
+import viewer: lambda.scene.viewer
 import geometry: ~~.scene3d._geometry
 import solids: .mod_plant_solids
 

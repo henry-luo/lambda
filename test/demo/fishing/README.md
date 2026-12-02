@@ -3,7 +3,7 @@
 A cozy top-down fishing game in native Lambda. Row a little boat around Willow
 Cove, cast, wait for a bite and strike. Everything is generated in code (the
 cove, the boat and angler, every fish and the sea otter), and the game runs in
-Radiant using `lambda.scene3d`.
+Radiant using `lambda.scene`.
 
 ```sh
 ./lambda.exe demo fishing

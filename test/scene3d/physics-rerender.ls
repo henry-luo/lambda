@@ -8,7 +8,7 @@ import physics: lambda.physics
 fn box(id, y, density, color) element => physics.body(id, [physics.collider(id ++ "-shape", 'box', {size: [1.0, 1.0, 1.0], density: density}),
     <mesh <geometry type: 'box', size: [1.0, 1.0, 1.0]><material type: 'lambert', color: color>>], {position: [0.0, y, 0.0]})
 
-fn stage(gravity, lift, density, second) element => <scene3d id: "world", width: 160, height: 120, camera: "main", background: "#202936", style: "display:block",
+fn stage(gravity, lift, density, second) element => <scene id: "world", width: 160, height: 120, camera: "main", background: "#202936", style: "display:block",
     *[physics.world({state: 'paused', gravity: [0.0, gravity, 0.0]}),
       <camera id: "main", type: 'perspective', position: [5.0, 4.0, 9.0], target: [0.0, 2.0, 0.0]>,
       <light type: 'ambient', intensity: 0.6>,

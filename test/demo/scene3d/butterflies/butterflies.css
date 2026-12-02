@@ -7,7 +7,7 @@
 
 .studio { display: flex; gap: 16px; align-items: flex-start; }
 .swarm-card { flex: 1 1 auto; min-width: 0; background: #ffffff; border: 1px solid #e3ded4; border-radius: 10px; overflow: hidden; }
-.swarm-card scene3d { display: block; width: 100%; height: auto; }
+.swarm-card scene { display: block; width: 100%; height: auto; }
 .caption { margin: 0; padding: 10px 14px; font-size: 12px; color: #5b6472; border-top: 1px solid #efebe3; }
 
 .showcase { flex: 0 0 300px; display: flex; flex-direction: column; gap: 12px; }
@@ -15,7 +15,7 @@
 .butterfly-card header { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 12px 6px; }
 .butterfly-card h2 { margin: 0; font-size: 14px; }
 .card-index { font-size: 11px; color: #a39a8b; letter-spacing: 0.1em; }
-.butterfly-card scene3d { display: block; width: 300px; height: 190px; }
+.butterfly-card scene { display: block; width: 300px; height: 190px; }
 
 .sliders { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 10px; }
 .slider { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #3d4450; }
@@ -27,5 +27,5 @@
 @media (max-width: 860px) {
     .studio { flex-direction: column; }
     .showcase { flex: 1 1 auto; width: 100%; }
-    .butterfly-card scene3d { width: 100%; height: auto; }
+    .butterfly-card scene { width: 100%; height: auto; }
 }

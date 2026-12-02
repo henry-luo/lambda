@@ -1,5 +1,5 @@
 import physics: lambda.physics
-let scene=<scene3d
+let scene=<scene
     *[physics.world({gravity:[0.0,0.0,0.0],timestep:0.1}),
       physics.body("body",[physics.collider("shape",'box')])]
 >;

@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><style>body{margin:0}scene3d{display:block;width:224px;height:160px}</style></head><body>
-<scene3d id="world" camera="main" background="#202936">
+<scene id="world" camera="main" background="#202936">
   <physics gravity="0 0 0" timestep=".01" state="paused"></physics>
   <camera id="main" type="perspective" position="0 4 9" target="0 1 0" fov="70"></camera>
   <rigid-body id="ground" type="fixed"><collider id="ground-shape" shape="mesh" geometry="floor-data"></collider>
@@ -18,10 +18,10 @@
     <collision-geometry id="grid-data" version="1" shape="heightfield" rows="2" columns="2" heights="0 0 0 0" cell-size="2 2"></collision-geometry>
     <collision-geometry id="hull-data" version="1" shape="convex" vertices="-.5 -.5 -.5 .5 -.5 -.5 -.5 .5 -.5 .5 .5 -.5 -.5 -.5 .5 .5 -.5 .5 -.5 .5 .5 .5 .5 .5"></collision-geometry>
   </resources>
-</scene3d>
+</scene>
 <script type="module">
 import {snapshot, step, query} from '../../lmd/package/physics/scene.ls';
-import {capabilities} from '../../lmd/package/scene3d/runtime.ls';
+import {capabilities} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world');
 const actions={read:()=>snapshot(world),step:()=>step(world,10),capabilities:()=>capabilities(world),
   query:()=>query(world,[{type:'distance',collider_a:'ground-shape',collider_b:'ball-shape'},

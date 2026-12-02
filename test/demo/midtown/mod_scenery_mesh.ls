@@ -4,8 +4,8 @@
 import u: .mod_util
 import m: .mod_mesh
 import prim: lambda.procart.primitive
-import shapes: lambda.scene3d.shape
-import t: lambda.scene3d.transform
+import shapes: lambda.scene.shape
+import t: lambda.scene.transform
 
 fn dye(rgb, parts) any^ => m.tinted(m.merge(parts), u.lin(rgb))
 fn ball(x, y, z, sx, sy, sz, rings = 5, segments = 8) any^ => (let b = shapes.sphere(rings, segments),

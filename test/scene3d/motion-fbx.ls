@@ -1,8 +1,8 @@
 // An FBX character with a skinned, textured body (Lambda_Pkg_Motion.md M3):
 // the file converts to a <character>, and motion.scene compiles its skeleton,
 // two material meshes and jump clip into scene3d content.
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 let hero = motion.load("test/demo/scene3d/assets/motion/jump.fbx")^
 let viewport = s.normalize(s.scene([

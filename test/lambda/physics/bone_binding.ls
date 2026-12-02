@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-fn scene(bones) => <scene3d
+fn scene(bones) => <scene
     <skeleton id:"rig", *bones>
     physics.world({gravity:[0.0,-10.0,0.0],timestep:0.1})
     physics.body("limb",[physics.collider("shape",'sphere',{radius:0.1})],{position:[0.0,2.0,0.0]})

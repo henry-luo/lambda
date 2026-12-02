@@ -12,19 +12,19 @@
       "message": "time 0: the initial records place the particles on the centre row"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "play",
       "target": "#drift",
       "clip": "run"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#drift",
       "seconds": 0
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#drift",
       "width": 128,
@@ -32,7 +32,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "width": 128,
       "height": 128,
@@ -77,7 +77,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "name": "start"
     },
@@ -86,13 +86,13 @@
       "message": "time 2: eight 0.25 s steps at 0.5 per second lift them one unit"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#drift",
       "seconds": 2
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#drift",
       "width": 128,
@@ -100,7 +100,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "width": 128,
       "height": 128,
@@ -181,7 +181,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "fields": {
         "simulation_steps": {
@@ -192,7 +192,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "name": "lifted"
     },
@@ -215,7 +215,7 @@
       "equals": "1"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#drift",
       "width": 128,
@@ -223,7 +223,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "width": 128,
       "height": 128,
@@ -268,7 +268,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "fields": {
         "projection_generation": {
@@ -286,13 +286,13 @@
       "message": "time 2.5: one step at the previous velocity, then one at the new speed"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#drift",
       "seconds": 2.5
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#drift",
       "width": 128,
@@ -300,7 +300,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "width": 128,
       "height": 128,
@@ -345,7 +345,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "fields": {
         "simulation_steps": {
@@ -359,13 +359,13 @@
       "message": "rewinding to 0.5 restarts from the initial records"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#drift",
       "seconds": 0.5
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#drift",
       "width": 128,
@@ -373,7 +373,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "width": 128,
       "height": 128,
@@ -454,7 +454,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#drift",
       "fields": {
         "simulation_steps": {
@@ -468,7 +468,7 @@
       "message": "simulation diagnostics"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#untimed",
       "width": 32,
@@ -477,7 +477,7 @@
       "diagnostic": "simulation requires a numeric time uniform"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#uncompiled",
       "width": 32,
@@ -486,7 +486,7 @@
       "diagnostic": "simulation bad:"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#unnamed",
       "width": 32,

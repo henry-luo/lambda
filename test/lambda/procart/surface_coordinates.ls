@@ -2,7 +2,7 @@
 import plant: lambda.procart.plant
 import rng: lambda.procart.rng
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 import surface: lambda.procart.surface
 import image: lambda.image
 import media: lambda.doc.media

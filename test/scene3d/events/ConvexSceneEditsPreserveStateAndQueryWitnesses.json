@@ -16,7 +16,7 @@
     {"type":"assert_script","js":"convexState && convexState.tick===10 && Math.abs(tetraBody().mass-8)<1e-8 && Math.abs(tetraBody().position[0]-.1)<1e-9"},
     {"type":"script","js":"convexRequest('query')"},
     {"type":"assert_script","js":"convexState && Math.abs(convexState[0].distance-.65)<1e-7 && Math.abs(convexState[0].point[0]-2.1)<1e-7"},
-    {"type":"scene3d","op":"snapshot","target":"#world","width":160,"height":120},
+    {"type":"scene","op":"snapshot","target":"#world","width":160,"height":120},
     {"type":"script","js":"convexRequest('read')"},
     {"type":"assert_script","js":"convexState && convexState.tick===10"},
     {"type":"script","js":"convexRequest('capabilities')"},

@@ -4,7 +4,7 @@
   <style>body { margin: 0 } scene3d { display: block; width: 160px; height: 120px }</style>
 </head>
 <body>
-<scene3d id="world" camera="main" background="#202936">
+<scene id="world" camera="main" background="#202936">
   <physics gravity="0 0 0" timestep=".01" state="paused"></physics>
   <camera id="main" type="perspective" position="0 0 4" target="0 0 0" fov="90"></camera>
   <rigid-body id="walker" type="kinematic-position" root-motion-source="hips">
@@ -24,9 +24,9 @@
         values="0 0 0 2 0 1" root-motion="true"></keyframe-track>
     <animation-marker name="footstep" time=".25"></animation-marker>
   </animation-clip>
-</scene3d>
+</scene>
 <script type="module">
-import {step, seek, reset, snapshot, animation_snapshot, animation_commands, replay_animation_events, capabilities} from '../../lmd/package/scene3d/runtime.ls';
+import {step, seek, reset, snapshot, animation_snapshot, animation_commands, replay_animation_events, capabilities} from '../../lmd/package/scene/runtime.ls';
 const world = document.getElementById('world');
 const operations = {step, seek, reset, read: snapshot, animation_read: animation_snapshot, commands: animation_commands, replay: replay_animation_events, capabilities};
 globalThis.rootEvents = [];

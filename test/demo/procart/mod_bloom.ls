@@ -1,6 +1,6 @@
 // independent keyed choices keep flower form reproducible (S12.1.1v3, PG2).
 import rng: lambda.procart.rng
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 
 pub fn profile(k,count) map => {
     size:rng.between(rng.derive(k,"size"),0.72,1.2),

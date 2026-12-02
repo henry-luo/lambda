@@ -1,7 +1,7 @@
 // PG17: form-specific silhouettes share one articulated surface vocabulary.
 // PG17.5: generator version three ("chibi") reuses this rig and wardrobe with a large head, short round body,
 // big glossy eyes, blush, mitten hands and chunky shoes; versions one and two are unchanged.
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 import color: lambda.color
 import geometry: ._avatar_geometry
 

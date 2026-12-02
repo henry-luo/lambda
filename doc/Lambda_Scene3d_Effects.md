@@ -1,6 +1,6 @@
 # Scene3D image effects
 
-`lambda.scene3d.effects` applies animated GLSL materials to image textures:
+`lambda.scene.effects` applies animated GLSL materials to image textures:
 typography, SVG paths and gradients, and raster images use the same API. Scene
 construction is pure (**S12.1.1v3**, **D9.3.4**); Radiant owns GPU resources
 and playback (**D5.5.1**, **D5.5.2**, **D9.5.6**).
@@ -28,8 +28,8 @@ native shader and animation facilities; Blotter is not a dependency.
 ## Build an effect
 
 ```lambda
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
+import s: lambda.scene
+import fx: lambda.scene.effects
 
 s.scene([
     s.camera({id: "camera", type: 'orthographic', view_height: 2.0}),
@@ -41,7 +41,7 @@ s.scene([
 ```
 
 `material(kind, texture_id, uniforms?, options?)^` returns a shader material.
-`s.effect_material(...)^` is the same constructor through `lambda.scene3d`.
+`s.effect_material(...)^` is the same constructor through `lambda.scene`.
 The texture ID names a texture in the scene. Material options include `id`,
 `side` and `transparent`; defaults are double-sided and transparent.
 

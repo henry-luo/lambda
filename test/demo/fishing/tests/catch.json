@@ -18,7 +18,7 @@
       "assert_timeout": 22000, "assert_interval": 100},
     {"type": "assert_attribute", "target": {"selector": "#fishing"}, "attribute": "data-catches", "equals": "1"},
     {"type": "assert_text", "target": {"selector": "#catch-count"}, "equals": "1"},
-    {"type": "assert_render_stats", "source": "scene3d", "target": "#cove", "fields": {"runtime_faulted": 0}},
+    {"type": "assert_render_stats", "source": "scene", "target": "#cove", "fields": {"runtime_faulted": 0}},
     {"type": "capture_surface", "source": "page", "file": "temp/fishing-catch.png"}
   ]
 }

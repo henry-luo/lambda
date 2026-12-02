@@ -1,5 +1,5 @@
 // Shader materials, shader instances and uniform tracks in the package validator (SH1–SH3)
-import s: lambda.scene3d
+import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"})
 let VERTEX = "void main() { gl_Position = projection_matrix * view_matrix * vec4(position, 1.0); }"

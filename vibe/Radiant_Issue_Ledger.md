@@ -39,6 +39,45 @@ about 8 fps; this does not satisfy the target. A profiling-instrumented replay
 also faulted in the Lambda interpreter; its ownership and trigger are still
 unconfirmed. Continue profiling and preserve the failing result.
 
+<a id="ri-308"></a>
+
+### RI-308 — A Scene3D runtime faulted by pacing debt never recovers on its own
+
+**Status:** open. **Owner:** Radiant Scene3D runtime
+(`radiant/radiant/scene3d/scene3d_runtime.cpp`). **Blocks:** nothing; Homer's
+千里江山图 page works round it. When simulation debt passes 2 s (a run of slow
+frames), `scene3d_runtime_advance` faults the runtime, and a faulted runtime
+refuses every later physics command, so kinematic bodies posed by
+`lambda.physics.scene` target commands freeze or stay where they were parked.
+Only `runtime.seek` (which resets the clock) clears the fault. Reproduction:
+the guided tour in Homer `chinese_painting/qianli/qianli.ls` with an
+`advance_time` of 3000 ms and `steps: 1` during its sail logs `scene3d runtime
+fault: simulation pacing debt exceeded`, and the boat stops. Slow frames come
+readily here because each `<material uniforms>` edit inside the scene also
+recompiles its physics (`scene3d_physics_refresh`; compare the fixed
+[RI-299](<Radiant_Issue_Ledger (fixed).md#ri-299>) for audio-only edits).
+Expected: a uniform-only material edit keeps the compiled physics, and a
+pacing fault drops the debt instead of disabling the runtime for good. Since
+2026-12-01 the page drives its uniforms through a `<material>.uniforms.*`
+animation clip that it seeks each frame, so it makes no such edits; the fault
+can still follow any run of slow frames.
+
+<a id="ri-307"></a>
+
+### RI-307 — Speech markup refuses non-ASCII attribute values
+
+**Status:** open. **Owner:** Radiant speech markup
+(`radiant/radiant/speech_markup.cpp`). **Blocks:** nothing; pages can speak a
+homophone as plain text instead. `emit_attr` copies an attribute value one
+byte at a time through `emit`, which decodes each piece as UTF-8, so the first
+byte of a multi-byte character fails to decode and the translation fails with
+the misleading reason `speak markup: out of memory`. Reproduction:
+`dom.speak(owner, <speak lang: "zh-CN", *["绢本设色，", <sub alias: "常", "长">,
+"近十二米。"]>, {})` returns `null` and fires `speecherror` with that reason; the
+same text as a plain string speaks. Expected: attribute values are copied as
+whole UTF-8 sequences (escaping `&`, `<` and `"`), so `<sub alias>` can give a
+Chinese reading for a 多音字.
+
 <a id="ri-306"></a>
 
 - [RI-306 — A replacement scene starts its clock before a blocked load](<Radiant_Issue_Ledger (fixed).md#ri-306>).
@@ -129,7 +168,7 @@ Radiant.
 
 The reference city GLB (SHA-256
 `35c0f9dff49e9dd5dc6d44705466e147700b4978b0a8977bc6d84c625e9cd719`)
-loads through `lambda.scene3d.load`, but its native preview draws zero meshes
+loads through `lambda.scene.load`, but its native preview draws zero meshes
 and reports `scene3d graphics: resource count quota exceeded`. The model has
 1,393 meshes; the native graphics context has 4,096 resource slots in
 `gl_core.cpp`. The expected result is a rendered city, or a documented and

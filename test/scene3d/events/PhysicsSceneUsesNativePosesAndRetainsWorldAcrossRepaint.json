@@ -21,7 +21,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 720,
       "height": 440,
@@ -45,7 +45,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 720,
       "height": 440,

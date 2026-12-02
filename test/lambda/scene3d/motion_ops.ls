@@ -3,8 +3,8 @@
 // Mixamo-named FBX skeletons. A 1.5x giant and an A-pose are the same rig as the
 // jump (their bone offsets match), so clips copy; a twisted rig has the same
 // world skeleton under rotated local frames, so clips retarget.
-import motion: lambda.scene3d.motion
-import h: lambda.scene3d.motion.humanoid
+import motion: lambda.scene.motion
+import h: lambda.scene.motion.humanoid
 
 let dir = "test/demo/scene3d/assets/motion/"
 let cmu = motion.load(dir ++ "jump.bvh", {scale: 0.01, rig: 'cmu'})^

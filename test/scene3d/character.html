@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><style>body{margin:0}scene3d{display:block;width:256px;height:192px}</style></head><body>
-<scene3d id="world" camera="main" background="#202936">
+<scene id="world" camera="main" background="#202936">
   <physics gravity="0 0 0" timestep=".01" state="paused"></physics>
   <camera id="main" type="perspective" position="6 5 8" target="1 1 1" fov="60"></camera>
   <rigid-body id="floor" type="fixed" position="0 -.5 0"><collider id="floor-shape" shape="box" size="20 1 20"></collider>
@@ -12,10 +12,10 @@
   <rigid-body id="stair" type="fixed" position="2 .1 0"><collider id="stair-shape" shape="box" size="2 .2 6"></collider>
     <mesh><geometry type="box" size="2 .2 6"></geometry><material type="basic" color="#88aabb"></material></mesh>
   </rigid-body>
-</scene3d>
+</scene>
 <script type="module">
 import {move,query,snapshot,step} from '../../lmd/package/physics/scene.ls';
-import {capabilities} from '../../lmd/package/scene3d/runtime.ls';
+import {capabilities} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world');
 globalThis.characterTarget=null;globalThis.characterState=null;
 globalThis.characterRequest=async operation=>{

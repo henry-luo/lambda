@@ -3,7 +3,7 @@
     <style
       "html,body{margin:0}">>
   <body
-    <scene3d id: "valid", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "valid", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "valid-group",
         <skeleton id: "valid-skeleton",
@@ -15,7 +15,7 @@
         <motion-controller id: "valid-motion", state: 'b',
           <motion-state name: 'a', clip: "valid-a">
           <motion-state name: 'b', clip: "valid-b", loop: 'once', next: 'a'>>>>
-    <scene3d id: "missing", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "missing", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "missing-group",
         <skeleton id: "missing-skeleton",
@@ -26,7 +26,7 @@
           <keyframe-track path: "missing-bone.position", type: 'vector', interpolation: 'linear', times: [0, 1], values: [0, 0, 0, 0, 1, 0]>>
         <motion-controller id: "missing-motion",
           <motion-state name: 'a', clip: "missing-z">>>>
-    <scene3d id: "autoplay", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "autoplay", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "autoplay-group",
         <skeleton id: "autoplay-skeleton",
@@ -37,7 +37,7 @@
           <keyframe-track path: "autoplay-bone.position", type: 'vector', interpolation: 'linear', times: [0, 1], values: [0, 0, 0, 0, 1, 0]>>
         <motion-controller id: "autoplay-motion",
           <motion-state name: 'b', clip: "autoplay-b">>>>
-    <scene3d id: "shared", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "shared", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "shared-group",
         <skeleton id: "shared-skeleton",
@@ -49,7 +49,7 @@
         <motion-controller id: "shared-motion",
           <motion-state name: 'a', clip: "shared-a">
           <motion-state name: 'again', clip: "shared-a">>>>
-    <scene3d id: "duplicate", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "duplicate", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "duplicate-group",
         <skeleton id: "duplicate-skeleton",
@@ -61,7 +61,7 @@
         <motion-controller id: "duplicate-motion",
           <motion-state name: 'a', clip: "duplicate-a">
           <motion-state name: 'a', clip: "duplicate-b">>>>
-    <scene3d id: "next", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "next", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "next-group",
         <skeleton id: "next-skeleton",
@@ -72,7 +72,7 @@
           <keyframe-track path: "next-bone.position", type: 'vector', interpolation: 'linear', times: [0, 1], values: [0, 0, 0, 0, 1, 0]>>
         <motion-controller id: "next-motion",
           <motion-state name: 'a', clip: "next-a", next: 'nowhere'>>>>
-    <scene3d id: "request", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "request", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "request-group",
         <skeleton id: "request-skeleton",
@@ -83,7 +83,7 @@
           <keyframe-track path: "request-bone.position", type: 'vector', interpolation: 'linear', times: [0, 1], values: [0, 0, 0, 0, 1, 0]>>
         <motion-controller id: "request-motion", state: 'z',
           <motion-state name: 'a', clip: "request-a">>>>
-    <scene3d id: "loop", camera: "camera", width: 80, height: 60, style: "display:block",
+    <scene id: "loop", camera: "camera", width: 80, height: 60, style: "display:block",
       <camera id: "camera", type: 'perspective', position: [0, 0, 3]>
       <group id: "loop-group",
         <skeleton id: "loop-skeleton",

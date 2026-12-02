@@ -9,7 +9,7 @@
   "initial_render": false,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "no_such_operation"
     }
   ]

@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 
 fn sphere_point(latitude, longitude, rows, columns) array {
     let theta = math.pi * latitude / rows

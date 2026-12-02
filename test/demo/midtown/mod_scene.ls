@@ -2,11 +2,11 @@
 // physics world (fixed city, kinematic cars and people, dynamic props), native clips for the
 // signals, crane, harbour and beacons, and three lighting looks. Every moving thing is a physics
 // body so per-frame motion travels as pose commands instead of scene edits.
-import s: lambda.scene3d
-import o: lambda.scene3d.outdoor
-import post: lambda.scene3d.postprocessing
+import s: lambda.scene
+import o: lambda.scene.outdoor
+import post: lambda.scene.postprocessing
 import physics: lambda.physics
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 import u: .mod_util
 import city: .mod_city
 import m: .mod_mesh
@@ -17,7 +17,7 @@ import rt: .mod_route
 import cam: .mod_camera
 import land: .mod_land
 import roads: .mod_roads
-import shapes: lambda.scene3d.shape
+import shapes: lambda.scene.shape
 import noise: lambda.procart.noise
 import rng: lambda.procart.rng
 import ls: .mod_land_scene

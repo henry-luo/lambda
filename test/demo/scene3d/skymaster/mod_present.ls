@@ -2,7 +2,7 @@
 // written through the presentation channel (transform, opacity), which Radiant commits without
 // layout, so a frame costs paint only. Text is rebuilt only when the user acts (a sequence switch).
 import dom
-import scene_dom: lambda.scene3d.dom
+import scene_dom: lambda.scene.dom
 import rig: .mod_rig
 import cam: .mod_camera
 import sc: .mod_scene

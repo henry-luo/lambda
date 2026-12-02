@@ -19,7 +19,7 @@ fn physical_range(key, v) bool => if (key == "clearcoat-normal-scale") true else
     else if (key == "thickness") v >= 0 else if (key == "attenuation-distance") v > 0 else v >= 0 and v <= 1
 fn numeric(v) bool^ => t.numeric(v)
 fn value(v, fallback) => if (v == null) fallback else v
-fn fail(message) error => error("scene3d: " ++ message)
+fn fail(message) error => error("scene: " ++ message)
 fn text(v) bool => (v is string or v is symbol) and len(string(v)) > 0
 fn color(v) bool^ {
     if (not (v is string)) false
@@ -204,9 +204,9 @@ fn parts(n, children, by_id) bool^ {
 fn check_node(n, all_nodes, by_id) bool^ {
     let checked_element = if (not (n is element)) raise fail("scene children must be elements")
     let kind = name(n)
-    let checked_kind = if (not contains(['scene3d', 'group', 'lod', 'skeleton', 'bone', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'postprocessing', 'effect', *particles.KINDS], kind))
+    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'postprocessing', 'effect', *particles.KINDS], kind))
         raise fail("unknown scene element")
-    let checked_refs = [for (key in (if (kind == 'scene3d') ["camera", "environment"] else if (contains(DRAWABLES, kind)) ["geometry", "material", "skeleton"]
+    let checked_refs = [for (key in (if (kind == 'scene') ["camera", "environment"] else if (contains(DRAWABLES, kind)) ["geometry", "material", "skeleton"]
         else if (kind == 'particle-emitter') ["geometry", "material", "surface"] else if (kind == 'material') ["texture", *MAPS] else []) where n[key] != null)
         if (not text(n[key])) raise fail("resource reference requires text") else true]
     let checked_vectors = [for (key in ["position", "rotation", "scale", "target", "up"] where n[key] != null)
@@ -218,23 +218,23 @@ fn check_node(n, all_nodes, by_id) bool^ {
         raise fail("matrix and TRS transforms are exclusive")
     let checked_bind = if (n["inverse-bind-matrix"] != null and (kind != 'bone' or not t.affine(n["inverse-bind-matrix"])))
         raise fail("invalid authored inverse bind matrix")
-    let color_key = if (kind == 'scene3d' or kind == 'environment') "background" else "color"
-    let checked_color = if ((contains(['scene3d', 'environment', 'material', 'light'], kind) and n[color_key] != null and not color(n[color_key])) or
+    let color_key = if (kind == 'scene' or kind == 'environment') "background" else "color"
+    let checked_color = if ((contains(['scene', 'environment', 'material', 'light'], kind) and n[color_key] != null and not color(n[color_key])) or
         (kind == 'light' and n["ground-color"] != null and not color(n["ground-color"]))) raise fail("invalid color")
     let checked_visible = if (n.visible != null and not (n.visible is bool)) raise fail("invalid visibility")
-    let checked_culling = if ((kind == 'scene3d' or contains(DRAWABLES,kind)) and n["frustum-culling"] != null and not (n["frustum-culling"] is bool)) raise fail("invalid frustum-culling flag")
+    let checked_culling = if ((kind == 'scene' or contains(DRAWABLES,kind)) and n["frustum-culling"] != null and not (n["frustum-culling"] is bool)) raise fail("invalid frustum-culling flag")
     let checked_bounds = if (contains(DRAWABLES,kind) and n.bounds != null and
         (not t.vector(n.bounds,6) or any([for (i in 0 to 2) n.bounds[i] > n.bounds[i+3]]))) raise fail("bounds requires six ordered finite numbers")
-    let checked_tone = if (kind == 'scene3d' and ((n["tone-mapping"] != null and not contains(['none', 'neutral', 'aces'], n["tone-mapping"])) or
+    let checked_tone = if (kind == 'scene' and ((n["tone-mapping"] != null and not contains(['none', 'neutral', 'aces'], n["tone-mapping"])) or
         (n.exposure != null and (not numeric(n.exposure) or n.exposure <= 0)))) raise fail("invalid tone mapping or exposure")
     // the environment that lights the scene is an <environment> named by id
-    let checked_lighting = if (kind == 'scene3d' and n.environment != null) definition(by_id, n.environment, 'environment')^
-    let checked_intensity = if (kind == 'scene3d' and n["environment-intensity"] != null and
+    let checked_lighting = if (kind == 'scene' and n.environment != null) definition(by_id, n.environment, 'environment')^
+    let checked_intensity = if (kind == 'scene' and n["environment-intensity"] != null and
         (not numeric(n["environment-intensity"]) or n["environment-intensity"] < 0)) raise fail("invalid environment intensity")
-    let checked_density = if (kind == 'scene3d' and n["max-pixel-ratio"] != null and
+    let checked_density = if (kind == 'scene' and n["max-pixel-ratio"] != null and
         (not numeric(n["max-pixel-ratio"]) or n["max-pixel-ratio"] <= 0)) raise fail("max-pixel-ratio must be a positive number")
     let children = content(n)
-    let allowed = if (kind == 'scene3d') ['fog', 'postprocessing', *OBJECT_CHILDREN]
+    let allowed = if (kind == 'scene') ['fog', 'postprocessing', *OBJECT_CHILDREN]
         else if (kind == 'group' or kind == 'rigid-body') OBJECT_CHILDREN
         else if (kind == 'lod') ['group']
         else if (kind == 'postprocessing') ['effect']
@@ -315,8 +315,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
                     else if ((kind == 'points' and property == "size") or (contains(['line','line-segments'],kind) and property == "width")) 'number'
                     else if (property == "quaternion") 'quaternion' else if (property == "visible") 'bool'
                     else if (property == "name") 'string' else if (property == "color" and contains(['material', 'light', 'fog'], kind)) 'color'
-                    else if (kind == 'scene3d' and property == "background") 'color'
-                    else if (kind == 'scene3d' and property == "environment-intensity") 'number'
+                    else if (kind == 'scene' and property == "background") 'color'
+                    else if (kind == 'scene' and property == "environment-intensity") 'number'
                     else if (property == "morph-weights" and kind == 'mesh') 'vector'
                     else if ((kind == 'effect' and target.type == 'bloom' and contains(["strength", "threshold", "radius"], property)) or
                         (property == "opacity" and kind == 'material') or (contains(["intensity", "distance", "angle", "penumbra"], property) and kind == 'light') or
@@ -532,7 +532,7 @@ fn normalized(n) element {
         else if (kind == 'camera') {fov:50.0,near:0.1,far:1000.0} else if (contains(DRAWABLES,kind)) {visible:true} else {}
     let attrs = {*: defaults, *: fields(n)}
     let children = [for (c in ((content(n)) ^ { [] })) normalized(c)]
-    if (kind == 'scene3d') <scene3d *: attrs, *children>
+    if (kind == 'scene') <scene *: attrs, *children>
     else if (kind == 'group') <group *: attrs, *children>
     else if (kind == 'lod') <lod *: attrs, *children>
     else if (kind == 'camera') <camera *: attrs>
@@ -546,7 +546,7 @@ fn normalized(n) element {
     else n
 }
 pub fn validate(scene) bool^ {
-    let checked_root = if (not (scene is element) or name(scene) != 'scene3d') raise fail("expected scene3d root")
+    let checked_root = if (not (scene is element) or name(scene) != 'scene') raise fail("expected scene root")
     let all_nodes = nodes(scene)^
     let checked_count = if (len(all_nodes) > 8192) raise fail("node quota exceeded")
     let named = [for (n in all_nodes where n.id != null) n]

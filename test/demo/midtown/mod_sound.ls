@@ -2,7 +2,7 @@
 // The document owns the source and retires it with the scene (D5.5.2 / D11.3.1).
 import dom
 import resources: ~~.mod_resources
-import runtime: lambda.scene3d.runtime
+import runtime: lambda.scene.runtime
 import u: .mod_util
 
 pub fn initial() => {active: false, muted: false, session: null, identity: null, pitch: 0.0, gain: 0.0}

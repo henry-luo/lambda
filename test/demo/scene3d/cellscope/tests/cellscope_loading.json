@@ -167,7 +167,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#peer-scene",
       "width": 256,
       "height": 192,

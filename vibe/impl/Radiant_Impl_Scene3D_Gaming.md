@@ -147,7 +147,7 @@ sample is accounted for when physics joins at the next fixed boundary. The
 existing `NativeClipUsesDocumentSchedulerAndParksAfterClampedFinish` fixture
 remains unchanged. A paused or idle service does not leave a second driver.
 
-**Public surface:** `lambda.scene3d.runtime` supplies procedural `play`, `pause`,
+**Public surface:** `lambda.scene.runtime` supplies procedural `play`, `pause`,
 `step`, `seek`, `reset`, `snapshot`, `time_scale` and `capabilities` through the
 existing `radiant-dom` module (**S12.1.1v3 / D9.5.6**). Seek/reset rebuild
 physics from authored input, suppress replay cues and stop at a fixed-tick
@@ -1382,7 +1382,7 @@ services live under `radiant/scene3d/`. General gameplay policies remain KIV.
 ## M4 Scene3D graph/grid asset ownership — implemented, 2026-10-29
 
 **Outcome:** reuse the pure immutable provider through the existing live
-`radiant.scene3d` boundary without acquiring a physics world or a GPU context
+`radiant.scene` boundary without acquiring a physics world or a GPU context
 (**S12.1.1v3 / D5.5.2 / D6.3.3 / D9.1.3 / D9.5.6**). Scene resources own
 versioned graph/grid assets. Queries return asset generations; stale requests
 reject, and explicit current-generation checks detect invalid authored edits.
@@ -3357,7 +3357,7 @@ Root-source eviction also now changes the motion epoch before a recreated
 property can reuse previous totals. The predecessor control reproduced an
 unchanged epoch after the last source was removed; the shared action/cache
 lifecycle now invalidates that consumption identity without disturbing peers.
-The thin `lambda.scene3d.runtime.animation_commands` binding uses the existing
+The thin `lambda.scene.runtime.animation_commands` binding uses the existing
 host boundary (**S12.1.1v3 / D9.5.6**).
 
 **Qualification:** the failing-before root eviction control now passes.
@@ -5170,7 +5170,7 @@ the device applies the frame to it. CPU local births transform by the frame once
 turned. A turned record sets the emitter's `rotating` flag, so GPU bounds use the
 rotation-safe sphere. The `radiant-dom` adapter parses `rotation` with the
 position/velocity bounds; capabilities add `particles_spawn_rotation`. The package
-checks live in `lmd/package/scene3d/particles.ls`. `model.ls` shares a mesh's
+checks live in `lmd/package/scene/particles.ls`. `model.ls` shares a mesh's
 geometry/material checks with emitters through `parts` and `mesh_part`.
 
 **Qualified behavior:** new CPU/GPU bridge controls show a quarter turn about Y

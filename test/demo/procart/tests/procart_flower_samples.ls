@@ -2,9 +2,9 @@
 import B: ~~.mod_plants
 import solids: ~~.mod_plant_solids
 import bloom: ~~.mod_bloom
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 import three: ~~.mod_botanical3d
-import scene: lambda.scene3d
+import scene: lambda.scene
 
 let ids = ["lupin","bluecrown","rosette","lotus"];
 [for (id in ids) (let p = B.generate(2026,id,4,25)^,

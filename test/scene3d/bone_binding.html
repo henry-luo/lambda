@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><style>body{margin:0}scene3d{display:block;width:256px;height:192px}</style></head><body>
-<scene3d id="world" camera="main" background="#000000">
+<scene id="world" camera="main" background="#000000">
   <physics gravity="0 -10 0" timestep=".05" state="paused"></physics>
   <camera id="main" type="orthographic" position="0 1 4" target="0 1 0" view_height="4"></camera>
   <skeleton id="rig">
@@ -15,7 +15,7 @@
   <joint id="link" type="distance" body-a="base-body" body-b="tip-body" length="1"></joint>
   <rigid-body id="base-body" type="dynamic" position="0 1.5 0"><collider id="base-shape" shape="sphere" radius=".1"></collider></rigid-body>
   <rigid-body id="tip-body" type="dynamic" position="0 2.5 0"><collider id="tip-shape" shape="sphere" radius=".1"></collider></rigid-body>
-</scene3d>
+</scene>
 <script type="module">
 import {snapshot,step} from '../../lmd/package/physics/scene.ls';
 const world=document.getElementById('world'),base=document.getElementById('base-bone'),tip=document.getElementById('tip-bone');

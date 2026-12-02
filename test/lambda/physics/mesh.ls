@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-let floor_scene=<scene3d <physics timestep:0.01>
+let floor_scene=<scene <physics timestep:0.01>
     <'rigid-body' id:"floor",type:'fixed',<collider id:"floor-shape",shape:'mesh',
         vertices:[[-10.0,0.0,-10.0],[10.0,0.0,-10.0],[-10.0,0.0,10.0],[10.0,0.0,10.0]],indices:[[0,2,1],[1,2,3]]>>
     <'rigid-body' id:"ball",type:'dynamic',position:[0.0,3.0,0.0],<collider id:"ball-shape",shape:'sphere',radius:0.5>>
@@ -14,7 +14,7 @@ let hits=physics.query(floor_scene,[
 ])^;
 let rest=physics.simulate(floor_scene,{steps:1000,sample_every:100,bodies:["ball"]})^;
 let final=rest.frames[10].bodies[0];
-let grid=<scene3d *[<physics>,physics.attach(<group>,{id:"grid",type:'fixed',colliders:[
+let grid=<scene *[<physics>,physics.attach(<group>,{id:"grid",type:'fixed',colliders:[
     {id:"grid-shape",shape:'heightfield',rows:2,columns:2,heights:[[0.0,0.0],[0.0,2.0]],'cell-size':[2.0,2.0],'double-sided':true}
 ]})^]>;
 let samples=physics.query(grid,[
@@ -22,13 +22,13 @@ let samples=physics.query(grid,[
     {type:"ray",origin:[1.5,3.0,1.5],direction:[0.0,-1.0,0.0]},
     {type:"ray",origin:[1.5,-3.0,1.5],direction:[0.0,1.0,0.0]}
 ])^;
-let text=<scene3d <physics><'rigid-body' id:"text",type:'fixed',<collider id:"text-shape",shape:'mesh',
+let text=<scene <physics><'rigid-body' id:"text",type:'fixed',<collider id:"text-shape",shape:'mesh',
     vertices:"0 0 0 2 0 0 0 0 2",indices:"0 2 1">>>;
-let bad_index=<scene3d <physics><'rigid-body' id:"bad",type:'fixed',<collider id:"bad-shape",shape:'mesh',
+let bad_index=<scene <physics><'rigid-body' id:"bad",type:'fixed',<collider id:"bad-shape",shape:'mesh',
     vertices:[0,0,0,1,0,0,0,0,1],indices:[0,2,9]>>>;
-let bad_samples=<scene3d <physics><'rigid-body' id:"bad",type:'fixed',<collider id:"bad-shape",shape:'heightfield',
+let bad_samples=<scene <physics><'rigid-body' id:"bad",type:'fixed',<collider id:"bad-shape",shape:'heightfield',
     rows:2,columns:2,heights:[0,1,2]>>>;
-let dynamic_mesh=<scene3d <physics><'rigid-body' id:"bad",type:'dynamic',<collider id:"bad-shape",shape:'mesh',
+let dynamic_mesh=<scene <physics><'rigid-body' id:"bad",type:'dynamic',<collider id:"bad-shape",shape:'mesh',
     vertices:[0,0,0,1,0,0,0,0,1],indices:[0,2,1]>>>;
 let checks={
     valid:physics.validate(floor_scene)^ and physics.validate(grid)^ and physics.validate(text)^,

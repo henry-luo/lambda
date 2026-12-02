@@ -35,12 +35,12 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 19. [doc.ebook — EPUB reader](#19-docebook--epub-reader)
 20. [doc.diff — Git and patch review](#20-docdiff--git-and-patch-review)
 21. [doc.readability — Article extraction](#21-docreadability--article-extraction)
-22. [scene3d.motion — Character animation](#22-scene3dmotion--character-animation)
+22. [scene.motion — Character animation](#22-scenemotion--character-animation)
 23. [archive — Web archiving](#23-archive--web-archiving)
 24. [mail — Mail sync and store](#24-mail--mail-sync-and-store)
 25. [oauth — Sign-in for native apps](#25-oauth--sign-in-for-native-apps)
 26. [procart — Procedural art](#26-procart--procedural-art)
-27. [scene3d — Native 3D scenes](#27-scene3d--native-3d-scenes)
+27. [scene — Native scenes](#27-scene--native-scenes)
 28. [color — Pure color utilities](#28-color--pure-color-utilities)
 29. [pptx — PowerPoint import](#29-pptx--powerpoint-import)
 30. [paint — Painting with brushes](#30-paint--painting-with-brushes)
@@ -69,12 +69,12 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 | `ui.blade` | `lambda.ui.blade` | Experimental, broad native theme | High-resolution fantasy materials, 64 components/subcomponents, inventory slots, abilities and 18 original vector icons; see [blade UI](Lambda_UI_Blade.md) | `lambda view test/ui/blade_gallery.ls` |
 | `chart` | `lambda.chart.chart`, `lambda.chart.vega`, `lambda.chart.wordcloud` | Library | Declarative SVG charts, scientific analysis and native 3D figures | No command of its own; `lambda render` and `lambda view` display a script whose result is a chart |
 | `map` | `lambda.map` | Library, initial offline subset | Native `<geomap>` viewports with typed GeoJSON, camera interaction, feature queries and vector export | `lambda render` and `lambda view` display a script whose result is a map |
-| `scene3d` | `lambda.scene3d` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading and animation, GLSL shader materials and GPU simulations; see [§27](#27-scene3d--native-3d-scenes) | `lambda view` / `render` on a script; `lambda demo dreamhome` |
-| `scene3d.runtime` | `lambda.scene3d.runtime` | Initial native coordinator | Live scene play/pause, bounded fixed stepping, authored-state seek/reset, time scale and runtime snapshots; see [runtime controls](#live-runtime-controls) | Event handlers in `lambda view` |
-| `scene3d.viewer` | `lambda.scene3d.viewer` | Native macOS profile | Retained pointer, keyboard and toolbar camera controls over a Scene3D DOM node (**D9.5.6**) | Lambda Scene3D demo views |
-| `scene3d.outdoor` | `lambda.scene3d.outdoor` | Native macOS profile | Fog, thin-foliage lighting, shared lit wind and physical ripple-water helpers; see [Outdoor Scene3D](Lambda_Scene3d_Outdoor.md) | `lambda view test/demo/scene3d/outdoors.ls` |
-| `scene3d.effects` | `lambda.scene3d.effects` | Native macOS profile | Five animated GLSL image effects, raster/SVG textures and generated SVG sources; see the [effects guide](Lambda_Scene3d_Effects.md) | `lambda demo scene3d` → Make waves |
-| `scene3d.motion` | `lambda.scene3d.motion`, `lambda.scene3d.motion.humanoid` | Experimental character profile | FBX and BVH characters in one `<character>` schema: humanoid roles, retargeting, clip operations, mannequins and controller playback in `<scene3d>`; see [§22](#22-scene3dmotion--character-animation) | `input(path, {type: 'character'})`; `lambda view` on a script |
+| `scene` | `lambda.scene` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading and animation, GLSL shader materials and GPU simulations; see [§27](#27-scene--native-scenes) | `lambda view` / `render` on a script; `lambda demo dreamhome` |
+| `scene3d.runtime` | `lambda.scene.runtime` | Initial native coordinator | Live scene play/pause, bounded fixed stepping, authored-state seek/reset, time scale and runtime snapshots; see [runtime controls](#live-runtime-controls) | Event handlers in `lambda view` |
+| `scene3d.viewer` | `lambda.scene.viewer` | Native macOS profile | Retained pointer, keyboard and toolbar camera controls over a Scene3D DOM node (**D9.5.6**) | Lambda Scene3D demo views |
+| `scene3d.outdoor` | `lambda.scene.outdoor` | Native macOS profile | Fog, thin-foliage lighting, shared lit wind and physical ripple-water helpers; see [Outdoor Scene3D](Lambda_Scene3d_Outdoor.md) | `lambda view test/demo/scene3d/outdoors.ls` |
+| `scene3d.effects` | `lambda.scene.effects` | Native macOS profile | Five animated GLSL image effects, raster/SVG textures and generated SVG sources; see the [effects guide](Lambda_Scene3d_Effects.md) | `lambda demo scene3d` → Make waves |
+| `scene.motion` | `lambda.scene.motion`, `lambda.scene.motion.humanoid` | Experimental character profile | FBX and BVH characters in one `<character>` schema: humanoid roles, retargeting, clip operations, mannequins and controller playback in `<scene>`; see [§22](#22-scenemotion--character-animation) | `input(path, {type: 'character'})`; `lambda view` on a script |
 | `physics` | `lambda.physics`, `lambda.physics.scene` | Experimental 3D rigid-body profile | Native primitive/convex dynamics, joints, capsule movement, physical bones and live ragdoll handoff/recovery/replay; mesh/heightfield environments, queries, batch simulation and trajectory analysis. See [Physics](Lambda_Physics.md). | `lambda demo scene3d` |
 | `navigation` | `lambda.navigation` | Native graph/grid/surface navigation | Pure versioned descriptions and bounded weighted A* in 2D/3D, filters, diagonal clearance and separate partial/budget outcomes. `lambda.navigation.scene` adds live cached assets, atomic edits and generation checks through the existing Radiant host boundary (S12.1.1v3 / D5.5.2 / D9.5.6). Triangulated surfaces add grounded funnel paths; 3D cell bakes add radius/headroom/step clearance and compatible-profile queries. Source-selected background bake jobs support cancellation, generation-checked publication and saved compiled cells with provenance. The polygon profile merges clear cells into convex regions and uses grounded portal/funnel paths. Explicit links retain projected action endpoints, clearance, costs and traversal indices, with live connectivity edits over retained bakes. Baked-surface capsule agents now use the shared scene clock, fair path budgets, controller feedback, explicit link handoff and bounded priority-aware local avoidance. Bounded dirty-tile jobs reuse raw clearance cells and publish immutable, generation-checked domains. Broader agent profiles remain pending. See [Navigation](Lambda_Navigation.md). | `test/lambda/navigation/paths.ls` |
 | `procart` | `lambda.procart`, `lambda.procart.{rng,noise,field,sample,geom,grid,lsystem,text,wfc,terrain,adapt}` | Library with native batch kernels | Deterministic procedural art: keyed randomness, value/Perlin/simplex/cellular noise with fractals and domain warp, scalar fields, Poisson and low-discrepancy sampling, Delaunay/Voronoi/hull/Lloyd, caves, dungeons and mazes on tile grids, L-systems with a turtle, Tracery-style text grammars and Markov names, wave function collapse, eroded terrain with rivers and biomes, and image/chart/Scene3D/SVG adapters; see [§26](#26-procart--procedural-art) | None; import from a Lambda script |
@@ -2164,13 +2164,13 @@ article.html   // the article as HTML; article.content is the same as an element
 
 `./lambda.exe demo readability` shows both functions at work: a browser window whose reader icon swaps each page for its extracted article ([demo guide](../test/demo/readability/README.md)).
 
-## 22. scene3d.motion — Character animation
+## 22. scene.motion — Character animation
 
-`lambda.scene3d.motion` turns rigged characters and motion capture into animated `<scene3d>` content. FBX (binary 7.1–7.7 and ASCII 7.x) and BVH files convert once into a renderer-independent `<character>` element: a skeleton of named joints with rest poses and VRM 1.0 humanoid roles, baked clips whose channels name joints, and an optional skinned body in character space (metres, Y-up, +Z forward). Clips therefore move between characters by joint name or role. Every function except playback is pure (S12.1.1v3); a `<motion-controller>` hands playback to Radiant.
+`lambda.scene.motion` turns rigged characters and motion capture into animated `<scene>` content. FBX (binary 7.1–7.7 and ASCII 7.x) and BVH files convert once into a renderer-independent `<character>` element: a skeleton of named joints with rest poses and VRM 1.0 humanoid roles, baked clips whose channels name joints, and an optional skinned body in character space (metres, Y-up, +Z forward). Clips therefore move between characters by joint name or role. Every function except playback is pure (S12.1.1v3); a `<motion-controller>` hands playback to Radiant.
 
 ```lambda no-run
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 let hero = motion.load("hero.fbx", {rig: 'mixamo'})^
 let walk = motion.load("walk.bvh", {rig: 'cmu', scale: 0.01})^
@@ -2641,7 +2641,7 @@ let world = terrain.world(rng.key(6), {width: 48, height: 32})^;
 | `field.distance_transform(mask)` | Exact Euclidean distance to the nearest nonzero/true cell; `inf` if absent. At most 4,096 cells on either axis and one million total |
 | `field.contours(f, levels, options?)` | Chart isolines `{level, points, closed}` using shared mesh topology; field at least 2 × 2 |
 
-**Adapters** hand fields to other packages: `adapt.pixels` and `adapt.image` (an `lambda.image` raster, through a colormap such as `adapt.gray()` or `adapt.terrain()`) and `adapt.chart_grid` (`lambda.chart` grid data). `adapt.heightfield(f, {dx?, dz?, height_scale?})^` returns flat `positions`, `indices` and `uvs` for `lambda.scene3d.geometry`, with +Y up; it needs at least 2 × 2 cells. `adapt.svg(polylines, {view_box?, width?, height?, stroke?, stroke_width?})^` builds a pure SVG element.
+**Adapters** hand fields to other packages: `adapt.pixels` and `adapt.image` (an `lambda.image` raster, through a colormap such as `adapt.gray()` or `adapt.terrain()`) and `adapt.chart_grid` (`lambda.chart` grid data). `adapt.heightfield(f, {dx?, dz?, height_scale?})^` returns flat `positions`, `indices` and `uvs` for `lambda.scene.geometry`, with +Y up; it needs at least 2 × 2 cells. `adapt.svg(polylines, {view_box?, width?, height?, stroke?, stroke_width?})^` builds a pure SVG element.
 
 ---
 
@@ -2736,10 +2736,10 @@ encoders or voice loops. No spatial-panning or field-recording claim is implied.
 
 ---
 
-## 27. scene3d — Native 3D scenes
+## 27. scene — Native scenes
 
-`lambda.scene3d` builds ordinary Lambda elements for Radiant's native
-`<scene3d>` viewport. Scene construction and validation are pure
+`lambda.scene` builds ordinary Lambda elements for Radiant's native
+`<scene>` viewport. Scene construction and validation are pure
 (**S12.1.1v3**); the source package lives under **D9.3.4**, while Radiant
 owns rendering, GPU resources and the published image (**D5.5.1 /
 D5.5.2**). The qualified graphics profile is native macOS OpenGL. A headless
@@ -2757,7 +2757,7 @@ stepping; native motion only changes presentation.
 Save this as a script and open it with `./lambda.exe view path/to/scene.ls`:
 
 ```lambda
-import s: lambda.scene3d
+import s: lambda.scene
 
 let scene = s.scene([
     s.camera({id: "camera", position: [3.0, 2.5, 4.0], target: [0.0, 0.5, 0.0]}),
@@ -2793,7 +2793,7 @@ degrees. CSS determines the viewport size; `viewBox` and
 | `line(geometry, material, options?)`, `line_segments(geometry, material, options?)` | Continuous bevel ribbons or independent segments |
 | `environment(kind, options?)^` | Procedural room/sky or local HDR image environment |
 | `load(source, options?)^` | Native scene asset; see the [supported format profiles](../vibe/radiant/Radiant_Design_WebGL.md#renderable-format-profiles) |
-| `clip(label, tracks, options?)`, `track(path, times, values, kind?, options?)` | Declarative animation clip/track; [character animation](#22-scene3dmotion--character-animation) adds motion tools |
+| `clip(label, tracks, options?)`, `track(path, times, values, kind?, options?)` | Declarative animation clip/track; [character animation](#22-scenemotion--character-animation) adds motion tools |
 | `transform(position?, rotation?, scale?)^`, `multiply(a, b)^`, `point(matrix, position)^` | Pure matrix construction, composition and point transformation |
 
 `load` accepts `'cast-shadow': false` to disable shadow casting on every
@@ -2818,7 +2818,7 @@ string tracks reject references. Without a reference, additive clips retain
 their existing precomputed-delta interpretation.
 
 ```lambda
-import s: lambda.scene3d
+import s: lambda.scene
 s.clip("recoil", [
     s.track("chest.position", [0.0, 0.2], [0.0, 1.0, 0.0, 0.0, 1.1, 0.0],
         'vector', {weight: 0.5, reference: [0.0, 1.0, 0.0]})
@@ -3217,7 +3217,7 @@ logical graph or command-history replay is a separate later package feature.
 
 ### Retained camera controls
 
-Import `lambda.scene3d.viewer` to add a retained Lambda view around a Scene3D
+Import `lambda.scene.viewer` to add a retained Lambda view around a Scene3D
 element. The viewer updates the live DOM camera through the `radiant-dom` host
 boundary (**D9.5.6**); its event handlers and camera procedures are procedural
 (**S12.1.1v3**).
@@ -3241,7 +3241,7 @@ live pose.
 
 ### Live runtime controls
 
-Import `lambda.scene3d.runtime` to control a live scene DOM node. Every operation
+Import `lambda.scene.runtime` to control a live scene DOM node. Every operation
 is procedural (**S12.1.1v3**) and uses the existing `radiant-dom` host boundary
 (**D9.5.6**); constructing a scene does not invoke these procedures.
 
@@ -4552,7 +4552,7 @@ Geometry `drawable-uvs:'surface'` generates billboard UV0 or ribbon V;
 retains source coordinates. glTF modes 0, 1 and 3 use the selected unlit
 profile with warnings for omitted PBR lighting. Their styling is not exported.
 
-`lambda.scene3d.picking.hit(camera,node,geometry,x,y,world?)` returns a source
+`lambda.scene.picking.hit(camera,node,geometry,x,y,world?)` returns a source
 vertex/segment hit or null. Pass a prepared `scene3d.camera`, resolved buffer
 geometry and the final world matrix for the object or instance. It shares
 camera/ray/triangle helpers and tests point radii, anchors and clipped ribbons;
@@ -4668,7 +4668,7 @@ With a shader material, a mesh's `instance-count` (up to 16384) draws instances 
 `simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution` and `delta`) and writes `fragment_color`. The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
 
 ```lambda
-import s: lambda.scene3d
+import s: lambda.scene
 let DRIFT = "void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     fragment_color = texelFetch(position, at, 0) + vec4(0.0, 0.5 * delta, 0.0, 0.0);
@@ -4717,15 +4717,15 @@ as authored values, and stopping playback restores the authored state.
 
 ### Native postprocessing
 
-`lambda.scene3d.postprocessing` constructs an ordered color-pass chain. Place
+`lambda.scene.postprocessing` constructs an ordered color-pass chain. Place
 one `post.chain(children)` directly in the scene; `s.postprocessing(children)`
 is the same constructor. Each chain accepts at most eight effects. Construction
 and validation stay pure (**S12.1.1v3 / D9.3.4**); Radiant owns execution,
 retained targets and shader programs (**D5.5.1 / D5.5.2**).
 
 ```lambda
-import s: lambda.scene3d
-import post: lambda.scene3d.postprocessing
+import s: lambda.scene
+import post: lambda.scene.postprocessing
 
 let scene = s.scene([
     s.camera({id: "main"}),
@@ -4801,7 +4801,7 @@ cameras, masks and tangents; image URIs remain references, including
 in GLB. Export supports a static subset: skeletons, deformation, animation
 and depth-only materials raise errors. Environment resources, tone mapping
 and shadow settings are not encoded. See the
-[export profile](../vibe/radiant/Radiant_Design_WebGL.md#gltf-and-glb-export)
+[export profile](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export)
 for the precise mapping and refusals.
 
 Anisotropy, iridescence, dispersion, cascaded shadows, global illumination/SSAO and

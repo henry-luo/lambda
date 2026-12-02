@@ -1,5 +1,5 @@
 import physics: lambda.physics
-let scene=<scene3d
+let scene=<scene
     <physics gravity:[0.0,-10.0,0.0],timestep:0.01>
     <'rigid-body' id:"floor",type:'fixed',position:[0.0,-0.5,0.0],
         <collider id:"floor-shape",shape:'box',size:[20.0,1.0,20.0]>>
@@ -8,7 +8,7 @@ let scene=<scene3d
 >;
 let trace=physics.simulate(scene,{steps:1000,sample_every:100,bodies:["box"]})^;
 let settled=trace.frames[10].bodies[0];
-let annotated=<scene3d *[
+let annotated=<scene *[
     <physics gravity:[0.0,0.0,0.0]>,
     physics.attach(<mesh id:"visual">,
         {id:"logical",type:'dynamic',colliders:[{id:"shape",shape:'box',size:[1.0,1.0,1.0]}]})^]

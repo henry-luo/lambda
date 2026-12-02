@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "old",
       "width": 128,
@@ -18,17 +18,17 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "oldstats"
     },
     {
       "type": "script",
-      "js": "const other=make('scene3d',document.body,{id:'other',background:'#00ff00'});make('camera',other,{type:'perspective',position:'0 0 4'})"
+      "js": "const other=make('scene',document.body,{id:'other',background:'#00ff00'});make('camera',other,{type:'perspective',position:'0 0 4'})"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#other",
       "width": 128,
       "height": 128,
@@ -44,7 +44,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#other",
       "fields": {
         "graphics.generation": {
@@ -58,7 +58,7 @@
       "js": "document.getElementById(\"scene\").setAttribute(\"background\",\"#0000ff\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene"
     },
@@ -103,13 +103,13 @@
       ]
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "release",
       "target": "#scene"
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "exists": 0
@@ -117,7 +117,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#other",
       "fields": {
         "exists": 1
@@ -154,13 +154,13 @@
       "js": "document.getElementById('other').remove()"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "collect",
       "target": "#scene"
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#other",
       "fields": {
         "exists": 0

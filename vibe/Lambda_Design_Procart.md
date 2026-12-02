@@ -165,7 +165,7 @@ archival baked-model format is included in this milestone.
 The first implementation is a Procart application profile. Its resolver and
 model functions operate on values; the page owns input loading and viewer state
 (**S12.1.1v3**). Shared numeric algorithms remain in `lambda.procart` and native
-scene construction remains in `lambda.scene3d`, preserving **PG4 / D9.3.4**.
+scene construction remains in `lambda.scene`, preserving **PG4 / D9.3.4**.
 
 A future general document package should extract the demonstrated common shape,
 with caller-supplied registered generators. It should not depend on demo modules

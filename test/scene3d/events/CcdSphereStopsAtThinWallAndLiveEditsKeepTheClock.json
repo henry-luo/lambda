@@ -65,7 +65,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 224,
       "height": 160,
