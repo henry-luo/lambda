@@ -4620,7 +4620,7 @@ UV selectors/transforms as standard maps. Factor/color tracks reuse existing
 playback without relinking (**S12.1.1v3, D10.1.7**). See the
 [qualified profile](../vibe/radiant/Radiant_Design_WebGL.md#physical-materials-m4-selected-profile).
 
-A scene can set `'linear-transparency': true` to draw non-transmissive transparent meshes into the HDR scene before linear effects and tone mapping. The default is `false`, retaining the later transparent pass. A built-in or shader material can set `'depth-write': true` to write depth while transparent; the default is `false`. Opaque materials continue to write depth. These options are useful for water surfaces and alpha-tested models that must participate in depth-aware post effects.
+A scene can set `'linear-transparency': true` to draw non-transmissive transparent meshes into the HDR scene before linear effects and tone mapping. The default is `false`, retaining the later transparent pass. A built-in or shader material can set `'depth-write'` to enable or disable depth writes explicitly. When omitted, opaque materials write depth and transparent materials do not. These options are useful for water surfaces, depthless backdrops and alpha-tested models in depth-aware post effects (**D5.5.1–D5.5.2**).
 
 The scene's `tone-mapping` is `'none'` by default, or `'neutral'`/`'aces'`;
 `exposure` defaults to 1. `max-pixel-ratio` caps the density a scene renders
