@@ -1,0 +1,1600 @@
+{
+  "reference": "Retired native LaTeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\begin{document}Before \\textbf{\\section{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 31,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\section{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 29,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\section{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\section{Title}",
+                        "start": 27,
+                        "end": 44
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 28,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\section{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 24,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\section{Title}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "section",
+                      "source_offset": 32,
+                      "title": {
+                        "$": "curly_group",
+                        "_": [
+                          "Title"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\section*{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 31,
+                        "starred": true,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\section*{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 29,
+                        "starred": true,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\section*{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\section*{Title}",
+                        "start": 27,
+                        "end": 45
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 28,
+                        "starred": true,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\section*{Title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 24,
+                        "starred": true,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\section*{Title}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "section",
+                      "source_offset": 32,
+                      "starred": true,
+                      "title": {
+                        "$": "curly_group",
+                        "_": [
+                          "Title"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\section[Short]{Long title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 31,
+                        "toc": {
+                          "$": "brack_group",
+                          "_": [
+                            "Short"
+                          ]
+                        },
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Long title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\section[Short]{Long title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 29,
+                        "toc": {
+                          "$": "brack_group",
+                          "_": [
+                            "Short"
+                          ]
+                        },
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Long title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\section[Short]{Long title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\section[Short]{Long title}",
+                        "start": 27,
+                        "end": 56
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 28,
+                        "toc": {
+                          "$": "brack_group",
+                          "_": [
+                            "Short"
+                          ]
+                        },
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Long title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\section[Short]{Long title}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 24,
+                        "toc": {
+                          "$": "brack_group",
+                          "_": [
+                            "Short"
+                          ]
+                        },
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "Long title"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\section[Short]{Long title}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "section",
+                      "source_offset": 32,
+                      "toc": {
+                        "$": "brack_group",
+                        "_": [
+                          "Short"
+                        ]
+                      },
+                      "title": {
+                        "$": "curly_group",
+                        "_": [
+                          "Long title"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\section {With spaces}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 31,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "With spaces"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\section {With spaces}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 29,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "With spaces"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\section {With spaces}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\section {With spaces}",
+                        "start": 27,
+                        "end": 51
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 28,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "With spaces"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\section {With spaces}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 24,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "With spaces"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\section {With spaces}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "section",
+                      "source_offset": 32,
+                      "title": {
+                        "$": "curly_group",
+                        "_": [
+                          "With spaces"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\subsection{S}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "subsection",
+                        "source_offset": 31,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "S"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\subsection{S}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "subsection",
+                        "source_offset": 29,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "S"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\subsection{S}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\subsection{S}",
+                        "start": 27,
+                        "end": 43
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "subsection",
+                        "source_offset": 28,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "S"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\subsection{S}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "subsection",
+                        "source_offset": 24,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "S"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\subsection{S}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "subsection",
+                      "source_offset": 32,
+                      "title": {
+                        "$": "curly_group",
+                        "_": [
+                          "S"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\part{P}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "part",
+                        "source_offset": 31,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "P"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\part{P}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "part",
+                        "source_offset": 29,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "P"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\part{P}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\part{P}",
+                        "start": 27,
+                        "end": 37
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "part",
+                        "source_offset": 28,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "P"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\part{P}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "part",
+                        "source_offset": 24,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "P"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\part{P}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "part",
+                      "source_offset": 32,
+                      "title": {
+                        "$": "curly_group",
+                        "_": [
+                          "P"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\section{}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 31,
+                        "title": {
+                          "$": "curly_group"
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\section{}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 29,
+                        "title": {
+                          "$": "curly_group"
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\section{}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\section{}",
+                        "start": 27,
+                        "end": 39
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 28,
+                        "title": {
+                          "$": "curly_group"
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\section{}} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 24,
+                        "title": {
+                          "$": "curly_group"
+                        }
+                      }
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\section{}} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "section",
+                      "source_offset": 32,
+                      "title": {
+                        "$": "curly_group"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\textbf{\\section title} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "textbf",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 31
+                      },
+                      " title"
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\emph{\\section title} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "emph",
+                    "source_offset": 23,
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 29
+                      },
+                      " title"
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\foo{\\section title} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "foo",
+                    "source_offset": 23,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\section title",
+                        "start": 27,
+                        "end": 43
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 28
+                      },
+                      " title"
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before {\\section title} after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before ",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "section",
+                        "source_offset": 24
+                      },
+                      " title"
+                    ]
+                  },
+                  " after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}Before \\section{\\section title} tail after.\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "Before "
+                ]
+              },
+              {
+                "$": "section",
+                "source_offset": 23,
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "section",
+                      "source_offset": 32
+                    },
+                    " title"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  " tail after."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

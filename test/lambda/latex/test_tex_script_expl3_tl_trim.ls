@@ -1,6 +1,7 @@
 // D10.2.2v2: token-list trimming and meanings were captured from TeX Live 2025.
 import profile: lambda.doc.latex.tex_engine.profile
 import digest: lambda.doc.latex.tex_engine.digest
+import snapshot: ._tex_native_snapshot
 let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
 let options={script_expl3:true};
 let preload=profile.preload_expl3_kernel(kernel,options,100000)^;
@@ -22,8 +23,9 @@ let cases=[
 [for(c in cases) (let r=profile.expand_with_kernel(prefix ++ c.body,kernel,options,100000,preload)^,
  let text=join([for(t in r.output)t.value],""),
  {name:c.name,issue:r.issue,unsupported:r.unsupported,diagnostics:r.diagnostic_records,text:text,matches:text==c.expected and len(r.diagnostic_records)==0})]
-let doc_options={*:options,constructor_argument_mode:true};
+let doc_options={*:options,constructor_argument_mode:true,echo_definitions:true};
 let doc_preload=profile.preload_expl3_kernel(kernel,doc_options,100000)^;
 let doc=profile.expand_with_kernel(prefix ++ cases[0].body,kernel,doc_options,100000,doc_preload)^;
 let tree=digest.digest(doc)^;
-{issue:tree.issue,unsupported:tree.unsupported}
+let native=input("test/lambda/latex/fixtures/tex_expl3_direct_mapping_native.json","json")^.cases[4];
+{issue:tree.issue,unsupported:tree.unsupported,tree:snapshot.tree_matches(tree.ast,native,prefix ++ cases[0].body)^}

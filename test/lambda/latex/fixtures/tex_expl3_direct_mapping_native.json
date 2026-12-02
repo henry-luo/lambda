@@ -1,0 +1,210 @@
+{
+  "reference": "Retired native LaTeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\bool_new:N\\l_test_bool\\bool_set:Nn\\l_test_bool{\\c_true_bool}\\bool_if:NTF\\l_test_bool{T}{F}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "T"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\regex_match:nnTF{a}{a}{A}{B}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "A"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\foo{hello}\\def\\bar{hello}\\def\\baz{world}\\str_if_eq:eeTF{\\foo}{hello}{T}{F}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\foo",
+                    "start": 17,
+                    "end": 21
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "hello",
+                    "start": 21,
+                    "end": 28
+                  }
+                ],
+                "_": [
+                  "\\foo",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "hello"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "def",
+                "source_offset": 28,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\bar",
+                    "start": 32,
+                    "end": 36
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "hello",
+                    "start": 36,
+                    "end": 43
+                  }
+                ],
+                "_": [
+                  "\\bar",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "hello"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "def",
+                "source_offset": 43,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\baz",
+                    "start": 47,
+                    "end": 51
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "world",
+                    "start": 51,
+                    "end": 87
+                  }
+                ],
+                "_": [
+                  "\\baz",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "world"
+                    ]
+                  }
+                ]
+              },
+              "T"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\foo{EXPANDED}\\tl_set:Nn\\l_tmpa_tl{abc}\\str_if_eq:VnTF\\l_tmpa_tl{abc}{T}{F}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\foo",
+                    "start": 17,
+                    "end": 21
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "EXPANDED",
+                    "start": 21,
+                    "end": 87
+                  }
+                ],
+                "_": [
+                  "\\foo",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "EXPANDED"
+                    ]
+                  }
+                ]
+              },
+              "T"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\foo{EXPANDED}\\tl_set:Nx\\l_tmpa_tl{\\tl_trim_spaces:n{~~name~~}}\\tl_to_str:V\\l_tmpa_tl",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\foo",
+                    "start": 17,
+                    "end": 21
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "EXPANDED",
+                    "start": 21,
+                    "end": 92
+                  }
+                ],
+                "_": [
+                  "\\foo",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "EXPANDED"
+                    ]
+                  }
+                ]
+              },
+              "name"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

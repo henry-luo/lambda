@@ -1,0 +1,212 @@
+{
+  "name": "Derived skin bindings follow authored group and mesh edits",
+  "viewport": {
+    "width": 320,
+    "height": 240
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#scene",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#scene",
+      "seconds": 0.7
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "name": "before"
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('actor').setAttribute('position','0.7 0 0');document.getElementById('actor').setAttribute('rotation','0 0.25 0');document.getElementById('tile').setAttribute('position','0 0 0.4')"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#scene",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#scene",
+      "width": 320,
+      "height": 240,
+      "pixels": [
+        [
+          215,
+          100,
+          233,
+          43,
+          43,
+          255,
+          3
+        ],
+        [
+          190,
+          132,
+          124,
+          124,
+          124,
+          255,
+          3
+        ],
+        [
+          140,
+          130,
+          255,
+          255,
+          255,
+          255,
+          3
+        ]
+      ]
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#actor"
+      },
+      "name": "position",
+      "equals": "0.7 0 0"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "fields": {
+        "projection_generation": {
+          "baseline": "before",
+          "eq": 0
+        }
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#scene",
+      "name": "derived_retained",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('tile').setAttribute('position','1 0 0.4');document.getElementById('camera').setAttribute('near','-1')"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#scene",
+      "width": 320,
+      "height": 240,
+      "success": false,
+      "diagnostic": "invalid scene camera"
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('tile').setAttribute('position','0 0 0.4');document.getElementById('camera').setAttribute('near','0.1')"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#scene",
+      "width": 320,
+      "height": 240,
+      "reference": "derived_retained",
+      "alpha": true,
+      "count": {"eq": 0}
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "fields": {"projection_generation": {"baseline": "before", "eq": 0}}
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('ground').setAttribute('id','ground-control-1')"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#scene",
+      "width": 320,
+      "height": 240,
+      "reference": "derived_retained",
+      "alpha": true,
+      "count": {"eq": 0}
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "fields": {"projection_generation": {"baseline": "before", "eq": 1}}
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('arm').setAttribute('inverse-bind-matrix','1 0 0 0 0 1 0 0 0 0 1 0 0.6 -1 0 1')"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#scene",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "name": "explicit"
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('actor').setAttribute('position','1 0 0.1');document.getElementById('tile').setAttribute('position','0.1 0 0.5')"
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#scene",
+      "name": "explicit_retained",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "fields": {"projection_generation": {"baseline": "explicit", "eq": 0}}
+    },
+    {
+      "type": "script",
+      "js": "document.getElementById('ground-control-1').setAttribute('id','ground-control-2')"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#scene",
+      "width": 320,
+      "height": 240,
+      "reference": "explicit_retained",
+      "alpha": true,
+      "count": {"eq": 0}
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#scene",
+      "fields": {"projection_generation": {"baseline": "explicit", "eq": 1}}
+    }
+  ]
+}

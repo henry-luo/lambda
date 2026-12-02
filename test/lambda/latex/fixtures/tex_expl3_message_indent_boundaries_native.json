@@ -1,0 +1,245 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{head\\iow_indent:n{middle}tail}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error: head middle tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: head middle tail\n\nFor immediate help type H <return>",
+            "offset": 99,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{head\\iow_indent:n{middle}tail}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nhead middle tail\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 99,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{head\\iow_indent:n{}tail}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error: head tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: head tail\n\nFor immediate help type H <return>",
+            "offset": 93,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{head\\iow_indent:n{}tail}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nhead tail\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 93,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{\\iow_indent:n{x}}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  x",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  x\n\nFor immediate help type H <return>",
+            "offset": 101,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{\\iow_indent:n{x}}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n        x\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 101,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{x}\\iow_indent:n{y}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  x y",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  x y\n\nFor immediate help type H <return>",
+            "offset": 102,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{x}\\iow_indent:n{y}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    x y\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 102,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{x}tail}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  x tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  x tail\n\nFor immediate help type H <return>",
+            "offset": 90,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{x}tail}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    x tail\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 90,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{head\\iow_indent:n{x}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error: head x",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: head x\n\nFor immediate help type H <return>",
+            "offset": 90,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{head\\iow_indent:n{x}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nhead x\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 90,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

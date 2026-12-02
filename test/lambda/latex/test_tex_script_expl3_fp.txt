@@ -72,14 +72,14 @@
 }
 "exponent bound:"
 {
-  text: "",
-  issue: "expl3-fp-range",
+  text: "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  issue: null,
   unsupported: null
 }
 "domain:"
 {
-  text: "",
-  issue: "expl3-fp-domain",
+  text: "0",
+  issue: null,
   unsupported: null
 }
 "protected token unsupported:"

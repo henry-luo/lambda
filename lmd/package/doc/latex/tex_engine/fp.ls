@@ -5,12 +5,19 @@ import fixed: .fp_fixed
 import pow_constants: .fp_constants
 
 type DecimalParts = {negative: bool, digits: string, point: int, exponent: int}
-type ParseStep = {issue: string?, index: int, value?: decimal, unsupported?: string}
-pub type Evaluation = {issue: string?, value?: string, index?: int, unsupported?: string}
+type ParseStep = {issue: string?, index: int, value?: decimal, unsupported?: string, invalid_operations?: int}
+pub type Evaluation = {issue: string?, value?: string, index?: int, unsupported?: string, diagnostic_count?: int}
+let MAX_EXPONENT = 10000;
+let MAX_LITERAL_DIGITS = 30;
 fn ch(s: string, i: int) string => if (i < 0 or i >= len(s)) "" else reader.text_span(s, i, i + 1) or ""
 fn digit(c: string) bool => c != "" and index_of("0123456789", c) != null
+fn is_nan_value(value) bool => value != value
+fn infinite(value: decimal) bool => value == decimal.inf or value == -decimal.inf
+fn invalid_operations(step) int => if (step.invalid_operations is int) step.invalid_operations else 0
+fn pending_exception(step) bool^ => step != null and step.issue == null and
+    (invalid_operations(step)^ > 0 or is_nan_value(step.value) or infinite(step.value))
 fn skip(s: string, i: int) int => if (ch(s, i) == " ") skip(s, i + 1) else i
-fn zeroes(count: int, out: string = "") string => if (count <= 0) out else zeroes(count - 1, out ++ "0")
+fn zeroes(count: int) string^ => reader.repeat_text("0", count)
 fn first_nonzero(s: string, i: int = 0) int => if (i >= len(s) or ch(s, i) != "0") i else first_nonzero(s, i + 1)
 fn trim_zeros(s: string) string => if (len(s) > 0 and ch(s, len(s) - 1) == "0") trim_zeros(reader.text_span(s, 0, len(s) - 1)) else s
 
@@ -61,11 +68,15 @@ fn directed_places(value: decimal, digits: int, name: string) decimal^ {
 }
 
 fn normalize(value: decimal) decimal^ {
-    if (value == 0m) value
+    if (value == 0m or is_nan_value(value) or infinite(value)) value
     else {
         let exp = magnitude(value)^;
-        if (exp < -200 or exp > 200) error("expl3-fp-range")
-        else places(value, 15 - exp)
+        let rounded = places(value, 15 - exp)^;
+        // Rounding can promote the smallest value into range before sanitization.
+        let rounded_exp = magnitude(rounded)^ + 1;
+        if (rounded_exp < -MAX_EXPONENT) value * 0m
+        else if (rounded_exp > MAX_EXPONENT) if (value < 0m) -decimal.inf else decimal.inf
+        else rounded
     }
 }
 
@@ -186,16 +197,21 @@ fn tangent(value: decimal) any^ {
 }
 
 fn render(value: decimal) string^ {
-    let p = parts(value)^;
-    let first = first_nonzero(p.digits);
-    if (first == len(p.digits)) if (p.negative) "-0" else "0"
+    if (is_nan_value(value)) "0"
+    // TeX's decimal conversion maps infinity to its overflowing finite spelling.
+    else if (infinite(value)) (if (value < 0m) "-" else "") ++ "1" ++ zeroes(MAX_EXPONENT)^
     else {
-        let digits = trim_zeros(reader.text_span(p.digits, first, len(p.digits)));
-        let point = p.point + p.exponent - first;
-        let body = if (point <= 0) "0." ++ zeroes(-point) ++ digits
-            else if (point >= len(digits)) digits ++ zeroes(point - len(digits))
-            else reader.text_span(digits, 0, point) ++ "." ++ reader.text_span(digits, point, len(digits));
-        (if (p.negative) "-" else "") ++ body
+        let p = parts(value)^;
+        let first = first_nonzero(p.digits);
+        if (first == len(p.digits)) if (p.negative) "-0" else "0"
+        else {
+            let digits = trim_zeros(reader.text_span(p.digits, first, len(p.digits)));
+            let point = p.point + p.exponent - first;
+            let body = if (point <= 0) "0." ++ zeroes(-point) ++ digits
+                else if (point >= len(digits)) digits ++ zeroes(point - len(digits))
+                else reader.text_span(digits, 0, point) ++ "." ++ reader.text_span(digits, point, len(digits));
+            (if (p.negative) "-" else "") ++ body
+        }
     }
 }
 
@@ -210,11 +226,16 @@ fn read_number(source: string, start: int) ParseStep^ {
     let signed = ch(source, exp_start) == "+" or ch(source, exp_start) == "-";
     let exp_digits = exp_start + if (signed) 1 else 0;
     let end = if (has_exp) span_digits(source, exp_digits) else fraction_end;
+    let digits = replace(reader.text_span(source,start,fraction_end),".","") or "";
+    let zero = digits_present and first_nonzero(digits) == len(digits);
+    let huge_exp = has_exp and abs(int(reader.text_span(source, exp_start, end)) ^ { MAX_EXPONENT + MAX_LITERAL_DIGITS + 1 }) >
+        MAX_EXPONENT + MAX_LITERAL_DIGITS;
     if (not digits_present or (has_exp and end == exp_digits)) {issue: "expl3-fp-number", index: start}
-    else if ((integer_end - start) + (if (fraction_end > integer_end) fraction_end - integer_end - 1 else 0) > 30)
+    else if (zero) {issue:null, value:0m, index:end}
+    else if ((integer_end - start) + (if (fraction_end > integer_end) fraction_end - integer_end - 1 else 0) > MAX_LITERAL_DIGITS)
         {issue: "expl3-fp-range", index: start}
-    else if (has_exp and (end - exp_digits > 3 or abs(int(reader.text_span(source, exp_start, end)) ^ { 999 }) > 200))
-        {issue: "expl3-fp-range", index: start}
+    // Even shifting all literal digits cannot bring a larger exponent into range.
+    else if (huge_exp) {issue:null, value:if (ch(source,exp_start) == "-") 0m else decimal.inf, index:end}
     else {
         // Numeric input errors become parser diagnostics before arithmetic sees a value.
         let value = decimal(reader.text_span(source, start, end)) ^ {
@@ -261,6 +282,7 @@ fn extreme_tail(source: string, name: string, current: ParseStep) ParseStep^ {
     else {
         let next = expression(source, at + 1)^;
         if (next.issue != null) next
+        else if (pending_exception(next)^) {issue:"expl3-fp-unsupported",unsupported:name,index:at}
         else {
             let choose_next = if (name == "min") next.value < current.value else next.value > current.value;
             extreme_tail(source, name, {*:next, value: if (choose_next) next.value else current.value})
@@ -272,7 +294,9 @@ fn call(source: string, name: string, start: int) ParseStep^ {
     let first = expression(source, start)^;
     let at = skip(source, first.index);
     if (first.issue != null) first
-    else if (name == "min" or name == "max") extreme_tail(source, name, first)
+    else if (name == "min" or name == "max")
+        if (pending_exception(first)^) {issue:"expl3-fp-unsupported",unsupported:name,index:at}
+        else extreme_tail(source, name, first)
     else {
         let second = if (ch(source, at) == ",") expression(source, at + 1)^ else null;
         let after_second = if (second == null) at else skip(source, second.index);
@@ -281,11 +305,22 @@ fn call(source: string, name: string, start: int) ParseStep^ {
         if (second != null and second.issue != null) second
         else if (third != null and third.issue != null) third
         else if (ch(source, end) != ")") {issue: "expl3-fp-missing-paren", index: end}
+        // Square root reports a negative operand but propagates an existing NaN.
         else if (name == "sqrt" and second == null) {
-            let value = square_root(first.value) ^ { null };
-            if (value == null) {issue: "expl3-fp-domain", index: end}
-            else {issue: null, value: value, index: end + 1}
+            let is_nan=is_nan_value(first.value);
+            let invalid=not is_nan and first.value < 0m;
+            let value=if (is_nan or invalid) decimal.nan else if (infinite(first.value)) first.value
+                else square_root(first.value) ^ { null };
+            if (value == null) {issue: "expl3-fp-range", index: end}
+            else {issue:null,value:value,index:end + 1,
+                invalid_operations:invalid_operations(first) + if (invalid) 1 else 0}
         }
+        else if (name == "abs" and second == null)
+            {issue:null,value:if (is_nan_value(first.value)) first.value else abs(first.value),index:end + 1,
+                invalid_operations:invalid_operations(first)}
+        // Other function-specific exceptional-value rules are not yet qualified.
+        else if (pending_exception(first)^ or pending_exception(second)^ or pending_exception(third)^)
+            {issue:"expl3-fp-unsupported",unsupported:name,index:end}
         else if (contains(["sin","cos"],name) and second == null) {
             let value = trig(first.value,name == "cos")^;
             if(value.issue != null) {issue:value.issue,unsupported:name,index:end}
@@ -296,8 +331,6 @@ fn call(source: string, name: string, start: int) ParseStep^ {
             if(value.issue != null) {issue:value.issue,unsupported:name,index:end}
             else {issue:null,value:value.value,index:end + 1}
         }
-        else if (name == "abs" and second == null)
-            {issue: null, value: abs(first.value), index: end + 1}
         else if (name == "sign" and second == null)
             {issue: null, value: if (first.value == 0m) first.value else if (first.value < 0m) -1m else 1m, index: end + 1}
         else if (contains(["trunc","floor","ceil"],name) and third == null and
@@ -342,10 +375,22 @@ fn power_components(value: decimal) any^ {
         limbs:[a,b,c,d,0,0],exponent:p.exponent+p.point-first}
 }
 fn power_value(base: decimal, exponent: decimal) any^ {
-    if (exponent == 0m) {issue:null,value:1m}
+    if (exponent == 0m or base == 1m) {issue:null,value:1m}
+    else if (is_nan_value(base) or is_nan_value(exponent)) {issue:null,value:decimal.nan}
+    else if (infinite(exponent)) {
+        let magnitude=abs(base)^;
+        if (magnitude == 1m) {issue:null,value:1m}
+        else {issue:null,value:if ((magnitude > 1m) == (exponent > 0m)) decimal.inf else 0m}
+    }
+    else if (infinite(base)) {
+        let negative=base < 0m and abs(exponent % 2m)^ == 1m;
+        if (exponent < 0m) {issue:null,value:if (negative) -1m * 0m else 0m}
+        else {issue:null,value:if (negative) -decimal.inf else decimal.inf}
+    }
     else if (base == 0m) {
         let negative_zero=parts(base)^.negative and exponent == trunc(exponent)^ and abs(exponent % 2m)^ == 1m;
-        {issue:null,value:if (negative_zero) base else 0m}
+        if (exponent < 0m) {issue:null,value:if (negative_zero) -decimal.inf else decimal.inf}
+        else {issue:null,value:if (negative_zero) base else 0m}
     }
     else {
         let positive=abs(base)^;
@@ -354,19 +399,22 @@ fn power_value(base: decimal, exponent: decimal) any^ {
         else {
             let x=power_components(positive)^;
             let y=power_components(exponent)^;
-            if (y.exponent >= 22) {issue:"expl3-fp-unsupported",unsupported:"power range"}
+            let inverse=(positive < 1m) != (exponent < 0m);
+            // The default expl3 underflow trap returns a signed zero without a diagnostic.
+            let outside=if (inverse) {issue:null,value:if (negative) -1m * 0m else 0m}
+                else {issue:null,value:if (negative) -decimal.inf else decimal.inf};
+            if (y.exponent >= 22) outside
             else {
                 let logarithm=fixed.ln_significand(x.significand,pow_constants.logarithms)^;
                 let ten=[for (entry in pow_constants.logarithms where entry.multiplier == 10) entry.limbs][0];
                 let scaled=fixed.power_scaled_log(logarithm,x.exponent,ten)^;
                 let product=fixed.multiply(scaled,y.limbs)^;
                 let parts=fixed.power_exp_parts(product,y.exponent,pow_constants.exponentials) ^ { null };
-                if (parts == null) {issue:"expl3-fp-unsupported",unsupported:"power range"}
+                if (parts == null) outside
                 else {
-                    let inverse=(positive < 1m) != (exponent < 0m);
                     let fp=if (inverse) fixed.reciprocal_float(parts.limbs)^ else fixed.float_from_fixed(parts.limbs,0)^;
                     let result_exp=fp.exponent+(if (inverse) -parts.exponent else parts.exponent);
-                    if (result_exp < -199 or result_exp > 201) {issue:"expl3-fp-unsupported",unsupported:"power range"}
+                    if (result_exp < -MAX_EXPONENT or result_exp > MAX_EXPONENT) outside
                     else {
                         let value=decimal(fp.digits)^ * (10m ** (result_exp-16));
                         {issue:null,value:if (negative) -value else value}
@@ -385,14 +433,14 @@ fn power(source: string, index: int) ParseStep^ {
     else {
         let exponent = unary(source,at + 1)^;
         if(exponent.issue != null) exponent
-        // Domain diagnostics and non-finite results still require TeX handling.
-        else if((base.value < 0m and exponent.value != trunc(exponent.value)^) or
-            (base.value == 0m and exponent.value < 0m))
-            {issue:"expl3-fp-unsupported",unsupported:"power domain",index:at}
         else {
-            let result=power_value(base.value,exponent.value)^;
-            if (result.issue != null) {*:result,index:at}
-            else {issue:null,value:result.value,index:exponent.index}
+            let negative=base.value < 0m or (base.value == 0m and parts(base.value)^.negative);
+            let invalid=negative and not is_nan_value(exponent.value) and not infinite(exponent.value) and
+                exponent.value != trunc(exponent.value)^ and (base.value != 0m or exponent.value < 0m);
+            let result=if (invalid) {issue:null,value:decimal.nan} else power_value(base.value,exponent.value)^;
+            let count=invalid_operations(base)+invalid_operations(exponent)+if (invalid) 1 else 0;
+            if (result.issue != null) {*:result,index:at,invalid_operations:count}
+            else {issue:null,value:result.value,index:exponent.index,invalid_operations:count}
         }
     }
 }
@@ -404,11 +452,16 @@ fn term_tail(source: string, left: ParseStep) ParseStep^ {
     else {
         let right = unary(source, at + 1)^;
         if (right.issue != null) right
-        else if (operator == "/" and right.value == 0m) {issue: "expl3-fp-division-by-zero", index: at}
+        else if (operator == "/" and right.value == 0m and not is_nan_value(left.value))
+            {issue: "expl3-fp-division-by-zero", index: at}
         else {
             let value = normalize(if (operator == "*") left.value * right.value else left.value / right.value) ^ { null };
             if (value == null) {issue: "expl3-fp-range", index: at}
-            else term_tail(source, {issue: null, value: value, index: right.index})
+            else {
+                let invalid=is_nan_value(value) and not is_nan_value(left.value) and not is_nan_value(right.value);
+                term_tail(source, {issue:null,value:value,index:right.index,
+                    invalid_operations:invalid_operations(left)+invalid_operations(right)+if (invalid) 1 else 0})
+            }
         }
     }
 }
@@ -423,7 +476,11 @@ fn expression_tail(source: string, left: ParseStep) ParseStep^ {
         else {
             let value = normalize(if (operator == "+") left.value + right.value else left.value - right.value) ^ { null };
             if (value == null) {issue: "expl3-fp-range", index: at}
-            else expression_tail(source, {issue: null, value: value, index: right.index})
+            else {
+                let invalid=is_nan_value(value) and not is_nan_value(left.value) and not is_nan_value(right.value);
+                expression_tail(source, {issue:null,value:value,index:right.index,
+                    invalid_operations:invalid_operations(left)+invalid_operations(right)+if (invalid) 1 else 0})
+            }
         }
     }
 }
@@ -434,5 +491,6 @@ pub fn evaluate(source: string) Evaluation^ {
     let end = skip(source, result.index);
     if (result.issue != null) result
     else if (end != len(source)) {issue: "expl3-fp-unsupported", unsupported: ch(source, end), index: end}
-    else {issue: null, value: render(result.value)^}
+    else {issue:null,value:render(result.value)^,diagnostic_count:invalid_operations(result) +
+        if (is_nan_value(result.value) or infinite(result.value)) 1 else 0}
 }

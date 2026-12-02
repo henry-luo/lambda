@@ -1,4 +1,5 @@
 import compare: ._tex_script_recovery
+let preload=compare.preload_expl3()^;
 [for(source in [
   "\\ExplSyntaxOn\\def\\foo{A}\\int_eval:n{\\cs_if_free_p:c{foo}+\\cs_if_free_p:c{missing}}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\cs_if_free:cTF{missing}{Y}{N}\\ifcsname missing\\endcsname Y\\else N\\fi\\ExplSyntaxOff",
@@ -16,4 +17,4 @@ import compare: ._tex_script_recovery
   "\\ExplSyntaxOn\\def\\foo{A}\\let\\q\\cs_if_free:NF\\q\\foo{Y}\\q\\missing{N}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\def\\foo{A}\\int_eval:n{1+\\cs_if_free_p:c{foo}+\\cs_if_free_p:c{missing}}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\cs_if_free:cTF{l_tmpa_tl}{Y}{N}\\ExplSyntaxOff"
-]) compare.check_expansion(source,{script_expl3:true})^]
+]) compare.check_expansion(source,{script_expl3:true},null,preload)^]

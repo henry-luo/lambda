@@ -1,4 +1,5 @@
 import compare: ._tex_script_recovery
+let preload=compare.preload_expl3()^;
 [for(source in [
   "\\ExplSyntaxOn\\cs_if_exist:NTF\\cs_if_exist:NTF{Y}{N}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\cs_if_exist:NTF\\s__seq{Y}{N}\\ExplSyntaxOff",
@@ -15,4 +16,4 @@ import compare: ._tex_script_recovery
   "\\ExplSyntaxOn\\def\\foo{A}\\let\\f\\cs_if_exist:NF\\f\\foo{N}\\f\\unknown{Y}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\ifx\\if_cs_exist:N\\ifdefined Y\\else N\\fi\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\cs_if_exist:NTF\\l_tmpa_tl{Y}{N}\\ExplSyntaxOff"
-]) compare.check_expansion(source,{script_expl3:true})^]
+]) compare.check_expansion(source,{script_expl3:true},null,preload)^]

@@ -268,8 +268,9 @@
     matches: true
   }]
 {
-  issue: "latex-digest-unsupported",
-  unsupported: "expl3 regex source mapping"
+  issue: null,
+  unsupported: null,
+  tree: true
 }
 [{
     code: 9,

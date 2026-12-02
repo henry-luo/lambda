@@ -1,0 +1,11 @@
+{
+  cases: 6,
+  failures: [],
+  public_cases: 3,
+  public_failures: []
+}
+{
+  tree_cases: 8,
+  tree_failures: [],
+  log_writer_guarded: true
+}

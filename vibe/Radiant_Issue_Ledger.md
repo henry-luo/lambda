@@ -20,6 +20,41 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-315"></a>
+
+### RI-315 — Debug Scene3D frame rate remains below the Stillwater battle target
+
+**Status:** open, partially addressed. **Owner:** Radiant Scene3D under
+D9.5.6v2. **Blocks:** the requested 20 FPS debug-build target for a
+four-enemy Stillwater encounter.
+
+With the debug host and a 1000 × 900 native window, run
+`cd ../Homer && stillwater/tools/profile_debug.py`. The replay includes four
+active opponents, repeated strikes and movement, and no test-only DOM counters.
+With the current Stillwater batching and adaptive shadows, the original debug
+host measured 5.9 FPS on the development Mac; the rebuilt host measured
+13.3 FPS on the same replay. These are observations on one machine, not general speed
+claims.
+
+The original frame profile showed approximately 130–140 ms of scene setup on
+active frames: moving a group in a scene containing a skeleton caused
+`scene3d_frame` to recompile all geometry, textures and draw records. The
+prototype in Radiant commit `62b0a2e` refreshed derived skin binds, shared
+document-ownership validation and reused projected bone poses. The 135-case
+Scene3D integration suite passed against the prototype; 12 focused tests and a
+moving-skin pixel/retention regression passed against its rebuilt debug host.
+That commit was absent from the current Radiant revision. The retained-bind fix
+now refreshes authored derived binds, including after a rejected frame, while
+keeping physics, audio, particle and environment sources conservative
+(D9.5.6v2). On 2026-12-02 the Radiant baseline passed with 8,204 passes,
+295 partials and 20 skips, including 660/660 Scene3D unit tests and both
+retained-pose regressions. The fix has not been qualified against the
+frame-rate target.
+
+Dynamic geometry edits used by combat effects still trigger full projection,
+and the active replay remains below 20 FPS; further cost attribution and
+optimization are required.
+
 <a id="ri-314"></a>
 
 ### RI-314 — Scene3D camera/material edit has a projection-generation mismatch

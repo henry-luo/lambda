@@ -1,6 +1,6 @@
 {
   cases: 6,
-  missing_guard: true,
+  missing_recovered: true,
   preloaded: true,
   failures: []
 }

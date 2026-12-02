@@ -20,8 +20,10 @@ let optional = stream.optional_argument(stream.from_reader(reader.reader("x")))^
 [dimension.unit("pt") == [1,1], dimension.unit("unknown") == null,
  dimension.format(65536) == "1.0pt", dimension.round_decimal([5]) == 32768,
  (glue.add(glue.zero(), {width:65536,stretch:2,stretch_order:1,shrink:0,shrink_order:0})^).width == 65536];
+let negative_sqrt=fp.evaluate("sqrt(-1)")^;
 [(fp.evaluate("1+2*3")^).value == "7", (fp.evaluate("1/0")^).issue == "expl3-fp-division-by-zero",
- (fp.evaluate("sqrt(-1)")^).issue == "expl3-fp-domain", (fp.evaluate("1e999")^).issue == "expl3-fp-range",
+ negative_sqrt.issue == null and negative_sqrt.value == "0" and negative_sqrt.diagnostic_count == 2,
+ decimal((fp.evaluate("1e999")^).value)^ == decimal("1e999")^,
  (fp.evaluate("1e")^).issue == "expl3-fp-number"];
 [(pdf.escape_hex("é")^) == "C3A9", (pdf.unescape_hex("4x1 4")^) == "A@",
  (md5.digest("")^) == "D41D8CD98F00B204E9800998ECF8427E",

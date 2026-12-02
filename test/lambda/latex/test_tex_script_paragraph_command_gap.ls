@@ -1,15 +1,15 @@
-import profile: lambda.doc.latex.tex_engine.profile
+import compare: ._tex_script_recovery
 import digest: lambda.doc.latex.tex_engine.digest
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
 
-let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
+let settings={adapters:null};
+let preloads=compare.preload_modes(settings)^;
 let gaps=["\n\n", " \n\n", "\t\n\n", "\r\n\r\n", "\n\n\n", "\n\n \n",
     "% comment\n\n", " \n% comment\n\n", "\n \n"];
 let prefixes=["\\usepackage{x}", "\\begin{document}\\bigskip",
     "\\begin{document}\\foo{X}", "\\begin{document}\\textbf{X}"];
 fn check(source, mode) any^ {
-    let r=profile.expand_with_kernel(source,kernel,
-        {echo_definitions:true,constructor_argument_mode:mode,resources:{local:{},bundled:{}}},100000)^;
+    let r=compare.expand(source,{*:settings,constructor_argument_mode:mode},preloads[if (mode) 1 else 0])^;
     let d=digest.digest(r)^; let native=parse(source,{type:"latex"})^; let tex=parse(source,{type:"tex"})^;
     {issue:d.issue,tree:d.ast==native,text:reconstruct.reconstruct(r)^.text==tex.text,
         diagnostics:r.diagnostic_records==tex.diagnostics}

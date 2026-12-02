@@ -9,6 +9,18 @@ import digest: .digest
 fn failure(issue, unsupported = null, request = null) =>
     {root:null, issue:issue, unsupported:unsupported, request:request}
 
+fn bind_preload(cached: map, configured: map, host_snapshot: bool) map^ {
+    let bound = {*:cached, resources:configured.resources, resource_requests:configured.resource_requests == true};
+    if (host_snapshot and reusable_preload(cached)^ and cached.kernel_preload_options is map) {
+        // A host snapshot never observed these fields during kernel expansion.
+        let context = {base_path:if (configured.base_path is string) configured.base_path else null,
+            host_no_base:configured.host_no_base == true,
+            resource_requests:bound.resource_requests};
+        {*:bound, *:context, kernel_preload_options:{*:cached.kernel_preload_options, *:context}}
+    }
+    else bound
+}
+
 // Both public results retain source definitions in the expanded stream.
 fn expand_once(source, configured, budget, preload = null, capture_checkpoint: bool = false) any^ {
     let cached = if (preload is map) if (configured.script_expl3 == true) preload.expl3 else preload.ordinary else null;
@@ -16,7 +28,7 @@ fn expand_once(source, configured, budget, preload = null, capture_checkpoint: b
         expansion.expand(stream.from_reader(reader.reader(source)), budget, configured, capture_checkpoint)
     else if (cached is map and configured.kernel_source is string) {
         // bind this attempt's captures when resuming the resource-free kernel.
-        let bound = {*:cached, resources:configured.resources, resource_requests:configured.resource_requests == true};
+        let bound = bind_preload(cached, configured, preload.key is map)^;
         profile.expand_with_kernel(source, configured.kernel_source, configured, budget, bound, capture_checkpoint)
     }
     else profile.expand(source, configured, budget, capture_checkpoint)
@@ -67,26 +79,33 @@ pub fn host_capture(options: map, scope: string, name: string, data, no_base = f
     {*:options, resources:{*:options.resources, *:map([scope, captured])}}
 }
 
-// Only resource-free preloads can be reused without retaining a file grant.
-fn reusable_preload(loaded) bool^ => loaded is map and loaded.issue == null and loaded.resource_lookups == 0
+// A reusable kernel cannot have captured a document name or a resource result.
+fn reusable_preload(loaded) bool^ => loaded is map and loaded.issue == null and
+    loaded.resource_lookups == 0 and loaded.jobname_read != true
 
 fn host_preload_options(options: map, math: bool) map =>
-    // a lookup during preload must request a resource even if a caller supplied it.
-    {*:options, *:if (math) {math_mode:true} else {}, echo_definitions:not math, auto_expl3:true,
+    // These settings serve as both the cache key and the actual preload input.
+    {kernel_source:options.kernel_source, math_mode:math or options.math_mode == true,
+        script_expl3:options.script_expl3 == true, constructor_argument_mode:options.constructor_argument_mode == true,
+        adapters:options.adapters, chaptered:options.chaptered, echo_definitions:not math, auto_expl3:true,
         resources:{local:{},bundled:{}}, resource_requests:true}
 
-pub fn host_kernel_preload(options: map, math: bool) any^ {
+pub fn host_kernel_preload(options: map, math: bool, previous = null) any^ {
     if (options.ini == true or not (options.kernel_source is string)) null
     else {
         let configured = host_preload_options(options, math);
-        let ordinary = profile.preload_kernel(options.kernel_source, configured, 20000000, false)^;
-        if (not reusable_preload(ordinary)^) null
-        else {ordinary:ordinary,expl3:null,request_expl3:true}
+        if (previous is map and previous.key == configured) previous
+        else {
+            let ordinary = profile.preload_kernel(configured.kernel_source, configured, 20000000, false)^;
+            if (not reusable_preload(ordinary)^) null
+            else {ordinary:ordinary,expl3:null,request_expl3:true,key:configured}
+        }
     }
 }
 
-pub fn host_expl3_preload(options: map, math: bool, preload: map) map^ {
-    let expl3 = profile.preload_expl3_kernel(options.kernel_source, host_preload_options(options, math), 20000000, false) ^ { null };
+pub fn host_expl3_preload(preload: map) map^ {
+    let configured = preload.key;
+    let expl3 = profile.preload_expl3_kernel(configured.kernel_source, configured, 20000000, false) ^ { null };
     {*:preload, expl3:if (reusable_preload(expl3)^) expl3 else null, request_expl3:false}
 }
 

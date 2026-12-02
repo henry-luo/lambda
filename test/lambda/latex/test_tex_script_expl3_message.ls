@@ -25,14 +25,19 @@ fn check(item, fresh = false) any^ {
   diagnostics:result.diagnostic_records==native.diagnostics,messages:result.messages==native.messages}
 }
 let checked=[for(i,item in cases)check(item,i == 0)^];
-let duplicate=compare.expand("\\ExplSyntaxOn\\msg_new:nnn{example}{oops}{A}\\msg_new:nnn{example}{oops}{B}")^;
+let source="\\ExplSyntaxOn\\msg_new:nnn{example}{oops}{A}\\msg_new:nnn{example}{oops}{B}";
+let duplicate=compare.expand(source)^;
+let native=input("test/lambda/latex/fixtures/tex_expl3_error_recovery_native.json","json")^.cases[4];
+let public=parse(source,{type:"tex"})^;
 let custom_kernel=kernel ++ "\n\\expandafter\\def\\csname c__msg_text_prefix_tl\\endcsname{X}\\expandafter\\def\\csname __msg_expandable_error:nn\\endcsname#1#2{USER}";
 let preloaded=profile.expand_with_kernel("\\ExplSyntaxOn\\cs_if_exist:cTF{Xseq/misused}{Y}{N}\\__msg_expandable_error:nn{a}{b}\\ExplSyntaxOff",custom_kernel,
  {script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
 let property_kernel=kernel ++ "\n\\catcode`\\_=11 \\catcode`\\:=11 \\def\\c__msg_text_prefix_tl{\\prop_if_in:NnTF\\g_msg_module_type_prop{seq}{X}{Z}}";
 let property_preload=profile.expand_with_kernel("\\ExplSyntaxOn\\cs_if_exist:cTF{Xseq/misused}{Y}{N}\\ExplSyntaxOff",property_kernel,
  {script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
-{cases:len(checked),duplicate_guard:duplicate.issue=="tex-unsupported-primitive" and duplicate.unsupported=="__msg_interrupt:NnnnN",
+{cases:len(checked),duplicate_recovered:source==native.source and duplicate.issue==null and
+ reconstruct.reconstruct(duplicate)^.text==native.tex.text and duplicate.messages==native.tex.messages and
+ duplicate.diagnostic_records==native.tex.diagnostics and public==native.tex,
  preloaded:preloaded.issue==null and reconstruct.reconstruct(preloaded)^.text=="YUSER",
  property_prefix:property_preload.issue==null and reconstruct.reconstruct(property_preload)^.text=="Y",
  failures:[for(item in checked where item.issue!=null or not item.text or not item.diagnostics or not item.messages) item]}

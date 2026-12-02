@@ -1,4 +1,5 @@
 import compare: ._tex_script_recovery
+let preload=compare.preload_expl3()^;
 [for(source in [
   "\\ExplSyntaxOn\\seq_new:N\\l_a_seq\\seq_put_right:Nn\\l_a_seq{A}\\seq_gset_eq:cN{l_b_seq}\\l_a_seq\\seq_use:Nn\\l_b_seq{|}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\ifx\\seq_gset_eq:cN\\tl_gset_eq:cN Y\\else N\\fi\\ExplSyntaxOff",
@@ -18,4 +19,4 @@ import compare: ._tex_script_recovery
   "\\ExplSyntaxOn\\seq_new:N\\l_a_seq\\seq_put_right:Nn\\l_a_seq{藏α}\\seq_set_eq:cc{l_b_seq}{l_a_seq}\\seq_use:Nn\\l_b_seq{|}\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\tl_new:N\\l_a_tl\\tl_set:Nn\\l_a_tl{A}\\globaldefs=1 {\\tl_set_eq:cc{l_b_tl}{l_a_tl}}\\globaldefs=0 \\tl_use:N\\l_b_tl\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\tl_new:N\\l_a_tl\\tl_set:Nn\\l_a_tl{A}\\let\\q\\seq_set_eq:cc\\cs_set_protected:Npn\\tl_set_eq:cc#1#2{OVERRIDE}\\q{l_b_tl}{l_a_tl}\\tl_use:N\\l_b_tl\\ExplSyntaxOff"
-]) compare.check_expansion(source,{script_expl3:true})^]
+]) compare.check_expansion(source,{script_expl3:true},null,preload)^]

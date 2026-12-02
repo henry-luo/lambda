@@ -1,6 +1,6 @@
 {
   cases: 10,
-  duplicate_guard: true,
+  duplicate_recovered: true,
   preloaded: true,
   property_prefix: true,
   failures: []

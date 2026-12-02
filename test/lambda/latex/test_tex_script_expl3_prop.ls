@@ -33,5 +33,11 @@ fn check(body, fresh = false) any^ {
   diagnostics:r.diagnostic_records==n.diagnostics,messages:r.messages==n.messages}
 }
 let results=[for(i,body in bodies)check(body,i == 0)^];
-let duplicate=compare.expand("\\ExplSyntaxOn\\prop_new:N\\l_p_prop\\prop_new:N\\l_p_prop X")^;
-{cases:len(results),duplicate_guard:duplicate.issue=="tex-unsupported-primitive" and duplicate.unsupported=="__msg_interrupt:NnnnN",failures:[for(r in results where r.issue!=null or not r.text or not r.diagnostics or not r.messages)r]}
+let source="\\ExplSyntaxOn\\prop_new:N\\l_p_prop\\prop_new:N\\l_p_prop X";
+let duplicate=compare.expand(source)^;
+let native=input("test/lambda/latex/fixtures/tex_expl3_error_recovery_native.json","json")^.cases[3];
+let public=parse(source,{type:"tex"})^;
+{cases:len(results),duplicate_recovered:source==native.source and duplicate.issue==null and
+ reconstruct.reconstruct(duplicate)^.text==native.tex.text and duplicate.messages==native.tex.messages and
+ duplicate.diagnostic_records==native.tex.diagnostics and public==native.tex,
+ failures:[for(r in results where r.issue!=null or not r.text or not r.diagnostics or not r.messages)r]}

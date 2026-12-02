@@ -1,0 +1,165 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\tl_new:N\\l_test_tl\\tl_new:N\\l_test_tl",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_test_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_test_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 41,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:N\\l_test_seq\\seq_new:N\\l_test_seq",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_test_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_test_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\ior_new:N\\g_test_ior\\ior_new:N\\g_test_ior",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\g_test_ior already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\g_test_ior already defined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\prop_remove:Nn\\l_missing_prop{k}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Variable \\l_missing_prop undefined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable \\l_missing_prop undefined.\n\nFor immediate help type H <return>",
+            "offset": 45,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_class:nn{error}{none}\\msg_redirect_class:nn{error}{}\\__kernel_chk_defined:NT\\undefined{YES}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! LaTeX Error: Variable \\undefined undefined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable \\undefined undefined.\n\nFor immediate help type H <return>",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\__kernel_chk_defined:NT\\undefined{YES}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Variable \\undefined undefined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable \\undefined undefined.\n\nFor immediate help type H <return>",
+            "offset": 51,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\foo{abc}\\__kernel_chk_tl_type:NnnT\\foo{tl}{xyz}{YES}\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\foo{abc}",
+        "messages": [
+          "! LaTeX Error: Variable '\\foo' is not a valid tl.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable '\\foo' is not a valid tl.\n\nFor immediate help type H <return>",
+            "offset": 69,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\foo#1{#1}\\__kernel_chk_tl_type:NnnT\\foo{tl}{xyz}{YES}\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\foo#1{#1}",
+        "messages": [
+          "! LaTeX Error: Variable '\\foo' is not a valid tl.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable '\\foo' is not a valid tl.\n\nFor immediate help type H <return>",
+            "offset": 70,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

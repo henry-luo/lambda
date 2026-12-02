@@ -1,0 +1,6 @@
+{
+  cases: 48,
+  failures: [],
+  public_cases: 24,
+  public_failures: []
+}

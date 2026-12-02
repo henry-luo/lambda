@@ -14,7 +14,11 @@ fn check(body, fresh = false) any^ {
 let results=[for(i,body in bodies)check(body,i == 0)^];
 let missing_source="\\ExplSyntaxOn\\prop_put:Nnn\\l_missing_prop{x}{y}";
 let missing=compare.expand(missing_source)^;
-let missing_public=parse(missing_source,{type:"tex"}) ^ {null};
+let missing_public=parse(missing_source,{type:"tex"})^;
+let native=input("test/lambda/latex/fixtures/tex_expl3_error_recovery_native.json","json")^.cases[0];
 let custom_kernel=kernel ++ "\n\\expandafter\\def\\csname c_empty_prop\\endcsname{USER}";
 let preloaded=profile.expand_with_kernel("\\ExplSyntaxOn\\c_empty_prop\\ExplSyntaxOff",custom_kernel,{script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
-{cases:len(results),missing_guard:missing.issue=="tex-unsupported-primitive" and missing.unsupported=="__msg_interrupt:NnnnN" and missing_public==null,preloaded:preloaded.issue==null and reconstruct.reconstruct(preloaded)^.text=="USER",failures:[for(r in results where r.issue!=null or not r.text or not r.diagnostics or not r.messages)r]}
+{cases:len(results),missing_recovered:missing_source==native.source and missing.issue==null and
+ reconstruct.reconstruct(missing)^.text==native.tex.text and missing.messages==native.tex.messages and
+ missing.diagnostic_records==native.tex.diagnostics and missing_public==native.tex,
+ preloaded:preloaded.issue==null and reconstruct.reconstruct(preloaded)^.text=="USER",failures:[for(r in results where r.issue!=null or not r.text or not r.diagnostics or not r.messages)r]}

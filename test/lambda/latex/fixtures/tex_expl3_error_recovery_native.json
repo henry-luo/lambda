@@ -1,0 +1,105 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\prop_put:Nnn\\l_missing_prop{x}{y}",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Variable \\l_missing_prop undefined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable \\l_missing_prop undefined.\n\nFor immediate help type H <return>",
+            "offset": 46,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\prop_get:NnN\\l_missing_prop{a}\\l_tmpa_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Variable \\l_missing_prop undefined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable \\l_missing_prop undefined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\prop_remove:Nn\\l_missing_prop{a}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Variable \\l_missing_prop undefined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Variable \\l_missing_prop undefined.\n\nFor immediate help type H <return>",
+            "offset": 45,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\prop_new:N\\l_p_prop\\prop_new:N\\l_p_prop X",
+      "tex": {
+        "text": "X",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_p_prop already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_p_prop already defined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{example}{oops}{A}\\msg_new:nnn{example}{oops}{B}",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Message 'oops' for module 'example' already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Message 'oops' for module 'example' already defined.\n\nFor immediate help type H <return>",
+            "offset": 72,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

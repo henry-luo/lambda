@@ -1,19 +1,11 @@
-import profile: lambda.doc.latex.tex_engine.profile
-import reconstruct: lambda.doc.latex.tex_engine.reconstruct
+import compare: ._tex_expl3_compare
 import digest: lambda.doc.latex.tex_engine.digest
 import expansion: lambda.doc.latex.tex_engine.expansion
-let kernel = input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex", "text")^;
-let options = {script_expl3:true, echo_definitions:true, adapters:[], resources:{local:{}, bundled:{}}};
-let baseline = parse("", {type:"tex"})^.messages;
 
 fn check(body) any^ {
-    let source = "\\ExplSyntaxOn" ++ body ++ "\\ExplSyntaxOff";
-    let script = profile.expand_with_kernel(source, kernel, options, 100000)^;
-    let native = parse(source, {type:"tex"})^;
-    let reconstructed = reconstruct.reconstruct(script)^;
-    script.issue == null and reconstructed.issue == null and reconstructed.text == native.text and
-        script.messages == slice(native.messages, len(baseline), len(native.messages))^ and
-        script.diagnostic_records == native.diagnostics
+    let result = compare.check("\\ExplSyntaxOn" ++ body ++ "\\ExplSyntaxOff")^;
+    result.issue == null and result.reconstruct_issue == null and result.text_match and
+        result.messages_match and result.diagnostics_match
 }
 
 [for (body in [
@@ -30,7 +22,7 @@ fn check(body) any^ {
     "\\def\\a{abc}\\let\\h\\tl_head:f\\h{\\a}"
 ]) check(body)^];
 
-let first = profile.expand_with_kernel("\\ExplSyntaxOn\\def\\a{abc}\\exp_args:Nf\\use:n{\\a}\\ExplSyntaxOff", kernel, options, 100000)^;
+let first = compare.expand("\\ExplSyntaxOn\\def\\a{abc}\\exp_args:Nf\\use:n{\\a}\\ExplSyntaxOff")^;
 let guarded = digest.digest(first)^;
 let resumed = expansion.resume(first, "X", "<second>", 100000)^;
 let after = digest.digest(resumed)^;

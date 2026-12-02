@@ -1,5 +1,6 @@
 import profile: lambda.doc.latex.tex_engine.profile
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
+import compare: ._tex_script_recovery
 let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
 let options={script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}};
 let preload=profile.preload_expl3_kernel(kernel,options,100000)^;
@@ -52,6 +53,16 @@ let results=[for (source in sources) direct(source)^];
 let guarded=["\\ExplSyntaxOn\\prop_remove:Nn\\l_missing_prop{k}\\ExplSyntaxOff",
     "\\ExplSyntaxOn\\msg_redirect_class:nn{error}{none}\\msg_redirect_class:nn{error}{}\\__kernel_chk_defined:NT\\undefined{YES}TAIL\\ExplSyntaxOff",
     "\\ExplSyntaxOn\\msg_redirect_class:nn{error}{warning}\\msg_redirect_class:nn{warning}{error}\\ExplSyntaxOff"];
-[for (source in guarded) (profile.expand_with_kernel(source,kernel,options,100000,preload)^).unsupported];
-// public parsing must reject cases whose native error rendering is still unported.
-[for (source in guarded) (parse(source,{type:"tex"}) ^ {null}) == null]
+let native=input("test/lambda/latex/fixtures/tex_expl3_diagnostic_continuations_native.json","json")^.cases;
+[for(i in [0,1]) {
+ let reference=native[i + 3]; let result=compare.check_expansion(guarded[i],options,reference,preload)^;
+ let public=parse(guarded[i],{type:"tex"})^;
+ result.issue==null and result.reconstruct_issue==null and result.text_match and result.messages_match and
+  result.diagnostics_match and public==reference.tex
+}];
+let warnings=input("test/lambda/latex/fixtures/tex_expl3_warning_native.json","json")^.cases;
+let loop_reference=[for(entry in warnings where entry.source==guarded[2]) entry][0];
+let loop=compare.check_expansion(guarded[2],options,loop_reference,preload)^;
+let loop_public=parse(guarded[2],{type:"tex"})^;
+loop.issue==null and loop.reconstruct_issue==null and loop.text_match and loop.messages_match and
+ loop.diagnostics_match and loop_public==loop_reference.tex

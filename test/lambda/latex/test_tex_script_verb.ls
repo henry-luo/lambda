@@ -1,10 +1,10 @@
+import compare: ._tex_expl3_compare
 import profile: lambda.doc.latex.tex_engine.profile
 import digest: lambda.doc.latex.tex_engine.digest
-let kernel = input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex", "text")^;
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
+let kernel = compare.kernel;
 fn matches(source) any^ {
-    let result = profile.expand_with_kernel(source, kernel,
-        {script_expl3: true, echo_definitions: true, adapters: [], resources: {local: {}, bundled: {}}}, 100000)^;
+    let result = compare.expand(source)^;
     let rebuilt = reconstruct.reconstruct(result)^;
     let native = parse(source, {type: "tex"})^;
     {issue: result.issue, reconstruct_issue: rebuilt.issue, matches: rebuilt.text == native.text,

@@ -1,0 +1,221 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{a,b}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{,,,}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{a,,b,}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{~a~,~b~}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{{a,b},c}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a,b][c]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{{{a}},{} , b}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[{a}][][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{é,茶}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[é][茶]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\def\\x{Q}\\clist_map_function:nN{\\x,b}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\x{Q}[Q][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\edef\\x{\\clist_map_function:nN{a,b}\\wrap:n}\\meaning\\x\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->[a][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\let\\map\\clist_map_function:nN\\map{a,b}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\meaning\\clist_map_function:nN\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}long macro:\\#1\\#2->\\textbackslash{}exp\\_after:wN \\textbackslash{}\\_\\_clist\\_map\\_function\\_n:Nn \\textbackslash{}exp\\_after:wN \\#2\\textbackslash{}exp:w \\textbackslash{}\\_\\_clist\\_trim\\_next:w \\textbackslash{}prg\\_do\\_nothing: \\#1,\\textbackslash{}s\\_\\_clist\\_stop \\textbackslash{}clist\\_map\\_break: ,\\textbackslash{}prg\\_break\\_point:Nn \\textbackslash{}clist\\_map\\_break: \\{\\}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\meaning\\clist_map_function:eN\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}long macro:->\\textbackslash{}exp\\_args:Ne \\textbackslash{}clist\\_map\\_function:nN ",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\meaning\\__clist_map_function_n:Nn\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}long macro:\\#1\\#2->\\textbackslash{}\\_\\_clist\\_use\\_none\\_delimit\\_by\\_s\\_stop:w \\#2\\textbackslash{}s\\_\\_clist\\_stop \\textbackslash{}\\_\\_clist\\_map\\_unbrace:wn \\#2,\\#1\\textbackslash{}exp\\_after:wN \\textbackslash{}\\_\\_clist\\_map\\_function\\_n:Nn \\textbackslash{}exp\\_after:wN \\#1\\textbackslash{}exp:w \\textbackslash{}\\_\\_clist\\_trim\\_next:w \\textbackslash{}prg\\_do\\_nothing: ",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\meaning\\tl_trim_spaces_apply:nN\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}long macro:\\#1\\#2->\\textbackslash{}\\_\\_tl\\_trim\\_spaces:nn \\{\\textbackslash{}\\_\\_tl\\_trim\\_mark: \\#1\\}\\{\\textbackslash{}exp\\_args:No \\#2\\}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\meaning\\tl_trim_spaces_apply:oN\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}long macro:->\\textbackslash{}exp\\_args:No \\textbackslash{}tl\\_trim\\_spaces\\_apply:nN ",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\def\\items{a,b}\\clist_map_function:eN{\\items}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\items{a,b}[a][b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{a,b,c}\\use_none:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\cs_new:Npn\\stop:n#1{[#1]\\clist_map_break:}\\clist_map_function:nN{a,b,c}\\stop:n Z\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a]Z",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\cs_new:Npn\\stop:n#1{[#1]\\clist_map_break:n{!}}\\clist_map_function:nN{a,b,c}\\stop:n Z\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a]!Z",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\cs_new:Npn\\inner:n#1{\\clist_map_function:nN{1,2}\\wrap:n}\\clist_map_function:nN{a,b}\\inner:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[1][2][1][2]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\cs_new_protected:Npn\\protected:n#1{[#1]}\\edef\\x{\\clist_map_function:nN{a,b}\\protected:n}\\meaning\\x\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->\\textbackslash{}protected:n \\{a\\}\\textbackslash{}protected:n \\{b\\}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{#a,$b}\\wrap:n\\ExplSyntaxOff",
+      "tex": {
+        "text": "[#a][$b]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\wrap:n#1{[#1]}\\clist_map_function:nN{a,{b,c},d}\\wrap:n/END\\ExplSyntaxOff",
+      "tex": {
+        "text": "[a][b,c][d]/END",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    }
+  ]
+}

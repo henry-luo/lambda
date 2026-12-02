@@ -1,10 +1,10 @@
-import profile: lambda.doc.latex.tex_engine.profile
+import compare: ._tex_script_recovery
 import digest: lambda.doc.latex.tex_engine.digest
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
-let kernel=input("lmd/package/doc/latex/tex_engine/kernel.tex","text")^;
-let options={script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}};
+let options={script_expl3:true};
+let preloads=compare.preload_modes(options)^;
 fn check(source,mode) any^ {
- let ex=profile.expand_with_kernel(source,kernel,{*:options,constructor_argument_mode:mode},100000)^;
+ let ex=compare.expand(source,{*:options,constructor_argument_mode:mode},preloads[if (mode) 1 else 0])^;
  let d=digest.digest(ex)^; let tex=parse(source,{type:"tex"})^; let native=parse(source,{type:"latex"})^;
  {supported:ex.issue==null and d.issue==null,text:reconstruct.reconstruct(ex)^.text==tex.text,
   messages:ex.messages==tex.messages,diagnostics:ex.diagnostic_records==tex.diagnostics,tree:d.ast==native}
@@ -30,8 +30,8 @@ let root="test/lambda/latex/fixtures/local_packages/";
 let path=root ++ "script-expanded-arg-main.tex";
 let child="script-expanded-arg-child.tex";
 [for(mode in [false,true]) {
- let ex=profile.expand_with_kernel(input(path,"text")^,kernel,{*:options,source_name:path,constructor_argument_mode:mode,
-  resources:{local:{[child]:{data:input(root ++ child,"text")^}},bundled:{}}},100000)^;
+ let ex=compare.expand(input(path,"text")^,{*:options,source_name:path,constructor_argument_mode:mode,
+  resources:{local:{[child]:{data:input(root ++ child,"text")^}},bundled:{}}})^;
  let d=digest.digest(ex)^; let tex=input(path,"tex")^; let native=input(path,"latex")^;
  {supported:ex.issue==null and d.issue==null,text:reconstruct.reconstruct(ex)^.text==tex.text,
   messages:ex.messages==tex.messages,diagnostics:ex.diagnostic_records==tex.diagnostics,tree:d.ast==native}

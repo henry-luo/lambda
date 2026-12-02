@@ -1,0 +1,365 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\seq_put_right:Nn\\l_tmpa_seq{OLD}\\seq_new:N\\l_tmpa_seq[\\seq_count:N\\l_tmpa_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 56,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:N\\l_tmpb_seq[\\seq_count:N\\l_tmpb_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpb_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpb_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 23,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_put_right:Nn\\g_tmpa_seq{OLD}{\\seq_new:N\\g_tmpa_seq}[\\seq_count:N\\g_tmpa_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[0]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\g_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\g_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 57,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_set:Nn\\l_tmpa_tl{OLD}\\tl_new:N\\l_tmpa_tl[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 47,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_set:Nn\\l_tmpb_tl{OLD}{\\tl_new:N\\l_tmpb_tl}[\\tl_use:N\\l_tmpb_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpb_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpb_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 48,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_set:Nn\\l_tmpa_tl{OLD}\\tl_const:Nn\\l_tmpa_tl{NEW}[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEW]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 64,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_set:Nn\\l_tmpa_tl{OLD}\\def\\x{A}\\tl_const:Nn\\l_tmpa_tl{\\x}\\def\\x{B}[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\x{A}\\def\\x{B}[B]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 72,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\sample:{OLD}\\cs_new:Npn\\sample:{NEW}[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEW]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\sample: already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\sample: already defined.\n\nFor immediate help type H <return>",
+            "offset": 48,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\sample:#1{OLD#1}\\cs_new:Npn\\sample:#1{NEW#1}[\\sample:{X}]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEWX]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\sample: already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\sample: already defined.\n\nFor immediate help type H <return>",
+            "offset": 52,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new_protected:Npn\\sample:{OLD}\\cs_new_protected:Npn\\sample:{NEW}[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEW]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\sample: already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\sample: already defined.\n\nFor immediate help type H <return>",
+            "offset": 68,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\sample:{OLD}\\cs_new_eq:NN\\sample:\\c_empty_tl[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\sample: already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\sample: already defined.\n\nFor immediate help type H <return>",
+            "offset": 50,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\sample:{OLD}\\def\\other{NEW}\\cs_new_eq:NN\\sample:\\other[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\other{NEW}[NEW]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\sample: already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\sample: already defined.\n\nFor immediate help type H <return>",
+            "offset": 65,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:c{l_tmpa_seq}[\\seq_count:N\\l_tmpa_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 34,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_new:c{l_tmpa_tl}[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 32,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\let\\oldseq\\l_tmpa_seq\\seq_new:N\\l_tmpa_seq\\ifx\\oldseq\\l_tmpa_seq Y\\else N\\fi\\ExplSyntaxOff",
+      "tex": {
+        "text": "Y",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 45,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_new:N\\l_test_tl\\tl_new:N\\l_test_tl",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_test_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_test_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 41,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:N\\l_test_seq\\seq_new:N\\l_test_seq",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_test_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_test_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\ior_new:N\\g_test_ior\\ior_new:N\\g_test_ior",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\g_test_ior already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\g_test_ior already defined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,1077 @@
+{
+  "reference": "Retired native LaTeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\documentclass{article}\n\\usepackage{csvsimple,booktabs}\\newcommand\\hi[1]{\\textbf{#1}}\\csvstyle{menu}{separator=semicolon, respect all, tabular=lll, table head=Item & Price & Note\\\\}\n\\begin{document}\n\\csvautotabular{phase5_people.csv}\n\\end{document}\n",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "documentclass",
+            "source_offset": 0,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "article",
+                "start": 14,
+                "end": 23
+              }
+            ],
+            "_": [
+              "article"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          },
+          {
+            "$": "usepackage",
+            "source_offset": 55,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "csvsimple,booktabs",
+                "start": 55,
+                "end": 55
+              }
+            ],
+            "_": [
+              "csvsimple,booktabs"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "newcommand",
+                "source_offset": 55,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\hi",
+                    "start": 66,
+                    "end": 69
+                  },
+                  {
+                    "kind": "optional",
+                    "raw": "1",
+                    "start": 69,
+                    "end": 72
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\textbf{#1}",
+                    "start": 72,
+                    "end": 181
+                  }
+                ],
+                "_": [
+                  "\\hi",
+                  {
+                    "$": "brack_group",
+                    "_": [
+                      "1"
+                    ]
+                  },
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 73,
+                        "_": [
+                          "#1"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "\n"
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 182,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 232,
+                "columns": "|l|l|",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "hline",
+                        "source_offset": 232,
+                        "argument_groups": []
+                      },
+                      " name",
+                      "alignment_tab",
+                      "age",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 232,
+                        "argument_groups": []
+                      },
+                      " Ann",
+                      "alignment_tab",
+                      "31",
+                      "row_sep",
+                      "Bob",
+                      "alignment_tab",
+                      "42",
+                      "row_sep",
+                      "Cy",
+                      "alignment_tab",
+                      "27",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 232,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\documentclass{article}\n\\usepackage{csvsimple,booktabs}\\newcommand\\hi[1]{\\textbf{#1}}\\csvstyle{menu}{separator=semicolon, respect all, tabular=lll, table head=Item & Price & Note\\\\}\n\\begin{document}\n\\csvreader[tabular=|l|r|, table head=\\hline Name & Age\\\\\\hline, table foot=\\\\\\hline]{phase5_people.csv}{name=\\name, age=\\age}{\\hi{\\name} & \\age}\n\\end{document}\n",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "documentclass",
+            "source_offset": 0,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "article",
+                "start": 14,
+                "end": 23
+              }
+            ],
+            "_": [
+              "article"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          },
+          {
+            "$": "usepackage",
+            "source_offset": 55,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "csvsimple,booktabs",
+                "start": 55,
+                "end": 55
+              }
+            ],
+            "_": [
+              "csvsimple,booktabs"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "newcommand",
+                "source_offset": 55,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\hi",
+                    "start": 66,
+                    "end": 69
+                  },
+                  {
+                    "kind": "optional",
+                    "raw": "1",
+                    "start": 69,
+                    "end": 72
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\textbf{#1}",
+                    "start": 72,
+                    "end": 181
+                  }
+                ],
+                "_": [
+                  "\\hi",
+                  {
+                    "$": "brack_group",
+                    "_": [
+                      "1"
+                    ]
+                  },
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 73,
+                        "_": [
+                          "#1"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "\n"
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 182,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 342,
+                "columns": "|l|r|",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "hline",
+                        "source_offset": 342,
+                        "argument_groups": []
+                      },
+                      " Name ",
+                      "alignment_tab",
+                      " Age",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 342,
+                        "argument_groups": []
+                      },
+                      {
+                        "$": "textbf",
+                        "source_offset": 342,
+                        "_": [
+                          "Ann"
+                        ]
+                      },
+                      " ",
+                      "alignment_tab",
+                      " 31",
+                      "row_sep",
+                      {
+                        "$": "textbf",
+                        "source_offset": 342,
+                        "_": [
+                          "Bob"
+                        ]
+                      },
+                      " ",
+                      "alignment_tab",
+                      " 42",
+                      "row_sep",
+                      {
+                        "$": "textbf",
+                        "source_offset": 342,
+                        "_": [
+                          "Cy"
+                        ]
+                      },
+                      " ",
+                      "alignment_tab",
+                      " 27",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 342,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\documentclass{article}\n\\usepackage{csvsimple,booktabs}\\newcommand\\hi[1]{\\textbf{#1}}\\csvstyle{menu}{separator=semicolon, respect all, tabular=lll, table head=Item & Price & Note\\\\}\n\\begin{document}\n\\csvreader[filter not equal={\\name}{Bob}, head to column names]{phase5_people.csv}{}{\\thecsvrow:~\\name\\ is \\age. }\n\\end{document}\n",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "documentclass",
+            "source_offset": 0,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "article",
+                "start": 14,
+                "end": 23
+              }
+            ],
+            "_": [
+              "article"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          },
+          {
+            "$": "usepackage",
+            "source_offset": 55,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "csvsimple,booktabs",
+                "start": 55,
+                "end": 55
+              }
+            ],
+            "_": [
+              "csvsimple,booktabs"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "newcommand",
+                "source_offset": 55,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\hi",
+                    "start": 66,
+                    "end": 69
+                  },
+                  {
+                    "kind": "optional",
+                    "raw": "1",
+                    "start": 69,
+                    "end": 72
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\textbf{#1}",
+                    "start": 72,
+                    "end": 181
+                  }
+                ],
+                "_": [
+                  "\\hi",
+                  {
+                    "$": "brack_group",
+                    "_": [
+                      "1"
+                    ]
+                  },
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 73,
+                        "_": [
+                          "#1"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "\n"
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 182,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n1:~Ann is 31. 2:~Cy is 27. \n"
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\documentclass{article}\n\\usepackage{csvsimple,booktabs}\\newcommand\\hi[1]{\\textbf{#1}}\\csvstyle{menu}{separator=semicolon, respect all, tabular=lll, table head=Item & Price & Note\\\\}\n\\begin{document}\n\\csvreader[menu]{phase5_menu.csv}{}{\\csvcoli & \\csvcolii & \\csvcoliii}\n\\end{document}\n",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "documentclass",
+            "source_offset": 0,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "article",
+                "start": 14,
+                "end": 23
+              }
+            ],
+            "_": [
+              "article"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          },
+          {
+            "$": "usepackage",
+            "source_offset": 55,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "csvsimple,booktabs",
+                "start": 55,
+                "end": 55
+              }
+            ],
+            "_": [
+              "csvsimple,booktabs"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "newcommand",
+                "source_offset": 55,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\hi",
+                    "start": 66,
+                    "end": 69
+                  },
+                  {
+                    "kind": "optional",
+                    "raw": "1",
+                    "start": 69,
+                    "end": 72
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\textbf{#1}",
+                    "start": 72,
+                    "end": 181
+                  }
+                ],
+                "_": [
+                  "\\hi",
+                  {
+                    "$": "brack_group",
+                    "_": [
+                      "1"
+                    ]
+                  },
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 73,
+                        "_": [
+                          "#1"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "\n"
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 182,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 268,
+                "columns": "lll",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Item ",
+                      "alignment_tab",
+                      " Price ",
+                      "alignment_tab",
+                      " Note",
+                      "row_sep",
+                      "Tea & cake",
+                      "alignment_tab",
+                      " $3",
+                      "alignment_tab",
+                      " 50% off_now",
+                      "row_sep",
+                      "Soup",
+                      "alignment_tab",
+                      " #4",
+                      "alignment_tab",
+                      " {x}"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\documentclass{article}\n\\usepackage{csvsimple,booktabs}\\newcommand\\hi[1]{\\textbf{#1}}\\csvstyle{menu}{separator=semicolon, respect all, tabular=lll, table head=Item & Price & Note\\\\}\n\\begin{document}\n\\csvautobooktabular{phase5_people.csv}\n\\end{document}\n",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "documentclass",
+            "source_offset": 0,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "article",
+                "start": 14,
+                "end": 23
+              }
+            ],
+            "_": [
+              "article"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          },
+          {
+            "$": "usepackage",
+            "source_offset": 55,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "csvsimple,booktabs",
+                "start": 55,
+                "end": 55
+              }
+            ],
+            "_": [
+              "csvsimple,booktabs"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "newcommand",
+                "source_offset": 55,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\hi",
+                    "start": 66,
+                    "end": 69
+                  },
+                  {
+                    "kind": "optional",
+                    "raw": "1",
+                    "start": 69,
+                    "end": 72
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\textbf{#1}",
+                    "start": 72,
+                    "end": 181
+                  }
+                ],
+                "_": [
+                  "\\hi",
+                  {
+                    "$": "brack_group",
+                    "_": [
+                      "1"
+                    ]
+                  },
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 73,
+                        "_": [
+                          "#1"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "\n"
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 182,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 236,
+                "columns": "ll",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "toprule",
+                        "source_offset": 236,
+                        "argument_groups": []
+                      },
+                      " name",
+                      "alignment_tab",
+                      "age",
+                      "row_sep",
+                      {
+                        "$": "midrule",
+                        "source_offset": 236,
+                        "argument_groups": []
+                      },
+                      " Ann",
+                      "alignment_tab",
+                      "31",
+                      "row_sep",
+                      "Bob",
+                      "alignment_tab",
+                      "42",
+                      "row_sep",
+                      "Cy",
+                      "alignment_tab",
+                      "27",
+                      "row_sep",
+                      {
+                        "$": "bottomrule",
+                        "source_offset": 236,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\documentclass{article}\n\\usepackage{csvsimple,booktabs}\\newcommand\\hi[1]{\\textbf{#1}}\\csvstyle{menu}{separator=semicolon, respect all, tabular=lll, table head=Item & Price & Note\\\\}\n\\begin{document}\n\\csvautotabular{phase5_people.csv}\n\n\\csvreader[tabular=|l|r|, table head=\\hline Name & Age\\\\\\hline, table foot=\\\\\\hline]{phase5_people.csv}{name=\\name, age=\\age}{\\hi{\\name} & \\age}\n\n\\csvreader[filter not equal={\\name}{Bob}, head to column names]{phase5_people.csv}{}{\\thecsvrow:~\\name\\ is \\age. }\n\n\\csvreader[menu]{phase5_menu.csv}{}{\\csvcoli & \\csvcolii & \\csvcoliii}\n\n\\csvautobooktabular{phase5_people.csv}\n\\end{document}\n",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "documentclass",
+            "source_offset": 0,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "article",
+                "start": 14,
+                "end": 23
+              }
+            ],
+            "_": [
+              "article"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          },
+          {
+            "$": "usepackage",
+            "source_offset": 55,
+            "argument_groups": [
+              {
+                "kind": "required",
+                "raw": "csvsimple,booktabs",
+                "start": 55,
+                "end": 55
+              }
+            ],
+            "_": [
+              "csvsimple,booktabs"
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "newcommand",
+                "source_offset": 55,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\hi",
+                    "start": 66,
+                    "end": 69
+                  },
+                  {
+                    "kind": "optional",
+                    "raw": "1",
+                    "start": 69,
+                    "end": 72
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\textbf{#1}",
+                    "start": 72,
+                    "end": 181
+                  }
+                ],
+                "_": [
+                  "\\hi",
+                  {
+                    "$": "brack_group",
+                    "_": [
+                      "1"
+                    ]
+                  },
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 73,
+                        "_": [
+                          "#1"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "\n"
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 182,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 232,
+                "columns": "|l|l|",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "hline",
+                        "source_offset": 232,
+                        "argument_groups": []
+                      },
+                      " name",
+                      "alignment_tab",
+                      "age",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 232,
+                        "argument_groups": []
+                      },
+                      " Ann",
+                      "alignment_tab",
+                      "31",
+                      "row_sep",
+                      "Bob",
+                      "alignment_tab",
+                      "42",
+                      "row_sep",
+                      "Cy",
+                      "alignment_tab",
+                      "27",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 232,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 378,
+                "columns": "|l|r|",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "hline",
+                        "source_offset": 378,
+                        "argument_groups": []
+                      },
+                      " Name ",
+                      "alignment_tab",
+                      " Age",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 378,
+                        "argument_groups": []
+                      },
+                      {
+                        "$": "textbf",
+                        "source_offset": 378,
+                        "_": [
+                          "Ann"
+                        ]
+                      },
+                      " ",
+                      "alignment_tab",
+                      " 31",
+                      "row_sep",
+                      {
+                        "$": "textbf",
+                        "source_offset": 378,
+                        "_": [
+                          "Bob"
+                        ]
+                      },
+                      " ",
+                      "alignment_tab",
+                      " 42",
+                      "row_sep",
+                      {
+                        "$": "textbf",
+                        "source_offset": 378,
+                        "_": [
+                          "Cy"
+                        ]
+                      },
+                      " ",
+                      "alignment_tab",
+                      " 27",
+                      "row_sep",
+                      {
+                        "$": "hline",
+                        "source_offset": 378,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "1:~Ann is 31. 2:~Cy is 27. "
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 566,
+                "columns": "lll",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Item ",
+                      "alignment_tab",
+                      " Price ",
+                      "alignment_tab",
+                      " Note",
+                      "row_sep",
+                      "Tea & cake",
+                      "alignment_tab",
+                      " $3",
+                      "alignment_tab",
+                      " 50% off_now",
+                      "row_sep",
+                      "Soup",
+                      "alignment_tab",
+                      " #4",
+                      "alignment_tab",
+                      " {x}"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "tabular",
+                "source_offset": 606,
+                "columns": "ll",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "toprule",
+                        "source_offset": 606,
+                        "argument_groups": []
+                      },
+                      " name",
+                      "alignment_tab",
+                      "age",
+                      "row_sep",
+                      {
+                        "$": "midrule",
+                        "source_offset": 606,
+                        "argument_groups": []
+                      },
+                      " Ann",
+                      "alignment_tab",
+                      "31",
+                      "row_sep",
+                      "Bob",
+                      "alignment_tab",
+                      "42",
+                      "row_sep",
+                      "Cy",
+                      "alignment_tab",
+                      "27",
+                      "row_sep",
+                      {
+                        "$": "bottomrule",
+                        "source_offset": 606,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "\n"
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
