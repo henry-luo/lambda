@@ -294,6 +294,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         raise fail("texture requires uv-set 0 or 1 and a six-number UV transform")
     if (kind == 'fog') {
         let near=value(n.near,0.0),far=value(n.far,1000.0),density=value(n.density,0.002),falloff=value(n.falloff,0.1)
+        let checked_distance_mode = if (n["distance-mode"] != null and not contains(['radial','view'],n["distance-mode"]))
+            raise fail("invalid fog distance mode")
         if (not contains(['linear','exp2','height'],n.type) or (n.color!=null and not color(n.color)) or
             not numeric(near) or near<0 or not numeric(far) or far<=near or not numeric(density) or density<0 or
             not numeric(falloff) or falloff<0 or (n.height!=null and not numeric(n.height))) raise fail("invalid fog type, color or range") else true
