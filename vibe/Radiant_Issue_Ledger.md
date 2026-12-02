@@ -20,6 +20,10 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-310"></a>
+
+- [RI-310 — Uploaded inline scene textures remain in the page image cache](<Radiant_Issue_Ledger (fixed).md#ri-310>).
+
 <a id="ri-309"></a>
 
 ### RI-309 — Moving Papertrails repeatedly rebuilds its Scene3D projection

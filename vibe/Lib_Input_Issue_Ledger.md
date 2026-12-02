@@ -15,6 +15,10 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-136"></a>
+
+- [LI-136 — Scene asset imports retain redundant geometry and embedded image copies](<Lib_Input_Issue_Ledger (fixed).md#li-136>).
+
 <a id="li-135"></a>
 
 - [LI-135 — Repeated sibling reconstruction during DOM appends](<Lib_Input_Issue_Ledger (fixed).md#li-135>).

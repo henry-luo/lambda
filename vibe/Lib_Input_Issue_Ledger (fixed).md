@@ -6,6 +6,22 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-136"></a>
+
+### LI-136 — Scene asset imports retain redundant geometry and embedded image copies
+
+**Fixed, 2026-12-02.** The Midtown reference-car replay exceeded the process
+image allocation budget after switching models. Scene imports boxed each
+geometry component and retained old buffers from array growth. For every
+material reference to an embedded image, glTF also re-encoded its bytes,
+copied the URI, and retained an unused decoded Binary. The importer now
+uses packed float64 geometry streams (D3.2.1–D3.2.2) and shares one
+Input-owned URI per checked embedded image buffer view (D5.1.3–D5.1.5).
+Sampler and UV settings remain per reference. The two largest measured car
+arenas fell from 492 MB combined to 111 MB. All 60 model-input tests passed.
+The car replay passes with the companion [RI-310](<Radiant_Issue_Ledger (fixed).md#ri-310>)
+texture lifetime fix. Evidence: `temp/midtown-memory/`.
+
 <a id="li-135"></a>
 
 ### LI-135 — Repeated sibling reconstruction during DOM appends

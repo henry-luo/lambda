@@ -14,6 +14,19 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-310"></a>
+
+### RI-310 — Uploaded inline scene textures remain in the page image cache
+
+**Fixed, 2026-12-02.** Switching four reference cars in Midtown retained
+their decoded inline texture surfaces in the page cache after GPU upload.
+Even after [LI-136](<Lib_Input_Issue_Ledger (fixed).md#li-136>) reduced import
+memory, the fourth car still failed to decode a texture. Each Scene3D build
+now owns its inline image cache through upload and releases it on exit
+(D5.5.1, D9.5.6v2). The projection owns the uploaded textures. The unchanged
+replay passed all 32 assertions, with tracked peak memory down from 1.31 GB
+to 670 MB after both fixes. Evidence: `temp/midtown-memory/`.
+
 <a id="ri-306"></a>
 
 ### RI-306 — A replacement scene starts its clock before a blocked load
