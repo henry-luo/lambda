@@ -167,3 +167,10 @@ shadows, and tests invalid opt-in flags, reserved names, conflicting instance
 data, absent opt-in and morph targets. The package validator has matching
 cases. Aquaria's original crab and shrimp rigs also match their original
 Three.js silhouette samples through this profile.
+
+The animation mixer and scene adapter now grow their property binding tables
+with the scene, rather than capping the scene at 1,024 properties. Property
+lookup uses chained buckets; clip-rebuild matching and command staging use
+dynamically sized scratch storage (D5.5.1–D5.5.2). The existing 256-action
+and per-clip channel limits remain. `test-scene3d-animation-bindings` checks
+1,400 properties across two clips, a keyframe edit and a playback command.
