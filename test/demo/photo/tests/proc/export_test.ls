@@ -1,5 +1,5 @@
-import files: ~~.~~.mod_io
-import model: ~~.~~.mod_model
+import files: ~~.~~.io
+import model: ~~.~~.model
 pn main() {
     let image = as_ubyte([[[255,0,0,255],[0,255,0,128]],[[0,0,255,0],[255,255,255,255]]])
     let source = {path:"file:///photo-test-source.jpg",pixels:image,width:2,height:2,identity:files.fingerprint(b'\x010203')}

@@ -1,6 +1,7 @@
 import dom
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
+import s: lambda.scene
+import fx: lambda.scene.effects
+import runtime: lambda.scene.runtime
 import navigation: ~~._navigation
 
 let SOURCES = [
@@ -59,11 +60,30 @@ on input(evt) {
     return 'pass'
 }
 
+view <playback> state playing: true { ~.rendered }
+on click(evt) {
+    let button = dom.closest(evt.target, "button")
+    if (button == null) { return 'pass' }
+    let action = dom.get_attribute(button, "id")
+    if (action != "play" and action != "restart") { return 'pass' }
+    let owner = dom.get_element_by_id(dom.root_node(evt.target), "effects-page")
+    if (action == "play") { playing = not playing }
+    // Resolve the current scenes after gallery regeneration replaces its nodes.
+    for (scene in dom.query_selector_all(owner, "scene")) {
+        if (action == "restart") { runtime.seek(scene, 0.0)^ }
+        if (playing) { runtime.play(scene)^ } else { runtime.pause(scene)^ }
+    }
+    dom.set_text_content(dom.get_element_by_id(owner, "play"), if (playing) "Pause" else "Play")^
+    dom.set_attribute(dom.get_element_by_id(owner, "play"), "aria-pressed", string(playing))^
+    dom.set_text_content(dom.get_element_by_id(owner, "playback-status"), if (playing) "● In motion" else "○ Paused")^
+    return 'handled'
+}
+
 <html lang: "en",
     <head <meta charset: "utf-8"> <meta name: "viewport", content: "width=device-width,initial-scale=1">
         <title "Make waves / Scene3D">
         <link rel: "stylesheet", href: "../demo.css"> <link rel: "stylesheet", href: "effects.css">>
-    <body <main class: "effects-page",
+    <body apply(<playback rendered:<main id: "effects-page", class: "effects-page",
         navigation.breadcrumbs("Make waves", "../index.html");
         <header class: "page-heading",
             <div <p class: "eyebrow", "SCENE3D / MATERIAL STUDIES">
@@ -77,6 +97,5 @@ on input(evt) {
                 <button id: "restart", type: "button", "Restart">>>
         apply(<gallery>);
         <footer class: "page-footer", <span "Text, paths, gradients, pixels. Bring your own image.">
-            <a href: "https://blotter.js.org/#/materials", "Inspired by Blotter ↗">>>
-        <script src: "effects.js">>
+            <a href: "https://blotter.js.org/#/materials", "Inspired by Blotter ↗">>>>)>
 >

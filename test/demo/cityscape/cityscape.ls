@@ -2,7 +2,8 @@
 // "The Rings of a City": Chengdu inside the Third Ring Road at 1:10,000, from the
 // Jinsha Sun Bird (c. 1250 BC) to 2022, as one native scene3d clip. Build assets/
 // with _generate.py first (OpenStreetMap data); see README.md.
-import s: lambda.scene3d
+import s: lambda.scene
+import runtime: lambda.scene.runtime
 import dom
 import score: ._score
 
@@ -446,6 +447,12 @@ pn start_film(owner, epoch) {
         dom.set_text_content(owner, "♪ 无声 · No audio")
         return {token: null, epoch: epoch, clock0: clock0, lines: []}
     }
+    // Restart the scene and its CSS captions from the same score start.
+    let document = dom.root_node(owner)
+    let scene = dom.query_selector(document, "#film-view")
+    runtime.seek(scene, 0.0)^
+    runtime.play(scene)^
+    dom.set_attribute(dom.query_selector(document, ".stage"), "class", if (epoch % 2 == 0) "stage replay" else "stage")
     dom.set_attribute(owner, "data-epoch", string(epoch + 1))
     dom.set_attribute(owner, "data-state", "on")
     dom.set_text_content(owner, "♪ 静音 · Mute")
@@ -453,7 +460,6 @@ pn start_film(owner, epoch) {
     return {token: token, epoch: epoch + 1, clock0: clock0, lines: start_narration(narrate, clock0)}
 }
 
-// starting the score bumps data-epoch; cityscape.js then rewinds the film and its captions to 0.
 // narration speaks the subtitles still ahead at their film times, scheduled on the
 // document's audio clock (Radiant_Design_Speech §3.4): clock0 is that clock when the score began.
 view <sound_control> state playback: {token: null, epoch: 0, clock0: 0.0, lines: []}, started: false, spoken: 0 { ~.rendered }
@@ -461,6 +467,7 @@ on render(evt) {
     // render also follows control updates; start only once so mute remains effective.
     if (evt.event_phase != 2 or started) { return 'pass' }
     started = true
+    dom.set_attribute(dom.query_selector(dom.root_node(evt.target), "#film-view"), "data-ready", "true")
     playback = start_film(dom.query_selector(evt.target, "#sound"), playback.epoch)
     return 'handled'
 }
@@ -527,6 +534,5 @@ on speechend(evt) {
             *[for (c in subtitles) caption(c, "sub")],
             apply(<sound_control rendered: <div class: "audio", *[sound_button, narration_button]> >)
         ]>
-        <script type: "module", src: "cityscape.js">
     >
 >

@@ -1,5 +1,5 @@
 // MTL PBR maps keep their references through package prefixing, validation and glTF export.
-import s: lambda.scene3d
+import s: lambda.scene
 fn nodes(n) any^ => [n, *[for (c in ((content(n)) ^ { [] })) *nodes(c)]]
 let model = s.load("test/scene3d/assets/pbr/finish.mtl", {id: "mapped"})^
 let material = [for (n in ((nodes(model)) ^ { [] }) where ((name(n) == 'material') ^ { false })) n][0]

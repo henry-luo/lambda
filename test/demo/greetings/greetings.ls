@@ -4,18 +4,18 @@
 // the folded card opening, and print it as a sheet that folds into the card.
 import dom
 import radiant
-import resources: ~~.mod_resources
+import resources: ~~.resources
 import updates: lambda.ui.core.publish
-import D: ~~.mod_document
-import A: .mod_art
-import T: .mod_templates
-import M: .mod_model
-import R: .mod_render
-import ui: .mod_ui
-import E: .mod_effects
-import P: .mod_popup
-import music: .mod_music
-import preview: .mod_preview
+import D: ~~.document
+import A: .art
+import T: .templates
+import M: .model
+import R: .render
+import ui: .ui
+import E: .effects
+import P: .popup
+import music: .music
+import preview: .preview
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "greetings.css"), 'text')^

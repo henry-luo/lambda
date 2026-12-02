@@ -1,0 +1,320 @@
+# GLB and VRM in Lambda Scene3D
+
+**Status:** proposed design, 2026-12-02. Existing behavior is identified
+explicitly; proposed packages and capabilities are not yet implemented.
+**Scope:** loading, viewing, animation, editing and export of binary glTF and
+VRM avatars through Lambda packages and Radiant. This record refines the
+[Scene3D asset design](Radiant_Design_WebGL.md#15-asset-loading-into-native-scenes);
+it does not revise a formal ruling. The proposed delivery milestones and gates
+are in the [GLB and VRM implementation plan](../impl/Lambda_Impl_GLB_VRM.md).
+
+**Spec linkage:** **D9.3.4** governs shipped package paths; **D9.1.1v4** and
+**D9.1.2v2** assign native input, resource acquisition and rendering ownership;
+**D9.5.6v2** governs the Lambda–Radiant contract; **D5.1.3** governs Input-owned
+data; **S12.1.1v5** governs pure functions. Package and demo runtime code stays
+in Lambda Script (**D9.3.6v2**). The detailed interfaces below are a proposal,
+not a claim that these formal rulings mandate a specific API.
+
+## 1. Goal and format relationship
+
+Provide a coherent Lambda workflow to load, inspect, view, animate, edit and
+export GLB and VRM while preserving the information needed for a reliable
+round trip. GLB is the binary container for glTF 2.0. VRM uses that container
+with avatar-specific extensions; a generic glTF rendering of a VRM does not
+by itself implement VRM behavior. Target VRM 1.0 first and plan explicit VRM
+0.x import and export compatibility; do not silently treat the two extension
+schemas or coordinate conventions as interchangeable.
+
+Primary format authorities are the [glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html),
+the [VRM 1.0 extension](https://github.com/vrm-c/vrm-specification/tree/master/specification/VRMC_vrm-1.0),
+and the [VRM 0.x specification](https://github.com/vrm-c/vrm-specification/tree/master/specification/0.0).
+The profile supported by an implementation must identify versions and
+extensions, rather than claiming complete support from file extension alone.
+
+## 2. Present support and ownership
+
+There is currently **no `lambda.scene.glb` or `lambda.scene.vrm` package**.
+GLB support is shared across these existing components:
+
+| Component | Current responsibility |
+|---|---|
+| [`lambda.scene`](../../lmd/package/scene.ls) | Public `load` delegates to `lambda.scene.asset`; constructs and validates scenes. |
+| [`lambda.scene.asset`](../../lmd/package/scene/asset.ls) | Calls `input` with `scene3d-asset`, then prefixes IDs and builds a scene group. |
+| [`lambda.scene.document`](../../lmd/package/scene/document.ls) | Builds the viewer document, framing and controls; CLI dispatches `.glb` to `render_document_file`. |
+| `lambda-input` | Native scene asset acquisition and GLB/glTF conversion; native glTF/GLB formatter. |
+| Radiant | Native Scene3D rendering, interaction and animation playback. |
+| [`lambda.scene.motion`](../../lmd/package/scene/motion.ls) | Character motion and humanoid role mapping, including VRM-named roles; this is not a VRM file loader. |
+
+The [current import profile](#current-gltf-and-glb-import-profile)
+includes a bounded set of glTF geometry, materials, skins, morphs and clips.
+The [current export profile](#gltf-and-glb-export)
+is static: skeletons, deformation and animation clips are rejected; GLB image
+URIs remain references. A renderable scene conversion is therefore not an
+editable, lossless GLB document. VRM-specific loading, behavior and export are
+planned here, not established by the motion package's role names.
+
+### Current glTF and GLB import profile
+
+The following profile applies to glTF 2.0 JSON and GLB v2 scene conversion.
+The shared asset-loading API and other formats are described in [WebGL §15](Radiant_Design_WebGL.md#15-asset-loading-into-native-scenes).
+
+| Format | Native scene conversion | Explicit limits / omitted data |
+|---|---|---|
+| glTF 2.0 JSON / GLB v2 | Selected scene, node hierarchy and TRS/matrices, multiple primitives, triangles/strips/fans and selected unlit point/line modes 0/1/3, normals, UV0/UV1, RGB/RGBA colors, perspective/orthographic cameras, standard metallic-roughness factors (glTF defaults both to 1), base-color/metal-rough/normal/occlusion/emissive maps, normal scale, occlusion strength, opaque/blended/masked alpha with cutoff, tangents, skinning, inverse-bind matrices, relative position/normal morph targets, clips and channels. Extensions: `KHR_mesh_quantization`, `KHR_materials_unlit` (basic), `EXT_meshopt_compression`, `KHR_texture_transform` (independent per map, including its `texCoord` override), core `emissiveFactor` with `KHR_materials_emissive_strength`, `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1), `KHR_materials_volume`, and `KHR_lights_punctual` (intensity divided by π). | Other required extensions are rejected; other optional extensions use the core fallback with warnings. UV sets beyond 0/1, line loops and point/line deformation, Draco, Basis/KTX2 and other `KHR_materials_*` shading extensions are unsupported. Unlit materials omit normal/emissive maps with a warning. Camera nodes keep stable occurrence IDs and node transforms; an explicit viewport camera ID overrides their default selection. Omitted perspective `zfar` remains infinite. GLB validates its JSON/BIN chunks and reuses this same conversion profile. Float `COLOR_0` components outside [0,1] are clamped, with one warning per asset, as MTL diffuse colors are (ruled 2026-11-20: exporters write facet multipliers slightly above 1, which Three.js draws unclamped). |
+
+glTF buffer/image URIs resolve against the glTF URL. The loader uses the existing
+input and image services, not a second network stack. Data URIs use the shared
+base64 decoder. Images stored in glTF buffer views become image data URIs for
+the existing image acquisition path. Missing dependencies produce input errors
+(**D9.1.2v2**).
+
+The glTF decoder supports little-endian signed/unsigned byte/short, unsigned
+int and float components, normalized integer attributes, accessor/view offsets,
+interleaved strides, and sparse overrides. It validates reference indices,
+component encodings, declared buffer lengths, accessor bounds and increasing
+sparse indices. Required `KHR_mesh_quantization` enables integer positions,
+normalized signed byte/short normals, signed or unnormalized UVs, and signed
+position/normal morph displacements. Dequantization uses the existing node or
+skin transforms and copies decoded values into the destination Input (**D5.1.3**).
+`KHR_texture_transform` remains per textureInfo: geometry UVs are not baked.
+Both streams flip from glTF's top origin into native lower-origin coordinates.
+The affine matrix is conjugated by that flip (`F · T · R · S · F`), including
+rotation, negative/zero scale and offset. The transform's `texCoord` overrides
+the core selector. See the [Khronos definition](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_texture_transform).
+Authored tangents remain usable for unrotated/unscaled UV0 normal maps; other
+normal-map frames come from the actual transformed UV derivatives. Without
+normals, tangents are ignored and flat normals are generated. These are
+Input-owned descriptions under **D5.1.3 / D5.5.2**, with native projection
+ownership unchanged (**D5.5.1**).
+`EXT_meshopt_compression` views decode once, before any accessor reads them, through a bounds-checked implementation of the extension's attribute, triangle and index codecs and its octahedral, quaternion and exponential filters (`lambda-input/lambda/input/input-meshopt.cpp`). Decoded bytes are loader scratch; accessors copy their values into the destination Input as before (**D5.1.3**). Fallback buffers are never read, so an optional meshopt extension still decodes the compressed data. Only bitstream version 0 attributes and version 1 index streams, the versions this extension defines, are accepted.
+
+Resource limits include 64 MiB per glTF buffer or HTTP scene-asset response,
+8,388,608 decoded components per accessor, 1,048,576 source vertices and
+8,388,608 source indices. Static primitives split into draws of at most 262,144
+vertices and 1,572,864 indices, retaining every triangle and attribute seam.
+Missing static glTF normals produce flat per-face normals (glTF §3.7.2.1),
+with zero-area faces omitted. Polygon corners remain bounded at 4,096,
+glTF nodes at 4,096 and hierarchy depth at 64. Native deformation retains 256 bones per
+skeleton (including joint ancestors; a float palette texture since 2026-10-21, Lambda_Pkg_Motion.md
+§9.1), four normalized influences per vertex, and two relative morph targets. A clip holds at most
+1,024 tracks. A glTF source clip admits at most 1,024 authored channels; channels
+expanded to scene nodes, skeleton copies or morph primitives count separately
+against the native track limit. Both limits are checked before appending their
+respective records, with no channel or generated track dropped. An animation
+state retains at most 1,048,576 decoded numeric components (8 MiB of doubles);
+bit-identical immutable times, values and tangents share storage within that
+source generation, while track bindings and playback remain independent.
+Oversized animated primitives report a limit error. Singular matrices and zero-scale poses
+are unsupported by the native transform path. These limits are separate from
+whether their raw data maps naturally into Lambda.
+
+It is a supported-profile loader, not a complete glTF schema
+validator. Raster sampling honors glTF wrap and min/mag filters, generates
+mipmaps when requested, and accounts for their GPU storage. glTF's top-origin
+UVs convert to the native raster convention; OBJ UVs already use that convention.
+Materials carry `alpha-mode: 'opaque'`, `'blend'` or `'mask'`; glTF's default
+`OPAQUE` ignores factor, texture and vertex alpha, `BLEND` uses the ordered transparent
+pass, and `MASK` tests their multiplied alpha before opaque output and discards fragments below `alphaCutoff` (default 0.5). A zero
+glTF cutoff becomes opaque in the native profile. See the
+[glTF alpha-coverage specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage).
+
+The importer remaps glTF joint indices to native skeleton preorder and includes
+joint ancestors, retaining their animation channels. This avoids replacing an
+authored bind with a guess from the current hierarchy.
+
+Per the [Khronos glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html),
+`STEP` maps to shared discrete sampling, `LINEAR` to linear/vector or quaternion
+SLERP, and `CUBICSPLINE` to shared Hermite sampling. Hermite tangents are
+derivatives per second; the sampler multiplies them by the segment duration
+and normalizes sampled quaternion results. Native `hermite` tracks carry one
+`in-tangents` / `out-tangents` value per value component, unlike Bezier's absolute
+time/value pairs. The evaluator, mixer, actions, scheduler, seek, and context-loss
+lifetime are the existing SVG/native animation machinery from [WebGL §8](Radiant_Design_WebGL.md); only the
+native draw path consumes the resulting bone matrices and morph weights.
+
+### glTF and GLB export
+
+`format(scene, 'gltf')` returns a glTF 2.0 JSON string with its geometry buffer in a data URI; `format(scene, 'glb')` returns GLB 2.0 bytes as a binary value. `lambda convert model.obj -t glb -o model.glb` loads any supported model through `scene3d-asset` (`-f` names the source format) and writes the result. The exporter lives in `lambda-input/lambda/format/format-gltf.cpp`, below the runtime and Radiant (**D9.1.1v4**), and reads the same vocabulary the renderer draws. Box and plane geometry come from the shared generator in `lib/mesh_primitive.h`, and buffer geometry without normals receives the renderer's area-weighted normals, so an exported scene shades as it rendered.
+
+| Scene element | glTF |
+|---|---|
+| `<scene>` children / any other root element | Scene root nodes |
+| `<group>`, `<rigid-body>` | Nodes with TRS or `matrix`; Euler XYZ becomes a quaternion |
+| `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh |
+| `instances` | One child node per instance matrix |
+| Physical / standard / Lambert / basic material | Standard `pbrMetallicRoughness` factors; Lambert exports metalness 0/roughness 1, basic also uses `KHR_materials_unlit`. Linear base color and opacity; `OPAQUE`, `BLEND` or `MASK` with cutoff; automatic transparency if no alpha mode is set |
+| Standard material maps | `metallicRoughnessTexture`, `normalTexture` with scale, `occlusionTexture` with strength, `emissiveTexture`, alongside base color |
+| Physical transmission / IOR / volume | `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1) and represented volume properties/maps; omitted attenuation distance remains infinite |
+| Physical clearcoat / sheen | `KHR_materials_clearcoat` / `KHR_materials_sheen`, factors and all five maps with their own UV coordinates; native sheen factor folds into linear sheen color |
+| `emissive` × `emissive-intensity` | `emissiveFactor`, with `KHR_materials_emissive_strength` above 1 |
+| `<texture>` | Image `uri` (the `src` as given), authored sampler, and per-map `texCoord` / `KHR_texture_transform`; affine shear is diagnosed because glTF texture transforms encode TRS |
+| `<camera>` | Perspective (`yfov` in radians, omitted `zfar` for `infinite-far`) or orthographic camera; a `target` becomes a look-at rotation |
+| Directional, point, spot `<light>` | `KHR_lights_punctual`, intensity multiplied by π; aimed lights get a look-at rotation; spot `angle`/`penumbra` become outer/inner cones |
+
+Ambient lights, resource subtrees (including environments kept there), physics, colliders and joints have no glTF node and are left out, as are invisible subtrees. Scene tone mapping and shadow settings are not encoded. Hemisphere lights and environment elements outside resources are unsupported and raise errors. Skeletons, skinned or morphing meshes, animation clips, motion controllers and depth-only materials are also refused with an error naming the construct. Back-side materials export double-sided, since glTF cannot cull front faces only. Texture URIs are written as resolved, so models loaded from files reference absolute `file:` URLs, and GLB output references images rather than embedding them.
+
+### Current glTF and GLB verification
+
+`test/scene3d/imported-assets.ls` exercises the OBJ, glTF and A3D mesh formats; `test/lambda/scene3d/formats.ls` covers `tetra.stl`, `pyramid.ply` and `lit.gltf`, a meshopt-compressed panel with a texture transform, emission and two punctual lights, plus export. Its CC0
+assets and dependency files are under `test/demo/scene3d/assets/loading/`, with a reproducible
+Python standard-library generator. The glTF fixture includes an external buffer
+and an equivalent data-URI version, an interleaved vertex stream, normalized
+byte colors/weights, a sparse morph target, reversed joint order, authored bind
+matrices, a transformed mesh node, static quaternion/matrix markers, and STEP,
+LINEAR and CUBICSPLINE playback. The A3D fixture exercises two-bone actions.
+An alpha-bearing embedded texture verifies default glTF OPAQUE rendering
+against an explicit BLEND rendering of the same material.
+`test/scene3d/assets/pbr/pbr.gltf` and `formats.ls` cover standard factors,
+all material maps, alpha masks, tangent handedness and shared UV transforms
+through import/export.
+
+### Current GLB viewer
+
+`lambda view model.glb` opens the light Scene3D viewer through the bundled
+`lambda.scene` package (**D9.3.4**, **D9.5.6v2**). Drag to orbit, Shift-drag
+to pan, scroll to zoom, and press **R** to fit the model. The right panel
+exposes display and lighting settings, with skeleton, point size, imported
+lights, and animation controls available when the model contains them.
+Checked animation clips play and loop together. **Play all** starts every clip
+from its first frame. The [CLI reference](../../doc/Lambda_CLI.md) describes the
+command and related preview options.
+
+## 3. Proposed package boundaries
+
+Under **D9.3.4**, introduce two shipped Lambda Script packages:
+
+| Package | Proposed responsibility |
+|---|---|
+| `lambda.scene.glb` | Open and inspect glTF/GLB documents; build editable values, validate, project to Scene3D, and serialize GLB. |
+| `lambda.scene.vrm` | Interpret and validate VRM extensions over the shared GLB document; expose avatar editing, expression and humanoid controls, and VRM export. |
+
+These packages use shared functionality rather than copy the decoder, resource
+resolution, viewer, animation system or formatter. Existing `scene3d.load`
+and direct GLB viewing remain compatible entry points; any migration delegates
+to common code and preserves their established contracts. Native codecs and
+formatters belong to lambda-input; package logic is Lambda Script; Radiant
+owns rendering and interactive state (**D9.1.1v4**, **D9.3.6v2**). Neither
+package introduces a LambdaJS runtime dependency.
+
+The intended operations, with exact signatures and errors to be settled during
+implementation, are:
+
+| Operation | GLB | VRM |
+|---|---|---|
+| Load and inspect | Parse a document and report its resources, scene graph, clips, extensions and diagnostics. | Identify and validate its VRM version, metadata, humanoid and avatar extensions. |
+| View | Project a selected scene to the existing viewer; retain source-document identity. | Use the same viewer with avatar-specific controls and diagnostics. |
+| Animate | Play and inspect clips, skins and morph targets. | Add humanoid pose, expressions, gaze and spring behavior; integrate compatible motion. |
+| Edit | Edit graph, transforms, geometry, materials, resources, skins and clips through validated operations. | Edit avatar metadata, humanoid mapping, expressions, materials and secondary motion. |
+| Export | Serialize an edited document as GLB, preserving admitted content. | Emit a validated VRM of an explicitly selected supported version. |
+
+## 4. Document model and round trips
+
+Separate the **editable asset document** from its **renderable Scene3D
+projection**. The document retains the glTF graph, indices or stable identities,
+binary data, referenced resources, extras and extension payloads; projection
+creates ordinary scene values with an explicit source-to-scene mapping. The
+renderer may have a smaller profile than the document editor. A preview that
+omits an effect must report that limitation and must not erase its source data.
+Input-owned objects and resource lifetimes follow **D5.1.3**; acquisition uses
+the existing input service (**D9.1.2v2**).
+
+Editing produces a new validated document value or an explicit edit result;
+pure transformations obey **S12.1.1v5**, while file output and interactive
+state use the appropriate effectful interfaces. Define referential integrity
+for node, skin, accessor, animation and extension references: deletion or
+reordering must update references or fail with a diagnostic. Preserve authored
+names independently of internal IDs, including duplicate names.
+
+An unchanged supported document must survive load → export → reload with
+equivalent represented data, including animation, skinning, materials, images,
+metadata, and admitted extensions; byte-for-byte identity is not required.
+For unknown extensions and extras, retain data only when references remain
+valid after edits. If validity cannot be established, refuse export with a
+specific diagnostic instead of silently discarding or corrupting it. Required
+unknown extensions cannot be advertised as implemented. Report all lossy
+conversions and require an explicit caller choice where a supported conversion
+would discard information. Define embedding and external-resource policies
+explicitly; self-contained GLB/VRM export must actually embed its resources.
+
+## 5. VRM avatar behavior
+
+For VRM 1.0, model the `VRMC_vrm` metadata, humanoid bone mapping, first-person
+settings, expressions and look-at, along with the relevant material, spring
+bone and node-constraint extensions. Preserve authorship, license and usage
+metadata during edits and export. Expose it to callers and viewers without
+claiming that displaying metadata enforces its terms. Validate bone uniqueness,
+required roles, hierarchy and references against the selected VRM version.
+Expressions must preserve their morph, material and texture bindings and
+specified overrides; gaze must use the specified bone or expression mode.
+MToon rendering requires its own supported profile and visual validation.
+
+Integrate humanoid roles and retargeting with `lambda.scene.motion` through an
+explicit mapping from file nodes to character joints; never infer VRM validity
+from node names alone. Playback combines authored clips and user controls with
+well-defined ordering for expressions, gaze, constraints and spring simulation.
+The [VRM spring-bone specification](https://github.com/vrm-c/vrm-specification/tree/master/specification/VRMC_springBone-1.0)
+defines spring chains and colliders; deterministic stepping, reset, pause,
+seek and large time-step handling require explicit tests. VRM animation files
+and retargeting are separate capabilities and must identify their own
+supported profile.
+
+VRM 0.x needs an explicit version-specific adapter for its metadata, material,
+humanoid and animation conventions. Preserve the source version for ordinary
+edits; version conversion is a distinct operation with diagnostics for changes
+that cannot round-trip. Do not label a generic GLB with a `.vrm` extension as
+a valid VRM without checking its required avatar data.
+
+## 6. Viewer and editing workflow
+
+Reuse the existing GLB viewer and add document-backed inspection and editing.
+Show hierarchy, geometry, materials, textures, skeletons, clips and source
+diagnostics. VRM views additionally show metadata, humanoid roles, expressions,
+look-at, constraints and spring controls as each becomes implemented. Keep
+preview state distinct from document edits: playback, camera and temporary
+poses do not modify the saved asset unless explicitly committed. Give edit
+operations undo/redo, dirty state, validation and an explicit save/export path.
+Opening `.vrm` directly in the CLI is a goal, not current documented behavior.
+
+## 7. Delivery and acceptance
+
+1. **Document foundation:** define the editable model, resource policies and
+   package interfaces. Parse and round-trip representative GLB documents;
+   verify unknown-extension and invalid-reference diagnostics.
+2. **GLB editing and export:** cover graph, geometry, material, texture, skin,
+   morph and clip edits. Export embedded resources and animated assets; retain
+   existing `scene3d.load`, static export and viewer compatibility.
+3. **VRM 1.0:** validate avatar extensions, show metadata and render supported
+   materials; then add expressions, gaze, humanoid motion, constraints and
+   spring behavior with editing and export.
+4. **VRM 0.x and interoperability:** add the versioned adapter and explicit
+   conversion, then qualify representative real assets and independent tools.
+
+Each delivered feature needs focused tests for success, malformed input,
+unsupported data and ownership boundaries. Round-trip tests compare semantic
+data and cross-references after reloading; animated fixtures cover skins,
+morphs, clips, embedded images and VRM extensions. Viewer tests exercise actual
+controls and playback, and visual fixtures compare material and animation
+behavior with an independent implementation. Exported files must also pass
+independent glTF/VRM validators and reload in an independent viewer; validation
+does not by itself establish visual or behavioral parity. Record fixture
+provenance and licenses. Resource limits and malformed assets must produce
+bounded, actionable errors. Report unsupported profiles and aggregate gates
+separately from focused results.
+
+## 8. Decisions to resolve before implementation
+
+- Choose the public Lambda value schema, operation signatures and identity
+  rules, including how package results expose recoverable warnings.
+- Define extension-preservation rules for edits that change indexed objects,
+  and the supported resource embedding and size policies.
+- Specify animation evaluation order and mapping to `scene3d.motion`, including
+  VRM 0.x conversion and VRM animation files.
+- Select exact VRM versions, extensions and rendering requirements for each
+  release; document any remaining unsupported constructs in the user reference.
+
+## Appendix: implementation pointers
+
+The existing `input(..., {type: 'scene3d-asset'})` path converts assets to a
+scene representation; it is not the proposed retained source document. The
+CLI's `.glb` dispatch is in `lambda/main.cpp`; the current viewer entry point is
+`lambda.scene.document.render_document_file`. The shared scene-loading API and non-glTF formats remain in [Radiant_Design_WebGL.md](Radiant_Design_WebGL.md#15-asset-loading-into-native-scenes).

@@ -135,7 +135,7 @@ without reallocating unchanged geometry.
 Core loop/finished traces follow the pinned order and payloads. Binding writes
 commit before bridge event delivery; mutation of the same host during a native
 callback rejects, while disposal defers safely until the callback unwinds.
-Native `<scene3d>` emits `loop`/`finished` through the existing timing task queue
+Native `<scene>` emits `loop`/`finished` through the existing timing task queue
 (D9.5.2), carrying clip/action, loopDelta/direction and mixer time. Removing a
 JS object from its root disposes affected playback; DOM target generations and
 connectivity validate each native access. Root replacement/teardown retire

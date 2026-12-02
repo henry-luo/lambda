@@ -1,11 +1,11 @@
 <!doctype html>
-<html><body><div id="result"><scene3d id="world" camera="main" style="display:block;width:128px;height:128px">
+<html><body><div id="result"><scene id="world" camera="main" style="display:block;width:128px;height:128px">
 <camera id="main" position="0 0 4" target="0 0 0"></camera>
 <audio-bus id="mic" gain="0.25" smoothing="0"></audio-bus>
 <audio-bus id="other" gain="0.5" smoothing="0"></audio-bus>
-</scene3d></div><script type="module">
+</scene></div><script type="module">
 import {capture_request} from '../ui/fixtures/_audio_shared_bridge.ls';
-import {audio_snapshot,audio_provider_read,audio_provider_route,audio_render_open} from '../../lmd/package/scene3d/runtime.ls';
+import {audio_snapshot,audio_provider_read,audio_provider_route,audio_render_open} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world');
 globalThis.captureBusy=false;
 globalThis.capturePacket=null;

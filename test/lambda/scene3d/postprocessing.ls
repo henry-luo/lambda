@@ -1,6 +1,6 @@
 // S12.1.1v3: native postprocessing is described and validated as pure scene data.
-import s: lambda.scene3d
-import post: lambda.scene3d.postprocessing
+import s: lambda.scene
+import post: lambda.scene.postprocessing
 let COPY = "void main(){fragment_color=texture(color_input,gl_FragCoord.xy/resolution);}"
 let TINT = "uniform float amount;void main(){fragment_color=texture(color_input,gl_FragCoord.xy/resolution)*amount;}"
 fn scene(passes, options = {}) element^ => s.scene([s.camera({id: "main"}),

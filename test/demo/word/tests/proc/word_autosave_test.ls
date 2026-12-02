@@ -1,8 +1,8 @@
-import autosave: ~~.~~.mod_autosave
-import app: ~~.~~.mod_app
-import files: ~~.~~.mod_io
-import model: ~~.~~.mod_model
-import document: ~~.~~.mod_document
+import autosave: ~~.~~.autosave
+import app: ~~.~~.app
+import files: ~~.~~.io
+import model: ~~.~~.model
+import document: ~~.~~.document
 import session: lambda.editor.session
 import lambda.editor.core.doc
 

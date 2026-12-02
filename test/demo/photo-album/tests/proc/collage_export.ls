@@ -1,8 +1,8 @@
 // A collage exported through Radiant matches its layout: gutters show the background and every
 // cell shows its own photo (G3 export path, vibe/Lambda_Demo_Photo_Album.md §3.3).
-import L: ~~.~~.mod_library
-import C: ~~.~~.mod_collage
-import CA: ~~.~~.mod_collage_app
+import L: ~~.~~.library
+import C: ~~.~~.collage
+import CA: ~~.~~.collage_app
 
 // pixels are ubyte: subtract as ints, since ubyte arithmetic wraps (226 - 227 is 255)
 fn near(a, b, tolerance) => all([for (k in 0 to 2) abs(int(a[k]) - int(b[k])) <= tolerance])

@@ -1,5 +1,5 @@
-import m: ~~.~~.demo.slides.mod_model
-import resources: ~~.~~.demo.mod_resources
+import m: ~~.~~.demo.slides.model
+import resources: ~~.~~.demo.resources
 
 let deck = <presentation master:"brand",
     <master id:"brand",<text id:"footer",role:'footer',"Shared footer">>

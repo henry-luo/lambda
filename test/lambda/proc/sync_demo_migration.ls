@@ -1,4 +1,4 @@
-import profile: ~~.~~.demo.sync.mod_profile
+import profile: ~~.~~.demo.sync.profile
 import identity: lambda.sync.peer_identity
 import pairing: lambda.sync.pairing
 import local: lambda.sync.local

@@ -1,7 +1,7 @@
-import model: ~~.~~.demo.aquarium.mod_model
-import scene: ~~.~~.demo.aquarium.mod_scene
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
+import model: ~~.~~.demo.aquarium.model
+import scene: ~~.~~.demo.aquarium.scene
+import s: lambda.scene
+import camera: lambda.scene.camera
 
 let initial = model.initial()
 let added = model.add(initial,"goldfish")

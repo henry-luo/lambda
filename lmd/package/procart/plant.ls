@@ -3,8 +3,8 @@ import c: ._common
 import rng: .rng
 import turtle: .turtle3d
 import primitive: .primitive
-import v: lambda.scene3d.camera
-import s: lambda.scene3d
+import v: lambda.scene.camera
+import s: lambda.scene
 import colors: lambda.color
 import apex: .apex
 import adjust: .adjust

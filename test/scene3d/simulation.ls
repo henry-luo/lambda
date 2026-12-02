@@ -3,7 +3,7 @@
 // places one quad per particle from the position records. `faster` re-renders the template with
 // only a new `speed`, which must keep the simulated state; rewinding the time restarts it.
 import dom
-import s: lambda.scene3d
+import s: lambda.scene
 
 // each step reads the previous records of both variables, as GPUComputationRenderer does
 let POSITION = "void main() {
@@ -22,7 +22,7 @@ let WHITE = "void main() { fragment_color = vec4(1.0); }"
 fn camera() element => s.camera({id: "main", type: 'orthographic', view_height: 4.0, position: [0.0, 0.0, 4.0]})
 
 // particles at x = -1.5, -0.5, 0.5, 1.5: 32 pixels per unit in a 128 × 128 view
-fn stage(speed) element => <scene3d id: "drift", width: 128, height: 128, camera: "main", background: "#000000",
+fn stage(speed) element => <scene id: "drift", width: 128, height: 128, camera: "main", background: "#000000",
     style: "display:block",
     camera();
     s.simulation("swarm", 4, 1, [
@@ -32,7 +32,7 @@ fn stage(speed) element => <scene3d id: "drift", width: 128, height: 128, camera
     <mesh 'instance-count': 4, <geometry type: 'plane'> s.shader_material(QUAD, WHITE, {positions: "swarm.position"})>
     s.clip("run", [s.track("swarm.uniforms.time", [0.0, 8.0], [0.0, 8.0])], {duration: 8.0})>
 
-fn broken(id, simulation, uniforms) element => <scene3d id: id, width: 32, height: 32, camera: "main", style: "display:block",
+fn broken(id, simulation, uniforms) element => <scene id: id, width: 32, height: 32, camera: "main", style: "display:block",
     camera(); simulation;
     <mesh <geometry type: 'plane'> s.shader_material(QUAD, WHITE, uniforms)>>
 fn walker(id, shader, uniforms) element => s.simulation(id, 2, 2, [s.variable("position", shader)], uniforms)

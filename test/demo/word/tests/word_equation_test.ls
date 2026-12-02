@@ -1,9 +1,9 @@
-import model: ~~.mod_model
-import equation: ~~.mod_equation
+import model: ~~.model
+import equation: ~~.equation
 import catalog: lambda.editor.math.catalog
-import authoring: ~~.mod_equation_edit
-import files: ~~.mod_io
-import layout: ~~.mod_object_layout
+import authoring: ~~.equation_edit
+import files: ~~.io
+import layout: ~~.object_layout
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

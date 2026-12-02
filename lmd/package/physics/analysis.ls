@@ -1,4 +1,4 @@
-import animation: lambda.scene3d.animation
+import animation: lambda.scene.animation
 
 pub fn trajectory(trace, body) array => [for (frame in trace.frames)
     for (sample in frame.bodies where sample.id == body) {*: sample, tick: frame.tick, time: frame.time}]

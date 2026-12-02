@@ -1,5 +1,5 @@
-import mini: ~~.mod_selection_toolbar
-import model: ~~.mod_model
+import mini: ~~.selection_toolbar
+import model: ~~.model
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

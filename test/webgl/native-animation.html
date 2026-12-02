@@ -1,8 +1,8 @@
 <!doctype html><html><body><canvas id="owner" width="64" height="64"></canvas>
 <span id="result" data-result="pending"></span>
 <script type="module">
-import * as THREE from '../demo/scene3d/vendor/three/three.module.js';
-import { NativeAnimationMixer } from '../demo/scene3d/native-animation.js';
+import * as THREE from '../demo/js/scene3d/vendor/three/three.module.js';
+import { NativeAnimationMixer } from '../demo/js/scene3d/native-animation.js';
 const result=document.getElementById('result');let checks=0;
 function check(value,message) {if(!value)throw new Error(message);checks++;}
 function near(a,b) {return Math.abs(a-b)<2e-6;}

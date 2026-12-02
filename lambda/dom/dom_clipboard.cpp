@@ -1008,33 +1008,59 @@ extern "C" Item js_dt_files_item(Item idx_arg) {
     return js_elements_get_int(files, idx);
 }
 
-extern "C" Item js_dt_set_data(Item type_item, Item data_item) {
-    Item dt = dom_realm_receiver();
-    if (get_type_id(dt) != LMD_TYPE_MAP) return ItemNull;
-    if (dt_is_read_only(dt)) return ItemNull;
+static Item dt_set_data(Item transfer, Item type_item, Item data_item) {
+    // DataTransfer and its values must survive allocations while views are rebuilt (D6.3.3).
+    RootFrame roots(5);
+    Rooted<Item> dt(roots, transfer), type(roots, type_item), value(roots, data_item);
+    Rooted<Item> records(roots, ItemNull), record(roots, ItemNull);
+    if (get_type_id(dt.get()) != LMD_TYPE_MAP) return ItemNull;
+    if (dt_is_read_only(dt.get())) return ItemNull;
     char tbuf[256];
-    if (!dt_normalize_format(type_item, tbuf, sizeof(tbuf))) return ItemNull;
-    Item value = data_item;
-    if (get_type_id(value) != LMD_TYPE_STRING) value = make_str("");
-    Item rec_arr = dom_realm_get_cstr(dt, "_items");
-    if (get_type_id(rec_arr) != LMD_TYPE_ARRAY) return ItemNull;
+    if (!dt_normalize_format(type.get(), tbuf, sizeof(tbuf))) return ItemNull;
+    if (get_type_id(value.get()) != LMD_TYPE_STRING) value.set(make_str(""));
+    records.set(dom_realm_get_cstr(dt.get(), "_items"));
+    if (get_type_id(records.get()) != LMD_TYPE_ARRAY) return ItemNull;
 
     size_t tlen = strlen(tbuf);
-    int64_t n = js_array_length(rec_arr);
+    int64_t n = js_array_length(records.get());
     for (int64_t i = 0; i < n; i++) {
-        Item r = js_elements_get_int(rec_arr, i);
-        if (dt_record_string_type_is(r, tbuf, tlen)) {
-            dom_realm_set_cstr(r, "value", value);
-            dt_recompute_views(dt);
+        record.set(js_elements_get_int(records.get(), i));
+        if (dt_record_string_type_is(record.get(), tbuf, tlen)) {
+            dom_realm_set_cstr(record.get(), "value", value.get());
+            dt_recompute_views(dt.get());
             return ItemNull;
         }
     }
-    Item record = js_new_object();
-    dom_realm_set_cstr(record, "kind", make_str("string"));
-    dom_realm_set_cstr(record, "type", make_str(tbuf));
-    dom_realm_set_cstr(record, "value", value);
-    js_array_push(rec_arr, record);
-    dt_recompute_views(dt);
+    record.set(js_new_object());
+    dom_realm_set_cstr(record.get(), "kind", make_str("string"));
+    dom_realm_set_cstr(record.get(), "type", make_str(tbuf));
+    dom_realm_set_cstr(record.get(), "value", value.get());
+    js_array_push(records.get(), record.get());
+    dt_recompute_views(dt.get());
+    return ItemNull;
+}
+
+extern "C" Item js_dt_set_data(Item type_item, Item data_item) {
+    return dt_set_data(dom_realm_receiver(), type_item, data_item);
+}
+
+extern "C" Item dom_core_drag_set_data(Item event, Item type, Item value) {
+    if (!js_active_runtime_state) return ItemNull;
+    RootFrame roots(3);
+    Rooted<Item> source(roots, event), format(roots, type), content(roots, value);
+    return dt_set_data(dom_realm_get_cstr(source.get(), "dataTransfer"), format.get(), content.get());
+}
+
+extern "C" Item dom_core_drag_set_effect(Item event, Item field, Item value) {
+    if (!js_active_runtime_state) return ItemNull;
+    RootFrame roots(4);
+    Rooted<Item> source(roots, event), name(roots, field), effect(roots, value);
+    const char* text = fn_to_cstr(name.get());
+    const char* key = text && !strcmp(text, "effectAllowed") ? "effectAllowed" :
+                      text && !strcmp(text, "dropEffect") ? "dropEffect" : nullptr;
+    if (!key) return ItemNull;
+    Rooted<Item> transfer(roots, dom_realm_get_cstr(source.get(), "dataTransfer"));
+    if (get_type_id(transfer.get()) == LMD_TYPE_MAP) dom_realm_set_cstr(transfer.get(), key, effect.get());
     return ItemNull;
 }
 

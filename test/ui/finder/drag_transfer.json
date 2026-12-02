@@ -1,0 +1,12 @@
+{
+  "name": "Finder drag transfer and destination highlighting",
+  "html": "test/demo/finder/finder.ls",
+  "events": [
+    {"type":"script", "js":"globalThis.startEvent=new Event('dragstart',{bubbles:true,cancelable:true});startEvent.dataTransfer=new DataTransfer();document.querySelector('[data-name=\"Welcome.md\"]').dispatchEvent(startEvent)"},
+    {"type":"assert_script", "js":"document.getElementById('finder').getAttribute('data-dragging')==='true' && startEvent.dataTransfer.effectAllowed==='move' && startEvent.dataTransfer.getData('text/plain').endsWith('/Welcome.md')"},
+    {"type":"script", "js":"globalThis.overEvent=new Event('dragover',{bubbles:true,cancelable:true});overEvent.dataTransfer=startEvent.dataTransfer;document.querySelector('[data-name=\"Assets\"]').dispatchEvent(overEvent)"},
+    {"type":"assert_script", "js":"overEvent.defaultPrevented && overEvent.dataTransfer.dropEffect==='move' && document.querySelector('[data-name=\"Assets\"]').getAttribute('data-drag-over')==='true'"},
+    {"type":"script", "js":"document.querySelector('[data-name=\"Welcome.md\"]').dispatchEvent(new Event('dragend',{bubbles:true}))"},
+    {"type":"assert_script", "js":"document.getElementById('finder').getAttribute('data-dragging')==='false' && document.querySelector('[data-drag-over]')===null"}
+  ]
+}

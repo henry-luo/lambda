@@ -19,12 +19,13 @@ can happen after earlier repositories have been pushed and cannot be rolled
 back automatically. It does not run tests.
 
 For a detached submodule with changes or an unpublished commit, the target
-selects the unique nearest ancestor among `origin` branches, merges that branch,
-and pushes to it. If no such branch exists or the choice is ambiguous, it
-stops; switch to the intended branch and configure its upstream before
-retrying. An unchanged detached commit already reachable from an `origin`
-branch needs no pull or push. All pushes are non-forced. Initialize every
-submodule first.
+first uses a unique local branch whose tip is an ancestor of the detached
+commit and whose configured `origin` upstream exists. If none matches, it
+selects the unique nearest ancestor among `origin` branches. If neither
+selection is unique, it stops; switch to the intended branch and configure its
+upstream before retrying. An unchanged detached commit already reachable
+from an `origin` branch needs no pull or push. All pushes are non-forced.
+Initialize every submodule first.
 
 ---
 

@@ -2,10 +2,10 @@
 import c: ._common
 import rng: .rng
 import env: .environment
-import t: lambda.scene3d.transform
-import s: lambda.scene3d
+import t: lambda.scene.transform
+import s: lambda.scene
 import color: lambda.color
-import v: lambda.scene3d.camera
+import v: lambda.scene.camera
 import primitive: .primitive
 
 pub let SPECIES = ["sunflower","water-lily","daisy","poppy","cosmos","reed"]

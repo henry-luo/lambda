@@ -1376,7 +1376,7 @@ accepts any filename regardless of its extension (D10.1.2).
 These model formats map to existing Lambda values (D5.1.3). External
 buffers, textures, and procedural scripts remain references; parsing does not
 load dependencies or start playback. To resolve supported model assets into
-renderable scene elements and shared animation clips, use `lambda.scene3d.load()`
+renderable scene elements and shared animation clips, use `lambda.scene.load()`
 ([asset-loading API and profiles](../vibe/radiant/Radiant_Design_WebGL.md#15-asset-loading-into-native-scenes), D9.3.4/S12.1.1v2).
 See the [3D input mappings and limits](../vibe/radiant/Radiant_Design_WebGL.md#14-textual-3d-asset-input).
 
@@ -1562,7 +1562,7 @@ let document = parse("= Title =\n\n**Text**", "wiki:creole")^
 format(document, {type:"wiki", flavor:"jira"})^
 ```
 
-`format(scene, 'gltf')` serializes a `lambda.scene3d` element tree, such as a `scene()` or a `load()` result, as a self-contained glTF 2.0 JSON string; `format(scene, 'glb')` returns GLB bytes as a binary value. Groups, meshes (buffer, box and plane geometry), Lambert/basic materials, textures, cameras and directional/point/spot lights are exported; skeletons, morphs and animation clips raise an error naming the construct. See the [export mapping](../vibe/radiant/Radiant_Design_WebGL.md#gltf-and-glb-export).
+`format(scene, 'gltf')` serializes a `lambda.scene` element tree, such as a `scene()` or a `load()` result, as a glTF 2.0 JSON string with an embedded geometry buffer; `format(scene, 'glb')` returns GLB bytes as a binary value. Images remain URI references in both formats. Groups, meshes (buffer, box and plane geometry), Lambert/basic materials, textures, cameras and directional/point/spot lights are exported; skeletons, morphs and animation clips raise an error naming the construct. See the [export mapping](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export).
 
 `asciidoc`/`adoc`, `man`/`troff`, `typst`, `eml`, `vcf`/`vcard`, and
 `ics`/`ical`/`icalendar` use the shipped `lambda.doc.misc` package (D9.3.4).

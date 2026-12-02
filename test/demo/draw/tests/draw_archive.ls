@@ -1,4 +1,4 @@
-import model: ~~.mod_model
+import model: ~~.model
 import codec: lambda.editor.draw.codec
 import core: lambda.editor.draw
 let start = model.starter()

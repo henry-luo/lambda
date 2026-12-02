@@ -1,8 +1,8 @@
 // Run: ./lambda.exe demo sentence-game
 import dom
-import resources: ~~.mod_resources
-import game_model: .mod_game
-import scene: .mod_game_scene
+import resources: ~~.resources
+import game_model: .game
+import scene: .game_scene
 
 let CSS = input(url_resolve(resources.entry_uri()^,"sentence-game.css"),'text')^
 

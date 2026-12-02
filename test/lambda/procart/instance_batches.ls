@@ -1,6 +1,6 @@
 import scene: lambda.procart.scene
-import model: lambda.scene3d.model
-import s: lambda.scene3d
+import model: lambda.scene.model
+import s: lambda.scene
 let identity=[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0];
 fn parts(size) array => [for (i in 0 to (size-1))
     {id:"leaf-"++string(i),geometry:"shared",color:"#ffffff",opacity:1.0,kind:"tree",role:"leaf",surface:null,matrix:identity}];

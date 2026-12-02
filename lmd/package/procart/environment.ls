@@ -1,8 +1,8 @@
 // PG15: environment is saved data; solar and plant responses are pure samples (S12.1.1v3).
 import c: ._common
 import rng: .rng
-import t: lambda.scene3d.transform
-import s: lambda.scene3d
+import t: lambda.scene.transform
+import s: lambda.scene
 import color: lambda.color
 
 pub let WEATHER = ["sunny","cloudy","rainy","foggy","windy"]

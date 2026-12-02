@@ -1,8 +1,8 @@
-import fixture: .mod_fixture
-import events: ~~.mod_events
-import sim: ~~.mod_sim
-import sprites: ~~.mod_sprites
-import combat: ~~.mod_combat
+import fixture: ._fixture
+import events: ~~.events
+import sim: ~~.sim
+import sprites: ~~.sprites
+import combat: ~~.combat
 let level = fixture.level([])
 let arena = fixture.map_data(level)
 let game = sim.initialize(arena, fixture.game(level))

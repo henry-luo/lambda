@@ -1,0 +1,78 @@
+{
+  "name": "Cityscape soundtrack synchronizes film",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "events": [
+    {
+      "type": "wait",
+      "ms": 1200
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#film-view').getAttribute('data-ready')==='true'"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#sound').getAttribute('data-state')==='on'"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#sound"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#sound').getAttribute('data-state')==='off'"
+    },
+    {
+      "type": "animation_tick",
+      "seconds": 1
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "animation",
+      "target": "#film-view",
+      "clip": "film",
+      "fields": {
+        "time": {
+          "min": 0.5
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#sound"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 100
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#sound').getAttribute('data-state')==='on' && document.querySelector('#sound').getAttribute('data-epoch')==='2'"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "animation",
+      "target": "#film-view",
+      "clip": "film",
+      "fields": {
+        "time": {
+          "max": 0.3
+        }
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('.stage').classList.contains('replay')===false"
+    },
+    {
+      "type": "window_close"
+    }
+  ]
+}

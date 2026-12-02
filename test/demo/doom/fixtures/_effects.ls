@@ -1,6 +1,6 @@
 import dom
-import data: ~~.mod_data
-import effects: ~~.mod_effects
+import data: ~~.data
+import effects: ~~.effects
 let BASE = url_resolve(data.entry_uri()^, "../")
 let PARTICLES = [for (i, kind in ["puff", "explosion", "fog"])
     {id: i, kind: kind, at: 0, position: {x: (i - 1) * 60, y: 100, z: 0}}]

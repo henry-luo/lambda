@@ -1,7 +1,7 @@
 // Exercise intrinsic images and cropped sheets through the production actor tree.
 // The odd-width column sits on half pixels: its center blends PNG values 66 and 38.
-import data: ~~.mod_data
-import scene: ~~.mod_scene
+import data: ~~.data
+import scene: ~~.scene
 let BASE = url_resolve(data.entry_uri()^, "../")
 let VISUALS = data.visuals(BASE)^
 let IMAGES = data.read(BASE, "data/images.json")^

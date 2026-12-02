@@ -1,10 +1,10 @@
 // semantic composition, saved data and presentation have independent ownership (PG11).
-import C: ~~.mod_composition
-import M: ~~.mod_meadow
-import G: ~~.mod_grass
-import solid: ~~.mod_plant_solids
-import scene: lambda.scene3d
-import t: lambda.scene3d.transform
+import C: ~~.composition
+import M: ~~.meadow_module
+import G: ~~.grass
+import solid: ~~.plant_solids
+import scene: lambda.scene
+import t: lambda.scene.transform
 
 let doc = input("test/demo/procart/meadow.mark",'mark')^
 let resolved = C.resolve(doc)^

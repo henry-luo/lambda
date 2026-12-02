@@ -1,6 +1,6 @@
-import geo: ~~.mod_geometry
-import controls: ~~.mod_input
-import scene: ~~.mod_scene
+import geo: ~~.geometry
+import controls: ~~.input
+import scene: ~~.scene
 let square = [{x: 0, y: 0}, {x: 10, y: 0}, {x: 10, y: 10}, {x: 0, y: 10}]
 let hole = [{x: 4, y: 4}, {x: 6, y: 4}, {x: 6, y: 6}, {x: 4, y: 6}]
 let held = controls.set_key(controls.set_key(controls.empty(), "w", true), "ArrowRight", true)

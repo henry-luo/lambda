@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 fn viewport(path, id, label) element^ {
     let asset = s.load(path, {id: id, autoplay: true})^
     let scene = s.normalize(s.scene([s.camera({id: id ++ "-camera", position: [0.0, 0.0, 4.0]}),

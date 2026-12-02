@@ -12,7 +12,27 @@ offices have lobbies, while a selection of office buildings has shops.
 ./lambda.exe demo midtown
 # Equivalent direct entry:
 ./lambda.exe view test/demo/midtown/midtown.ls
+# The imported Metropolis map:
+MIDTOWN_MAP=metropolis ./lambda.exe demo midtown
 ```
+
+Metropolis is a separate free-roam map imported from Downtown-Driving-3D. Its
+textured city, street surfaces and building walls come from the original model;
+the garage, car selection, driving controls, lighting and engine sound remain
+available. Lumen Bay's traffic, pedestrians, courier jobs, automatic driving
+and minimap are specific to its road network and are not present in Metropolis.
+Use the **Switch to…** button in the location panel to change cities while
+playing. The new city loads at its starting point; the selected car, paint,
+lighting, camera mode and sound setting carry over. Map-specific driving
+progress and courier jobs start fresh.
+
+The original city model and its attribution are in [assets/city](assets/city/README.md).
+`tools/prepare_metropolis.py` regenerates the playable GLB and the indexed
+collision data from that unmodified source. It hides the same race-barrier
+objects as the reference game and derives the spawn and triangle probes from
+the remaining geometry. Ground probes follow the highest surface the car can
+reach, so an overlapping ramp takes precedence over the grass below it while
+separate overpass decks remain distinct. The sea is not a drivable surface.
 
 ![Midtown on 4th Avenue](../previews/midtown.jpg)
 
@@ -21,7 +41,8 @@ The genre and feature set follow open-world driving games such as the
 prototype: an engine with automatic gears and a reverse speed limit, smoothed
 steering, a chase camera that swings with the car, headlights, and day and night.
 OpenLiberty loads the user's own copy of a commercial game's files; Midtown uses
-none of them. Its city, rules, models and textures are original and generated in Lambda.
+none of them. Lumen Bay's city and textures are generated in Lambda; the
+separate Metropolis and Rubicon assets are credited beside their files.
 
 The industrial district also draws on the district and paved-lot ideas in
 [Overdrive City](https://github.com/appleweiping/overdrive-city). Overdrive generates
@@ -61,9 +82,12 @@ and rulings: [Midtown Open Road](../../../vibe/Lambda_Demo_Midtown_Open_Road.md)
 - **O** hands the car to Auto drive, which follows the lanes and signals like
   traffic. Any driving key takes the wheel back. **R** puts the car back on the
   nearest lane, **P** or **Esc** pauses, **H** lists the keys.
-- **G** opens the garage, pauses the drive and lets you choose the original
-  sport coupe or city sedan and a paint colour. Its preview uses the same car
-  geometry. Close it to resume, or return to the previous paused state.
+- **G** opens the garage and pauses the drive. Choose the original sport coupe
+  or city sedan, or a detailed Rubicon, Porsche 911, Chevelle SS or Grand
+  Commander. Choose a paint colour for any vehicle. Asset credits and licenses are in
+  [assets/cars](assets/cars/README.md). The detailed models' wheels are static;
+  their textures are capped at 1024 pixels to fit alongside Metropolis.
+  Close the garage to resume, or return to the previous paused state.
 - **U** toggles the engine sound. The loop changes pitch with engine revs and
   volume with throttle and speed; it stops while paused. The recording and its
   provenance are in [assets/audio](assets/audio/README.md).
@@ -82,16 +106,16 @@ more props. Buildings, parked cars, lamp posts, trees and signal poles are solid
 
 | Module | Role |
 | --- | --- |
-| `mod_city.ls` | The plan: grid, block kinds, buildings, furniture, signals, parked cars, props, ground height, collision boxes and their cell index, place names. |
-| `mod_vehicle.ls` | Car dynamics: gearbox, speed-sensitive steering, tyre grip and drifting, curbs, ramps and airtime, separating-axis collisions with buildings and traffic. |
-| `mod_traffic.ls` | Lane-following traffic and signal timing; also places the player's car on the nearest lane for Reset and Auto drive. |
-| `mod_peds.ls`, `mod_mission.ls`, `mod_camera.ls` | Pedestrians, courier runs, camera rigs. |
-| `mod_mesh.ls`, `mod_car_mesh.ls`, `mod_textures.ls` | Buffer geometry for the city, people and props; lofted car bodies drawn in one call each through a five-cell material atlas; procedural SVG facades, storefronts, road and ground textures. |
-| `mod_land.ls`, `mod_roads.ls`, `mod_region.ls`, `mod_world.ls` | The open road: terrain, coast and river (one branch-free formula over numbers or whole-grid arrays); the loop road's spline, elevation and corridor index; carving, driving height and solids beyond the city; one ground and naming function for the car everywhere. |
-| `mod_land_mesh.ls`, `mod_land_scene.ls`, `mod_scenery*.ls`, `mod_route.ls`, `mod_cells.ls` | Terrain, road, roundabout, bridge and tunnel meshes; woods, hedgerows, farms, turbines, lighthouse and boats; open-road traffic on two lane paths; the shared cell index. |
-| `mod_scene.ls` | The native scene: merged city meshes, instanced furniture, the physics world, clips, lighting looks and post effects. |
-| `mod_hud.ls`, `mod_present.ls`, `midtown.ls` | HUD markup, the per-frame step and sync, and the page with its event handlers. |
-| `mod_minimap.ls`, `_minimap_art.ls` | Visible map sampling and generation of the bundled map artwork. |
+| `city.ls` | The plan: grid, block kinds, buildings, furniture, signals, parked cars, props, ground height, collision boxes and their cell index, place names. |
+| `vehicle.ls` | Car dynamics: gearbox, speed-sensitive steering, tyre grip and drifting, curbs, ramps and airtime, separating-axis collisions with buildings and traffic. |
+| `traffic.ls` | Lane-following traffic and signal timing; also places the player's car on the nearest lane for Reset and Auto drive. |
+| `peds.ls`, `mission.ls`, `camera.ls` | Pedestrians, courier runs, camera rigs. |
+| `mesh.ls`, `car_mesh.ls`, `textures.ls` | Buffer geometry for the city, people and props; lofted car bodies drawn in one call each through a five-cell material atlas; procedural SVG facades, storefronts, road and ground textures. |
+| `land.ls`, `roads.ls`, `region.ls`, `world.ls` | The open road: terrain, coast and river (one branch-free formula over numbers or whole-grid arrays); the loop road's spline, elevation and corridor index; carving, driving height and solids beyond the city; one ground and naming function for the car everywhere. |
+| `land_mesh.ls`, `land_scene.ls`, `mod_scenery*.ls`, `route.ls`, `cells.ls` | Terrain, road, roundabout, bridge and tunnel meshes; woods, hedgerows, farms, turbines, lighthouse and boats; open-road traffic on two lane paths; the shared cell index. |
+| `scene.ls` | The native scene: merged city meshes, instanced furniture, the physics world, clips, lighting looks and post effects. |
+| `hud.ls`, `present.ls`, `midtown.ls` | HUD markup, the per-frame step and sync, and the page with its event handlers. |
+| `minimap.ls`, `_minimap_art.ls` | Visible map sampling and generation of the bundled map artwork. |
 
 The simulation is pure Lambda: each frame `advance()` steps the car, traffic,
 people, courier and camera. Everything that moves on screen is a physics body,
@@ -124,7 +148,9 @@ by default instead of reading it back (`RADIANT_GPU_COMPOSITOR=off` restores the
 only the HUD regions that changed. `MIDTOWN_PROFILE=1` prints each frame's interval,
 step and sync times, physics lag, speed cap, speed in km/h, distance and damage.
 `MIDTOWN_SPAWN=x,z,heading` starts the car elsewhere. For example,
-`MIDTOWN_SPAWN=-178,168,1.5708` starts in front of the stunt ramp.
+`MIDTOWN_SPAWN=-178,168,1.5708` starts in front of the stunt ramp. Metropolis
+also accepts a spawn override and places it on the highest non-water surface at
+those coordinates.
 
 Out of town the frame stays light: vehicles and people beyond 900 m of the camera take no pose
 commands (their bodies keep their last pose, lost in the haze); town traffic and pedestrians rest while
@@ -160,6 +186,9 @@ still catch up. A speed governor watches the lag: past a quarter second the car 
 speed up, past 0.6 s it eases down toward 8 m/s, and the cap lifts once the scene
 catches up, with a "Speed held" toast when it engages. Heavy load from other processes,
 such as test suites running in another checkout, is the usual cause.
+The driving simulation uses the same 200 ms catch-up budget, so brief slow frames
+do not discard half of the elapsed driving time. The car can reach approximately
+220 km/h on a sufficiently long, clear road.
 
 ## Verification
 
@@ -173,6 +202,25 @@ LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view test/demo/midtown/midtown.ls \
 # Garage, paint, engine audio and pause behavior (offline audio for CI)
 LAMBDA_HEADLESS_GLFW_WINDOW=1 LAMBDA_AUDIO_OUTPUT=offline ./lambda.exe view test/demo/midtown/midtown.ls \
   --headless --event-file test/demo/midtown/tests/garage.json
+# Imported cars, paint and transfers between garage and driving scenes:
+LAMBDA_HEADLESS_GLFW_WINDOW=1 LAMBDA_AUDIO_OUTPUT=offline ./lambda.exe view test/demo/midtown/midtown.ls \
+  --headless --event-file test/demo/midtown/tests/reference_cars.json
+# Real-window regression: select a reference car and check simulation and street movement.
+LAMBDA_AUDIO_OUTPUT=offline ./lambda.exe demo midtown \
+  --event-file test/demo/midtown/tests/reference_car_motion.json
+# Real-window regression for Garage composition after opening and selecting a car.
+LAMBDA_AUDIO_OUTPUT=offline ./lambda.exe demo midtown \
+  --event-file test/demo/midtown/tests/garage_compositing.json
+# Switch cities with a painted car and drive in each (also runs headless).
+LAMBDA_AUDIO_OUTPUT=offline ./lambda.exe demo midtown \
+  --event-file test/demo/midtown/tests/map_switch.json
+# Metropolis render, driving, garage and reset:
+LAMBDA_HEADLESS_GLFW_WINDOW=1 LAMBDA_AUDIO_OUTPUT=offline MIDTOWN_MAP=metropolis \
+  ./lambda.exe demo midtown --headless --event-file test/demo/midtown/tests/metropolis.json
+# Start at the coastal bridge approach and drive onto the ramp:
+LAMBDA_HEADLESS_GLFW_WINDOW=1 LAMBDA_AUDIO_OUTPUT=offline MIDTOWN_MAP=metropolis \
+  MIDTOWN_SPAWN=-750,160,-1.9513027039 ./lambda.exe demo midtown --headless \
+  --event-file test/demo/midtown/tests/metropolis_bridge.json
 # Start westbound at the east end of Union Street and check the manual controls.
 LAMBDA_HEADLESS_GLFW_WINDOW=1 MIDTOWN_SPAWN=273,-3,-1.5707963267948966 \
   ./lambda.exe demo midtown --headless --event-file test/demo/midtown/tests/highspeed.json

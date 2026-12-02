@@ -31,11 +31,11 @@ spring legs, tyre profiles, hubs and wheel bolts.
 - **Small windows:** the stage stays above the playback bar; instrument panels
   scroll inside the app. Breadcrumb navigation returns to the Scene3D collection.
 
-`mod_rig.ls` owns the mechanism's single degree of freedom, rigid transforms,
-flight sequences and sampled native tracks. `mod_mesh.ls` builds indexed meshes;
-`mod_model.ls` assembles the fixed and moving parts. `mod_scene.ls` supplies
-native materials, lighting, shadows and clips. `mod_camera.ls`, `mod_ui.ls` and
-`mod_present.ls` handle inspection, panels and projected callouts.
+`rig.ls` owns the mechanism's single degree of freedom, rigid transforms,
+flight sequences and sampled native tracks. `mesh.ls` builds indexed meshes;
+`model.ls` assembles the fixed and moving parts. `scene.ls` supplies
+native materials, lighting, shadows and clips. `camera.ls`, `ui.ls` and
+`present.ls` handle inspection, panels and projected callouts.
 
 The native runtime owns playback time. Handlers sample that clock for the
 instrument panel; geometry animation stays in the native clip. The page is

@@ -8,7 +8,7 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#pets-view",
       "width": 480,
@@ -16,12 +16,12 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#pets-view",
       "name": "start"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#pets-view",
       "seconds": 0.3
@@ -29,14 +29,14 @@
     {
       "type": "snapshot_surface",
       "name": "idle",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#pets-view",
       "width": 480,
       "height": 240
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#pets-view",
       "width": 480,
       "height": 240,
@@ -66,7 +66,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#pets-view",
       "width": 480,
       "height": 240,
@@ -101,7 +101,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#pets-view",
       "width": 480,
@@ -112,7 +112,7 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#pets-view",
       "seconds": 0.5
@@ -131,7 +131,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#pets-view",
       "width": 480,
       "height": 240,
@@ -153,7 +153,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#pets-view",
       "width": 480,
@@ -164,7 +164,7 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#pets-view",
       "seconds": 0.1
@@ -182,7 +182,7 @@
       "equals": "gesture-positive"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#pets-view",
       "seconds": 0.6
@@ -201,7 +201,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#pets-view",
       "fields": {
         "graphics.gpu_bytes": {

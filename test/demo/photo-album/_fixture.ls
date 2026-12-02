@@ -2,7 +2,7 @@
 // third-party content). Run from the repository root:
 //     ./lambda.exe run test/demo/photo-album/_fixture.ls
 // Tests point the demo at it with PHOTO_ALBUM_DIR=test/demo/photo-album/fixture.
-import corpus: .mod_corpus
+import corpus: .corpus
 
 let DIR = "test/demo/photo-album/fixture/"
 let ALBUMS = [{key:"landscapes", title:"Landscapes"}, {key:"cities", title:"Cities"},

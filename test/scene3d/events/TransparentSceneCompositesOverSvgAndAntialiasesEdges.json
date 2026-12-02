@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -74,7 +74,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#alpha-scene",
       "fields": {
         "graphics.frames": 1

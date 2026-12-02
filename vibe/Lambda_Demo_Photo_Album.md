@@ -350,7 +350,7 @@ a sidecar text file lists every author and license. CC BY and CC BY-SA require
 the attribution if the collage is shared. Export renders the collage as a
 standalone HTML document with `radiant.export_document(html, path, {format:"png",
 width, height, local_resources:true})`, the same in-app path the Photo Studio
-demo uses for layered exports (`test/demo/photo/mod_io.ls`), with `format`
+demo uses for layered exports (`test/demo/photo/io.ls`), with `format`
 `"png"` or `"jpeg"`. The export document is the editor's canvas markup at export
 scale with full-size photos, so it matches the screen by construction.
 
@@ -395,7 +395,7 @@ plays in an embedded player with `controls: false`, driven by `slide_command`
 events; the film bar reads the player's published deck clock (G4). The score is
 `mod_score.ls`, composed from the film plan at 120 BPM so every shot starts on a
 beat; the MIDI event helpers it shares with cityscape live in
-`test/demo/mod_midi.ls`.
+`test/demo/midi.ls`.
 
 **Video files.** Exporting an MP4 or WebM file is out of scope; the slide
 package also excludes video export. A deterministic frame sequence through the
@@ -515,7 +515,7 @@ acquisition stays in `pn` code (S12.4.1v3).
 | `mod_deck.ls` | Slideshow plan and deck generation, the postcard frame, source resolution for an embedded player, and deck file names (pure) |
 | `photo-album.css` | Visual design, the book's paper and cover textures, collage frames |
 | `_fetch.py`, `_thumbs.ls` | Corpus preparation (§2) |
-| `mod_score.ls` | Film soundtrack composed from the film plan; event helpers from `test/demo/mod_midi.ls`, shared with cityscape |
+| `mod_score.ls` | Film soundtrack composed from the film plan; event helpers from `test/demo/midi.ls`, shared with cityscape |
 | `world-outline.json` | The coarse hand-drawn land outline Places draws offline (G6) |
 
 The demo is registered in the demo table in `lambda/main.cpp` and listed in
@@ -532,7 +532,7 @@ The demo is registered in the demo table in `lambda/main.cpp` and listed in
   thumbnails are the right fit (§5, G1).
 - **DOM publishing helpers: shared (M1).** The write-only-on-change helpers
   both demos used (`attr`, `text`, `style`, `show` and a plain region update)
-  now live in `test/demo/mod_publish.ls` beside `mod_resources.ls`. Finder
+  now live in `test/demo/publish.ls` beside `mod_resources.ls`. Finder
   imports it, and its `mod_dom.ls` is gone. This answers Q3.
 - **Slide sampler, effects and transitions.** Used through the slide package's
   public API only. The demo adds no animation engine of its own.

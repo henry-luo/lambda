@@ -326,7 +326,7 @@ Projection/assembly exhaustion never publishes an unverified movement path.
 ## Scene3D assets
 
 `lambda.navigation.scene` supplies procedural queries over a live document
-through the existing `radiant.scene3d` host operation (**S12.1.1v3 /
+through the existing `radiant.scene` host operation (**S12.1.1v3 /
 D9.5.6**). Graph data belongs to the document, independently of its GPU
 projection and physics world (**D5.5.2**). A query can create the navigation
 cache without acquiring graphics or physics resources.
@@ -339,12 +339,12 @@ or `<navigation-grid id:"routes", data:{type:'grid',size:[3,3]}>`. HTML accepts
 the same data map as a JSON object string:
 
 ```html
-<scene3d id="world">
+<scene id="world">
   <resources>
     <navigation-grid id="routes" version="1"
       data='{"type":"grid","size":[3,3]}'></navigation-grid>
   </resources>
-</scene3d>
+</scene>
 ```
 
 Asset IDs must be nonempty and shorter than 128 bytes. A scene admits at most

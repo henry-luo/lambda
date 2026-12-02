@@ -1,0 +1,59 @@
+{
+  "name": "MidtownReferenceCarMobileGarage",
+  "viewport": {
+    "width": 375,
+    "height": 812
+  },
+  "events": [
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#start"
+      }
+    },
+    {
+      "type": "key_press",
+      "key": "g"
+    },
+    {
+      "type": "wait",
+      "ms": 300
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#car-commander"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#midtown"
+      },
+      "attribute": "data-vehicle",
+      "equals": "commander"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-blue"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#midtown"
+      },
+      "attribute": "data-paint",
+      "equals": "blue"
+    }
+  ]
+}

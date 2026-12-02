@@ -3,7 +3,7 @@ import dom
 import scene: lambda.navigation.scene
 import nav: lambda.navigation
 
-fn stage(links_enabled) element => <scene3d id:"world", width:160, height:120, camera:"main", style:"display:none",
+fn stage(links_enabled) element => <scene id:"world", width:160, height:120, camera:"main", style:"display:none",
     <camera id:"main", type:'perspective', position:[0,0,4], target:[0,0,0]>
     <resources *[
         <geometry id:"ground", type:'buffer', positions:[0,0,0,0,0,4,4,0,4,4,0,0], indices:[0,1,2,0,2,3]>,

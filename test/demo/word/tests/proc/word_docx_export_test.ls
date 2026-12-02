@@ -1,6 +1,6 @@
-import files: ~~.~~.mod_io
-import document: ~~.~~.mod_document
-import page: ~~.~~.mod_page
+import files: ~~.~~.io
+import document: ~~.~~.document
+import page: ~~.~~.page
 import docx: lambda.doc.docx
 import lambda.editor.core.doc
 import lambda.editor.core.transaction

@@ -1,6 +1,6 @@
 import dom
-import data: ~~.mod_data
-import scene: ~~.mod_scene
+import data: ~~.data
+import scene: ~~.scene
 let BASE = url_resolve(data.entry_uri()^, "../")
 let TREE = <main id:"doom", style:"width:320px;margin:0;",
     scene.fuzz_filter();

@@ -1,6 +1,6 @@
 // S12.1.1v3 / D5.5.3: native visibility retains geometry and document-owned level history.
 import dom
-import s: lambda.scene3d
+import s: lambda.scene
 let levels=[s.group([s.mesh(s.plane([1.5,1.5,1.0]),s.material('basic',{color:"#ff0000"}))]),
     s.group([s.sprite(s.material('basic',{color:"#00ff00"}),{size:[40.0,40.0],'size-mode':'screen'})]),
     s.group([s.points(s.geometry([0.0,0.0,0.0]),s.material('basic',{color:"#0000ff"}),{size:24.0})])]

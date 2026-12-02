@@ -4,7 +4,7 @@
 // with the sounding notes and lyric syllables highlighted as they play.
 import dom
 import music: lambda.music
-import resources: ~~.mod_resources
+import resources: ~~.resources
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "music.css"), 'text')^

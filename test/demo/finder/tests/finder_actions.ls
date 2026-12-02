@@ -1,5 +1,5 @@
-import m: ~~.mod_model
-import io: ~~.mod_io
+import m: ~~.model
+import io: ~~.io
 
 let rows = [{name:"A",path:"/base/A",dir:true,size:0,kind:"Folder"}]
 let root = m.listing(m.initial("/base"),"/base",rows)

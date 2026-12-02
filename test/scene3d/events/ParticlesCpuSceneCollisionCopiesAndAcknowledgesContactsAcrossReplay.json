@@ -64,7 +64,7 @@
       "js": "particleResult.emitters[0].collisions===1n&&particleResult.emitters[0].pending_events===0n&&Math.abs(particleResult.emitters[0].samples[0].position[1]-.101)<1e-4"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,
@@ -72,7 +72,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 160,
       "height": 120,

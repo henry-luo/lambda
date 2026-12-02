@@ -135,7 +135,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -154,7 +154,7 @@
     {
       "type": "snapshot_surface",
       "name": "before-orbit",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280
@@ -177,7 +177,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -249,7 +249,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -282,7 +282,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -315,7 +315,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -348,7 +348,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -381,7 +381,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -414,7 +414,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -447,7 +447,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,
@@ -668,7 +668,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#botanical-scene",
       "width": 360,
       "height": 280,

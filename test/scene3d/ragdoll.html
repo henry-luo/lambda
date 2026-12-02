@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><style>body{margin:0}scene3d{display:block;width:256px;height:192px}</style></head><body>
-<scene3d id="world" camera="main" background="#000000">
+<scene id="world" camera="main" background="#000000">
   <physics gravity="0 -10 0" timestep=".1" state="paused"></physics>
   <camera id="main" type="orthographic" position="0 1 4" target="0 1 0" view_height="4"></camera>
   <skeleton id="rig">
@@ -17,10 +17,10 @@
   <rigid-body id="tip-body" type="dynamic" position="0 2.5 0"><collider id="tip-shape" shape="sphere" radius=".1"></collider></rigid-body>
 <animation-clip id="walk" duration="10" autoplay="true"><keyframe-track path="base-bone.position" type="vector" times="0 10" values="0 1 0 10 1 0"></keyframe-track></animation-clip>
 <ragdoll id="person" bones="base-bone tip-bone" mode="animated" recovery-duration=".2"></ragdoll>
-</scene3d>
+</scene>
 <script type="module">
 import {snapshot,step,query} from '../../lmd/package/physics/scene.ls';
-import {reset as resetScene,seek as seekScene} from '../../lmd/package/scene3d/runtime.ls';
+import {reset as resetScene,seek as seekScene} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world'),person=document.getElementById('person');
 globalThis.ragEvents=[];for(const type of ['loop','finished','statechange','physicsjointbreak','physicscontactstart'])world.addEventListener(type,()=>ragEvents.push(type));
 globalThis.ragRequest=async (operation,ticks=1)=>{

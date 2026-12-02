@@ -4,7 +4,7 @@
 // Writes thumbs/<file> (512 px JPEG) for every downloaded photo and records each
 // photo's average colour as "#rrggbb" in photos.json. Reruns skip finished work.
 // PHOTO_ALBUM_DIR selects another corpus directory, such as the test fixture.
-import corpus: .mod_corpus
+import corpus: .corpus
 
 pn main() {
     let result = corpus.build(corpus.directory("test/demo/photo-album/"))^

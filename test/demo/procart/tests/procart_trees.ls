@@ -1,8 +1,8 @@
 // stored samples, skeleton-preserving controls and semantic recipes exercise PG13.4.
-import T: ~~.mod_trees
+import T: ~~.trees_module
 import plant: lambda.procart.plant
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 let documents=map([for (item in T.CATALOG) (item.id,input("test/demo/procart/samples/"++item.file,'mark')^)])
 let st=T.initial(documents)^
 // Each selection supplies both the viewport check and later interaction checks.

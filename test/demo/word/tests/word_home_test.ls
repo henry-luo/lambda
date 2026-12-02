@@ -1,5 +1,5 @@
-import model: ~~.mod_model
-import home: ~~.mod_home
+import model: ~~.model
+import home: ~~.home
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

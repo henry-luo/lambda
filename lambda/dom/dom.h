@@ -546,6 +546,7 @@ Item dom_realm_constructor_prototype(const char* ctor_name);
 /** A registered autonomous custom element's prototype, or ItemNull. */
 Item dom_realm_custom_element_prototype(const char* local_name);
 Item dom_realm_custom_element_upgrade(Item element);
+Item dom_custom_element_upgrade_candidates(Item root);
 void dom_realm_custom_element_connection(Item element, bool connected);
 void dom_realm_custom_element_attribute(Item element, const char* name,
     StrView old_value, StrView value);

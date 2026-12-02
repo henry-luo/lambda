@@ -1,7 +1,7 @@
-import model: ~~.mod_model
-import shapes: ~~.mod_shapes
-import art: ~~.mod_wordart
-import equation: ~~.mod_equation
+import model: ~~.model
+import shapes: ~~.shapes
+import art: ~~.wordart
+import equation: ~~.equation
 import controller: lambda.editor.controller
 import outcome: lambda.dom.edit_result
 import image: lambda.editor.image

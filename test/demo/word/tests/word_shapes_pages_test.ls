@@ -1,7 +1,7 @@
-import model: ~~.mod_model
-import shapes: ~~.mod_shapes
-import page: ~~.mod_page
-import files: ~~.mod_io
+import model: ~~.model
+import shapes: ~~.shapes
+import page: ~~.page
+import files: ~~.io
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

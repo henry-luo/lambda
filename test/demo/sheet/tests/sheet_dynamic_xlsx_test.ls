@@ -1,6 +1,6 @@
 // XLSX dynamic-array cached children remain derived from their formula anchor.
-import files: ~~.mod_io
-import m: ~~.mod_model
+import files: ~~.io
+import m: ~~.model
 
 let imported=files.import_xlsx("test/input/xlsx/dynamic-arrays.xlsx")^
 function() {

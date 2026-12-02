@@ -14,7 +14,7 @@
         "en">
       <span id: "progress", data-busy: "false",
         "idle">
-      <scene3d id: "task-scene", width: 240, height: 180, camera: "camera", background: "#18242c",
+      <scene id: "task-scene", width: 240, height: 180, camera: "camera", background: "#18242c",
         <resources
           <geometry id: "blade", type: "buffer", positions: [-0.035, 0, 0, 0.035, 0, 0, 0, 0.6, 0], normals: [0, 0, 1, 0, 0, 1, 0, 0, 1]>
           <material id: "leaf", type: "lambert", color: "#74b84b", side: "double">>

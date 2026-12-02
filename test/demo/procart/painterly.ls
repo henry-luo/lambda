@@ -3,10 +3,10 @@
 // three procedural brushes and two bundled photos. Painting runs in the load and click
 // handlers because stamping strokes into the canvas is a procedure (S12.1.1v3 / S12.1.3).
 import dom
-import resources: ~~.mod_resources
-import P: .mod_painterly
-import ui: .mod_ui
-import workshop: .mod_workshop
+import resources: ~~.resources
+import P: .painterly_module
+import ui: .ui
+import workshop: .workshop
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "painterly.css"), 'text')^

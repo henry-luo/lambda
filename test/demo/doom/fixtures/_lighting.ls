@@ -1,6 +1,6 @@
 // Native consumer probe: paused CSS time keeps pixel expectations reproducible.
 import dom
-import data: ~~.mod_data
+import data: ~~.data
 let BASE = url_resolve(data.entry_uri()^, "../")
 let TREE = <main id:"probe",
     <div id:"light", class:"light-glow", style:"--light:.4;animation-duration:1s;animation-timing-function:linear;animation-delay:-.25s;animation-fill-mode:both;",

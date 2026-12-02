@@ -87,7 +87,7 @@ grass blades instanced across seeded clumps. Generation remains pure
 
 ```sh
 ./lambda.exe view test/demo/procart/meadow.ls
-./lambda.exe validate test/demo/procart/meadow.mark -s test/demo/procart/mod_composition_schema.ls -f mark
+./lambda.exe validate test/demo/procart/meadow.mark -s test/demo/procart/composition_schema.ls -f mark
 LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view test/demo/procart/meadow.ls --headless --event-file test/demo/procart/tests/meadow_events.json --event-result temp/procart-meadow/meadow-events.json
 ```
 
@@ -104,7 +104,7 @@ existing foliage replay issue exposed by generator extraction, is recorded in
 the [implementation record](../../../vibe/impl/Lambda_Impl_Procart_Meadow.md).
 
 The three mineral/texture/pattern workshops share seed, detail, colorway and inspection controls through
-`mod_workshop.ls`. Generation is pure (**S12.1.1v3**). Rocks use the native 3D
+`workshop.ls`. Generation is pure (**S12.1.1v3**). Rocks use the native 3D
 viewer; textures encode generated pixels as PNG data URIs; patterns build SVG
 graphics. **More / Less** changes the form complexity or texture scale; **Change
 colorway** cycles palettes. **Inspect** shows mineral facet edges, a 2 × 2 texture
@@ -151,7 +151,7 @@ visibility independently of the leaves. Every study supports both illustration
 and native 3D, using the same curved leaf geometry and seeded dimensions.
 
 **Illustration / 3D** switches the selected specimen between SVG and native
-`lambda.scene3d`. All eighteen have geometry, lighting and depth. L-system forms
+`lambda.scene`. All eighteen have geometry, lighting and depth. L-system forms
 grow three radial whorls from their 2D turtle recipe, with volumetric stems,
 leaves, petals and flower centers. This is a demo adapter, not a new 3D L-system
 turtle API. Solid-organ recipes share geometry between both views. Layered blooms
@@ -181,14 +181,14 @@ foliage plants. Generation is pure (**S12.1.1v3**); free-angle turtle coordinate
 use the package's tolerance tier (**PG2**). Retained camera changes cross the DOM
 boundary under **D9.5.6 / S12.1.3**.
 
-`mod_plants.ls` owns the catalog, seeded model and controls; `mod_botanical.ls`
-draws the illustrations; `mod_plant_solids.ls` builds shared solid organs;
-`mod_flower_samples.ls` builds the reference-inspired families;
-`mod_bloom.ls` shares petal/leaf surfaces, normals and bloom variation;
-`mod_foliage.ls` builds the seven leaf families; `mod_botanical3d.ls` supplies the
-botanical meshes. `mod_scene_view.ls` shares instancing, framing and retained
-camera interaction between plants and minerals. `mod_minerals.ls`,
-`mod_textures.ls` and `mod_patterns.ls` own the new workshop generators. The layout
+`plants_module.ls` owns the catalog, seeded model and controls; `botanical.ls`
+draws the illustrations; `plant_solids.ls` builds shared solid organs;
+`flower_samples.ls` builds the reference-inspired families;
+`bloom.ls` shares petal/leaf surfaces, normals and bloom variation;
+`foliage.ls` builds the seven leaf families; `botanical3d.ls` supplies the
+botanical meshes. `scene_view.ls` shares instancing, framing and retained
+camera interaction between plants and minerals. `minerals.ls`,
+`textures_module.ls` and `patterns_module.ls` own the new workshop generators. The layout
 stacks controls beneath the specimen on smaller windows. The model goldens check
 seed replay, growth, terminal-tip placement, control bounds, finite 3D transforms,
 depth and scene validation for every sample. `tests/procart_flower_form.ls` checks
@@ -244,7 +244,7 @@ One seed builds a whole world with [lambda.procart](../../../doc/Lambda_Packages
 
 **New world** and **Previous** step the seed. **Rivers** hides or shows the rivers, **Erosion** rebuilds the land without erosion, and **Climate** switches the biomes to latitude and altitude temperature. Every part draws from its own key derived from the seed, so the names, lore, emblem and ruin stay the same when erosion is switched off.
 
-The world model is in `mod_world.ls` and the SVG drawings are in `mod_map.ls`. `tests/procart_world.ls` pins the model for seed 2026, district coverage and climate behavior. `tests/world_events.json` replays the buttons headlessly:
+The world model is in `world_module.ls` and the SVG drawings are in `map.ls`. `tests/procart_world.ls` pins the model for seed 2026, district coverage and climate behavior. `tests/world_events.json` replays the buttons headlessly:
 
 ```sh
 ./lambda.exe view test/demo/procart/world.ls --headless --event-file test/demo/procart/tests/world_events.json --event-result temp/procart-world.json
@@ -315,7 +315,7 @@ A port of [weimegan/painterly](https://github.com/weimegan/painterly), an MIT 6.
 
 **Less / More** sets the stroke count (1,200–13,000 per layer). **Change photo** cycles three photos: the two Unsplash photos bundled with the photo demo (`../photo/assets/`) and `assets/chihuly.png`, the photo from the original repository's README (provenance in `assets/ATTRIBUTION.md`). The default Oriented painterly mode and Long bristle brush on Chihuly glass reproduce that README's showcase painting; **More** once matches its 10,000-stroke density most closely. **Change brush** cycles three procedural brushes: long bristle (the counterpart of the original's `longBrush.png`), round dab and dry flat. **Show photo** swaps the painting for its source. **New seed / Previous** re-sample the strokes; the same seed and settings recreate the same PNG.
 
-`mod_painterly.ls` holds the algorithm. Brush tiles, image analysis (luminance, Gaussian sharpness map, Sobel structure tensor) and stroke plans are pure functions; only `paint`, which stamps the planned strokes into one float buffer in order, is a procedure. The page therefore paints from its `load` and `click` handlers rather than the `fn` state initializer (**S12.1.1v3 / S12.1.3**), so it has its own view instead of using `mod_workshop.ls`; it reuses the workshop styling and button helper.
+`painterly_module.ls` holds the algorithm. Brush tiles, image analysis (luminance, Gaussian sharpness map, Sobel structure tensor) and stroke plans are pure functions; only `paint`, which stamps the planned strokes into one float buffer in order, is a procedure. The page therefore paints from its `load` and `click` handlers rather than the `fn` state initializer (**S12.1.1v3 / S12.1.3**), so it has its own view instead of using `workshop.ls`; it reuses the workshop styling and button helper.
 
 Deliberate differences from the original:
 
@@ -349,7 +349,7 @@ A port of the [Washes](https://github.com/castavridis/washes-js) engine, itself 
 
 Drag on the paper to paint; hold the brush still and it keeps releasing paint, as in Washes. **Brush** selects one of the palette's three pigments, clear water (re-wets and re-suspends dried pigment) or a blot (lifts pigment). **Smaller / Larger** set the brush radius. **Change palette** cycles Curtis classic (Quinacridone Rose, Hansa Yellow, Cerulean Blue), Gouache (Washes' opaque set) and Earth (Burnt Sienna, Yellow Ochre and Indigo, converted from sRGB by Washes' colour-to-K/S rule); the existing painting re-renders in the new pigments. **Wet the sheet** floods the paper for wet-in-wet work; **Dry now** settles everything for glazing. **Drying speed**, **Pause drying**, **Dark edges** and **Tilt paper** change the physics; **Show water** tints standing water blue. **Replay** restarts the study with the same seed, which paints the same strokes on the same paper; **New seed / Previous** vary the composition. The clock stops when the sheet is at rest.
 
-`lambda.procart.watercolor` keeps the sheet as one `float[]` of 21 per-cell planes (paper, water, pressure, velocity, suspended and deposited pigment, scratch), so each pass borrows a single `var` root (**S9.1.3v3**). Pigments, the paper, stroke trails and the page model are pure (**S12.1.1v3**); `stamp`, `wet_sheet`, `dry`, `step`, `render` and `swatches` are procedures because every time step updates the sheet in place. A pure formulation measured 4-8x slower per pass. `mod_watercolor.ls` holds the studies, controls and the per-frame `advance`. The simulation record refreshes every 15 frames, because changing page text every frame cost more restyle and layout than the simulation.
+`lambda.procart.watercolor` keeps the sheet as one `float[]` of 21 per-cell planes (paper, water, pressure, velocity, suspended and deposited pigment, scratch), so each pass borrows a single `var` root (**S9.1.3v3**). Pigments, the paper, stroke trails and the page model are pure (**S12.1.1v3**); `stamp`, `wet_sheet`, `dry`, `step`, `render` and `swatches` are procedures because every time step updates the sheet in place. A pure formulation measured 4-8x slower per pass. `watercolor_module.ls` holds the studies, controls and the per-frame `advance`. The simulation record refreshes every 15 frames, because changing page text every frame cost more restyle and layout than the simulation.
 
 Differences from Washes:
 

@@ -44,16 +44,16 @@ The reader saves its position, bookmarks, highlights and settings through the eb
 | Peter Pan | J. M. Barrie | 1911 | `peter-pan.epub` | [#16](https://www.gutenberg.org/ebooks/16) |
 | Dracula | Bram Stoker | 1897 | `dracula.epub` | [#345](https://www.gutenberg.org/ebooks/345) |
 
-The catalog in `mod_library.ls` names the files and their collections; any other EPUB 2 or 3 book added there joins the shelves. A book that cannot be read stays on the shelf, disabled, with the reason.
+The catalog in `library.ls` names the files and their collections; any other EPUB 2 or 3 book added there joins the shelves. A book that cannot be read stays on the shelf, disabled, with the reason.
 
 ## Files
 
 | File | Role |
 | --- | --- |
 | `book.ls` | Entry point |
-| `mod_app.ls` | The window's state and event handlers, and the document the demo and its UI fixture open |
-| `mod_library.ls` | The catalog, publication loading, covers, progress, and the last-opened record |
-| `mod_ui.ls` | Sidebar, Home shelves, cover grids and cards, and the reader screen |
+| `app.ls` | The window's state and event handlers, and the document the demo and its UI fixture open |
+| `library.ls` | The catalog, publication loading, covers, progress, and the last-opened record |
+| `ui.ls` | Sidebar, Home shelves, cover grids and cards, and the reader screen |
 | `book.css` | The library's styles; the reader brings `lambda.doc.ebook.reader.stylesheet` |
 
 `test/ui/book/library.json` checks the shelves, collections, sorting, search, and opening and closing a book; `test/ui/book/highlight.json` drags selections in the chapter, then highlights, merges, recolors, removes and jumps to them; `test/ui/book/search.json` covers the search toggles and results; `test/ui/book/page_options.json` switches layouts and papers and turns pages within and across chapters. `test/ui/book/page_flip.json` plays timed flips in both layouts and across a chapter, curls a hovered corner, and drags corners to turn a page or lay it back. Their entry, `test/ui/book/_library.ls`, opens the same document without reading or saving any reading state, so the run does not depend on, or change, your own library.

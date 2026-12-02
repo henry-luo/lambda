@@ -117,7 +117,7 @@ in the profile folder.
 
 The view's `on load` handler reads the accounts. It starts one task per
 account with `{owner: 'document'}` (S13.3.1v2), so each task outlives the
-handler and ends with the window. A task (`mod_sync.ls`) holds the account's
+handler and ends with the window. A task (`sync.ls`) holds the account's
 session, syncs the mailbox the window shows and downloads messages on
 request. It reports through `dom.dispatch` on the app element, and those
 reports arrive as `on mail(evt)`. The list and the viewer are templates of
@@ -127,10 +127,10 @@ document while the rest of the window changes.
 | File | Role |
 | --- | --- |
 | `mail.ls` | the document: view, handlers, account tasks, the profile, attachments |
-| `mod_model.ls` | state, the sidebar tree, the list window and rows, labels, reports, compose state, the account sheet (pure) |
-| `mod_ui.ls` | layout: the sidebar, the list and viewer templates, the compose window and the sheets |
-| `mod_sync.ls` | the account task: IMAP, POP3 or the demo store, and SMTP sending |
-| `mod_demo.ls` | the demo mailbox: its account, its made-up mail and its local store |
+| `model.ls` | state, the sidebar tree, the list window and rows, labels, reports, compose state, the account sheet (pure) |
+| `ui.ls` | layout: the sidebar, the list and viewer templates, the compose window and the sheets |
+| `sync.ls` | the account task: IMAP, POP3 or the demo store, and SMTP sending |
+| `demo.ls` | the demo mailbox: its account, its made-up mail and its local store |
 | `mail.css` | style |
 | `tests/` | the model golden and the window replay |
 

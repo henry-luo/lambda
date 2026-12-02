@@ -4,7 +4,7 @@ import rng: lambda.procart.rng
 import turtle: lambda.procart.turtle3d
 import plant: lambda.procart.plant
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 fn failed_production(m,ctx) array^ => raise error("production failed")
 fn neighbor(m,ctx) array => [if (ctx.index == 0) ctx.right else ctx.left]
 let swapped=lsys.derive(["A","B"],{A:neighbor,B:neighbor},1)^;

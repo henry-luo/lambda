@@ -1,5 +1,5 @@
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
+import s: lambda.scene
+import fx: lambda.scene.effects
 
 fn valid(kind) any^ => s.validate(s.scene([
     s.camera({id: "main"}),

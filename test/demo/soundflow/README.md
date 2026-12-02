@@ -18,10 +18,10 @@
 
 | File | Role |
 | --- | --- |
-| `mod_model.ls` | Pure state: strings, layouts and pitch, strokes with their timed points, crossings, the loop clock, undo |
-| `mod_synth.ls` | The sound engine. A Karplus–Strong plucked string for the harp; decaying sine partials (two-term recurrence, no per-sample `sin`) for the kalimba and the glass; 16-bit WAV encoding; the mixdown for Save |
-| `mod_sound.ls` | Live playback through `dom.audio_open`/`dom.audio_play`. Tones are synthesized on first use and cached; idle frames warm the cache a tone at a time |
-| `mod_scene.ls` | The SVG field and the HTML chrome, rendered from state |
+| `model.ls` | Pure state: strings, layouts and pitch, strokes with their timed points, crossings, the loop clock, undo |
+| `synth.ls` | The sound engine. A Karplus–Strong plucked string for the harp; decaying sine partials (two-term recurrence, no per-sample `sin`) for the kalimba and the glass; 16-bit WAV encoding; the mixdown for Save |
+| `sound.ls` | Live playback through `dom.audio_open`/`dom.audio_play`. Tones are synthesized on first use and cached; idle frames warm the cache a tone at a time |
+| `scene.ls` | The SVG field and the HTML chrome, rendered from state |
 | `soundflow.ls` | The view, its pointer, key and frame handlers, and Save |
 
 Each stroke keeps its points with their draw times. A crossing is the point where a segment meets a string, at a time interpolated along that segment. On every frame the clock advances and each stroke plays the crossings its tip passed since the last frame. The engine is separate from the picture, as SoundBow's Pure Data engine was. Save renders each loop once as a circular buffer, so tails wrap into the next pass, and then tiles it from the loop's current phase. The recording starts in the loops' steady state.

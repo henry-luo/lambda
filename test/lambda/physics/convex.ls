@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-let tetra=<scene3d <physics gravity:[0.0,0.0,0.0]>
+let tetra=<scene <physics gravity:[0.0,0.0,0.0]>
     <'rigid-body' id:"tetra",type:'dynamic',
         <collider id:"tetra-shape",shape:'convex',density:6.0,
             vertices:[[0.0,0.0,0.0],[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]]>>
@@ -15,7 +15,7 @@ let hits=physics.query(tetra,[
     {type:"point",origin:[0.6,0.6,0.6]},
     {type:"ray",origin:[2.0,0.2,0.2],direction:[-1.0,0.0,0.0],distance:4.0}
 ])^;
-let metadata=<scene3d *[<physics gravity:[0.0,-10.0,0.0],timestep:0.01>,
+let metadata=<scene *[<physics gravity:[0.0,-10.0,0.0],timestep:0.01>,
     <'rigid-body' id:"floor",type:'fixed',position:[0.0,-0.5,0.0],<collider id:"floor-shape",shape:'box',size:[20.0,1.0,20.0]>>,
     physics.attach(<mesh>,{id:"cube",type:'dynamic',colliders:[{id:"cube-shape",shape:'convex',
         vertices:[-1.0,-1.0,-1.0,1.0,-1.0,-1.0,-1.0,1.0,-1.0,1.0,1.0,-1.0,
@@ -23,7 +23,7 @@ let metadata=<scene3d *[<physics gravity:[0.0,-10.0,0.0],timestep:0.01>,
 >;
 let resting=physics.simulate(metadata,{steps:1000,sample_every:100,bodies:["cube"]})^;
 let final=resting.frames[10].bodies[0];
-let flat=<scene3d <physics><'rigid-body' id:"bad",type:'fixed',
+let flat=<scene <physics><'rigid-body' id:"bad",type:'fixed',
     <collider id:"bad-shape",shape:'convex',vertices:[[0,0,0],[1,0,0],[0,1,0],[1,1,0]]>>>;
 let checks={
     valid:physics.validate(tetra)^,

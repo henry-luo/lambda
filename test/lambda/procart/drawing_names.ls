@@ -1,6 +1,6 @@
 // definition names and instance IDs have separate jobs (PG12.11).
 import art: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 fn doc(nodes,definitions,cfg={}) element => <procart version:2,seed:42,settings:cfg,*[definitions,*nodes]>
 let definitions=<resources
  <rule name:"R1",<variant name:"main",

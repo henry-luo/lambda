@@ -1,7 +1,7 @@
-import ruler: ~~.mod_ruler
-import model: ~~.mod_model
-import page: ~~.mod_page
-import stories: ~~.mod_stories
+import ruler: ~~.ruler
+import model: ~~.model
+import page: ~~.page
+import stories: ~~.stories
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

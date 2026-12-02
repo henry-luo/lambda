@@ -15,8 +15,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 WORK = ROOT / "temp/photo/performance"
-SCRIPT = """import pipeline: ~~.~~.~~.test.demo.photo.mod_pipeline
-import model: ~~.~~.~~.test.demo.photo.mod_model
+SCRIPT = """import pipeline: ~~.~~.~~.test.demo.photo.pipeline
+import model: ~~.~~.~~.test.demo.photo.model
 @IMPORTS@
 pn measure_once(image,recipe,source,case_name) {
     let began = clock()
@@ -77,12 +77,12 @@ def main():
             parser.error("composition uses the current export path; benchmark it without --reference-revision")
         reference = WORK / "reference"
         reference.mkdir(exist_ok=True)
-        for name in ["mod_pipeline.ls", "mod_geometry.ls", "mod_presets.ls"]:
+        for name in ["pipeline.ls", "geometry.ls", "presets.ls"]:
             data = subprocess.check_output(["git", "show", f"{args.reference_revision}:test/demo/photo/{name}"], cwd=ROOT)
             (reference / name).write_bytes(data)
-        source = source.replace("pipeline: ~~.~~.~~.test.demo.photo.mod_pipeline", "pipeline: .reference.mod_pipeline")
+        source = source.replace("pipeline: ~~.~~.~~.test.demo.photo.pipeline", "pipeline: .reference.mod_pipeline")
     else:
-        imports = "import files: ~~.~~.~~.test.demo.photo.mod_io\nimport layers: ~~.~~.~~.test.demo.photo.mod_layers"
+        imports = "import files: ~~.~~.~~.test.demo.photo.io\nimport layers: ~~.~~.~~.test.demo.photo.layers"
         recipe = '''let recipe=if (env.PHOTO_BENCH_CASE=="composition") {*:base_recipe,
         layers:[layers.create(base_recipe,"text","Photo benchmark",w/h)]} else base_recipe'''
         extra = '''if (case_name=="composition") (

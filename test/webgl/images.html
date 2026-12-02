@@ -1,7 +1,7 @@
 <!doctype html><html><head><style>body{margin:0}canvas{width:128px;height:128px}</style></head><body>
 <canvas id="image" width="128" height="128"></canvas><span id="result" data-result="pending"></span>
 <script type="module">
-import * as THREE from '../demo/scene3d/vendor/three/three.module.js';
+import * as THREE from '../demo/js/scene3d/vendor/three/three.module.js';
 const result=document.getElementById('result');
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('image'),antialias:false,preserveDrawingBuffer:true});
 renderer.setSize(128,128,false);

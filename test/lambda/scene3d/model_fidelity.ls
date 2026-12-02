@@ -1,6 +1,6 @@
 // S12.1.1v3 / D9.3.4: richer geometry and maps remain pure scene descriptions.
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
+import s: lambda.scene
+import camera: lambda.scene.camera
 let P = [-1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 0.0]
 let UV = [0.0, 0.0, 1.0, 0.0, 0.5, 1.0]
 let RGBA = [1.0, 0.0, 0.0, 0.25, 1.0, 0.0, 0.0, 0.5, 1.0, 0.0, 0.0, 1.0]

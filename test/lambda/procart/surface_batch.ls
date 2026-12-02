@@ -1,7 +1,7 @@
 // S12.1.1v3 / PG14: shared textures preserve each model, admission budget and replay.
 import surface: lambda.procart.surface
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import t: lambda.scene.transform
 let geometry=s.geometry([0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0,0.0],{id:"tri",normals:[0.0,0.0,1.0,0.0,0.0,1.0,0.0,0.0,1.0],uvs:[0.0,0.0,1.0,0.0,0.0,1.0],indices:[0,1,2]})
 let model={resources:[geometry],parts:[{id:"part",geometry:"tri",matrix:t.matrix([0,0,0],[0,0,0],[1,1,1])^,surface:{pattern:"paint",resolution:8}}],stats:{vertices:3}}
 let definitions=[<pattern id:"paint",version:1,generator:"stripes",parameters:{colors:["#123456","#abcdef"]}>]

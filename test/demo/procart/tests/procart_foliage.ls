@@ -1,11 +1,11 @@
 // reference foliage preserves seeds, leaf topology and display-only controls (S12.1.1v3).
-import B: ~~.mod_plants
-import F: ~~.mod_foliage
-import S: ~~.mod_plant_solids
-import bloom: ~~.mod_bloom
-import camera: lambda.scene3d.camera
-import scene: lambda.scene3d
-import three: ~~.mod_botanical3d
+import B: ~~.plants_module
+import F: ~~.foliage
+import S: ~~.plant_solids
+import bloom: ~~.bloom
+import camera: lambda.scene.camera
+import scene: lambda.scene
+import three: ~~.botanical3d
 
 [for (r in F.CATALOG) (let p = B.generate(2026,r.id,4,25)^,
     [p == B.generate(2026,r.id,4,25)^,p != B.generate(2027,r.id,4,25)^,

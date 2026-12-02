@@ -17,6 +17,24 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## Papertrails intermittent native crash during frame evaluation
+
+**Status:** open; ownership and trigger unconfirmed. **Blocks:** reliable Homer
+Papertrails walking-performance qualification. The user reported a native
+`SIGSEGV` during `./homer_papertrail.sh`; the 2026-12-01 21:43 macOS crash
+report shows `map_field_store` through `map_literal_spread` and
+`interp_eval_view_activation`. During release profiling on 2026-12-01, two
+instrumented walking replays of the in-progress Radiant retained-update build
+also faulted with matching stripped-binary offsets `0xab0afc` and `0xab08a8`;
+a separate temporary replay with hinge writes disabled faulted at different
+stripped offsets. These incidents are not yet established as the same defect.
+A 45-second uninstrumented replay and a 30-second debug replay passed, and a
+30-second run of the hinge diagnostic on the original release runtime passed;
+these passes do not disprove an intermittent failure. Obtain symbols and a
+minimal reproducer, determine whether D6.3 precise rooting or another lifetime
+invariant is involved, and retain the crash evidence until resolved. The related
+performance blocker is [RI-309](Radiant_Issue_Ledger.md#ri-309).
+
 ## LR09-37 — Hot typed error handlers linked an unavailable predicate
 
 Fixed and archived. See [the root cause and verification](<Lambda_Issue_Ledger (fixed).md#lr09-37>).
@@ -109,6 +127,22 @@ now opens in its document surface (**D10.1.5**); image previews retain their
 isolated processing. The original `svg_relative_resource` replay passes all
 5 assertions, the isolated foreign-object resource replay passes 12/12, and
 the ordinary and archive image preview replays both pass.
+
+<a id="lr12-76"></a>
+
+## LR12-76 — An unordered DOM property hides unrelated client-box values
+
+**Fixed in the working tree, 2026-11-28.** Adding `part` out of order in the
+DOM property table made binary search miss `part`, `clientHeight` and
+`clientLeft`. This broke scrolling, virtual grids and pointer geometry through
+the shared DOM adapter (**D8.4.4 / D9.5.6v2**). The row is ordered and a
+compile-time check now rejects unsorted or duplicate names. The positioning
+baseline passes 139/139; focused client-box, Element.part, DBench, Sheet and
+Scene3D checks pass. A separate DBench tab-restoration race was exposed by the
+full run; its cause and repair are recorded in the
+[DBench implementation plan](impl/Lambda_Impl_DBench.md#tab-viewport-restoration-race).
+The final Radiant full gate passed 9,613 tests, with 297 partial and 20 skipped.
+See `temp/radiant-full-failures/` for the test evidence.
 
 <a id="lr12-72"></a>
 
@@ -3548,6 +3582,15 @@ Source sizes, current document and native capture are retained under
 
 <a id="online-northstar-source-admission"></a>
 
+**2026-11-28 recheck.** Both current documents point to
+`vendor-5a236b3c01c7f31efa58.js`, which decodes to **6,044,673 bytes**. The
+configured per-source limit is **5,242,880 bytes**. Both standard Chromium
+captures return HTTP 200 and show the full page. Radiant completes with a
+blank viewport on About and home, at **75.11%** and **74.30%** mean error
+(**D9.1.3v2 / D10.1.7**). The prior controlled admission evidence below
+still applies. Current documents, the bundle and both pairs are under
+`temp/online-visual-goal-6026/northstar-recheck/`.
+
 **Status:** OPEN profile/capability limit; a new layout regression is excluded
 by identical-source controls. Lambda script-runner ownership follows
 **D9.1.1v4 / D9.1.3v2**; **D10.1.7** capture clocks are unchanged. No formal
@@ -3722,7 +3765,7 @@ Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (
 implementation. **Authority:** S7.5.5, S7.6.3v3, S12.1.1v3 (error reporting/propagation and procedures).
 
 `Scene3dTest.OutdoorGardenFogWindWaterAndCascades` fails before opening its scene:
-`test/demo/scene3d/mod_outdoors.ls:38` reports E228 on `lens=home()`, although
+`test/demo/scene3d/outdoors_module.ls:38` reports E228 on `lens=home()`, although
 `home` declares a `map` return. Importing `.mod_outdoors` subsequently reports
 E217. The isolated renderer rerun reproduces the compile error. A tiny import-only
 probe succeeds on preserved release `130e5cb5…` and fails on current release

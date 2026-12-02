@@ -56,7 +56,7 @@
       "js": "surfaceState && Math.abs(surfaceState[0].distance-1.5)<1e-7 && Math.abs(surfaceState[0].point[1]-1)<1e-7 && Math.abs(surfaceState[1].point[1]-1)<1e-7"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#world",
       "width": 160,

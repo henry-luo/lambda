@@ -5,7 +5,7 @@ aggregate-baseline failures and build-profile limitations are recorded below.
 Scope and acceptance are
 [Radiant_Design_WebGL.md §§4–9 and Appendix A](../radiant/Radiant_Design_WebGL.md).
 
-The explicit `lambda.scene3d` module constructs ordinary elements. Pure helpers
+The explicit `lambda.scene` module constructs ordinary elements. Pure helpers
 follow S12.1.1v2 and D9.3.1/D9.3.4. Radiant owns rendering behind the DOM boundary
 (D9.5.6); native projections copy values and use generation-checked DOM identities
 (D5.5.1/D5.5.2). No borrowed GC value is retained.
@@ -29,7 +29,7 @@ The worktree branch is `codex/scene3d-phase1`, following checkpoint
 
 ## Implemented behavior
 
-`lmd/package/scene3d.ls` is the explicit `lambda.scene3d` entry (D9.3.4,
+`lmd/package/scene.ls` is the explicit `lambda.scene` entry (D9.3.4,
 S16.9.6/S16.9.8). Constructors return ordinary elements; `normalize`/`validate`
 reject malformed descriptions, duplicate/missing references and invalid cameras,
 geometry, transforms and instances. Transform helpers use column-major matrices,
@@ -99,7 +99,7 @@ Further page export remains separately scoped.
 
 ## Public package and schema
 
-Import `lambda.scene3d` explicitly (S16.9.6/S16.9.8). The entry exports `Scene`,
+Import `lambda.scene` explicitly (S16.9.6/S16.9.8). The entry exports `Scene`,
 `Vector3`, `Matrix4`; `scene`, `group`, `camera`, `light`, `box`, `plane`,
 `geometry`, `material`, `texture`, `mesh`, `resources`; `normalize`, `validate`;
 and pure `transform`, `multiply`, `point` helpers (D9.3.4/S12.1.1v2).
@@ -205,8 +205,8 @@ The reproducible runtime bundle consists of the executable plus the entire
 tracked `lmd/` tree (333 files before, 336 after), with normalized USTAR metadata
 and gzip level 9/mtime zero. Developer documentation and demo/test samples are
 excluded from this runtime comparison. The only added runtime files are
-`lmd/package/scene3d.ls`, `lmd/package/scene3d/model.ls`, and
-`lmd/package/scene3d/transform.ls`; shaders are embedded in the executable.
+`lmd/package/scene.ls`, `lmd/package/scene/model.ls`, and
+`lmd/package/scene/transform.ls`; shaders are embedded in the executable.
 `temp/scene3d/release-measurement.json` records the complete runtime manifest,
 flags and executable hashes.
 

@@ -1,4 +1,4 @@
-import x: ~~.mod_export
+import x: ~~.export
 
 let columns=[["same","integer"],["same","string"],["bytes","binary"]]
 let rows=[[1,"",b'\x00ff'],[2,"a,\"b\"\n",null]]

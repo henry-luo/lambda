@@ -20,9 +20,9 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
-<a id="ri-284"></a>
+<a id="ri-311"></a>
 
-### RI-284 — Debug Scene3D frame rate remains below the Stillwater battle target
+### RI-311 — Debug Scene3D frame rate remains below the Stillwater battle target
 
 **Status:** open, partially addressed. **Owner:** Radiant Scene3D under
 D9.5.6v2. **Blocks:** the requested 20 FPS debug-build target for a
@@ -50,36 +50,159 @@ Dynamic geometry edits used by combat effects still trigger full projection,
 and the active replay remains below 20 FPS; further cost attribution and
 optimization are required.
 
-<a id="ri-283"></a>
+<a id="ri-310"></a>
 
-### RI-283 — Configured input revision lacks Radiant gradient types
+- [RI-310 — Uploaded inline scene textures remain in the page image cache](<Radiant_Issue_Ledger (fixed).md#ri-310>).
 
-**Status:** open. **Owner:** Lambda / Radiant dependency integration under
-D9.1.1v4 and D9.1.3v2. **Blocks:** rebuilding the configured Lambda/Radiant
-checkout to verify RI-282.
+<a id="ri-309"></a>
 
-At Lambda revision `25cbba6d3`, the configured Radiant revision `2f2eac9`
-uses `RasterGradientStop` in `radiant/render.hpp`, but the configured
-lambda-input revision `6b66c40` does not define it. `make build` fails while
-compiling `radiant/browsing_session.cpp`, before compiling the RI-282 change;
-see `temp/midtown-resource-study/build.log`.
-The type was added by lambda-input commit `7f3e7c1`, which descends from but
-is not included in the configured input revision. The owning integration must
-select compatible revisions and verify the combined build; no submodule pointer
-or input source was changed during the Radiant resource investigation.
+### RI-309 — Moving Papertrails repeatedly rebuilds its Scene3D projection
 
-<a id="ri-282"></a>
+**Status:** open; retained-update changes in progress. **Owner:** Radiant Scene3D
+(`radiant/radiant/scene3d/scene3d.cpp`, D9.1.1v4 / D9.1.3v2). **Blocks:**
+Homer Papertrails' 30 fps walking target. A 1280 × 800 native release replay
+using `papertrail/tools/walking_perf.py` averaged about 4.3 fps with the original
+runtime. Numeric shader uniforms, changing instance data and counts, light
+targets, and transform edits in a scene with animation clips could all force
+full projection rebuilds. Expected: compatible value and pose changes update
+retained resources while structural changes and invalid values remain validated.
+The in-progress renderer changes retain compatible edits and pass focused shader,
+instance-count, invalid-data and animation-pose checks. With application-side
+particle and tile lookup improvements, an initial 12-second replay reached
+about 8 fps; this does not satisfy the target. A profiling-instrumented replay
+also faulted in the Lambda interpreter; its ownership and trigger are still
+unconfirmed. Continue profiling and preserve the failing result.
 
-### RI-282 — Reference city exhausts the native graphics resource quota
+<a id="ri-308"></a>
+
+### RI-308 — A Scene3D runtime faulted by pacing debt never recovers on its own
+
+**Status:** open. **Owner:** Radiant Scene3D runtime
+(`radiant/radiant/scene3d/scene3d_runtime.cpp`). **Blocks:** nothing; Homer's
+千里江山图 page works round it. When simulation debt passes 2 s (a run of slow
+frames), `scene3d_runtime_advance` faults the runtime, and a faulted runtime
+refuses every later physics command, so kinematic bodies posed by
+`lambda.physics.scene` target commands freeze or stay where they were parked.
+Only `runtime.seek` (which resets the clock) clears the fault. Reproduction:
+the guided tour in Homer `chinese_painting/qianli/qianli.ls` with an
+`advance_time` of 3000 ms and `steps: 1` during its sail logs `scene3d runtime
+fault: simulation pacing debt exceeded`, and the boat stops. Slow frames come
+readily here because each `<material uniforms>` edit inside the scene also
+recompiles its physics (`scene3d_physics_refresh`; compare the fixed
+[RI-299](<Radiant_Issue_Ledger (fixed).md#ri-299>) for audio-only edits).
+Expected: a uniform-only material edit keeps the compiled physics, and a
+pacing fault drops the debt instead of disabling the runtime for good. Since
+2026-12-01 the page drives its uniforms through a `<material>.uniforms.*`
+animation clip that it seeks each frame, so it makes no such edits; the fault
+can still follow any run of slow frames.
+
+<a id="ri-307"></a>
+
+### RI-307 — Speech markup refuses non-ASCII attribute values
+
+**Status:** open. **Owner:** Radiant speech markup
+(`radiant/radiant/speech_markup.cpp`). **Blocks:** nothing; pages can speak a
+homophone as plain text instead. `emit_attr` copies an attribute value one
+byte at a time through `emit`, which decodes each piece as UTF-8, so the first
+byte of a multi-byte character fails to decode and the translation fails with
+the misleading reason `speak markup: out of memory`. Reproduction:
+`dom.speak(owner, <speak lang: "zh-CN", *["绢本设色，", <sub alias: "常", "长">,
+"近十二米。"]>, {})` returns `null` and fires `speecherror` with that reason; the
+same text as a plain string speaks. Expected: attribute values are copied as
+whole UTF-8 sequences (escaping `&`, `<` and `"`), so `<sub alias>` can give a
+Chinese reading for a 多音字.
+
+<a id="ri-306"></a>
+
+- [RI-306 — A replacement scene starts its clock before a blocked load](<Radiant_Issue_Ledger (fixed).md#ri-306>).
+
+<a id="ri-305"></a>
+
+- [RI-305 — DOM-mounted shader maps are read only as typed values](<Radiant_Issue_Ledger (fixed).md#ri-305>).
+
+<a id="ri-304"></a>
+
+- [RI-304 — Partial repaint after a composited frame obscures the Garage](<Radiant_Issue_Ledger (fixed).md#ri-304>).
+
+<a id="ri-303"></a>
+
+- [RI-303 — Resumed Scene3D clocks mix native clock domains and stop ticking](<Radiant_Issue_Ledger (fixed).md#ri-303>).
+
+<a id="ri-302"></a>
+
+- [RI-302 — Audio parameter edits rescan detailed visual scene sources](<Radiant_Issue_Ledger (fixed).md#ri-302>).
+
+<a id="ri-301"></a>
+
+- [RI-301 — Resuming a scene can count time spent in a blocked input handler](<Radiant_Issue_Ledger (fixed).md#ri-301>).
+
+<a id="ri-300"></a>
+
+### RI-300 — Native layout custom test fails to link with the compatible input revision
+
+**Status:** open; cause unconfirmed. **Owner:** Radiant native test build under
+D9.1.3v2. **Blocks:** the complete Radiant native test gate for the compatible
+input snapshot used by Midtown. Both debug and release links of
+`test_layout_custom_gtest` report nine duplicate layout and DOM symbols between
+the test stubs and `libradiant.a`. A separate tree with the original Radiant
+sources, rebuilt changed objects and a reused object cache reproduces the same
+failure; this points to a pre-existing test-link issue but is not a clean-build
+proof. Logs: `temp/midtown-20ms/radiant-native-debug.log`,
+`radiant-native-final.log`, and `radiant-pristine-link.log` in that directory.
+
+<a id="ri-299"></a>
+
+- [RI-299 — Audio-only source edits recompile Scene3D physics](<Radiant_Issue_Ledger (fixed).md#ri-299>).
+
+<a id="ri-298"></a>
+
+### RI-298 — A dynamically replaced Scene3D viewport has no render surface
+
+**Status:** open, headless observation timing under investigation. **Owner:**
+Radiant Scene3D / document rendering under D9.1.3v2 and D9.5.6v2. **Blocks:**
+no confirmed native-window blocker from this fixture; see the follow-up below.
+
+In `test/scene3d/events/ViewportReplacementRenders.ls`, the original Scene3D viewport renders a
+box. A click removes it and mounts a second viewport with the same scene. The
+event replay confirms that the first DOM node is gone and the second exists,
+but `assert_render_stats` for the second reports missing `meshes`; the expected
+result is a rendered box and normal viewport statistics. Reproduce with
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
+test/scene3d/events/ViewportReplacementRenders.ls --headless --event-file
+test/scene3d/events/ViewportReplacementRenders.json`. The observed result was two assertions
+passed and one failed (`temp/midtown-downtown/remount-result.json`). Root cause and ownership of the
+DOM-to-Radiant transition remain to be established; the screenshot can retain
+the previous frame and is not proof that the replacement rendered.
+
+**2026-11-29 follow-up:** The same six-event fixture passes 3/3 in a native
+window. In headless mode, explicitly processing the pending render before the
+last assertion also passes 3/3; querying layout alone still fails. The original
+headless result therefore observes the replacement before it is painted and
+does not establish a native-window defect. Midtown's larger replacement exposed
+separate structured-attribute failures, tracked in LI-133 and RI-305. Evidence:
+`temp/midtown-map-switch/`. The headless observation timing remains open.
+
+The concurrent merge renumbered the incoming RI-280–RI-283 as RI-294–RI-297,
+respectively, because those original IDs were already assigned on this branch.
+The local Midtown issues formerly numbered RI-284–RI-292 use
+RI-298–RI-306 because the incoming ledger already uses those IDs.
+
+<a id="ri-297"></a>
+
+- [RI-297 — Configured input revision lacks Radiant gradient types](<Radiant_Issue_Ledger (fixed).md#ri-297>).
+
+<a id="ri-296"></a>
+
+### RI-296 — Reference city exhausts the native graphics resource quota
 
 **Status:** open. **Owner:** Radiant Scene3D / native graphics. **Blocks:**
-verification in the configured checkout; RI-283 prevents its build.
+verification with the original reference asset. RI-297 no longer blocks the build.
 D9.5.6v2 defines the scene host boundary; D9.1.3v2 assigns the renderer to
 Radiant.
 
 The reference city GLB (SHA-256
 `35c0f9dff49e9dd5dc6d44705466e147700b4978b0a8977bc6d84c625e9cd719`)
-loads through `lambda.scene3d.load`, but its native preview draws zero meshes
+loads through `lambda.scene.load`, but its native preview draws zero meshes
 and reports `scene3d graphics: resource count quota exceeded`. The model has
 1,393 meshes; the native graphics context has 4,096 resource slots in
 `gl_core.cpp`. The expected result is a rendered city, or a documented and
@@ -88,8 +211,10 @@ evaluated for allocation cost, lifetime, or other host limits. Reproduce with
 `LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
 temp/midtown-downtown/city-preview.ls --headless --event-file
 temp/midtown-downtown/city-preview.json`. The source asset, preview and failure
-log are retained in `temp/midtown-downtown/`; the game's map has not been added
-to the repository, and permission to redistribute it remains unverified.
+log are retained in `temp/midtown-downtown/`. The user subsequently authorized
+including the model with the uploader's CC BY attribution; its underlying game
+asset provenance remains unverified. The asset and attribution are now under
+`test/demo/midtown/assets/city/`.
 
 **Resource investigation:** The GLB has 1,393 indexed primitives, each with a
 distinct position accessor, and 26,091 triangles. A temporary subset probe
@@ -121,38 +246,19 @@ unequal streams, pixels, edits and context loss; it failed the sharing check
 before the change. The full Scene3D native suite passed 660/660. The Radiant
 baseline passed with 8,194 passed, 296 partial and 20 skipped after installing
 its missing test-tool dependencies under `temp/`. Evidence and the compatible
-build details are in `temp/midtown-resource-study/`. These checks do not
-validate the current configured input revision or measure release performance;
-textures are still eagerly acquired and no spatial draw batching was
-implemented.
+build details were recorded under `temp/midtown-resource-study/`, which is
+absent from this checkout. On the merged revisions, the index-sharing fixture
+passes all 11 assertions; the original city asset is unavailable for replay.
+These checks do not measure release performance; textures are still eagerly
+acquired and no spatial draw batching was implemented.
 
-<a id="ri-281"></a>
+<a id="ri-295"></a>
 
-### RI-281 — Blended transmission rejects detailed glTF vehicles
-
-**Status:** open. **Owner:** Radiant Scene3D. **Blocks:** porting the detailed
-Downtown Driving cars into Midtown. Under D9.5.6v2 the glTF asset is projected
-by Radiant; D9.1.3v2 assigns the renderer to Radiant.
-
-The reference project's Porsche 911 Carrera 4S GLB (SHA-256
-`513f5ea2151248801f111d1a80f4af0e087e9defddc3cdc6fefcc3b08d399a4c`, by
-Karol Miklas, CC BY-SA 4.0) loads through `lambda.scene3d.load`, but a scene
-containing it draws no meshes. `scene3d.cpp` rejects its `lights` material
-with `transmission requires color with opaque or masked coverage`: the glTF
-material combines `alphaMode: BLEND` and `KHR_materials_transmission`. Two
-other reference cars also combine these features. The
-[Khronos transmission specification](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_transmission/README.md#blend-mode)
-permits alpha coverage with transmission. Expected: render the authored
-coverage and transmission, with correct pass ordering and without drawing a
-mesh twice. Existing renderer guards at projection and pose refresh explicitly
-reject this combination; removing them alone would draw it in both transmission
-and transparent passes. Evidence: `temp/midtown-downtown/vehicle-preview.ls`,
-`vehicle-preview.json`, and `preview.log`; the GLB is retained for the
-reproducer in `temp/midtown-downtown/porsche.glb`.
+- [RI-295 — Blended transmission rejects detailed glTF vehicles](<Radiant_Issue_Ledger (fixed).md#ri-295>).
 
 <a id="ri-280"></a>
 
-- [RI-280 — The macOS caret query aborts for a hidden text control](<Radiant_Issue_Ledger (fixed).md#ri-280>).
+- [RI-280 — Backdrop filtering writes outside the owner border](<Radiant_Issue_Ledger (fixed).md#ri-280>).
 
 <a id="ri-279"></a>
 
@@ -914,6 +1020,14 @@ Evidence: Lambda `temp/online-visual-round69/card-results.json`, the four
 minimal documents and native PNGs, and `operate-static-browser.png`.
 The existing qualified round68 renderer is unchanged. No additional baseline
 is needed for this read-only diagnosis.
+
+**2026-11-28 recheck.** The current native frame shows the headline, video
+background, navigation and consent controls. The white card is still absent
+at **18.04% mean error / 47.30% changed area** under **D10.1.7**. The current
+Chromium DOM again uses a path with a missing local mask in the card widget.
+The badge and animation phase have separate differences. Evidence:
+`temp/online-visual-round249/market-current/` and
+`temp/online-visual-round249/readymag-source/browser-styles.json`.
 
 <a id="ri-116"></a>
 

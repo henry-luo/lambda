@@ -1,6 +1,6 @@
-import picker: ~~.mod_file_picker
+import picker: ~~.file_picker
 import browser: lambda.ui.workspace.file_browser
-import storage: ~~.mod_io
+import storage: ~~.io
 
 let folder = browser.absolute("test/demo/word/tests",sys.proc.self.cwd)
 let d = picker.initial("",folder)

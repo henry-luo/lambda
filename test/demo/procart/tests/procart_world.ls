@@ -1,5 +1,5 @@
-// The procart showcase's world model (test/demo/procart/mod_world.ls): one seed fixes everything.
-import W: ~~.mod_world
+// The procart showcase's world model (test/demo/procart/world_module.ls): one seed fixes everything.
+import W: ~~.world_module
 import geometry: lambda.chart.geometry
 
 let w = W.generate(2026)^

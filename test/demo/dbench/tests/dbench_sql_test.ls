@@ -1,4 +1,4 @@
-import sql: ~~.mod_sql
+import sql: ~~.sql
 
 let filters=[{column:"name",op:"=",value:"O'Reilly"},{column:"value",op:"<>",value:null}]
 let order=[{column:"name",direction:"DESC"}]

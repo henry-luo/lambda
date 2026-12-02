@@ -1,8 +1,8 @@
 // A third-party CC0 character (Kenney, Animated Characters Protagonists): its
 // FBX converts to a <character>, takes Kenney's jump by joint name, and wears
 // a skin the pack ships separately.
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 let dir = "test/demo/scene3d/assets/motion/kenney/"
 let hero = motion.load(dir ++ "characterMedium.fbx")^

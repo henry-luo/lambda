@@ -230,14 +230,14 @@ the current session. The direct entry point is still available:
 | File | Purpose |
 | --- | --- |
 | `sentence-game.ls` | Reactive view instance, event handlers and read-aloud speech |
-| `mod_game.ls` | Level selection, session routing and separate progress |
-| `mod_game_scene.ls` | Level picker, word puzzles and picture workspace |
-| `mod_model.ls` | Patterns, card catalogs, seeded deals, clause chains and game transitions |
-| `mod_scene.ls` | Pattern picker, card table, sentence preview and finished book |
-| `mod_puzzle.ls` | Scrambled lessons, card order, hints, checking and progression |
-| `mod_rounds.ls` | Shared round snapshots, navigation and ordered saved entries |
-| `mod_picture.ls` | Picture metadata, related cards and unlimited descriptions |
-| `mod_art.ls`, `assets/` | SVG card illustrations and painted PNG scenes |
+| `game.ls` | Level selection, session routing and separate progress |
+| `game_scene.ls` | Level picker, word puzzles and picture workspace |
+| `model.ls` | Patterns, card catalogs, seeded deals, clause chains and game transitions |
+| `scene.ls` | Pattern picker, card table, sentence preview and finished book |
+| `puzzle.ls` | Scrambled lessons, card order, hints, checking and progression |
+| `rounds.ls` | Shared round snapshots, navigation and ordered saved entries |
+| `picture.ls` | Picture metadata, related cards and unlimited descriptions |
+| `art.ls`, `assets/` | SVG card illustrations and painted PNG scenes |
 | `artwork/prompts.json` | Scene artwork prompts and source references |
 | `sentence-game.css` | Responsive card-table theme |
 

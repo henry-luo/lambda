@@ -5,10 +5,10 @@ import primitive: .primitive
 import surface: .surface
 import atlas: .butterfly_atlas
 import scene: .scene
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
+import s: lambda.scene
+import fx: lambda.scene.effects
+import t: lambda.scene.transform
+import v: lambda.scene.camera
 import colors: lambda.color
 
 pub let FAMILIES=["butterfly","bird","frog","fish","bee","rabbit"]

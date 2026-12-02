@@ -1,8 +1,8 @@
-import model: ~~.mod_model
-import layout: ~~.mod_table_layout
-import tables: ~~.mod_table
-import grid: ~~.mod_table_grid
-import files: ~~.mod_io
+import model: ~~.model
+import layout: ~~.table_layout
+import tables: ~~.table
+import grid: ~~.table_grid
+import files: ~~.io
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

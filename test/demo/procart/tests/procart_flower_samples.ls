@@ -1,10 +1,10 @@
 // four reference-inspired architectures retain seeded, pure construction (S12.1.1v3).
-import B: ~~.mod_plants
-import solids: ~~.mod_plant_solids
-import bloom: ~~.mod_bloom
-import camera: lambda.scene3d.camera
-import three: ~~.mod_botanical3d
-import scene: lambda.scene3d
+import B: ~~.plants_module
+import solids: ~~.plant_solids
+import bloom: ~~.bloom
+import camera: lambda.scene.camera
+import three: ~~.botanical3d
+import scene: lambda.scene
 
 let ids = ["lupin","bluecrown","rosette","lotus"];
 [for (id in ids) (let p = B.generate(2026,id,4,25)^,

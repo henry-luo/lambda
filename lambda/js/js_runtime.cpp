@@ -1211,10 +1211,12 @@ extern "C" bool js_has_call_capability(Item target) {
         if (function_has_abi(lambda_fn, FN_ENTRY_ABI_MVP_LMD))
             // default class constructors dispatch through class metadata, without a body pointer.
             return mvp_lmd_is_callable(target);
+        // T0 callables keep their AST and module instead of a native entry pointer (D8.3.1).
+        if (function_has_abi(lambda_fn, FN_ENTRY_ABI_LAMBDA_INTERPRETED))
+            return lambda_fn->def && lambda_fn->def_module;
         if (lambda_fn && (lambda_fn->entry_abi == FN_ENTRY_ABI_LAMBDA_BOXED_FUNCTION ||
                 lambda_fn->entry_abi == FN_ENTRY_ABI_LAMBDA_BOXED_PROCEDURE ||
-                lambda_fn->entry_abi == FN_ENTRY_ABI_HOST_ADAPTER ||
-                lambda_fn->entry_abi == FN_ENTRY_ABI_LAMBDA_INTERPRETED)) {
+                lambda_fn->entry_abi == FN_ENTRY_ABI_HOST_ADAPTER)) {
             return lambda_fn->ptr != NULL;
         }
         JsFunction* fn = (JsFunction*)target.function;

@@ -3,8 +3,8 @@
 // Discover page of featured apps and shelves, or one category's apps. A click
 // on an app opens that demo in a window of its own.
 import dom
-import resources: .mod_resources
-import art: .mod_demo_art
+import resources: .resources
+import art: .demo_art
 
 let CSS = input(url_resolve(resources.entry_uri()^, "index.css"), 'text')^
 let EXE = sys.proc.self.argv[0]
@@ -16,7 +16,7 @@ let DEMOS = [
      blurb: "Shape trees, explore recursive forms, or compose seeded meadows, terrain and patterns."},
     {name: "chart", title: "Charts", cat: "science", sub: "Data visualization",
      blurb: "Dashboards, 3D surfaces and graphs, all live."},
-    {name: "scene3d", title: "Scene3D", cat: "science", sub: "Interactive 3D",
+    {name: "scene", title: "Scene3D", cat: "science", sub: "Interactive 3D",
      blurb: "Cells, dominoes, planets and robots in native 3D."},
     {name: "aquarium", title: "Aquarium", cat: "design", sub: "Aquascape studio",
      blurb: "Build a living tank with fish, plants, rocks and driftwood."},
@@ -95,7 +95,7 @@ let CATEGORIES = [
     {key: "utilities", title: "Utilities", blurb: "Files, mail and the web, kept tidy."}
 ]
 // Discover leads with these, then shows a one-row shelf per category
-let FEATURED = ["marble-drop", "scene3d"]
+let FEATURED = ["marble-drop", "scene"]
 let SHELF = 3
 
 fn demo_of(key) => [for (d in DEMOS where d.name == key) d][0]

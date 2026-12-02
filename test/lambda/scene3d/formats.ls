@@ -1,5 +1,5 @@
 // STL, PLY, meshopt-compressed glTF with texture/emission/light extensions, and glTF/GLB export.
-import s: lambda.scene3d
+import s: lambda.scene
 fn nodes(n) any^ => [n, *[for (c in ((content(n)) ^ { [] })) *nodes(c)]]
 fn by_tag(n, tag) => [for (v in ((nodes(n)) ^ { [] }) where ((name(v) == tag) ^ { false })) v]
 let dir = "test/demo/scene3d/assets/loading/"

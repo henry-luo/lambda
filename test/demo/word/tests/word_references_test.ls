@@ -1,7 +1,7 @@
-import model: ~~.mod_model
-import refs: ~~.mod_references
-import files: ~~.mod_io
-import context: ~~.mod_context
+import model: ~~.model
+import refs: ~~.references
+import files: ~~.io
+import context: ~~.context
 import commands: lambda.editor.core.commands
 import lambda.editor.core.doc
 import lambda.editor.core.step

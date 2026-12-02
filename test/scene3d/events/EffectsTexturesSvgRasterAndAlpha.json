@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#file-svg",
       "width": 96,
       "height": 48,
@@ -54,7 +54,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#value-svg",
       "width": 96,
       "height": 48,
@@ -99,7 +99,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#raster",
       "width": 96,
       "height": 48,
@@ -144,7 +144,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#basic-svg",
       "width": 96,
       "height": 48,
@@ -189,7 +189,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#alpha-svg",
       "width": 96,
       "height": 48,

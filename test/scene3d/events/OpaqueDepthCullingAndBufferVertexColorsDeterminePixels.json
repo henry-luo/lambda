@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -29,7 +29,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -57,7 +57,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -76,7 +76,7 @@
       "js": "document.getElementById(\"buffer\").setAttribute(\"indices\",\"0 1 3\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false,

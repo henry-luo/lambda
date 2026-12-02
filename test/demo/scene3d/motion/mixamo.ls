@@ -4,8 +4,8 @@
 // character and a CMU-named jump; both are retargeted, since their joint frames
 // differ from Beta's (§8.3–8.4). _mixamo_replay.json replays it headlessly.
 import dom
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 import ui: ._ui
 
 let dir = "temp/mixamo/"

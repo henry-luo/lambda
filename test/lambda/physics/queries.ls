@@ -1,5 +1,5 @@
 import physics: lambda.physics
-let scene=<scene3d <physics>
+let scene=<scene <physics>
     <'rigid-body' id:"box",type:'fixed',position:[2.0,0.0,0.0],
         <collider id:"box-shape",shape:'box',size:[2.0,2.0,2.0]>>
 >;

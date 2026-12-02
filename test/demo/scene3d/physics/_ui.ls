@@ -1,10 +1,10 @@
 import collection: ~~._navigation
 import dom
 import physics: lambda.physics.scene
-import viewer: lambda.scene3d.viewer
-import camera: lambda.scene3d.camera
-import scene_dom: lambda.scene3d.dom
-import numbers: ~~.~~.mod_number_text
+import viewer: lambda.scene.viewer
+import camera: lambda.scene.camera
+import scene_dom: lambda.scene.dom
+import numbers: ~~.~~.number_text
 import control: ._control
 
 pub let demos = [
@@ -154,7 +154,7 @@ on click(evt) {
     return 'handled'
 }
 on keydown(evt) {
-    if (evt.key != " " or dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (evt.key != " " or dom.closest(evt.target,"scene") == null) { return 'pass' }
     let owner=owner_of(evt), scene=world(owner)
     playing=not playing
     if (playing) { physics.play(scene)^; token=dom.request_frame(owner,"physics_frame") }

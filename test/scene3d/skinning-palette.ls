@@ -2,7 +2,7 @@
 // hold up to 256 bones (Lambda_Pkg_Motion.md M0). Each ribbon segment is bound
 // to one child bone of a shared root; the clip lifts only the last eight bones,
 // so the high palette rows move their segments and every other segment stays.
-import s: lambda.scene3d
+import s: lambda.scene
 
 fn segment_x(k, count) => -1.2 + 2.4 * (k + 0.5) / count
 

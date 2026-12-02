@@ -1,5 +1,5 @@
-import model: ~~.mod_model
-import document: ~~.mod_document
+import model: ~~.model
+import document: ~~.document
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

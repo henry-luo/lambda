@@ -1,5 +1,5 @@
-import model: ~~.demo.sync.mod_model
-import profile: ~~.demo.sync.mod_profile
+import model: ~~.demo.sync.model
+import profile: ~~.demo.sync.profile
 let paths = profile.paths("/home/test")^
 let initial = model.initial(paths.folder)^
 let setup = model.update(initial,{type:"loaded"})^

@@ -1,5 +1,5 @@
-import ui: ~~.mod_ui
-import model: ~~.mod_model
+import ui: ~~.ui
+import model: ~~.model
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

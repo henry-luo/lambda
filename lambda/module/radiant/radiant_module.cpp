@@ -5511,7 +5511,7 @@ static Item radiant_scene_operation(Item node,Item request,Item (*operate)(DomEl
     return operate(element,operation.get());
 }
 static Item fn_radiant_physics(Item node,Item request) {return radiant_scene_operation(node,request,scene3d_physics_control);}
-static Item fn_radiant_scene3d(Item node,Item request) {return radiant_scene_operation(node,request,scene3d_control);}
+static Item fn_radiant_scene(Item node,Item request) {return radiant_scene_operation(node,request,scene3d_control);}
 static const JubeFuncDef radiant_functions[] = {
     {"set_chinese_ime", "pn(n: any, enabled: bool) -> bool", (fn_ptr)fn_radiant_set_chinese_ime, JUBE_FN_NONE,
      "Item fn_radiant_set_chinese_ime(Item n, Item enabled)", (fn_ptr)fn_radiant_set_chinese_ime},
@@ -5543,8 +5543,8 @@ static const JubeFuncDef radiant_functions[] = {
      "Item fn_radiant_image_job(Item owner, Item request)", (fn_ptr)fn_radiant_image_job},
     {"physics", "pn(node: any, request: map) -> any", (fn_ptr)fn_radiant_physics, JUBE_FN_NONE,
      "Item fn_radiant_physics(Item node, Item request)", (fn_ptr)fn_radiant_physics},
-    {"scene3d", "pn(node: any, request: map) -> any", (fn_ptr)fn_radiant_scene3d, JUBE_FN_NONE,
-     "Item fn_radiant_scene3d(Item node, Item request)", (fn_ptr)fn_radiant_scene3d},
+    {"scene", "pn(node: any, request: map) -> any", (fn_ptr)fn_radiant_scene, JUBE_FN_NONE,
+     "Item fn_radiant_scene(Item node, Item request)", (fn_ptr)fn_radiant_scene},
     {"with_content", "fn(source: element, children: array) -> element|error", (fn_ptr)fn_radiant_with_content, JUBE_FN_NONE,
      "Item fn_radiant_with_content(Item element, Item children)", (fn_ptr)fn_radiant_with_content},
     {"present_content", "fn(source: element, children: array) -> element|error", (fn_ptr)fn_radiant_present_content, JUBE_FN_NONE,

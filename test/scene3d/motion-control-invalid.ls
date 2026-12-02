@@ -1,6 +1,6 @@
 // Invalid motion controllers fail natively with a specific diagnostic
 // (Lambda_Pkg_Motion.md §9.2); none of these scenes is normalized first.
-fn rig(id, controller) => <scene3d id: id, camera: "camera", width: 80, height: 60, style: "display:block",
+fn rig(id, controller) => <scene id: id, camera: "camera", width: 80, height: 60, style: "display:block",
     <camera id: "camera", type: 'perspective', position: [0.0, 0.0, 3.0]>
     <group id: id ++ "-group",
         <skeleton id: id ++ "-skeleton", <bone id: id ++ "-bone", position: [0.0, 0.0, 0.0], quaternion: [0.0, 0.0, 0.0, 1.0]>>

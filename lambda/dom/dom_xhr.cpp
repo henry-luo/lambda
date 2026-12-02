@@ -16,8 +16,10 @@
 #include "../js/js_runtime_state.hpp"
 #include "../js/js_runtime_internal.hpp"
 #include "../js/js_function.hpp"
+#include "../js/js_headers.h"
 #include "../js/js_object_meta.h"
 #include "../js/js_property_attrs.h"
+#include "../js/js_response.h"
 #include "lambda/core/name_pool.hpp"
 #include "../lambda-data.hpp"
 #include "../lambda.hpp"
@@ -77,8 +79,6 @@ struct XhrState {
     char*   response_text;
     size_t  response_size;
     bool    json_response_decoded;
-    char**  resp_headers;       // raw header strings from the shared transport
-    int     resp_header_count;
     Item    js_object;      // back-reference to the JS XHR object
 };
 
@@ -123,18 +123,6 @@ static bool js_xhr_runtime_state_ensure() {
 #define _xhr_base_url (js_xhr_state->base_url)
 static XhrState* xhr_state_from_this();
 
-static void xhr_clear_response_headers(XhrState* xhr) {
-    if (!xhr) return;
-    for (int i = 0; i < xhr->resp_header_count; i++) {
-        if (xhr->resp_headers && xhr->resp_headers[i]) {
-            mem_free(xhr->resp_headers[i]);
-        }
-    }
-    if (xhr->resp_headers) mem_free(xhr->resp_headers);
-    xhr->resp_headers = nullptr;
-    xhr->resp_header_count = 0;
-}
-
 static void xhr_clear_response(XhrState* xhr) {
     if (!xhr) return;
     if (xhr->status_text) mem_free(xhr->status_text);
@@ -143,81 +131,6 @@ static void xhr_clear_response(XhrState* xhr) {
     xhr->response_text = nullptr;
     xhr->response_size = 0;
     xhr->json_response_decoded = false;
-    xhr_clear_response_headers(xhr);
-}
-
-static void xhr_take_response_headers(XhrState* xhr, char** headers,
-                                      int header_count) {
-    if (!xhr) return;
-    xhr_clear_response_headers(xhr);
-    xhr->resp_headers = headers;
-    xhr->resp_header_count = header_count;
-}
-
-static void xhr_copy_response_headers(XhrState* xhr,
-                                      const FetchResponse* response) {
-    if (!xhr || !response || response->response_header_count <= 0 ||
-            !response->response_headers) return;
-
-    int header_count = response->response_header_count;
-    char** copied = (char**)mem_calloc(header_count, sizeof(char*),
-                                       MEM_CAT_JS_RUNTIME);
-    if (!copied) {
-        log_error("xhr: unable to allocate response headers");
-        return;
-    }
-    for (int i = 0; i < header_count; i++) {
-        copied[i] = mem_strdup(response->response_headers[i], MEM_CAT_JS_RUNTIME);
-        if (copied[i]) continue;
-        for (int j = 0; j < i; j++) mem_free(copied[j]);
-        mem_free(copied);
-        log_error("xhr: unable to copy response header");
-        return;
-    }
-    xhr_take_response_headers(xhr, copied, header_count);
-}
-
-static void xhr_copy_fetch_response_headers(XhrState* xhr, Item response) {
-    Item headers_item = dom_realm_get_cstr(response, "__xhr_response_headers");
-    if (!xhr || get_type_id(headers_item) != LMD_TYPE_STRING) return;
-
-    String* headers_text = it2s(headers_item);
-    if (!headers_text || headers_text->len == 0) return;
-    int header_count = 0;
-    for (size_t start = 0; start < headers_text->len;) {
-        size_t end = start;
-        while (end < headers_text->len && headers_text->chars[end] != '\n') end++;
-        if (end > start) header_count++;
-        start = end + 1;
-    }
-    if (header_count == 0) return;
-
-    char** copied = (char**)mem_calloc(header_count, sizeof(char*),
-                                       MEM_CAT_JS_RUNTIME);
-    if (!copied) {
-        log_error("xhr: unable to allocate fetch response headers");
-        return;
-    }
-    int copied_count = 0;
-    for (size_t start = 0; start < headers_text->len;) {
-        size_t end = start;
-        while (end < headers_text->len && headers_text->chars[end] != '\n') end++;
-        size_t line_len = end - start;
-        if (line_len > 0 && headers_text->chars[start + line_len - 1] == '\r') line_len--;
-        if (line_len > 0) {
-            copied[copied_count] = mem_dup_n(headers_text->chars + start, line_len,
-                                              MEM_CAT_JS_RUNTIME);
-            if (!copied[copied_count]) {
-                for (int i = 0; i < copied_count; i++) mem_free(copied[i]);
-                mem_free(copied);
-                log_error("xhr: unable to copy fetch response header");
-                return;
-            }
-            copied_count++;
-        }
-        start = end + 1;
-    }
-    xhr_take_response_headers(xhr, copied, copied_count);
 }
 
 // ============================================================================
@@ -242,14 +155,31 @@ static int xhr_property_index(const char* name) {
     return -1;
 }
 
+enum XhrStateSlot { XHR_ID, XHR_FIELDS, XHR_HEADERS, XHR_SLOT_COUNT };
+
 static Item xhr_private_state(Item object) {
-    return js_native_private_array_state(object, JS_CLASS_XML_HTTP_REQUEST, 2,
+    return js_native_private_array_state(object, JS_CLASS_XML_HTTP_REQUEST, XHR_SLOT_COUNT,
         "Illegal XMLHttpRequest receiver");
 }
 
 static Item xhr_fields(Item object) {
     Item state = xhr_private_state(object);
-    return item_is_error(state) ? state : js_elements_get_int(state, 1);
+    return item_is_error(state) ? state : js_elements_get_int(state, XHR_FIELDS);
+}
+
+static Item xhr_response_headers(const XhrState* xhr) {
+    if (!xhr || xhr->ready_state < 2) return ItemNull;
+    Item state = xhr_private_state(xhr->js_object);
+    JS_RETURN_IF_ERROR(state);
+    return js_elements_get_int(state, XHR_HEADERS);
+}
+
+static Item xhr_store_response_headers(XhrState* xhr, Item headers) {
+    JS_RETURN_IF_ERROR(headers);
+    RootFrame roots(2);
+    Rooted<Item> list(roots, headers), state(roots, xhr_private_state(xhr->js_object));
+    JS_RETURN_IF_ERROR(state.get());
+    return js_elements_set_int_direct(state.get(), XHR_HEADERS, list.get());
 }
 
 static void xhr_set_value(Item object, const char* key, Item value) {
@@ -285,7 +215,7 @@ static Item xhr_get_prop(Item obj, const char* key) {
 static int xhr_id_from_receiver(Item receiver) {
     Item state = xhr_private_state(receiver);
     if (item_is_error(state)) return -1;
-    Item id_val = js_elements_get_int(state, 0);
+    Item id_val = js_elements_get_int(state, XHR_ID);
     TypeId tid = get_type_id(id_val);
     if (tid == LMD_TYPE_INT) {
         return (int)it2i(id_val);
@@ -596,6 +526,7 @@ static void xhr_complete_response(XhrState* xhr, long status,
 static void xhr_complete_network_error(XhrState* xhr) {
     if (!xhr) return;
     xhr_clear_response(xhr);
+    xhr_store_response_headers(xhr, ItemNull);
     xhr->status = 0;
     xhr->status_text = mem_strdup("", MEM_CAT_JS_RUNTIME);
     xhr->ready_state = 4;
@@ -666,13 +597,13 @@ static Item js_xhr_async_fetch_response(Item token_arg, Item response_arg) {
     Item status = dom_realm_get_cstr(response_root.get(), "status");
     // xhr consumes transport bytes before response text decoding.
     Rooted<Item> body_method_root(roots, dom_realm_get_cstr(response_root.get(), "arrayBuffer"));
-    if (get_type_id(status) != LMD_TYPE_INT || !dom_realm_is_callable(body_method_root.get())) {
+    // keep the filtered Headers object in traced request state before delivering events.
+    if (get_type_id(status) != LMD_TYPE_INT || !dom_realm_is_callable(body_method_root.get()) ||
+            item_is_error(xhr_store_response_headers(xhr, js_response_headers(response_root.get())))) {
         xhr->send_pending = false;
         xhr_complete_network_error(xhr);
         return make_js_undef();
     }
-    xhr_copy_fetch_response_headers(xhr, response_root.get());
-
     Rooted<Item> body_promise_root(roots, dom_realm_call(body_method_root.get(),
         response_root.get(), nullptr, 0));
     Rooted<Item> body_handler_root(roots, ItemNull);
@@ -775,6 +706,7 @@ extern "C" Item js_xhr_new(void) {
     // private state stays traced and cannot be redirected by public ID shadows.
     JS_RETURN_IF_ERROR(js_array_push(state.get(), (Item){.item = i2it(id)}));
     JS_RETURN_IF_ERROR(js_array_push(state.get(), fields.get()));
+    JS_RETURN_IF_ERROR(js_array_push(state.get(), ItemNull));
     JS_RETURN_IF_ERROR(js_private_field_define(object.get(),
         (Item){.item = s2it(js_xhr_state->private_key)}, state.get()));
 
@@ -851,6 +783,7 @@ extern "C" Item js_xhr_open(Item method_arg, Item url_arg, Item async_arg) {
     if (xhr->method) mem_free(xhr->method);
     if (xhr->url) mem_free(xhr->url);
     xhr_clear_response(xhr);
+    xhr_store_response_headers(xhr, ItemNull);
     if (xhr->request_body) {
         mem_free(xhr->request_body);
         xhr->request_body = nullptr;
@@ -1039,9 +972,9 @@ extern "C" Item js_xhr_send(Item body_arg) {
     if (header_strs) mem_free(header_strs);
 
     if (resp) {
-        // callbacks can reopen this XHR, so it must own headers before events run.
-        xhr_copy_response_headers(xhr, resp);
-        xhr_complete_response(xhr, resp->status_code, resp->data, resp->size);
+        Item headers = js_headers_create_http(resp->response_headers, resp->response_header_count);
+        if (item_is_error(xhr_store_response_headers(xhr, headers))) xhr_complete_network_error(xhr);
+        else xhr_complete_response(xhr, resp->status_code, resp->data, resp->size);
         free_fetch_response(resp);
 
         log_debug("xhr: done status=%ld, %zu bytes", xhr->status, xhr->response_size);
@@ -1065,6 +998,7 @@ extern "C" Item js_xhr_abort(void) {
     xhr->request_token++;
     xhr->ready_state = 4;
     xhr->status = 0;
+    xhr_store_response_headers(xhr, ItemNull);
     xhr_set_int(xhr->js_object, "readyState", 4);
     xhr_set_int(xhr->js_object, "status", 0);
     xhr_set_str(xhr->js_object, "responseText", "");
@@ -1085,51 +1019,18 @@ extern "C" Item js_xhr_abort(void) {
 }
 
 extern "C" Item js_xhr_get_response_header(Item name_arg) {
-    XhrState* xhr = xhr_state_from_this();
-    if (!xhr || xhr->ready_state < 2) return ItemNull;
-
-    const char* name = fn_to_cstr(name_arg);
-    if (!name) return ItemNull;
-
-    size_t name_len = strlen(name);
-    for (int i = 0; i < xhr->resp_header_count; i++) {
-        const char* h = xhr->resp_headers[i];
-        // headers are "Name: Value" format
-        if (str_istarts_with_cstr(h, name) && h[name_len] == ':') {
-            const char* val = h + name_len + 1;
-            while (*val == ' ') val++;
-            return js_name_item(val);
-        }
-    }
-    return ItemNull;
+    RootFrame roots(1);
+    Rooted<Item> name(roots, js_fetch_byte_string(name_arg));
+    JS_RETURN_IF_ERROR(name.get());
+    Item headers = xhr_response_headers(xhr_state_from_this());
+    JS_RETURN_IF_ERROR(headers);
+    return headers.item == ItemNull.item ? ItemNull : js_headers_response_value(headers, name.get());
 }
 
 extern "C" Item js_xhr_get_all_response_headers(void) {
-    XhrState* xhr = xhr_state_from_this();
-    if (!xhr || xhr->ready_state < 2) return js_name_item("");
-
-    // concatenate all headers with \r\n
-    size_t total = 0;
-    for (int i = 0; i < xhr->resp_header_count; i++) {
-        total += strlen(xhr->resp_headers[i]) + 2; // \r\n
-    }
-
-    if (total == 0) return js_name_item("");
-
-    char* buf = (char*)mem_calloc(1, total + 1, MEM_CAT_JS_RUNTIME);
-    char* p = buf;
-    for (int i = 0; i < xhr->resp_header_count; i++) {
-        size_t len = strlen(xhr->resp_headers[i]);
-        memcpy(p, xhr->resp_headers[i], len);
-        p += len;
-        *p++ = '\r';
-        *p++ = '\n';
-    }
-    *p = '\0';
-
-    Item result = js_name_item(buf);
-    mem_free(buf);
-    return result;
+    Item headers = xhr_response_headers(xhr_state_from_this());
+    JS_RETURN_IF_ERROR(headers);
+    return headers.item == ItemNull.item ? js_name_item("") : js_headers_response_text(headers);
 }
 
 // ============================================================================

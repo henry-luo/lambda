@@ -1,7 +1,7 @@
 // S12.1.1v3: picking is a pure query over the same source IDs, sizes and camera convention.
-import s: lambda.scene3d
-import c: lambda.scene3d.camera
-import p: lambda.scene3d.picking
+import s: lambda.scene
+import c: lambda.scene.camera
+import p: lambda.scene.picking
 let camera=c.prepare({type:"orthographic",position:[0.0,0.0,4.0],target:[0.0,0.0,0.0],view_height:4.0},128,128)
 let basic=s.material()
 let g=s.geometry([-1.0,0.0,0.0,1.0,0.0,0.0],{indices:[1,0],'point-sizes':[1.0,2.0]})

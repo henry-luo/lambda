@@ -1,5 +1,5 @@
-import f: ~~.mod_io
-import m: ~~.mod_model
+import f: ~~.io
+import m: ~~.model
 
 let picker = f.read_destination("test/input/grep_tree")^
 let code = [for (entry in picker.entries where entry.name == "code") entry][0]

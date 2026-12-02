@@ -1,6 +1,6 @@
 // Run: ./lambda.exe view test/demo/procart/patterns.ls
-import workshop: .mod_workshop
-import patterns: .mod_patterns
+import workshop: .workshop
+import patterns: .patterns_module
 
 workshop.page({id:"patterns",title:"Decorative patterns",eyebrow:"LAMBDA / PROCEDURAL ORNAMENT",
     heading:"Simple marks. Intricate arrangements.",description:"Build radial mandalas, star tiles, looping arcs, woven ribbons, mosaics and spirals.",

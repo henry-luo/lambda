@@ -1,8 +1,8 @@
 // Comparisons of converted characters with the reference poses that
-// test/demo/scene3d/assets/motion/_oracle.mjs writes: shared by motion_oracle.ls
+// test/demo/js/tools/motion/_oracle.mjs writes: shared by motion_oracle.ls
 // and the local-only Mixamo check. Every position is in character metres.
-import motion: lambda.scene3d.motion
-import t: lambda.scene3d.transform
+import motion: lambda.scene.motion
+import t: lambda.scene.transform
 
 // 0.01 mm: both references compute in float32 in places
 let close = 0.00001

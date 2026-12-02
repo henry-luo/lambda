@@ -7,8 +7,8 @@ remain authoritative. See the [design](../vibe/radiant/Radiant_Design_WebGL.md#o
 and [qualification record](../vibe/impl/Radiant_Impl_Scene3d_Eden.md).
 
 ```lambda
-import s: lambda.scene3d
-import o: lambda.scene3d.outdoor
+import s: lambda.scene
+import o: lambda.scene.outdoor
 let grass=o.foliage({id:"grass",'wind-strength':0.2,'wind-height':1.0})
 let water=o.water(0.4,{id:"water"})
 s.normalize(s.scene([
@@ -136,8 +136,8 @@ an explicitly chosen phase-rate mapping rather than an implied correspondence.
 
 Supply actual stream/pond geometry and optical depth from the world state. Use
 world-unit geometry (or account for the existing thickness/world-scale contract)
-and set the water drawable's `cast-shadow:false`: this transmission profile has
-opaque/masked coverage and does not implement transmitting shadows. A painted
+and set the water drawable's `cast-shadow:false`: the transmission profile
+does not implement transmitting shadows. A painted
 water material creates no source, volume or routing. Eden still owns its fixed
 hydrology step, surface storage, discharge and conservation ledger.
 

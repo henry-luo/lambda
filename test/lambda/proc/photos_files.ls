@@ -1,7 +1,7 @@
 import img: lambda.image
 import editor: lambda.editor.raster
 import io
-import files: ~~.~~.demo.photos.mod_files
+import files: ~~.~~.demo.photos.files
 
 pn main() {
     io.mkdir("temp/photos") ^ { null }

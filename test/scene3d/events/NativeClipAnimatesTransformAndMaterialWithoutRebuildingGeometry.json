@@ -8,25 +8,25 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "play",
       "target": "#scene",
       "clip": "travel"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 0
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -50,7 +50,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "before"
     },
@@ -62,14 +62,14 @@
       "clip": "travel"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 1
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -93,7 +93,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "projection_generation": {
@@ -115,13 +115,13 @@
       "js": "!document.getElementById('object').hasAttribute('position')&&document.getElementById('object-material').getAttribute('color')==='#ff0000'"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#scene"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -148,14 +148,14 @@
       "clip": "travel"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "stop",
       "target": "#scene",
       "clip": "travel"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -175,7 +175,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,
@@ -190,26 +190,26 @@
       ]
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "play",
       "target": "#scene",
       "clip": "travel"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 0.5
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "stop",
       "target": "#scene",
       "clip": "travel"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 128,
       "height": 128,

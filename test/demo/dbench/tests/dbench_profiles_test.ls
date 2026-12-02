@@ -1,4 +1,4 @@
-import profiles: ~~.mod_profiles
+import profiles: ~~.profiles
 
 let sqlite={version:1,name:"Local",engine:"sqlite",path:"data/book.sqlite",password:"do-not-save"}
 let network={version:1,name:"Production",engine:"postgresql",host:"db.example",port:5432,

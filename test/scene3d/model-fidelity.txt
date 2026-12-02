@@ -3,7 +3,7 @@
     <style
       "html,body{margin:0}">>
   <body
-    <scene3d id: "fidelity-scene", width: 128, height: 128, background: "#000000", style: "display:block",
+    <scene id: "fidelity-scene", width: 128, height: 128, background: "#000000", style: "display:block",
       <group id: "fidelity",
         <group
           <resources

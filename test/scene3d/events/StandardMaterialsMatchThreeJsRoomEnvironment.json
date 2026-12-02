@@ -13,7 +13,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#spheres",
       "width": 560,
       "height": 560,
@@ -121,7 +121,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#spheres",
       "fields": {
         "environment_builds": {
@@ -131,7 +131,7 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#spheres",
       "name": "start"
     },
@@ -140,7 +140,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"2.1831 0.8135 10.2705\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -149,7 +149,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"4.2707 1.4863 9.5922\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -158,7 +158,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"6.1717 1.9021 8.4947\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -167,7 +167,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"7.8030 1.9890 7.0259\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -176,7 +176,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"9.0933 1.7321 5.2500\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -185,7 +185,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"9.9861 1.1756 3.2447\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -194,7 +194,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"10.4425 0.4158 1.0975\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -203,7 +203,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"10.4425 -0.4158 -1.0975\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -212,7 +212,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"9.9861 -1.1756 -3.2447\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -221,7 +221,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"9.0933 -1.7321 -5.2500\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -230,7 +230,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"7.8030 -1.9890 -7.0259\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -239,7 +239,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"6.1717 -1.9021 -8.4947\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -248,7 +248,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"4.2707 -1.4863 -9.5922\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -257,7 +257,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"2.1831 -0.8135 -10.2705\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -266,7 +266,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"0.0000 -0.0000 -10.5000\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -275,7 +275,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-2.1831 0.8135 -10.2705\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -284,7 +284,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-4.2707 1.4863 -9.5922\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -293,7 +293,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-6.1717 1.9021 -8.4947\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -302,7 +302,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-7.8030 1.9890 -7.0259\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -311,7 +311,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-9.0933 1.7321 -5.2500\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -320,7 +320,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-9.9861 1.1756 -3.2447\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -329,7 +329,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-10.4425 0.4158 -1.0975\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -338,7 +338,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-10.4425 -0.4158 1.0975\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -347,7 +347,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-9.9861 -1.1756 3.2447\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -356,7 +356,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-9.0933 -1.7321 5.2500\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -365,7 +365,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-7.8030 -1.9890 7.0259\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -374,7 +374,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-6.1717 -1.9021 8.4947\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -383,7 +383,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-4.2707 -1.4863 9.5922\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -392,7 +392,7 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-2.1831 -0.8135 10.2705\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
@@ -401,13 +401,13 @@
       "js": "document.getElementById(\"camera\").setAttribute(\"position\",\"-0.0000 -0.0000 10.5000\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#spheres"
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#spheres",
       "fields": {
         "projection_generation": {

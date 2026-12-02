@@ -1,8 +1,8 @@
 // PG16: distinct family silhouettes, hinged native motion and replayable recipes.
 import a: lambda.procart.animal
-import s: lambda.scene3d
+import s: lambda.scene
 import p: lambda.procart.primitive
-import old: ~~.~~.demo.scene3d.butterflies.mod_atlas
+import old: ~~.~~.demo.scene3d.butterflies.atlas
 import atlas: lambda.procart.butterfly_atlas
 let docs=[<butterfly version:1,generator_version:1,seed:2026,parameters:{}>,<bird version:1,generator_version:1,seed:2026,parameters:{}>,
  <frog version:1,generator_version:1,seed:2026,parameters:{}>,<fish version:1,generator_version:1,seed:2026,parameters:{}>,

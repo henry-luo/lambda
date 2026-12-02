@@ -1813,7 +1813,7 @@ protected:
         unsetenv("LAMBDA_HEADLESS_GLFW_WINDOW");
     }
     void create_scene_root() {
-        root = element("scene3d");
+        root = element("scene");
         ASSERT_NE(root, nullptr);
         camera = element("camera", root);
         ASSERT_NE(camera, nullptr);
@@ -8624,7 +8624,7 @@ static void script_resource_retirement_probe_destroy(DomDocumentResourceData* da
 }
 
 TEST_F(Scene3dTest, NativeDocumentRootsDoNotBorrowAnotherDocumentsEvaluator) {
-    ASSERT_NE(load_page("test/demo/scene3d/shared-animation.html",500,720),nullptr);
+    ASSERT_NE(load_page("test/demo/js/scene3d/shared-animation.html",500,720),nullptr);
     Runtime* runtime = page->js.runtime;
     ASSERT_NE(runtime,nullptr);
     Context* owner = (Context*)runtime_get_eval_context(runtime);
@@ -8647,7 +8647,7 @@ TEST_F(Scene3dTest, NativeDocumentRootsDoNotBorrowAnotherDocumentsEvaluator) {
 }
 
 TEST_F(Scene3dTest, NativeAnimationRootsRetireBeforeStandaloneJsRuntime) {
-    ASSERT_NE(load_page("test/demo/scene3d/shared-animation.html",500,720),nullptr);
+    ASSERT_NE(load_page("test/demo/js/scene3d/shared-animation.html",500,720),nullptr);
     Runtime* runtime = page->js.runtime;
     ASSERT_NE(runtime,nullptr);
     ASSERT_NE(runtime,page->lambda_runtime);
@@ -9610,7 +9610,11 @@ TEST_F(Scene3dTest, TransmissionMapsOverlapEmptyEdgesResizeAndRecoveryRetainTheS
     EXPECT_EQ(after.postprocess_passes,before.postprocess_passes+5);
     root->remove_child(post);mutated();image=snapshot();ASSERT_NE(image,nullptr);EXPECT_EQ(memcmp(plain,image->pixels,sizeof(plain)),0);
     attr(background,"visible","false");attr(glass,"position","1.4 0 .5");ASSERT_NE(snapshot(),nullptr);
-    attr(m,"alpha-mode","blend");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);EXPECT_NE(strstr(scene3d_diagnostic(root),"coverage"),nullptr);
+    // Blended transmission is supported; changing its coverage must change the rendered image.
+    attr(background,"visible","true");attr(glass,"position","0 0 .5");
+    attr(m,"alpha-mode","blend");attr(m,"opacity","0");image=snapshot();ASSERT_NE(image,nullptr);
+    memcpy(plain,image->pixels,sizeof(plain));attr(m,"opacity",".5");image=snapshot();ASSERT_NE(image,nullptr);
+    EXPECT_NE(memcmp(plain,image->pixels,sizeof(plain)),0);
     attr(m,"alpha-mode","opaque");attr(m,"attenuation-distance","0");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);EXPECT_NE(strstr(scene3d_diagnostic(root),"attenuation-distance"),nullptr);
     attr(m,"attenuation-distance","1");ASSERT_NE(snapshot(),nullptr);
 }
@@ -10361,7 +10365,7 @@ TEST_F(Scene3dTest, NavigationAssetEditsPublishTogetherAndRetireStaleGenerations
 TEST_F(Scene3dTest, NavigationAssetsFollowEquivalentTemplateRebuildsAndRejectInvalidPlacement) {
     navigation_asset();ASSERT_NE(snapshot(),nullptr);auto* cache=scene3d_navigation(root);uint64_t generation=0,current=0;
     ASSERT_TRUE(scene3d_navigation_generation(cache,"routes",&generation));auto* previous=root;
-    root=element("scene3d");camera=element("camera",root);attr(camera,"type","perspective");attr(camera,"id","main");attr(camera,"position","0 0 4");attr(camera,"target","0 0 0");attr(camera,"fov","90");attr(root,"camera","main");
+    root=element("scene");camera=element("camera",root);attr(camera,"type","perspective");attr(camera,"id","main");attr(camera,"position","0 0 4");attr(camera,"target","0 0 0");attr(camera,"fov","90");attr(root,"camera","main");
     auto* asset=navigation_asset();scene3d_follow_rebuild(&doc,previous,root);doc.root=lam::up(root);mutated();
     ASSERT_NE(snapshot(),nullptr);EXPECT_EQ(scene3d_navigation(root),cache);ASSERT_TRUE(scene3d_navigation_generation(cache,"routes",&current));EXPECT_EQ(current,generation);
     attr(asset,"position","1 0 0");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);EXPECT_NE(strstr(scene3d_diagnostic(root),"world coordinates"),nullptr);
@@ -10429,7 +10433,7 @@ TEST_F(Scene3dTest, NavigationGenerationsDoNotAliasAfterViewportReleaseOrAcrossV
     scene3d_release_subtree(root);ASSERT_NE(snapshot(),nullptr);
     ASSERT_TRUE(scene3d_navigation_generation(scene3d_navigation(root),"routes",&recreated));EXPECT_GT(recreated,first);
     auto* container=element("div");doc.root=lam::up(container);ASSERT_TRUE(container->append_child(root));
-    auto* viewport=element("scene3d",container);auto* resources=element("resources",viewport);
+    auto* viewport=element("scene",container);auto* resources=element("resources",viewport);
     navigation_asset("routes","{\"type\":\"grid\",\"size\":[3,3]}",resources);
     Scene3dNavigationOwner owner;ASSERT_TRUE(owner.create(viewport));
     char diagnostic[256]={};ASSERT_TRUE(scene3d_navigation_prepare(owner.cache,viewport,diagnostic,sizeof(diagnostic)));

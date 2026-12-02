@@ -1,6 +1,6 @@
 import chart: lambda.chart.chart
 import plot: lambda.chart.plot3d
-import camera: lambda.scene3d.camera
+import camera: lambda.scene.camera
 fn near(a,b) => abs(a-b)<1e-9
 fn elements(node) any^ => if (node is element) [node,for (child in ((content(node)) ^ { [] })) for (item in ((elements(child)) ^ { [] })) item] else []
 let spec={width:320,height:240,coordinate:{type:"cartesian3d",camera:{position:[0,0,4],target:[0,0,0],fov:90}},
@@ -14,7 +14,7 @@ let triangle_spec={*:spec,data:{kind:"mesh",vertices:[{x:-1,y:0,z:-1,value:0},{x
 let triangles=plot.prepare(triangle_spec);
 let checks={
     point:len(prepared.faces)==32,
-    figure:len(elements(chart.figure(spec)) |: name(~)=='scene3d')==1,
+    figure:len(elements(chart.figure(spec)) |: name(~)=='scene')==1,
     projection:near(camera.project(cam,[0,0,0]).x,160) and near(camera.project(cam,[0,0,0]).y,120) and near(camera.project(cam,[1,0,0]).x,190),
     orthographic:near(camera.project(ortho,[1,0,0]).x,camera.project(ortho,[1,0,-20]).x),
     clip:len(camera.clip_segment(cam,[0,0,5],[0,0,0]))==2 and camera.project(cam,[0,0,5]).x==null,
@@ -37,7 +37,7 @@ let checks={
     ,bad_color:chart.figure({*:spec,mark:{kind:"point",color:"not-a-color"}}) is error
     ,budget:plot.prepare({*:spec,max_triangles:1}) is error
     ,line_identity:(plot.prepare({*:spec,mark:{kind:"line"},data:[{x:0,y:0,z:0,g:"a"},{x:1,y:0,z:0,g:"b"},{x:0,y:1,z:0,g:"a"}],encoding:{detail:{field:"g"}}}).primitives |> ~.id)==[[0,2]]
-    ,mixed:len(elements(chart.figure({concat:"horizontal",children:[spec,{width:120,height:100,data:[{x:1,y:1}],mark:{kind:"point"}}]})) |: name(~)=='scene3d')==1
+    ,mixed:len(elements(chart.figure({concat:"horizontal",children:[spec,{width:120,height:100,data:[{x:1,y:1}],mark:{kind:"point"}}]})) |: name(~)=='scene')==1
     ,frame:chart.figure_frame(spec,250) is element
 };
 [for (label,passed in checks where passed!=true) string(label)]

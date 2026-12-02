@@ -1,4 +1,4 @@
-import model: ~~.mod_model
+import model: ~~.model
 let st = model.initial()
 len(model.objects(st.doc)) == 9
 model.hit(st.doc,{x:180,y:340}) == "n1"

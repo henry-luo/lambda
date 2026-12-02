@@ -1,7 +1,7 @@
 // S13.3.1v2: the launcher owns the server and process tasks until all windows exit.
 import chat: lambda.chat
-import config: .mod_config
-import launch: .mod_launch
+import config: .config
+import launch: .launch_module
 let ARGS = sys.proc.self.argv
 
 pn serve(owner) {

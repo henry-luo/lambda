@@ -1,5 +1,5 @@
-import world: ~~.mod_world
-import mechanics: ~~.mod_mechanics
+import world: ~~.world
+import mechanics: ~~.mechanics
 let boundary = [{x: 0, y: 0}, {x: 128, y: 0}, {x: 128, y: 128}, {x: 0, y: 128}]
 let map_data = world.prepare({bounds: {minX: 0, minY: 0, maxX: 256, maxY: 128},
     sectors: [{tag: 7}, {tag: 0}],

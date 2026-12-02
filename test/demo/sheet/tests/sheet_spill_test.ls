@@ -1,6 +1,6 @@
 // Spills are derived grid values, not stored cells.
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 function() {
 let start=m.initial(m.blank())

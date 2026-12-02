@@ -4,6 +4,53 @@ const {renderFixtures, rgb, layoutCount: layouts, loggedResult} = require('./ren
 const {scriptResultFixture}=require('./script_result_fixture.cjs');
 const render = renderFixtures('dataset-metadata');
 
+for (const mode of ['unrelated-attr', 'unrelated-container', 'direct', 'shadow-selector']) {
+    test(`metadata preserves attribute value dependencies through ${mode}`, async () => {
+        const content = mode === 'direct' ? 'attr(data-phase)'
+            : mode === 'unrelated-attr' ? 'attr(data-measure)' : '"AA"';
+        const dependent = !mode.startsWith('unrelated');
+        const shadow = mode === 'shadow-selector';
+        const query = mode === 'unrelated-container';
+        const box = `<style>#measure,.reference{display:inline-block;font:20px/1 monospace}
+            #measure::before{content:${content}}
+            ${query ? '#scope{container-type:inline-size;width:240px}@container(min-width:200px){#measure{height:20px}}' : ''}
+            ${shadow ? '#measure[data-phase="AAAAAAAA"]::before{content:"AAAAAAAA"}' : ''}</style>
+            <section id="scope"><div id="measure" data-measure="AA" data-phase="AA"></div></section>
+            <span class="reference" id="short">AA</span><span class="reference" id="long">AAAAAAAA</span>`;
+        function html(writes) {
+            return `<!doctype html><style>body{margin:0}</style>
+            ${shadow ? `<div id="host"><template shadowrootmode="open">${box}</template></div>` : box}
+            <script>
+              const root = ${shadow ? "document.getElementById('host').shadowRoot" : 'document'};
+              const measure = root.getElementById('measure');
+              const observer = new MutationObserver(() => {});
+              observer.observe(measure, {attributes:true,attributeOldValue:true});
+              const width = node => Math.round(node.getBoundingClientRect().width);
+              const short = width(root.getElementById('short')), long = width(root.getElementById('long'));
+              const geometry = [width(measure)];
+              for (let i=0; i<${writes}; i++) {
+                measure.dataset.phase = i%2 ? 'AAAAAAAA' : 'AA';
+                geometry.push(width(measure));
+              }
+              console.log('METADATA_VALUE_DEPENDENCY', JSON.stringify({geometry, short, long,
+                old:observer.takeRecords().map(entry => entry.oldValue)}));
+            </script>`;
+        }
+        const env = {...process.env, LAYOUT_PROFILE:'1'};
+        const baseline = await render(`${mode}-value-baseline`, html(0), env);
+        const actual = await render(`${mode}-value-writes`, html(10), env);
+        const result = loggedResult(actual.log, 'METADATA_VALUE_DEPENDENCY');
+        assert.ok(result.short > 0 && result.long > result.short);
+        assert.deepEqual(result.geometry, [result.short,
+            ...Array.from({length:10}, (_, i) => dependent && i%2 ? result.long : result.short)]);
+        assert.deepEqual(result.old, Array.from({length:10}, (_, i) => i>0 && i%2===0 ? 'AAAAAAAA' : 'AA'));
+        const before = layouts(baseline.log), after = layouts(actual.log);
+        assert.ok(before > 0, 'profiling must be active');
+        if (dependent) assert.ok(after > before, 'an actual dependency retains layout');
+        else assert.equal(after, before, 'other attribute values and size queries retain layout');
+    });
+}
+
 function resultFromLog(log,tag='DATASET_RESULT'){
     return loggedResult(log,tag);
 }

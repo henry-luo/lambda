@@ -2,12 +2,12 @@
 import dom
 import focus: lambda.ui.core.focus
 import workspace_shell: lambda.ui.workspace.shell
-import resources: ~~.mod_resources
-import m: .mod_model
-import art: .mod_artwork
-import scene: .mod_scene
-import present: .mod_present
-import raster: .mod_raster
+import resources: ~~.resources
+import m: .model
+import art: .artwork
+import scene: .scene
+import present: .present
+import raster: .raster
 import menus: lambda.ui.core.menu
 import keyboard: lambda.dom.keyboard
 

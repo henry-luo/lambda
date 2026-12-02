@@ -589,7 +589,7 @@ TEST(RadiantViewTest, DemoCommandLaunchesCatalogAndPreservesViewerOptions) {
         {"tetris", "#tetris[data-mode=ready]"},
         {"marble-drop", "#marble-drop[data-level='1']"},
         {"superlambda", "#superlambda[data-mode=ready]"},
-        {"scene3d", ".scene3d-index .demo-tile"},
+        {"scene", ".scene3d-index .demo-tile"},
         {"aquarium", "#aquarium #tank-scene"},
         {"hamster", "#hamster #cage-scene"},
         {"sheet", "#sheet-grid"},

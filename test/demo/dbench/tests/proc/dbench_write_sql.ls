@@ -1,6 +1,6 @@
 // S12.4.4v4: reviewed SQLite statements commit once and failures roll back.
 import sqlite: lambda.io.sqlite
-import changes: ~~.~~.mod_edit
+import changes: ~~.~~.edit
 
 pn main() {
     let path="temp/dbench-write-" ++ (uuid()^) ++ ".db"

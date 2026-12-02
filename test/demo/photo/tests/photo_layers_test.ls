@@ -1,5 +1,5 @@
-import layers: ~~.mod_layers
-import model: ~~.mod_model
+import layers: ~~.layers
+import model: ~~.model
 let initial = model.recipe()
 let text = layers.create(initial,"text","A <story> & a memory")
 let first = {*:initial,layers:[text]}

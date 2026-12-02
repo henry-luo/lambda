@@ -6,7 +6,7 @@
     <div id: "first", class: "panel",
       <div class: "lambda-chart-3d-interactive", tabindex: "0", style: "display:inline-block;touch-action:none", data-chart-picked: "",
         <div class: "lambda-chart-3d", width: 300, height: 240, role: "img", aria-label: "3D scientific chart", style: "position:relative;width:300px;height:240px",
-          <scene3d width: 300, height: 240, background: "#ffffff",
+          <scene width: 300, height: 240, background: "#ffffff",
             <camera fov: 60, near: 0.01, far: 100, type: 'perspective', position: [0, 0, 4], target: [0, 0, 0], up: [0, 1, 0], view_height: 3.5, width: 300, height: 240, aspect: 1.25, right: [1, 0, 0], vertical: [0, 1, 0], back: [0, 0, 1], tangent: 0.5773502691896256>
             <light type: 'ambient', color: "#ffffff", intensity: 0.5>
             <light type: 'directional', color: "#ffffff", intensity: 0.7, position: [3, 5, 4]>
@@ -38,7 +38,7 @@
     <div id: "second", class: "panel",
       <div class: "lambda-chart-3d-interactive", tabindex: "0", style: "display:inline-block;touch-action:none", data-chart-picked: "",
         <div class: "lambda-chart-3d", width: 300, height: 240, role: "img", aria-label: "3D scientific chart", style: "position:relative;width:300px;height:240px",
-          <scene3d width: 300, height: 240, background: "#ffffff",
+          <scene width: 300, height: 240, background: "#ffffff",
             <camera fov: 60, near: 0.01, far: 100, type: 'perspective', position: [0, 0, 4], target: [0, 0, 0], up: [0, 1, 0], view_height: 3.5, width: 300, height: 240, aspect: 1.25, right: [1, 0, 0], vertical: [0, 1, 0], back: [0, 0, 1], tangent: 0.5773502691896256>
             <light type: 'ambient', color: "#ffffff", intensity: 0.5>
             <light type: 'directional', color: "#ffffff", intensity: 0.7, position: [3, 5, 4]>

@@ -1,4 +1,4 @@
-import game: ~~.mod_model
+import game: ~~.model
 
 // enter the builder through the pattern picker before exercising its transitions.
 fn begin_builder(seed=42,id="pair") any^ => game.choose_pattern(game.new_game(seed),id)

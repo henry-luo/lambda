@@ -1,7 +1,7 @@
 // PG17 / S12.1.1v3: shared smooth surfaces keep character proportions in the recipe.
-import s: lambda.scene3d
-import v: lambda.scene3d.camera
-import shapes: lambda.scene3d.shape
+import s: lambda.scene
+import v: lambda.scene.camera
+import shapes: lambda.scene.shape
 import primitive: .primitive
 
 let PROFILES={

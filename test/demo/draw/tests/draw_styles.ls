@@ -1,5 +1,5 @@
-import model: ~~.mod_model
-import shapes: ~~.mod_shapes
+import model: ~~.model
+import shapes: ~~.shapes
 import geom: lambda.editor.draw.geometry
 let st = model.initial()
 len(model.kinds) == 12

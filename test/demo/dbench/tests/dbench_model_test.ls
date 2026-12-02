@@ -1,4 +1,4 @@
-import m: ~~.mod_model
+import m: ~~.model
 
 let schema=[["items",false,"id","INTEGER",false,1],["items",false,"name","TEXT",true,0],
     ["names",true,"name","TEXT",true,0]]

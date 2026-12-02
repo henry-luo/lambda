@@ -1,6 +1,6 @@
-import fixture: .mod_fixture
-import ai: ~~.mod_ai
-import combat: ~~.mod_combat
+import fixture: ._fixture
+import ai: ~~.ai
+import combat: ~~.combat
 let rules = fixture.rules
 let level = fixture.level([fixture.thing(3004)])
 let arena = fixture.map_data(level)

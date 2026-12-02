@@ -403,7 +403,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#cage-scene",
       "width": 900,
       "height": 630,
@@ -416,7 +416,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#cage-scene",
       "width": 450,
       "height": 315,

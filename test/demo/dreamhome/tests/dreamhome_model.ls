@@ -1,12 +1,12 @@
 // The Dreamhome planner's pure parts: the catalog, the starter homes, home
 // edits with joined corners, floors, the plan and the 3D scene, and picking.
-import s: lambda.scene3d
-import D: ~~.~~.mod_document
-import C: ~~.mod_catalog
-import M: ~~.mod_model
-import T: ~~.mod_templates
-import P: ~~.mod_plan
-import S: ~~.mod_scene
+import s: lambda.scene
+import D: ~~.~~.document
+import C: ~~.catalog
+import M: ~~.model
+import T: ~~.templates
+import P: ~~.plan
+import S: ~~.scene
 
 fn view_state(home, mode) => {view2d: {cx: 500.0, cy: 400.0, zoom: .5}, tool: "select", sel: null, dims: true, mode3d: mode,
     walker: {x: 450.0, y: 650.0, yaw: -90.0, pitch: 0.0}, orbit: {*:S.framing(home), yaw: .65, pitch: .82}, cutaway: false, evening: false}

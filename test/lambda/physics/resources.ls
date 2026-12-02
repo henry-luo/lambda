@@ -1,12 +1,12 @@
 import physics: lambda.physics
-import scene3d: lambda.scene3d
+import scene3d: lambda.scene
 
 let vertices=[[-8.0,0.0,-8.0],[8.0,0.0,-8.0],[-8.0,0.0,8.0],[8.0,0.0,8.0]]
 let indices=[[0,2,1],[1,2,3]]
 let tetra=[[0.0,0.0,0.0],[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]]
 let grid={rows:2,columns:2,heights:[[0.0,0.0],[0.0,2.0]],'cell-size':[2.0,2.0]}
 fn shape(id:string,kind:symbol,resource:string,data:map,referenced:bool) element^ => physics.collider(id,kind,if (referenced) {geometry:resource} else data)
-fn world(referenced:bool) element^ => <scene3d camera:"camera",
+fn world(referenced:bool) element^ => <scene camera:"camera",
     <camera id:"camera",type:'perspective',position:[0.0,4.0,8.0]>
     <physics timestep:0.01>
     <'rigid-body' id:"floor",type:'fixed',shape("floor-shape",'mesh',"floor-data",{vertices:vertices,indices:indices},referenced)>
@@ -30,14 +30,14 @@ let in_trace=physics.simulate(inline,{steps:400,sample_every:100})^;
  ref_trace==in_trace,physics.query(referenced,requests)^==physics.query(inline,requests)^,
  abs(ref_trace.frames[0].bodies[2].mass-1.0/6.0)<1e-10]
 
-let flat=<scene3d <physics><'rigid-body' id:"floor",type:'fixed',<collider id:"shape",shape:'mesh',geometry:"triangle">>
+let flat=<scene <physics><'rigid-body' id:"floor",type:'fixed',<collider id:"shape",shape:'mesh',geometry:"triangle">>
     <resources <geometry id:"triangle",type:'buffer',positions:[0,0,0,0,0,2,2,0,0]>>>
 let hit=physics.query(flat,[{type:"ray",origin:[0.5,2.0,0.5],direction:[0.0,-1.0,0.0]}])^;
 [physics.validate(flat)^,hit[0].body=="floor",abs(hit[0].distance-2.0)<1e-8,
- physics.validate(<scene3d <physics><'rigid-body' id:"floor",type:'fixed',<collider id:"shape",shape:'mesh',geometry:"triangle">>
+ physics.validate(<scene <physics><'rigid-body' id:"floor",type:'fixed',<collider id:"shape",shape:'mesh',geometry:"triangle">>
     <resources <geometry id:"triangle",type:'buffer',positions:[0,0,0,0,0,2,2,0,0],indices:[]>>>)^]
 
-fn rejected(definitions:array,options:map={}) bool => physics_validate(<scene3d <physics>
+fn rejected(definitions:array,options:map={}) bool => physics_validate(<scene <physics>
     <'rigid-body' id:"body",type:'fixed',<collider *:{id:"shape",shape:'convex',geometry:"data",*:options}>>
     <resources *definitions>>) is error
 let definition=physics.geometry("data",'convex',{vertices:tetra})
@@ -54,4 +54,4 @@ let buffer=<geometry id:"data",type:'buffer',positions:[for (p in tetra) *p]>;
  rejected([physics.geometry("data",'mesh',{vertices:vertices,indices:[0,2,9]})],{shape:'mesh'}),
  rejected([physics.geometry("data",'heightfield',{*:grid,heights:[0,1]})],{shape:'heightfield'}),
  rejected([buffer],{shape:'mesh'}),
- (physics_validate(<scene3d <physics> definition>) is error)]
+ (physics_validate(<scene <physics> definition>) is error)]

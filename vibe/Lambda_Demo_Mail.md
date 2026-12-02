@@ -47,7 +47,7 @@ retains GC pointers), D6.3.3 (precise rooting in native helpers). Where no
 
 **Related records:** [Finder demo](Lambda_Demo_Finder.md) (viewport-windowed
 rows, preview panel, Quick Look), [Photo album demo](Lambda_Demo_Photo_Album.md)
-(proposal shape, shared `test/demo/mod_publish.ls`),
+(proposal shape, shared `test/demo/publish.ls`),
 [archive package](Lambda_Pkg_Archive.md) (needs the same document-owned tasks
 and task-to-view messages), [readability package](Lambda_Pkg_Readability.md)
 (HTML cleaning that the mail sanitizer reuses), the `.eml` reader
@@ -671,9 +671,9 @@ visible rows.
 | Module | Kind | Role |
 |---|---|---|
 | `test/demo/mail/mail.ls` | entry | Window shell, session state view, event handlers |
-| `test/demo/mail/mod_ui.ls` | `fn` | Sidebar, list rows, viewer, compose markup |
-| `test/demo/mail/mod_model.ls` | `fn` | Selection, sorting, filtering, unified Inbox |
-| `test/demo/mail/mod_sync.ls` | `pn` | The per-account sync task: open, select, fetch, idle, apply actions |
+| `test/demo/mail/ui.ls` | `fn` | Sidebar, list rows, viewer, compose markup |
+| `test/demo/mail/model.ls` | `fn` | Selection, sorting, filtering, unified Inbox |
+| `test/demo/mail/sync.ls` | `pn` | The per-account sync task: open, select, fetch, idle, apply actions |
 | `test/demo/mail/mod_store.ls` | `pn` | Index load and coalesced atomic save, pending queue, message file placement, cleanup (§5.4) |
 | `lambda.mail.imap` | `fn` | Command building, response interpretation, modified UTF-7 |
 | `lambda.mail.mime` | `fn` | Part tree helpers over `input-eml`, `format=flowed`, `cid:` mapping |
@@ -691,7 +691,7 @@ Package import paths follow D9.3.4. The names above are working names.
 
 - **From Finder:** the retained row window, the preview panel and Quick Look,
   and ZIP attachments as navigable containers.
-- **From `test/demo/mod_publish.ls`:** write-only-on-change DOM updates.
+- **From `test/demo/publish.ls`:** write-only-on-change DOM updates.
 - **From the readability package:** tag stripping, `<noscript>` handling,
   script removal, and `img`/`srcset` rewriting.
 - **From the existing parsers:** `input-eml.cpp` for MIME, `doc.misc.eml()` for

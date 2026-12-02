@@ -15,6 +15,30 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-136"></a>
+
+- [LI-136 — Scene asset imports retain redundant geometry and embedded image copies](<Lib_Input_Issue_Ledger (fixed).md#li-136>).
+
+<a id="li-135"></a>
+
+- [LI-135 — Repeated sibling reconstruction during DOM appends](<Lib_Input_Issue_Ledger (fixed).md#li-135>).
+
+<a id="li-134"></a>
+
+- [LI-134 — Repeated ownership scans during DOM child relinking](<Lib_Input_Issue_Ledger (fixed).md#li-134>).
+
+<a id="li-133"></a>
+
+- [LI-133 — DOM physics scene attributes lose structured collision groups](<Lib_Input_Issue_Ledger (fixed).md#li-133>).
+
+<a id="li-132"></a>
+
+- [LI-132 — glTF export rejects transmission with alpha coverage](<Lib_Input_Issue_Ledger (fixed).md#li-132>).
+
+<a id="li-131"></a>
+
+- [LI-131 — Physics scene ID compilation scales quadratically](<Lib_Input_Issue_Ledger (fixed).md#li-131>).
+
 <a id="li-130"></a>
 
 - [LI-130 — Attribute reads scanned all managed DOM backings](<Lib_Input_Issue_Ledger (fixed).md#li-130>).

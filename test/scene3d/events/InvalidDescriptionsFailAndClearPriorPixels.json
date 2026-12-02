@@ -8,7 +8,7 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene"
     },
@@ -17,7 +17,7 @@
       "js": "document.getElementById(\"main\").setAttribute(\"far\",\"0.01\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false,
@@ -32,7 +32,7 @@
       "js": "document.getElementById(\"object\").setAttribute(\"scale\",\"nan 1 1\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false
@@ -50,7 +50,7 @@
       "js": "document.getElementById(\"object\").setAttribute(\"instances\",\"1 0 0 0 0 1 0 0 0 0 1 0 1e38 0 0 1 1 0 0 0 0 1 0 0 0 0 1 0 1e38 0 0 1\")"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false,
@@ -62,10 +62,10 @@
     },
     {
       "type": "script",
-      "js": "document.getElementById('object').removeAttribute('instances');make('scene3d',scene,{id:'nested'})"
+      "js": "document.getElementById('object').removeAttribute('instances');make('scene',scene,{id:'nested'})"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false,
@@ -76,7 +76,7 @@
       "js": "document.getElementById('nested').remove();make('camera',scene,{id:'main'})"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "success": false,

@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 fn nodes(n) any^ => [n, *[for (c in ((content(n)) ^ { [] })) *nodes(c)]]
 fn by_id(n, id) => [for (v in ((nodes(n)) ^ { [] }) where v.id == id) v][0]
 fn by_tag(n, tag) => [for (v in ((nodes(n)) ^ { [] }) where ((name(v) == tag) ^ { false })) v]

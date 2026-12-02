@@ -2,13 +2,13 @@
 
 **Date:** 2026-10-28. **Status:** informative review of the current checkout and recorded validation; no new benchmark was run for this review.
 
-**Scope:** native `lambda.scene3d` capabilities compared with Three.js, distinguished from running Three.js inside LambdaJS. This review introduces no design rulings. Pure scene construction follows **S12.1.1v3** in the [formal semantics](../../doc/Lambda_Formal_Semantics.md).
+**Scope:** native `lambda.scene` capabilities compared with Three.js, distinguished from running Three.js inside LambdaJS. This review introduces no design rulings. Pure scene construction follows **S12.1.1v3** in the [formal semantics](../../doc/Lambda_Formal_Semantics.md).
 
 **Lambda now has a capable core 3D renderer, but Three.js remains substantially broader and more extensible.** Current native shader, postprocessing and outdoor profiles are recorded below; complete Three.js compatibility is not claimed.
 
 There are two comparisons to distinguish:
 
-- **Native Lambda 3D:** `lambda.scene3d` describes scenes as Lambda elements; Radiant renders them.
+- **Native Lambda 3D:** `lambda.scene` describes scenes as Lambda elements; Radiant renders them.
 - **Three.js inside Lambda:** LambdaJS already runs unmodified Three.js **0.186.1**, including selected controls and postprocessing addons. Compatibility is validated for selected workloads, rather than the entire Three.js feature set. See the [demo documentation](../../test/demo/scene3d/README.md) and [WebGL Phase III evidence](../impl/Radiant_WebGL_Phase3.md).
 
 For the **native renderer**, the current checkout compares as follows:

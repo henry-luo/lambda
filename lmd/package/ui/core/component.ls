@@ -10,6 +10,8 @@ pub fn has(props, key) => key at props
 pub fn option(props, key, fallback) => if (has(props,key)) props[key] else fallback
 pub fn text(value) string => if (value == null) "" else string(value)
 pub fn px(value) => string(value) ++ "px"
+// Computed lengths use pixels; non-length values such as normal have no numeric contribution.
+pub fn computed_pixels(value) => float(slice(value, 0, max(0, len(value) - 2))) ^ { 0.0 }
 // dimensions accept a single nonnegative CSS length; arbitrary declarations are never lengths.
 type css_unsigned_number = \("+"? ("\d"+ ("." "\d"*)? | "." "\d"+) (("e" | "E") ("+" | "-")? "\d"+)?)
 let css_length_units = ["px","em","rem","%","vw","vh","vmin","vmax","ch","ex","cm","mm","in","pt","pc"]

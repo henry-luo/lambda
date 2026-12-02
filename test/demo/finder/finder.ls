@@ -1,13 +1,14 @@
 // S12.1.3 / D5.5.1: keep the native shell and controls; update retained regions in handlers.
 import dom
 import workspace_shell: lambda.ui.workspace.shell
-import resources: ~~.mod_resources
-import model: .mod_model
-import files: .mod_io
-import ui: .mod_ui
-import thumbs: .mod_thumbnails
+import resources: ~~.resources
+import model: .model
+import files: .io
+import ui: .ui
+import thumbs: .thumbnails
 import updates: lambda.ui.core.publish
 import splitter: lambda.ui.core.splitter
+import component: lambda.ui.core.component
 
 let BASE = url_resolve(resources.entry_uri()^,".")
 let CWD = sys.proc.self.cwd
@@ -24,6 +25,83 @@ let INITIAL = model.listing(model.initial(START),START,files.read_folder(START)^
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target),"finder")
 fn node(owner,id) => dom.get_element_by_id(owner,id)
 fn modal_id(st) => if (st.operation != null) "operation-dialog" else if (st.dialog) "go-dialog" else if (st.look) "quick-look" else ""
+// Column scroll events do not bubble; a capture listener reaches retained columns.
+pn column_scroll(evt) {
+    if (dom.matches(evt.target,".column-list")) {
+        let owner = owner_of(evt)
+        dom.dispatch(owner,{type:"finder_measure",bubbles:false})
+    }
+}
+// Drag listeners share the event's transfer and delegate file policy to the session.
+pn clear_drop(owner) {
+    let target = dom.query_selector(owner,"[data-drag-over='true']")
+    if (target != null) dom.remove_attribute(target,"data-drag-over")
+}
+fn drop_destination(owner,target) {
+    let row = dom.closest(target,".file")
+    let location = dom.closest(target,"[data-location]")
+    let column = dom.closest(target,".file-column")
+    let port = dom.closest(target,"#files")
+    if (row != null) (if (dom.get_attribute(row,"data-readonly") != "true" and dom.get_attribute(row,"data-dir") == "true")
+        {node:row,path:dom.get_attribute(row,"data-path")} else null)
+    else if (location != null) (if (dom.get_attribute(location,"data-readonly") != "true")
+        {node:location,path:dom.get_attribute(location,"data-location")} else null)
+    else if (column != null) (if (dom.get_attribute(column,"data-readonly") != "true")
+        {node:column,path:dom.get_attribute(column,"data-folder")} else null)
+    else if (port != null and dom.get_attribute(owner,"data-readonly") != "true")
+        {node:port,path:dom.get_attribute(owner,"data-path")}
+    else null
+}
+pn drag_start(evt) {
+    let owner = owner_of(evt)
+    let row = dom.closest(evt.target,".file")
+    let operation = dom.get_attribute(owner,"data-operation")
+    if (row == null or dom.get_attribute(row,"data-readonly") == "true" or
+        (operation != null and operation != "") or dom.get_attribute(owner,"data-dialog") == "true" or
+        dom.get_attribute(owner,"data-look") == "true") { evt.prevent_default()^; return }
+    let path = dom.get_attribute(row,"data-path")
+    let column = dom.get_attribute(row,"data-column")
+    dom.dispatch(owner,{type:"finder_drag_start",bubbles:false,detail:{path:path,column:if (column == null) -1 else int(column)}})
+    dom.drag_set_effect(evt,"effectAllowed","move")
+    dom.drag_set_data(evt,"text/plain",path)
+}
+pn drag_over(evt) {
+    let owner = owner_of(evt)
+    clear_drop(owner)^
+    if (dom.get_attribute(owner,"data-dragging") != "true") { return }
+    let destination = drop_destination(owner,evt.target)^
+    if (destination == null) { return }
+    evt.prevent_default()^
+    dom.drag_set_effect(evt,"dropEffect","move")
+    dom.set_attribute(destination.node,"data-drag-over","true")
+}
+pn drag_leave(evt) {
+    let owner = owner_of(evt)
+    let target = dom.query_selector(owner,"[data-drag-over='true']")
+    if (target != null and not dom.contains(target,evt.relatedTarget)) clear_drop(owner)^
+}
+pn drag_drop(evt) {
+    let owner = owner_of(evt)
+    let destination = drop_destination(owner,evt.target)^
+    clear_drop(owner)^
+    if (dom.get_attribute(owner,"data-dragging") != "true" or destination == null) { return }
+    evt.prevent_default()^
+    dom.dispatch(owner,{type:"finder_drop",bubbles:false,detail:{folder:destination.path}})
+}
+pn drag_end(evt) {
+    let owner = owner_of(evt)
+    clear_drop(owner)^
+    dom.dispatch(owner,{type:"finder_drag_end",bubbles:false})
+}
+pn drag_key(evt) {
+    let owner = owner_of(evt)
+    if (evt.key == "Escape" and dom.get_attribute(owner,"data-dragging") == "true") {
+        clear_drop(owner)^
+        dom.dispatch(owner,{type:"finder_drag_end",bubbles:false})
+        evt.prevent_default()^
+        evt.stop_propagation()^
+    }
+}
 pn region(owner,id,markup) {
     let target = node(owner,id)
     // avoid retiring the clicked row between the first and second click of a double-click.
@@ -299,10 +377,32 @@ pn dispatch(owner,st,action,destination=null) {
     return next
 }
 
+// Measure the laid-out cells so the model's virtual window tracks responsive CSS.
+pn viewport_measurements(owner,mode) {
+    let ports = if (mode == "columns") dom.query_selector_all(owner,".column-list") else [node(owner,"files")]
+    return [for (port in ports, let rows = dom.query_selector(port,".listing-rows"),
+        let row = if (rows == null) null else dom.query_selector(rows,".file") where row != null)
+        (let box = dom.bounding_box(row), let rowbox = dom.bounding_box(rows),
+         let gap = component.computed_pixels(dom.computed_style(rows,"row-gap")),
+         let column_gap = component.computed_pixels(dom.computed_style(rows,"column-gap")),
+         let padding = component.computed_pixels(dom.computed_style(rows,"padding-top")),
+         let width = rowbox.width - component.computed_pixels(dom.computed_style(rows,"padding-left")) -
+             component.computed_pixels(dom.computed_style(rows,"padding-right")),
+         let column = dom.closest(port,".file-column"), let metrics = dom.scroll_metrics(port),
+        {path:if (column != null) dom.get_attribute(column,"data-folder") else dom.get_attribute(owner,"data-path"),
+         mode:mode,top:dom.scroll_state(port).y,height:metrics.client_height,row_height:box.height,gap:gap,padding:padding,
+         columns:if (mode == "icons") max(1,int(round((width+column_gap)/(box.width+column_gap)))) else 1})]
+}
+
 view <finder_session> state session:INITIAL { ~.rendered }
 on finder_activate(evt) {
     if (evt.event_phase != 2) { return 'pass' }
-    session = publish(evt.target,{*:session,viewports:evt.detail.viewports})
+    session = publish(evt.target,{*:session,viewports:viewport_measurements(evt.target,session.mode)})
+    return 'handled'
+}
+on finder_measure(evt) {
+    if (evt.event_phase != 2) { return 'pass' }
+    dom.dispatch(evt.target,{type:"finder_viewport",bubbles:false,detail:{viewports:viewport_measurements(evt.target,session.mode)}})
     return 'handled'
 }
 on finder_thumbnails(evt) {
@@ -335,6 +435,11 @@ on finder_resize(evt) {
     session = publish(owner,{*:session,thumbnails:thumbnails,menu:null})
     // responsive sidebar sizing settles after the resize event; clamp against that frame's geometry.
     dom.request_frame(owner,"finder_measure")
+    return 'pass'
+}
+on resize(evt) {
+    let owner = dom.get_element_by_id(dom.root_node(evt.target),"finder")
+    if (owner != null) dom.dispatch(owner,{type:"finder_resize",bubbles:false})
     return 'pass'
 }
 on closerequest(evt) {
@@ -564,8 +669,20 @@ on keydown(evt) {
     }
     return 'pass'
 }
+// Register on the committed document tree before input, then measure after layout.
+view <finder_document> { ~.rendered }
+on load(evt) {
+    let owner = dom.get_element_by_id(evt.target,"finder")
+    dom.watch_window(owner,"resize",true)
+    owner.add_event_listener("scroll",column_scroll,true)^
+    for (entry in [{name:"dragstart",handler:drag_start},{name:"dragover",handler:drag_over},
+        {name:"dragleave",handler:drag_leave},{name:"drop",handler:drag_drop},{name:"dragend",handler:drag_end}])
+        owner.add_event_listener(entry.name,entry.handler,false)^
+    owner.add_event_listener("keydown",drag_key,true)^
+    dom.request_frame(owner,"finder_activate")
+    return 'handled'
+}
 <html lang:"en",<head <meta charset:"UTF-8"><meta name:"viewport",content:"width=device-width, initial-scale=1">
     <title "Finder — Lambda"><style workspace_shell.css><link rel:"stylesheet",href:url_resolve(BASE,"finder.css")>>
-    <body class:"workspace-shell",style:workspace_shell.variables({primary:"#388de0",text:"#303741",background:"#f6f7f9"})^,apply(<finder_session rendered:ui.tree(INITIAL,PLACES)>);
-        <script src:url_resolve(BASE,"finder.js")>>
+    apply(<finder_document rendered:<body class:"workspace-shell",style:workspace_shell.variables({primary:"#388de0",text:"#303741",background:"#f6f7f9"})^,apply(<finder_session rendered:ui.tree(INITIAL,PLACES)>)>>)
 >

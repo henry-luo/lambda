@@ -1,6 +1,6 @@
 // Array function results retain their shape inside callable formula plans.
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 fn make_result(sheet) {
     function calculate(expr) any^ => f.raw_value({*:sheet,cells:[*sheet.cells,{row:8,col:4,raw:expr}]},8,4)

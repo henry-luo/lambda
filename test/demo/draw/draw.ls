@@ -2,10 +2,10 @@
 import dom
 import focus: lambda.ui.core.focus
 import workspace_shell: lambda.ui.workspace.shell
-import resources: ~~.mod_resources
-import model: .mod_model
-import scene: .mod_scene
-import present: .mod_present
+import resources: ~~.resources
+import model: .model
+import scene: .scene
+import present: .present
 import geom: lambda.editor.draw.geometry
 import interaction: lambda.editor.draw.interaction
 import codec: lambda.editor.draw.codec

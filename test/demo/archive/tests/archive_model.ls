@@ -3,7 +3,7 @@
 // table, requests and labels (vibe/Lambda_Pkg_Archive.md §9).
 import archive: lambda.archive
 import config: lambda.archive.config
-import model: ~~.mod_model
+import model: ~~.model
 
 // the demo's configuration is clean, and its rules classify as the demo expects
 let cfg_value = input("test/demo/archive/archive.yaml", 'yaml')^

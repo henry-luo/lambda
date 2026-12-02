@@ -17,7 +17,7 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garden",
       "name": "initial"
     },
@@ -42,7 +42,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#garden",
       "reference": "initial",
       "count": {

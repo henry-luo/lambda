@@ -14,7 +14,7 @@
         "Culling">
       <button id: "lod",
         "LOD">
-      <scene3d id: "scene", camera: "camera", width: 192, height: 192, background: "#000000", style: "display:block", frustum-culling: true, data-revision: 0,
+      <scene id: "scene", camera: "camera", width: 192, height: 192, background: "#000000", style: "display:block", frustum-culling: true, data-revision: 0,
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 10.2], target: [0, 0, 0], id: "camera", view_height: 4>
         <resources
           <geometry type: 'box', size: [0.4, 0.4, 0.4], id: "box">

@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-let scene=<scene3d <physics gravity:[0.0,0.0,0.0]>
+let scene=<scene <physics gravity:[0.0,0.0,0.0]>
     <'rigid-body' id:"probe",type:'fixed',<collider id:"probe-shape",shape:'sphere',radius:0.5,sensor:true,groups:{membership:0}>>
     <'rigid-body' id:"near",type:'fixed',position:[3.0,0.0,0.0],<collider id:"near-shape",shape:'box',size:[0.02,4.0,4.0],groups:{membership:1}>>
     <'rigid-body' id:"far",type:'fixed',position:[6.0,0.0,0.0],<collider id:"far-shape",shape:'box',size:[0.02,4.0,4.0],groups:{membership:2}>>

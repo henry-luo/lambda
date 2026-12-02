@@ -1,7 +1,7 @@
 // S1.6 / PG12.9: batch transforms and distance samples equal their scalar oracles.
 import g: lambda.chart.geometry
-import t: lambda.scene3d.transform
-import s: lambda.scene3d
+import t: lambda.scene.transform
+import s: lambda.scene
 import c: lambda.procart.scene
 let ring=[[-2.0,-1.0],[2.0,-1.0],[1.0,2.0],[0.0,0.0],[-2.0,1.0],[-2.0,1.0]]
 let points=[for (i in 0 to 79) [sin(float(i))*3.0,cos(float(i)*1.7)*2.0]]

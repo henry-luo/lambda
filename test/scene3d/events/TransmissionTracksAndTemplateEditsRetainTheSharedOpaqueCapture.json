@@ -9,13 +9,13 @@
   "events": [
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "plain"
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "plain"
     },
@@ -27,7 +27,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "plain",
       "count": {
@@ -36,13 +36,13 @@
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "coated"
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "material_links": {
@@ -56,7 +56,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "configure",
       "clip": "glass-change",
@@ -64,20 +64,20 @@
       "clamp": true
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "play",
       "clip": "glass-change"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "seek",
       "seconds": 0
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "plain",
       "count": {
@@ -86,19 +86,19 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "playing"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "seek",
       "seconds": 1
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "coated",
       "count": {
@@ -107,7 +107,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "material_links": {
@@ -121,19 +121,19 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "stop",
       "clip": "glass-change"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "target": "#scene",
       "op": "lose_context"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "reference": "coated",
       "count": {
@@ -142,19 +142,19 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "settled"
     },
     {
       "type": "snapshot_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "repeat"
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "material_links": {

@@ -1,6 +1,6 @@
-import files: ~~.mod_io
-import document: ~~.mod_document
-import model: ~~.mod_model
+import files: ~~.io
+import document: ~~.document
+import model: ~~.model
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

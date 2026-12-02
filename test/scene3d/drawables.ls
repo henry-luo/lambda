@@ -1,6 +1,6 @@
 // S12.1.1v3 / D5.5.3: style tracks change retained drawable uniforms.
 import dom
-import s: lambda.scene3d
+import s: lambda.scene
 fn stage(size) element => s.scene([
     s.camera({id:"camera",type:'orthographic',position:[0.0,0.0,4.0],view_height:4.0}),
     s.points(s.geometry([-1.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0],{colors:[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}),s.material(),{id:"cloud",size:size}),

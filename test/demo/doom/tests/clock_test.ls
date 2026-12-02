@@ -1,6 +1,6 @@
-import fixture: .mod_fixture
-import sim: ~~.mod_sim
-import controls: ~~.mod_input
+import fixture: ._fixture
+import sim: ~~.sim
+import controls: ~~.input
 let rules = fixture.rules
 let level = fixture.level([])
 let arena = fixture.map_data(level)

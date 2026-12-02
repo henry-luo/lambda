@@ -1,5 +1,5 @@
 // Library build, ordering, scopes and search over the committed fixture manifest.
-import L: ~~.mod_library
+import L: ~~.library
 
 let manifest = input("test/demo/photo-album/fixture/photos.json", 'json')^
 let present = [for (i, p in manifest.photos) {photo:i % 6 != 5, thumb:i % 3 != 2}]

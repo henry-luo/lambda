@@ -1,8 +1,8 @@
 // PG17 / S12.1.1v3: sculpted forms, strict recipes, reusable geometry and legacy replay.
 import A: lambda.procart.avatar
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
-import v: lambda.scene3d.camera
+import s: lambda.scene
+import t: lambda.scene.transform
+import v: lambda.scene.camera
 fn recipe(form) element => <avatar version:1,generator_version:2,seed:2026,form:form,ear_shape:"round",outfit:"shirt",accessory:"none",marking:"plain",parameters:{},appearance:{}>
 let models=[for (form in A.FORMS) A.generate(recipe(form))^]
 let spirit=A.generate(<avatar *:{*:map(recipe("genie")),accessory:"cap",ear_shape:"pointed"}>)^

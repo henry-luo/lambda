@@ -646,11 +646,20 @@ extern "C" Item dom_realm_custom_element_upgrade(Item element) {
     return owner.get();
 }
 
+static void custom_element_report_constructor_error(Item error) {
+    char message[256];
+    js_error_lane_format(error, message, sizeof(message));
+    log_error("custom-element upgrade: constructor failed: %s", message);
+}
+
 extern "C" void dom_realm_custom_element_connection(Item element, bool connected) {
     if (!dom_realm_active()) return;
     RootFrame roots(3);
     Rooted<Item> owner(roots, connected ? dom_realm_custom_element_upgrade(element) : element);
-    if (item_is_error(owner.get())) { log_error("custom-element upgrade: constructor failed"); return; }
+    if (item_is_error(owner.get())) {
+        custom_element_report_constructor_error(owner.get());
+        return;
+    }
     Rooted<Item> state(roots, custom_element_state(owner.get(), false));
     if (get_type_id(state.get()) != LMD_TYPE_MAP ||
             js_get_key_cstr(state.get(), "custom").item != ITEM_TRUE) return;
@@ -789,8 +798,28 @@ static Item _custom_elements_when_defined(Item /*callee*/, Item registry, Item* 
     return promise_root.get();
 }
 
+static Item _custom_elements_upgrade(Item /*callee*/, Item registry, Item* args,
+        int argc, uint64_t* /*result_home*/) {
+    Item current = js_get_key_default(js_get_global_this(), js_name_item("customElements"));
+    if (registry.item != current.item || !_custom_elements_is_registry(registry))
+        return js_throw_type_error("CustomElementRegistry.upgrade called on incompatible receiver");
+    JS_ROOTS(roots, candidates, dom_custom_element_upgrade_candidates(argc && args ? args[0] : ItemNull),
+        candidate, ItemNull, result, ItemNull);
+    JS_RETURN_IF_ERROR(candidates.get());
+    for (int64_t index = 0; index < js_array_length(candidates.get()); index++) {
+        candidate.set(js_elements_get_int(candidates.get(), index));
+        if (dom_is_connected(dom_unwrap_element(candidate.get()))) {
+            dom_realm_custom_element_connection(candidate.get(), true);
+        } else {
+            result.set(dom_realm_custom_element_upgrade(candidate.get()));
+            if (item_is_error(result.get())) custom_element_report_constructor_error(result.get());
+        }
+    }
+    return make_js_undefined();
+}
+
 extern "C" void dom_install_custom_elements_global(void) {
-    RootFrame roots(7);
+    RootFrame roots(8);
     Rooted<Item> global_root(roots, js_get_global_this());
     js_dom_install_interface(global_root.get(), "CustomElementRegistry");
     Rooted<Item> ctor_root(roots, js_get_key_default(global_root.get(),
@@ -804,12 +833,16 @@ extern "C" void dom_install_custom_elements_global(void) {
         _custom_elements_get, 0, 1));
     Rooted<Item> when_defined_root(roots, js_new_native_payload_function(
         _custom_elements_when_defined, 0, 1));
+    Rooted<Item> upgrade_root(roots, js_new_native_payload_function(_custom_elements_upgrade, 0, 1));
     js_set_key_cstr(proto_root.get(), "define", define_root.get());
     js_set_key_cstr(proto_root.get(), "get", get_root.get());
     js_set_key_cstr(proto_root.get(), "whenDefined", when_defined_root.get());
+    js_set_function_name(upgrade_root.get(), js_name_item("upgrade"));
+    js_set_key_cstr(proto_root.get(), "upgrade", upgrade_root.get());
     js_mark_non_enumerable(proto_root.get(), js_name_item("define"));
     js_mark_non_enumerable(proto_root.get(), js_name_item("get"));
     js_mark_non_enumerable(proto_root.get(), js_name_item("whenDefined"));
+    js_mark_non_enumerable(proto_root.get(), js_name_item("upgrade"));
     if (get_type_id(registry_root.get()) != LMD_TYPE_MAP) {
         registry_root.set(js_map_collection_new());
         // The Map payload is a realm-private registry table; its public
@@ -1417,10 +1450,10 @@ static void _install_node_interface_members(Item global) {
     static const char* const node_mutators[] = {
         "appendChild", "removeChild", "insertBefore", "replaceChild", "normalize", NULL};
     static const char* const element_members[] = {
-        "tagName", "localName", "namespaceURI", "prefix", "attributes", "innerHTML",
+        "tagName", "localName", "namespaceURI", "prefix", "attributes", "innerHTML", "outerHTML", "part",
         "nextElementSibling", "previousElementSibling", "getAttribute", "setAttribute",
         "removeAttribute", "toggleAttribute", "hasAttribute", "hasAttributes", "getAttributeNames",
-        "getAttributeNS", "setAttributeNS", "removeAttributeNS", "matches", "closest",
+        "getAttributeNS", "setAttributeNS", "removeAttributeNS", "hasAttributeNS", "matches", "closest",
         "getElementsByTagName", "getElementsByClassName", "getBoundingClientRect",
         "getClientRects", "attachShadow", NULL};
     static const char* const attribute_node_members[] = {

@@ -3,8 +3,8 @@ import catalog: lambda.slide.animation
 import sample: lambda.slide.sample
 import html: lambda.slide.html
 import c: lambda.slide.common
-import m: ~~.~~.demo.slides.mod_model
-import a: ~~.~~.demo.slides.mod_animations
+import m: ~~.~~.demo.slides.model
+import a: ~~.~~.demo.slides.animations
 
 fn deck(effects) => <presentation width:400.0,height:240.0,<slide
     <shape id:"box",x:20.0,y:20.0,width:100.0,height:80.0,fill:"#ff0000",stroke:"#000000",stroke_width:4.0>

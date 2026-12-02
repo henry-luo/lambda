@@ -501,11 +501,11 @@ unchanged. Any future source reuse needs its own attribution/license review.
 
 | Current source | Reusable responsibility | Proposed destination / retained host code |
 |---|---|---|
-| `test/demo/draw/mod_model.ls` | Accessors, edits, validation, transforms, routing, selection, persistence | Split into `draw.model`, `commands`, `style`, `selection`, `routing`, `session`, and `codec`; keep starter/showcase content and app messages in the demo |
-| `test/demo/draw/mod_shapes.ls` | Catalog, outlines, graphics, boundary anchors | `draw.shapes` using shared `draw.geometry`; retain existing descriptors as built-ins |
-| `test/demo/draw/mod_paint.ls` | Strokes, patterns, arrowheads, text | `draw.paint`; parameterize presentation IDs and style defaults |
-| `test/demo/draw/mod_scene.ls` | Base SVG, edge labels, selection/handle layers, arrow previews | `draw.scene` and `widgets`; keep branded shell, app header, example buttons, file dialog, and status copy in the demo |
-| `test/demo/draw/mod_present.ls` | Camera conversion, canvas publication, retained property controls | `draw.viewport` math plus `draw.view`/widget procedures; retain host status and file-dialog synchronization |
+| `test/demo/draw/model.ls` | Accessors, edits, validation, transforms, routing, selection, persistence | Split into `draw.model`, `commands`, `style`, `selection`, `routing`, `session`, and `codec`; keep starter/showcase content and app messages in the demo |
+| `test/demo/draw/shapes.ls` | Catalog, outlines, graphics, boundary anchors | `draw.shapes` using shared `draw.geometry`; retain existing descriptors as built-ins |
+| `test/demo/draw/paint.ls` | Strokes, patterns, arrowheads, text | `draw.paint`; parameterize presentation IDs and style defaults |
+| `test/demo/draw/scene.ls` | Base SVG, edge labels, selection/handle layers, arrow previews | `draw.scene` and `widgets`; keep branded shell, app header, example buttons, file dialog, and status copy in the demo |
+| `test/demo/draw/present.ls` | Camera conversion, canvas publication, retained property controls | `draw.viewport` math plus `draw.view`/widget procedures; retain host status and file-dialog synchronization |
 | `test/demo/draw/draw.ls` | Gesture lifecycle, property previews, connection tools, shortcuts, capture | `draw.interaction` and `draw.view`; retain demo resource loading and file/example actions |
 | `test/demo/draw/draw.css` | Canvas/handle/widget presentation mixed with app styling | Extract scoped package styles; keep demo layout and branding local |
 | `lmd/package/editor/mod_geom.ls` | Vector/rect/path helpers plus drawing lookup/picking | Promote shared geometry to `draw.geometry`; model queries to `draw.model`; preserve old public functions through explicit forwarding |

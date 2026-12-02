@@ -49,23 +49,23 @@ colour, and a banner repeats the commands above.
 | File | Role |
 | --- | --- |
 | `photo-album.ls` | Entry point: session, publishing, grid mounting and event handlers |
-| `mod_library.ls` | The immutable library: ordering, albums, scopes and search |
-| `mod_grid.ls` | Justified row packing, the mounted row window, hit testing and zoom anchoring |
-| `mod_ui.ls` | Markup for the shell, grid rows, album cards, viewer and slideshow sheet |
-| `mod_collage.ls` | Collage model, template layouts, edits, history and credits |
-| `mod_collage_ui.ls` | Collage canvas markup (shared by the editor and exports) and the editor shell |
-| `mod_collage_app.ls` | Collage editor procedures: gestures, save/open and export through Radiant |
-| `mod_book.ls` | Album book model: pagination into templates and chapters, leaves, spreads and turn maths |
-| `mod_book_ui.ls` | Album book markup: pages, prints, leaves, spread bar and shell |
-| `mod_book_app.ls` | Album book procedures: leaf mounting, frame-driven turns, drags and jumps |
-| `mod_film.ls` | Memories film: chapters, shots and timing on the beat, and its lowering to a `lambda.slide` deck |
-| `mod_film_app.ls` | Film playback: an embedded player without controls, the film bar, scrubbing, chapters and the soundtrack |
-| `mod_score.ls` | The film's soundtrack, composed from the film plan; MIDI helpers in `../mod_midi.ls` |
-| `mod_places.ls` | Places: clusters of located photos for each zoom, as GeoJSON for `lambda.map` |
+| `library.ls` | The immutable library: ordering, albums, scopes and search |
+| `grid.ls` | Justified row packing, the mounted row window, hit testing and zoom anchoring |
+| `ui.ls` | Markup for the shell, grid rows, album cards, viewer and slideshow sheet |
+| `collage.ls` | Collage model, template layouts, edits, history and credits |
+| `collage_ui.ls` | Collage canvas markup (shared by the editor and exports) and the editor shell |
+| `collage_app.ls` | Collage editor procedures: gestures, save/open and export through Radiant |
+| `book.ls` | Album book model: pagination into templates and chapters, leaves, spreads and turn maths |
+| `book_ui.ls` | Album book markup: pages, prints, leaves, spread bar and shell |
+| `book_app.ls` | Album book procedures: leaf mounting, frame-driven turns, drags and jumps |
+| `film.ls` | Memories film: chapters, shots and timing on the beat, and its lowering to a `lambda.slide` deck |
+| `film_app.ls` | Film playback: an embedded player without controls, the film bar, scrubbing, chapters and the soundtrack |
+| `score.ls` | The film's soundtrack, composed from the film plan; MIDI helpers in `../mod_midi.ls` |
+| `places.ls` | Places: clusters of located photos for each zoom, as GeoJSON for `lambda.map` |
 | `world-outline.json` | A coarse hand-drawn land outline, the offline map background |
-| `mod_deck.ls` | Slideshow decks for `lambda.slide`: slide plan, layouts, notes and credits |
+| `deck.ls` | Slideshow decks for `lambda.slide`: slide plan, layouts, notes and credits |
 | `photo-album.css` | Styles |
-| `mod_corpus.ls` | Thumbnail and colour building shared by `_thumbs.ls` and `_fixture.ls` |
+| `corpus.ls` | Thumbnail and colour building shared by `_thumbs.ls` and `_fixture.ls` |
 | `_fetch.py` | Selects and downloads the Commons corpus; `--refresh`, `--verify`, `--no-download` |
 | `photos.json` | The pinned selection, with metadata and attribution |
 | `fixture/` | A committed synthetic corpus of 24 gradient images, made by `_fixture.ls` |

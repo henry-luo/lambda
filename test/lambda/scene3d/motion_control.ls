@@ -1,8 +1,8 @@
 // Motion M5: motion.control appends a <motion-controller> to a compiled
 // character group, resolving state clip names to clip IDs, and the scene
 // validator checks hand-written controllers (Lambda_Pkg_Motion.md §9.2).
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 let hero = motion.load("test/demo/scene3d/assets/motion/jump.bvh", {scale: 0.01, rig: 'cmu'})^
 let rigged = motion.attach(motion.mannequin(hero)^, {rise: motion.trim(hero, 0.2, 0.6)^, flip: motion.mirror(hero)^})^

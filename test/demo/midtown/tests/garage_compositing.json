@@ -1,0 +1,27 @@
+{
+  "name": "MidtownGarageCompositing",
+  "viewport": {"width": 1280, "height": 800},
+  "events": [
+    {"type": "wait", "ms": 500},
+    {"type": "click", "target": {"selector": "#start"}},
+    {"type": "wait", "ms": 500},
+    {"type": "click", "target": {"selector": "[data-act='garage']"}},
+    {"type": "wait", "ms": 1200},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-garage", "equals": "true"},
+    {"type": "assert_pixel", "x": 200, "y": 160, "min_g": 30, "min_b": 40, "force_render": false},
+    {"type": "click", "target": {"selector": "#car-porsche"}},
+    {"type": "wait", "ms": 500},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-vehicle", "equals": "porsche"},
+    {"type": "assert_pixel", "x": 200, "y": 160, "min_g": 30, "min_b": 40, "force_render": false},
+    {"type": "click", "target": {"selector": "#garage-close"}},
+    {"type": "wait", "ms": 500},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-garage", "equals": "false"},
+    {"type": "key_press", "key": "g"},
+    {"type": "wait", "ms": 500},
+    {"type": "assert_pixel", "x": 200, "y": 160, "min_g": 30, "min_b": 40, "force_render": false},
+    {"type": "click", "target": {"selector": "#paint-blue"}},
+    {"type": "wait", "ms": 500},
+    {"type": "assert_pixel", "x": 200, "y": 160, "min_g": 30, "min_b": 40, "force_render": false},
+    {"type": "click", "target": {"selector": "#garage-close"}}
+  ]
+}

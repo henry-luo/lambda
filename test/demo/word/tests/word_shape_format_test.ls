@@ -1,10 +1,10 @@
-import model: ~~.mod_model
-import shapes: ~~.mod_shapes
-import art: ~~.mod_wordart
-import formatting: ~~.mod_shape_format
-import layout: ~~.mod_object_layout
-import files: ~~.mod_io
-import objects: ~~.mod_objects
+import model: ~~.model
+import shapes: ~~.shapes
+import art: ~~.wordart
+import formatting: ~~.shape_format
+import layout: ~~.object_layout
+import files: ~~.io
+import objects: ~~.objects
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

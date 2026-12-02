@@ -21,7 +21,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -50,7 +50,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -98,13 +98,13 @@
       "js": "particleResult.emitters[0].live===3n&&particleResult.emitters[0].samples[2].sequence===2n&&particleResult.emitters[0].samples[2].depth===2n&&Math.abs(particleResult.emitters[0].samples[2].velocity[0])<1e-6"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "lose_context",
       "target": "#world"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,
@@ -133,7 +133,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#world",
       "width": 128,
       "height": 128,

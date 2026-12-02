@@ -1,5 +1,5 @@
 /* Greetings studio chrome: top bar, tool rail, panels, canvas, inspector, preview and dialogs.
-   Sizes here match CHROME in mod_ui.ls, which fits the card to the space left over. */
+   Sizes here match CHROME in ui.ls, which fits the card to the space left over. */
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { font: 13px -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #2b2330; background: #ece4dc; }
 button { font: inherit; color: inherit; }

@@ -79,7 +79,7 @@ cache and explicit resource lifetimes.
 
 The local demo uses official **Three.js 0.186.1**, revision
 `9b4a2ac29c63ccb43fd51c5661f2f873ac2c39b8`, without library patches.
-`test/demo/scene3d/vendor/three/manifest.json` records npm integrity and per-file
+`test/demo/js/scene3d/vendor/three/manifest.json` records npm integrity and per-file
 SHA256 hashes for `three.module.js`, `three.core.js`, `ImprovedNoise.js` and
 LICENSE. Every hash was verified against the original package.
 

@@ -32,15 +32,15 @@ with `{owner: 'document'}` (S13.3.1v2), so the service outlives the handler
 and is cancelled, with its jobs, when the window closes. Handlers reach it
 through the handle kept in the view's state. The service reports each job's
 messages through a callback that calls `dom.dispatch` on the app element; they
-arrive as `on job(evt)`, and `mod_model.ls` folds them into the job table and
+arrive as `on job(evt)`, and `model.ls` folds them into the job table and
 the listing. Page renderings and PDFs are made by a child `lambda run` worker,
 so the window never waits on Readability or layout.
 
 | File | Role |
 | --- | --- |
 | `archive.ls` | the document: view, handlers, service wiring, the viewer's unpacked cache |
-| `mod_model.ls` | state, actions, the job table, requests, labels (pure) |
-| `mod_ui.ls` | layout |
+| `model.ls` | state, actions, the job table, requests, labels (pure) |
+| `ui.ls` | layout |
 | `archive.css`, `archive.yaml` | style and configuration |
 | `tests/` | model golden and the native replay |
 

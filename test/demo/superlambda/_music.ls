@@ -2,7 +2,7 @@
 // loop in C major at 150 BPM, in the form A A' B A''. The result is a performance map
 // for dom.midi_open with the music package's bundled TimGM6mb SoundFont (GM programs).
 
-import ~~.mod_midi
+import ~~.midi
 
 // 150 BPM: a beat is 0.4 s and a bar is four beats, so the loop lasts 51.2 s.
 let BEAT = 0.4

@@ -1,0 +1,401 @@
+{
+  "name": "MidtownReferenceCarsAndPaint",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "events": [
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#start"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 300
+    },
+    {
+      "type": "key_press",
+      "key": "g"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#car-rubicon"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#midtown"
+      },
+      "attribute": "data-vehicle",
+      "equals": "rubicon"
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "name": "rubicon"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#garage-preview",
+      "fields": {
+        "runtime_faulted": 0,
+        "meshes": {
+          "min": 10
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-blue"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#rubicon material[name=\"vehicle_generic_smallspecmap_PRIMARY.004\"]').getAttribute('color') === '#245fb3'"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "reference": "rubicon",
+      "count": {
+        "min": 100
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#garage-close"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('player-reference-slot').contains(document.getElementById('rubicon'))"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#city",
+      "fields": {
+        "runtime_faulted": 0
+      }
+    },
+    {
+      "type": "key_press",
+      "key": "g"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('garage-reference-slot').contains(document.getElementById('rubicon'))"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-red"
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#car-porsche"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#midtown"
+      },
+      "attribute": "data-vehicle",
+      "equals": "porsche"
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "name": "porsche"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#garage-preview",
+      "fields": {
+        "runtime_faulted": 0,
+        "meshes": {
+          "min": 10
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-blue"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#porsche material[name=\"paint\"]').getAttribute('color') === '#245fb3'"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "reference": "porsche",
+      "count": {
+        "min": 100
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#garage-close"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('player-reference-slot').contains(document.getElementById('porsche'))"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#city",
+      "fields": {
+        "runtime_faulted": 0
+      }
+    },
+    {
+      "type": "key_press",
+      "key": "g"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('garage-reference-slot').contains(document.getElementById('porsche'))"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-red"
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#car-chevelle"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#midtown"
+      },
+      "attribute": "data-vehicle",
+      "equals": "chevelle"
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "name": "chevelle"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#garage-preview",
+      "fields": {
+        "runtime_faulted": 0,
+        "meshes": {
+          "min": 10
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-blue"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#chevelle material[name=\"CarPaint\"]').getAttribute('color') === '#245fb3'"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "reference": "chevelle",
+      "count": {
+        "min": 100
+      },
+      "rgba": [
+        [
+          0,
+          100
+        ],
+        [
+          0,
+          160
+        ],
+        [
+          90,
+          255
+        ]
+      ]
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#garage-close"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('player-reference-slot').contains(document.getElementById('chevelle'))"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#city",
+      "fields": {
+        "runtime_faulted": 0
+      }
+    },
+    {
+      "type": "key_press",
+      "key": "g"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('garage-reference-slot').contains(document.getElementById('chevelle'))"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-red"
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#car-commander"
+      }
+    },
+    {
+      "type": "wait",
+      "ms": 500
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#midtown"
+      },
+      "attribute": "data-vehicle",
+      "equals": "commander"
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "name": "commander"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#garage-preview",
+      "fields": {
+        "runtime_faulted": 0,
+        "meshes": {
+          "min": 10
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-blue"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.querySelector('#commander material[name=\"JGCCarPaint_AO1\"]').getAttribute('color') === '#245fb3'"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#garage-preview",
+      "width": 600,
+      "height": 300,
+      "reference": "commander",
+      "count": {
+        "min": 100
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#garage-close"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('player-reference-slot').contains(document.getElementById('commander'))"
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#city",
+      "fields": {
+        "runtime_faulted": 0
+      }
+    },
+    {
+      "type": "key_press",
+      "key": "g"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('garage-reference-slot').contains(document.getElementById('commander'))"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#paint-red"
+      }
+    }
+  ]
+}

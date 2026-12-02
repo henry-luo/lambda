@@ -4,14 +4,14 @@
   "events": [
     {"type": "wait", "ms": 900},
     {"type": "assert_attribute", "target": {"selector": "#fishing"}, "attribute": "data-mode", "equals": "idle"},
-    {"type": "assert_render_stats", "source": "scene3d", "target": "#cove", "fields": {"runtime_faulted": 0, "meshes": {"min": 40}}},
-    {"type": "assert_surface", "source": "scene3d", "target": "#cove", "width": 640, "height": 400, "different_from_pixel": [320, 200], "count": {"min": 20000}},
+    {"type": "assert_render_stats", "source": "scene", "target": "#cove", "fields": {"runtime_faulted": 0, "meshes": {"min": 40}}},
+    {"type": "assert_surface", "source": "scene", "target": "#cove", "width": 640, "height": 400, "different_from_pixel": [320, 200], "count": {"min": 20000}},
     {"type": "assert_text", "target": {"selector": "#hint"}, "contains": "to row"},
-    {"type": "snapshot_surface", "source": "scene3d", "target": "#cove", "width": 640, "height": 400, "name": "moored"},
+    {"type": "snapshot_surface", "source": "scene", "target": "#cove", "width": 640, "height": 400, "name": "moored"},
     {"type": "key_down", "key": "ArrowUp"},
     {"type": "wait", "ms": 1600},
     {"type": "assert_attribute", "target": {"selector": "#fishing"}, "attribute": "data-mode", "equals": "row"},
-    {"type": "assert_surface", "source": "scene3d", "target": "#cove", "width": 640, "height": 400, "reference": "moored", "count": {"min": 5000}},
+    {"type": "assert_surface", "source": "scene", "target": "#cove", "width": 640, "height": 400, "reference": "moored", "count": {"min": 5000}},
     {"type": "key_down", "key": "ArrowLeft"},
     {"type": "wait", "ms": 800},
     {"type": "key_up", "key": "ArrowLeft"},
@@ -36,7 +36,7 @@
     {"type": "wait", "ms": 1200},
     {"type": "assert_attribute", "target": {"selector": "#fishing"}, "attribute": "data-mode", "equals": "row"},
     {"type": "key_up", "key": "ArrowUp"},
-    {"type": "assert_render_stats", "source": "scene3d", "target": "#cove", "fields": {"runtime_faulted": 0}},
+    {"type": "assert_render_stats", "source": "scene", "target": "#cove", "fields": {"runtime_faulted": 0}},
     {"type": "capture_surface", "source": "page", "file": "temp/fishing-desktop.png"}
   ]
 }

@@ -1,6 +1,6 @@
-import files: ~~.~~.mod_io
-import model: ~~.~~.mod_model
-import layers: ~~.~~.mod_layers
+import files: ~~.~~.io
+import model: ~~.~~.model
+import layers: ~~.~~.layers
 import radiant
 pn main() {
     let pixels = as_ubyte([for (y in 0 to 79) [for (x in 0 to 119) [0,0,0,255]]])

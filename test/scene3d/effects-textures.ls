@@ -1,6 +1,6 @@
 // D5.5.2 / SH1: file SVG, pure SVG data and raster textures share shader sampling.
-import s: lambda.scene3d
-import fx: lambda.scene3d.effects
+import s: lambda.scene
+import fx: lambda.scene.effects
 let svg = <svg xmlns: "http://www.w3.org/2000/svg", width: 64, height: 32,
     <path d: "M0 0h32v16H0z", fill: "#ff0000">
     <path d: "M32 0h32v16H32z", fill: "#00ff00">

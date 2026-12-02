@@ -1,8 +1,8 @@
 import xlsx: lambda.doc.xlsx
-import files: ~~.mod_io
-import m: ~~.mod_model
-import f: ~~.mod_formula
-import v: ~~.mod_view
+import files: ~~.io
+import m: ~~.model
+import f: ~~.formula
+import v: ~~.view
 
 let source="test/input/xlsx/basic.xlsx"
 let pkg=xlsx.convert(source)^

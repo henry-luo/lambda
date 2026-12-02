@@ -2,8 +2,8 @@
 // the template owns the requested state and cue, the host crossfades, chains
 // `next` after a finished `once` state, and announces each change.
 import dom
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 let hero = motion.load("test/demo/scene3d/assets/motion/jump.bvh", {scale: 0.01, rig: 'cmu'})^
 // three clips from one take: the whole jump, its rising part and its mirror image

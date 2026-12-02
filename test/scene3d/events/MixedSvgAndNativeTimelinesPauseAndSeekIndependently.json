@@ -95,7 +95,7 @@
       "js": "document.getElementById('native-pause').click();document.getElementById('deformation').addEventListener('finished',event=>document.getElementById('deformation').setAttribute('data-finished',event.clip+':'+event.direction))"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "configure",
       "target": "#deformation",
       "clip": "bend",
@@ -103,7 +103,7 @@
       "clamp": true
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#deformation",
       "seconds": 1

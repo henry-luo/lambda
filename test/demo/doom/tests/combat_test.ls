@@ -1,7 +1,7 @@
-import fixture: .mod_fixture
-import combat: ~~.mod_combat
-import pickups: ~~.mod_pickups
-import world: ~~.mod_world
+import fixture: ._fixture
+import combat: ~~.combat
+import pickups: ~~.pickups
+import world: ~~.world
 let rules = fixture.rules
 let level = fixture.level([fixture.thing(3004)])
 let arena = fixture.map_data(level)

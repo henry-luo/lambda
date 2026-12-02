@@ -54,7 +54,7 @@
           "Top view">>
       <div class: "stage",
         <div class: "three-dimensional",
-          <scene3d id: "world", camera: "main", width: 1040, height: 500, background: "#101b2b", tabindex: "0", role: "img", aria-label: "bounce physics scene", data-demo: "bounce", data-camera: "{\n  \"position\": [\n    8.2,\n    5.8,\n    11.5\n  ],\n  \"target\": [\n    0,\n    1.6,\n    0\n  ],\n  \"fov\": 42\n}", data-playing: "true",
+          <scene id: "world", camera: "main", width: 1040, height: 500, background: "#101b2b", tabindex: "0", role: "img", aria-label: "bounce physics scene", data-demo: "bounce", data-camera: "{\n  \"position\": [\n    8.2,\n    5.8,\n    11.5\n  ],\n  \"target\": [\n    0,\n    1.6,\n    0\n  ],\n  \"fov\": 42\n}", data-playing: "true",
             <physics timestep: 0.008333333333333333, solver-iterations: 18, state: 'playing'>
             <camera id: "main", type: "perspective", position: "[\n  8.2,\n  5.8,\n  11.5\n]", target: "[\n  0,\n  1.6,\n  0\n]", fov: "42">
             <light type: 'ambient', intensity: 0.48, color: "#c5d6ff">

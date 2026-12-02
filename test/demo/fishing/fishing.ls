@@ -2,10 +2,10 @@
 // The scene is built once; each frame steps the game (mod_sim) and hands poses, clip switches and
 // ripples to the host (mod_present).
 import dom
-import runtime: lambda.scene3d.runtime
-import sim: .mod_sim
-import present: .mod_present
-import hud: .mod_hud
+import runtime: lambda.scene.runtime
+import sim: .sim
+import present: .present
+import hud: .hud
 
 // FISHING_ASSIST=1 starts with the strike assist on (replays use it to land a catch)
 // FISHING_STAGE=bite starts with a koi nibbling at a cast line (see sim.staged)
@@ -77,7 +77,7 @@ on keyup(evt) {
 // round the boat (helpers above the view: across swings it round, up and down raise and lower it)
 on pointerdown(evt) {
     if ((st.handles == null or evt.button != 0)^) { return 'pass' }
-    let scene = dom.closest(evt.target, "scene3d")
+    let scene = dom.closest(evt.target, "scene")
     if ((scene == null)^) { return 'pass' }
     dom.focus_set((st.handles.scene)^, false)
     st = {*: st, drag: {x: evt.clientX, y: evt.clientY, orbit: st.orbit, moved: false}}
@@ -93,7 +93,7 @@ on pointermove(evt) {
 on pointerup(evt) {
     if ((st.drag == null)^) { return 'pass' }
     let d = st.drag
-    let scene = dom.query_selector(dom.root_node(evt.target), "scene3d")
+    let scene = dom.query_selector(dom.root_node(evt.target), "scene")
     if ((scene != null)^) dom.release_pointer_capture(scene, (evt.pointerId)^)
     let clicked = not (d.moved or travelled(d, evt))
     st = {*: st, drag: null, press: st.press or clicked, orbit: if (clicked) st.orbit else orbited(d, evt)}

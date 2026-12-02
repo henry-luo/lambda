@@ -1,5 +1,5 @@
-import sheet: ~~.~~.demo.sheet.mod_model
-import slides: ~~.~~.demo.slides.mod_model
+import sheet: ~~.~~.demo.sheet.model
+import slides: ~~.~~.demo.slides.model
 
 let p0 = slides.initial()
 let p1 = slides.add_object(p0,"text")^

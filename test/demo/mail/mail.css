@@ -1,5 +1,5 @@
 /* The mail demo: three panes in the manner of macOS Mail. The list's row
-   height matches ROW_HEIGHT in mod_model.ls, which windows the rows. */
+   height matches ROW_HEIGHT in model.ls, which windows the rows. */
 .workspace-shell {
   --ink: var(--lambda-app-text);
   --ink-2: #3c3c43;

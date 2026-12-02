@@ -1,7 +1,7 @@
 // A BVH jump drives a mannequin (Lambda_Pkg_Motion.md M1): the file converts
 // to a <character>, gains a capsule body, and compiles into scene3d content.
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 
 let hero = motion.load("test/demo/scene3d/assets/motion/jump.bvh", {scale: 0.01})^
 let figure = motion.mannequin(hero, {radius: 0.04, color: "#f0f0f0"})^

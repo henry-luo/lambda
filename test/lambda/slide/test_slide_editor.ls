@@ -1,4 +1,4 @@
-import m: ~~.~~.demo.slides.mod_model
+import m: ~~.~~.demo.slides.model
 import slide: lambda.slide
 
 let start = m.initial()

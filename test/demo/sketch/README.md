@@ -159,12 +159,12 @@ Changes stay in memory until saved. Closing the window does not autosave.
 
 ## Implementation and scope
 
-`mod_model.ls` owns immutable documents and pure transitions (**S1.4**),
+`model.ls` owns immutable documents and pure transitions (**S1.4**),
 reusing `lambda.editor.draw.geometry` for picking and paths, and
-`lambda.editor.core.history` for snapshot undo/redo. `mod_artwork.ls` builds
-the starter from ordinary objects. `mod_scene.ls` produces pure HTML/SVG;
-`mod_present.ls` updates retained groups and controls. `sketch.ls` owns pointer,
-keyboard, DOM and file effects (**S12.1.3 / D7.1.1**). `mod_raster.ls` reuses
+`lambda.editor.core.history` for snapshot undo/redo. `artwork.ls` builds
+the starter from ordinary objects. `scene.ls` produces pure HTML/SVG;
+`present.ls` updates retained groups and controls. `sketch.ls` owns pointer,
+keyboard, DOM and file effects (**S12.1.3 / D7.1.1**). `raster.ls` reuses
 `lambda.image` for decoding/PNG encoding and `lambda.doc.media` for data URIs.
 `dom.clipboard_read()` supplies an owned native snapshot; the demo decides what
 to paste (**D10.2.1**). The shell, stage and

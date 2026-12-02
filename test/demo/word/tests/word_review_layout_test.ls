@@ -1,7 +1,7 @@
-import model: ~~.mod_model
-import page: ~~.mod_page
-import review: ~~.mod_review
-import files: ~~.mod_io
+import model: ~~.model
+import page: ~~.page
+import review: ~~.review
+import files: ~~.io
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

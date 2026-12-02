@@ -31,7 +31,7 @@
         "Reset">>
     <p id: "status",
       "Playing">
-    <scene3d id: "world", width: 720, height: 440, camera: "main", background: "#202936",
+    <scene id: "world", width: 720, height: 440, camera: "main", background: "#202936",
       <physics state: 'playing'>
       <camera id: "main", type: 'perspective', position: [6, 4, 8], target: [0, 1, 0]>
       <light type: 'ambient', intensity: 0.4>
@@ -55,6 +55,4 @@
         <collider id: "shape-2", shape: 'box', size: [1, 1, 1], friction: 0.6, restitution: 0.15>
         <mesh
           <geometry type: 'box', size: [1, 1, 1]>
-          <material type: 'lambert', color: "#fbbf24">>>>
-    <script type: "module",
-      "\nimport { operate } from './_control.ls';\nglobalThis.physicsControl = (request) => {\n    globalThis.physicsState = null;\n    return operate(document.getElementById('world'), request).then(value => {\n        globalThis.physicsState = value;\n        document.getElementById('status').textContent = request.operation + (value.tick === undefined ? '' : ' — tick ' + value.tick);\n    }).catch(error => {\n        document.getElementById('status').textContent = error.message;\n        throw error;\n    });\n};\nfor (const operation of ['play','pause','reset']) {\n    document.getElementById(operation).addEventListener('click', () => physicsControl({operation}));\n}\ndocument.getElementById('step').addEventListener('click', () => physicsControl({operation:'step',ticks:1}));\n        ">>>
+          <material type: 'lambert', color: "#fbbf24">>>>>>

@@ -1,0 +1,9 @@
+{
+  "name": "Lambda procedure receives a non-bubbling event during capture",
+  "html": "test/ui/dom/lambda_capture.ls",
+  "events": [
+    {"type": "wait", "ms": 100},
+    {"type": "script", "js": "document.getElementById('capture-child').dispatchEvent(new Event('scroll'))"},
+    {"type": "assert_attribute", "target": {"selector": "#capture-owner"}, "attribute": "data-captured", "equals": "yes"}
+  ]
+}

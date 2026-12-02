@@ -114,6 +114,8 @@ node --test test/online/render_direction_mutations.test.cjs test/online/render_r
 node --test test/online/render_load_frames.test.cjs test/online/render_load_clock.test.cjs
 node --test test/online/render_child_timer_ownership.test.cjs
 node --test test/online/render_css_font_load.test.cjs
+node --test test/online/render_xhr_response_headers.test.cjs
+node --test test/online/render_outer_html.test.cjs
 node --test test/online/render_web_animation_playback.test.cjs
 node --test test/online/render_dataset_metadata.test.cjs
 node --test test/online/render_error_stack.test.cjs test/online/render_document_title.test.cjs
@@ -127,6 +129,8 @@ node --test test/online/render_intrinsic_width_value.test.cjs
 node --test test/online/render_positioned_order.test.cjs
 node --test test/online/render_shadow_positioned.test.cjs
 node --test test/online/render_shadow_host.test.cjs
+node --test test/online/render_shadow_svg.test.cjs
+node --test test/online/render_shadow_flex.test.cjs
 node --test test/online/render_video_percentage.test.cjs
 node --test test/online/render_video_first_frame.test.cjs
 node --test test/online/render_canvas_transform.test.cjs
@@ -4628,3 +4632,164 @@ pairs measure 4.83% and 4.62% mean error. The large product board and decorative
 canvas remain blank because the Rive runtime reaches unavailable WebAssembly
 (**JS13-L87 / D10.1.7**). The report remains at **48 high, zero critical and
 1,019 low**. [Evidence](comparison/repairs.html#round-224).
+
+
+Round 225 clears **Gladia**. Canvas radial gradients restore the purple hero
+background (**JS13-L17, D5.5.2 / D6.3.3 / D8.4.4 / D9.5.6v2**). RI-280
+confines the announcement bar’s backdrop filtering to its projected rounded
+border, restoring the main button (**D5.5.1 / D9.1.3v2**). The two ordinary
+1000 ms pairs measure **4.14%** and **2.96%** mean error. Both show the full
+hero and navigation. The first Chromium capture receives different headline
+copy. The text blur and the Canvas line pattern differ by frame
+(**D10.1.7**). The report has **47 high, zero critical and 1,020 low** across
+1,067 comparisons. [Evidence](comparison/repairs.html#round-225).
+
+
+Round 226 restores the title layout on **Claude Customers**. JS13-L98
+supplies Canvas text ascent and descent. RI-282 exposes computed scroll
+margins so the hero calculates its intended scroll-lock position
+(**D6.3.3 / D8.4.4 / D9.1.1v4 / D9.1.3v2 / D9.5.6v2**). The two ordinary
+1000 ms pairs have 9.76% and 10.01% mean error. Radiant shows the title's
+lead lines, navigation and actions. It still omits the customer name, and
+Chromium is further into the hero transition. Visual review keeps the page
+high (**D10.1.7**). All 38 focused checks and 630 JS layout checks pass.
+The report has **47 high, zero critical and 1,020 low** across 1,067
+comparisons. [Evidence](comparison/repairs.html#round-226).
+
+
+Round 227 clears **Claude Customers**. RI-284 uses the transformed client
+coordinates of Range text fragments so the authored SVG filter retains
+the customer name (**D9.1.3v2 / D9.5.4 / D9.5.6v2**). Both ordinary 1000 ms
+pairs show the full headline, photo, navigation and actions at **5.19%**
+and **9.17%** mean error. The hero is at a different animation phase in
+Chromium (**D10.1.7**). All 64 focused checks, nine frozen-clock image tests,
+the MIR forced-collection control and the Radiant dimension lint pass.
+The report has **46 high, zero critical and 1,021 low** across 1,067
+comparisons. [Evidence](comparison/repairs.html#round-227).
+
+
+Round 228 clears **Rogo** on two ordinary 1000 ms pairs at **1.85%** mean
+error and **0.55%** changed area (**D10.1.7**). Both show the headline, copy
+and primary action. Native now renders the patterned background. Chromium's
+navigation is at zero opacity at the selected frame. A separate 2500 ms
+probe shows complete navigation in both engines, and its native frame is
+**0.54%** from the earlier full-navigation Chromium reference. The 1000 ms
+pairs qualify the audited frame refresh. The report has **45 high, zero
+critical and 1,022 low** across 1,067 comparisons.
+[Evidence](comparison/repairs.html#round-228).
+
+
+Round 229 restores **Overpass** startup. **JS13-L99** hands the final HTTP
+response's filtered Fetch headers to both XHR modes. The page's fetch
+polyfill can parse those fields and advance past the CMS promise
+(**D6.3.3 / D8.4.4 / D9.5.6v2**). Both ordinary 1000 ms pairs show the
+navigation, hero photo, copy and hiring form at **11.62%** mean error and
+**30.46%** changed area. Native still hides the main headline, so Overpass
+stays high (**D10.1.7**). The two new API regressions pass in both engines.
+All 45 focused native checks pass. The report has **45 high, zero critical
+and 1,022 low** across 1,067 comparisons.
+[Evidence](comparison/repairs.html#round-229).
+
+
+Round 230 clears **Overpass**. **JS13-L100** publishes `Element.outerHTML`
+through the existing fragment replacement. Overpass’s title splitter now
+installs the letter markup (**D6.3.3 / D8.4.4 / D9.5.4 / D9.5.6v2**).
+Two ordinary 1000 ms pairs show the complete headline, navigation, hiring
+form, and hero carousel at **5.40%** and **7.92%** mean error. Native
+shows a different carousel slide on the repeat. Chromium also had an
+intervening image-load timeout at its normal 20 s deadline (**D10.1.7**).
+All 77 focused native checks pass, along with both forced-collection cases
+and Chromium’s connected element case. The report has **44 high, zero
+critical and 1,023 low** across 1,067 comparisons.
+[Evidence](comparison/repairs.html#round-230).
+
+
+Round 231 clears **Remote** after two ordinary 1000 ms pairs at **0.75%**
+mean error and **1.71%** changed area. The hero, navigation, consent panel
+and dimmed backdrop render in both engines (**D10.1.7**). Small headline
+wrap and focus-ring differences remain. The prior native frame lacked the
+consent panel. The audit records the exact combined release and keeps both
+prior frames. The report has **43 high, zero critical and 1,024 low** across
+1,067 comparisons. [Evidence](comparison/repairs.html#round-231).
+
+
+Round 232 clears **Dayos** after two ordinary 1000 ms pairs at **11.61%**
+and **16.11%** mean error, with **16.58%** and **20.48%**
+changed area (**D10.1.7**). The prior native frame showed the yellow startup
+screen. Both engines now show the full hero, navigation, actions, partner
+marks and product demonstration. The native logo is larger and the demo
+has reached the approval and replay stage while Chromium shows the request
+stage. The audit records the combined release and retains both prior
+frames. The report has **42 high, zero critical and 1,025 low** across 1,067
+comparisons. [Evidence](comparison/repairs.html#round-232).
+
+
+Round 233 clears **Handhold** after two ordinary 1000 ms pairs at
+**1.95%** and **1.93%** mean error, with **6.66%**
+and **6.61%** changed area (**D10.1.7**). Both native frames restore
+the colored wave and cookie dialog visible in the historical Chromium
+reference. Both engines show the current copy, actions and consent dialog.
+Current Chromium omits the wave on both attempts. The native logo and small
+icons remain absent. The audit records the exact combined release and keeps
+both historical frames. The report has **41 high, zero critical and 1,026
+low** across 1,067 comparisons. [Evidence](comparison/repairs.html#round-233).
+
+Round 234 rechecks **Testlio** on the combined release. Two ordinary 1000 ms
+pairs show the previously missing consent dialog, along with the navigation,
+hero and logo strip, at **11.18%** and **11.16%** mean error and **25.01%**
+and **24.97%** changed area (**D10.1.7**). The native dialog is taller.
+Spacing and the logo strip's animation phase differ between the frames.
+The report moves Testlio to close. The capture audit records the exact release
+and retains the original pair. The report has **40 poor, zero miserable and
+1,027 close** across 1,067 comparisons. [Evidence](comparison/repairs.html#round-234).
+
+Round 235 repairs **Archive.org** onboarding layout. RI-289 uses the
+rendered slot order during flex and grid collection and intrinsic sizing.
+The saved carousel replay matches Chromium's track and slide geometry
+(**D5.5.3 / D9.1.3v2**). Both ordinary 1000 ms pairs show the native
+navigation, Wayback search, intro and four separate cards. Chromium's lower
+page is absent at the selected frame in both attempts. The repeat also
+omits the Wayback search. Mean error is **5.54%** and **17.02%**. The page
+stays poor for the major frame difference (**D10.1.7**). The report has
+**40 poor, zero miserable and 1,027 close** across 1,067 comparisons.
+[Evidence](comparison/repairs.html#round-235).
+
+Round 236 repairs excess CSS layout during attribute writes (**RI-290 / RI-291**).
+Viewport-local path changes, unrelated `attr()` reads and size-only queries
+retain one initial layout in the reduced controls. A selector inside an
+active size query and a shadow selector still update geometry
+(**D5.5.3 / D9.1.3v2 / D9.5.6v2**). All 115 Input CSS engine tests and 103
+focused native and Chromium checks pass. Both ordinary Lattice captures
+still reach the 150-second native deadline while Chromium completes. Lattice
+Blog and Customers retain their previous frames and poor ratings
+(**D10.1.7**). The report stays at **40 poor, zero miserable and 1,027 close**.
+[Evidence](comparison/repairs.html#round-236).
+
+Round 237 repairs **Frame.io Customers** montage clipping. **RI-292** sizes
+SVG masks at each CSS tile viewport and resolves percentage SVG axes there
+(**D5.5.1 / D9.1.3v2 / D10.1.5**). The 2500 ms diagnostic restores the
+full-width photographs and previously clipped headline. Mean error against
+the same late Chromium reference falls from **13.86% to 0.45%**. All 105
+focused checks pass. The ordinary 1000 ms pairs measure **17.28%** and
+**12.57%**. Native still shows an earlier entry-animation phase and keeps its
+poor rating and prior report frames (**D10.1.7**). The report stays at **40
+poor, zero miserable and 1,027 close**. [Evidence](comparison/repairs.html#round-237).
+
+The Library of Congress recheck returns HTTP 403 in both engines. Its last
+eligible pair stays in the report. Limitless renders the heading and consent
+in both engines at 37.64% mean difference. Its YouTube frame is absent in
+Radiant, whose capture path still defers cross-origin frame navigation
+(**D6.4.1 / D9.1.3v2 / D10.1.7**). Eclipse Help's saved document uses legacy
+HTML frameset rows to embed its banner, toolbar and content panes. Radiant's
+frameset embedding remains deferred (**RI-200 / D9.5.6v2**).
+[Frame support](../../doc/HTML_CSS_SVG_Support.md#2-html) ·
+[Eclipse issue](../../vibe/Radiant_Issue_Ledger.md#ri-200).
+
+Round 238 repairs read-only CSS queries under `display:none` (**RI-293**).
+Eight interleaved pure style and geometry reads now keep one layout, down
+from nine. A real class mutation on the hidden leaf still updates the visible
+sibling (**D5.5.3 / D9.1.3v2 / D9.5.6v2**). All 157 focused checks pass.
+Studio and both Lattice pages still reach the ordinary 150-second native
+deadline. Their prior report frames and poor ratings stay in place
+(**D10.1.7**). The inventory is **40 poor, zero miserable and 1,027 close**.
+[Evidence](comparison/repairs.html#round-238).

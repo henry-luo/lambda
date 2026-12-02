@@ -8,7 +8,7 @@
   "event_interval_ms": 0,
   "events": [
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#robot-view",
       "width": 480,
@@ -16,12 +16,12 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#robot-view",
       "name": "start"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#robot-view",
       "seconds": 0.5
@@ -29,14 +29,14 @@
     {
       "type": "snapshot_surface",
       "name": "idle",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#robot-view",
       "width": 480,
       "height": 240
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#robot-view",
       "width": 480,
       "height": 240,
@@ -71,7 +71,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#robot-view",
       "width": 480,
@@ -82,7 +82,7 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#robot-view",
       "seconds": 0.6
@@ -101,7 +101,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#robot-view",
       "width": 480,
       "height": 240,
@@ -123,7 +123,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#robot-view",
       "width": 480,
@@ -134,7 +134,7 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#robot-view",
       "seconds": 0.2
@@ -152,7 +152,7 @@
       "equals": "wave"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#robot-view",
       "seconds": 2.0
@@ -171,7 +171,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#robot-view",
       "fields": {
         "graphics.gpu_bytes": {

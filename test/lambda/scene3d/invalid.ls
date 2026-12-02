@@ -1,13 +1,13 @@
-import s: lambda.scene3d
+import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"});
 [
  *[for (size in [0, -1, 1.5, 4097, "small"]) contains(message(s.scene([camera,
     s.resources([s.texture("image.png", {id:"t", 'max-size':size})])])), "max-size")],
- contains(message(<div>), "expected scene3d"),
- contains(message(<scene3d>), "camera"),
- contains(message(<scene3d camera: "missing", camera>), "reference"),
- contains(message(<scene3d camera camera>), "duplicate"),
+ contains(message(<div>), "expected scene"),
+ contains(message(<scene>), "camera"),
+ contains(message(<scene camera: "missing", camera>), "reference"),
+ contains(message(<scene camera camera>), "duplicate"),
  contains(message(s.scene([s.camera({near: 2.0, far: 1.0})])), "camera"),
  contains(message(s.scene([camera, s.group([], {rotation: [0.0, inf, 0.0]})])), "transform"),
  contains(message(s.scene([camera, s.mesh(s.geometry([0, 0, 0, 1, 0, 0, 0, 1, 0], {indices: [0, 1, 4]}), s.material())])), "index"),

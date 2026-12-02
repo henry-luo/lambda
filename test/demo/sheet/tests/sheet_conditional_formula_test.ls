@@ -1,9 +1,9 @@
 // Conditional formulas reuse spreadsheet calls and translate relative references (S12.3.4v2).
 import x: lambda.doc.xlsx
-import files: ~~.mod_io
-import m: ~~.mod_model
-import f: ~~.mod_formula
-import cf: ~~.mod_conditional
+import files: ~~.io
+import m: ~~.model
+import f: ~~.formula
+import cf: ~~.conditional
 
 fn make_style() {
     function calculate(s,r,c) any^ => cf.style(s,r,c,f.display(s,r,c)^,{})^

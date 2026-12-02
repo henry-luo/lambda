@@ -1,0 +1,12 @@
+{
+  "texture_sha256": {
+    "6f242fa6fd1a91a1533aeb23c0aae8dc8983fa2b23d731d7d8cbb0258c2c4cb2": {
+      "role": "streetlamp",
+      "description": "Streetlamp pole and large baked circular glow."
+    },
+    "8c435c22f614c07d494f2ebc07f62120673b355f55c319cb3d2e784d12acbec4": {
+      "role": "halo",
+      "description": "Standalone circular streetlamp glow sprite."
+    }
+  }
+}

@@ -28,6 +28,12 @@ static Item response_state(Item receiver) {
         RESPONSE_SLOT_COUNT, "Illegal Response receiver");
 }
 
+Item js_response_headers(Item response) {
+    Item state = response_state(response);
+    JS_RETURN_IF_ERROR(state);
+    return js_elements_get_int(state, RESPONSE_HEADERS);
+}
+
 static Item response_create(Item body, Item headers, int status, Item status_text,
         Item url, Item type, bool has_body, bool redirected = false) {
     RootFrame roots(7);

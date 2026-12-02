@@ -1,5 +1,5 @@
-import audio: ~~.mod_audio
-import events: ~~.mod_events
+import audio: ~~.audio
+import events: ~~.events
 let game = {generation: 3, next_effect_id: 20, effects: []}
 let emitted = events.sound(events.with_events(game, [{kind: "damage", amount: 7}]), "DSPISTOL", {x: 10, y: 20})
 let duplicate = events.sound(emitted, "DSPISTOL")

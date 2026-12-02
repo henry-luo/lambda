@@ -4,13 +4,13 @@
 // native clip; the scene clock plays it, and a frame loop keeps the panels and callouts in step.
 // Open with ./lambda.exe view test/demo/scene3d/skymaster/skymaster.ls
 import dom
-import runtime: lambda.scene3d.runtime
-import scene_dom: lambda.scene3d.dom
-import rig: .mod_rig
-import cam: .mod_camera
-import sc: .mod_scene
-import ui: .mod_ui
-import present: .mod_present
+import runtime: lambda.scene.runtime
+import scene_dom: lambda.scene.dom
+import rig: .rig
+import cam: .camera
+import sc: .scene
+import ui: .ui
+import present: .present
 
 let SPEEDS = [0.25, 2.0]
 fn initial() => {seq: "landing", playing: true, speed: 1.0, at: 0.0, view: "hero", camera: cam.preset("hero"), tween: null,
@@ -147,7 +147,7 @@ on pointerdown(evt) {
         st = schedule(owner, st, next)
         return 'prevent-default'
     }
-    let scene = dom.closest(evt.target, "scene3d")
+    let scene = dom.closest(evt.target, "scene")
     if (scene == null) { return 'pass' }
     dom.focus_set(scene, false)
     dom.set_pointer_capture(scene, evt.pointerId)
@@ -174,7 +174,7 @@ on pointercancel(evt) {
     return 'pass'
 }
 on wheel(evt) {
-    if (dom.closest(evt.target, "scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target, "scene") == null) { return 'pass' }
     st = schedule(owner_of(evt), st, {*: manual(st), camera: cam.zoom(st.camera, if (evt.deltaY < 0) 0.9 else 1.0 / 0.9)})
     return 'prevent-default'
 }

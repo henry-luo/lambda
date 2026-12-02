@@ -1,13 +1,13 @@
 import physics: lambda.physics
 
-fn controlled(enabled) => <scene3d
+fn controlled(enabled) => <scene
     physics.world({gravity:[0.0,0.0,0.0],timestep:0.01})
     physics.joint("link",'distance',"base","limb",{length:2.0,enabled:enabled})
     physics.body("base",[],{type:'kinematic-position',position:[0.0,5.0,0.0]})
     physics.body("limb",[physics.collider("limb-shape",'sphere')],{type:'kinematic-position',position:[0.0,3.0,0.0]})
 >
 let trace=physics.simulate(controlled(false),{steps:1,commands:[{tick:0,commands:[{type:'target',body:"limb",position:[1.0,3.0,0.0],rotation:[0.0,0.1,0.0]}]}]})^;
-let fixed=<scene3d physics.world({gravity:[0.0,0.0,0.0]}) physics.body("fixed",[],{type:'fixed'})>;
+let fixed=<scene physics.world({gravity:[0.0,0.0,0.0]}) physics.body("fixed",[],{type:'fixed'})>;
 let checks={
     inactive:physics.validate(controlled(false))^ and not trace.frames[1].joints[0].enabled,
     target:trace.ticks==1 and trace.frames[1].bodies[1].position==[1.0,3.0,0.0],

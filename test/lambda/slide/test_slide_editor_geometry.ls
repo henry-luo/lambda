@@ -1,5 +1,5 @@
-import m: ~~.~~.demo.slides.mod_model
-import app: ~~.~~.demo.slides.mod_app
+import m: ~~.~~.demo.slides.model
+import app: ~~.~~.demo.slides.app
 import geometry: lambda.editor.draw.geometry
 
 let base = {*:m.initial(<presentation <slide

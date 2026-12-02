@@ -1,9 +1,9 @@
 // lambda demo aquarium — native scene, editor state and frame callbacks in Lambda.
 import dom
-import camera: lambda.scene3d.camera
-import model: .mod_model
-import present: .mod_present
-import ui: .mod_ui
+import camera: lambda.scene.camera
+import model: .model
+import present: .present
+import ui: .ui
 
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target),"aquarium")
 pn publish(owner,st) {
@@ -77,7 +77,7 @@ on change(evt) {
     return 'handled'
 }
 on pointerdown(evt) {
-    let viewport = dom.closest(evt.target,"scene3d")
+    let viewport = dom.closest(evt.target,"scene")
     if (viewport == null or evt.button != 0) { return 'pass' }
     let owner = owner_of(evt)
     let measured = present.camera_for(owner,session)
@@ -126,7 +126,7 @@ on pointercancel(evt) {
     return 'handled'
 }
 on wheel(evt) {
-    if (dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null) { return 'pass' }
     session = dispatch(owner_of(evt),session,if (evt.deltaY < 0) "zoom-in" else "zoom-out")
     return 'prevent-default'
 }

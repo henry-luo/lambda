@@ -1,9 +1,9 @@
-import cage: ~~.~~.demo.hamster.mod_cage
-import model: ~~.~~.demo.hamster.mod_model
-import sim: ~~.~~.demo.hamster.mod_sim
-import scene: ~~.~~.demo.hamster.mod_scene
-import s: lambda.scene3d
-import camera: lambda.scene3d.camera
+import cage: ~~.~~.demo.hamster.cage
+import model: ~~.~~.demo.hamster.model
+import sim: ~~.~~.demo.hamster.sim
+import scene: ~~.~~.demo.hamster.scene
+import s: lambda.scene
+import camera: lambda.scene.camera
 
 fn alone(kind,changes={},serial=1) => (let modules = [cage.room("room-1",kind,0,0)],
     {*:model.initial(),modules:modules,pets:[{*:sim.new_pet(serial,"room-1"),food:0.9,water:0.9,energy:0.9,comfort:0.9,*:changes}],spins:{}})

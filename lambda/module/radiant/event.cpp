@@ -6337,10 +6337,17 @@ static bool dom_js_rule_is_scope(CssRule* rule, void*) {
     return rule && rule->type == CSS_RULE_SCOPE;
 }
 
-static bool dom_js_transform_keeps_containing_block(DomElement* element, const CssValue* value) {
-    return value && value->type != CSS_VALUE_TYPE_KEYWORD &&
-        !css_value_contains_pending_substitution(value) &&
-        transform_has_functions(element->transform_prop());
+static bool dom_js_transform_keeps_containing_block(DomElement* element,
+        CssPropertyCode property, const CssValue* value) {
+    if (!value || css_value_contains_pending_substitution(value)) return false;
+    const TransformProp* transform = element->transformp();
+    if (value->type != CSS_VALUE_TYPE_KEYWORD) return transform_has_functions(transform);
+    if (value->data.keyword != CSS_VALUE_NONE) return false;
+    // an explicit none leaves an already absent transform member unchanged.
+    if (!transform) return true;
+    int index = css_individual_transform_index(property);
+    return index < 0 ? !transform->functions : !transform->individual ||
+        transform->individual->values[index].type == TRANSFORM_NONE;
 }
 
 static bool dom_js_property_can_commit_without_layout(CssPropertyCode property) {
@@ -6394,17 +6401,28 @@ static bool dom_js_rule_has_attribute_value_dependency(CssRule* rule, void* data
         return false;
     for (size_t i = 0; i < rule->data.style_rule.declaration_count; i++) {
         CssDeclaration* declaration = rule->data.style_rule.declarations[i];
-        if (declaration && css_value_contains_attr_reference(declaration->value)) return true;
+        if (declaration && css_value_may_reference_attribute(declaration->value, dependency->name)) return true;
     }
     return false;
 }
 
+struct AttributeStyleUse { const char* name; bool found = false; };
+
 static bool dom_js_style_has_attribute_value(StyleNode* node, void* data) {
-    bool* found = (bool*)data;
-    if (node->winning_decl && css_value_contains_attr_reference(node->winning_decl->value)) *found = true;
-    for (WeakDeclaration* weak = node->weak_list; weak; weak = weak->next)
-        if (weak->declaration && css_value_contains_attr_reference(weak->declaration->value)) *found = true;
+    auto* use = (AttributeStyleUse*)data;
+    if (node->winning_decl && css_value_may_reference_attribute(node->winning_decl->value, use->name))
+        use->found = true;
+    for (WeakDeclaration* weak = node->weak_list; weak && !use->found; weak = weak->next)
+        if (weak->declaration && css_value_may_reference_attribute(weak->declaration->value, use->name))
+            use->found = true;
     return true;
+}
+
+static bool dom_js_element_style_uses_attribute(DomElement* element, const char* name) {
+    if (!element->specified_style) return false;
+    AttributeStyleUse use = {name};
+    style_tree_foreach(element->specified_style, dom_js_style_has_attribute_value, &use);
+    return use.found;
 }
 
 static bool attribute_value_has_css_dependency(DomDocument* doc, DomElement* element,
@@ -6413,15 +6431,17 @@ static bool attribute_value_has_css_dependency(DomDocument* doc, DomElement* ele
     // stylesheet owners retain their lifecycle invalidation even for metadata.
     if (dom_js_node_is_stylesheet_related(element) ||
         dom_js_node_is_stylesheet_related(element->parent)) return true;
-    bool found = false;
-    if (element->specified_style) style_tree_foreach(element->specified_style, dom_js_style_has_attribute_value, &found);
-    return found || radiant_css_document_rule_tree_has_match(doc,
+    return dom_js_element_style_uses_attribute(element, dependency->name) || radiant_css_document_rule_tree_has_match(doc,
         dom_js_rule_has_attribute_value_dependency, dependency);
 }
 
 bool radiant_attribute_has_css_dependency(DomDocument* doc, DomElement* element, const char* name) {
     AttributeValueDependency dependency = {name};
-    return attribute_value_has_css_dependency(doc, element, &dependency);
+    // Metadata and viewport-local paint leave container size unchanged unless CSS reads the attribute.
+    dependency.handles_size_queries = dom_element_can_write_metadata(element, name) ||
+        dom_engine_inner_paint_attribute(element, name);
+    return attribute_value_has_css_dependency(doc, element, &dependency) ||
+        radiant_css_shadow_rule_tree_has_match(doc, dom_js_rule_has_attribute_value_dependency, &dependency);
 }
 
 extern "C" bool dom_engine_inline_style_has_css_dependency(DomDocument* doc, DomElement* element,
@@ -6440,7 +6460,8 @@ extern "C" bool dom_engine_inline_style_has_css_dependency(DomDocument* doc, Dom
         for (size_t i = block ? block->data.style_rule.declaration_count : 0; i > 0; i--) {
             CssDeclaration* declaration = block->data.style_rule.declarations[i - 1];
             if (declaration && declaration->property_code == CSS_PROPERTY_TRANSFORM) {
-                dependency.handles_size_queries = dom_js_transform_keeps_containing_block(element, declaration->value);
+                dependency.handles_size_queries = dom_js_transform_keeps_containing_block(
+                    element, CSS_PROPERTY_TRANSFORM, declaration->value);
                 break;
             }
         }
@@ -6467,10 +6488,7 @@ static bool dom_js_rule_has_non_cursor_attribute_dependency(CssRule* rule, void*
 void radiant_notify_template_attribute(DomElement* element, const char* name, const char* old_value) {
     DomDocument* doc = element->doc;
     CursorAttributeDependency dependency = {name};
-    bool attribute_value = false;
-    if (element->specified_style) style_tree_foreach(element->specified_style,
-        dom_js_style_has_attribute_value, &attribute_value);
-    bool cursor_only = !attribute_value && !radiant_css_stylesheet_tree_has_match(
+    bool cursor_only = !dom_js_element_style_uses_attribute(element, name) && !radiant_css_stylesheet_tree_has_match(
         doc->services.ua_stylesheet, dom_js_rule_has_non_cursor_attribute_dependency, &dependency) &&
         !radiant_css_document_rule_tree_has_match(doc,
         dom_js_rule_has_non_cursor_attribute_dependency, &dependency) && dependency.found;
@@ -6486,11 +6504,22 @@ extern "C" bool dom_engine_attribute_has_css_dependency(DomDocument* doc, DomEle
     return radiant_attribute_has_css_dependency(doc, element, name);
 }
 
-extern "C" bool dom_engine_scene_paint_attribute(DomElement* element, const char* name) {
-    return scene3d_is_inner_paint_attribute(element, name);
+static DomElement* dom_js_svg_paint_viewport(DomElement* element) {
+    for (DomElement* root = element; root; root = dom_parent_element(root)) {
+        if (root->tag() == MARKUP_NAME_SVG && dom_element_is_svg(root) &&
+            !root->is_synthetic() && root->view_type != RDT_VIEW_NONE) return root;
+    }
+    return nullptr;
 }
 
-extern "C" void dom_engine_publish_scene_attribute_change(DomElement* element) {
+extern "C" bool dom_engine_inner_paint_attribute(DomElement* element, const char* name) {
+    if (scene3d_is_inner_paint_attribute(element, name)) return true;
+    // Path data changes SVG ink and shape queries inside an existing viewport.
+    return element && name && element->tag() == MARKUP_NAME_PATH && !strcmp(name, "d") &&
+        dom_element_is_svg(element) && dom_node_is_connected(element) && dom_js_svg_paint_viewport(element);
+}
+
+extern "C" void dom_engine_publish_inner_paint_attribute_change(DomElement* element) {
     dom_layer_note_mutation(element);
     doc_state_mark_dirty(element->doc->state);
     to_repaint();
@@ -7416,11 +7445,7 @@ static DomElement* dom_js_svg_paint_only_target(DomDocument* doc, const DomJsMut
     // stroke phase changes ink, not the SVG viewport; selectors/attr() can still change HTML flow.
     if (record->kind == DOM_JS_MUTATION_ATTRIBUTE &&
         radiant_attribute_has_css_dependency(doc, element, "stroke-dashoffset")) return nullptr;
-    DomElement* viewport = nullptr;
-    for (DomElement* root = element; root; root = dom_parent_element(root)) {
-        if (root->tag() == MARKUP_NAME_SVG && dom_element_is_svg(root) &&
-            !root->is_synthetic() && root->view_type != RDT_VIEW_NONE) { viewport = root; break; }
-    }
+    DomElement* viewport = dom_js_svg_paint_viewport(element);
     if (!viewport) return nullptr;
     // SVG paint uses presentation attributes and CSS without requiring HTML flow.
     radiant_cascade_styles_for_element(element);
@@ -7476,7 +7501,7 @@ static DomElement* dom_js_paint_only_target(DomDocument* doc, const DomJsMutatio
         return element->transformp()->transform_style == CSS_VALUE_PRESERVE_3D ? nullptr : element;
     }
     // CSS-wide resets and pending substitutions can remove the containing block.
-    return dom_js_transform_keeps_containing_block(element, declaration->value) ? element : nullptr;
+    return dom_js_transform_keeps_containing_block(element, property, declaration->value) ? element : nullptr;
 }
 
 static bool post_html_handler_paint_only_commit(EventContext* evcon, DomDocument* doc,
@@ -7614,20 +7639,37 @@ static bool post_html_handler_cursor_only_commit(EventContext* evcon, DomDocumen
     return true;
 }
 
-static bool post_html_handler_detached_only_commit(UiContext* ui, DomDocument* doc, int mutations) {
+static bool dom_js_inline_write_keeps_boxless(const DomJsMutationRecord* record) {
+    if (record->kind != DOM_JS_MUTATION_INLINE_STYLE && record->kind != DOM_JS_MUTATION_STYLE_REPAINT)
+        return false;
+    DomElement* element = record->target ? record->target->as_element() : nullptr;
+    // display:contents can contribute descendants without a view of its own.
+    return element && element->view_type == RDT_VIEW_NONE && !element->is_synthetic() &&
+        element->display.outer == CSS_VALUE_NONE &&
+        !dom_element_is_svg(element) && !dom_element_is_html_tag(element, MARKUP_NAME_BODY) &&
+        resolve_display_value(element).outer == CSS_VALUE_NONE &&
+        !dom_js_paint_requires_motion_sample(element, record->presentation_property);
+}
+
+static bool post_html_handler_nonrendering_only_commit(UiContext* ui, DomDocument* doc, int mutations) {
     DocState* state = (DocState*)doc->state;
     if (!doc->view_tree || !doc->view_tree->root || doc->js.mutation_record_count <= 0 ||
         doc->js.mutation_record_overflow || doc->js.inline_stylesheet_mutation_count ||
         doc->js.reflow_pending_before_batch || (state && state->reflow_scheduler.pending)) return false;
+    bool boxless_inline = false;
     for (int i = 0; i < doc->js.mutation_record_count; i++) {
         DomJsMutationRecord* record = &doc->js.mutation_records[i];
-        if (record->kind == DOM_JS_MUTATION_UNKNOWN ||
-            dom_js_record_has_connected_endpoint(doc, record)) return false;
+        if (record->kind == DOM_JS_MUTATION_UNKNOWN) return false;
+        if (!dom_js_record_has_connected_endpoint(doc, record)) continue;
+        // inline records already exclude selector dependencies from the style
+        // attribute. A target that still has display:none supplies no boxes.
+        if (!dom_js_inline_write_keeps_boxless(record)) return false;
+        boxless_inline = true;
     }
-    // detached edits retain their node state and observer records; insertion
-    // publishes a connected record that will cascade and lay out the subtree.
+    // detached and boxless edits retain their node state and observer records.
     doc_state_clear_reflow(state);
-    dom_js_record_reconcile(doc, DOM_RECONCILE_INCREMENTAL, "detached-only",
+    dom_js_record_reconcile(doc, DOM_RECONCILE_INCREMENTAL,
+                            boxless_inline ? "boxless-inline" : "detached-only",
                             mutations, doc->js.mutation_record_count, 0,
                             "none", "none", "retained", 0);
     layout_publish_document_geometry(ui, doc);
@@ -7676,8 +7718,9 @@ static void post_html_handler_rebuild_impl(EventContext* evcon,
     // CSSOM needs a connected <style>'s sheet during this same script turn;
     // deferring text-tree changes until load completion loses dynamic keyframes.
     radiant_sync_mutated_inline_stylesheets(doc);
+    radiant_discover_inserted_stylesheet_resources(doc);
 
-    if (post_html_handler_detached_only_commit(evcon->ui_context, doc, mutations)) {
+    if (post_html_handler_nonrendering_only_commit(evcon->ui_context, doc, mutations)) {
         dom_js_mutation_reset_records(doc);
         return;
     }

@@ -701,3 +701,18 @@ Input arena still grew by about 34 MB over 40 moves. Profiler attribution now
 shows each Sheet update spends roughly 6–8 ms in template evaluation, 11–18 ms
 patching and 68–79 ms in layout, mostly the grid's table/flex work. Address the
 shared allocation and retained-layout causes rather than claiming the gate passed.
+
+## Tab viewport restoration race
+
+**Fixed in the working tree, 2026-11-28.** A measurement queued by the old
+tab can run after a tab switch but before the new tab's restoration callback
+(**S12.1.3v6 / D9.5.6v2**). It sampled the temporary zero scroll position and
+overwrote the saved viewport before restoration. Callback traces show the
+saved tab still held `(1200, 1300)` while the active viewport was reset to
+`(0, 0)`. DBench now defers measurements until tab restoration completes.
+The UI replay explicitly queues a scroll measurement and switches tabs in one
+turn. It failed three times on the original code and passed three times after
+the fix; the existing mouse-driven tab replay remains in the same fixture.
+All 30 DBench fixtures and 32 concurrent tab replays passed. The final Radiant
+full gate passed 9,613 tests, with 297 partial and 20 skipped. Evidence is under
+`temp/radiant-full-failures/`.

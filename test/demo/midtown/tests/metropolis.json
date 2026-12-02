@@ -1,0 +1,25 @@
+{
+  "name": "MidtownMetropolisDriveAndGarage",
+  "viewport": {"width": 1280, "height": 800},
+  "events": [
+    {"type": "wait", "ms": 400},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-map", "equals": "metropolis"},
+    {"type": "click", "target": {"selector": "#start"}},
+    {"type": "wait", "ms": 400},
+    {"type": "assert_render_stats", "source": "scene", "target": "#city", "fields": {"runtime_faulted": 0, "meshes": {"min": 1300}}},
+    {"type": "script", "js": "window.readSpeed = () => Number(Array.from(document.querySelectorAll('#speed .cell')).map(cell => Array.from(cell.children).find(glyph => getComputedStyle(glyph).opacity === '1').textContent).join(''));"},
+    {"type": "key_down", "key": "ArrowUp"},
+    {"type": "wait", "ms": 1200},
+    {"type": "assert_script", "js": "window.readSpeed() > 5"},
+    {"type": "key_up", "key": "ArrowUp"},
+    {"type": "key_press", "key": "g"},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-garage", "equals": "true"},
+    {"type": "click", "target": {"selector": "#car-rubicon"}},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-vehicle", "equals": "rubicon"},
+    {"type": "click", "target": {"selector": "#garage-close"}},
+    {"type": "assert_script", "js": "document.getElementById('player-reference-slot').contains(document.getElementById('rubicon'))"},
+    {"type": "assert_render_stats", "source": "scene", "target": "#city", "fields": {"runtime_paused": 0, "runtime_faulted": 0}},
+    {"type": "key_press", "key": "r"},
+    {"type": "assert_attribute", "target": {"selector": "#midtown"}, "attribute": "data-started", "equals": "true"}
+  ]
+}

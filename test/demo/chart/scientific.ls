@@ -1,6 +1,6 @@
 // ./lambda.exe view test/demo/chart/scientific.ls
 import chart: lambda.chart.chart
-import gallery: .mod_gallery
+import gallery: .gallery
 let axis=[-1.0,-0.5,0.0,0.5,1.0];
 let surface={kind:"grid",x:axis,y:axis,vertex_fields:{height:[for (y in axis) [for (x in axis) x*x-y*y]]}};
 let field={kind:"grid",x:axis,y:axis,vertex_fields:{u:[for (y in axis) [for (x in axis) 0-y]],v:[for (y in axis) [for (x in axis) x]]}};

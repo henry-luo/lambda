@@ -42,7 +42,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#viewport",
       "fields": {
         "meshes": 1,

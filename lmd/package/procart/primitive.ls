@@ -1,9 +1,9 @@
 // canonical geometry shares the existing Scene3D buffers and vector algebra (PG12.2, PG9).
 import c: ._common
-import s: lambda.scene3d
-import shapes: lambda.scene3d.shape
-import v: lambda.scene3d.camera
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import shapes: lambda.scene.shape
+import v: lambda.scene.camera
+import t: lambda.scene.transform
 pub let KINDS = ["box","grid","sphere","line","point","triangle","mesh","cylinder","tube"]
 pub let DEFAULTS = {box:{},grid:{stroke:0.01},sphere:{segments:24,rings:12},line:{stroke:0.01},point:{diameter:0.02},triangle:{},mesh:{},cylinder:{segments:24},tube:{radius:0.5,segments:12,capped:false}}
 pub let FIELDS = {box:[],grid:["stroke"],sphere:["segments","rings"],line:["stroke"],point:["diameter"],triangle:["points"],mesh:["geometry"],cylinder:["segments"],tube:["points","radius","segments","capped"]}

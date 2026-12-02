@@ -1,7 +1,7 @@
 // Split geometry uses OOXML twips and survives Sheet JSON (D11.1.2).
 import x: lambda.doc.xlsx
-import files: ~~.mod_io
-import m: ~~.mod_model
+import files: ~~.io
+import m: ~~.model
 
 let src="test/input/xlsx/split-panes.xlsx"
 let parsed=x.convert(src)^

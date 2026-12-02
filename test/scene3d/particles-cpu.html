@@ -1,7 +1,7 @@
 <!doctype html>
 <html><head><style>body { margin: 0 } scene3d { display: block; width: 160px; height: 120px }</style></head>
 <body>
-<scene3d id="world" camera="main">
+<scene id="world" camera="main">
   <physics gravity="0 0 0" timestep=".1" state="paused"></physics>
   <camera id="main" type="perspective" position="0 0 4" target="0 0 0" fov="90"></camera>
   <particle-emitter id="sparks" backend="cpu" shape="point" capacity="16" burst="1"
@@ -9,9 +9,9 @@
     <geometry type="plane" size="2 2 2"></geometry>
     <material type="basic" color="#ff0000"></material>
   </particle-emitter>
-</scene3d>
+</scene>
 <script type="module">
-import {step, seek, reset, pause, snapshot, particle_snapshot, particle_commands, particle_trail, particle_events, acknowledge_particle_events, capabilities} from '../../lmd/package/scene3d/runtime.ls';
+import {step, seek, reset, pause, snapshot, particle_snapshot, particle_commands, particle_trail, particle_events, acknowledge_particle_events, capabilities} from '../../lmd/package/scene/runtime.ls';
 const world = document.getElementById('world');
 const operations = {step, seek, reset, pause, read: particle_snapshot, particle_events, acknowledge_particle_events, capabilities};
 globalThis.particleRequest = async (operation, value) => {

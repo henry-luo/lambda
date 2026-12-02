@@ -1,7 +1,7 @@
-import cage: ~~.~~.demo.hamster.mod_cage
-import model: ~~.~~.demo.hamster.mod_model
-import sim: ~~.~~.demo.hamster.mod_sim
-import items: ~~.~~.demo.hamster.mod_items
+import cage: ~~.~~.demo.hamster.cage
+import model: ~~.~~.demo.hamster.model
+import sim: ~~.~~.demo.hamster.sim
+import items: ~~.~~.demo.hamster.items
 
 fn solo(changes={}) => {*:model.initial(),modules:[cage.room("room-1","room",0,0)],selected:"room-1",
     pets:[{*:sim.new_pet(1,"room-1"),food:0.9,water:0.9,energy:0.9,comfort:0.9,*:changes}]}

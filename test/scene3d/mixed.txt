@@ -3,7 +3,7 @@
     <style
       "html,body{margin:0;background:#ffffff}">>
   <body
-    <scene3d id: "viewport", camera: "main", width: 128, height: 128, viewBox: "0 0 128 128", style: "position:absolute;left:16px;top:16px;display:block",
+    <scene id: "viewport", camera: "main", width: 128, height: 128, viewBox: "0 0 128 128", style: "position:absolute;left:16px;top:16px;display:block",
       <camera fov: 90, near: 0.1, far: 1000, type: 'perspective', position: [0, 0, 4], target: [0, 0, 0], id: "main">
       <light type: 'ambient', color: "#ffffff", intensity: 1>
       <group position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],

@@ -1,4 +1,4 @@
-import s: lambda.scene3d
+import s: lambda.scene
 let scene = s.scene([
  s.camera({id: "main"}),
  s.resources([s.plane([1.0, 1.0, 1.0], {id: "quad"}), s.material('basic', {id: "red", color: "#ff0000"})]),

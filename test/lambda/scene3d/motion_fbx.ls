@@ -2,8 +2,8 @@
 // (Lambda_Pkg_Motion.md §7.2, §7.4). The generator writes one jump as BVH,
 // binary FBX 7.4/7.5 and ASCII FBX, plus a rig that exercises the transform
 // chain, binding and baking cases; its own FBX evaluator is the reference.
-import motion: lambda.scene3d.motion
-import t: lambda.scene3d.transform
+import motion: lambda.scene.motion
+import t: lambda.scene.transform
 
 let dir = "test/demo/scene3d/assets/motion/"
 let bvh = motion.load(dir ++ "jump.bvh", {scale: 0.01})^

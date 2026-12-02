@@ -6,7 +6,7 @@
 // CC11 expression, chords spread a few milliseconds upward, and harp and piano ring
 // under a legato sustain pedal (CC64).
 
-import ~~.mod_midi
+import ~~.midi
 
 pub let duration = 150.0
 

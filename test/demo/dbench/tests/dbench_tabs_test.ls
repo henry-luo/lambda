@@ -1,4 +1,4 @@
-import tabs: ~~.mod_tabs
+import tabs: ~~.tabs
 
 let first={id:1,state:{generation:2,rows:[[1]]},worker:null,uri:"sample"}
 let second={id:2,state:{generation:1,rows:[[2]]},worker:null,uri:null}

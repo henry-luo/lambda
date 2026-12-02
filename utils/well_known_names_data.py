@@ -38,7 +38,7 @@ MARKUP_EXTRA_ENTRIES = [
 ]
 # append new identities after the existing catalog tail (D5.6.1).
 MARKUP_TRAILING_ENTRIES = [
-    ("SCENE3D", "scene3d"), ("GEOMAP", "geomap"),
+    ("SCENE3D", "scene"), ("GEOMAP", "geomap"),
     ("CSS_WEBKIT_BOX_ORIENT", "-webkit-box-orient"),
     ("CSS_HYPHENATE_LIMIT_CHARS", "hyphenate-limit-chars"),
     ("CSS_PAGE", "page"), ("CSS_STRING_SET", "string-set"),

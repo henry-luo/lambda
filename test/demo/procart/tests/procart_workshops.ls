@@ -1,10 +1,10 @@
 // workshop models retain geometry across palette changes and reproduce seeds (S12.1.1v3).
-import R: ~~.mod_minerals
-import P: ~~.mod_patterns
-import T: ~~.mod_textures
-import W: ~~.mod_workshop
-import solids: ~~.mod_plant_solids
-import scene: lambda.scene3d
+import R: ~~.minerals
+import P: ~~.patterns_module
+import T: ~~.textures_module
+import W: ~~.workshop
+import solids: ~~.plant_solids
+import scene: lambda.scene
 import noise: lambda.procart.noise
 
 [for (r in R.CATALOG) (let m = R.generate(2026,r.id,3,0)^,

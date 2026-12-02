@@ -1,5 +1,5 @@
 // S12.1.1v3 / D9.3.4: physical layers and their tracks are declarative values.
-import s: lambda.scene3d
+import s: lambda.scene
 fn scene(options = {}, kind = 'physical') any^ => s.scene([s.camera(), s.mesh(s.box(), s.material(kind, {id: "finish", *: options}))])
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 fn animated(property, values, kind = 'number') any^ => s.scene([s.camera(), s.mesh(s.box(), s.material('physical', {id: "finish"})),

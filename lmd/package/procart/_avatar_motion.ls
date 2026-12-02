@@ -1,6 +1,6 @@
 // PG17 / S12.1.1v3: authored poses animate joints; they never advance ecological time.
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import t: lambda.scene.transform
 import rng: .rng
 
 fn rotation(model,id,action,phase) array^ {

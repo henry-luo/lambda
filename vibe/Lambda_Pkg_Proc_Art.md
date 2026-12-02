@@ -21,9 +21,9 @@ Procedural generation builds content from algorithms and a seed instead of autho
 | Ear-clipping triangulation, polygon tests, clipping | `lmd/package/chart/geometry.ls` | Chart geometry |
 | Mesh isolines (marching over faces) | `lmd/package/chart/mesh_contour.ls` | Chart contour marks |
 | Exact orientation / incircle predicates | `math.orient2d`, `math.orient3d`, `math.incircle` | Robust geometry signs |
-| Ad-hoc PRNGs | `chart/network.ls` (`randoms`, Park–Miller), `test/demo/photo-album/mod_collage.ls` (`rand`, an LCG hash), `math.random(seed + i)` in demos | One-off randomness per consumer |
+| Ad-hoc PRNGs | `chart/network.ls` (`randoms`, Park–Miller), `test/demo/photo-album/collage.ls` (`rand`, an LCG hash), `math.random(seed + i)` in demos | One-off randomness per consumer |
 
-The package gives these a single home, adds the standard algorithm families, and fixes one determinism contract for all of them (PG2). Its consumers are the demos, `lambda.image` (rasters), `lambda.chart` (heatmaps, contours), `lambda.scene3d` (terrain meshes), `lambda.doc.tikz` (L-systems), SVG output, and user scripts.
+The package gives these a single home, adds the standard algorithm families, and fixes one determinism contract for all of them (PG2). Its consumers are the demos, `lambda.image` (rasters), `lambda.chart` (heatmaps, contours), `lambda.scene` (terrain meshes), `lambda.doc.tikz` (L-systems), SVG output, and user scripts.
 
 **In scope:** algorithms that turn a seed and parameters into ordinary Lambda data; P7 adds a stored composition grammar over drawing primitives and semantic objects.
 
@@ -88,7 +88,7 @@ The ad-hoc generators in §1 (`chart/network.ls` `randoms`, `photo-album` `rand`
 
 ### PG4 — Data out; rendering stays elsewhere
 
-Outputs are ordinary Lambda values: numbers, arrays, maps and elements. The package imports nothing from Radiant and performs no IO (D9.1.1, D9.1.2). A thin `procart.adapt` module constructs the data that other packages already accept: grayscale or colormapped pixel arrays for `lambda.image`, `grid`-kind data for `lambda.chart` heatmaps and contours, vertex/index arrays for `lambda.scene3d`, `<svg>` polyline elements. These constructors are pure. Rendering itself stays in those packages.
+Outputs are ordinary Lambda values: numbers, arrays, maps and elements. The package imports nothing from Radiant and performs no IO (D9.1.1, D9.1.2). A thin `procart.adapt` module constructs the data that other packages already accept: grayscale or colormapped pixel arrays for `lambda.image`, `grid`-kind data for `lambda.chart` heatmaps and contours, vertex/index arrays for `lambda.scene`, `<svg>` polyline elements. These constructors are pure. Rendering itself stays in those packages.
 
 ### PG5 — Shared data shapes
 
@@ -143,7 +143,7 @@ Each noise and sampling family has two levels: a **point function** (`noise.simp
 
 **Current profile, accepted 2026-10-28.** A literal Mark document stores versioned recipes and seeded `flower`, `tree`, `stone` and `grass` objects, recursively composed through `group` elements under `meadow`. The artwork contains data; generator implementations remain code. Loading a document does not execute a Lambda function embedded in it. Generation is pure (**S12.1.1v3 / PG4**).
 
-The first profile is implemented under `test/demo/procart/`: [schema](../test/demo/procart/mod_composition_schema.ls), [resolver](../test/demo/procart/mod_composition.ls), [model](../test/demo/procart/mod_meadow.ls) and [complete saved meadow](../test/demo/procart/meadow.mark). These are application modules, not additional `lambda.procart` exports. [Semantic scene design PG11.1–PG11.8](Lambda_Design_Procart.md) gives the rationale; the [implementation record](impl/Lambda_Impl_Procart_Meadow.md) records qualification and remaining failures.
+The first profile is implemented under `test/demo/procart/`: [schema](../test/demo/procart/composition_schema.ls), [resolver](../test/demo/procart/composition.ls), [model](../test/demo/procart/meadow_module.ls) and [complete saved meadow](../test/demo/procart/meadow.mark). These are application modules, not additional `lambda.procart` exports. [Semantic scene design PG11.1–PG11.8](Lambda_Design_Procart.md) gives the rationale; the [implementation record](impl/Lambda_Impl_Procart_Meadow.md) records qualification and remaining failures.
 
 **Structural schema.** The standalone type-only schema uses ordinary recursive element types (**S2.6.1v2 / S11.4.12**):
 
@@ -169,7 +169,7 @@ pub type Document = <meadow version:int,seed:Seed,width:number,depth:number,reli
 | `group` | Contains nodes recursively. Its transform and random stream form the parent context; it has no `recipe` or `settings`. |
 | `flower`, `tree`, `stone`, `grass` | Required compatible `recipe` reference; optional `settings` map; no content. A `grass` object denotes a patch. |
 
-IDs contain 1–32 ASCII letters, digits, hyphens or underscores. Recipe and authored node IDs are globally unique within the document. Matrix placement is exclusive with position/rotation/scale. Their defaults are zero position/rotation and unit scale; rotations are radians, matrices are affine column-major arrays of 16 numbers. The resolver uses the existing `lambda.scene3d.transform` operations. Plant branching angles remain recipe parameters in degrees.
+IDs contain 1–32 ASCII letters, digits, hyphens or underscores. Recipe and authored node IDs are globally unique within the document. Matrix placement is exclusive with position/rotation/scale. Their defaults are zero position/rotation and unit scale; rotations are radians, matrices are affine column-major arrays of 16 numbers. The resolver uses the existing `lambda.scene.transform` operations. Plant branching angles remain recipe parameters in degrees.
 
 | Semantic kind | Generator, version 1 | Effective recipe parameters |
 |---|---|---|

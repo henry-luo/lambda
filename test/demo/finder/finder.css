@@ -29,7 +29,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .navigation, .toolbar-actions, .segmented { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .tool { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 5px; color: var(--text-muted); padding: 6px; }
 .tool:hover { background: #e8ecf1; }
-.drop-target { background: #dceefc !important; box-shadow: inset 0 0 0 2px #65a5d8; }
+[data-drag-over="true"] { background: #dceefc !important; box-shadow: inset 0 0 0 2px #65a5d8; }
 #finder[data-dragging="true"] .file { cursor: grabbing; }
 .context-menu { position: fixed; z-index: 25; width: 205px; max-width: calc(100vw - 12px); padding: 5px; background: #fff; border: 1px solid #dce3ec; border-radius: 8px; box-shadow: 0 8px 28px rgba(32,47,65,.18); }
 .menu-item { display: block; width: 100%; padding: 8px 10px; border-radius: 4px; text-align: left; font-size: 12px; }

@@ -1,7 +1,7 @@
 // Collage layouts and edits: every tiled template covers its area without gaps or overlaps for
 // 2, 7 and 30 photos; lattices, masks, print styles, looks, swaps, crops, history and credits.
-import L: ~~.mod_library
-import C: ~~.mod_collage
+import L: ~~.library
+import C: ~~.collage
 
 let manifest = input("test/demo/photo-album/fixture/photos.json", 'json')^
 let lib = L.build(manifest, [for (p in manifest.photos) {photo:true, thumb:true}], "file:///corpus/")^

@@ -71,7 +71,7 @@ reaches its clearance distance, further zoom narrows the field of view;
 the camera stays outside the specimen. Comparison views use the same zoom.
 
 The application, event handlers, and frame callbacks are Lambda. The
-`lambda.scene3d` package describes retained geometry and materials (**D9.3.4**);
+`lambda.scene` package describes retained geometry and materials (**D9.3.4**);
 handlers update DOM attributes (**S12.1.3**, **D5.5.1**). GLB decoding uses the
 native input layer and Input-owned values (**D5.1.3**). Runtime operation needs
 no React, Three.js, JavaScript application, or npm installation.
@@ -82,9 +82,9 @@ this demo. Scene3D uses Lambert lighting, so upstream's PBR highlights,
 environment lighting, normal/roughness maps, and contact shadows are not reproduced.
 Matching the source mesh does not make the shading pixel-identical to the browser.
 
-`mod_assets.ls` owns sources and lazy mounting; `mod_data.ls` contains specimen
-information; `mod_model.ls` handles state; `mod_scene.ls`
-builds scene frames; `mod_ui.ls` / `mod_present.ls`
+`assets.ls` owns sources and lazy mounting; `data.ls` contains specimen
+information; `model.ls` handles state; `scene.ls`
+builds scene frames; `ui.ls` / `present.ls`
 build and update the page; `cellscope.ls` handles events.
 
 The upstream code's MIT notice is in [LICENSE.upstream](LICENSE.upstream).

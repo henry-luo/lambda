@@ -1,6 +1,6 @@
 // adjustments are immutable inherited values; sibling state never leaks (S12.1.1v3, PG12.3–4).
 import c: ._common
-import t: lambda.scene3d.transform
+import t: lambda.scene.transform
 import colors: lambda.color
 pub let FIELDS = ["position","rotate","rotation","scale","matrix","color","hue","saturation","brightness","opacity"]
 pub fn matrix(n) array^ {

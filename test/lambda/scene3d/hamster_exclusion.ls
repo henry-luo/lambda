@@ -1,6 +1,6 @@
-import cage: ~~.~~.demo.hamster.mod_cage
-import model: ~~.~~.demo.hamster.mod_model
-import sim: ~~.~~.demo.hamster.mod_sim
+import cage: ~~.~~.demo.hamster.cage
+import model: ~~.~~.demo.hamster.model
+import sim: ~~.~~.demo.hamster.sim
 
 fn separated(st) any^ => all([for (i,a in st.pets) for (j,b in st.pets where j>i,
     let p = sim.position(st.modules,a),let q = sim.position(st.modules,b))

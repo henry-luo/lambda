@@ -4,15 +4,15 @@
 // orbiting over it or walking through it at eye height.
 import dom
 import radiant
-import resources: ~~.mod_resources
-import D: ~~.mod_document
-import A: ~~.greetings.mod_art
-import C: .mod_catalog
-import M: .mod_model
-import T: .mod_templates
-import P: .mod_plan
-import S: .mod_scene
-import ui: .mod_ui
+import resources: ~~.resources
+import D: ~~.document
+import A: ~~.greetings.art
+import C: .catalog
+import M: .model
+import T: .templates
+import P: .plan
+import S: .scene
+import ui: .ui
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "dreamhome.css"), 'text')^
@@ -354,7 +354,7 @@ on control_change(req) {
 on pointerdown(evt) {
     if ((st.dialog != null or evt.button != 0)^) { return 'pass' }
     let root = dom.root_node(evt.target)
-    let scene = dom.closest(evt.target, "scene3d")
+    let scene = dom.closest(evt.target, "scene")
     if (scene != null) {
         let mode = if (st.mode3d == "walk") "look" else if (evt.shiftKey) "pan3d" else "orbit"
         st = {*:st, drag: {mode: mode, x: evt.clientX, y: evt.clientY, start: if (mode == "look") st.walker else st.orbit}}
@@ -398,7 +398,7 @@ on pointermove(evt) {
 on pointerup(evt) {
     if ((st.drag == null)^) { return 'pass' }
     let d = st.drag
-    let target = if (d.box == null) dom.query_selector(dom.root_node(evt.target), "scene3d") else dom.query_selector(dom.root_node(evt.target), "#plan")
+    let target = if (d.box == null) dom.query_selector(dom.root_node(evt.target), "scene") else dom.query_selector(dom.root_node(evt.target), "#plan")
     if ((target != null)^) dom.release_pointer_capture(target, evt.pointerId)
     // a click in the 3D view without a drag picks what is under it
     st = if (d.box == null and not travelled(d, evt) and target != null)
@@ -414,7 +414,7 @@ on pointercancel(evt) {
     return 'prevent-default'
 }
 on wheel(evt) {
-    if (dom.closest(evt.target, "scene3d") != null) {
+    if (dom.closest(evt.target, "scene") != null) {
         if ((st.mode3d == "walk")^) { st = {*:st, walker: walked(st.walker, if (evt.deltaY < 0) "w" else "s")} }
         else { st = {*:st, orbit: {*:st.orbit, dist: M.clamp(st.orbit.dist * (if (evt.deltaY < 0) .9 else 1.0 / .9), 2.0, 60.0)}} }
         return 'prevent-default'

@@ -115,7 +115,7 @@ retain their own colors and typography.
 Ribbon group labels are hidden by default for a shorter ribbon. Toggle
 **View → Ribbon Group Labels** to show or hide them across all tabs, including
 contextual ribbons. The choice stays active when opening or creating documents
-in the same app session. Startup defaults live in `mod_app.ls`'s
+in the same app session. Startup defaults live in `app.ls`'s
 `default_settings`; `app.initial({show_ribbon_group_labels:true})` enables labels
 at startup without changing document content.
 
@@ -154,7 +154,7 @@ applies to citation insertion and bibliography updates.
   bookmark removal, comment/revision review, and header/footer settings.
   Arrow keys, Home/End, Escape, and Tab
   navigate or dismiss it. Read mode offers plain-text copying and Select All.
-- Home ribbon (`mod_home_ui.ls`, model in `mod_home.ls`) follows Word's Undo,
+- Home ribbon (`home_ui.ls`, model in `home.ls`) follows Word's Undo,
   Clipboard, Font, Paragraph, Styles, and Editing groups. **Clipboard**: Paste
   with Keep Source Formatting or Keep Text Only, Cut, Copy, and Format Painter,
   which copies the caret's character formatting onto the next dragged selection
@@ -295,7 +295,7 @@ applies to citation insertion and bibliography updates.
   color, and explicit equation labels persist in snapshots, clipboard, and
   HTML/PDF exports. Labels are manual; Word's UnicodeMath grammar and automatic
   equation numbering are not implemented.
-- In-place equation editing (`mod_math_field.ls`, `mod_math_edit.ls`): click an
+- In-place equation editing (`math_field.ls`, `math_edit.ls`): click an
   equation to put a caret at the nearest slot inside it. Left/Right walk the
   slots in reading order (into numerators, denominators, scripts, radicals and
   brackets); Up/Down move between numerator and denominator, superscript and
@@ -506,20 +506,20 @@ policy in Lambda packages, with Radiant providing the native mechanisms.
 
 | WordCraft source | Lambda implementation |
 | --- | --- |
-| `crates/doc/src/lib.rs`, `para.rs`, `props.rs` | `lambda.editor.core.doc` nodes, text leaves, and marks; `mod_model.ls` adds selected-range CSS formatting |
-| `crates/engine/src/lib.rs` (`CommandSpec`, `Registry`) | `mod_model.ls` command registry, retaining corresponding upstream IDs |
-| `crates/engine/src/session.rs` (`Session::run`, history) | `mod_app.ls` controller plus `lambda.editor` transaction/history facade |
+| `crates/doc/src/lib.rs`, `para.rs`, `props.rs` | `lambda.editor.core.doc` nodes, text leaves, and marks; `model.ls` adds selected-range CSS formatting |
+| `crates/engine/src/lib.rs` (`CommandSpec`, `Registry`) | `model.ls` command registry, retaining corresponding upstream IDs |
+| `crates/engine/src/session.rs` (`Session::run`, history) | `app.ls` controller plus `lambda.editor` transaction/history facade |
 | `crates/engine/src/cmd/{format,para,text,table,edit}.rs` | Existing editor commands plus range formatting, paragraph attributes, style application, and cross-run replacement |
 | `crates/engine/src/cmd/find_pattern.rs` | Literal paragraph search mapped back to source positions; wildcard/regex language is not ported |
-| `crates/engine/src/cmd/{table,table_style,insert,para}.rs` | Reused structural commands plus table presentation, embedded pictures, link editing, and paragraph settings in `mod_model.ls` |
-| `crates/engine/src/cmd/{page,review}.rs` | `mod_page.ls` document-owned paper settings and screen sheet grouping; `mod_review.ls` comment metadata with text-mark anchors |
-| `crates/engine/src/cmd/insert.rs` | `mod_insert.ls` pages, bookmarks, and Unicode symbols; `mod_shapes.ls` uses drawing contours and image transactions for embedded SVG shapes |
-| Secondary stories, math, Word Art, and text revisions | `mod_stories.ls`, `mod_equation.ls`, `mod_wordart.ls`, and `mod_changes.ls`; generated objects share `mod_objects.ls` |
-| `crates/ui-egui/src/{ribbon,canvas}.rs` | `mod_ui.ls`, `mod_surface.ls`, `word.css`; native HTML/CSS layout and caret geometry |
-| Word's Home tab (beyond WordCraft) | `mod_home_ui.ls` ribbon groups and menus; `mod_home.ls` change case, Format Painter marks, paragraph borders, list styles, and sorting |
-| In-place equation editing (beyond WordCraft) | `mod_math_field.ls` LaTeX row/item tree, caret slots, edits and slot geometry; `mod_math_edit.ls` click, key, caret drawing and ribbon insertion |
-| `crates/engine/src/sample.rs` | Adapted studio handbook in `mod_document.ls` |
-| `crates/{docx,formats,pdf}` and `engine/src/io.rs` | Existing Lambda format adapters, conflict-aware `lambda.editor.session`, and Radiant PDF export through `mod_io.ls` |
+| `crates/engine/src/cmd/{table,table_style,insert,para}.rs` | Reused structural commands plus table presentation, embedded pictures, link editing, and paragraph settings in `model.ls` |
+| `crates/engine/src/cmd/{page,review}.rs` | `page.ls` document-owned paper settings and screen sheet grouping; `review.ls` comment metadata with text-mark anchors |
+| `crates/engine/src/cmd/insert.rs` | `insert.ls` pages, bookmarks, and Unicode symbols; `shapes.ls` uses drawing contours and image transactions for embedded SVG shapes |
+| Secondary stories, math, Word Art, and text revisions | `stories.ls`, `equation.ls`, `wordart.ls`, and `changes.ls`; generated objects share `objects.ls` |
+| `crates/ui-egui/src/{ribbon,canvas}.rs` | `ui.ls`, `surface.ls`, `word.css`; native HTML/CSS layout and caret geometry |
+| Word's Home tab (beyond WordCraft) | `home_ui.ls` ribbon groups and menus; `home.ls` change case, Format Painter marks, paragraph borders, list styles, and sorting |
+| In-place equation editing (beyond WordCraft) | `math_field.ls` LaTeX row/item tree, caret slots, edits and slot geometry; `math_edit.ls` click, key, caret drawing and ribbon insertion |
+| `crates/engine/src/sample.rs` | Adapted studio handbook in `document.ls` |
+| `crates/{docx,formats,pdf}` and `engine/src/io.rs` | Existing Lambda format adapters, conflict-aware `lambda.editor.session`, and Radiant PDF export through `io.ls` |
 
 Character formatting splits only the selected portions of boundary leaves.
 Their selection positions are remapped explicitly, including backwards ranges;
@@ -556,10 +556,10 @@ Equations and Word Art follow the same image transaction, preserving editable
 parameters alongside the rendered SVG. Decorative glyph paths are shared with
 Photo through `lambda.doc.shapes` rather than copied.
 
-`mod_transform.ls` routes object gestures through those same transactions.
+`transform.ls` routes object gestures through those same transactions.
 Generated artwork is regenerated from its parameters, so resizing preserves
 shape/Word Art editability; a picture retains its original image source.
-`mod_handles.ls` projects selection chrome outside the editable surface and
+`handles.ls` projects selection chrome outside the editable surface and
 temporarily previews dimensions/rotation in the DOM. Pointer release commits
 once, while Escape, pointer cancellation, or lost capture restores the original
 source and style without changing history or dirty state (**S1.4**, **D10.2.1**).
@@ -718,7 +718,7 @@ margin origins, second-page scrolling, zoom, resizing, focus/read modes, and
 stable typing. Native scrollbar drags in both directions update both rulers
 while held, including at clamped limits; unchanged offsets emit no extra scroll
 events. Paper/orientation/margin changes update the rulers and bottom
-status bar, including at narrow widths. `mod_ruler.ls` keeps this chrome outside
+status bar, including at narrow widths. `ruler.ls` keeps this chrome outside
 the document's caret clip and source tree (**D10.2.1**).
 The ruler-edit replay covers all four margins; first-line, hanging, left, and
 right indents; live guides, exact cancellation, range and caret preservation,
@@ -735,7 +735,7 @@ The view-modes replay checks status/ribbon synchronization, read-only typing,
 continuous page flow, story visibility, window/zoom reflow, image handles and
 resizing, and selection/undo preservation across page breaks and view changes.
 It also checks stable Space/arrow-key scrolling and narrow status bars.
-`mod_view.ls` keeps presentation choices outside the document and its history
+`view.ls` keeps presentation choices outside the document and its history
 (**D10.2.1**).
 The navigation replay checks closing/reopening, keyboard tabs, heading jumps,
 live page thumbnails, blank-page navigation and typing, search-result jumps,

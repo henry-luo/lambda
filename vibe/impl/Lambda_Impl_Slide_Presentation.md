@@ -308,7 +308,7 @@ qualification logs are under `temp/slides/text-*`.
 The left Slides panel has a draggable, keyboard-focusable vertical separator.
 Its width is a session view preference, separate from authored data and history
 (S1.4/S12.1.3). Pointer capture, width/ARIA publishing and directional key sizing
-are extracted from Finder into `test/demo/mod_splitter.ls` and reused by both
+are extracted from Finder into `test/demo/splitter.ls` and reused by both
 demos (D10.2.1). Escape restores the gesture's starting width; pointer release
 and capture loss end it. Bounds reserve the studio's minimum width and the
 visible inspector/Animation Pane. New/Open/Undo preserve the chosen panel width.
@@ -603,7 +603,7 @@ font picker supplies the family catalog and adds options to the backing select
 as families are used, retaining its value and change-event contract (D10.2.1).
 Existing source helpers supply element construction, slide compilation,
 sampling, geometry and minimal-write DOM publication. The photo album's image
-source resolver moved to `test/demo/mod_resources.ls` so both embedded hosts use
+source resolver moved to `test/demo/resources.ls` so both embedded hosts use
 the same resolution policy. Authoring drafts never rewrite the sample files.
 
 Verification budget: the three discovered editor goldens and neighboring slide /

@@ -1,5 +1,5 @@
 import {bake_start,bake_poll,bake_publish,bake_cancel,bake_release,bake_export,path,snapshot} from '../../lmd/package/navigation/scene.ls';
-import {pause} from '../../lmd/package/scene3d/runtime.ls';
+import {pause} from '../../lmd/package/scene/runtime.ls';
 globalThis.jobRequest=async (operation,token=null,options={},asset='routes')=>{
   const world=document.getElementById('world');
   if(operation==='pause')globalThis.jobClock=await pause(world);

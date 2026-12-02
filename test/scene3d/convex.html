@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><style>body{margin:0}scene3d{display:block;width:160px;height:120px}</style></head><body>
-<scene3d id="world" camera="main" background="#202936">
+<scene id="world" camera="main" background="#202936">
   <physics gravity="0 0 0" timestep=".01" state="paused"></physics>
   <camera id="main" type="perspective" position="0 0 5" target="0 0 0" fov="90"></camera>
   <rigid-body id="tetra" type="dynamic" linear-velocity="1 0 0">
@@ -9,10 +9,10 @@
       <material type="basic" side="double" color="#ff9933"></material></mesh>
   </rigid-body>
   <rigid-body id="sphere" type="fixed" position="3 0 0"><collider id="sphere-shape" shape="sphere" radius=".25"></collider></rigid-body>
-</scene3d>
+</scene>
 <script type="module">
 import {snapshot, step, query} from '../../lmd/package/physics/scene.ls';
-import {capabilities} from '../../lmd/package/scene3d/runtime.ls';
+import {capabilities} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world');
 const actions={read:()=>snapshot(world),step:()=>step(world,10),
   query:()=>query(world,[{type:'distance',collider_a:'tetra-shape',collider_b:'sphere-shape'}]),

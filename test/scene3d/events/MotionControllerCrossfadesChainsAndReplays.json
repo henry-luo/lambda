@@ -12,14 +12,14 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#hero-view",
       "width": 200,
       "height": 240
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#hero-view",
       "seconds": 0.3
@@ -27,20 +27,20 @@
     {
       "type": "snapshot_surface",
       "name": "jump",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "width": 200,
       "height": 240
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "name": "start"
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "width": 200,
       "height": 240,
@@ -69,14 +69,14 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#hero-view",
       "seconds": 0.3
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "width": 200,
       "height": 240,
@@ -98,7 +98,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#hero-view",
       "width": 200,
@@ -118,7 +118,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "width": 200,
       "height": 240,
@@ -140,7 +140,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#hero-view",
       "width": 200,
@@ -151,7 +151,7 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#hero-view",
       "seconds": 0.5
@@ -170,7 +170,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "width": 200,
       "height": 240,
@@ -192,7 +192,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#hero-view",
       "width": 200,
@@ -203,7 +203,7 @@
       "ms": 40
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "update",
       "target": "#hero-view",
       "seconds": 0.6
@@ -227,7 +227,7 @@
       }
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#hero-view",
       "width": 200,
@@ -246,14 +246,14 @@
       "equals": "rise"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#hero-view",
       "seconds": 0.7
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "width": 200,
       "height": 240,
@@ -270,7 +270,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#hero-view",
       "fields": {
         "graphics.gpu_bytes": {

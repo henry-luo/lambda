@@ -127,17 +127,18 @@ Native text controls retain their editing shortcuts. Dialogs trap Tab navigation
 and restore focus when closed. In compact windows the sidebar reduces to icons
 and Quick Look provides the full preview.
 
-`mod_model.ls` owns immutable session transitions (**S1.4**), path normalization,
-ordering and selection. `mod_io.ls` captures directory metadata and preview text
+`model.ls` owns immutable session transitions (**S1.4**), path normalization,
+ordering and selection. `io.ls` captures directory metadata and preview text
 at read time (**S12.4.1v3**), validates operation plans and performs filesystem
-changes in procedures (**S12.1.1v3**). `mod_ui.ls` and `finder.css` present the interface;
+changes in procedures (**S12.1.1v3**). `ui.ls` and `finder.css` present the interface;
 `finder.ls` handles events and updates retained regions, keeping native controls
 and row identities stable (**S12.1.3**, **D5.5.1**). Procedure errors are captured
 in statement handlers (**S7.6.7v4**). No language or runtime ruling changes.
-`finder.js` activates the session after the first layout and captures non-bubbling
-scroll events from retained columns, relaying them to the Lambda viewport handler.
-It also relays native drag-and-drop gestures. Navigation, operation validation,
-filesystem effects and thumbnail scheduling remain in the Lambda session.
+The Lambda session activates after the first layout, watches window resizes,
+captures non-bubbling column scroll events, measures the viewport and handles
+native drag-and-drop gestures. The DOM host operations set drag payloads and
+effects on the event's data transfer. Navigation, operation validation,
+filesystem effects and thumbnail scheduling remain in the session.
 
 Archive navigation retains a captured native `fs` tree (**S12.4.1v3**); member
 payloads are read and checked lazily when opened or previewed (**S14.3.1v3**).
@@ -147,7 +148,7 @@ small member locators, allowing a branch to reopen after its captured tree is
 released. Archive image tiles retain file icons until selected, avoiding eager
 payload decoding during directory listing.
 
-`mod_thumbnails.ls` measures the visible scrollport plus one surrounding row,
+`thumbnails.ls` measures the visible scrollport plus one surrounding row,
 prioritizes Quick Look and the selected preview, and submits one raster decode
 at a time through `radiant.image_job`'s thumbnail channel. Native jobs copy paths
 and own their decoded buffers (**D5.5.2**); source reads use `lambda-io`
@@ -157,7 +158,7 @@ replacement. Folder generations and native job tokens reject stale completions;
 window closure cancels and joins workers.
 
 Large listings retain the full directory in the model and render the viewport
-plus one surrounding row in icon, list and column views. JavaScript measures the
+plus one surrounding row in icon, list and column views. Lambda measures the
 CSS row height, gaps, padding and column count; spacer heights preserve the full
 scroll range. Icon labels reserve two lines so short and wrapped names share a
 row height. Window resizing and preview-divider changes remeasure the layout.

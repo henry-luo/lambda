@@ -1,5 +1,5 @@
 /* Card pages: shared by the studio, the gallery, the preview and every exported file.
-   Positions and sizes are inline, already scaled by mod_render.ls. */
+   Positions and sizes are inline, already scaled by render.ls. */
 .card-page { position: relative; overflow: hidden; flex: none; box-sizing: border-box; }
 .page-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .item { position: absolute; box-sizing: border-box; }

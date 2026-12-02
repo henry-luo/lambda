@@ -1,7 +1,7 @@
 // Ground-floor uses should follow the building type and leave retail a minority of office parcels.
-import city: ~~.~~.demo.midtown.mod_city
-import mesh: ~~.~~.demo.midtown.mod_mesh
-import scene: ~~.~~.demo.midtown.mod_scene
+import city: ~~.~~.demo.midtown.city
+import mesh: ~~.~~.demo.midtown.mesh
+import scene: ~~.~~.demo.midtown.scene
 
 let buildings = city.BUILDINGS
 let homes = [for (b in buildings where b.kind == "R") b]

@@ -1,7 +1,7 @@
 # Radiant Issue Ledger — Fixed Issues
 
-Resolved native Radiant issues under D9.1.1v4 and D9.1.3v2. Entries retain
-their original IDs, reproduction evidence, fixes and verification limits.
+Resolved native Radiant issues under D9.1.1v4 and D9.1.3v2. Entries record
+their IDs, reproduction evidence, fixes and verification limits.
 Active issues remain in the [Radiant Issue Ledger](Radiant_Issue_Ledger.md).
 
 Verification for RI-013/RI-014/RI-015 (2026-11-11): Lambda's final
@@ -14,9 +14,163 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
-<a id="ri-280"></a>
+<a id="ri-310"></a>
 
-### RI-280 — The macOS caret query aborts for a hidden text control
+### RI-310 — Uploaded inline scene textures remain in the page image cache
+
+**Fixed, 2026-12-02.** Switching four reference cars in Midtown retained
+their decoded inline texture surfaces in the page cache after GPU upload.
+Even after [LI-136](<Lib_Input_Issue_Ledger (fixed).md#li-136>) reduced import
+memory, the fourth car still failed to decode a texture. Each Scene3D build
+now owns its inline image cache through upload and releases it on exit
+(D5.5.1, D9.5.6v2). The projection owns the uploaded textures. The unchanged
+replay passed all 32 assertions, with tracked peak memory down from 1.31 GB
+to 670 MB after both fixes. Evidence: `temp/midtown-memory/`.
+
+<a id="ri-306"></a>
+
+### RI-306 — A replacement scene starts its clock before a blocked load
+
+**Fixed, 2026-11-29.** A replacement scene had no clock-domain anchor after a
+long input handler, so its first tick counted loading time as simulation debt
+and faulted (D10.1.7). The document's Scene3D registry retains the latest
+observed host/scheduler clock relation for new runtimes; existing runtimes
+continue to use their own samples. The expanded native `runtime-resume`
+fixture fails 3/4 before the fix and passes 4/4 in native and virtual-clock
+windows after it. Midtown's native round trip checks ticks and visible movement
+in both cities. Evidence: `temp/midtown-map-switch/`.
+
+<a id="ri-305"></a>
+
+### RI-305 — DOM-mounted shader maps are read only as typed values
+
+**Fixed, 2026-11-29.** A DOM-mounted shader's `uniforms` arrived as JSON text
+and was rejected by Scene3D, leaving the replacement city blank (D9.5.6v2,
+D10.1.7). Shader uniforms, uniform animation reads and instance data now decode
+structured DOM values in scoped storage. `ShaderStructuredDomAttributes`
+passes 8/8, covering changed pixels, valid instance data, malformed uniforms
+and recovery. The native Midtown round trip renders both cities. Evidence:
+`temp/midtown-map-switch/`.
+
+<a id="ri-304"></a>
+
+### RI-304 — Partial repaint after a composited frame obscures the Garage
+
+**Fixed, 2026-11-29.** A selectively repainted CPU surface retained pixels
+from a prior GPU-composited frame even though that surface omitted the GPU
+viewports and upper page segments (D9.1.3v2, D10.1.7). Midtown's Garage
+showed a large dark rectangle on the live native framebuffer. A full replay
+now reconstructs the page before a partial update can retain those pixels.
+The native Garage replay fails two pixel assertions on the earlier renderer
+and passes seven on each city map after the fix, including reopen and paint
+selection. A temporary GPU framebuffer readback confirmed the visible repair;
+the temporary instrumentation was removed. The imported-car replay passes
+32 assertions, and the movement replay passes four. Six compositor pages ran
+without reported presenter errors; release logging suppresses successful
+parity messages, so these are smoke checks rather than a proven parity gate.
+Evidence and build logs: `temp/midtown-garage-render/`. The configured input
+mismatch was tracked as RI-297 and was resolved in the subsequent integration.
+
+<a id="ri-303"></a>
+
+### RI-303 — Resumed Scene3D clocks mix native clock domains and stop ticking
+
+**Fixed, 2026-11-29.** RI-301 assigned an absolute document-clock timestamp to
+the scheduler's display-link clock, which may use a different origin. After
+returning from Midtown's garage, the HUD advanced but the Scene3D runtime had
+zero additional ticks and the street view remained frozen (D10.1.7, D9.5.6v2).
+Resume now converts elapsed time through a previously sampled common frame,
+with the document's virtual-clock domain retained in headless tests. The
+strengthened owner fixture fails before the fix and passes in native and virtual
+windows with post-resume ticks. Native Midtown replays for all four imported
+cars verify ticking and changing street pixels; a Grand Commander replay also
+passes on Metropolis. Two post-fix real-window Metropolis runs with sound and
+explicit movement assertions average 22.19/22.09 ms per driven frame (p95
+33.34/33.35 ms); the 20 ms target is not met in those runs. Evidence is under
+`temp/midtown-car-motion/`.
+
+<a id="ri-302"></a>
+
+### RI-302 — Audio parameter edits rescan detailed visual scene sources
+
+**Fixed, 2026-11-29.** Pitch and gain changes advanced the Scene3D root
+generation and caused the visual source to be rehashed, despite audio nodes
+being excluded from that hash (D9.5.6v2, D10.1.7). A clean visual generation
+now survives an isolated audio edit; pending scene edits still force a scan.
+The expanded owner fixture verifies both cases. The native sample is
+`temp/midtown-more-cars/native-sample.txt`; the old link map suggests the
+recursive hot path is source hashing, but exact-symbol qualification is not
+available for that sample. The earlier 30.32 ms and 21.01/21.67 ms comparisons
+were collected while RI-303 stopped Scene3D's simulation, so they do not qualify
+as gameplay frame-time results.
+
+<a id="ri-301"></a>
+
+### RI-301 — Resuming a scene can count time spent in a blocked input handler
+
+**Fixed, 2026-11-29.** A scene resumed after a long blocking input handler used
+the scheduler's stale last-frame time as its new clock origin. It could count
+paused loading time as simulation debt and fault (D10.1.7, D9.5.6v2). A
+host-anchored driver excludes paused loading time using an anchor between the
+document clock and scheduler clock, and ignores a display sample preceding
+that origin. The first implementation incorrectly treated the two absolute
+origins as equal, causing RI-303; its original fixture checked only the absence
+of faults and missed the stopped clock. The strengthened native fixture also
+requires simulation ticks after resume.
+
+<a id="ri-299"></a>
+
+### RI-299 — Audio-only source edits recompile Scene3D physics
+
+**Fixed, 2026-11-29.** A change to an `audio-source` pitch or gain advanced
+the general Scene3D mutation generation and caused the physics service to
+recompile, although neither field affects physics (D9.1.3v2, D10.1.7). The
+physics service retains a previously clean scene for an isolated audio edit;
+pending structural, transform, ID and physics changes still force a rebuild.
+The owner fixture passes all nine assertions, including a body edit followed
+by an audio edit, and active-audio playback passes seven assertions. Five
+sound-enabled native driving runs averaged 18.47–18.68 ms per driven frame;
+the 95th percentile remained about 33 ms. Broader qualification and evidence
+are recorded in `temp/midtown-20ms/checkpoint.md`.
+
+### RI-297 — Configured input revision lacks Radiant gradient types
+
+**Fixed, 2026-11-28.** Owner: Lambda / Radiant dependency integration under
+D9.1.1v4 and D9.1.3v2. The mismatch previously blocked rebuilding the
+configured checkout to verify RI-296.
+
+At Lambda revision `25cbba6d3`, the configured Radiant revision `2f2eac9`
+uses `RasterGradientStop` in `radiant/render.hpp`, but the configured
+lambda-input revision `6b66c40` does not define it. `make build` fails while
+compiling `radiant/browsing_session.cpp`, before compiling the RI-296 change;
+see `temp/midtown-resource-study/build.log`.
+The type was added by lambda-input commit `7f3e7c1`, which descends from but
+was not included in the configured input revision. The merge selects input
+`8692a53`, which includes that commit, and Radiant merge `38d3cfa`, which
+combines both lines of work. The combined debug host build passed using the
+merged Radiant checkout; see `temp/merge-conflict/build.log`. This confirms
+the build compatibility, not the original reference asset test for RI-296.
+
+<a id="ri-295"></a>
+
+### RI-295 — Blended transmission rejects detailed glTF vehicles
+
+**Fixed, 2026-11-29.** The Porsche 911 Carrera 4S and other Midtown reference
+vehicles combine glTF alpha coverage and `KHR_materials_transmission`; Radiant
+rejected that valid combination (D9.1.3v2, D9.5.6v2). The transmission pass
+now blends such surfaces once in linear light, back to front after opaque
+coverage, and excludes them from the later ordinary transparency pass. Glass
+still samples the shared opaque capture and does not refract other glass. The
+owner fixture `transmission-alpha.html` failed before the fix and passes all
+13 assertions, including coverage changes and single-draw equivalence; the
+existing transmission replay also passes. The input exporter fix is LI-132.
+At the time of these focused checks, both larger Lambda baselines remained
+blocked by the configured input mismatch RI-297; the compatible release host
+was used.
+
+<a id="ri-294"></a>
+
+### RI-294 — The macOS caret query aborts for a hidden text control
 
 **Fixed, 2026-11-27.** Homer Town Builder aborted when AppKit requested a
 caret rectangle after a camera gesture. A programmatic value write on its
@@ -39,6 +193,310 @@ with the original editing geometry. See `temp/town-caret-control/`.
 
 RI-272 through RI-279 are recorded in the
 [test repair implementation note](impl/Radiant_Impl_Test_Repair_2026-11-28.md).
+
+<a id="ri-293"></a>
+
+### RI-293 — Read-only CSS queries under display:none invalidate document flow
+
+**Fixed in the working tree, 2026-11-28.** A read of an unlaid-out element
+refreshes its selector cascade. This advanced the style and intrinsic input
+revisions even when the author's DOM, active stylesheet and font revisions
+held. Studio shows that pattern during live startup. An unchanged
+`display:none` subtree has no committed boxes to update. The read now
+preserves a current layout publication when every refreshed element is in
+such a subtree and no mutation or layout is pending. The existing dirty flags
+remain authoritative (**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+Eight style reads interleaved with geometry now take one layout compared
+with nine before. An actual class change in the hidden subtree still updates
+a visible sibling through `:has()` and the leaf sizes correctly when shown.
+The pure read and mutation results agree with Chromium. All 157 focused
+checks pass. The baseline retains 630 JS and 3,851 static passes with the
+existing `dom_view_role_nested` mismatch. Studio and both Lattice pages
+still hit the ordinary 150-second native deadline (**D10.1.7**).
+[Regression](../test/online/render_style_query_geometry.test.cjs) ·
+[Capture evidence](../test/online/comparison/repairs.html#round-238).
+
+<a id="ri-292"></a>
+
+### RI-292 — SVG masks use the decoder size for percentage axes
+
+**Fixed in the working tree, 2026-11-28.** Frame.io's montage masks use SVGs
+with two percentage axes and no viewBox. The mask used the 300 × 150 px
+decoder fallback for its tile, and SVG paint inferred a square viewBox from
+the percentages. The reduction painted a 150 px center strip within a
+244 px-wide mask. The mask now sizes each tile from the source's natural CSS
+image dimensions and rasters at the resulting viewport. Percentage SVG axes
+resolve in that viewport. Each layer owns its raster and can share the SVG
+source at independent sizes (**D5.5.1 / D9.1.3v2 / D10.1.5**).
+[CSS Masking §7.7](https://www.w3.org/TR/css-masking-1/#the-mask-size) ·
+[CSS Images §4.3](https://www.w3.org/TR/css-images-3/#concrete-size-resolution).
+
+The new regression fails on the preceding release and passes all 16 pixel
+checks in Radiant and Chromium. All 105 focused checks and the Radiant
+dimension lint pass. The layout baseline passes 630 JS and 3,851 static
+checks with the existing `dom_view_role_nested` mismatch. The advanced
+Frame.io diagnostic restores the full montage and headline, reducing mean
+difference from 13.86% to 0.45% against the same Chromium diagnostic. The
+ordinary pairs at 17.28% and 12.57% remain at different entry animation
+phases. Frame.io stays poor (**D10.1.7**).
+[Regression](../test/online/render_css_image_masks.test.cjs) ·
+[Capture evidence](../test/online/comparison/repairs.html#round-237).
+
+<a id="ri-291"></a>
+
+### RI-291 — Attribute writes take unrelated CSS dependencies into layout
+
+**Fixed in the working tree, 2026-11-28.** Lattice's stylesheets use
+`attr(data-pseudo)` and `attr(nav-byline)`. Its scripts write unrelated data
+and ARIA attributes. Those writes triggered full layout because the host
+treated any `attr()` and any container rule as a dependency. A size-only
+query also blocked RI-290's SVG path update. The dependency check now reads
+the referenced name and visits fallbacks through Input's CSS value walker.
+It scans the rules inside size queries for metadata and viewport-local
+paint writes. It also checks shadow stylesheets before committing metadata
+(**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+[CSS Values §8.7](https://drafts.csswg.org/css-values-5/#attr-notation) ·
+[CSS Conditional Rules §5.4](https://drafts.csswg.org/css-conditional-5/#container-rule).
+
+The unrelated writes now retain the initial layout in each reduction. A
+matching `attr()` read, a shadow selector, and a selector inside an active
+size query still update geometry. Observer history, SVG geometry and the
+rendered pixels match the fixture expectations. All 115 Input CSS engine
+unit tests and 103 focused native and Chromium checks pass. The preceding
+named-attribute release passes 630 JS and 3,851 static layout checks with the
+existing `dom_view_role_nested` mismatch. Both Lattice pages still reach the
+150-second native deadline while Chromium completes (**D10.1.7**).
+[Metadata regression](../test/online/render_dataset_metadata.test.cjs) ·
+[SVG regression](../test/online/render_svg_path_mutation.test.cjs) ·
+[Capture evidence](../test/online/comparison/repairs.html#round-236).
+
+<a id="ri-290"></a>
+
+### RI-290 — SVG path data writes force HTML layout
+
+**Fixed in the working tree, 2026-11-28.** A mutation trace from Lattice Blog
+shows repeated writes to the search icon's `d` attribute followed by HTML
+cascade and layout. The DOM attribute writer now admits path data in an
+existing SVG viewport to its paint update path. The host refreshes cached
+ink and the DOM keeps attribute values, namespaces and observer history.
+CSS dependencies, including shadow selectors, still use ordinary cascade
+(**D5.5.1 / D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+[SVG 2 §9.3.2](https://svgwg.org/svg2-draft/paths.html#TheDProperty).
+
+Ten writes now retain one document layout instead of eleven for ordinary,
+null namespace and shadow cases. The controls verify live `getBBox()`,
+observer old values, final pixels, an HTML sibling resize from `:has()` and
+shadow selector paint. All 129 focused tests pass. The layout baseline has
+630 JS and 3,851 static passes and the existing `dom_view_role_nested`
+mismatch. Lattice Blog still reaches the 150 s capture deadline
+(**D10.1.7**). [Regression](../test/online/render_svg_path_mutation.test.cjs).
+
+<a id="ri-289"></a>
+
+### RI-289 — Flex and grid item sizing drops projected slot content
+
+**Fixed in the working tree, 2026-11-28.** Flex and grid counted and
+collected source children. Their rendered order now includes assigned and
+fallback content through boxless shadow slots. Anonymous flex text uses the
+same order. Final grid layout takes percentage padding from the grid area
+that placed the item. Intrinsic width measurement counts the projected box
+even when the slot is nested in a flex item. These walks preserve source
+parentage (**D5.5.3 / D9.1.3v2**).
+[CSS Shadow §4.1](https://drafts.csswg.org/css-shadow/#flat-tree).
+
+The authored Archive.org replay measures a 990 × 60 px track and 240 × 60 px
+slides in Radiant and Chromium. Before the repair, native slide widths were
+zero and the cards overlapped. Eight focused shadow tests pass in both
+engines. In the wider run, 259 checks pass. The three existing grid and flex
+height checks still fail with the same geometry on the preceding release.
+The layout baseline passes 630 JS cases and 3,851 of 3,852 static cases.
+The static mismatch is the existing `dom_view_role_nested`. Dimension lint
+passes. The ordinary Archive.org captures show the restored cards but the
+Chromium captures still omit the lower page (**D10.1.7**).
+[Regression](../test/online/render_shadow_flex.test.cjs) ·
+[Capture evidence](../test/online/comparison/repairs.html#round-235).
+
+<a id="ri-288"></a>
+
+### RI-288 — Flex item flow takes children from the light tree
+
+**Fixed in the working tree, 2026-11-28.** Archive.org's category menu host
+had a flex item box, while its shadow descendants had no geometry. Final
+flow and intrinsic sizing took children from the host's light tree. They now
+use the existing rendered child list for ordinary flow, text measurement,
+and anonymous table preparation (**D9.1.1v4 / D9.1.3v2**).
+
+The two fixtures verify slot projection, the exclusion of unassigned light
+content, and sibling positions after a live shadow width change. Both fail
+on the preceding release and pass in Radiant and Chromium. The 150 focused
+checks pass. The broader layout gate passes all 630 JS cases and 3,851 of
+3,852 static cases, with the pre-existing `dom_view_role_nested` mismatch.
+Two ordinary Archive.org repeats restore the category links and sign-in
+controls. The lower content still clips natively and arrives after the
+selected Chromium frame, so the page stays high (**D10.1.7**).
+[Regression](../test/online/render_shadow_flex.test.cjs).
+
+<a id="ri-287"></a>
+
+### RI-287 — Inline SVG paint omits shapes in shadow roots
+
+**Fixed in the working tree, 2026-11-28.** Archive.org's logo paths had the
+expected layout bounds and explicit fill but never produced paint. SVG's
+live style index visited light children only, so its namespace-aware paint
+dispatch could not identify the shadow elements. The index now visits
+shadow roots and uses the referencing source tree for their local fragment
+IDs (**D9.1.3v2 / D10.1.5**).
+
+The reduced fixtures paint an imported path in an open root and an inline
+rectangle in its nested closed root. They also verify that same-tree SVG
+references resolve across sibling viewports and cannot select a light-tree
+definition. Both fixtures fail on the preceding release and pass in Radiant
+and Chromium. The live Archive.org replay restores the Internet Archive
+and Wayback marks. The primary category links remain missing, so the page
+stays high under **D10.1.7**.
+[Regression](../test/online/render_shadow_svg.test.cjs).
+
+<a id="ri-286"></a>
+
+### RI-286 — Inline style writes on boxless elements force document layout
+
+**Fixed in the working tree, 2026-11-28.** Greenhouse's form code temporarily
+writes position, visibility and display before reading hidden input sizes.
+The computed display remains `none`, and the fields have no client rectangles.
+The existing no-layout commit now also admits connected inline-style writes
+on elements whose committed and newly resolved display are both `none`.
+Stylesheet dependencies, motion and writes that generate a box use the
+ordinary reconciliation path (**D5.5.1 / D9.1.3v2 / D9.5.6v2**).
+[HTML Standard §15.3.1](https://html.spec.whatwg.org/multipage/rendering.html#hidden-elements)
+and [CSSOM §9](https://drafts.csswg.org/cssom/#resolved-values).
+
+The local fixture exercises both an HTML hidden input and an element hidden
+by CSS. Layout passes fall from 18 to two. The fixture verifies all 80 style
+mutation records, resolved CSS readings, a sibling style-attribute selector,
+and the visible dimensions when each element acquires a box. Chromium
+agrees on the hidden-input and author-hidden measurement control. All 96
+combined focused cases pass. The live Greenhouse render still reaches the
+existing 150-second parent deadline (**D10.1.7**).
+[Regression](../test/online/render_inline_style_mutation.test.cjs).
+
+The first connected fast path accepted a `display: contents` slot after an
+inline `display: none` write because it had no view of its own. Requiring the
+committed display to be `none` preserves layout for the slot's former assigned
+boxes. The existing slot fixture passes with the correction, along with the
+boxless write check and all 104 selected cases on the same release.
+[Slot regression](../test/online/render_html_controls.test.cjs).
+
+<a id="ri-285"></a>
+
+### RI-285 — Default transform writes force document layout
+
+**Fixed in the working tree, 2026-11-28.** Greenhouse's animation setup
+sets `translate`, `rotate` and `scale` to `none` on elements with those
+members already absent. The paint-only path rejected every keyword and
+each subsequent used-value read rebuilt layout. The path now compares
+`none` with the corresponding retained transform member. An active member
+being cleared and other unresolved values retain the normal layout path
+(**D5.5.1 / D9.1.3v2 / D9.5.6v2**).
+[CSS Transforms Level 2 §5](https://drafts.csswg.org/css-transforms-2/#individual-transforms).
+
+The local read control uses one layout pass. Writing the defaults followed
+by a used-value read on each of 12 elements uses 13 on the preceding
+release and one on the repaired release. All 36 style mutation records
+remain observable. The tests also verify sibling style selectors and
+clearing each real containing block. All 53 focused cases pass. The
+transform-only live Greenhouse render reaches the existing parent deadline
+(**D10.1.7**). [Regression](../test/online/render_inline_style_mutation.test.cjs).
+
+<a id="ri-284"></a>
+
+### RI-284 — Range client rectangles omit text transforms
+
+**Fixed in the working tree, 2026-11-28.** Claude Customers computes the
+filter region for its headline from a Range. At the selected native frame,
+the transformed name line starts at y=545.7 while its Range reports y=406.1.
+Its filter then clips the visible glyphs. CSSOM client rectangles now
+project each selected fragment through the existing view's client matrix.
+Selection paint and host-relative editor queries use the layout-space
+emission of the same fragments (**D9.1.3v2 / D9.5.4 / D9.5.6v2**).
+[CSSOM View §9](https://drafts.csswg.org/cssom-view/#extensions-to-the-range-interface).
+
+The preceding release reports zero movement for the reduced transformed
+Range. Radiant and Chromium now report the same motion for text and a
+collapsed Range, and Radiant paints the text inside the SVG filter region
+calculated from the Range. All 64 combined focused checks and the MIR
+forced-collection control pass. Two ordinary 1000 ms pairs show the full
+headline, photo, navigation and actions at 5.19% and 9.17% mean error
+(**D10.1.7**). [Regression](../test/online/render_range_client_geometry.test.cjs).
+[Round 227](../test/online/comparison/repairs.html#round-227) clears the page.
+
+<a id="ri-283"></a>
+
+### RI-283 — Late stylesheet links fail document publication
+
+**Fixed in the working tree, 2026-11-28.** Dribbble Pro inserts its navigation
+markup after the loader's stylesheet discovery stage. The linked asset never
+enters the resource manager. The DOM reconciliation now discovers linked
+stylesheets within the inserted subtree. The existing resource processor
+recascades the document when an active view receives a new sheet. It checks
+the requesting link is still connected in document scope before applying its
+rules and delivering `load` (**D5.5.1 / D6.4.1 / D9.1.2v2 / D9.1.3v2**).
+
+The regression covers post-load insertion, CSSOM visibility at delivery,
+inert template links, and removal before discovery or during transport.
+The previous release never requests the new sheet. The intermediate build
+without the delivery ownership check applies the removed link's rules.
+The final release requests each active source once and paints the expected
+panel. All 64 focused checks pass. Two ordinary Dribbble pairs on the
+stylesheet build measure 17.39% and 17.50% mean error. The main carousel
+placement differs, and the page stays high (**D10.1.7**).
+[Regression](../test/online/render_css_resource_discovery.test.cjs).
+
+<a id="ri-282"></a>
+
+### RI-282 — Computed scroll-margin longhands return empty strings
+
+**Fixed in the working tree, 2026-11-28.** Radiant already applies
+scroll margins to scroll positioning. Its computed-style table omitted
+the property, so Claude Customers calculated its hero's lock point as
+128 px instead of 0 px. The CSSOM view now uses the existing cascade
+winner and side projection to publish signed absolute lengths for the
+physical and flow-relative longhands. It resolves variables before
+projecting the shorthand and computes the current value before layout
+(**D9.1.3v2 / D9.5.6v2**).
+[CSS Scroll Snap Level 1](https://drafts.csswg.org/css-scroll-snap-1/#scroll-margin-longhands).
+
+The reduced case fails on the preceding release and passes in Radiant
+and Chromium. It covers variable updates, physical and logical cascade
+sources, a generated pseudo-element, inheritance and invalid values.
+All 38 focused checks and the integer-cast lint pass. Both ordinary
+Claude Customers pairs fall below the automatic high threshold at 9.76%
+and 10.01% mean error. The native headline still lacks the customer name
+at the selected frame, so Claude Customers remains high (**D10.1.7**).
+Evidence is in `temp/online-visual-round249/scroll-{first,repeat}/` and
+[the regression](../test/online/render_scroll_margin_style.test.cjs).
+
+<a id="ri-280"></a>
+
+### RI-280 — Backdrop filtering writes outside the owner border
+
+**Fixed in the working tree, 2026-11-28.** The display list sent backdrop
+blur through the ordinary filter kernel with the containing clip. The
+kernel expands its write region, which blurred Gladia's main action above
+the fixed announcement bar. The filter command now captures the projected
+border of its owner and restores pixels outside its rounded shape. The
+shared raster replay also uses the clip when lowering PaintIR. This follows
+[Filter Effects 2 §2.1](https://drafts.csswg.org/filter-effects-2/#BackdropFilterProperty)
+under **D5.5.1 / D9.1.3v2**.
+
+Three focused checks fail on the previous release and pass on both the
+repaired release and Chromium. All 70 focused native checks, 107 display
+list checks and layout dimension lint pass. The PDF pixel samples agree.
+SVG export still samples the wrong backdrop color in the rotated case
+(RI-281). Both ordinary 1000 ms PNG pairs show the restored primary action
+and Canvas hero at 4.14% and 2.96% mean error (**D10.1.7**).
+[Round 225](../test/online/comparison/repairs.html#round-225) clears Gladia.
+Exact source and binary pins are in `temp/online-visual-round249/publication-gladia/`.
 
 <a id="ri-279"></a>
 

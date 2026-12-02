@@ -16,7 +16,7 @@
         "dense">
       <button id: "second",
         "second">
-      <scene3d id: "world", width: 160, height: 120, camera: "main", background: "#202936", style: "display:block",
+      <scene id: "world", width: 160, height: 120, camera: "main", background: "#202936", style: "display:block",
         <physics state: 'paused', gravity: [0, -9.81, 0]>
         <camera id: "main", type: 'perspective', position: [5, 4, 9], target: [0, 2, 0]>
         <light type: 'ambient', intensity: 0.6>

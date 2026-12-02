@@ -2,9 +2,9 @@
 // A browser window with a few cluttered pages; the reader icon in the address bar
 // swaps a page for the article lambda.doc.readability extracts from it.
 import dom
-import resources: ~~.mod_resources
-import model: .mod_model
-import ui: .mod_ui
+import resources: ~~.resources
+import model: .model
+import ui: .ui
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "readability.css"), 'text')^

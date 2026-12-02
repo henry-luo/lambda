@@ -1,5 +1,5 @@
 // stamping blends every stroke into the canvas and replays exactly; the PNG decodes back.
-import P: ~~.~~.mod_painterly
+import P: ~~.~~.painterly_module
 
 pn main() {
     let src = P.source(input("test/demo/photo/assets/coast.jpg", 'binary')^, 120)^

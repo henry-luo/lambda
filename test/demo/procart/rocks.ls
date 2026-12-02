@@ -1,6 +1,6 @@
 // Run: ./lambda.exe view test/demo/procart/rocks.ls
-import workshop: .mod_workshop
-import rocks: .mod_minerals
+import workshop: .workshop
+import rocks: .minerals
 
 workshop.page({id:"rocks",title:"Rocks & crystals",eyebrow:"LAMBDA / PROCEDURAL GEOLOGY",
     heading:"Facets, fractures, and time.",description:"Grow a weathered outcrop, hexagonal columns, a quartz cluster or an open amethyst geode.",

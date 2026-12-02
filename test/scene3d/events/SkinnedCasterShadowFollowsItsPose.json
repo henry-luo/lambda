@@ -12,21 +12,21 @@
       "message": "a tile bound to a sliding bone moves its shadow with it: the map re-renders for the pose without re-projecting the scene"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "snapshot",
       "target": "#scene",
       "width": 320,
       "height": 240
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 0
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 320,
       "height": 240,
@@ -62,19 +62,19 @@
     },
     {
       "type": "snapshot_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "name": "posed"
     },
     {
-      "type": "scene3d",
+      "type": "scene",
       "op": "seek",
       "target": "#scene",
       "seconds": 1
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "width": 320,
       "height": 240,
@@ -110,7 +110,7 @@
     },
     {
       "type": "assert_render_stats",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#scene",
       "fields": {
         "projection_generation": {

@@ -1,7 +1,7 @@
 // S12.1.1v3 / PG12: compact composites retain geometry, UVs, material boundaries and transformed normals.
 import scene: lambda.procart.scene
-import s: lambda.scene3d
-import t: lambda.scene3d.transform
+import s: lambda.scene
+import t: lambda.scene.transform
 let geometry=s.geometry([0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0,1.0],{id:"tri",normals:[0.0,-0.7071067811865475,0.7071067811865475,0.0,-0.7071067811865475,0.7071067811865475,0.0,-0.7071067811865475,0.7071067811865475],uvs:[0.0,0.0,1.0,0.0,0.0,1.0],indices:[0,1,2]})
 let first={id:"first",geometry:"tri",matrix:t.matrix([1.0,2.0,3.0],[0.0,0.0,0.0],[2.0,3.0,4.0])^,kind:"tree",role:"leaf",color:"#448844",opacity:1.0,surface:null}
 let second={*:first,id:"second",matrix:t.matrix([0.0,0.0,0.0],[0.0,0.0,0.0],[-1.0,1.0,1.0])^}

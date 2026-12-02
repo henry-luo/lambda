@@ -1,5 +1,5 @@
 // GPU simulations, their variables, samplers and uniform tracks in the package validator (SH5)
-import s: lambda.scene3d
+import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"})
 let STEP = "void main() { fragment_color = texelFetch(position, ivec2(gl_FragCoord.xy), 0); }"

@@ -1,6 +1,6 @@
 // S12.4.4v4: an optimistic conflict rolls back the entire staged batch.
 import sqlite: lambda.io.sqlite
-import changes: ~~.~~.mod_edit
+import changes: ~~.~~.edit
 
 pn main() {
     let path="temp/dbench-edit-" ++ (uuid()^) ++ ".db"

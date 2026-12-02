@@ -37,7 +37,27 @@ def is_ancestor(repo, older, newer):
 
 
 def detached_target(repo):
-    # Use only a unique nearest ancestor: a default branch can be unrelated.
+    # A detached submodule often still has a local tracking branch at its base.
+    local_refs = git(repo, "for-each-ref", "--format=%(refname) %(objectname)",
+                     "refs/heads/").splitlines()
+    configured = []
+    for line in local_refs:
+        ref, commit = line.split()
+        branch = ref.removeprefix("refs/heads/")
+        remote = git(repo, "config", "--get", f"branch.{branch}.remote", check=False)
+        merge = git(repo, "config", "--get", f"branch.{branch}.merge", check=False)
+        if (remote == "origin" and merge.startswith("refs/heads/")
+                and is_ancestor(repo, commit, "HEAD")
+                and git(repo, "rev-parse", "--verify", "--quiet",
+                        "refs/remotes/origin/" + merge.removeprefix("refs/heads/"),
+                        check=False)):
+            configured.append(merge)
+    if len(configured) == 1:
+        return configured[0]
+    if len(configured) > 1:
+        raise ValueError(f"cannot select a unique configured origin branch for detached checkout: {repo}")
+
+    # Otherwise use only a unique nearest ancestor; a default branch can be unrelated.
     refs = git(repo, "for-each-ref", "--format=%(refname) %(objectname) %(symref)",
                "refs/remotes/origin/").splitlines()
     candidates = []

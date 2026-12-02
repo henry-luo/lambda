@@ -1,5 +1,5 @@
-import pipeline: ~~.mod_pipeline
-import model: ~~.mod_model
+import pipeline: ~~.pipeline
+import model: ~~.model
 let pixels = as_ubyte([[[32,64,96,255],[128,128,128,128],[224,192,160,255]],
     [[64,64,64,0],[128,128,128,255],[192,192,192,255]]])
 let recipe = model.recipe()

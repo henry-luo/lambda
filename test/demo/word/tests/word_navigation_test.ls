@@ -1,7 +1,7 @@
-import nav: ~~.mod_navigation
-import model: ~~.mod_model
-import page: ~~.mod_page
-import surface: ~~.mod_surface
+import nav: ~~.navigation
+import model: ~~.model
+import page: ~~.page
+import surface: ~~.surface
 import lambda.editor.core.doc
 import lambda.editor.core.source_pos
 import lambda.editor.model

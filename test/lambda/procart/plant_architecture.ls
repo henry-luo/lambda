@@ -1,9 +1,9 @@
 // fixed topology, attachment and detail invariants exercise PG13.1–2 (S1.6).
 import plant: lambda.procart.plant
 import rng: lambda.procart.rng
-import v: lambda.scene3d.camera
-import t: lambda.scene3d.transform
-import native: lambda.scene3d
+import v: lambda.scene.camera
+import t: lambda.scene.transform
+import native: lambda.scene
 import scene: lambda.procart.scene
 let params={variation:0.0,levels:[{length:4.0,radius:0.2,children:2,sections:4,gnarliness:0.0,taper:0.8},
     {length:2.0,radius:0.08,children:2,sections:4,gnarliness:0.0},{length:1.0,radius:0.03,sections:4,gnarliness:0.0}],leaves:{count:6}}

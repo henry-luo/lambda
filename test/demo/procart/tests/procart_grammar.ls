@@ -1,7 +1,7 @@
 // saved recipes, registered living objects and primitive scenes use one pipeline (PG12).
-import G: ~~.mod_grammar
+import G: ~~.grammar_module
 import scene: lambda.procart.scene
-import native: lambda.scene3d
+import native: lambda.scene
 let docs=map([for (id in ["primitives","ribbons","branchwork","garden"]) (id,input("test/demo/procart/samples/"++id++".mark",'mark')^)])
 let models=[for (id in ["primitives","ribbons","branchwork","garden"]) G.model(docs[id])^];
 [all([for (m in models) native.validate(scene.to_scene3d(m))^]),models[0].stats.objects==19,len(unique(models[0].parts |> ~.kind))==9,

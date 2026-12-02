@@ -1,6 +1,6 @@
-import m: ~~.mod_model
-import raster: ~~.mod_raster
-import scene: ~~.mod_scene
+import m: ~~.model
+import raster: ~~.raster
+import scene: ~~.scene
 import image: lambda.image
 import media: lambda.doc.media
 

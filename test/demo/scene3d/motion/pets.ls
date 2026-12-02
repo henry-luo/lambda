@@ -3,8 +3,8 @@
 // share one set of clips; the template owns which one plays, and each pet's
 // motion controller crossfades to it (Lambda_Pkg_Motion.md §9.2).
 import dom
-import s: lambda.scene3d
-import motion: lambda.scene3d.motion
+import s: lambda.scene
+import motion: lambda.scene.motion
 import ui: ._ui
 
 let dir = "test/demo/scene3d/assets/motion/cube-pets/"

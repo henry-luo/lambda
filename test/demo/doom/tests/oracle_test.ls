@@ -1,10 +1,10 @@
 // Portable results produced by the clean upstream checkout, never JS at runtime.
-import fixture: .mod_fixture
-import geo: ~~.mod_geometry
-import combat: ~~.mod_combat
-import pickups: ~~.mod_pickups
-import game_state: ~~.mod_state
-import mechanics: ~~.mod_mechanics
+import fixture: ._fixture
+import geo: ~~.geometry
+import combat: ~~.combat
+import pickups: ~~.pickups
+import game_state: ~~.state
+import mechanics: ~~.mechanics
 let oracle = input("test/demo/doom/reference/upstream-oracle.json", 'json')^
 fn point(args, offset = 0) => {x: args[offset], y: args[offset + 1]}
 fn geometry_case(entry) any^ {

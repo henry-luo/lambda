@@ -38,7 +38,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#cage-scene",
       "width": 450,
       "height": 315,

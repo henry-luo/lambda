@@ -1,4 +1,4 @@
-import geometry: ~~.mod_geometry
+import geometry: ~~.geometry
 let rect = {left:0.25,top:0.25,right:0.75,bottom:0.75}
 geometry.valid(geometry.full())
 not geometry.valid({left:0,top:0,right:0,bottom:1})

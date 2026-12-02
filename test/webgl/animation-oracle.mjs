@@ -1,5 +1,5 @@
 // Regenerate with node test/webgl/animation-oracle.mjs; the pinned upstream engine is the oracle.
-import * as THREE from '../demo/scene3d/vendor/three/three.core.js';
+import * as THREE from '../demo/js/scene3d/vendor/three/three.core.js';
 import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 

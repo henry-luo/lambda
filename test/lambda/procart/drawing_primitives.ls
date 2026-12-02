@@ -1,8 +1,8 @@
 // cardinality, unit frames and face normals verify all requested drawing primitives (PG12.2).
 import p: lambda.procart.primitive
 import s: lambda.procart.scene
-import native: lambda.scene3d
-import v: lambda.scene3d.camera
+import native: lambda.scene
+import v: lambda.scene.camera
 let definitions = <resources <geometry id:"facet",type:"buffer",positions:[0.0,0.0,0.0,1.0,0.0,0.0,0.5,0.5,0.0],indices:[0,1,2]>>
 let doc = <procart version:2,seed:42,*[definitions,<box>,<grid>,<sphere scale:[1.0,0.6,0.4]>,<line>,<point>,
  <triangle points:[[0,0,0],[1,0,0],[0.5,0.5,0]]>,<mesh geometry:"facet">,<cylinder>,

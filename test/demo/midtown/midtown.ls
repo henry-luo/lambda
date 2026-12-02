@@ -6,28 +6,50 @@
 // as the OpenLiberty project's Godot vehicle prototype; the city, rules and art are original.
 // Open with ./lambda.exe demo midtown
 import dom
-import runtime: lambda.scene3d.runtime
-import u: .mod_util
-import v: .mod_vehicle
-import ms: .mod_mission
-import cam: .mod_camera
-import sc: .mod_scene
-import hud: .mod_hud
-import minimap: .mod_minimap
-import present: .mod_present
-import sound: .mod_sound
+import runtime: lambda.scene.runtime
+import scene_dom: lambda.scene.dom
+import v: .vehicle
+import ms: .mission
+import cam: .camera
+import sc: .scene
+import hud: .hud
+import minimap: .minimap
+import present: .present
+import sound: .sound
+import metropolis: .metropolis
+import reference_car: .reference_car
+import world: .world
 
 let PROFILE = sys.proc.self.env.MIDTOWN_PROFILE == "1"
 // MIDTOWN_SPAWN=x,z,heading starts the car elsewhere, for replays of a particular corner of the city
-fn spawn_at(text) => (let parts = [for (p in split(text or "", ",") ^ { [] }) float(p) ^ { null }],
-    if (len(parts) == 3 and all([for (p in parts) p is number])) {x: parts[0], z: parts[1], heading: parts[2]} else present.START)
-let START = {*: present.initial(spawn_at(sys.proc.self.env.MIDTOWN_SPAWN)), sound: sound.initial(),
-    garage: false, garage_was_paused: false, vehicle: "coupe"}
+fn spawn_at(text, fallback) => (let parts = [for (p in split(text or "", ",") ^ { [] }) float(p) ^ { null }],
+    if (len(parts) == 3 and all([for (p in parts) p is number])) {x: parts[0], z: parts[1], heading: parts[2]} else fallback)
+let TERRAIN = if (sys.proc.self.env.MIDTOWN_MAP == "metropolis") metropolis.load_terrain()^ else null
+let DEFAULT_SPAWN = if (TERRAIN == null) present.START else TERRAIN.spawn
+let REQUESTED_SPAWN = spawn_at(sys.proc.self.env.MIDTOWN_SPAWN, DEFAULT_SPAWN)
+let SPAWN_Y = if (TERRAIN == null) null else metropolis.ground(TERRAIN, REQUESTED_SPAWN.x, REQUESTED_SPAWN.z)^
+let SPAWN = if (TERRAIN == null) REQUESTED_SPAWN else if (SPAWN_Y == null) DEFAULT_SPAWN else {*: REQUESTED_SPAWN, y: SPAWN_Y}
+let START = {*: present.initial(SPAWN, TERRAIN), sound: sound.initial(),
+    garage: false, garage_was_paused: false, switching: false, vehicle: "coupe"}
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target), "midtown")
+
+// The selected detailed asset moves between scenes without duplicating its textures.
+pn move_reference_car(owner, vehicle, garage) {
+    let model = dom.get_element_by_id(owner, vehicle)
+    let slot = dom.get_element_by_id(owner, if (garage) "garage-reference-slot" else "player-reference-slot")
+    dom.append_child(slot, model)
+}
+pn paint_reference_car(owner, car, color) {
+    if (car == null) { return }
+    let model = dom.get_element_by_id(owner, car.id)
+    for (material in dom.query_selector_all(model, "material")) {
+        if (dom.get_attribute(material, "name") == car.paint) dom.set_attribute(material, "color", color)
+    }
+}
 
 // one frame: step the city, hand the result to the host, and ask for the next frame
 pn frame(owner, st, now) {
-    let dt = if (st.last == null) 0.0 else u.clamp((now - st.last) / 1000.0, 0.0, 0.05)
+    let dt = present.frame_delta(now, st.last)
     let started = if (PROFILE) clock() else 0
     let scene = present.scene_clock(st, dt)
     let stepped = present.advance(st, dt, scene.t, scene.lag)
@@ -56,12 +78,64 @@ pn begin(owner, st, auto) {
 }
 fn toggle_auto(st) any^ => if (st.auto != null) {*: st, auto: null} else present.engage_auto(st)
 
+pn vehicle_visibility(st, kind) {
+    let selected = reference_car.find(kind)
+    present.apply_edits(st, [{id: "player-body", key: "visible", value: kind == "coupe"},
+        {id: "player-sedan", key: "visible", value: kind == "sedan"},
+        *[for (name in ["coupe", "sedan"]) {id: "garage-" ++ name, key: "visible", value: kind == name}],
+        *[for (id in sc.WHEEL_IDS, part in ["tyre", "hub"]) {id: id ++ "-" ++ part, key: "visible", value: selected == null}],
+        *[for (side in ["l", "r"]) {id: "indicator-" ++ side ++ "-lamp", key: "visible", value: kind == "coupe"}]])^
+}
+
+pn prepare_map_switch(owner, st) {
+    runtime.pause(st.handles.scene)^
+    if (st.token > 0) dom.cancel_frame(owner, st.token)
+    let audio = sound.stop(st.handles.scene, st.sound)^
+    let button = dom.get_element_by_id(owner, "switch-map")
+    dom.set_text_content(button, if (st.terrain == null) "Loading Metropolis…" else "Loading Lumen Bay…")
+    dom.set_attribute(button, "disabled", "")
+    return {*: st, sound: audio, switching: true, token: dom.request_frame(owner, "map_loading_frame")}
+}
+
+pn switch_map(owner, st) {
+    let terrain = if (st.terrain == null) metropolis.load_terrain()^ else null
+    let start = if (terrain == null) present.START else terrain.spawn
+    let base = present.initial(start, terrain)
+    let next = {*: base, started: true, paused: st.paused, look: st.look, lights: st.lights,
+        camera: cam.cut_to(base.camera, base.car, st.camera.mode), sound: {*: sound.initial(), muted: st.sound.muted},
+        garage: false, garage_was_paused: false, switching: true, vehicle: st.vehicle}
+    let tree = sc.scene(next)^
+    let stage = dom.get_element_by_id(owner, "stage")
+    let model = if ((reference_car.find(st.vehicle)^) == null) null else dom.get_element_by_id(owner, st.vehicle)
+    // construct the replacement off-tree so a failed load leaves the current viewport intact.
+    let staging = dom.create_element(dom.owner_document(owner), "div")
+    let scene = scene_dom.mount(staging, tree)^
+    // keep the selected model alive while its old scene and GPU resources are retired.
+    if (model != null) dom.remove_child(dom.parent_node(model), model)
+    dom.remove_child(stage, st.handles.scene)
+    dom.append_child(stage, scene)
+    if (model != null) dom.append_child(dom.get_element_by_id(owner, "player-reference-slot"), model)
+    let handles = present.bind(owner)^
+    let bound = {*: next, handles: handles}
+    vehicle_visibility(bound, st.vehicle)^
+    let color = [for (p in hud.PAINTS where p.id == dom.get_attribute(owner, "data-paint")) p.color][0]
+    scene_dom.attr(dom.get_element_by_id(owner, "m-paint-c0262d"), "color", color)^
+    dom.set_attribute(owner, "data-map", if (terrain == null) "lumen-bay" else "metropolis")
+    dom.set_text_content(dom.get_element_by_id(owner, "district"), if (terrain == null) world.district(base.car.x, base.car.z)^ else "Metropolis")
+    dom.set_text_content(dom.get_element_by_id(owner, "street"), if (terrain == null) world.street(base.car.x, base.car.z)^ else "Free roam")
+    // the first render can take longer than the physics debt limit, so start the new clock after it paints.
+    runtime.pause(scene)^
+    return {*: bound, token: dom.request_frame(owner, "map_ready_frame")}
+}
+
 // commands from buttons and keys
 pn command(owner, st, act) {
     let h = st.handles
     if (act == "start") { return begin(owner, st, false) }
-    if (act == "auto-start") { return begin(owner, st, true) }
+    if (act == "auto-start") { return begin(owner, st, st.terrain == null) }
     if (not st.started) { return st }
+    if (act == "switch-map") { return prepare_map_switch(owner, st)^ }
+    if (st.terrain != null and (act == "auto" or act == "courier" or act == "jump")) { return st }
     if (act == "garage") {
         if (not st.garage) {
             if (not st.paused) {
@@ -69,10 +143,12 @@ pn command(owner, st, act) {
                 if (st.token > 0) dom.cancel_frame(owner, st.token)
             }
             dom.set_attribute(owner, "data-garage", "true")
+            if ((reference_car.find(st.vehicle)^) != null) move_reference_car(owner, st.vehicle, true)^
             dom.set_attribute(owner, "data-engine", "paused")
             return {*: st, garage: true, garage_was_paused: st.paused, paused: true, token: 0,
                 keys: present.NO_KEYS, touch: present.NO_KEYS, sound: sound.stop(h.scene, st.sound)}
         }
+        if ((reference_car.find(st.vehicle)^) != null) move_reference_car(owner, st.vehicle, false)^
         dom.set_attribute(owner, "data-garage", "false")
         if (st.garage_was_paused) { return {*: st, garage: false} }
         runtime.play(h.scene)^
@@ -80,16 +156,25 @@ pn command(owner, st, act) {
         dom.set_attribute(owner, "data-engine", if (audio.muted) "muted" else if (audio.active) "playing" else "unavailable")
         return {*: st, garage: false, paused: false, sound: audio, last: null, token: dom.request_frame(owner, "drive_frame")}
     }
-    if (st.garage and (act == "car-coupe" or act == "car-sedan")) {
-        let sedan = act == "car-sedan"
-        present.apply_edits(st, [{id: "player-body", key: "visible", value: not sedan},
-            {id: "player-sedan", key: "visible", value: sedan},
-            {id: "garage-coupe", key: "visible", value: not sedan}, {id: "garage-sedan", key: "visible", value: sedan},
-            *[for (side in ["l", "r"]) {id: "indicator-" ++ side ++ "-lamp", key: "visible", value: not sedan}]])^
-        dom.set_attribute(owner, "data-vehicle", if (sedan) "sedan" else "coupe")
-        for (kind in ["coupe", "sedan"]) dom.set_attribute(dom.get_element_by_id(dom.root_node(owner), "car-" ++ kind),
-            "aria-pressed", if ((kind == "sedan") == sedan) "true" else "false")
-        return {*: st, vehicle: if (sedan) "sedan" else "coupe"}
+    if (st.garage and (starts_with(act, "car-") ^ { false })) {
+        let kind = slice(act, 4)
+        let selected = reference_car.find(kind)
+        if (selected == null and kind != "coupe" and kind != "sedan") { return st }
+        if (kind != st.vehicle) {
+            let slot = dom.get_element_by_id(owner, "garage-reference-slot")
+            scene_dom.clear(slot)^
+            if (selected != null) {
+                // Bound imported texture dimensions so garage and city previews fit the shared graphics budget.
+                scene_dom.mount(slot, reference_car.load(selected)^, 1024)^
+                let colors = [for (p in hud.PAINTS where p.id == dom.get_attribute(owner, "data-paint")) p.color]
+                paint_reference_car(owner, selected, colors[0])^
+            }
+        }
+        vehicle_visibility(st, kind)^
+        dom.set_attribute(owner, "data-vehicle", kind)
+        for (name in ["coupe", "sedan", *[for (car in reference_car.CARS) car.id]]) dom.set_attribute(dom.get_element_by_id(dom.root_node(owner), "car-" ++ name),
+            "aria-pressed", if (name == kind) "true" else "false")
+        return {*: st, vehicle: kind}
     }
     if (st.garage and (starts_with(act, "paint-") ^ { false })) {
         let choices = [for (p in hud.PAINTS where act == "paint-" ++ p.id) p]
@@ -97,6 +182,7 @@ pn command(owner, st, act) {
         let selected = choices[0]
         present.apply_edits(st, [{id: "m-paint-c0262d", key: "color", value: selected.color},
             {id: "garage-m-paint", key: "color", value: selected.color}])^
+        paint_reference_car(owner, reference_car.find(st.vehicle), selected.color)^
         dom.set_attribute(owner, "data-paint", selected.id)
         for (p in hud.PAINTS) dom.set_attribute(dom.get_element_by_id(dom.root_node(owner), "paint-" ++ p.id),
             "aria-pressed", if (p.id == selected.id) "true" else "false")
@@ -181,9 +267,39 @@ on drive_frame(evt) {
     st = frame(evt.target, {*: st, token: 0}, evt.time_stamp)
     return 'handled'
 }
+// allow the loading label to paint before the new city is built.
+on map_loading_frame(evt) {
+    if ((evt.event_phase != 2 or evt.detail != st.token)^) { return 'pass' }
+    st = {*: st, token: dom.request_frame(evt.target, "map_switch_frame")}
+    return 'handled'
+}
+on map_switch_frame(evt) {
+    if ((evt.event_phase != 2 or evt.detail != st.token)^) { return 'pass' }
+    st = switch_map(evt.target, {*: st, token: 0})^
+    return 'handled'
+}
+on map_ready_frame(evt) {
+    if ((evt.event_phase != 2 or evt.detail != st.token)^) { return 'pass' }
+    let owner = evt.target
+    let button = dom.get_element_by_id(owner, "switch-map")
+    dom.set_text_content(button, if ((st.terrain == null)^) "Switch to Metropolis" else "Switch to Lumen Bay")
+    dom.remove_attribute(button, "disabled")
+    if ((st.paused)^) {
+        st = {*: st, switching: false, token: 0}
+    } else {
+        runtime.play(st.handles.scene)^
+        let audio = sound.start(st.handles.scene, st.sound) ^ { st.sound }
+        dom.set_attribute(owner, "data-engine", if ((audio.muted)^) "muted" else if ((audio.active)^) "playing" else "unavailable")
+        st = {*: st, switching: false, sound: audio, last: null, token: dom.request_frame(owner, "drive_frame")}
+    }
+    pressed_states(owner, st)^
+    dom.focus_set((st.handles.scene)^, false)
+    return 'handled'
+}
 on click(evt) {
     let button = dom.closest(evt.target, "[data-act]")
     if ((button == null or st.handles == null)^) { return 'pass' }
+    if ((st.switching)^) { return 'handled' }
     let owner = owner_of(evt)
     st = command(owner, st, dom.get_attribute(button, "data-act"))
     pressed_states(owner, st)
@@ -193,6 +309,7 @@ on click(evt) {
 }
 on keydown(evt) {
     if ((st.handles == null or evt.metaKey or evt.ctrlKey or evt.altKey)^) { return 'pass' }
+    if ((st.switching)^) { return 'prevent-default' }
     let owner = owner_of(evt)
     let key = evt.key
     if ((st.garage)^) {
@@ -254,7 +371,7 @@ on pointerdown(evt) {
         st = {*: manual, touch: present.set_key(manual.touch, held, true), drag: {pedal: held}}
         return 'prevent-default'
     }
-    if (dom.closest(evt.target, "scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target, "scene") == null) { return 'pass' }
     dom.focus_set((st.handles.scene)^, false)
     dom.set_pointer_capture(st.handles.scene, evt.pointerId)
     st = {*: st, drag: {pedal: null, x: evt.clientX, y: evt.clientY}}
@@ -330,5 +447,5 @@ on load(evt) {
 <html lang: "en",
     <head <meta charset: "utf-8"> <meta name: "viewport", content: "width=device-width,initial-scale=1">
         <title "Midtown"> <link rel: "stylesheet", href: "midtown.css">>
-    apply(<drive_document rendered: <body class: "midtown", apply(<drive_session rendered: hud.page(START)>)>>)
+    apply(<drive_document rendered: <body class: "midtown", apply(<drive_session rendered: hud.page(START)^>)>>)
 >

@@ -1,6 +1,6 @@
 // Direct resource smoke; entry_uri remains independent of the working directory.
-import data: ~~.mod_data
-import model: ~~.mod_state
+import data: ~~.data
+import model: ~~.state
 let base = url_resolve(data.entry_uri()^, "../")
 let rules = data.rules(base)^
 let visuals = data.visuals(base)^

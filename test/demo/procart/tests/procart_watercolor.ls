@@ -1,6 +1,6 @@
 // Watercolor page model: study catalog, seeded stroke plans, controls, pointer input and labels.
 // The simulation itself is covered by proc/procart_watercolor_sim.ls and the package goldens.
-import W: ~~.mod_watercolor
+import W: ~~.watercolor_module
 
 fn summary(id, seed: int) array^ {
     let p = W.plan(id, seed)^;

@@ -1,6 +1,6 @@
 // Formula calls use registered Lambda callables (S12.3.4v2, S12.1.4v7).
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 fn make_result(data) {
     function result(expr) any^ => f.display(m.current(m.set_value(m.select(data,2,0),expr)),2,0)

@@ -4,7 +4,7 @@ Implemented against [WebGL design §15](../radiant/Radiant_Design_WebGL.md#15-as
 Ownership and module boundaries follow **D5.1.3**, **D9.3.4**, and
 **S12.1.1v2**; no new Lambda value domain or formal ruling is introduced.
 
-`lambda.scene3d.load()` adapts the raw OBJ/MTL, glTF JSON/GLB, and A3D mappings into
+`lambda.scene.load()` adapts the raw OBJ/MTL, glTF JSON/GLB, and A3D mappings into
 ordinary scene elements. Dependencies use the existing input/URL path; resource
 references and animation bindings are namespaced by the caller's group ID.
 Native static quaternion/matrix transforms and authored inverse binds preserve
@@ -181,7 +181,7 @@ the shipped assets and preparation instructions are self-contained.
 Implemented against [WebGL design §4, §14 and §15](../radiant/Radiant_Design_WebGL.md#15-asset-loading-into-native-scenes), including its new "glTF and GLB export" subsection. **D5.1.3**, **D9.1.1** and **D9.3.4** apply; no formal ruling changed.
 
 - **`EXT_meshopt_compression`** (`lambda/input/input-meshopt.cpp`): the attribute (version 0), triangle and index-sequence (version 1) codecs and the octahedral, quaternion and exponential filters, every read bounded by the declared compressed length. Compressed views decode once into loader scratch before any accessor; fallback buffers are placeholders and are never read.
-- **`KHR_texture_transform`** on the base-color texture is baked into the primitive's UVs. **`emissiveFactor`** with **`KHR_materials_emissive_strength`** becomes material `emissive` / `emissive-intensity`, omitted with a warning when an emissive texture would modulate it. **`KHR_lights_punctual`** lights become `<light>` children of their nodes; `lambda.scene3d.load(..., {lights: false})` drops them.
+- **`KHR_texture_transform`** on the base-color texture is baked into the primitive's UVs. **`emissiveFactor`** with **`KHR_materials_emissive_strength`** becomes material `emissive` / `emissive-intensity`, omitted with a warning when an emissive texture would modulate it. **`KHR_lights_punctual`** lights become `<light>` children of their nodes; `lambda.scene.load(..., {lights: false})` drops them.
 - **Renderer** (`radiant/scene3d.cpp`): `point` and `spot` lights (inverse-square falloff with a smooth `distance` cutoff; spot `angle`/`penumbra` cones, Three.js semantics) share the eight-light quota with directional lights; materials add `emissive` and `emissive-intensity`. The box/plane generator and the smooth-normal accumulation moved to `lib/mesh_primitive.h` so export reproduces rendered geometry.
 - **STL and PLY** (`lambda/input/input-mesh.cpp`): one native parse feeds both the raw typed-array mapping and the scene conversion; binary STL is recognized by its size, PLY reads all three encodings.
 - **Export** (`lambda/format/format-gltf.cpp`): `format(x, 'gltf')` (embedded buffer) and `format(x, 'glb')` (binary value), and `lambda convert … -t gltf|glb`, which loads the source as a scene asset. Skeletons, morphs, animation clips and depth-only materials are refused with a named error.

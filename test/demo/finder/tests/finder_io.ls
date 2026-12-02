@@ -1,5 +1,5 @@
-import f: ~~.mod_io
-import m: ~~.mod_model
+import f: ~~.io
+import m: ~~.model
 
 let entries = f.read_folder("test/demo/finder/files")^
 let welcome = [for (e in entries where e.name == "Welcome.md") e][0]

@@ -3,7 +3,7 @@
 A cozy top-down fishing game in native Lambda. Row a little boat around Willow
 Cove, cast, wait for a bite and strike. Everything is generated in code (the
 cove, the boat and angler, every fish and the sea otter), and the game runs in
-Radiant using `lambda.scene3d`.
+Radiant using `lambda.scene`.
 
 ```sh
 ./lambda.exe demo fishing
@@ -165,21 +165,21 @@ toast and badge pop through the presentation channel.
 
 | Module | Owns |
 | --- | --- |
-| `mod_world.ls` | Shore, floor depth and colour, rocks, pads, plants, jetty, navigation |
-| `mod_glsl.ls` | Water, caustic and underwater-plant shader bodies |
-| `mod_rig.ls` | Shared skinning helpers: aim and two-bone IK, automatic weights, smooth surfaces, tubes, ellipsoids |
-| `mod_sculpt.ls` | Implicit-surface sculpting: blended round cones and ellipsoids polygonised with surface nets, brick by brick |
-| `mod_flora.ls` | Boulders, water lilies, lotus, and the underwater carpet, strap weed, sword plants, rosettes, kelp, sea fans and moss balls |
-| `mod_lagoon.ls` | The cove's merged meshes, instanced plants, water films, wind and tide clips |
-| `mod_fish.ls` | Species, roster, skinned fish and ray buffers, skeletons and swim clips |
-| `mod_otter.ls` | The sea otter's sculpt, colouring, face details, rig, poses and clips, and its body motion through dives |
-| `mod_fisher.ls` | The fisher's skinned body and rig, and IK tracks from hand targets |
-| `mod_boat.ls` | Hull, gear, oars, rod, line rig and bobber, and the boat body holding the fisher |
-| `mod_angler.ls` | Pose functions with hand targets, the catch path, and the clips sampled from them |
-| `mod_scene.ls` | Physics world, lights, emitters, camera rig, and the assembled scene |
-| `mod_sim.ls` | The game step: rowing, the fishing sequence, fish, otter and camera |
-| `mod_present.ls` | Pose targets, clip and particle batches, and HUD writes |
-| `mod_hud.ls`, `fishing.ls` | The page, input handlers and the frame loop |
+| `world.ls` | Shore, floor depth and colour, rocks, pads, plants, jetty, navigation |
+| `glsl.ls` | Water, caustic and underwater-plant shader bodies |
+| `rig.ls` | Shared skinning helpers: aim and two-bone IK, automatic weights, smooth surfaces, tubes, ellipsoids |
+| `sculpt.ls` | Implicit-surface sculpting: blended round cones and ellipsoids polygonised with surface nets, brick by brick |
+| `flora.ls` | Boulders, water lilies, lotus, and the underwater carpet, strap weed, sword plants, rosettes, kelp, sea fans and moss balls |
+| `lagoon.ls` | The cove's merged meshes, instanced plants, water films, wind and tide clips |
+| `fish.ls` | Species, roster, skinned fish and ray buffers, skeletons and swim clips |
+| `otter.ls` | The sea otter's sculpt, colouring, face details, rig, poses and clips, and its body motion through dives |
+| `fisher.ls` | The fisher's skinned body and rig, and IK tracks from hand targets |
+| `boat.ls` | Hull, gear, oars, rod, line rig and bobber, and the boat body holding the fisher |
+| `angler.ls` | Pose functions with hand targets, the catch path, and the clips sampled from them |
+| `scene.ls` | Physics world, lights, emitters, camera rig, and the assembled scene |
+| `sim.ls` | The game step: rowing, the fishing sequence, fish, otter and camera |
+| `present.ls` | Pose targets, clip and particle batches, and HUD writes |
+| `hud.ls`, `fishing.ls` | The page, input handlers and the frame loop |
 
 The demo reuses Midtown's numeric and mesh helpers (`mod_util`, `mod_mesh`,
 `mod_camera`), plus procart's seeded `rng` and `noise`.

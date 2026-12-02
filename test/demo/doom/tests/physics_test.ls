@@ -1,6 +1,6 @@
-import geo: ~~.mod_geometry
-import world: ~~.mod_world
-import player: ~~.mod_player
+import geo: ~~.geometry
+import world: ~~.world
+import player: ~~.player
 let left = [{x: 0, y: 0}, {x: 128, y: 0}, {x: 128, y: 256}, {x: 0, y: 256}]
 let right = [{x: 128, y: 0}, {x: 256, y: 0}, {x: 256, y: 256}, {x: 128, y: 256}]
 let map_data = world.prepare({bounds: {minX: 0, minY: 0, maxX: 256, maxY: 256},

@@ -1,8 +1,8 @@
 // spatial turtle emits architecture, leaving tessellation to plant.mesh (PG13.3).
 import c: ._common
 import lsys: .lsystem
-import v: lambda.scene3d.camera
-import t: lambda.scene3d.transform
+import v: lambda.scene.camera
+import t: lambda.scene.transform
 import colors: lambda.color
 
 pub fn frame(position=[0.0,0.0,0.0]) map => {position:position,h:[0.0,1.0,0.0],l:[-1.0,0.0,0.0],u:[0.0,0.0,1.0]}

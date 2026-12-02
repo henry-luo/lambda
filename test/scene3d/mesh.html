@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><style>body{margin:0}scene3d{display:block;width:160px;height:120px}</style></head><body>
-<scene3d id="world" camera="main" background="#202936">
+<scene id="world" camera="main" background="#202936">
   <physics gravity="0 0 0" timestep=".01" state="paused"></physics>
   <camera id="main" type="perspective" position="0 3 7" target="0 1 0" fov="70"></camera>
   <rigid-body id="ground" type="fixed"><collider id="ground-shape" shape="mesh" vertices="-10 0 -10 10 0 -10 -10 0 10 10 0 10" indices="0 2 1 1 2 3"></collider></rigid-body>
@@ -9,10 +9,10 @@
     <collider id="ball-shape" shape="sphere" radius=".5"></collider>
     <mesh><geometry type="box"></geometry><material type="basic" color="#ff9933"></material></mesh>
   </rigid-body>
-</scene3d>
+</scene>
 <script type="module">
 import {snapshot, step, query} from '../../lmd/package/physics/scene.ls';
-import {capabilities} from '../../lmd/package/scene3d/runtime.ls';
+import {capabilities} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world');
 const actions={read:()=>snapshot(world),step:()=>step(world,10),capabilities:()=>capabilities(world),
   query:()=>query(world,[{type:'distance',collider_a:'ground-shape',collider_b:'ball-shape'},

@@ -1,9 +1,9 @@
 // The motion converters against independent implementations (Lambda_Pkg_Motion.md
 // §10): the pinned Three.js 0.186.1 BVHLoader, FBXLoader and SkeletonUtils, and
-// ufbx v0.23.1. test/demo/scene3d/assets/motion/_oracle.mjs wrote their poses to
+// ufbx v0.23.1. test/demo/js/tools/motion/_oracle.mjs wrote their poses to
 // oracle.json; every comparison is in character metres.
-import motion: lambda.scene3d.motion
-import t: lambda.scene3d.transform
+import motion: lambda.scene.motion
+import t: lambda.scene.transform
 import o: .mod_motion_oracle
 
 let dir = "test/demo/scene3d/assets/motion/"

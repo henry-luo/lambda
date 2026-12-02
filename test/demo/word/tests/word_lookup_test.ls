@@ -1,5 +1,5 @@
-import model: ~~.mod_model
-import lookup: ~~.mod_lookup
+import model: ~~.model
+import lookup: ~~.lookup
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

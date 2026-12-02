@@ -2,8 +2,8 @@
 import turtle: lambda.procart.turtle3d
 import plant: lambda.procart.plant
 import scene: lambda.procart.scene
-import native: lambda.scene3d
-import v: lambda.scene3d.camera
+import native: lambda.scene
+import v: lambda.scene.camera
 fn near(a,b) bool => all([for (i in 0 to 2) abs(a[i]-b[i])<1e-10])
 let trace=turtle.skeleton([["F",2.0,0.04],"[",["!",0.02],"+",["F",1.0,0.01],["L",0.4,0.2],"]","F"],{angle:90.0,radius:0.1})^;
 [len(trace.branches)==3,len(trace.leaves)==1,near(trace.branches[0].points[1],[0,2,0]),

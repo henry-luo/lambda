@@ -15,6 +15,7 @@
     {"type": "log", "message": "--- assert_rect: box1 size ---"},
     {"type": "assert_rect", "target": {"selector": "#box1"},
      "width": 100, "height": 100, "tolerance": 2},
+    {"type": "assert_script", "js": "(()=>{const box=document.getElementById('box1'); return box.clientLeft===2 && box.clientTop===2 && box.clientWidth===96 && box.clientHeight===96})()"},
 
     {"type": "log", "message": "--- assert_rect: relative origins preserve absolute sizes ---"},
     {"type": "assert_rect", "target": {"selector": "#box1"},

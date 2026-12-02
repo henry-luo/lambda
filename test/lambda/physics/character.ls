@@ -1,6 +1,6 @@
 import physics: lambda.physics
 
-fn arena(stair_height = 0.2, ceiling = 10.0) => <scene3d
+fn arena(stair_height = 0.2, ceiling = 10.0) => <scene
     physics.world({gravity:[0.0,0.0,0.0],timestep:0.01})
     physics.body("floor",[physics.collider("floor-shape",'box',{size:[20.0,1.0,20.0]})],{type:'fixed',position:[0.0,-0.5,0.0]})
     physics.body("hero",[physics.collider("hero-shape",'capsule',{radius:0.5,height:1.0})],{type:'kinematic-position',position:[0.0,1.001,0.0]})

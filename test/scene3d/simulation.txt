@@ -6,7 +6,7 @@
     <div id: "lab", data-speed: "0.5",
       <button id: "faster",
         "faster">
-      <scene3d id: "drift", width: 128, height: 128, camera: "main", background: "#000000", style: "display:block",
+      <scene id: "drift", width: 128, height: 128, camera: "main", background: "#000000", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 4>
         <simulation id: "swarm", width: 4, height: 1, uniforms: {
             time: 0,
@@ -21,7 +21,7 @@
             }>>
         <animation-clip id: "run", duration: 8,
           <keyframe-track path: "swarm.uniforms.time", type: 'number', times: [0, 8], values: [0, 8]>>>
-      <scene3d id: "untimed", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "untimed", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 4>
         <simulation id: "stopped", width: 2, height: 2, uniforms: {
             speed: 1
@@ -32,7 +32,7 @@
           <material type: 'shader', vertex: "uniform sampler2D positions;\nvoid main() {\n    vec4 p = texelFetch(positions, ivec2(gl_InstanceID, 0), 0);\n    gl_Position = projection_matrix * view_matrix * vec4(position * 0.4 + p.xyz, 1.0);\n}", fragment: "void main() { fragment_color = vec4(1.0); }", uniforms: {
               positions: "stopped.position"
             }>>>
-      <scene3d id: "uncompiled", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "uncompiled", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 4>
         <simulation id: "bad", width: 2, height: 2, uniforms: {
             time: 0
@@ -43,7 +43,7 @@
           <material type: 'shader', vertex: "uniform sampler2D positions;\nvoid main() {\n    vec4 p = texelFetch(positions, ivec2(gl_InstanceID, 0), 0);\n    gl_Position = projection_matrix * view_matrix * vec4(position * 0.4 + p.xyz, 1.0);\n}", fragment: "void main() { fragment_color = vec4(1.0); }", uniforms: {
               positions: "bad.position"
             }>>>
-      <scene3d id: "unnamed", width: 32, height: 32, camera: "main", style: "display:block",
+      <scene id: "unnamed", width: 32, height: 32, camera: "main", style: "display:block",
         <camera type: 'orthographic', fov: 50, near: 0.1, far: 1000, position: [0, 0, 4], target: [0, 0, 0], id: "main", view_height: 4>
         <simulation id: "walk", width: 2, height: 2, uniforms: {
             time: 0

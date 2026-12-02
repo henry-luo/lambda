@@ -1,9 +1,9 @@
 // Run: ./lambda.exe view test/demo/scene3d/outdoors.ls
 import dom
-import resources: ~~.mod_resources
-import meadow: ~~.procart.mod_meadow
-import viewer: ~~.procart.mod_scene_view
-import garden: .mod_outdoors
+import resources: ~~.resources
+import meadow: ~~.procart.meadow_module
+import viewer: ~~.procart.scene_view
+import garden: .outdoors_module
 let SOURCE=input(url_resolve(resources.entry_uri()^,"../procart/meadow.mark"),'mark')^
 let MODEL=meadow.generate(SOURCE)^
 view <outdoor_study> () any^ state mist:true,wind:true,motion:false,cascades:3,lens:(garden.home()^) {

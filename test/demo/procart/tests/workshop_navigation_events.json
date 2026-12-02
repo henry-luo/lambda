@@ -53,7 +53,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#mineral-scene",
       "width": 320,
       "height": 240,
@@ -112,7 +112,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#mineral-scene",
       "width": 320,
       "height": 240,
@@ -140,7 +140,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#mineral-scene",
       "width": 320,
       "height": 240,
@@ -168,7 +168,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#mineral-scene",
       "width": 320,
       "height": 240,

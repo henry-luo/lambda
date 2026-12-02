@@ -23,7 +23,7 @@
     {
       "type": "click",
       "target": {
-        "selector": ".demo-tile[href=\"shared-animation.html\"]"
+        "selector": ".demo-tile[href=\"shared-animation.ls\"]"
       },
       "scroll_into_view": true
     },
@@ -166,7 +166,7 @@
     },
     {
       "type": "assert_script",
-      "js": "document.querySelectorAll('scene3d').length===5 && document.querySelector('.scene3d-breadcrumbs [aria-current=page]').textContent==='Make waves'"
+      "js": "document.querySelectorAll('scene').length===5 && document.querySelector('.scene3d-breadcrumbs [aria-current=page]').textContent==='Make waves'"
     },
     {
       "type": "click",
@@ -188,7 +188,7 @@
     },
     {
       "type": "assert_script",
-      "js": "document.querySelectorAll('scene3d').length===4 && document.querySelector('.scene3d-breadcrumbs [aria-current=page]').textContent==='Butterflies'"
+      "js": "document.querySelectorAll('scene').length===4 && document.querySelector('.scene3d-breadcrumbs [aria-current=page]').textContent==='Butterflies'"
     },
     {
       "type": "click",

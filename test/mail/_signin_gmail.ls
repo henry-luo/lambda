@@ -1,9 +1,9 @@
-// The mail demo's "Login with Gmail" (test/demo/mail/mod_signin.ls) against the
+// The mail demo's "Login with Gmail" (test/demo/mail/signin.ls) against the
 // fake provider of test_mail.py: the address comes from userinfo, an account
 // for the same address turns to OAuth, and the refresh token lands in a
 // test-only Keychain service, removed after.
 import secret: lambda.io.secret
-import signin: ~~.demo.mail.mod_signin
+import signin: ~~.demo.mail.signin
 
 let SERVICE = "Lambda Mail (signin test)"
 

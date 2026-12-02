@@ -1,12 +1,12 @@
 // visual demo: open with ./lambda.exe view test/demo/scene3d/ringworld.ls
-import s: lambda.scene3d
+import s: lambda.scene
 import geometry: ._geometry
 import navigation: ._navigation
 import dom
-import camera: lambda.scene3d.camera
-import viewer: lambda.scene3d.viewer
-import runtime: lambda.scene3d.runtime
-import scene_dom: lambda.scene3d.dom
+import camera: lambda.scene.camera
+import viewer: lambda.scene.viewer
+import runtime: lambda.scene.runtime
+import scene_dom: lambda.scene.dom
 
 let pi = 3.141592653589793
 
@@ -125,21 +125,21 @@ on click(evt) {
     return 'handled'
 }
 on pointerdown(evt) {
-    if (dom.closest(evt.target,"scene3d") == null or not touring) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null or not touring) { return 'pass' }
     if (token > 0) dom.cancel_frame(owner_of(evt),token)
     token=0; touring=false; last_ms=null
     button_state(owner_of(evt),"auto-play",false,"Auto Play")^
     return 'pass'
 }
 on wheel(evt) {
-    if (dom.closest(evt.target,"scene3d") == null or not touring) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null or not touring) { return 'pass' }
     if (token > 0) dom.cancel_frame(owner_of(evt),token)
     token=0; touring=false; last_ms=null
     button_state(owner_of(evt),"auto-play",false,"Auto Play")^
     return 'pass'
 }
 on keydown(evt) {
-    if (dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null) { return 'pass' }
     if (evt.key == " ") {
         let owner=owner_of(evt)
         playing=not playing

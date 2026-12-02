@@ -1,0 +1,14 @@
+{
+  "name": "ShaderStructuredDomAttributes",
+  "viewport": {"width": 320, "height": 240},
+  "events": [
+    {"type": "scene", "op": "seek", "target": "#flock", "seconds": 0},
+    {"type": "snapshot_surface", "source": "scene", "target": "#flock", "width": 192, "height": 64, "name": "before"},
+    {"type": "script", "js": "document.getElementById('wing').setAttribute('uniforms', JSON.stringify({time:0,flex:0.5,tint:'#80ff80',quadrants:'quadrants'})); document.querySelector('#flock mesh').setAttribute('instance-data', JSON.stringify({offset:[-2,0,0,0,2,0]}));"},
+    {"type": "assert_surface", "source": "scene", "target": "#flock", "width": 192, "height": 64, "reference": "before", "count": {"min": 500}},
+    {"type": "script", "js": "document.getElementById('wing').setAttribute('uniforms', '{invalid}');"},
+    {"type": "scene", "op": "snapshot", "target": "#flock", "width": 192, "height": 64, "success": false, "diagnostic": "shader uniforms must be a map"},
+    {"type": "script", "js": "document.getElementById('wing').setAttribute('uniforms', JSON.stringify({time:0,flex:0.5,tint:'#ffffff',quadrants:'quadrants'}));"},
+    {"type": "scene", "op": "snapshot", "target": "#flock", "width": 192, "height": 64, "success": true}
+  ]
+}

@@ -1,11 +1,11 @@
 import dom
-import camera: lambda.scene3d.camera
-import scene_dom: lambda.scene3d.dom
-import cage: .mod_cage
-import model: .mod_model
-import sim: .mod_sim
-import ui: .mod_ui
-import present: .mod_present
+import camera: lambda.scene.camera
+import scene_dom: lambda.scene.dom
+import cage: .cage
+import model: .model
+import sim: .sim
+import ui: .ui
+import present: .present
 
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target),"hamster")
 pn publish(owner,previous,st) {
@@ -98,7 +98,7 @@ on change(evt) {
     return 'handled'
 }
 on pointerdown(evt) {
-    let viewport = dom.closest(evt.target,"scene3d")
+    let viewport = dom.closest(evt.target,"scene")
     if (viewport == null or evt.button != 0) { return 'pass' }
     let measured = scene_dom.measured_camera(viewport,model.camera_state(session))
     session = {*:session,drag:{x:evt.clientX,y:evt.clientY,bounds:measured.bounds,camera:measured.camera,moved:false}}
@@ -134,7 +134,7 @@ on pointerup(evt) {
 }
 on pointercancel(evt) { session = {*:session,drag:null}; return 'handled' }
 on wheel(evt) {
-    if (dom.closest(evt.target,"scene3d") == null) { return 'pass' }
+    if (dom.closest(evt.target,"scene") == null) { return 'pass' }
     session = dispatch(owner_of(evt),session,if (evt.deltaY<0) "zoom-in" else "zoom-out")
     return 'prevent-default'
 }

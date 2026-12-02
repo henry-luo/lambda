@@ -1,14 +1,14 @@
 // S12.1.3 / D5.5.2: one retained shell owns native controls and copied canvas pixels.
 import dom
-import resources: ~~.mod_resources
+import resources: ~~.resources
 import img: lambda.image
 import editor: lambda.editor.raster
 import model: lambda.editor.raster.model
 import interaction: lambda.editor.raster.interaction
 import surface: lambda.editor.raster.view
-import files: .mod_files
-import scene: .mod_scene
-import present: .mod_present
+import files: .files
+import scene: .scene
+import present: .present
 import tools: lambda.editor.raster.tools
 import retouch: lambda.editor.raster.retouch
 import effects: lambda.editor.raster.effects

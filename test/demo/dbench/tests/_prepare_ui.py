@@ -61,7 +61,7 @@ def prepare_fixture(variant):
     parent = ROOT / "temp/dbench-prepared" / variant
     demo = parent / "dbench"
     demo.mkdir(parents=True, exist_ok=True)
-    for source in (ROOT / "test/demo").glob("mod_*.ls"):
+    for source in (ROOT / "test/demo").glob("*.ls"):
         shutil.copyfile(source, parent / source.name)
     for source in (ROOT / "test/demo/dbench").iterdir():
         if source.is_file() and source.suffix in (".ls", ".css", ".sqlite"):

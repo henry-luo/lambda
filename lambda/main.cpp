@@ -2572,7 +2572,7 @@ static const LambdaDemo LAMBDA_DEMOS[] = {
     {"dbench", "test/demo/dbench/dbench.ls"},
     {"finder", "test/demo/finder/finder.ls"},
     {"note", "test/demo/note/note.ls"},
-    {"scene3d", "test/demo/scene3d/index.html"},
+    {"scene", "test/demo/scene3d/index.html"},
     {"aquarium", "test/demo/aquarium/aquarium.ls"},
     {"hamster", "test/demo/hamster/hamster.ls"},
     {"chart", "test/demo/chart/index.html"},
@@ -4625,7 +4625,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
         } else if (ext && str_ieq_cstr(ext, ".glb")) {
             // A model needs a camera and lights before it can be displayed (D9.3.4).
             static const LambdaDocumentTransformConfig model_transform = {
-                "glb", "lambda.scene3d.document", "render_document_file",
+                "glb", "lambda.scene.document", "render_document_file",
                 LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
             };
             exit_code = view_lambda_document_transform_with_events(filename, &model_transform,

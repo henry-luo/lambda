@@ -12,8 +12,8 @@ Artworks are authored with domain tags: `flower`, `tree`, `stone` and `grass`.
 what an object is; its recipe selects the algorithm and its parameter defaults.
 
 The first implementation lives under `test/demo/procart/`. Its actual type
-schema is [mod_composition_schema.ls](../test/demo/procart/mod_composition_schema.ls);
-the semantic resolver is [mod_composition.ls](../test/demo/procart/mod_composition.ls).
+schema is [mod_composition_schema.ls](../test/demo/procart/composition_schema.ls);
+the semantic resolver is [mod_composition.ls](../test/demo/procart/composition.ls).
 The complete saved scene is [meadow.mark](../test/demo/procart/meadow.mark).
 The display page loads this literal Mark file; loading does not evaluate a
 Lambda script or execute a function stored in the artwork.
@@ -165,7 +165,7 @@ archival baked-model format is included in this milestone.
 The first implementation is a Procart application profile. Its resolver and
 model functions operate on values; the page owns input loading and viewer state
 (**S12.1.1v3**). Shared numeric algorithms remain in `lambda.procart` and native
-scene construction remains in `lambda.scene3d`, preserving **PG4 / D9.3.4**.
+scene construction remains in `lambda.scene`, preserving **PG4 / D9.3.4**.
 
 A future general document package should extract the demonstrated common shape,
 with caller-supplied registered generators. It should not depend on demo modules

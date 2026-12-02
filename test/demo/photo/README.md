@@ -93,13 +93,13 @@ the virtual clock. Cooperative Lambda tasks are unchanged (**S13.1.3v2**).
 | File | Responsibility |
 | --- | --- |
 | `photo.ls` | Stable view, event handlers, crop gestures, file commands |
-| `mod_scene.ls`, `photo.css` | DTNA buttons and native editor layout |
-| `mod_model.ls` | Recipe validation and transactional history |
-| `mod_geometry.ls` | Normalized crop coordinates and drag geometry |
-| `mod_layers.ls` | Layer validation, selection/transforms, vector assets, shared SVG composition |
-| `mod_pipeline.ls`, `mod_presets.ls` | Native processing options and shared preset coefficients |
-| `mod_present.ls` | Coalesced frames, canvas uploads, control synchronization |
-| `mod_io.ls` | Bounded snapshot decode, recipes, PNG publication |
+| `scene.ls`, `photo.css` | DTNA buttons and native editor layout |
+| `model.ls` | Recipe validation and transactional history |
+| `geometry.ls` | Normalized crop coordinates and drag geometry |
+| `layers.ls` | Layer validation, selection/transforms, vector assets, shared SVG composition |
+| `pipeline.ls`, `presets.ls` | Native processing options and shared preset coefficients |
+| `present.ls` | Coalesced frames, canvas uploads, control synchronization |
+| `io.ls` | Bounded snapshot decode, recipes, PNG publication |
 | `benchmark.py` | Release timing, peak RSS, and reproducible baseline comparisons |
 
 Run the native replay and registered tests:

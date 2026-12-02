@@ -16,7 +16,7 @@
     },
     {
       "type": "assert_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#tank-scene",
       "width": 450,
       "height": 305,
@@ -307,7 +307,7 @@
     },
     {
       "type": "capture_surface",
-      "source": "scene3d",
+      "source": "scene",
       "target": "#tank-scene",
       "width": 640,
       "height": 440,

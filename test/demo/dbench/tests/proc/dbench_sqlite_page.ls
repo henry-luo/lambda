@@ -1,5 +1,5 @@
 import sqlite: lambda.io.sqlite
-import sql: ~~.~~.mod_sql
+import sql: ~~.~~.sql
 
 pn main() {
     let path="temp/dbench-sql-" ++ (uuid()^) ++ ".db"

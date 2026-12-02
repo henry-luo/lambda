@@ -1,6 +1,6 @@
 // S12.1.1v3 / D5.5.3: material values survive view edits; the host owns playback/resources.
 import dom
-import s: lambda.scene3d
+import s: lambda.scene
 fn stage(factor) element => s.scene([
     s.camera({id: "camera", type: 'orthographic', view_height: 3.0}),
     s.light('directional', {position: [0.3, 0.2, 2.0], intensity: 0.3}),
