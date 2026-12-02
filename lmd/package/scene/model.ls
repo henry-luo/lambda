@@ -344,6 +344,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
                     else if (kind == 'material' and contains(['standard', 'physical'], owner.type) and contains(["metalness", "roughness"], property)) 'number'
                     else if (kind == 'material' and owner.type!='shader' and contains(OUTDOOR_NUMBERS,property)) 'number'
                     else if (kind == 'material' and contains(['standard','physical'],owner.type) and property=="foliage-color") 'color'
+                    else if (kind == 'material' and owner.type == 'physical' and property == "fresnel-rim") 'vector'
                     else if (kind == 'material' and owner.type == 'physical' and contains(PHYSICAL_NUMBERS, property)) 'number'
                     else if (kind == 'material' and owner.type == 'physical' and contains(PHYSICAL_COLORS, property)) 'color' else null
                 let expected = if (material_type != null) material_type else if (contains(["position", "scale"], property)) 'vector'
@@ -359,7 +360,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
                         (contains(["fov", "near", "far", "aspect", "view_height"], property) and kind == 'camera')) 'number' else null
                 let components = len(n.values) / len(n.times)
                 if (expected == null or n.type != expected or
-                    (contains(["position", "scale"], property) and components != 3) or
+                    (contains(["position", "scale", "fresnel-rim"], property) and components != 3) or
                     (kind == 'sprite' and contains(["size","center"],property) and components != 2) or
                     (property == "morph-weights" and (target["morph-weights"] == null or components != len(target["morph-weights"]))))
                     raise fail("invalid animation binding type or components") else true
@@ -421,6 +422,9 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_gust = [for (key in ["wind-lateral","wind-flutter"] where n[key] != null)
             if (not numeric(n[key]) or n[key] < 0) raise fail("invalid gust wind factors") else true]
         let checked_foliage_color = if (n["foliage-color"]!=null and (not contains(['standard','physical'],n.type) or not color(n["foliage-color"]))) raise fail("invalid foliage color")
+        let checked_fresnel = if (n["fresnel-rim"] != null and
+            (n.type != 'physical' or not t.vector(n["fresnel-rim"],3) or any([for (v in n["fresnel-rim"]) v < 0])))
+            raise fail("invalid physical fresnel rim")
         let checked_pbr = [for (key in ["metalness", "roughness"] where n[key] != null)
             if (not contains(['standard', 'physical'], n.type) or not numeric(n[key]) or n[key] < 0 or n[key] > 1) raise fail("invalid material metalness or roughness") else true]
         let checked_physical = [for (key in PHYSICAL_NUMBERS where n[key] != null)

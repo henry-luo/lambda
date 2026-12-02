@@ -4622,6 +4622,12 @@ playback without relinking (**S12.1.1v3, D10.1.7**). See the
 
 A scene can set `'linear-transparency': true` to draw non-transmissive transparent meshes into the HDR scene before linear effects and tone mapping. The default is `false`, retaining the later transparent pass. A built-in or shader material can set `'depth-write'` to enable or disable depth writes explicitly. When omitted, opaque materials write depth and transparent materials do not. These options are useful for water surfaces, depthless backdrops and alpha-tested models in depth-aware post effects (**D5.5.1–D5.5.2**).
 
+Physical materials may set `'fresnel-rim': [r, g, b]` to add linear RGB
+radiance multiplied by `(1 - abs(dot(normal, view)))³`. The rim is evaluated
+before fog and HDR post effects. Components must be finite and nonnegative;
+the default is zero. A three-component vector track can animate this value
+without relinking the material (**D5.5.1–D5.5.2**).
+
 The scene's `tone-mapping` is `'none'` by default, or `'neutral'`/`'aces'`;
 `exposure` defaults to 1. `max-pixel-ratio` caps the density a scene renders
 at: with `'max-pixel-ratio': 1.0` a full-window scene on a 2× display renders
