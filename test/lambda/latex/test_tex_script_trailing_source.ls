@@ -1,11 +1,12 @@
-import profile: lambda.doc.latex.tex_engine.profile
+import compare: ._tex_script_recovery
 import digest: lambda.doc.latex.tex_engine.digest
 import native_snapshot: ._tex_native_snapshot
-let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
+let settings={script_expl3:true,constructor_argument_mode:true};
+let preload=compare.preload_expl3(settings)^;
 // Keep the retired native trees independent of the current Script parser.
 let native=input("test/lambda/latex/fixtures/tex_trailing_source_native.json","json")^;
 fn check(source, reference) any^ {
- let r=profile.expand_with_kernel(source,kernel,{script_expl3:true,constructor_argument_mode:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
+ let r=compare.expand(source,settings,preload)^;
  let d=digest.digest(r)^;
  let same=if(d.ast==null) source==reference.source else native_snapshot.tree_matches(d.ast,reference,source)^;
  {issue:if(source==reference.source) d.issue else "snapshot-source-mismatch",

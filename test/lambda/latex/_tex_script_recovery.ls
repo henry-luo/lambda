@@ -6,9 +6,19 @@ import snapshot: ._tex_native_snapshot
 let kernel = input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex", "text")^;
 let options = {echo_definitions: true, adapters: [], resources: {local: {}, bundled: {}}};
 
+fn configured_options(settings) map => if (settings == null) options else {*:options, *:settings}
+
+// Each row starts a new document from its constructor mode's immutable kernel.
+pub fn preload_modes(settings = null) any^ =>
+    [for (mode in [false, true]) (let configured = {*:configured_options(settings), constructor_argument_mode:mode},
+        if (configured.script_expl3 == true) profile.preload_expl3_kernel(kernel, configured, 100000, false)^
+        else profile.preload_kernel(kernel, configured, 100000, false)^)]
+
+pub fn expand(source, settings = null, cached = null) any^ =>
+    profile.expand_with_kernel(source, kernel, configured_options(settings), 100000, cached)
+
 fn inspect_expansion(source, settings = null, cached = null, reference = null) any^ {
-    let configured = if (settings == null) options else {*:options, *:settings};
-    let result = profile.expand_with_kernel(source, kernel, configured, 100000, cached)^;
+    let result = expand(source, settings, cached)^;
     let native = if (reference == null) parse(source, {type: "tex"})^ else reference.tex;
     let rebuilt = reconstruct.reconstruct(result)^;
     {issue:result.issue,unsupported:result.unsupported,reconstruct_issue:rebuilt.issue,
@@ -31,8 +41,7 @@ pub fn check_expansion(source, settings = null, reference = null, cached = null)
 
 // native captures make tree checks independent of the migrated public parser.
 pub fn inspect_tree(source, settings = null, cached = null, reference = null) any^ {
-    let configured = if (settings == null) options else {*:options, *:settings};
-    let result = profile.expand_with_kernel(source, kernel, configured, 100000, cached)^;
+    let result = expand(source, settings, cached)^;
     let native = if (reference == null) parse(source, {type: "tex"})^ else reference.tex;
     let tree = digest.digest(result)^;
     {expansion_issue:result.issue,issue:tree.issue,unsupported:tree.unsupported,

@@ -1,13 +1,12 @@
-import profile: lambda.doc.latex.tex_engine.profile
+import compare: ._tex_expl3_compare
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
 import expansion: lambda.doc.latex.tex_engine.expansion
-import expansion: lambda.doc.latex.tex_engine.expansion
 import digest: lambda.doc.latex.tex_engine.digest
-let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
-let baseline=parse("",{type:"tex"})^.messages;
+let constructor_preload=compare.preload_constructor()^;
+let baseline=compare.baseline;
 fn check(body, constructor = false) any^ {
  let source="\\ExplSyntaxOn" ++ body ++ "\\ExplSyntaxOff";
- let r=profile.expand_with_kernel(source,kernel,{script_expl3:true,constructor_argument_mode:constructor,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
+ let r=compare.expand(source,false,constructor,constructor_preload)^;
  let n=parse(source,{type:"tex"})^;let b=reconstruct.reconstruct(r)^;
  {body:body,issue:r.issue,unsupported:r.unsupported,reconstruct_issue:b.issue,text_match:if(r.issue==null)b.text==n.text else null,
  messages_match:r.messages==slice(n.messages,len(baseline),len(n.messages))^,diagnostics_match:r.diagnostic_records==n.diagnostics}
@@ -45,14 +44,14 @@ fn check(body, constructor = false) any^ {
 
 fn ast(body) any^ {
  let source="\\ExplSyntaxOn\\def\\v{abc}\\begin{document}" ++ body ++ "\\ExplSyntaxOff\\end{document}";
- let r=profile.expand_with_kernel(source,kernel,{script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
+ let r=compare.expand(source)^;
  let d=digest.digest(r)^;let n=parse(source,{type:"latex"})^;
  {body:body,issue:d.issue,unsupported:d.unsupported,matches:if(d.ast==null)null else d.ast==n}
 }
 [for (body in ["\\tl_head:V\\v", "\\tl_tail:V\\v", "\\let\\h\\tl_head:V\\h\\v", "\\let\\t\\tl_tail:V\\t\\v",
  "\\exp_args:NV\\textbf\\v", "\\exp_args:NV\\section\\v X", "\\let\\e\\exp_args:NV\\e\\textbf\\v"]) ast(body)^]
 
-let first=profile.expand_with_kernel("\\ExplSyntaxOn\\def\\v{abc}\\exp_args:NV\\use:n\\v\\ExplSyntaxOff",kernel,{script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
+let first=compare.expand("\\ExplSyntaxOn\\def\\v{abc}\\exp_args:NV\\use:n\\v\\ExplSyntaxOff")^;
 let second=expansion.resume(first,"X","<second>",100000)^;
 let resumed=digest.digest(second)^;
 {first_guard:first.expl3_exp_args_value_seen,first_issue:first.issue,second_guard:second.expl3_exp_args_value_seen,issue:resumed.issue,unsupported:resumed.unsupported}

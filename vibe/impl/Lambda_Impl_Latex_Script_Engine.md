@@ -32,6 +32,67 @@ The existing native engine design and historical Phase IV work are in
    retiring the C++ path. The input-owned defects remain in the
    [Lib and Input issue ledger](../Lib_Input_Issue_Ledger.md).
 
+## Release performance checkpoint — 2026-12-02
+
+On `master` at `9f1bf394a`, profile the shipped TeX/LaTeX path and tune the
+script or shared runtime where measurements identify a cost. Run the existing
+golden over all 31 documents in under 60 seconds and check the TeX/LaTeX suite
+with its existing per-script deadline. Preserve observable expansion and
+document output (S1.8, S9.1.2, D10.2.2v2) and check the affected execution
+tiers (D8.3.1v3).
+
+Evidence: `temp/tex-perf/`. The split release at the starting revision matches
+the 31-document golden in 32.08 seconds in AUTO and 30.81 seconds in strict
+interpreter mode. The 186.60-second reading below is historical. A separate
+phase probe spent 24.02 seconds in parsing, 7.77 in rendering and 0.18 in
+serialization. During a six-second CPU sample taken after the largest
+document, most TeX frames were evaluating kernel preloads. Twelve tiny
+parses took 0.48 seconds with a fixed filename and 4.49 seconds with changing
+filenames. With kernel reuse the changing-filename probe takes 0.01 seconds.
+An experimental reader cursor matched the golden in 30.80 seconds in strict
+interpreter mode, essentially the starting time.
+
+The Script facade now caches the executed kernel settings independently of
+the current path and captures. A kernel that expands `\jobname` or observes
+a resource result is evaluated with the requesting document's context.
+Each parse still authorizes the kernel bytes and binds its own captures
+(D6.3.3, D6.4.2, D10.2.2v2, D11.1.2). The final release runs match the
+corpus golden byte for byte in 18.57 seconds in AUTO and 17.10 seconds in
+strict interpreter mode (`corpus{,-interp}-verified.time`). The interpreter
+completed without fallback and evaluated 463 million AST nodes, down from
+688 million at the start. The Script and bridge changes met the target
+with the existing interpreter (D8.3.1v3).
+
+The combined LaTeX and math sweep exposed timeouts in direct matrices that
+reinitialized the same kernel for each source. The affected matrices now
+exercise every original case from the immutable snapshot for its mode
+through the existing test helpers (S9.1.2). The release sweep and focused
+replays cover all 598 cases with four workers and the original 60-second
+per-script deadline. All cases finish within the deadline, and 591 match
+their goldens. The starting release reproduces the seven other outcomes:
+the CSV table and kernel-message mismatches, the duplicate scratch sequence
+error, and four source-mapping errors for expl3 token lists. The full sweep
+and replay logs are listed in `release-verification.txt`.
+
+`security-release.log` passed 14 authority checks. `gc-interp.log` and
+`gc-jit.log` each passed three cache and resource goldens with forced
+collection and freed-memory poisoning. The `gc-{interp,jit}-jobname.log`
+replays include the case for a non-string base path. `http-handoff-release.log`
+passed five loopback checks. `radiant-latex-release.log` passed the two
+headless LaTeX loads and the LaTeX iframe navigation check.
+`radiant-ui-latex-release.log` passed the editor and math-intensive scroll
+replays in 2.10 and 2.93 seconds.
+
+The broader Lambda baseline passed 5,210 of 5,227 checks, including all
+120 security-runtime checks. Its failures cover server, sync, WebSocket
+and DOM playback cases (`lambda-baseline.log`).
+The broader Radiant runs hit macOS GUI-service errors and idle timeouts in
+native document and Scene3D cases. The UI run completed 333 of 334 replays
+before the runner timed out waiting for template reconciliation
+(`radiant-baseline.log`, `radiant-remainder.log`). The render baseline passed
+with 208 passes, three expected failures, and one skip
+(`radiant-render-baseline.log`).
+
 ## Current checkpoint
 
 - **Power implementation installed, verification in progress:** The staged

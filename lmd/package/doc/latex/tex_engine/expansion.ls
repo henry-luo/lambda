@@ -654,7 +654,9 @@ fn expand_one(st: State, t, budget, meaning_hint = null) State^ {
     else if (cmd == "pdfuniformdeviate") random_deviate(st, budget)
     else if (cmd == "pdfnormaldeviate")
         constant_primitive({*:st, pdf_random_seen: true}, budget, "0")
-    else if (cmd == "jobname") constant_primitive(st, budget, job_name(st.base_path)^)
+    else if (cmd == "jobname")
+        // A kernel that expands this primitive must be evaluated with the document's path.
+        constant_primitive({*:st, jobname_read:true}, budget, job_name(st.base_path)^)
     else if (cmd == "fontname") font_name_primitive(st, budget)
     else if (cmd == "input") input_primitive(st, budget)
     else if (cmd == "endinput") endinput_primitive(st, budget)

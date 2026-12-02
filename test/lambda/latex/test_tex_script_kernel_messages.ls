@@ -1,9 +1,9 @@
-import profile: lambda.doc.latex.tex_engine.profile
+import compare: ._tex_script_recovery
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
-let kernel=input("lmd/package/doc/latex/tex_engine/kernel.tex","text")^;
-let options={script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}};
+let options={script_expl3:true};
+let preloads=compare.preload_modes(options)^;
 fn check(source,mode) any^ {
- let ex=profile.expand_with_kernel(source,kernel,{*:options,constructor_argument_mode:mode},100000)^;
+ let ex=compare.expand(source,{*:options,constructor_argument_mode:mode},preloads[if (mode) 1 else 0])^;
  let tex=parse(source,{type:"tex"})^;
  {supported:ex.issue==null,text:reconstruct.reconstruct(ex)^.text==tex.text,
   messages:ex.messages==tex.messages,diagnostics:ex.diagnostic_records==tex.diagnostics}
@@ -29,14 +29,14 @@ let requests=[for(s in ["\\RequirePackage{expl3}X","\\usepackage{expl3}X"],mode 
 {cases:len(requests),supported:all([for(r in requests) r.supported]),
  messages:all([for(r in requests) r.messages]),diagnostics:all([for(r in requests) r.diagnostics])};
 let ordinary_requests=[for(s in ["\\RequirePackage{expl3}X","\\usepackage{expl3}X"],mode in [false,true]) {
- let ex=profile.expand_with_kernel(s,kernel,{*:options,script_expl3:false,constructor_argument_mode:mode},100000)^;
+ let ex=compare.expand(s,{script_expl3:false,constructor_argument_mode:mode})^;
  let tex=parse(s,{type:"tex"})^;
  {supported:ex.issue==null,messages:ex.messages==tex.messages,diagnostics:ex.diagnostic_records==tex.diagnostics}
 }];
 {cases:len(ordinary_requests),supported:all([for(r in ordinary_requests) r.supported]),
  messages:all([for(r in ordinary_requests) r.messages]),diagnostics:all([for(r in ordinary_requests) r.diagnostics])};
 let malformed=[for(s in ["\\ProvidesExplPackage","\\ProvidesExplPackage{broken}"],mode in [false,true]) {
- let ex=profile.expand_with_kernel(s,kernel,{*:options,constructor_argument_mode:mode},100000)^;
+ let ex=compare.expand(s,{*:options,constructor_argument_mode:mode},preloads[if (mode) 1 else 0])^;
  let tex=parse(s,{type:"tex"})^;
  {recovered:ex.issue==null,messages:ex.messages==tex.messages,diagnostics:ex.diagnostic_records==tex.diagnostics}
 }];
@@ -46,8 +46,8 @@ let root="test/lambda/latex/fixtures/local_packages/";
 let path=root ++ "script-kernel-messages-main.tex";
 let child="script-kernel-messages-child.tex";
 [for(mode in [false,true]) {
- let ex=profile.expand_with_kernel(input(path,"text")^,kernel,{*:options,source_name:path,constructor_argument_mode:mode,
-  resources:{local:{[child]:{data:input(root ++ child,"text")^}},bundled:{}}},100000)^;
+ let ex=compare.expand(input(path,"text")^,{*:options,source_name:path,constructor_argument_mode:mode,
+  resources:{local:{[child]:{data:input(root ++ child,"text")^}},bundled:{}}})^;
  let tex=input(path,"tex")^;
  {supported:ex.issue==null,text:reconstruct.reconstruct(ex)^.text==tex.text,
   messages:ex.messages==tex.messages,diagnostics:ex.diagnostic_records==tex.diagnostics}

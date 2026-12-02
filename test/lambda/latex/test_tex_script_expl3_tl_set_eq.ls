@@ -2,6 +2,7 @@ import profile: lambda.doc.latex.tex_engine.profile
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
 import compare: ._tex_script_recovery
 let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
+let preload=compare.preload_expl3()^;
 [for(source in [
   "\\ExplSyntaxOn\\meaning\\tl_set_eq:NN/\\meaning\\tl_gset_eq:NN/\\meaning\\seq_set_eq:NN/\\meaning\\seq_gset_eq:NN\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\show\\tl_set_eq:NN\\show\\tl_gset_eq:NN\\ExplSyntaxOff",
@@ -15,7 +16,7 @@ let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","
   "\\ExplSyntaxOn\\tl_new:N\\l_a_tl\\tl_new:N\\l_b_tl\\tl_set:Nn\\l_a_tl{A}\\afterassignment X\\tl_set_eq:NN\\l_b_tl\\l_a_tl\\tl_use:N\\l_b_tl\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\tl_new:N\\l_a_tl\\tl_new:N\\l_b_tl\\tl_set:Nn\\l_a_tl{A}\\afterassignment X\\tl_gset_eq:NN\\l_b_tl\\l_a_tl\\tl_use:N\\l_b_tl\\ExplSyntaxOff",
   "\\ExplSyntaxOn\\tl_new:N\\l_a_tl\\tl_new:N\\l_b_tl\\tl_set:Nn\\l_a_tl{A}\\let\\f\\tl_set_eq:NN\\f\\l_b_tl\\l_a_tl\\tl_use:N\\l_b_tl\\ExplSyntaxOff"
-]) compare.check_expansion(source,{script_expl3:true})^];
+]) compare.check_expansion(source,{script_expl3:true},null,preload)^];
 let root="test/lambda/latex/fixtures/local_packages/";
 let source=input(root ++ "script_tl_set_eq_main.tex","text")^;
 let resources={local:{'script_tl_set_eq_child.tex':{data:input(root ++ "script_tl_set_eq_child.tex","text")^}},bundled:{}};

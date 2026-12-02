@@ -10,6 +10,7 @@ let sources=[
  "\\ExplSyntaxOn\\begin{document}\\tl_count:n{a{b}c}\\ExplSyntaxOff\\end{document}",
  "\\ExplSyntaxOn\\begin{document}\\tl_to_str:n{abc}\\ExplSyntaxOff\\end{document}"
 ];
+let preloads=compare.preload_modes({script_expl3:true})^;
 let checks=[for(source in sources, mode in [false,true]){source:source,mode:mode,
- matches:compare.check_tree(source,{script_expl3:true,constructor_argument_mode:mode})^}];
+ matches:compare.check_tree(source,{script_expl3:true,constructor_argument_mode:mode},preloads[if (mode) 1 else 0])^}];
 {cases:len(checks),failures:[for(item in checks where not item.matches)item]}

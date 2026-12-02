@@ -7378,7 +7378,6 @@ static bool tex_capture_file(const SecurityIOClient* io, const char* base, const
 
 // A resource-free kernel snapshot belongs to one evaluator heap (D6.4.2).
 struct TexKernelCacheEntry {
-    Item options;
     Item preload;
     bool rooted;
 };
@@ -7391,11 +7390,10 @@ static const uint32_t tex_kernel_cache_owner = 0x5445584B; // TEXK
 
 static void tex_kernel_cache_clear_entry(TexKernelCache* cache, TexKernelCacheEntry* entry) {
     if (entry->rooted) {
-        heap_unregister_gc_root_for(cache->owner, &entry->options.item);
         heap_unregister_gc_root_for(cache->owner, &entry->preload.item);
         entry->rooted = false;
     }
-    entry->options = ItemNull; entry->preload = ItemNull;
+    entry->preload = ItemNull;
 }
 
 static void tex_kernel_cache_clear(void* data) {
@@ -7424,14 +7422,13 @@ static TexKernelCache* tex_kernel_cache() {
     return cache;
 }
 
-static void tex_kernel_cache_store(TexKernelCache* cache, TexKernelCacheEntry* entry, Item options, Item preload) {
-    tex_kernel_cache_clear_entry(cache, entry);
-    entry->options = options; entry->preload = preload;
-    if (!heap_register_gc_root_for(cache->owner, &entry->options.item)) return;
-    if (!heap_register_gc_root_for(cache->owner, &entry->preload.item)) {
-        heap_unregister_gc_root_for(cache->owner, &entry->options.item); return;
+static void tex_kernel_cache_store(TexKernelCache* cache, TexKernelCacheEntry* entry, Item preload) {
+    if (!entry->rooted) {
+        entry->preload = ItemNull;
+        if (!heap_register_gc_root_for(cache->owner, &entry->preload.item)) return;
+        entry->rooted = true;
     }
-    entry->rooted = true;
+    entry->preload = preload;
 }
 
 static Item parse_tex_script(Item source, Item options, const char* format, const char* base, bool captured_member) {
@@ -7443,7 +7440,7 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
     } base_path(base);
     if (base && !base_path.value) return ItemError;
     // The kernel and all restart state must stay visible to the precise GC.
-    RootFrame roots(12);
+    RootFrame roots(11);
     Rooted<Item> text(roots, source);
     Rooted<Item> settings(roots, get_type_id(options) == LMD_TYPE_MAP ? options : ItemNull);
     Rooted<Item> result(roots, ItemNull);
@@ -7495,19 +7492,17 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
     settings.set(interp_call_package_export(runtime, package, "host_options", initial, 5));
     if (get_type_id(settings.get()) != LMD_TYPE_MAP) return ItemError;
 
-    // Resource retries change the document's captures, while the kernel snapshot remains resource-free.
-    Rooted<Item> initial_settings(roots, settings.get());
+    // The facade compares kernel settings independently of the document's captures and path.
     bool math = !strcmp(format, "math");
     TexKernelCache* cache = tex_kernel_cache();
     TexKernelProfile profile = math ? TEX_KERNEL_MATH : !strcmp(format, "tex") ? TEX_KERNEL_TEX : TEX_KERNEL_LATEX;
     TexKernelCacheEntry* cache_entry = cache ? &cache->entries[profile] : nullptr;
-    if (cache_entry && cache_entry->rooted && item_deep_equal(cache_entry->options, initial_settings.get())) {
-        preload.set(cache_entry->preload);
-    } else if (cache) {
-        Item args[] = {initial_settings.get(), (Item){.item = b2it(math)}};
-        preload.set(interp_call_package_export(runtime, package, "host_kernel_preload", args, 2));
+    if (cache_entry) {
+        Item args[] = {settings.get(), (Item){.item = b2it(math)},
+            cache_entry->rooted ? cache_entry->preload : ItemNull};
+        preload.set(interp_call_package_export(runtime, package, "host_kernel_preload", args, 3));
         if (get_type_id(preload.get()) == LMD_TYPE_MAP)
-            tex_kernel_cache_store(cache, cache_entry, initial_settings.get(), preload.get());
+            tex_kernel_cache_store(cache, cache_entry, preload.get());
         else preload.set(ItemNull);
     }
     const uint64_t resource_bytes = INPUT_TEX_RESOURCE_BYTE_LIMIT;
@@ -7526,11 +7521,11 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
             expl3_requested = true;
             // a different kernel must run the document from its initial state.
             checkpoint.set(ItemNull);
-            Item preload_args[] = {settings.get(), (Item){.item = b2it(math)}, preload.get()};
-            preload.set(interp_call_package_export(runtime, package, "host_expl3_preload", preload_args, 3));
+            Item prior = preload.get();
+            preload.set(interp_call_package_export(runtime, package, "host_expl3_preload", &prior, 1));
             if (get_type_id(preload.get()) != LMD_TYPE_MAP) return ItemError;
-            if (cache_entry && cache_entry->rooted && item_deep_equal(cache_entry->options, initial_settings.get()))
-                cache_entry->preload = preload.get();
+            if (cache_entry && cache_entry->rooted && cache_entry->preload.item == prior.item)
+                tex_kernel_cache_store(cache, cache_entry, preload.get());
         }
         MapReader reply(result.get().map);
         Item issue = reply.get("issue").item();

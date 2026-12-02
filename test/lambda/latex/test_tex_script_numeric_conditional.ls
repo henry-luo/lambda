@@ -2,9 +2,10 @@ import profile: lambda.doc.latex.tex_engine.profile
 import digest: lambda.doc.latex.tex_engine.digest
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
 let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
-let baseline=parse("",{type:"tex"})^.messages;
+let options={echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}};
+let preload=profile.preload_kernel(kernel,options,100000,false)^;
 fn check(source) any^ {
- let r=profile.expand_with_kernel(source,kernel,{echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
+ let r=profile.expand_with_kernel(source,kernel,options,100000,preload)^;
  let n=parse(source,{type:"tex"})^;let b=reconstruct.reconstruct(r)^;
  {source:source,issue:r.issue,unsupported:r.unsupported,reconstruct_issue:b.issue,text_match:if(r.issue==null)b.text==n.text else null,
   messages_match:r.messages == n.messages,diagnostics_match:r.diagnostic_records==n.diagnostics}
@@ -77,7 +78,7 @@ fn check(source) any^ {
 
 fn check_ast(body) any^ {
  let source="\\begin{document}" ++ body ++ "\\end{document}";
- let r=profile.expand_with_kernel(source,kernel,{echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}},100000)^;
+ let r=profile.expand_with_kernel(source,kernel,options,100000,preload)^;
  let d=digest.digest(r)^;let n=parse(source,{type:"latex"})^;
  {body:body,issue:d.issue,unsupported:d.unsupported,matches:if(d.ast==null)null else d.ast==n,actual:if(d.ast==null or d.ast==n)null else d.ast,native:if(d.ast==null or d.ast==n)null else n}
 }
