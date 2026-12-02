@@ -4,7 +4,8 @@
   text: "\\mathchar\"10/16/\\mathchar\"10"
 }
 {
-  issue: "expl3-already-defined",
+  issue: null,
   unsupported: null,
-  text: ""
+  text: "",
+  matches_native: true
 }

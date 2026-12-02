@@ -16,7 +16,13 @@ import format_count_catalog: .format_count_catalog
 import unicode_array_catalog: .unicode_array_catalog
 import utf8: lambda.io.utf8
 import path: lambda.io.path
+import scan: lambda.io.source_scan
 let EXPL_LET_MAPPING_GUARD = "tl_eq"
+let MSG_HELPERS = ["str_set:Ne","cs_if_eq:cNTF","tl_if_empty:NF","__kernel_iow_with:Nnn",
+    "iow_term:n","iow_newline:","tex_errhelp:D","tex_errmessage:D","tex_newlinechar:D",
+    "tex_errorcontextlines:D","tex_escapechar:D","__kernel_tl_set:Nx","tl_to_str:N",
+    "str_count:N","prg_replicate:nn","cs_set_eq:NN","cs_set:Npe","tl_set:Nn",
+    "int_set:Nn","int_sub:Nn","l__iow_one_indent_tl"]
 
 // Core state fields are common to every expansion outcome; package-specific fields remain open.
 pub type State = {input: map, definitions: map, groups: array, output: map[],
@@ -428,6 +434,9 @@ fn document_missing_diagnostics(st: State, missing, index = 0) State^ {
     }
 }
 
+fn record_macro_mismatch(st: State, name: string) State^ =>
+    record_diagnostic(st,"tex-macro-mismatch","Use of " ++ name ++ " doesn't match its definition")
+
 fn expand_macro(st: State, macro, budget, call = null) State^ {
     if (st.expansions >= budget) fail(st, "tex-budget")
     else {
@@ -438,7 +447,7 @@ fn expand_macro(st: State, macro, budget, call = null) State^ {
             let name = macro_diagnostic_name(call)^;
             if (matched.eof) current
             else if (name == null) fail(current, matched.issue)
-            else record_diagnostic(current, matched.issue, "Use of " ++ name ++ " doesn't match its definition")
+            else record_macro_mismatch(current, name)
         }
         else {
             let optional = if (macro.document_specs == null and macro.optional == true) latex_optional(matched.input)^
@@ -612,6 +621,10 @@ fn expand_one(st: State, t, budget, meaning_hint = null) State^ {
         if (st.expansions >= budget) fail(st, "tex-budget")
         else if (macro.source_mapping_guard == "replicate_negative")
             unsupported(st, "expl3 negative replication diagnostic")
+        else if (macro.source_mapping_guard == "msg_interrupt")
+            expl3_message_interrupt(st,macro,budget,t)
+        else if (macro.source_mapping_guard == "msg_info")
+            expl3_message_info(st,macro,budget,t)
         else if (st.latex and len(st.packages) > 0 and unresolved_package_cycle(st, macro)^)
             unsupported(st, "recursive package bootstrap")
         else {
@@ -630,6 +643,7 @@ fn expand_one(st: State, t, budget, meaning_hint = null) State^ {
                 else if (macro.source_mapping_guard == "str_case") {*:st, expl3_str_case_seen:true}
                 else if (macro.source_mapping_guard == "str_ee") {*:st, expl3_str_ee_seen:true}
                 else if (macro.source_mapping_guard == "seq_map") {*:st, expl3_seq_map_seen:true}
+                else if (macro.source_mapping_guard == "clist_map") {*:st, expl3_clist_map_seen:true}
                 else if (macro.source_mapping_guard == "tl_map") {*:st, expl3_tl_map_seen:true}
                 else if (macro.source_mapping_guard == "replicate") {*:st, expl3_replicate_seen:true}
                 else if (macro.source_mapping_guard == "int_new") {*:st, expl3_int_new_seen:true}
@@ -2106,13 +2120,11 @@ fn text_tokens(text) any^ => [for (c in ((split(text, "")) ^ { [] }))
 fn escape(st) any^ => if (st.parameters.escapechar >= 0 and st.parameters.escapechar <= 1114111)
     chr(st.parameters.escapechar) else ""
 
-fn repeated(text, n) any^ => if (n <= 0) "" else if (n == 1) text
-    else { let half = repeated(text, n div 2)^; half ++ half ++ if (n % 2 == 1) text else "" }
 fn roman(n, index = 0) any^ {
     let values = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
     let symbols = ["m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"];
     if (n <= 0 or index >= len(values)) ""
-    else repeated(symbols[index], n div values[index]) ++ roman(n % values[index], index + 1)
+    else reader.repeat_text(symbols[index], n div values[index]) ++ roman(n % values[index], index + 1)
 }
 
 fn string_primitive(st: State, name, budget) State^ {
@@ -2932,6 +2944,250 @@ fn terminal_message(st: State, budget, is_error) State^ {
         else terminal_print(text.state, (if (text.state.terminal_line == "") "" else " ") ++ message_text)
     }
 }
+
+// iow_wrap locally gives newline and escaped punctuation their textual meanings.
+fn expl3_message_text(st: State, tokens, budget, levels = 1, line_index = null, line_width = 0) any^ {
+    let replacements=map([for(c in ["{","}","#","%","~"," "])
+        *["control:" ++ c,expl3.token_list(text_tokens(c)^)]]);
+    let newline=expl3.token_list(text_tokens(chr(10))^);
+    let indent=latex_macro(1,false,false,false,[],[
+        {kind:"message-indent-open",value:chr(1)},parameter_token(0),{kind:"message-indent-close",value:chr(2)}])^;
+    let first=if(levels > 0) begin_group(st,null,true)^ else st;
+    let narrowed=if(levels > 1 and line_index != null) save_count(first,line_index,line_width,false)^ else first;
+    let grouped=if(levels > 1) begin_group(narrowed,null,true)^ else narrowed;
+    let scoped={*:grouped,definitions:if(levels > 0) {*:grouped.definitions,*:replacements,
+        'control:\\':newline,'control:iow_indent:n':indent,
+        'control:protect':meaning(grouped,control_token("token_to_str:N"))^} else grouped.definitions,
+        parameters:if(levels > 0) {*:grouped.parameters,escapechar:92} else grouped.parameters,
+        input:stream.push(grouped.input,[brace_token(true),*tokens,brace_token(false)])};
+    let scanned=expanded_text(scoped,budget)^;
+    let closed=if(levels > 0) end_group(scanned.state,null,true)^ else scanned.state;
+    let current=if(levels > 1) end_group(closed,null,true)^ else closed;
+    let plain=all([for(t in scanned.tokens) contains(["message-indent-open","message-indent-close"],t.kind) or
+        (t.kind == "char" and ((ord(t.value) or 0) == 10 or
+            ((ord(t.value) or 0) >= 32 and (ord(t.value) or 0) < 127)))]);
+    {state:current,text:if (plain) token_text(current,scanned.tokens)^ else null}
+}
+
+fn expl3_message_short(text, width) bool^ => text != null and width > 0 and
+    all([for(line in split(text,chr(10))^) len(binary(line)^) <= width and
+        not starts_with(line," ") and not ends_with(line," ") and not contains(line,"  ")]);
+
+// Wrap ASCII words at spaces, keeping explicit line breaks and continuation prefixes.
+fn expl3_message_wrap_line(line, width, prefix, leading = "") any^ {
+    let bytes=binary(line)^; let size=len(bytes);
+    let irregular=starts_with(line," ")^ or ends_with(line," ")^ or contains(line,"  ")^;
+    var start=0, head=leading, chunks=null;
+    while (true) {
+        let room=width - len(binary(head)^);
+        if (room <= 0) { return null }
+        if (size - start <= room) { return join([*scan.finish(chunks)^,head ++ slice(line,start,size)],chr(10)) }
+        if (irregular) { return null }
+        let spaces=[for(i in start + 1 to start + room where bytes[i] == 32) i];
+        if (len(spaces) == 0) { return null }
+        let at=spaces[len(spaces) - 1];
+        chunks=scan.add(chunks,head ++ slice(line,start,at));
+        start=at + 1; head=prefix
+    }
+}
+// Preserve indentation boundaries independently of explicit and wrapped lines.
+fn expl3_message_lines(text, indent_unit) any^ {
+    let chars=split(text,"")^;
+    var at=0, indent=0, first=null, varied=false, row=null, rows=null, boundary=0, has_chars=false;
+    while (at < len(chars)) {
+        let c=chars[at];
+        // Adjacent indentation markers share one serialized chunk separator.
+        if (c == chr(1)) {
+            if (indent_unit == null) { return null }
+            if (has_chars) { boundary=1 }
+            indent=indent + 1
+        }
+        else if (c == chr(2)) {
+            if (indent_unit == null or indent == 0) { return null }
+            if (has_chars) { boundary=1 }
+            indent=indent - 1
+        }
+        else if (c == chr(10)) {
+            rows=scan.add(rows,{text:join(scan.finish(row)^,"")^,indent:first or 0,varied:varied});
+            first=null; varied=false; row=null; boundary=0; has_chars=false
+        }
+        else {
+            if (first == null) { first=indent }
+            else if (first != indent) { varied=true }
+            if (boundary > 0) { row=scan.add(row,reader.repeat_text(" ",boundary)^); boundary=0 }
+            row=scan.add(row,c); has_chars=true
+        }
+        at=at + 1
+    }
+    if (indent != 0) null else scan.finish(scan.add(rows,
+        {text:join(scan.finish(row)^,"")^,indent:first or 0,varied:varied}))
+}
+fn expl3_message_wrap(text, width, prefix = "", indent_unit = null) any^ {
+    if (text == null) null
+    else {
+        let lines=expl3_message_lines(text,indent_unit)^;
+        if (lines == null) null else {
+            let wrapped=[for(i,line in lines) {
+                let indentation=reader.repeat_text(if(indent_unit == null) "" else indent_unit,line.indent)^;
+                let next=prefix ++ indentation;
+                let leading=if(i == 0) indentation else next;
+                if (line.varied and len(binary(leading ++ line.text)^) > width) null
+                else expl3_message_wrap_line(line.text,width,next,leading)^
+            }];
+            if (any([for(line in wrapped) line == null])) null else join(wrapped,chr(10))
+        }
+    }
+}
+
+// Bypass no caller-defined wrappers or primitive aliases when formatting a message.
+fn expl3_message_helpers_intact(st: State) bool^ => st.expl3_message_helpers is map and
+    st.expl3_message_helpers_qualified == true and all([for(name in MSG_HELPERS)
+        meanings_equal(st.expl3_message_helpers[name],meaning(st,control_token(name))^)^])
+
+// The native width and token list must describe the same indentation.
+fn expl3_message_indent_unit(st: State) any^ {
+    let indent_meaning=meaning(st,control_token("l__iow_one_indent_int"))^;
+    let indent_tokens=meaning(st,control_token("l__iow_one_indent_tl"))^;
+    let plain=indent_tokens.kind == "macro" and indent_tokens.count == 0 and
+        all([for(t in indent_tokens.body) t.kind == "char" and (ord(t.value) or 0) >= 32 and (ord(t.value) or 0) < 127]);
+    let text=if(plain) token_text(st,indent_tokens.body)^ else null;
+    if(indent_meaning.kind == "register" and text != null and
+        count_value(st,indent_meaning.index)^ == len(binary(text)^)) text else null
+}
+
+// Message classes share the same guarded context, heading expansion and width.
+fn expl3_message_context_intact(st: State) bool^ => st.after_assignment == null and
+    parameter_value(st,"globaldefs") == 0 and expl3_message_helpers_intact(st)^
+// Log output has a separate qualification so overriding it does not block errors.
+fn expl3_message_writer_intact(st: State, token) bool^ {
+    let writer=meaning(st,token)^;
+    let terminal=meaning(st,control_token("iow_term:n"))^;
+    if (meanings_equal(writer,terminal)^) true
+    else if (st.expl3_message_log_qualified != true or st.expl3_message_helpers["iow_log:n"] == null) false
+    else {
+        let expected=st.expl3_message_helpers["iow_log:n"];
+        let actual=meaning(st,control_token("iow_log:n"))^;
+        meanings_equal(expected,actual)^ and meanings_equal(writer,actual)^
+    }
+}
+fn expl3_message_headings(st: State, title_tokens, module, budget) any^ {
+    let title=expl3_message_text(st,[*title_tokens,brace_token(true),*module,brace_token(false)],budget,0)^;
+    let modname=expl3_message_text(title.state,[control_token("msg_module_name:n"),brace_token(true),*module,brace_token(false)],budget,0)^;
+    {title:title,modname:modname}
+}
+fn expl3_message_bind_headings(st: State, title, modname) State^ {
+    let a=assign_meaning(st,"control:l__msg_text_str",expl3.token_list(text_tokens(title)^),false)^;
+    assign_meaning(a,"control:l__msg_name_str",expl3.token_list(text_tokens(modname)^),false)
+}
+fn expl3_message_settings(st: State) any^ {
+    let width=meaning(st,control_token("l_iow_line_count_int"))^;
+    {index:width.index,width:if(width.kind == "register") count_value(st,width.index)^ else 0,
+        indent_unit:expl3_message_indent_unit(st)^}
+}
+
+// Qualified message formatting keeps the native help token register and diagnostics.
+fn expl3_message_interrupt(st: State, macro, budget, call) State^ {
+    let args=collect_args(st.input,macro.delimiters,macro.brace_delim,macro.long_ok)^;
+    let current={*:st,input:args.input,expansions:st.expansions + 1};
+    if (args.issue != null) recover_macro_argument(current,args.issue,args.cause,call,false)
+    else if (not expl3_message_context_intact(st)^ or
+            len(args.args[0]) != 1 or len(args.args[4]) != 1 or
+            any([for(name in ["__msg_interrupt_wrap:nnn","__msg_interrupt_more_text:n","__msg_interrupt_text:n",
+                "__msg_interrupt:n","iow_wrap:nnnN","iow_wrap:nenN","__iow_unindent:w"]) st.definitions["control:" ++ name] != null]))
+        unsupported(current,"expl3 message interrupt state")
+    else {
+        let module=args.args[1]; let name=args.args[2]; let values=args.args[3];
+        let extra_meaning=meaning(current,args.args[4][0])^;
+        let settings=expl3_message_settings(current)^;
+        let width=settings.width; let indent_unit=settings.indent_unit;
+        if (extra_meaning.kind != "macro" or extra_meaning.count != 0 or len(extra_meaning.body) != 0)
+            unsupported(current,"expl3 message interrupt extra")
+        else {
+            let headings=expl3_message_headings(current,args.args[0],module,budget)^;
+            let title=headings.title; let modname=headings.modname;
+            let prefix=expl3_message_text(modname.state,[control_token("c__msg_more_text_prefix_tl"),*module,
+                *text_tokens("/")^,*name],budget,0)^;
+            if (title.state.issue != null) title.state else if (modname.state.issue != null) modname.state
+            else if (prefix.state.issue != null) prefix.state
+            else if (title.text == null or modname.text == null or prefix.text == null)
+                unsupported(prefix.state,"expl3 message interrupt expansion")
+            else {
+                let b=expl3_message_bind_headings(prefix.state,title.text,modname.text)^;
+                let more=meaning(b,control_token(prefix.text))^;
+                let empty=meaning(b,control_token("__msg_no_more_text:nnnn"))^;
+                let no_info=meanings_equal(more,empty)^;
+                let help=expl3_message_text(b,if(no_info) [control_token("c__msg_no_info_text_tl")]
+                    else [control_token(prefix.text),*values],budget)^;
+                let more_text=expl3_message_wrap(help.text,width,"",indent_unit)^;
+                let indent=len(title.text) - len(modname.text) + 2;
+                let continuation=if (indent < 0) null else "(" ++ modname.text ++ ")" ++ reader.repeat_text(" ",indent)^;
+                if (help.state.issue != null) help.state
+                else if (more_text == null or continuation == null)
+                    unsupported(help.state,"expl3 message wrapping")
+                else {
+                    let helped=save_toks(help.state,parameter_index("errhelp"),text_tokens(chr(10) ++ more_text ++ chr(10))^,false)^;
+                    let body=expl3_message_text(helped,[control_token("use:c"),brace_token(true),control_token("c__msg_text_prefix_tl"),
+                        *module,*text_tokens("/")^,*name,brace_token(false),*values],budget,2,settings.index,width - 2)^;
+                    let initial=if(body.text == null) null else title.text ++ ": " ++ body.text;
+                    let message=expl3_message_wrap(initial,width - 2,continuation,indent_unit)^;
+                    if (body.state.issue != null) body.state
+                    else if (message == null) unsupported(body.state,"expl3 message wrapping")
+                    else {
+                        let internal=assign_meaning(body.state,"control:l__msg_internal_tl",expl3.token_list(text_tokens(message)^),false)^;
+                        let ending=expl3_message_text(internal,[control_token(if(no_info) "c__msg_continue_text_tl" else "c__msg_help_text_tl")],budget)^;
+                        if (ending.state.issue != null) ending.state
+                        else if (not expl3_message_short(ending.text,width)^) unsupported(ending.state,"expl3 message wrapping")
+                        else {
+                            let full=message ++ chr(10) ++ chr(10) ++ ending.text;
+                            let diagnosed=record_diagnostic(ending.state,"tex-errmessage",full)^;
+                            let flushed=terminal_flush(diagnosed)^;
+                            let lines=split("! " ++ full ++ ".",chr(10))^;
+                            {*:flushed,messages:[*flushed.messages,*[for(line in lines) native_terminal_line(line)^]],terminal_line:""}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+// Warning and informational classes share the qualified word wrapper.
+fn expl3_message_info(st: State, macro, budget, call) State^ {
+    let args=collect_args(st.input,macro.delimiters,macro.brace_delim,macro.long_ok)^;
+    let current={*:st,input:args.input,expansions:st.expansions + 1};
+    if (args.issue != null) recover_macro_argument(current,args.issue,args.cause,call,false)
+    else if (not expl3_message_context_intact(st)^ or len(args.args[0]) != 1 or len(args.args[1]) != 1 or
+            not expl3_message_writer_intact(st,args.args[0][0])^ or
+            any([for(name in ["iow_wrap:nnnN","iow_wrap:nenN","__iow_unindent:w"])
+                st.definitions["control:" ++ name] != null]))
+        unsupported(current,"expl3 message info state")
+    else {
+        let module=args.args[2]; let name=args.args[3];
+        let settings=expl3_message_settings(current)^;
+        let width=settings.width; let indent_unit=settings.indent_unit;
+        let headings=expl3_message_headings(current,args.args[1],module,budget)^;
+        let title=headings.title; let modname=headings.modname;
+        if (title.state.issue != null) title.state else if (modname.state.issue != null) modname.state
+        else if (title.text == null or modname.text == null) unsupported(modname.state,"expl3 message info expansion")
+        else {
+            let b=expl3_message_bind_headings(modname.state,title.text,modname.text)^;
+            let values=[for(i in 4 to 7) *[brace_token(true),*args.args[i],brace_token(false)]];
+            let body=expl3_message_text(b,[control_token("use:c"),brace_token(true),control_token("c__msg_text_prefix_tl"),
+                *module,*text_tokens("/")^,*name,brace_token(false),*values],budget,2,settings.index,width)^;
+            let indent=len(title.text) - len(modname.text);
+            let continuation=if(indent < 0) null else "(" ++ modname.text ++ ")" ++ reader.repeat_text(" ",indent)^;
+            let message=if(body.text == null or continuation == null) null else
+                expl3_message_wrap(title.text ++ ": " ++ body.text,width,continuation,indent_unit)^;
+            if (body.state.issue != null) body.state
+            else if (message == null) unsupported(body.state,"expl3 message wrapping")
+            else {
+                let flushed=terminal_flush(body.state)^;
+                let lines=split(message,chr(10))^;
+                {*:flushed,messages:[*flushed.messages,*[for(line in lines) native_terminal_line(line)^]],terminal_line:""}
+            }
+        }
+    }
+}
+
 // native echoes valid direct source spans for scanned commands.
 fn emit_traced_span(closed, name) any^ {
     let raw = closed.span.tokens;
@@ -3207,12 +3463,20 @@ fn expl3_syntax(st: State, on) State^ {
     }
 }
 
+// A duplicate declaration must run expl3's redirectable check before assignment.
+fn expl3_fresh_continuation(st: State, target, continuation) State^ {
+    if (st.after_assignment != null) unsupported(st, "expl3 declaration assignment hook")
+    else {*:st, input:stream.push(st.input,
+        [control_token("__kernel_chk_if_free_cs:N"), target, *continuation])}
+}
+
 fn expl3_cs_define(st: State, name, budget) State^ {
     let target = nonspace(st.input)^;
     let current = {*:st, input: target.stream};
     if (not is_control(target.token)) fail(current, "tex-missing-cs")
     else if (expl3.fresh(name) and not latex_definable(meaning(st, target.token)))
-        fail(current, "expl3-already-defined")
+        expl3_fresh_continuation(current,target.token,
+            [control_token(if (expl3.protected(name)) "cs_gset_protected:Npn" else "cs_gset:Npn"),target.token])
     else {
         // sequence membership redefines its item marker before expanding the body.
         let marked = if (target.token.value == "__seq_item:n") {*:st, expl3_seq_in_seen: true} else st;
@@ -3226,7 +3490,9 @@ fn expl3_cs_new_equal(st: State) State^ {
     let target = nonspace(st.input)^;
     let current = {*:st, input: target.stream};
     if (not is_control(target.token)) fail(current, "tex-missing-cs")
-    else if (not latex_definable(meaning(st, target.token))) fail(current, "expl3-already-defined")
+    else if (not latex_definable(meaning(st, target.token)))
+        expl3_fresh_continuation(current,target.token,
+            [control_token("tex_global:D"),control_token("cs_set_eq:NN"),target.token])
     else {
         // an explicit equals sign preserves a source token that is itself `=`.
         let equal = {kind: "char", value: "=", cat: 12, start: -1, end: -1};
@@ -3604,8 +3870,17 @@ fn expl3_tl_assign(st: State, name, budget) State^ {
     let target = nonspace(st.input)^;
     let current = {*:st, input: target.stream};
     if (not is_control(target.token)) fail(current, "tex-missing-cs")
-    else if (expl3.fresh(name) and not latex_definable(meaning(st, target.token)))
-        fail(current, "expl3-already-defined")
+    else if (expl3.fresh(name) and not latex_definable(meaning(st, target.token))) {
+        // Constants scan their value before the native duplicate check runs.
+        let value = if (name == "tl_const:Nn") stream.argument(current.input,true)^
+            else {stream:current.input,tokens:[],error:null};
+        let advanced = {*:current,input:value.stream};
+        if (value.error != null) fail(advanced,value.error)
+        else expl3_fresh_continuation(advanced,target.token,if (name == "tl_const:Nn")
+            [control_token("cs_gset_nopar:Npe"),target.token,brace_token(true),control_token("__kernel_exp_not:w"),
+                brace_token(true),*value.tokens,brace_token(false),brace_token(false)]
+            else [control_token("cs_gset_eq:NN"),target.token,control_token("c_empty_tl")])
+    }
     else {
         let scanned = if (expl3.no_argument(name)) {state: current, tokens: []}
             else if (expl3.expanded_argument(name)) expanded_text(current, budget)^
@@ -3822,7 +4097,8 @@ fn expl3_seq_assign(st: State, name) State^ {
     let current = {*:st, input: target.stream};
     if (not is_control(target.token)) fail(current, "tex-missing-cs")
     else if (expl3.fresh(name) and not latex_definable(meaning(st, target.token)))
-        fail(current, "expl3-already-defined")
+        expl3_fresh_continuation(current,target.token,
+            [control_token("cs_gset_eq:NN"),target.token,control_token("c_empty_seq")])
     else {
         let splitting = expl3.sequence_split(name);
         let arg = if (expl3.sequence_empty_assignment(name) or expl3.sequence_reverse(name)) {stream: target.stream, tokens: [], error: null}
@@ -4136,7 +4412,11 @@ fn expl3_text_case(st: State, name, budget) State^ {
     }
 }
 
-// expand the TeX argument as tokens before evaluating the bounded decimal grammar.
+// Native decimal conversion reports each invalid operation at the scanned argument.
+fn expl3_fp_diagnostics(st: State, count: int) State^ => if (count <= 0) st else
+    expl3_fp_diagnostics(record_macro_mismatch(st,"\\???")^,count - 1)
+
+// expand the TeX argument as tokens before evaluating the decimal grammar.
 fn expl3_fp_eval(st: State, budget) State^ {
     if (st.expansions >= budget) fail(st, "tex-budget")
     else {
@@ -4149,7 +4429,10 @@ fn expl3_fp_eval(st: State, budget) State^ {
             let result = fp.evaluate(expression)^;
             if (result.issue == "expl3-fp-unsupported") unsupported(arg.state, "fp " ++ result.unsupported)
             else if (result.issue != null) fail(arg.state, result.issue)
-            else {*:arg.state, input: stream.push(arg.state.input, text_tokens(result.value))}
+            else {
+                let noted=expl3_fp_diagnostics(arg.state,if (result.diagnostic_count is int) result.diagnostic_count else 0)^;
+                {*:noted, input: stream.push(noted.input, text_tokens(result.value))}
+            }
         }
     }
 }
@@ -6988,10 +7271,14 @@ fn bootstrap_script_expl3(st: State) State^ {
     let sequences = enable_expl_scratch(global_tl, ["l_tmpa_seq", "l_tmpb_seq", "g_tmpa_seq", "g_tmpb_seq"], expl3_seq_value([])^)^;
     let scratch = enable_expl_scratch(sequences, ["l_tmpa_tl", "l_tmpb_tl", "g_tmpa_tl", "g_tmpb_tl",
         "l__seq_internal_a_tl", "l__seq_internal_b_tl", "l__exp_internal_tl", "l__clist_internal_clist", "l__tl_internal_a_tl",
-        "l__msg_class_tl", "l__msg_current_class_tl", "c_empty_tl",
+        "l__msg_class_tl", "l__msg_current_class_tl", "l__msg_internal_tl",
+        "l__msg_text_str", "l__msg_name_str", "c_empty_tl",
         *KEYS_SCRATCH], expl3.token_list([]))^;
     // Preserve expl3's declaration order in TeX's shared count allocator.
-    let counts = enable_expl_counts(scratch, prefix_counts)^;
+    let indent_size=[for(entry in prefix_counts where entry.name == "l__iow_one_indent_int") entry.initial][0];
+    let iow_scratch=enable_expl_scratch(scratch,["l__iow_one_indent_tl"],
+        expl3.token_list(text_tokens(reader.repeat_text(" ",indent_size)^)^))^;
+    let counts = enable_expl_counts(iow_scratch, prefix_counts)^;
     let later_counts = if (counts.expl3_count_bootstrapped == true) counts
         else enable_expl_format_counts(counts, generated_counts, array_entries)^;
     let qualified_counts = if (later_counts.issue != null or later_counts.expl3_count_bootstrapped == true) later_counts
@@ -7027,6 +7314,7 @@ fn bootstrap_script_expl3(st: State) State^ {
         {name: "s__str_stop", kind: "primitive", value: "relax"},
         {name: "s__tl_stop", kind: "primitive", value: "relax"},
         {name: "s__tl_nil", kind: "primitive", value: "relax"},
+        {name: "s__clist_stop", kind: "primitive", value: "relax"},
         {name: "if_int_compare:w", kind: "primitive", value: "ifnum"},
         {name: "if_int_odd:w", kind: "primitive", value: "ifodd"},
         {name: "int_value:w", kind: "primitive", value: "number"},
@@ -7132,23 +7420,27 @@ fn bootstrap_script_expl3(st: State) State^ {
         {name:"none",body:""},
         {name:"show",body:"\\iow_wrap:nnnN{\\use:c{\\c__msg_text_prefix_tl#1/#2}{#3}{#4}{#5}{#6}}{}{}\\__msg_show:n"}];
     let msg_codes = [for (shape in msg_code_shapes) {source:"\\__msg_" ++ shape.name ++ "_code:nnnnnn#1#2#3#4#5#6{" ++ shape.body ++ "}",protected_flag:true}];
-    let msg_error_short = [for (arity in [2,3,4,5]) {
-        source:"\\msg_error:" ++ repeated("n",arity)^ ++ join([for (i in 1 to arity) "#" ++ string(i)],"")^ ++
-            "{\\msg_error:nnnnnn" ++ join([for (i in 1 to 6) if(i <= arity) "{#" ++ string(i) ++ "}" else "{}"],"")^ ++ "}",protected_flag:true}];
-    let msg_error_expansions = [for (arity in [1,2,3,4]) {
-        let modes = "nn" ++ repeated("e",arity)^;
-        let base = "msg_error:" ++ repeated("n",arity + 2)^;
+    let msg_public_classes = ["error","warning","note","info"];
+    // Message classes share expl3's argument wrappers and expansion variants.
+    let msg_short = [for (kind in msg_public_classes,arity in [2,3,4,5]) {
+        source:"\\msg_" ++ kind ++ ":" ++ reader.repeat_text("n",arity)^ ++ join([for (i in 1 to arity) "#" ++ string(i)],"")^ ++
+            "{\\msg_" ++ kind ++ ":nnnnnn" ++ join([for (i in 1 to 6) if(i <= arity) "{#" ++ string(i) ++ "}" else "{}"],"")^ ++ "}",protected_flag:true}];
+    let msg_expansions = [for (arity in [1,2,3,4]) {
+        let modes = "nn" ++ reader.repeat_text("e",arity)^;
+        let base = "msg_error:" ++ reader.repeat_text("n",arity + 2)^;
         let plan = expl3.variant_plan(base,modes)^;
         {source:plan.source,protected_flag:false}}];
-    let msg_error_variants = [for (arity in [1,2,3,4]) {
-        let modes = "nn" ++ repeated("e",arity)^;
-        let base = "msg_error:" ++ repeated("n",arity + 2)^;
-        {source:"\\msg_error:" ++ modes ++ "{\\exp_args:N" ++ modes ++ "\\" ++ base ++ "}",protected_flag:true}}];
+    let msg_variants = [for (kind in msg_public_classes,arity in [1,2,3,4]) {
+        let modes = "nn" ++ reader.repeat_text("e",arity)^;
+        let base = "msg_" ++ kind ++ ":" ++ reader.repeat_text("n",arity + 2)^;
+        {source:"\\msg_" ++ kind ++ ":" ++ modes ++ "{\\exp_args:N" ++ modes ++ "\\" ++ base ++ "}",protected_flag:true}}];
+    let msg_bases = [for (kind in msg_public_classes) {
+        source:"\\msg_" ++ kind ++ ":nnnnnn#1#2#3#4#5#6{\\use:e{\\exp_not:n{\\__msg_use:nnnnnnn{" ++ kind ++ "}{#1}{#2}}{\\tl_to_str:n{#3}}{\\tl_to_str:n{#4}}{\\tl_to_str:n{#5}}{\\tl_to_str:n{#6}}}}",protected_flag:true}];
     // Preserve upstream macro expansion order so TeX lookahead and aliases behave normally.
     let property_in_body="\\__prop_if_flat:NTF#1{\\exp_after:wN\\prop_map_tokens:Nn\\exp_after:wN#1{\\exp_after:wN\\__prop_if_in_flat:nnn\\exp_after:wN{\\tl_to_str:n{#2}}}\\prg_return_false:}{\\exp_after:wN\\__prop_get_linked:w#1{#2}\\use_none:n\\prg_return_true:\\prg_return_false:}\\exp_end:";
     let prop_map_terminator="\\__prop_pair:wn\\fi:\\prop_map_break:\\s__prop{}";
     let prop_map_steps=join([for(i in [2,4,6,8]) "\\if_false:#" ++ string(i) ++ "\\fi:\\use:n{#1}{#" ++ string(i) ++ "}{#" ++ string(i+1) ++ "}"],"");
-    let tl_map_stops = repeated("\\s__tl_stop", 8)^;
+    let tl_map_stops = reader.repeat_text("\\s__tl_stop", 8)^;
     let tl_map_steps = join([for (i in [2,3,4,5,6,7,8,9]) "#1{#" ++ string(i) ++ "}"], "")^;
     // Preserve definitions supplied by the caller's kernel during bootstrap.
     let property_support=if(support.definitions["control:c_empty_prop"]!=null) support else
@@ -7230,7 +7522,7 @@ fn bootstrap_script_expl3(st: State) State^ {
     // Decimal replication shares the native digit-by-digit expansion shapes.
     let replicate_digits = [for (digit in [0,1,2,3,4,5,6,7,8,9], first in [true,false]) {
         source:"\\__lambda_replicate:n#1{" ++ (if (first) "\\exp_end:" else
-            "\\cs_end:{" ++ repeated("#1", 10)^ ++ "}") ++ repeated("#1", digit)^ ++ "}",
+            "\\cs_end:{" ++ reader.repeat_text("#1", 10)^ ++ "}") ++ reader.repeat_text("#1", digit)^ ++ "}",
         install_as:"__prg_replicate_" ++ (if (first) "first_" else "") ++ string(digit) ++ ":n",
         protected_flag:false}];
     // The four native insertion shapes share value expansion and assignment order.
@@ -7261,7 +7553,7 @@ fn bootstrap_script_expl3(st: State) State^ {
         source:"\\" ++ loop.name ++ ":nn#1#2{" ++ (if (loop.first) "#2" else "") ++
             "\\bool_if:n" ++ loop.test ++ "{#1}{" ++ (if (loop.first) "" else "#2") ++
             "\\" ++ loop.name ++ ":nn{#1}{#2}}}", protected_flag:false}];
-    let macros = enable_expl_macro_sources(msg_support, [*variants,*macro_test_variants,*cs_spec_variants,*prop_empty_variants,*prop_empty_c_variants,*msg_codes,*msg_error_short,*msg_error_expansions,*msg_error_variants,*pop_base,*pop_conditionals,*pop_variants,*prop_get_conditionals,*prop_get_variants,*prop_exp_helpers,*prop_pop_bases,*prop_remove_bases,*prop_pop_conditionals,*prop_pop_variants,*prop_remove_variants,*integer_ops,*integer_dynamic,*string_sets,*iow_variants,*token_dynamic,*roman_letters,*replicate_digits,*value_puts,*token_removals,*bool_returns,*bool_gates,*bool_selectors,*bool_loops,
+    let macros = enable_expl_macro_sources(msg_support, [*variants,*macro_test_variants,*cs_spec_variants,*prop_empty_variants,*prop_empty_c_variants,*msg_codes,*msg_short,*msg_expansions,*msg_variants,*msg_bases,*pop_base,*pop_conditionals,*pop_variants,*prop_get_conditionals,*prop_get_variants,*prop_exp_helpers,*prop_pop_bases,*prop_remove_bases,*prop_pop_conditionals,*prop_pop_variants,*prop_remove_variants,*integer_ops,*integer_dynamic,*string_sets,*iow_variants,*token_dynamic,*roman_letters,*replicate_digits,*value_puts,*token_removals,*bool_returns,*bool_gates,*bool_selectors,*bool_loops,
         // Preserve expl3's expansion and assignment order when temporarily setting an integer.
         {source:"\\__kernel_iow_with:Nnn#1#2{\\int_compare:nNnTF{#1}={#2}{\\use:n}{\\__iow_with:oNnn{\\int_use:N#1}#1{#2}}}",protected_flag:true},
         {source:"\\__iow_with:nNnn#1#2#3#4{\\int_set:Nn#2{#3}#4\\int_set:Nn#2{#1}}",protected_flag:true},
@@ -7340,6 +7632,14 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source:"\\__seq_map_indexed:Nw#1#2;#3\\__seq_item:n#4{#3#1{#2}{#4}\\exp_after:wN\\__seq_map_indexed:Nw\\exp_after:wN#1\\int_value:w\\int_eval:w1+#2;}",protected_flag:false},
         {source:"\\clist_map_break:{\\prg_map_break:Nn\\clist_map_break:{}}",protected_flag:false},
         {source:"\\clist_map_break:n{\\prg_map_break:Nn\\clist_map_break:}",protected_flag:false},
+        // Preserve the kernel's expandable comma-list traversal and break points.
+        {source:"\\prg_do_nothing:{}",protected_flag:false},
+        {source:"\\__clist_use_none_delimit_by_s_stop:w#1\\s__clist_stop{}",protected_flag:false},
+        {source:"\\__clist_trim_next:w#1,{\\tl_if_empty:oTF{\\use_none:nn#1?}{\\__clist_trim_next:w\\prg_do_nothing:}{\\tl_trim_spaces_apply:oN{#1}\\exp_end:}}",protected_flag:false},
+        {source:"\\__clist_map_unbrace:wn#1,#2{#2{#1}}",protected_flag:false},
+        {source:"\\__clist_map_function_n:Nn#1#2{\\__clist_use_none_delimit_by_s_stop:w#2\\s__clist_stop\\__clist_map_unbrace:wn#2,#1\\exp_after:wN\\__clist_map_function_n:Nn\\exp_after:wN#1\\exp:w\\__clist_trim_next:w\\prg_do_nothing:}",protected_flag:false},
+        {source:"\\clist_map_function:nN#1#2{\\exp_after:wN\\__clist_map_function_n:Nn\\exp_after:wN#2\\exp:w\\__clist_trim_next:w\\prg_do_nothing:#1,\\s__clist_stop\\clist_map_break:,\\prg_break_point:Nn\\clist_map_break:{}}",protected_flag:false,source_mapping_guard:"clist_map"},
+        {source:"\\clist_map_function:eN{\\exp_args:Ne\\clist_map_function:nN}",protected_flag:false},
         {source:"\\tl_map_break:{\\prg_map_break:Nn\\tl_map_break:{}}",protected_flag:false},
         {source:"\\tl_map_break:n{\\prg_map_break:Nn\\tl_map_break:}",protected_flag:false},
         {source:"\\tl_map_function:nN#1#2{\\__tl_map_function:Nnnnnnnnn#2#1" ++ tl_map_stops ++ "\\prg_break_point:Nn\\tl_map_break:{}}",protected_flag:false,source_mapping_guard:"tl_map"},
@@ -7364,7 +7664,6 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source:"\\cs_set_protected:Npe{\\tex_protected:D\\tex_long:D\\tex_edef:D}",protected_flag:true},
         {source:"\\cs_gset_protected:Npe{\\tex_protected:D\\tex_long:D\\tex_xdef:D}",protected_flag:true},
         {source:"\\tl_to_str:N#1{\\__kernel_tl_to_str:w\\exp_after:wN{#1}}",protected_flag:false},
-        {source:"\\msg_error:nnnnnn#1#2#3#4#5#6{\\use:e{\\exp_not:n{\\__msg_use:nnnnnnn{error}{#1}{#2}}{\\tl_to_str:n{#3}}{\\tl_to_str:n{#4}}{\\tl_to_str:n{#5}}{\\tl_to_str:n{#6}}}}",protected_flag:true},
         {source:"\\__msg_class_chk_exist:nT#1{\\cs_if_free:cTF{__msg_#1_code:nnnnnn}{\\msg_error:nnn{msg}{class-unknown}{#1}}}",protected_flag:false},
         {source:"\\__msg_use:nnnnnnn#1#2#3#4#5#6#7{\\cs_if_exist_use:N\\conditionally@traceoff\\msg_if_exist:nnTF{#2}{#3}{\\__msg_class_chk_exist:nT{#1}{\\tl_set:Nn\\l__msg_current_class_tl{#1}\\cs_set_protected:Npe\\__msg_use_code:{\\exp_not:n{\\use:c{__msg_\\l__msg_class_tl _code:nnnnnn}{#2}{#3}{#4}{#5}{#6}{#7}}}\\__msg_use_redirect_name:n{#2/#3}}}{\\msg_error:nnnn{msg}{unknown}{#2}{#3}}\\cs_if_exist_use:N\\conditionally@traceon}",protected_flag:true,at_letters:true},
         {source:"\\__msg_use_code:{}",protected_flag:true},
@@ -7390,6 +7689,13 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source:"\\__kernel_chk_tl_type:NnnT#1#2#3#4{\\__kernel_chk_defined:NT#1{\\exp_args:Nf\\tl_if_empty:nTF{\\cs_prefix_spec:N#1\\cs_parameter_spec:N#1}{\\tl_set:Ne\\l__tl_internal_a_tl{#3}\\tl_if_eq:NNTF#1\\l__tl_internal_a_tl{#4}{\\msg_error:nneeee{kernel}{bad-type}{\\token_to_str:N#1}{\\tl_to_str:N#1}{#2}{\\tl_to_str:N\\l__tl_internal_a_tl}}}{\\msg_error:nneee{kernel}{bad-type}{\\token_to_str:N#1}{\\token_to_meaning:N#1}{#2}}}}",protected_flag:true},
         {source:"\\c__msg_text_prefix_tl{msg~text~>~}",protected_flag:false},
         {source:"\\c__msg_more_text_prefix_tl{msg~extra~text~>~}",protected_flag:false},
+        {source:"\\c__msg_continue_text_tl{Type~<return>~to~continue}",protected_flag:false,long_ok:false},
+        {source:"\\c__msg_help_text_tl{For~immediate~help~type~H~<return>}",protected_flag:false,long_ok:false},
+        {source:"\\c__msg_return_text_tl{\\\\\\\\Try~typing~<return>~to~proceed.\\\\If~that~doesn't~work,~type~X~<return>~to~quit.}",protected_flag:false,long_ok:false},
+        {source:"\\c__msg_no_info_text_tl{LaTeX~does~not~know~anything~more~about~this~error,~sorry.\\c__msg_return_text_tl}",protected_flag:false,long_ok:false},
+        {source:"\\c__msg_coding_error_text_tl{This~is~a~coding~error.\\\\\\\\}",protected_flag:false,long_ok:false},
+        {source:"\\__msg_no_more_text:nnnn#1#2#3#4{}",protected_flag:false},
+        {source:"\\__msg_interrupt:NnnnN#1#2#3#4#5{\\str_set:Ne\\l__msg_text_str{#1{#2}}\\str_set:Ne\\l__msg_name_str{\\msg_module_name:n{#2}}\\cs_if_eq:cNTF{\\c__msg_more_text_prefix_tl#2/#3}\\__msg_no_more_text:nnnn{\\__msg_interrupt_wrap:nnn{\\use:c{\\c__msg_text_prefix_tl#2/#3}#4}{\\c__msg_continue_text_tl}{\\c__msg_no_info_text_tl\\tl_if_empty:NF#5{\\\\\\\\#5}}}{\\__msg_interrupt_wrap:nnn{\\use:c{\\c__msg_text_prefix_tl#2/#3}#4}{\\c__msg_help_text_tl}{\\use:c{\\c__msg_more_text_prefix_tl#2/#3}#4\\tl_if_empty:NF#5{\\\\\\\\#5}}}}",protected_flag:true,source_mapping_guard:"msg_interrupt"},
         {source:"\\cs_gset:cpn{\\exp_args:Nc\\cs_gset:Npn}",protected_flag:true,long_ok:false},
         {source:"\\cs_gset_protected:cpn{\\exp_args:Nc\\cs_gset_protected:Npn}",protected_flag:true,long_ok:false,source_mapping_guard:"dynamic_assignment",argument_unqualified:true},
         {source:"\\cs_set:cpn{\\exp_args:Nc\\cs_set:Npn}",protected_flag:true,long_ok:false},
@@ -7404,6 +7710,9 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source:"\\msg_module_type:n#1{\\prop_if_in:NnTF\\g_msg_module_type_prop{#1}{\\prop_item:Nn\\g_msg_module_type_prop{#1}}{Package}}",protected_flag:false},
         {source:"\\msg_module_name:n#1{\\prop_if_in:NnTF\\g_msg_module_name_prop{#1}{\\prop_item:Nn\\g_msg_module_name_prop{#1}}{#1}}",protected_flag:false},
         {source:"\\msg_error_text:n#1{\\__msg_text:nn{#1}{Error}}",protected_flag:false},
+        {source:"\\msg_warning_text:n#1{\\__msg_text:nn{#1}{Warning}}",protected_flag:false},
+        {source:"\\msg_info_text:n#1{\\__msg_text:nn{#1}{Info}}",protected_flag:false},
+        {source:"\\__msg_info_aux:NNnnnnnn#1#2#3#4#5#6#7#8{\\str_set:Ne\\l__msg_text_str{#2{#3}}\\str_set:Ne\\l__msg_name_str{\\msg_module_name:n{#3}}#1{}\\iow_wrap:nenN{\\l__msg_text_str :~\\use:c{\\c__msg_text_prefix_tl#3/#4}{#5}{#6}{#7}{#8}}{(\\l__msg_name_str)\\prg_replicate:nn{\\str_count:N\\l__msg_text_str-\\str_count:N\\l__msg_name_str}{~}}{}#1#1{}}",protected_flag:true,source_mapping_guard:"msg_info"},
         {source:"\\__msg_text:nn#1#2{\\exp_args:Nf\\__msg_text:n{\\msg_module_type:n{#1}}\\exp_args:Nf\\__msg_text:n{\\msg_module_name:n{#1}}#2}",protected_flag:false},
         {source:"\\__msg_text:n#1{\\tl_if_blank:nF{#1}{#1~}}",protected_flag:false},
         {source:"\\exp_args:Nee#1#2#3{\\tex_expanded:D{\\exp_not:N#1{\\__kernel_exp_not:w\\tex_expanded:D{{#2}}}{\\__kernel_exp_not:w\\tex_expanded:D{{#3}}}}}",protected_flag:false},
@@ -7449,7 +7758,7 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source:"\\prg_map_break:Nn#1#2#3\\prg_break_point:Nn#4#5{#5\\if_meaning:w#1#4\\exp_after:wN\\use_iii:nnn\\fi:\\prg_map_break:Nn#1{#2}}",protected_flag:false},
         {source:"\\prop_map_break:{\\prg_map_break:Nn\\prop_map_break:{}}",protected_flag:false},
         {source:"\\prop_map_break:n{\\prg_map_break:Nn\\prop_map_break:}",protected_flag:false},
-        {source:"\\prop_map_tokens:Nn#1#2{\\exp_last_unbraced:Nnf\\use_i:nnn{\\__prop_map_tokens:nw{#2}}#1" ++ repeated(prop_map_terminator,4)^ ++ "\\prg_break_point:Nn\\prop_map_break:{}}",protected_flag:false},
+        {source:"\\prop_map_tokens:Nn#1#2{\\exp_last_unbraced:Nnf\\use_i:nnn{\\__prop_map_tokens:nw{#2}}#1" ++ reader.repeat_text(prop_map_terminator,4)^ ++ "\\prg_break_point:Nn\\prop_map_break:{}}",protected_flag:false},
         {source:"\\__prop_map_tokens:nw#1\\__prop_pair:wn#2\\s__prop#3\\__prop_pair:wn#4\\s__prop#5\\__prop_pair:wn#6\\s__prop#7\\__prop_pair:wn#8\\s__prop#9{" ++ prop_map_steps ++ "\\__prop_map_tokens:nw{#1}}",protected_flag:false},
         // The expanded variants share the existing TeX string comparator.
         {source:"\\str_if_eq:eeTF#1#2{\\if:w0\\__str_if_eq:nn{#1}{#2}\\__prg_TF_true:w\\fi:\\use_ii:nn}",protected_flag:false,source_mapping_guard:"str_ee"},
@@ -7526,6 +7835,8 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source: "\\tl_tail:n#1{\\__kernel_exp_not:w\\if:w\\scan_stop:\\__kernel_tl_to_str:w\\exp_after:wN{\\use_none:n#1?}\\scan_stop:\\__prg_TF_true:w\\fi:\\use_ii:nn{{}}{\\exp_after:wN{\\use_none:n#1}}}", protected_flag: false, source_mapping_guard: "tl_tail"},
         // Keep TeX's delimiter-driven trimming so group and token identity survive.
         {source:"\\tl_trim_spaces:n#1{\\__tl_trim_spaces:nn{\\__tl_trim_mark:#1}{\\__kernel_exp_not:w\\exp_after:wN}}",protected_flag:false,source_mapping_guard:"tl_trim"},
+        {source:"\\tl_trim_spaces_apply:nN#1#2{\\__tl_trim_spaces:nn{\\__tl_trim_mark:#1}{\\exp_args:No#2}}",protected_flag:false,source_mapping_guard:"tl_trim"},
+        {source:"\\tl_trim_spaces_apply:oN{\\exp_args:No\\tl_trim_spaces_apply:nN}",protected_flag:false},
         {source:"\\__tl_trim_spaces:nn#1{\\__tl_trim_spaces_auxi:w#1\\s__tl_nil\\__tl_trim_mark:~{}\\__tl_trim_mark:\\__tl_trim_spaces_auxii:w\\__tl_trim_spaces_auxiii:w~\\s__tl_nil\\__tl_trim_spaces_auxiv:w\\s__tl_stop}",protected_flag:false,literal_spaces:true},
         {source:"\\__tl_trim_spaces_auxi:w#1\\__tl_trim_mark:~#2\\__tl_trim_mark:#3{#3\\__tl_trim_spaces_auxi:w\\__tl_trim_mark:#2\\__tl_trim_mark:~{#1}}",protected_flag:false,literal_spaces:true},
         {source:"\\__tl_trim_spaces_auxii:w\\__tl_trim_spaces_auxi:w\\__tl_trim_mark:\\__tl_trim_mark:#1{\\__tl_trim_spaces_auxiii:w#1}",protected_flag:false},
@@ -7558,6 +7869,7 @@ fn bootstrap_script_expl3(st: State) State^ {
         {source: "\\__bool_choose:NNN#1#2#3{\\use:c{__bool_\\token_to_str:N#3_#1#2{\\if_meaning:w0#21\\else:0\\fi:}20:}}", protected_flag:false},
         {source: "\\use:c#1{\\cs:w#1\\cs_end:}", protected_flag:false},
         {source: "\\tl_if_empty:oT{\\exp_args:No\\tl_if_empty:nT}", protected_flag:false},
+        {source: "\\tl_if_empty:oTF{\\exp_args:No\\tl_if_empty:nTF}", protected_flag:false},
         {source: "\\str_case:nn#1#2{\\exp:w\\__str_case:nnTF{#1}{#2}{}{}}", protected_flag:false, source_mapping_guard:"str_case"},
         {source: "\\str_case:nnT#1#2#3{\\exp:w\\__str_case:nnTF{#1}{#2}{#3}{}}", protected_flag:false, source_mapping_guard:"str_case"},
         {source: "\\str_case:nnF#1#2{\\exp:w\\__str_case:nnTF{#1}{#2}{}}", protected_flag:false, source_mapping_guard:"str_case"},
@@ -7801,8 +8113,18 @@ pub fn enable_script_expl3(st: State) State^ {
     let initialized = bootstrap_script_expl3({*:prepared,expl3_pending_aliases:aliases})^;
     let global_values = assign_global_meanings(initialized,{*:clock_overrides,*:shipout.global});
     if (initialized.issue != null) initialized else if (lua_font) unsupported(initialized, "expl3 LuaTeX font initialization")
-    else {*:global_values, expl3_aliases:aliases,expl3_pending_aliases:null,
-        definitions:{*:global_values.definitions, *:pdfmap, *:overrides, *:shipout.local, *:font_tracing}}
+    else {
+        let enabled={*:global_values, expl3_aliases:aliases,expl3_pending_aliases:null,
+            definitions:{*:global_values.definitions, *:pdfmap, *:overrides, *:shipout.local, *:font_tracing}};
+        let saved=if(st.expl3_message_helpers is map) st.expl3_message_helpers else
+            map([for(name in [*MSG_HELPERS,"iow_log:n"]) *[name,meaning(enabled,control_token(name))^]]);
+        let qualified=if(st.expl3_message_helpers is map) st.expl3_message_helpers_qualified else
+            not any([for(name in MSG_HELPERS) st.definitions["control:" ++ name] != null]);
+        let log_qualified=if(st.expl3_message_helpers is map) st.expl3_message_log_qualified else
+            st.definitions["control:iow_log:n"] == null;
+        {*:enabled,expl3_message_helpers:saved,expl3_message_helpers_qualified:qualified,
+            expl3_message_log_qualified:log_qualified}
+    }
 }
 
 // tokenize trusted bundled TeX definitions under expl3 category codes.

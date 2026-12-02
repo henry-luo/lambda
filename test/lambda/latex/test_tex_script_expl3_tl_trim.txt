@@ -91,6 +91,7 @@
     matches: true
   }]
 {
-  issue: "latex-digest-unsupported",
-  unsupported: "expl3 token trimming source mapping"
+  issue: null,
+  unsupported: null,
+  tree: true
 }

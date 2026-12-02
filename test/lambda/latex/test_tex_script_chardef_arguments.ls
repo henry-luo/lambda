@@ -1,6 +1,7 @@
 import profile: lambda.doc.latex.tex_engine.profile
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
 import digest: lambda.doc.latex.tex_engine.digest
+import snapshot: ._tex_native_snapshot
 let kernel=input("lmd/package/doc/latex/tex_engine/kernel.tex","text")^;
 let prefix="\\chardef\\x=65\\let\\a\\x\\chardef\\z=0\\def\\wrap{\\x}\\begin{document}";
 let cases=["\\textbf{\\x}","\\textbf{A\\x B}","\\section{\\x}",
@@ -26,3 +27,10 @@ let checked=[for(body in cases)check(body)^];
 {cases:len(checked),text_mismatches:len([for(item in checked where not item.text_match) item]),failures:[for(item in checked where not item.diagnostics_match or
  (item.issue==null and not item.ast_match)) item],
  guarded:[for(item in checked where item.issue!=null) {body:item.body,unsupported:item.unsupported}]}
+// Paragraph gaps must be consumed once even when a character definition is echoed.
+let paragraph_native=input("test/lambda/latex/fixtures/tex_chardef_paragraph_native.json","json")^;
+let paragraphs=[for(i,entry in paragraph_native.cases) {
+ let actual=parse(entry.source,{type:"latex"}) ^ {null};
+ {index:i,match:actual!=null and snapshot.tree_matches(actual,entry,entry.source)^}
+}];
+{native_cases:len(paragraphs),native_failures:[for(item in paragraphs where not item.match) item]}

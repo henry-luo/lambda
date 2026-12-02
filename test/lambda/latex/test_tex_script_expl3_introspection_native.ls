@@ -1,5 +1,6 @@
 import profile: lambda.doc.latex.tex_engine.profile
 import reconstruct: lambda.doc.latex.tex_engine.reconstruct
+import compare: ._tex_script_recovery
 let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
 let options={script_expl3:true,echo_definitions:true,adapters:[],resources:{local:{},bundled:{}}};
 let preload=profile.preload_expl3_kernel(kernel,options,100000)^;
@@ -58,11 +59,17 @@ let results=[for (source in sources) direct(source)^];
 results;
 [for (i in 0 to len(sources) - 1) (let n=parse(sources[i],{type:"tex"})^,
     results[i].text == n.text and results[i].messages == n.messages and results[i].diagnostics == n.diagnostics)];
-[for (body in ["\\__kernel_chk_defined:NT\\undefined{YES}",
+let diagnostic_bodies=["\\__kernel_chk_defined:NT\\undefined{YES}",
     "\\def\\foo{abc}\\__kernel_chk_tl_type:NnnT\\foo{tl}{xyz}{YES}",
-    "\\def\\foo#1{#1}\\__kernel_chk_tl_type:NnnT\\foo{tl}{xyz}{YES}"])
-    (profile.expand_with_kernel("\\ExplSyntaxOn" ++ body ++ "\\ExplSyntaxOff",kernel,options,100000,preload)^).unsupported]
-;
+    "\\def\\foo#1{#1}\\__kernel_chk_tl_type:NnnT\\foo{tl}{xyz}{YES}"];
+let native=input("test/lambda/latex/fixtures/tex_expl3_diagnostic_continuations_native.json","json")^.cases;
+[for (i,body in diagnostic_bodies) {
+ let source="\\ExplSyntaxOn" ++ body ++ "\\ExplSyntaxOff"; let reference=native[i + 5];
+ let result=compare.check_expansion(source,options,reference,preload)^;
+ let public=parse(source,{type:"tex"})^;
+ result.issue==null and result.reconstruct_issue==null and result.text_match and result.messages_match and
+  result.diagnostics_match and public==reference.tex
+}];
 // A simulated primitive may hide native macro expansion while scanning a missing brace.
 let lookahead_guard=(profile.expand_with_kernel("\\ExplSyntaxOn\\tl_to_str:n\\ExplSyntaxOff",kernel,options,100000,preload)^).unsupported;
 // Kernel definitions have authority over the Script bootstrap.

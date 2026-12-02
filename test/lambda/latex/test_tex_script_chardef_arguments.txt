@@ -16,3 +16,7 @@
       unsupported: "character definition argument source mapping"
     }]
 }
+{
+  native_cases: 4,
+  native_failures: []
+}

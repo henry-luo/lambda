@@ -60,6 +60,7 @@
     matches: true
   }]
 {
-  issue: "latex-digest-unsupported",
-  unsupported: "expl3 expanded string comparison source mapping"
+  issue: null,
+  unsupported: null,
+  tree: true
 }

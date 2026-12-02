@@ -32,6 +32,144 @@ The existing native engine design and historical Phase IV work are in
    retiring the C++ path. The input-owned defects remain in the
    [Lib and Input issue ledger](../Lib_Input_Issue_Ledger.md).
 
+## Compatibility continuation — 2026-12-02
+
+The current goal is to address the recorded expl3, diagnostic, source-mapping,
+CSV-table and floating-point power gaps. Start from commit `2fd41ad8e`; the
+release checkpoint below records seven failing cases and a 31-document golden
+under 60 seconds. Preserve independent reference results and retain guards
+where provenance or native behavior is not yet established (S1.8, S4.6.2,
+D10.2.2v2). Investigation artifacts are under `temp/tex-port-goal/`.
+
+The CSV reproduction reaches `expl3 boolean expression source mapping`. A
+kernel-message comparison eagerly enables expl3 for a document that does not
+request it: its `newcount` receives 125 rather than the public parser's 25.
+The test needs the same lazy format selection as the public parser before it
+can compare like-for-like. A separate reference executable is being built from
+the pre-retirement native input revision `b350c38d`, with its pre-handoff
+in-memory parse route restored in an isolated historical checkout. This keeps
+new native captures independent of the migrated public Script parser.
+
+The floating-point evaluator now accepts the native finite exponent range,
+rounds before testing the lower boundary, and returns signed zero for default
+power underflow. The exponent parser also accepts zero regardless of its
+spelled exponent. Seventy wide-range cases and thirteen additional boundary
+cases were captured from the isolated native engine and added to the existing
+power fixture; all 711 numeric and 26 selected expansion checks pass in the
+initial release run (`power-range.out`). Power now carries NaN, infinity and
+invalid-operation counts through nested power and arithmetic expressions;
+decimal conversion emits the retired engine's diagnostic and overflowing
+spelling. A separate 49-case native capture checks exceptional results and
+diagnostic counts, eight expansion-mode results, and two public parser results
+(`domain-fixture.out`, 14.08 seconds). Function-specific exceptional inputs
+remain guarded. The kernel-message fixture now uses the ordinary
+kernel until an actual expl3 restart and matches its unchanged golden
+against 16 captured native results (`kernel-native-check.out`). Six CSV document
+trees match native with the broad provenance guards disabled in an isolated
+probe, but a separate Boolean-expression probe exposes six real nested-heading
+tree mismatches. The guards remain active until those differences and the
+individual operations' provenance are qualified (S1.8, S4.6.2, D10.2.2v2).
+
+Heading parsing is now shared between block and inline constructor contexts,
+including mapped source offsets; verified reconstructed separators are also
+used after direct commands. Forty independent nested-heading trees match native.
+The expandable `clist_map_function:nN` and its `eN` variant now follow the
+bundled expl3 traversal and break macros. Twenty-four native expansion cases
+match in both constructor modes and through the public TeX parser
+(`clist-fixture.out`, 10.79 seconds). With provenance guards disabled only in a
+probe, 153 of 156 broader trees match native; three stop at an existing
+unsupported control-name boundary (`mapping-clist.out`) (S1.8, D10.2.2v2).
+
+For constructor mode, tail and argument-expansion guards now admit a narrower
+case: generated emissions must be plain ASCII letters, digits or spaces, the
+document must not contain math or nested environments, and reconstruction must
+verify every emitted token spelling. Fifty-six public document trees selected
+from a 150-case independent native matrix match; four structural, Unicode,
+math and nested-environment examples still exercise the guard
+(`text-mapping-fixture.out`, 16.39 seconds). CSV still reaches separate guarded
+operations; no blanket guard was removed (S1.8, D10.2.2v2).
+
+**Continuation:** The constructor-mode qualifier now reconstructs and verifies
+every emitted token before using its byte positions; it admits document and
+table grammars while retaining guards for math, other environments, generated
+Unicode, and unverified spellings. The verified reconstruction is reused by
+the digester. Restoring serialized gaps after groups and list items, and
+recognizing escaped ordinary ampersands, fixed independently observed tree
+differences. The 312-case structural matrix and 204 digestible cases of a
+208-case table/list/math probe match native; a separate regex/sequence probe
+matches wherever its expansion is supported. Six complete CSV document trees
+match native and `test_latex_phase5_tables` matches its original golden. New
+native fixtures cover 74 structural cases and the six CSV documents. The
+31-document golden still matches in release AUTO at 18.21 seconds and strict
+interpreter at 16.23 seconds (`corpus-auto.time`, `corpus-interp.time`).
+
+Duplicate sequence, token-list, constant and control-sequence declarations now
+run the existing expl3 free-control check before their real assignment. Fifteen
+native captures with the error redirected to `none` match in both constructor
+modes and the public TeX parser (`duplicate-fixture.out`). The expl3 error
+interrupt now preserves message wrapping, scoped state, `\errhelp`, terminal
+lines and diagnostic provenance for qualified ASCII text, including nested
+indentation. Duplicate declarations and messages, missing property operations,
+and included-file errors were compared with the retired engine. Unsupported
+helper overrides, unusual wrapping cases, non-ASCII message text, assignment
+hooks and warning redirection remain guarded. Twenty-three focused release
+tests passed without a timeout (`compat-focused.log`); additional indentation
+and continuation tests are in progress. Five earlier mapping-guard goldens now
+compare their newly supported trees with independent native captures instead of
+assuming a guard (`mapping-updated-focused-v2.log`) (S1.8, S4.6.2, D10.2.2v2).
+
+The final indentation formatter preserves native separators between adjacent,
+empty and nested indentation markers. Eleven further release diagnostics tests
+passed without a timeout, including included-file error positions, duplicate
+declarations and both redirected and unredirected errors
+(`diagnostic-focused.log`). The current 31-document output matches byte for
+byte in 18.56 seconds with automatic execution and 16.74 seconds with the
+interpreter (`corpus-info-{auto,interp}.time`). With forced collection every
+4,096 public allocations and freed-memory poisoning, native-backed message,
+warning, info, note, duplicate, power, square-root and CSV checks pass in both
+interpreter and JIT modes (`gc-info-{interp,jit}.out`). The final two-worker
+release sweep passed all 612 LaTeX and math goldens without per-test timeouts;
+the slowest completed test took 49.15 seconds (`latex-math-info.log`).
+
+That sweep found a paragraph-gap regression in character-definition arguments:
+the generic command and paragraph collector both emitted the skipped newline.
+An isolated fix matches four native LF, CRLF and comment trees and restores the
+existing `test_tex_script_chardef_arguments` golden; the 74-case structural
+mapping matrix and six CSV trees still match. Separately, an isolated
+floating-point fix propagates exceptional power results through `abs` and
+`sqrt`, and gives negative square roots the native NaN diagnostics. It matches
+27 independent native values and public results, plus all 54 constructor-mode
+comparisons (`power-functions-{probe,modes}.out`). The initial sweep completed
+603 of 604 goldens with no test exceeding 60 seconds; its one failure was the
+character-definition gap described above. The qualified fixes are now
+installed and the final replay passes all 612 goldens (S4.6.2, D10.2.2v2).
+
+The implementation also shares the expl3 error and warning argument variants
+and formats qualified warnings with the same source-aware word wrapper as
+errors. It recovers the warning-redirection cycle as a native error. Eleven
+native warning/meaning cases match in both modes, and 33 of 34 additional
+wrapping, scope, redirection and state cases match in both modes and through the
+public parser. Eight native warning document trees match; generated `\meaning`
+trees and the remaining long, mixed-indentation case remain guarded
+(`warning-{probe,extended-probe}.out`) (S1.8, D10.2.2v2).
+
+The first integrated replay passed 15 of 16 tests; its combined warning matrix
+hit the harness's 60-second deadline. Its expansion, tree and guard checks are
+now separate scripts, retaining all 58 expansion comparisons and eight public
+parses. All three pass with two workers in 29.07, 32.37 and 18.81 seconds
+(`warning-split-focused.log`). The final garbage-collection checks and release
+sweep also pass.
+
+Continuation: expl3 `info` and `note` message classes now reuse the qualified
+warning formatter and separately validate the log writer, so redefining it does
+not block errors, warnings or notes. Fifty-six native sources match in both
+constructor modes and through the public TeX parser; eight public LaTeX trees
+also match. Five focused fixtures pass with two workers, each in under 30
+seconds, and nine related error, warning and I/O fixtures pass
+(`info-probe.out`, `info-focused.log`, `info-related-focused.log`). The
+607-golden sweep predates this extension; the final 612-golden integrated
+suite passes (`latex-math-info.log`) (S1.8, D10.2.2v2).
+
 ## Release performance checkpoint — 2026-12-02
 
 On `master` at `9f1bf394a`, profile the shipped TeX/LaTeX path and tune the
@@ -95,18 +233,17 @@ with 208 passes, three expected failures, and one skip
 
 ## Current checkpoint
 
-- **Power implementation installed, verification in progress:** The staged
-  source-derived fixed-point path below is installed in `fp.ls` and
-  `fp_fixed.ls`; its logarithm and exponential tables are generated from the
-  bundled source by `utils/generate_latex_fp_constants.py --check`. The new
-  fixture compares 628 finite expressions against TeX Live and 16 public
-  expansion cases against the retired native engine; its initial focused
-  GTest and three trig regressions pass with four explicit domain/range guard
-  checks (`installed-power-focused-gtest.out`). Interpreter forced-GC passes
-  the updated test (`installed-power-interp-gc.out`); the JIT forced-GC run
-  passes the finite and expansion cases before the guard checks were added
-  (`installed-power-jit-gc.out`). The wider native ±10000 exponent domain and non-finite/domain
-  diagnostics remain unsupported (S1.8, S4.6.2, D10.2.2v2).
+- **Power implementation and compatibility:** The source-derived fixed-point
+  path in `fp.ls` and `fp_fixed.ls` supports the native ±10000 exponent range,
+  signed underflow, non-finite powers and their diagnostics. The current
+  fixtures compare 711 finite expressions, 49 exceptional powers and 27
+  compositions with `abs` and `sqrt` against the retired engine; negative
+  square roots also reproduce native diagnostics. Other functions receiving
+  exceptional values and literals above the existing precision bound remain
+  guarded. The power tests passed in the 16-test integrated replay, and both
+  execution tiers passed final forced-GC smoke checks
+  (`integrated-focused.log`, `gc-final-{interp,jit}.out`) (S1.8, S4.6.2,
+  D10.2.2v2).
 
 - **Large-angle trig integrated:** The exact-integer reduction described below
   is now installed in `fp.ls`, with the pi/2 constant checked by

@@ -15,8 +15,9 @@ type OptionalScan = {issue: string?, end?: int, index?: int, present?: bool, tok
 fn control(token, name) => token != null and token.kind == "control" and token.value == name
 fn opening(token) => token != null and token.kind == "char" and token.cat == 1
 fn closing(token) => token != null and token.kind == "char" and token.cat == 2
+fn heading_command(name) => contains(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"], name)
 fn block(token) any^ => token != null and token.kind == "control" and
-    contains(["begin", "end", "documentclass", "usepackage", "title", "author", "date", "maketitle", "tableofcontents", "part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"], token.value)
+    (contains(["begin", "end", "documentclass", "usepackage", "title", "author", "date", "maketitle", "tableofcontents"], token.value) or heading_command(token.value))
 fn unsupported(index, name) => {index: index, issue: "latex-digest-unsupported", unsupported: name}
 
 // Mapped tokens share the immutable bytes of the reconstructed output.
@@ -2420,8 +2421,9 @@ fn reconstructed_token(token) any^ {
     if (token.output_text == null or token.output_start == null or token.output_end == null) false
     else if (token.kind == "char") {
         let raw = utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^;
-        let escaped = contains(["_", "#", "%", "$", "{", "}"],token.value) and raw == "\\" ++ token.value and
-            not opening(token) and not closing(token) and token.cat != 3;
+        // Ordinary ampersands are escaped in reconstructed table-cell text.
+        let escaped = contains(["_", "#", "%", "$", "&", "{", "}"],token.value) and raw == "\\" ++ token.value and
+            not opening(token) and not closing(token) and token.cat != 3 and token.cat != 4;
         token.cat == 10 or escaped or (reconstructed_literal(token)^ and
             token.value != "\\" and token.value != "%" and
             (token.value != "{" or token.cat == 1) and (token.value != "}" or token.cat == 2) and
@@ -2511,6 +2513,14 @@ fn output_gap_text(gap) any^ {
         let parsed = source_gap_bytes(binary(gap)^)^;
         if (parsed.valid) parsed.text else null
     }
+}
+
+// A parsed group skips its closing token, so restore the following emitted gap.
+fn restore_group_output_gap(tokens, index) any^ {
+    let gap = if (index > 0 and index < len(tokens)) output_between(tokens[index - 1],tokens[index])^ else null;
+    let checked = if (gap == null or gap == "") null else source_gap_bytes(binary(gap)^)^;
+    if (checked == null or not checked.valid) tokens
+    else [*slice(tokens,0,index),*paragraph_events(gap)^,*slice(tokens,index,len(tokens))]
 }
 
 // A constructor retains a directly read character-definition control spelling.
@@ -2662,7 +2672,10 @@ fn generic_command_node(tokens, sources, index) any^ {
     let at = index + if (starred) 2 else 1;
     let next = if (at < len(tokens)) tokens[at] else null;
     let anchor = tokens[at - 1];
-    let gap = if (mapped_command and next != null) output_between(anchor,next)^
+    // A direct command can still precede a separator synthesized during expansion.
+    let mapped_gap = mapped_command or (token.output_constructor_mode == true and next != null and
+        reconstructed_token(anchor)^ and next.output_start != null and anchor.output_end != null);
+    let gap = if (mapped_gap and next != null) output_between(anchor,next)^
         else if (next != null and anchor.direct == true and next.direct == true and
             anchor.file == next.file and next.start > anchor.end)
         source_span({direct: true, file: anchor.file, start: anchor.end, end: next.start}, sources)^ else "";
@@ -2693,7 +2706,9 @@ fn generic_command_node(tokens, sources, index) any^ {
         }
     }
     else {
-        let text_gap = if (mapped_command) output_gap_text(gap)^ else if (starred) "" else control_gap(tokens, sources, index)^.text;
+        // Paragraph collection already owns the skipped gap before a whitespace run.
+        let text_gap = if (paragraph_space(next,sources)^) "" else if (mapped_gap) output_gap_text(gap)^
+            else if (starred) "" else control_gap(tokens, sources, index)^.text;
         let attrs = {source_offset: offset, *:if (starred) {starred: true} else {}, argument_groups: []};
         if (text_gap == null) unsupported(index, "command source gap")
         else {index:at, node:<[tag] *:attrs>, tail:text_gap, issue:null}
@@ -3439,7 +3454,7 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
                 let children = inline_group(group, sources)^;
                 if (children.issue != null) children
                 else if (children.index != len(children.tokens)) unsupported(index, "group")
-                else inline(tokens, sources, group.end, "", [*append_text(items, text),
+                else inline(restore_group_output_gap(tokens,group.end)^, sources, group.end, "", [*append_text(items, text),
                     <curly_group *children.items>], stop_blocks, table_mode)
             }
         }
@@ -3477,14 +3492,22 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             if (opt.issue != null) opt
             else if (opt.present) {
                 let label = <brack_group group_text(opt)>;
-                inline(tokens, sources, opt.end, "", [*append_text(items, text),
+                inline(restore_group_output_gap(tokens,opt.end)^, sources, opt.end, "", [*append_text(items, text),
                     <item source_offset: offset, label>], stop_blocks, table_mode)
             }
             else {
-                let gap = control_gap(tokens, sources, index)^;
-                inline(tokens, sources, index + 1, gap.text,
+                // A generated following word needs the serializer's control-word separator.
+                let gap = spacing_word_gap(tokens, sources, index)^;
+                if (gap == null) unsupported(index, "item source gap")
+                else inline(tokens, sources, index + 1, gap,
                     [*append_text(items, text), <item source_offset: offset>], stop_blocks, table_mode)
             }
+        }
+        // Native recognizes section commands inside constructor arguments too.
+        else if (not stop_blocks and token.kind == "control" and heading_command(token.value)) {
+            let parsed = parse_heading(tokens,sources,index)^;
+            if (parsed.issue != null) parsed
+            else inline(parsed.tokens,sources,parsed.index,"",[*append_text(items,text),parsed.node],stop_blocks,table_mode)
         }
         else if (token.kind == "control" and token.direct != true and token.read_offset == null and
             inline_format_command(token.value))
@@ -3530,7 +3553,7 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
                     else {
                         let node = inline_element(token.value, if (token.read_offset != null)
                             token.read_offset else token.start, children.items);
-                        inline(tokens, sources, arg.end, "", [*append_text(items, text), node], stop_blocks, table_mode)
+                        inline(restore_group_output_gap(tokens,arg.end)^, sources, arg.end, "", [*append_text(items, text), node], stop_blocks, table_mode)
                     }
                 }
             }
@@ -3552,7 +3575,7 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             else inline(tokens, sources, index + 1, gap, [*append_text(items, text), value], stop_blocks, table_mode)
         }
         else if (token.tabbing_command == true) {
-            let node = <[token.value] source_offset:environment_offset(token)^, argument_groups:[]>;
+            let node = <[token.value] source_offset:mapped_source_offset(token)^, argument_groups:[]>;
             inline(tokens, sources, index + 1, "", [*append_text(items, text), node], stop_blocks, table_mode)
         }
         else if (token.kind == "control" and accent_name(token.value)) {
@@ -3675,8 +3698,8 @@ fn declaration(name, offset, groups, children, starred = false) =>
 
 fn environment_node(name, offset, children, attrs = {}) => <[name] source_offset: offset, *:attrs, *children>
 
-// foreign environment offsets follow reconstructed segment boundaries.
-fn environment_offset(token) any^ => if ((token.read_offset != null or token.direct != true) and
+// Expanded commands use the reconstructed segment's source boundary.
+fn mapped_source_offset(token) any^ => if ((token.read_offset != null or token.direct != true) and
         token.output_start != null and token.output_segments != null)
         rebuild.map_offset(token.output_segments,token.output_start)
     else if (token.read_offset != null) token.read_offset else token.start
@@ -3727,7 +3750,7 @@ fn environment_header_group(tokens, sources, index, previous_end, file, optional
                 unsupported(at, "environment header source mapping")
             else {issue:null, index:group.end, end:group.end_offset, tokens:group.tokens,
                 groups:[{kind:if (optional) "optional" else "required", raw:raw,
-                    start:environment_offset(token)^, end:argument_end_offset(tokens, group)^}]}
+                    start:mapped_source_offset(token)^, end:argument_end_offset(tokens, group)^}]}
         }
     }
 }
@@ -4047,7 +4070,7 @@ fn parse_math_environment(tokens, sources, index, arg) any^ {
             let atoms = math_matrix_items(math_tokens)^;
             if (atoms.issue != null) atoms
             else {issue: null, index: finish.end, tokens: tokens,
-                node: environment_node(name, environment_offset(token)^, [], {source: source, ast: <math *math_content(atoms.items)^>})}
+                node: environment_node(name, mapped_source_offset(token)^, [], {source: source, ast: <math *math_content(atoms.items)^>})}
         }
     }
 }
@@ -4081,8 +4104,40 @@ fn parse_environment(tokens, sources, index, environment) any^ {
             else {
                 let prefix = if (header.nodes == null) [] else header.nodes;
                 {issue: null, index: body.index, tokens: body.tokens, node: environment_node(name,
-                    environment_offset(token)^, [*prefix, *body.nodes], header.attrs)}
+                    mapped_source_offset(token)^, [*prefix, *body.nodes], header.attrs)}
             }
+        }
+    }
+}
+
+// Share heading parsing between block and constructor-argument contexts.
+fn parse_heading(tokens, sources, index) any^ {
+    let token = tokens[index];
+    let starred = index + 1 < len(tokens) and tokens[index + 1].kind == "char" and tokens[index + 1].value == "*";
+    let start = index + if (starred) 2 else 1;
+    let candidate = nonspace_index(tokens, start)^;
+    let optional_at = if (candidate < len(tokens) and tokens[candidate].kind == "char" and
+        tokens[candidate].value == "[") candidate else start;
+    let opt = read_optional(tokens, optional_at)^;
+    let title_at = if (opt.issue == null) nonspace_index(tokens, opt.end)^ else opt.end;
+    let has_title = title_at != null and title_at < len(tokens) and opening(tokens[title_at]);
+    let arg = if (opt.issue != null) opt else if (has_title) read_group(tokens, title_at)^
+        else {issue:null, end:opt.end};
+    if (opt.issue != null) opt
+    else if (arg.issue != null) arg
+    else {
+        // Native leaves the following text untouched when no title group is present.
+        let children = if (has_title) inline_group(arg, sources)^ else null;
+        if (children != null and children.issue != null) children
+        else if (children != null and children.index != len(children.tokens)) unsupported(index, "heading title")
+        else {
+            let toc = if (opt.present) <brack_group group_text(opt)> else null;
+            let attrs = {source_offset: mapped_source_offset(token)^, *:if (starred) {starred: true} else {},
+                *:if (toc != null) {toc: toc} else {},
+                *:if (children != null) {title:<curly_group *children.items>} else {}};
+            let rest = if (not has_title and not opt.present) restore_control_gap(tokens, sources, start - 1)^
+                else tokens;
+            {issue:null,index:arg.end,tokens:rest,node:heading(token.value,attrs)}
         }
     }
 }
@@ -4140,35 +4195,10 @@ fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
             if (env.issue != null) env
             else blocks(env.tokens, sources, env.index, [*nodes, env.node], environment)
         }
-        else if (token.kind == "control" and
-            contains(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"], token.value)) {
-            let starred = index + 1 < len(tokens) and tokens[index + 1].kind == "char" and tokens[index + 1].value == "*";
-            let start = index + if (starred) 2 else 1;
-            let candidate = nonspace_index(tokens, start)^;
-            let optional_at = if (candidate < len(tokens) and tokens[candidate].kind == "char" and
-                tokens[candidate].value == "[") candidate else start;
-            let opt = read_optional(tokens, optional_at)^;
-            let title_at = if (opt.issue == null) nonspace_index(tokens, opt.end)^ else opt.end;
-            let has_title = title_at != null and title_at < len(tokens) and opening(tokens[title_at]);
-            let arg = if (opt.issue != null) opt else if (has_title) read_group(tokens, title_at)^
-                else {issue:null, end:opt.end};
-            if (opt.issue != null) opt
-            else if (arg.issue != null) arg
-            else {
-                // Native leaves the following text untouched when no title group is present.
-                let children = if (has_title) inline_group(arg, sources)^ else null;
-                if (children != null and children.issue != null) children
-                else if (children != null and children.index != len(children.tokens)) unsupported(index, "heading title")
-                else {
-                    let toc = if (opt.present) <brack_group group_text(opt)> else null;
-                    let attrs = {source_offset: token.start, *:if (starred) {starred: true} else {},
-                        *:if (toc != null) {toc: toc} else {},
-                        *:if (children != null) {title:<curly_group *children.items>} else {}};
-                    let rest = if (not has_title and not opt.present) restore_control_gap(tokens, sources, start - 1)^
-                        else tokens;
-                    blocks(rest, sources, arg.end, [*nodes, heading(token.value, attrs)], environment)
-                }
-            }
+        else if (token.kind == "control" and heading_command(token.value)) {
+            let parsed = parse_heading(tokens,sources,index)^;
+            if (parsed.issue != null) parsed
+            else blocks(parsed.tokens,sources,parsed.index,[*nodes,parsed.node],environment)
         }
         else if (token.kind == "control" and (token.value == "maketitle" or token.value == "tableofcontents")) {
             if (index + 1 < len(tokens) and (opening(tokens[index + 1]) or
@@ -4251,7 +4281,49 @@ pub fn math(expanded: map) Digested^ {
     }
 }
 
+// Qualify reconstructed tokens before using their positions in document digestion.
+fn verified_expl3_mapping(expanded: map) any^ {
+    if (expanded.constructor_argument_mode != true) null
+    else {
+        let output=expanded.output;
+        let math=any([for(token in output) (token.kind == "char" and token.cat == 3) or
+            (token.kind == "control" and contains(["(",")","[","]"],token.value))]);
+        // Other environment grammars need their own provenance qualification.
+        let other_environment=any([for(i,token in output where control(token,"begin")^) {
+            let group=read_group(output,i + 1)^;
+            group.issue != null or not plain_group(group) or
+                (group_text(group) != "document" and not table_columns_environment(group_text(group)))
+        }]);
+        // Generated Unicode requires byte-level origin qualification separately.
+        let unicode=any([for(token in output) token.kind == "char" and
+            (token.direct != true or token.emit_origin != null or token.read_offset != null) and
+            any([for(byte in binary(token.value)^) byte >= 128])]);
+        if (math or other_environment or unicode) null
+        else {
+            let built=rebuild.reconstruct(expanded,true)^;
+            if (built.issue != null) null
+            else {
+                let tokens=mark_output_tokens(output,built,true)^;
+                if (len(tokens) == len(output) and
+                        all([for(token in tokens) token.kind == "source-span" or reconstructed_token(token)^]))
+                    built else null
+            }
+        }
+    }
+}
+
 pub fn digest(expanded: map) Digested^ {
+    let guarded_expl3 = expanded.expl3_regex_seen == true or expanded.expl3_bool_expr_seen == true or expanded.expl3_str_ee_seen == true or
+        expanded.expl3_str_case_seen == true or expanded.expl3_seq_map_seen == true or
+        expanded.expl3_tl_map_seen == true or expanded.expl3_replicate_seen == true or
+        expanded.expl3_tl_replace_seen == true or expanded.expl3_tl_trim_seen == true or
+        expanded.expl3_tl_tail_seen == true or expanded.expl3_exp_args_once_seen == true or
+        expanded.expl3_exp_args_f_seen == true or expanded.expl3_exp_args_value_seen == true or
+        expanded.expl3_int_math_seen == true or expanded.expl3_keyval_seen == true or
+        expanded.expl3_keys_seen == true or expanded.expl3_clist_map_seen == true or
+        expanded.expl3_dynamic_assignment_seen == true or expanded.expl3_seq_in_seen == true or
+        expanded.expl3_seq_body_seen == true;
+    let verified = if (expanded.issue == null and guarded_expl3) verified_expl3_mapping(expanded)^ else null;
     if (expanded.issue != null) {ast: null, issue: expanded.issue, unsupported: expanded.unsupported}
     // non-text source after the document needs full source-aware digestion.
     else if (expanded.trailing_source != null and not plain_trailing_text(expanded.trailing_source.text)^)
@@ -4271,43 +4343,43 @@ pub fn digest(expanded: map) Digested^ {
         {ast: null, issue: "latex-digest-unsupported", unsupported: "font parameter diagnostic source mapping"}
     else if (expanded.mathchardef_emission_seen == true)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "math character source mapping"}
-    else if (expanded.expl3_regex_seen == true)
+    else if (expanded.expl3_regex_seen == true and verified == null)
         {ast:null, issue:"latex-digest-unsupported", unsupported:"expl3 regex source mapping"}
-    else if (expanded.expl3_bool_expr_seen == true)
+    else if (expanded.expl3_bool_expr_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 boolean expression source mapping"}
-    else if (expanded.expl3_str_ee_seen == true)
+    else if (expanded.expl3_str_ee_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 expanded string comparison source mapping"}
-    else if (expanded.expl3_str_case_seen == true)
+    else if (expanded.expl3_str_case_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 string case source mapping"}
-    else if (expanded.expl3_seq_map_seen == true)
+    else if (expanded.expl3_seq_map_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 sequence mapping source mapping"}
-    else if (expanded.expl3_tl_map_seen == true)
+    else if (expanded.expl3_tl_map_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 token-list mapping source mapping"}
-    else if (expanded.expl3_replicate_seen == true)
+    else if (expanded.expl3_replicate_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 replication source mapping"}
-    else if (expanded.expl3_tl_replace_seen == true)
+    else if (expanded.expl3_tl_replace_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 token replacement source mapping"}
-    else if (expanded.expl3_tl_trim_seen == true)
+    else if (expanded.expl3_tl_trim_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 token trimming source mapping"}
-    // Expanded tail results still need the native emission-origin mapping.
-    else if (expanded.expl3_tl_tail_seen == true)
+    // Unverified emissions retain their operation-specific mapping guards.
+    else if (expanded.expl3_tl_tail_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 token tail source mapping"}
-    else if (expanded.expl3_exp_args_once_seen == true)
+    else if (expanded.expl3_exp_args_once_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 one-step argument source mapping"}
-    else if (expanded.expl3_exp_args_f_seen == true)
+    else if (expanded.expl3_exp_args_f_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 f argument source mapping"}
-    else if (expanded.expl3_exp_args_value_seen == true)
+    else if (expanded.expl3_exp_args_value_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 value argument source mapping"}
-    else if (expanded.expl3_int_math_seen == true)
+    else if (expanded.expl3_int_math_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 integer source mapping"}
     // Legacy constructor expansion executes allocations that native argument scanning retains.
     else if (expanded.expl3_int_new_seen == true and not expanded.constructor_argument_mode)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 register allocation source mapping"}
-    else if (expanded.expl3_keyval_seen == true)
+    else if (expanded.expl3_keyval_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 key-value source mapping"}
-    else if (expanded.expl3_keys_seen == true)
+    else if (expanded.expl3_keys_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 key execution source mapping"}
-    else if (expanded.expl3_clist_map_seen == true)
+    else if (expanded.expl3_clist_map_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 comma-list mapping source mapping"}
     else if (any([for (token in expanded.output) token.generated_text_mapping == true]))
         {ast: null, issue: "latex-digest-unsupported", unsupported: "generated text source mapping"}
@@ -4330,13 +4402,13 @@ pub fn digest(expanded: map) Digested^ {
         {ast: null, issue: "latex-digest-unsupported", unsupported: "input EOF conditional source mapping"}
     else if (expanded.expl3_dynamic_read_seen == true)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 dynamic read source mapping"}
-    else if (expanded.expl3_dynamic_assignment_seen == true)
+    else if (expanded.expl3_dynamic_assignment_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 dynamic assignment source mapping"}
     else if (expanded.expl3_cs_eq_seen == true)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 control-sequence equality source mapping"}
-    else if (expanded.expl3_seq_in_seen == true)
+    else if (expanded.expl3_seq_in_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 sequence membership source mapping"}
-    else if (expanded.expl3_seq_body_seen == true)
+    else if (expanded.expl3_seq_body_seen == true and verified == null)
         {ast: null, issue: "latex-digest-unsupported", unsupported: "expl3 sequence macro source mapping"}
     // Constructor arguments retain the native assignment tokens needed for mapping.
     else if (expanded.expl3_tl_put_seen == true and not expanded.constructor_argument_mode)
@@ -4355,7 +4427,9 @@ pub fn digest(expanded: map) Digested^ {
         {ast: null, issue: "latex-digest-unsupported", unsupported: "font character definition source mapping"}
     else {
         let sources = rebuild.cache_sources(expanded.sources)^;
-        let mapped = if (needs_output_mapping(expanded.output,sources,expanded.main_file,expanded.constructor_argument_mode)^) rebuild.reconstruct(expanded,true)^ else null;
+        let mapped = if (verified != null) verified
+            else if (needs_output_mapping(expanded.output,sources,expanded.main_file,expanded.constructor_argument_mode)^)
+                rebuild.reconstruct(expanded,true)^ else null;
         let tokens = if (mapped == null or mapped.issue != null) expanded.output else mark_output_tokens(expanded.output,mapped,expanded.constructor_argument_mode)^;
         let parsed = blocks(tokens, sources)^;
         if (parsed.issue != null) {ast: null, issue: parsed.issue, unsupported: parsed.unsupported}

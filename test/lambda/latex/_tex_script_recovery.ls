@@ -88,3 +88,22 @@ pub fn check_native_expl_expansions(sources, references) any^ {
     [for (index,source in sources) check_expansion(source,{script_expl3:true},references[index],
         if (index == 0) null else cached)^]
 }
+
+// Check both constructor modes and selected public parses against captured TeX results.
+pub fn check_native_tex_modes(entries, public_indices) any^ {
+    let preloads=preload_modes({script_expl3:true})^;
+    let checked=[for(entry in entries,mode in [false,true]) {
+        let result=check_expansion(entry.source,{script_expl3:true,constructor_argument_mode:mode},entry,
+            preloads[if (mode) 1 else 0])^;
+        {source:entry.source,mode:mode,result:result}
+    }];
+    let public=[for(i in public_indices) {
+        let entry=entries[i]; let result=parse(entry.source,{type:"tex"}) ^ {null};
+        {source:entry.source,match:result!=null and result.text==entry.tex.text and
+            result.messages==entry.tex.messages and result.diagnostics==entry.tex.diagnostics}
+    }];
+    {cases:len(checked),failures:[for(item in checked where item.result.issue!=null or
+        item.result.reconstruct_issue!=null or not item.result.text_match or not item.result.messages_match or
+        not item.result.diagnostics_match) item],public_cases:len(public),
+        public_failures:[for(item in public where not item.match) item]}
+}

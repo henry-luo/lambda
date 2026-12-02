@@ -1,0 +1,479 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "expression": "abs((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs((-2)^0.5)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(0^-1)}\\ExplSyntaxOff",
+      "expected": "1e10000",
+      "length": 10001,
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(-(0^-1))}\\ExplSyntaxOff",
+      "expected": "1e10000",
+      "length": 10001,
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "expected": "1",
+      "length": 1,
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs((-10)^-10001)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "sqrt(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(0^-1)}\\ExplSyntaxOff",
+      "expected": "1e10000",
+      "length": 10001,
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt((-2)^0.5)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(-(0^-1))}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "expected": "1",
+      "length": 1,
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt((-10)^-10001)}\\ExplSyntaxOff",
+      "expected": "-0",
+      "length": 2,
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "sqrt((0^-1)-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt((0^-1)-(0^-1))}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(abs((-2)^0.5))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(abs((-2)^0.5))}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(sqrt(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(sqrt(0^-1))}\\ExplSyntaxOff",
+      "expected": "1e10000",
+      "length": 10001,
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(sqrt(-(0^-1)))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(sqrt(-(0^-1)))}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(abs(-(0^-1)))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(abs(-(0^-1)))}\\ExplSyntaxOff",
+      "expected": "1e10000",
+      "length": 10001,
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs((-2)^0.5)+1",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs((-2)^0.5)+1}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(0^-1)-1",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(0^-1)-1}\\ExplSyntaxOff",
+      "expected": "1e10000",
+      "length": 10001,
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(((-2)^0.5)^0)+1",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(((-2)^0.5)^0)+1}\\ExplSyntaxOff",
+      "expected": "2",
+      "length": 1,
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(((-2)^0.5)^0)+1",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(((-2)^0.5)^0)+1}\\ExplSyntaxOff",
+      "expected": "2",
+      "length": 1,
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(-1)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 32,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 32,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(-0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(-0)}\\ExplSyntaxOff",
+      "expected": "-0",
+      "length": 2,
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "sqrt(-1e-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(-1e-1000)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(-1e1000)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(((-2)^0.5)^0-2)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(((-2)^0.5)^0-2)}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(sqrt(-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(sqrt(-1))}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "abs(sqrt(-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{abs(sqrt(-1))}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sqrt(-1)+2",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sqrt(-1)+2}\\ExplSyntaxOff",
+      "expected": "0",
+      "length": 1,
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        }
+      ]
+    }
+  ]
+}

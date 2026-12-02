@@ -1,0 +1,815 @@
+{
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello~#1}\\msg_info:nnn{demo}{oops}{World}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello World"
+        ],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{\\iow_indent:n{Indented~warning}}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info:  Indented warning"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{First\\\\Second}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: First",
+          "(demo)             Second"
+        ],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{LaTeX}{oops}{Hello}\\msg_info:nn{LaTeX}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "LaTeX Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\let\\w\\msg_info:nn\\w{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{a~b~c~d}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b c d"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~beta~gamma~delta~epsilon~zeta~eta~theta~iota}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: alpha beta gamma",
+          "(demo)             delta epsilon zeta",
+          "(demo)             eta theta iota"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{First\\\\Second~line}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: First",
+          "(demo)             Second line"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: before  nested value  after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{120}\\msg_new:nnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: before  nested value  after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\message{before}\\msg_info:nn{demo}{oops}\\message{after}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "before",
+          "Package demo Info: hello",
+          "after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\tex_escapechar:D=64\\msg_info:nn{demo}{oops}\\tex_escapechar:D=92 TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\tex_newlinechar:D=-1\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}{\\msg_info:nn{demo}{oops}}[\\l__msg_name_str][\\l__msg_text_str]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[][]",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\msg_info:nn{demo}{oops}[\\l__msg_name_str][\\l__msg_text_str]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[demo][Package demo Info]",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{a\\iow_indent:n{b}c}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b c"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{a\\iow_indent:n{b\\iow_indent:n{c}d}e}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b c d e"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{a\\iow_indent:n{}b}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\prop_put:Nnn\\g_msg_module_name_prop{demo}{Fancy}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package Fancy Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\prop_put:Nnn\\g_msg_module_type_prop{demo}{Class}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Class demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{A~#1~#2~#3~#4}\\def\\x{ABC}\\msg_info:nneeee{demo}{oops}{\\x}{DEF}{GHI}{JKL}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\x{ABC}TAIL",
+        "messages": [
+          "Package demo Info: A ABC DEF GHI JKL"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\msg_info:nn{demo}{oops}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: hello",
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\msg_error:nn{demo}{oops}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: hello",
+          "",
+          "Type <return> to continue.",
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: hello\n\nType <return> to continue",
+            "offset": 68,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_redirect_class:nn{info}{error}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Hello",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Hello\n\nType <return> to continue",
+            "offset": 102,
+            "line": 1
+          }
+        ],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "tex_diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Hello\n\nType <return> to continue",
+            "offset": 102,
+            "line": 1
+          }
+        ],
+        "tex_packages": [],
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_redirect_class:nn{error}{info}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_redirect_class:nn{info}{none}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\msg_info:nn/\\meaning\\msg_info:nnnnnn\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}protected\\textbackslash{}long macro:\\#1\\#2->\\textbackslash{}msg\\_info:nnnnnn \\{\\#1\\}\\{\\#2\\}\\{\\}\\{\\}\\{\\}\\{\\}/\\textbackslash{}protected\\textbackslash{}long macro:\\#1\\#2\\#3\\#4\\#5\\#6->\\textbackslash{}use:e \\{\\textbackslash{}exp\\_not:n \\{\\textbackslash{}\\_\\_msg\\_use:nnnnnnn \\{info\\}\\{\\#1\\}\\{\\#2\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#3\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#4\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#5\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#6\\}\\}\\}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello~#1}\\msg_note:nnn{demo}{oops}{World}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello World"
+        ],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{\\iow_indent:n{Indented~warning}}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info:  Indented warning"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{First\\\\Second}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: First",
+          "(demo)             Second"
+        ],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{LaTeX}{oops}{Hello}\\msg_note:nn{LaTeX}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "LaTeX Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\let\\w\\msg_note:nn\\w{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{a~b~c~d}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b c d"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~beta~gamma~delta~epsilon~zeta~eta~theta~iota}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: alpha beta gamma",
+          "(demo)             delta epsilon zeta",
+          "(demo)             eta theta iota"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{First\\\\Second~line}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: First",
+          "(demo)             Second line"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: before  nested value  after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{120}\\msg_new:nnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: before  nested value  after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\message{before}\\msg_note:nn{demo}{oops}\\message{after}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "before",
+          "Package demo Info: hello",
+          "after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\tex_escapechar:D=64\\msg_note:nn{demo}{oops}\\tex_escapechar:D=92 TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\tex_newlinechar:D=-1\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}{\\msg_note:nn{demo}{oops}}[\\l__msg_name_str][\\l__msg_text_str]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[][]",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\msg_note:nn{demo}{oops}[\\l__msg_name_str][\\l__msg_text_str]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[demo][Package demo Info]",
+        "messages": [
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{a\\iow_indent:n{b}c}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b c"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{a\\iow_indent:n{b\\iow_indent:n{c}d}e}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b c d e"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{a\\iow_indent:n{}b}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: a b"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\prop_put:Nnn\\g_msg_module_name_prop{demo}{Fancy}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package Fancy Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\prop_put:Nnn\\g_msg_module_type_prop{demo}{Class}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Class demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{A~#1~#2~#3~#4}\\def\\x{ABC}\\msg_note:nneeee{demo}{oops}{\\x}{DEF}{GHI}{JKL}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\x{ABC}TAIL",
+        "messages": [
+          "Package demo Info: A ABC DEF GHI JKL"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\msg_note:nn{demo}{oops}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: hello",
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{hello}\\msg_error:nn{demo}{oops}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: hello",
+          "",
+          "Type <return> to continue.",
+          "Package demo Info: hello"
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: hello\n\nType <return> to continue",
+            "offset": 68,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_redirect_class:nn{note}{error}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Hello",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Hello\n\nType <return> to continue",
+            "offset": 102,
+            "line": 1
+          }
+        ],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "tex_diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Hello\n\nType <return> to continue",
+            "offset": 102,
+            "line": 1
+          }
+        ],
+        "tex_packages": [],
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              "TAIL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_redirect_class:nn{error}{note}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Hello}\\msg_redirect_class:nn{note}{none}\\msg_note:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\msg_note:nn/\\meaning\\msg_note:nnnnnn\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}protected\\textbackslash{}long macro:\\#1\\#2->\\textbackslash{}msg\\_note:nnnnnn \\{\\#1\\}\\{\\#2\\}\\{\\}\\{\\}\\{\\}\\{\\}/\\textbackslash{}protected\\textbackslash{}long macro:\\#1\\#2\\#3\\#4\\#5\\#6->\\textbackslash{}use:e \\{\\textbackslash{}exp\\_not:n \\{\\textbackslash{}\\_\\_msg\\_use:nnnnnnn \\{note\\}\\{\\#1\\}\\{\\#2\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#3\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#4\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#5\\}\\}\\{\\textbackslash{}tl\\_to\\_str:n \\{\\#6\\}\\}\\}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    }
+  ],
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "overrides": [
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{warn}{Hello}\\cs_set:Npn\\iow_log:n#1{X}\\msg_warning:nn{demo}{warn}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{err}{Hello}\\cs_set:Npn\\iow_log:n#1{X}\\msg_error:nn{demo}{err}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Hello",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Hello\n\nType <return> to continue",
+            "offset": 92,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{note}{Hello}\\cs_set:Npn\\iow_log:n#1{X}\\msg_note:nn{demo}{note}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Hello"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    }
+  ]
+}

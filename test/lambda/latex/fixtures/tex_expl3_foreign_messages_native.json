@@ -1,0 +1,67 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "Before\\input{script-expl3-message-child.tex}After",
+      "tex": {
+        "text": "BeforeAfter ",
+        "messages": [
+          "! Package demo Error: Included problem",
+          "",
+          "Type <return> to continue.",
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Included problem\n\nType <return> to continue",
+            "offset": 43,
+            "file": "script-expl3-message-child.tex",
+            "line": 3
+          },
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 43,
+            "file": "script-expl3-message-child.tex",
+            "line": 4
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\input{script-expl3-message-child.tex}[\\the\\errhelp]",
+      "tex": {
+        "text": "[\nThis is a coding error.\n\nLaTeX has been asked to create a new control sequence '\\textbackslash{}l\\_tmpa\\_seq' but this\nname has already been used elsewhere.\n\nThe current meaning is:\n  macro:->\\textbackslash{}s\\_\\_seq \n] ",
+        "messages": [
+          "! Package demo Error: Included problem",
+          "",
+          "Type <return> to continue.",
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Included problem\n\nType <return> to continue",
+            "offset": 37,
+            "file": "script-expl3-message-child.tex",
+            "line": 3
+          },
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 37,
+            "file": "script-expl3-message-child.tex",
+            "line": 4
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

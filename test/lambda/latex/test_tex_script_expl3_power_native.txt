@@ -1,7 +1,8 @@
 {
-  fp_cases: 628,
+  fp_cases: 711,
   fp_failures: [],
-  tex_cases: 16,
+  tex_cases: 26,
   tex_failures: [],
-  guard_failures: []
+  guard_failures: [],
+  underflow_failures: []
 }

@@ -1,0 +1,10 @@
+{
+  native: {
+    cases: 56,
+    failures: [],
+    public_cases: 6,
+    public_failures: []
+  },
+  guard_cases: 5,
+  guard_failures: []
+}

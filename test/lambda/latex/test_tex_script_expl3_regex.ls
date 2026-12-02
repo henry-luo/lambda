@@ -1,6 +1,7 @@
 // D10.2.2v2: expected results captured from TeX Live 2025.
 import profile: lambda.doc.latex.tex_engine.profile
 import digest: lambda.doc.latex.tex_engine.digest
+import snapshot: ._tex_native_snapshot
 import regex: lambda.doc.latex.tex_engine.regex
 let kernel=input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex","text")^;
 let options={script_expl3:true};
@@ -65,11 +66,12 @@ let unsupported=[
  {name:"redefined-builder",body:"\\def\\__regex_build:n#1{#1}\\regex_match:nnTF{a}{a}{A}{B}",expected:"expl3 regex builder"}];
 [for(c in unsupported) (let r=profile.expand_with_kernel("\\ExplSyntaxOn" ++ c.body,kernel,options,100000,preload)^,
  {name:c.name,issue:r.issue,unsupported:r.unsupported,matches:r.issue=="tex-unsupported-primitive" and r.unsupported==c.expected})]
-let document_options={*:options,constructor_argument_mode:true};
+let document_options={*:options,constructor_argument_mode:true,echo_definitions:true};
 let document_preload=profile.preload_expl3_kernel(kernel,document_options,100000)^;
 let document=profile.expand_with_kernel("\\ExplSyntaxOn\\regex_match:nnTF{a}{a}{A}{B}",kernel,document_options,100000,document_preload)^;
 let tree=digest.digest(document)^;
-{issue:tree.issue,unsupported:tree.unsupported}
+let native=input("test/lambda/latex/fixtures/tex_expl3_direct_mapping_native.json","json")^.cases[1];
+{issue:tree.issue,unsupported:tree.unsupported,tree:snapshot.tree_matches(tree.ast,native,"\\ExplSyntaxOn\\regex_match:nnTF{a}{a}{A}{B}")^}
 
 let whitespace_pattern=[{kind:"control",value:"A"},{kind:"control",value:"s"},{kind:"control",value:"Z"}];
 [for(code in [9,10,11,12,13,32]) (let r=regex.evaluate(whitespace_pattern,[{kind:"char",value:chr(code),cat:12}],100)^,
