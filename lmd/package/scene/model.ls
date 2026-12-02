@@ -97,7 +97,7 @@ fn check_shader(n, by_id) bool^ {
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
+        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
     let blend = n["blend-mode"]
     let checked_mode = if (blend != null and not contains(['normal', 'additive'], blend)) raise fail("invalid shader blend mode")
@@ -250,6 +250,10 @@ fn check_node(n, all_nodes, by_id) bool^ {
     let checked_color = if ((contains(['scene', 'environment', 'material', 'light'], kind) and n[color_key] != null and not color(n[color_key])) or
         (kind == 'light' and n["ground-color"] != null and not color(n["ground-color"]))) raise fail("invalid color")
     let checked_visible = if (n.visible != null and not (n.visible is bool)) raise fail("invalid visibility")
+    let checked_depth_write = if (kind == 'material' and n["depth-write"] != null and not (n["depth-write"] is bool))
+        raise fail("invalid material depth-write flag")
+    let checked_linear_transparency = if (kind == 'scene' and n["linear-transparency"] != null and not (n["linear-transparency"] is bool))
+        raise fail("invalid linear transparency flag")
     let checked_culling = if ((kind == 'scene' or contains(DRAWABLES,kind)) and n["frustum-culling"] != null and not (n["frustum-culling"] is bool)) raise fail("invalid frustum-culling flag")
     let checked_bounds = if (contains(DRAWABLES,kind) and n.bounds != null and
         (not t.vector(n.bounds,6) or any([for (i in 0 to 2) n.bounds[i] > n.bounds[i+3]]))) raise fail("bounds requires six ordered finite numbers")
