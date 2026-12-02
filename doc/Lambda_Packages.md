@@ -4663,7 +4663,62 @@ Lambda describes the scene and its GLSL; the GPU does per-frame work such as ver
 Procart scene lowering splits larger equal-material groups into bounded meshes,
 preserving source IDs, matrices and material options (**S12.1.1v3 / D9.4.5**).
 
-With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch and do not cast shadows.
+Transparent shader materials may set `blend-mode:'additive'` to add their
+premultiplied linear color to the destination; ordinary premultiplied alpha
+blending remains the default. Additive mode requires `transparent:true`.
+Alpha retains standard source-over composition.
+
+Built-in materials may choose `wind-profile:'gust'` for a capped, two-frequency
+botanical bend, `gust-linear` for a height-linear bend, or `gust-flutter` for
+the capped bend plus leaf flutter. `wind-strength` controls the local X
+amplitude, `wind-height` the height scale, `wind-frequency` the world-root
+phase scale, `wind-lateral` the Z/X amplitude ratio, and `wind-flutter` the
+leaf flutter amplitude. For these profiles `wind-phase` is the first wave's
+phase: advance it at 1.25 radians per second for the default rates. Flutter
+uses UV.y clamped to 0–1. The default `quadratic` profile is unchanged. The
+same deformation runs in visible and shadow passes, and its bounds include
+the maximum wind displacement (D5.5.1–D5.5.2).
+
+An instanced, non-skinned triangle mesh using a built-in material may supply
+`instance-colors` as three nonnegative linear multipliers per matrix, in the
+same order as `instances`. These multiply vertex and material color without
+changing alpha; values above 1 are allowed. Individual transparent draws and
+mirrored opaque batches retain the corresponding colors. Replacing the array
+rebuilds its draw records; resource retention follows D5.5.1–D5.5.2.
+
+With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch; they cast shadows only when their material opts into the opaque depth profile below.
+
+A casting light may set `shadow-update-interval` in seconds to limit animated
+shadow-map refreshes. The default 0 refreshes whenever casters change. The
+renderer refreshes immediately on projection edits, light-frame changes,
+rewinds and paused-time edits; otherwise it uses the animation mixer clock.
+Without an animation clock it updates normally.
+
+An opaque shader material may set `shadow-caster:true` to run the same vertex
+shader in the light's depth pass. A mesh still controls `cast-shadow`. The
+optional host-owned `float scene_shadow_pass` is 1 in that depth pass and 0 in
+the visible pass. The vertex shader sees the scene camera view and position;
+the shadow projection maps that view to light clip space. The depth pass uses
+an opaque fragment and does not reproduce fragment discards or transparency.
+Shader casters that displace vertices should provide `bounds` encompassing that
+motion. An optional mesh `shadow-cull-distance` skips an entire shadow draw
+when its authored bounds are farther than that many world units in the XZ plane
+from the camera; zero or missing disables the cull, and visible drawing is
+unchanged. Without authored bounds the cull conservatively keeps the draw.
+When shadow input is also enabled, its active flag is 0 during the depth pass
+and its sampler is a valid blank texture. Resource retention follows D5.5.1–D5.5.2.
+
+Set shader-material option `shadow-input:true` to receive the first
+single-map directional light's native shadow data. A shader may declare
+`sampler2DShadow scene_shadow_map`, `mat4 scene_shadow_matrix`,
+`vec4 scene_shadow_params`, `float scene_shadow_size` and
+`float scene_shadow_active`. The matrix maps world positions to shadow texture
+coordinates; parameters are intensity, depth bias, world-normal bias and PCF
+radius in texels. The host owns these uniforms and validates their types. The
+active flag is zero for a mesh that does not receive shadows, in an environment
+capture, or when no eligible light is present; the sampler remains valid. This
+profile does not expose cascaded or point-light shadow maps. Resource retention
+follows D5.5.1–D5.5.2.
 
 `simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution` and `delta`) and writes `fragment_color`. The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
 

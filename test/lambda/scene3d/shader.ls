@@ -8,6 +8,7 @@ fn shader(uniforms, options = {}) element^ => s.shader_material(VERTEX, FRAGMENT
 fn scene(mesh_options, uniforms = {time: 0.0}, extra = []) element^ => s.scene([camera,
     s.resources([s.texture("image.png", {id: "atlas"})]),
     s.mesh(s.plane(), shader(uniforms, {id: "wing"}), {id: "flock", *: mesh_options}), *extra]);
+fn shadow_scene(options, uniforms = {}) element^ => s.scene([camera, s.mesh(s.plane(), shader(uniforms, options)^)]);
 [
  s.validate(scene({'instance-count': 4, 'instance-data': {seed: [0.0, 1.0, 2.0, 3.0], offset: [0, 0, 1, 1, 2, 2, 3, 3]}},
     {time: 0.0, tint: "#ff8800", atlas: "atlas", weights: [1.0, 2.0, 3.0, 4.0]},
@@ -28,5 +29,21 @@ fn scene(mesh_options, uniforms = {time: 0.0}, extra = []) element^ => s.scene([
  contains(message(scene({'morph-weights': [0.5]})), "skinned or morphed"),
  contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("wing.uniforms.time", [0.0, 1.0], [0, 0, 1, 1], 'vector')])])), "binding type"),
  contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("wing.uniforms.missing", [0.0, 1.0], [0.0, 1.0])])])), "binding type"),
- contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("camera-less.uniforms.time", [0.0, 1.0], [0.0, 1.0])])])), "target")
+ contains(message(scene({}, {time: 0.0}, [s.clip("beat", [s.track("camera-less.uniforms.time", [0.0, 1.0], [0.0, 1.0])])])), "target"),
+ s.validate(shadow_scene({'shadow-input': true})^) ^ { false },
+ contains(message(shadow_scene({'shadow-input': "yes"})^), "invalid shader material"),
+ contains(message(shadow_scene({'shadow-input': true}, {scene_shadow_active: 0.0})^), "host-owned"),
+ s.validate(shadow_scene({}, {scene_shadow_active: 0.0})^) ^ { false },
+ s.validate(shadow_scene({transparent: true, 'blend-mode': 'additive'})^) ^ { false },
+ s.validate(shadow_scene({'blend-mode': 'normal'})^) ^ { false },
+ contains(message(shadow_scene({'blend-mode': 'additive'})^), "additive blending requires transparency"),
+ contains(message(shadow_scene({transparent: true, 'blend-mode': 'multiply'})^), "invalid shader blend mode"),
+ s.validate(shadow_scene({'shadow-caster': true})^) ^ { false },
+ s.validate(shadow_scene({'shadow-caster': true, 'shadow-input': true})^) ^ { false },
+ contains(message(shadow_scene({'shadow-caster': "yes"})^), "invalid shader material"),
+ contains(message(shadow_scene({'shadow-caster': true, transparent: true})^), "requires opaque"),
+ contains(message(shadow_scene({'shadow-caster': true}, {scene_shadow_pass: 0.0})^), "host-owned"),
+ s.validate(shadow_scene({}, {scene_shadow_pass: 0.0})^) ^ { false },
+ s.validate(scene({'shadow-cull-distance': 34.0})^) ^ { false },
+ contains(message(scene({'shadow-cull-distance': -1.0})^), "invalid shadow cull distance")
 ]
