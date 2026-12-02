@@ -32,13 +32,13 @@ Files are written to `temp/dreamhome/` unless you choose another folder, and are
 | File | Role |
 | --- | --- |
 | `dreamhome.ls` | The planner's state, its commands, the plan and 3D gestures, and the exports |
-| `mod_catalog.ls` | The catalog: each piece is a size, a colour and a few parts (boxes, cylinders, cones, balls) in its own unit box; floors and paints |
-| `mod_model.ls` | The home and its edits as pure functions: walls joined where their ends meet, doors and windows seated in walls, rooms, snapping |
-| `mod_templates.ls` | The starter homes, drawn on wall centre lines |
-| `mod_plan.ls` | The floor plan as SVG in centimetres; also the bare plan for the exports and the gallery |
-| `mod_scene.ls` | The home as a native `scene3d`: walls split around their openings, triangulated floors, furniture, cameras, lamps, and picking under a click |
-| `mod_thumb.ls` | The catalog's axonometric thumbnails |
-| `mod_ui.ls`, `dreamhome.css` | The top bar, catalog, panes, inspector and dialogs |
+| `catalog.ls` | The catalog: each piece is a size, a colour and a few parts (boxes, cylinders, cones, balls) in its own unit box; floors and paints |
+| `model.ls` | The home and its edits as pure functions: walls joined where their ends meet, doors and windows seated in walls, rooms, snapping |
+| `templates.ls` | The starter homes, drawn on wall centre lines |
+| `plan.ls` | The floor plan as SVG in centimetres; also the bare plan for the exports and the gallery |
+| `scene.ls` | The home as a native `scene3d`: walls split around their openings, triangulated floors, furniture, cameras, lamps, and picking under a click |
+| `thumb.ls` | The catalog's axonometric thumbnails |
+| `ui.ls`, `dreamhome.css` | The top bar, catalog, panes, inspector and dialogs |
 
 A home is plain Lambda data in plan centimetres (x to the east, y to the south): `{title, wall_height, walls, rooms, items, seq}`. A wall is two ends, a thickness and a paint; a room is a polygon on wall centre lines and a floor; a piece is a catalog key, a centre, a turn, a size, a height off the floor and a colour, and a door or window also names its wall and its distance along it. Walls meet where their ends coincide and room corners sit on wall ends, so moving a corner moves every wall and room that shares it.
 

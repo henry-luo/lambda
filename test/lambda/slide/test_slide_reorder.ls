@@ -1,5 +1,5 @@
-import m: ~~.~~.demo.slides.mod_model
-import ins: ~~.~~.demo.slides.mod_insert
+import m: ~~.~~.demo.slides.model
+import ins: ~~.~~.demo.slides.insert
 import c: lambda.slide.common
 
 fn page(id) => <slide id:id,title:id,<text id:"label",id><notes "Notes " ++ id>>

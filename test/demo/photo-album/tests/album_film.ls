@@ -1,7 +1,7 @@
 // Memories film from 40 photos of one album: chapters, shot plan, timing on beats, deck timeline.
-import L: ~~.mod_library
-import F: ~~.mod_film
-import S: ~~.mod_score
+import L: ~~.library
+import F: ~~.film
+import S: ~~.score
 import slide: lambda.slide
 
 // the committed manifest of the full corpus; no photo files are needed

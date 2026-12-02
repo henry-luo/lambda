@@ -1,5 +1,5 @@
-import files: ~~.mod_io
-import model: ~~.mod_model
+import files: ~~.io
+import model: ~~.model
 let jpeg = input("test/demo/scene3d/assets/stone.jpg",'binary')^
 let raw = load(jpeg)^
 let orientations = [b'\x0100',b'\x0200',b'\x0300',b'\x0400',b'\x0500',b'\x0600',b'\x0700',b'\x0800']

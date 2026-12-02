@@ -1,5 +1,5 @@
-import data: ~~.mod_data
-import model: ~~.mod_model
+import data: ~~.data
+import model: ~~.model
 import math
 
 fn steps(st,count,factor) => if (count == 0) st else steps(model.zoom(st,factor),count-1,factor)

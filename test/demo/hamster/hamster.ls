@@ -1,11 +1,11 @@
 import dom
 import camera: lambda.scene.camera
 import scene_dom: lambda.scene.dom
-import cage: .mod_cage
-import model: .mod_model
-import sim: .mod_sim
-import ui: .mod_ui
-import present: .mod_present
+import cage: .cage
+import model: .model
+import sim: .sim
+import ui: .ui
+import present: .present
 
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target),"hamster")
 pn publish(owner,previous,st) {

@@ -6,11 +6,11 @@ import focus: lambda.ui.core.focus
 import workspace_dialog: lambda.ui.workspace.dialog
 import lambda.editor.model
 import controller: lambda.editor.controller
-import resources: ~~.mod_resources
-import app: .mod_app
-import model: .mod_model
-import ui: .mod_ui
-import images: .mod_images
+import resources: ~~.resources
+import app: .app
+import model: .model
+import ui: .ui
+import images: .images
 
 let CSS = workspace_shell.css ++ workspace_dialog.css ++ input(url_resolve(resources.entry_uri()^,"note.css"),'text')^
 

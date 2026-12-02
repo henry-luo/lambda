@@ -1,6 +1,6 @@
-import storage: ~~.mod_io
-import model: ~~.mod_model
-import sample: ~~.mod_sample
+import storage: ~~.io
+import model: ~~.model
+import sample: ~~.sample
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

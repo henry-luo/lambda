@@ -1,6 +1,6 @@
-import m: ~~.mod_model
-import art: ~~.mod_artwork
-import scene: ~~.mod_scene
+import m: ~~.model
+import art: ~~.artwork
+import scene: ~~.scene
 
 let st = m.initial(m.blank())
 let p = {x:100.0,y:100.0}

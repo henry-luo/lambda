@@ -1,6 +1,6 @@
 // patch prefixes, blade surfaces and bounds challenge the seeded grass construction.
-import G: ~~.mod_grass
-import solid: ~~.mod_plant_solids
+import G: ~~.grass
+import solid: ~~.plant_solids
 import rng: lambda.procart.rng
 import camera: lambda.scene.camera
 

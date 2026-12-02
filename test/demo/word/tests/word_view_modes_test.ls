@@ -1,6 +1,6 @@
-import views: ~~.mod_view
-import model: ~~.mod_model
-import page: ~~.mod_page
+import views: ~~.view
+import model: ~~.model
+import page: ~~.page
 import lambda.editor.model
 import lambda.editor.core.source_pos
 

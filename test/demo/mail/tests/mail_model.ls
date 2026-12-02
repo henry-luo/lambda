@@ -1,7 +1,7 @@
-// The mail demo's pure model (test/demo/mail/mod_model.ls): ids, the sidebar
+// The mail demo's pure model (test/demo/mail/model.ls): ids, the sidebar
 // and its folder tree, the list window and rows, labels, sync reports,
 // quoting, compose helpers and the account sheet.
-import model: ~~.mod_model
+import model: ~~.model
 
 "=== ids ==="
 model.account_id("Ada.Lovelace@Example.org", [])

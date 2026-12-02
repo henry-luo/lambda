@@ -1,4 +1,4 @@
-import launch: ~~.mod_launch
+import launch: ~~.launch_module
 let pair = launch.users("user=maya,alex")^
 let spaces = launch.users("user= maya, noah ")^
 let empty = launch.users("user=") ^ { ^ }

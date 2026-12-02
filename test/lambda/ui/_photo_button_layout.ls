@@ -1,5 +1,5 @@
 import ui: lambda.ui.dtna
-import scene: ~~.~~.~~.test.demo.photo.mod_scene
+import scene: ~~.~~.~~.test.demo.photo.scene
 
 <html <head <style (ui.stylesheet())>
     <link rel:"stylesheet",href:"../../demo/photo/photo.css">

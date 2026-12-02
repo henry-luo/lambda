@@ -1,13 +1,13 @@
 // lambda demo chat: local participants use independent, real socket connections.
 import dom
 import chat: lambda.chat
-import ui: .mod_ui
-import config: .mod_config
+import ui: .ui
+import config: .config
 import attachments: lambda.chat.attachment
-import files: .mod_files
+import files: .files
 import focus: lambda.ui.core.focus
 import workspace_shell: lambda.ui.workspace.shell
-import resources: ~~.mod_resources
+import resources: ~~.resources
 let CSS = workspace_shell.css ++ input(url_resolve(resources.entry_uri()^, "chat.css"), 'text')^
 let THEME = workspace_shell.variables({primary:"#139b76",text:"#263b34",background:"#f6f8f6",font_size:14})^
 let ROOT = config.root

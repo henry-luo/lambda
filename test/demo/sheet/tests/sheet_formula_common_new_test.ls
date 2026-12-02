@@ -1,6 +1,6 @@
 // Common scalar functions and reference semantics run through the formula call plans.
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 fn make_error_result(with_error) {
     function calculate(expr) any^ => f.display(m.current(m.set_value(m.select(with_error,8,0),expr)),8,0)

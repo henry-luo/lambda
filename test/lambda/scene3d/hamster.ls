@@ -1,7 +1,7 @@
-import cage: ~~.~~.demo.hamster.mod_cage
-import model: ~~.~~.demo.hamster.mod_model
-import sim: ~~.~~.demo.hamster.mod_sim
-import scene: ~~.~~.demo.hamster.mod_scene
+import cage: ~~.~~.demo.hamster.cage
+import model: ~~.~~.demo.hamster.model
+import sim: ~~.~~.demo.hamster.sim
+import scene: ~~.~~.demo.hamster.scene
 import s: lambda.scene
 import camera: lambda.scene.camera
 

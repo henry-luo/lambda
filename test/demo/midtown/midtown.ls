@@ -8,17 +8,17 @@
 import dom
 import runtime: lambda.scene.runtime
 import scene_dom: lambda.scene.dom
-import v: .mod_vehicle
-import ms: .mod_mission
-import cam: .mod_camera
-import sc: .mod_scene
-import hud: .mod_hud
-import minimap: .mod_minimap
-import present: .mod_present
-import sound: .mod_sound
-import metropolis: .mod_metropolis
-import reference_car: .mod_reference_car
-import world: .mod_world
+import v: .vehicle
+import ms: .mission
+import cam: .camera
+import sc: .scene
+import hud: .hud
+import minimap: .minimap
+import present: .present
+import sound: .sound
+import metropolis: .metropolis
+import reference_car: .reference_car
+import world: .world
 
 let PROFILE = sys.proc.self.env.MIDTOWN_PROFILE == "1"
 // MIDTOWN_SPAWN=x,z,heading starts the car elsewhere, for replays of a particular corner of the city

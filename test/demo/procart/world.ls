@@ -4,10 +4,10 @@
 // lore from a Tracery-style grammar; an emblem grown by a stochastic L-system; and
 // the floor plan of a ruin from a BSP dungeon.
 import dom
-import resources: ~~.mod_resources
-import W: .mod_world
-import draw: .mod_map
-import ui: .mod_ui
+import resources: ~~.resources
+import W: .world_module
+import draw: .map
+import ui: .ui
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "world.css"), 'text')^

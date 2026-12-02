@@ -1,6 +1,6 @@
-import rig: ~~.~~.demo.scene3d.skymaster.mod_rig
-import cam: ~~.~~.demo.scene3d.skymaster.mod_camera
-import mesh: ~~.~~.demo.scene3d.skymaster.mod_mesh
+import rig: ~~.~~.demo.scene3d.skymaster.rig
+import cam: ~~.~~.demo.scene3d.skymaster.camera
+import mesh: ~~.~~.demo.scene3d.skymaster.mesh
 
 fn near(a, b) => abs(a - b) < 0.000001
 fn same(a, b) => len(a) == len(b) and all([for (i, x in a) near(x, b[i])])

@@ -1,6 +1,6 @@
 // Additional Excel functions exercise real formula calls and workbook date systems.
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 fn make_result(data) {
     function calculate(expr) any^ => f.display(m.current(m.set_value(m.select(data,8,0),expr)),8,0)

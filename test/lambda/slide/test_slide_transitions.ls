@@ -2,8 +2,8 @@ import slide: lambda.slide
 import fx: lambda.slide.transitions
 import clock: lambda.slide.clock
 import media: lambda.doc.media
-import m: ~~.~~.demo.slides.mod_model
-import ui_model: ~~.~~.demo.slides.mod_transitions
+import m: ~~.~~.demo.slides.model
+import ui_model: ~~.~~.demo.slides.transitions
 
 fn deck(kind,variant=null,direction='left') => <presentation width:400.0,height:240.0,
     <slide id:"before",background:"#ff0000">

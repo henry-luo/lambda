@@ -3,9 +3,9 @@
 // ripples to the host (mod_present).
 import dom
 import runtime: lambda.scene.runtime
-import sim: .mod_sim
-import present: .mod_present
-import hud: .mod_hud
+import sim: .sim
+import present: .present
+import hud: .hud
 
 // FISHING_ASSIST=1 starts with the strike assist on (replays use it to land a catch)
 // FISHING_STAGE=bite starts with a koi nibbling at a cast line (see sim.staged)

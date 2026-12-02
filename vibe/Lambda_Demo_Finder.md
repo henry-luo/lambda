@@ -509,12 +509,12 @@ while timing. The benchmark rejects known debug hosts.
 
 | Concern | Source and symbols |
 | --- | --- |
-| Ordering cache and virtual geometry | [mod_model.ls](../test/demo/finder/mod_model.ls): `visible_key`, `visible`, `prepare`, `window`, `listing`, `column` |
+| Ordering cache and virtual geometry | [mod_model.ls](../test/demo/finder/model.ls): `visible_key`, `visible`, `prepare`, `window`, `listing`, `column` |
 | Retained publication and focus | [finder.ls](../test/demo/finder/finder.ls): `listing_key`, `publish`, `publish_columns`, `finder_viewport`, `keydown` |
 | Geometry/event transport | [finder.ls](../test/demo/finder/finder.ls): `viewport_measurements`, `finder_measure`, resize/column scroll and drag listeners |
-| Row slice, spacers and global indices | [mod_ui.ls](../test/demo/finder/mod_ui.ls): `file_rows`, `column`, `finder_scrollport`; [finder.css](../test/demo/finder/finder.css) |
-| Captured locations, previews and operations | [mod_io.ls](../test/demo/finder/mod_io.ls): `entry_info`, `read_location`, `archive_member`, `preview`, `plan`, `perform`, `reload` |
-| Thumbnail lifecycle | [mod_thumbnails.ls](../test/demo/finder/mod_thumbnails.ls): `measure`, `schedule`, `tick`, `cancel_jobs`, `release` |
+| Row slice, spacers and global indices | [mod_ui.ls](../test/demo/finder/ui.ls): `file_rows`, `column`, `finder_scrollport`; [finder.css](../test/demo/finder/finder.css) |
+| Captured locations, previews and operations | [mod_io.ls](../test/demo/finder/io.ls): `entry_info`, `read_location`, `archive_member`, `preview`, `plan`, `perform`, `reload` |
+| Thumbnail lifecycle | [mod_thumbnails.ls](../test/demo/finder/thumbnails.ls): `measure`, `schedule`, `tick`, `cancel_jobs`, `release` |
 | Native state cleanup | [state_store.cpp](../radiant/radiant/state_store.cpp): `state_map_erase_matching`, `state_store_tree_contains_node`, orphan pruning |
 | Final auto grid extent | [layout_grid_multipass.cpp](../radiant/radiant/layout_grid_multipass.cpp): `layout_grid_content`; [layout_grid.cpp](../radiant/radiant/layout_grid.cpp): `layout_grid_row_border_box_extent` |
 | Cursor inheritance and gap CSSOM | [css_prop_table.cpp](../radiant/radiant/css_prop_table.cpp): `css_property_runtime_inherited`, `computed_decl`; [css_properties.cpp](../lambda/input/css/css_properties.cpp): `css_project_shorthand_longhand` |

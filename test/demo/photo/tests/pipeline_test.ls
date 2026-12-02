@@ -1,5 +1,5 @@
-import pipeline: ~~.mod_pipeline
-import model: ~~.mod_model
+import pipeline: ~~.pipeline
+import model: ~~.model
 let pixels = as_ubyte([[[255,0,0,255],[0,255,0,128]],[[0,0,255,0],[255,255,255,255]]])
 let recipe = model.recipe()
 let mono = pipeline.evaluate(pixels,{*:recipe,preset:"mono"})

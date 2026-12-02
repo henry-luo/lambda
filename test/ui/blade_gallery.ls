@@ -1,6 +1,6 @@
 import ui: lambda.ui.blade
 import dom
-import resources: ~~.demo.mod_resources
+import resources: ~~.demo.resources
 
 let sound_base = url_resolve(resources.entry_uri()^,".")
 let click_sound = input(url_resolve(sound_base,"assets/blade_click.wav"),'binary')^

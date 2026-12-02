@@ -60,9 +60,9 @@ an editor and ambient animation demo; fish care, breeding, inter-object
 collisions, physical water/refraction, multiplayer, and website embeds are
 outside this milestone. Picking uses rotated bounding ellipsoids.
 
-`mod_model.ls` owns pure state, bounds, picking, history, and file validation.
-`mod_scene.ls` builds shared meshes and procedural models. `mod_ui.ls` builds
-the shell; `mod_present.ls` reconciles retained objects and updates transforms;
+`model.ls` owns pure state, bounds, picking, history, and file validation.
+`scene.ls` builds shared meshes and procedural models. `ui.ls` builds
+the shell; `present.ls` reconciles retained objects and updates transforms;
 `aquarium.ls` handles input, files, and frame scheduling. No JavaScript
 application, Three.js runtime, model downloads, or textures are required.
 

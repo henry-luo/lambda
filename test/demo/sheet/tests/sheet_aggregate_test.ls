@@ -1,6 +1,6 @@
 // AGGREGATE honors options before evaluating referenced cells.
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 fn make_result(sheet) {
     function calculate(expr) any^ => f.display({*:sheet,cells:[*sheet.cells,{row:8,col:1,raw:expr}]},8,1)

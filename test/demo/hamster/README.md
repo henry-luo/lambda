@@ -166,12 +166,12 @@ simulation are outside this milestone. Movement
 follows the module graph with ramp-aware height and curved tunnel waypoints;
 this is a virtual pet sandbox.
 
-`mod_items.ls` owns the furnishing catalog, room slots, legacy defaults, and
-activity services. `mod_cage.ls` owns the module catalog, grid, matching ports, ramp elevations, and
-breadth-first routes. `mod_sim.ls` advances independent residents in bounded
-substeps. `mod_model.ls` owns editing, care, adoption, and file validation.
-`mod_scene.ls` builds the procedural geometry; `mod_ui.ls` builds the shell;
-`mod_present.ls` retains resident meshes across simulation frames; `hamster.ls`
+`items.ls` owns the furnishing catalog, room slots, legacy defaults, and
+activity services. `cage.ls` owns the module catalog, grid, matching ports, ramp elevations, and
+breadth-first routes. `sim.ls` advances independent residents in bounded
+substeps. `model.ls` owns editing, care, adoption, and file validation.
+`scene.ls` builds the procedural geometry; `ui.ls` builds the shell;
+`present.ls` retains resident meshes across simulation frames; `hamster.ls`
 handles native events, files, and frame scheduling.
 
 Scene descriptions and simulation are pure values (**S12.1.3**); handlers own

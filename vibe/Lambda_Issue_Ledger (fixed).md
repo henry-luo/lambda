@@ -4970,7 +4970,7 @@ Authority: **S7.6.3v3** (propagation yields the error-free success type),
 **D2.3.4–D2.3.5** (semantic contracts, provenance and carrier conversion),
 **D8.3.1** (AUTO promotion).
 
-*Defect.* On AUTO and JIT, `test/demo/paint/mod_present.ls` failed MVP admission
+*Defect.* On AUTO and JIT, `test/demo/paint/present.ls` failed MVP admission
 with "unsupported representation conversion in _sync_b_…: any (0) from 1 to 8"
 at byte 0. The demo continued on T0, with only a speed cost. It predates paint
 M2 and LR12-48. Reproduction: `RADIANT_DAMAGE_VERIFY=1 ./lambda.exe view

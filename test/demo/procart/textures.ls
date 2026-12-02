@@ -1,6 +1,6 @@
 // Run: ./lambda.exe view test/demo/procart/textures.ls
-import workshop: .mod_workshop
-import textures: .mod_textures
+import workshop: .workshop
+import textures: .textures_module
 
 workshop.page({id:"textures",title:"Textures & materials",eyebrow:"LAMBDA / PROCEDURAL SURFACES",
     heading:"Surfaces, from a seed.",description:"Explore wood fibers, mineral veins, masonry, woven cloth and glazed ceramic surfaces.",

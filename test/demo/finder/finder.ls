@@ -1,11 +1,11 @@
 // S12.1.3 / D5.5.1: keep the native shell and controls; update retained regions in handlers.
 import dom
 import workspace_shell: lambda.ui.workspace.shell
-import resources: ~~.mod_resources
-import model: .mod_model
-import files: .mod_io
-import ui: .mod_ui
-import thumbs: .mod_thumbnails
+import resources: ~~.resources
+import model: .model
+import files: .io
+import ui: .ui
+import thumbs: .thumbnails
 import updates: lambda.ui.core.publish
 import splitter: lambda.ui.core.splitter
 import component: lambda.ui.core.component

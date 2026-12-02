@@ -1,7 +1,7 @@
 // Album book pagination over 100 photos: no adjacent template repeats, chapters start on right-hand
 // pages, every photo printed once and inside its page; leaves, spreads and page-turn math.
-import L: ~~.mod_library
-import B: ~~.mod_book
+import L: ~~.library
+import B: ~~.book
 
 let manifest = input("test/demo/photo-album/fixture/photos.json", 'json')^
 let lib = L.build(manifest, [for (p in manifest.photos) {photo:true, thumb:true}], "file:///corpus/")^

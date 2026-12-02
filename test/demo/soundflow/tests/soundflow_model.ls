@@ -1,4 +1,4 @@
-import m: ~~.mod_model
+import m: ~~.model
 
 // a level stroke across the harp at y=500 crosses all thirteen strings
 fn draw(st, y, steps) => reduce([m.begin_stroke(st, 200.0, y, 1000.0), *[for (i in 1 to steps) i]],

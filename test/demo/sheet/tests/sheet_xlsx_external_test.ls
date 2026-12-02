@@ -1,9 +1,9 @@
 // External workbooks cover real XLSX producers and formatting metadata (D11.1.2).
 import x: lambda.doc.xlsx
-import files: ~~.mod_io
-import m: ~~.mod_model
-import f: ~~.mod_formula
-import v: ~~.mod_view
+import files: ~~.io
+import m: ~~.model
+import f: ~~.formula
+import v: ~~.view
 
 fn make_shown() {
     function calculate(sheet,row,col) any^ => v.formatted(f.display(sheet,row,col)^,f.cell(sheet,row,col)^.style)^

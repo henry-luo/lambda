@@ -2,16 +2,16 @@
 // The template is cached; handlers publish simulation state without rebuilding
 // level geometry (S9.1.7, S12.1.3, D5.5.1).
 import dom
-import data: .mod_data
-import game_state: .mod_state
-import world: .mod_world
-import controls: .mod_input
-import sim: .mod_sim
-import scene: .mod_scene
-import present: .mod_present
-import effects: .mod_effects
-import camera: .mod_camera
-import audio: .mod_audio
+import data: .data
+import game_state: .state
+import world: .world
+import controls: .input
+import sim: .sim
+import scene: .scene
+import present: .present
+import effects: .effects
+import camera: .camera
+import audio: .audio
 
 let BASE = url_resolve(data.entry_uri()^, ".")
 let RULES = data.rules(BASE)^

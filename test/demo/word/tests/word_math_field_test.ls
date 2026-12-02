@@ -1,4 +1,4 @@
-import field: ~~.mod_math_field
+import field: ~~.math_field
 
 // LaTeX round-trips through the tree, bracing script arguments so every slot is addressable.
 let eq = field.parse_field("a^2+b^2=c^2\\pm\\frac{a}{b}")^

@@ -1,10 +1,10 @@
 // Run: ./lambda.exe demo marble-drop
 import dom
-import model: .mod_model
-import scene: .mod_scene
-import sound: .mod_sound
-import sketches: .mod_sketches
-import resources: ~~.mod_resources
+import model: .model
+import scene: .scene
+import sound: .sound
+import sketches: .sketches
+import resources: ~~.resources
 
 let BASE = url_resolve(resources.entry_uri()^,".")
 

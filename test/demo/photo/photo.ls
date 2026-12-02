@@ -4,14 +4,14 @@ import dom
 import radiant
 // keep stylesheet loading independent of unused component implementations (D8.3.2).
 import ui_styles: lambda.ui.dtna.style
-import resources: ~~.mod_resources
-import files: .mod_io
-import model: .mod_model
-import geometry: .mod_geometry
-import pipeline: .mod_pipeline
-import scene: .mod_scene
-import present: .mod_present
-import layers: .mod_layers
+import resources: ~~.resources
+import files: .io
+import model: .model
+import geometry: .geometry
+import pipeline: .pipeline
+import scene: .scene
+import present: .present
+import layers: .layers
 
 let BASE = url_resolve(resources.entry_uri()^,".")
 let START_PATH = sys.proc.self.env.PHOTO_SOURCE

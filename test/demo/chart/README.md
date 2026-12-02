@@ -18,8 +18,8 @@ The index links to three pages, each with a breadcrumb back to the collection:
 The normal and graph galleries read `test/lambda/chart/dashboard_data.json`,
 the same source used by `test/lambda/chart/chart_dashboard.ls`. The release
 preparation script bundles that file. Shared page layout lives in
-`mod_gallery.ls` and `chart.css`; chart conversion and classification live in
-`mod_catalog.ls`. The normal gallery shows all dashboard examples together,
+`gallery.ls` and `chart.css`; chart conversion and classification live in
+`catalog.ls`. The normal gallery shows all dashboard examples together,
 without pagination. Galleries use three columns on wider screens and one column
 on narrow screens. Packages use the shipped `lambda.*` hierarchy (D9.3.4).
 Live state belongs to each applied view (S12.1.3). Animations play once on load

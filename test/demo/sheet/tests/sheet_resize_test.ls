@@ -1,6 +1,6 @@
-import m: ~~.mod_model
-import files: ~~.mod_io
-import sizing: ~~.mod_resize
+import m: ~~.model
+import files: ~~.io
+import sizing: ~~.resize
 
 function() {
 

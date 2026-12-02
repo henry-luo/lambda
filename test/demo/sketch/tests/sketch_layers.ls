@@ -1,4 +1,4 @@
-import m: ~~.mod_model
+import m: ~~.model
 let st = m.initial(m.blank())
 let rect = m.make_object("o2","rect",{x:10.0,y:10.0,width:50.0,height:40.0})
 let first = m.insert(st,rect)

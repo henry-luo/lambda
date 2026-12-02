@@ -1,4 +1,4 @@
-import rigid: ~~.~~.~~.scene3d.physics.mod_rigid
+import rigid: ~~.~~.~~.scene3d.physics.rigid_module
 import navigation: ~~.~~.~~.scene3d._navigation
 
 <html

@@ -1,5 +1,5 @@
-import m: ~~.mod_model
-import sample: ~~.mod_sample
+import m: ~~.model
+import sample: ~~.sample
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.step

@@ -1,5 +1,5 @@
-import model: ~~.~~.demo.aquarium.mod_model
-import scene: ~~.~~.demo.aquarium.mod_scene
+import model: ~~.~~.demo.aquarium.model
+import scene: ~~.~~.demo.aquarium.scene
 import s: lambda.scene
 import camera: lambda.scene.camera
 

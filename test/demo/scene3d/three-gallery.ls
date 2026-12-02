@@ -3,7 +3,7 @@ import s: lambda.scene
 import camera: lambda.scene.camera
 import viewer: lambda.scene.viewer
 import geometry: ._geometry
-import mesh: .skymaster.mod_mesh
+import mesh: .skymaster.mesh
 import navigation: ._navigation
 
 fn home() map^ => camera.prepare({position:[8.0,7.0,11.0],target:[0.0,0.4,0.0],fov:42.0},800,500)

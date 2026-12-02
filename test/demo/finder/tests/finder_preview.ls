@@ -1,5 +1,5 @@
-import model: ~~.mod_model
-import files: ~~.mod_io
+import model: ~~.model
+import files: ~~.io
 
 let entries = files.read_folder("test/demo/js/fixtures/finder")^
 let markdown = [for (entry in entries where entry.extension == "md") entry][0]

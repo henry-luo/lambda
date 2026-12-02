@@ -1,6 +1,6 @@
 // Places: clusters per zoom band over the fixture's located photos and the full manifest's 836.
-import L: ~~.mod_library
-import P: ~~.mod_places
+import L: ~~.library
+import P: ~~.places
 
 let fixture = input("test/demo/photo-album/fixture/photos.json", 'json')^
 let small = L.build(fixture, [for (p in fixture.photos) {photo:false, thumb:false}], "file:///corpus/")^

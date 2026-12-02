@@ -1,6 +1,6 @@
 // Mesh probes must select the right deck and detect a wall across a grid boundary.
-import city: ~~.~~.demo.midtown.mod_metropolis
-import vehicle: ~~.~~.demo.midtown.mod_vehicle
+import city: ~~.~~.demo.midtown.metropolis
+import vehicle: ~~.~~.demo.midtown.vehicle
 import assets: lambda.scene.asset
 import scene: lambda.scene
 

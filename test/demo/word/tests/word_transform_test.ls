@@ -1,8 +1,8 @@
-import model: ~~.mod_model
-import transform: ~~.mod_transform
-import shapes: ~~.mod_shapes
-import art: ~~.mod_wordart
-import files: ~~.mod_io
+import model: ~~.model
+import transform: ~~.transform
+import shapes: ~~.shapes
+import art: ~~.wordart
+import files: ~~.io
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.core.source_pos

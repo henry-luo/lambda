@@ -1,5 +1,5 @@
-import m: ~~.~~.demo.slides.mod_model
-import h: ~~.~~.demo.slides.mod_home
+import m: ~~.~~.demo.slides.model
+import h: ~~.~~.demo.slides.home
 import shared: lambda.doc.typography
 import css: lambda.editor.core.inline_format
 

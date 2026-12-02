@@ -1,5 +1,5 @@
-import pipeline: ~~.mod_pipeline
-import cases: .mod_performance_cases
+import pipeline: ~~.pipeline
+import cases: ._performance_cases
 let reference=input("test/demo/photo/tests/fixtures/pipeline_reference.json",'json')^
 // the fixture was captured before optimization, including transparent, rotated and resized pixels.
 all([for (i,recipe in cases.recipes) (

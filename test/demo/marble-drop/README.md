@@ -74,15 +74,15 @@ replay earlier effects. If native playback is unavailable, the control says
 | X | Start / stop Auto Play |
 
 The game is entirely Lambda, CSS, and generated SVG, with no downloads or external
-assets. `mod_levels.ls` defines the machines, `mod_model.ls` owns pure routing,
-transitions and the bounded planner, and `mod_scene.ls` draws the interface.
+assets. `levels.ls` defines the machines, `model.ls` owns pure routing,
+transitions and the bounded planner, and `scene.ls` draws the interface.
 The model follows **S1.4** (instance-owned mutable state) and **S12.1.3**
 (pure template rendering, mutation in handlers) in the
 [formal semantics](../../../doc/Lambda_Formal_Semantics.md).
 Animation and planning share the device visitor; the moving marble follows the
 same cubic geometry as the painted rail. The apparatus is cached as an SVG
 image between device or colored-route changes, with a separate rolling marble overlay.
-`mod_sketches.ls` uses pure seeded `math.random` to choose studies without
+`sketches.ls` uses pure seeded `math.random` to choose studies without
 replacement and fit them into four margin regions. The session caches that
 composition until the level changes. CSS crops the original sheet into its four
 individual studies and places those alongside the three new transparent PNGs;
@@ -91,7 +91,7 @@ with the built-in imagegen tool; exact prompts are recorded in
 [`assets/sketches/artwork.json`](assets/sketches/artwork.json) and
 [`assets/sketches/additional-artwork.json`](assets/sketches/additional-artwork.json).
 A shell-owned frame callback samples motion on 40 ms steps and interpolates the
-marble between them. `mod_motion.ls` integrates rolling energy along sampled rail
+marble between them. `motion.ls` integrates rolling energy along sampled rail
 length, carries momentum through junctions and gives spring flights a parabolic
 trajectory. Marbles start from rest, gain speed downhill and slow while rising.
 Motion writes only the marble's presentation transform;
@@ -101,7 +101,7 @@ speed in both manual and Auto Play.
 Native SVG images and ordinary shadows reuse bounded renderer caches; the
 paper grid is one repeated SVG pattern. Debug profiling and validation are
 recorded in [`Marble_Drop_Debug_Performance.md`](../../../vibe/impl/Marble_Drop_Debug_Performance.md).
-`mod_sound.ls` selects cues from actual transitions and plays local WAV bytes
+`sound.ls` selects cues from actual transitions and plays local WAV bytes
 through `dom.audio_open`/`dom.audio_play`, with at most eight overlapping voices.
 Bytes are cached after first use; playback handles open only for a cue and are
 closed when finished, superseded, muted or the document closes. The local demo's

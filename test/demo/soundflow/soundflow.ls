@@ -3,10 +3,10 @@
 // strings, and each stroke replays in a loop, sounding every string it
 // crosses. The drawing, the timing and the instruments are all Lambda.
 import dom
-import m: .mod_model
-import scene: .mod_scene
-import sound: .mod_sound
-import synth: .mod_synth
+import m: .model
+import scene: .scene
+import sound: .sound
+import synth: .synth
 
 let SAVE_DIR = "temp/soundflow"
 

@@ -3,7 +3,7 @@ import dom
 import radiant
 import ime: lambda.dom.ime
 import chinese: lambda.ime.chinese
-import dictionary_ui: .mod_dictionary_ui
+import dictionary_ui: .dictionary_ui
 
 fn demo_directory(profile) string => "lmd/package/ime/chinese/data/" ++ profile ++ "-bible-combined"
 

@@ -1,9 +1,9 @@
 // Offline route authoring uses the same fixed-step simulation as the native UI.
-import data: ~~.mod_data
-import game_state: ~~.mod_state
-import world: ~~.mod_world
-import sim: ~~.mod_sim
-import controls: ~~.mod_input
+import data: ~~.data
+import game_state: ~~.state
+import world: ~~.world
+import sim: ~~.sim
+import controls: ~~.input
 let BASE = url_resolve(data.entry_uri()^, "../")
 let RULES = data.rules(BASE)^
 let VISUALS = data.visuals(BASE)^

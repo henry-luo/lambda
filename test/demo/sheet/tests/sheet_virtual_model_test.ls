@@ -1,7 +1,7 @@
-import m: ~~.mod_model
-import f: ~~.mod_formula
-import files: ~~.mod_io
-import window: ~~.mod_window
+import m: ~~.model
+import f: ~~.formula
+import files: ~~.io
+import window: ~~.window
 import grid: lambda.ui.core.virtual_grid
 
 let book=files.read("test/demo/sheet/tests/fixtures/large.sheet.json")^

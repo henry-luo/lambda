@@ -1,6 +1,6 @@
 import dom
 import navigation: ~~._navigation
-import rigid: .mod_rigid
+import rigid: .rigid_module
 import control: ._control
 
 view <rigid_controls> { ~.rendered }

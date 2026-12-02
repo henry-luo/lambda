@@ -4,7 +4,7 @@ import physics: lambda.physics.scene
 import viewer: lambda.scene.viewer
 import camera: lambda.scene.camera
 import scene_dom: lambda.scene.dom
-import numbers: ~~.~~.mod_number_text
+import numbers: ~~.~~.number_text
 import control: ._control
 
 pub let demos = [

@@ -1,6 +1,6 @@
 // RDB5: composite cursor predicates bind values across each network driver.
 import rdb: lambda.io.rdb
-import sql: ~~.mod_sql
+import sql: ~~.sql
 
 pn main() {
     let driver=sys.proc.self.env.DBENCH_TEST_DRIVER

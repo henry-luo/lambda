@@ -3765,7 +3765,7 @@ Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (
 implementation. **Authority:** S7.5.5, S7.6.3v3, S12.1.1v3 (error reporting/propagation and procedures).
 
 `Scene3dTest.OutdoorGardenFogWindWaterAndCascades` fails before opening its scene:
-`test/demo/scene3d/mod_outdoors.ls:38` reports E228 on `lens=home()`, although
+`test/demo/scene3d/outdoors_module.ls:38` reports E228 on `lens=home()`, although
 `home` declares a `map` return. Importing `.mod_outdoors` subsequently reports
 E217. The isolated renderer rerun reproduces the compile error. A tiny import-only
 probe succeeds on preserved release `130e5cb5…` and fails on current release

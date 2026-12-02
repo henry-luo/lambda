@@ -14,12 +14,12 @@ import compose: lambda.mail.compose
 import san: lambda.mail.sanitize
 import secret: lambda.io.secret
 import oauth: lambda.oauth
-import resources: ~~.mod_resources
-import model: .mod_model
-import ui: .mod_ui
-import sync: .mod_sync
-import signin: .mod_signin
-import demo: .mod_demo
+import resources: ~~.resources
+import model: .model
+import ui: .ui
+import sync: .sync
+import signin: .signin
+import demo: .demo
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = workspace_shell.css ++ input(url_resolve(BASE, "mail.css"), 'text')^
@@ -79,7 +79,7 @@ pn start_account(root, clients, account, password) {
     return start(sync.run, [account, ROOT, SERVICE, password, client, pn (m) => { report(root, m) }], {owner: 'document'})
 }
 
-// The browser sign-ins (mod_signin.ls), each in a task of its own: the refresh
+// The browser sign-ins (signin.ls), each in a task of its own: the refresh
 // token goes straight to the Keychain, so the window hears only the outcome.
 pn sign_in_task(root, account, client) {
     var made = null
@@ -387,7 +387,7 @@ on click(evt) {
     } else if (name == "add-account") {
         st = {*: st, setup: model.setup_initial()}
     } else if (name == "add-demo") {
-        // the demo mailbox (mod_demo.ls): made-up mail on this computer, no server
+        // the demo mailbox (demo.ls): made-up mail on this computer, no server
         let next = finish_account(dom.root_node(evt.target), st, tasks, demo.account(), null)
         st = next.st
         tasks = next.tasks

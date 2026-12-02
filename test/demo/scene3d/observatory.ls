@@ -5,7 +5,7 @@ import viewer: lambda.scene.viewer
 import runtime: lambda.scene.runtime
 import scene_dom: lambda.scene.dom
 import dom
-import mesh: .skymaster.mod_mesh
+import mesh: .skymaster.mesh
 import geometry: ._geometry
 import navigation: ._navigation
 

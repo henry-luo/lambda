@@ -1,5 +1,5 @@
 // stored samples, skeleton-preserving controls and semantic recipes exercise PG13.4.
-import T: ~~.mod_trees
+import T: ~~.trees_module
 import plant: lambda.procart.plant
 import scene: lambda.procart.scene
 import native: lambda.scene

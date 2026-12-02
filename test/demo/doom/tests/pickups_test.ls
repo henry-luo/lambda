@@ -1,5 +1,5 @@
-import fixture: .mod_fixture
-import pickups: ~~.mod_pickups
+import fixture: ._fixture
+import pickups: ~~.pickups
 let level = fixture.level([fixture.thing(2011, 0, 0), fixture.thing(2014, 0, 0),
     fixture.thing(2018, 0, 0), fixture.thing(2019, 0, 0), fixture.thing(5, 0, 0),
     fixture.thing(2001, 0, 0), fixture.thing(8, 0, 0), fixture.thing(2024, 0, 0)])

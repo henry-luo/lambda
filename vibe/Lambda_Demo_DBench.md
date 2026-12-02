@@ -118,7 +118,7 @@ production SQL workbench API nor a shared virtual grid.
 | Existing source | Reuse | Work still needed |
 | --- | --- | --- |
 | [Sheet](../test/demo/sheet/README.md), `mod_view.ls`, `mod_selection.ls`, `mod_resize.ls`, `mod_model.ls` | Cell/range selection, keyboard navigation, editor behavior, column/row sizing, clipboard and geometry conventions | Remove Sheet-specific assumptions from reusable behavior; virtualize both axes |
-| [Finder design](Lambda_Demo_Finder.md), `test/demo/finder/mod_model.ls`, `mod_ui.ls`, `finder.js` | Measured viewport, spacer-based row windows and retained publication | Extend the approach to a two-dimensional grid; avoid its render-everything fallback before first measurement |
+| [Finder design](Lambda_Demo_Finder.md), `test/demo/finder/model.ls`, `mod_ui.ls`, `finder.js` | Measured viewport, spacer-based row windows and retained publication | Extend the approach to a two-dimensional grid; avoid its render-everything fallback before first measurement |
 | `lambda.ui.workspace`, `lambda.ui.core.splitter`, `.menu`, `.publish` | Desktop controls, pane sizing, pointer capture, menus and targeted DOM updates | Supply workbench-specific composition and grid presentation |
 | [lib/rdb.h](../lib/rdb.h), [lib/rdb_abi.h](../lib/rdb_abi.h) | Backend-neutral connections, schema metadata, prepared parameters, result descriptors, row/batch access, cancellation and timeouts | Interactive session surface, execution status, fuller metadata and bounded streaming |
 | `lib/rdb_sqlite.c`, `lambda/module/rdb/rdb_pg.cpp`, `rdb_mysql.cpp` | SQLite plus existing PostgreSQL/libpq and MySQL/Connector-C drivers | Qualify the workbench operations through their common interface |

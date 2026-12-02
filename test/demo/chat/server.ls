@@ -1,6 +1,6 @@
 // a standalone owner keeps the listener and peer tasks alive (D9.3.4).
 import chat: lambda.chat
-import config: .mod_config
+import config: .config
 
 pn listening(event) {
     output(event.endpoint, config.root ++ "/endpoint.txt", {format: 'text', atomic: true})^

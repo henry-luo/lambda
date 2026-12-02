@@ -1,7 +1,7 @@
-import model: ~~.mod_model
-import design: ~~.mod_table_design
-import tables: ~~.mod_table
-import files: ~~.mod_io
+import model: ~~.model
+import design: ~~.table_design
+import tables: ~~.table
+import files: ~~.io
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

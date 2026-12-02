@@ -1,6 +1,6 @@
 // a pond and changing conditions preserve meadow identity and seeded placement (PG15).
-import M: ~~.mod_meadow
-import P: ~~.mod_pond
+import M: ~~.meadow_module
+import P: ~~.pond
 import E: lambda.procart.environment
 import S: lambda.scene
 import T: lambda.scene.transform

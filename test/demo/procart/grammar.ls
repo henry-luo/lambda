@@ -1,9 +1,9 @@
 // Run: ./lambda.exe view test/demo/procart/grammar.ls
 import dom
-import resources: ~~.mod_resources
-import ui: .mod_ui
-import G: .mod_grammar
-import viewer: .mod_scene_view
+import resources: ~~.resources
+import ui: .ui
+import G: .grammar_module
+import viewer: .scene_view
 let CATALOG = [
  {id:"primitives",title:"The nine forms",tag:"01 / VOCABULARY",note:"A box, a stroke, a sphere. Nine small building blocks, each with its own character.",file:"primitives.mark"},
  {id:"ribbons",title:"Turning ribbons",tag:"02 / REPETITION",note:"One tile. A turn, a shift, a little less scale. The same rule becomes a trail of color.",file:"ribbons.mark"},

@@ -3,8 +3,8 @@
 // Discover page of featured apps and shelves, or one category's apps. A click
 // on an app opens that demo in a window of its own.
 import dom
-import resources: .mod_resources
-import art: .mod_demo_art
+import resources: .resources
+import art: .demo_art
 
 let CSS = input(url_resolve(resources.entry_uri()^, "index.css"), 'text')^
 let EXE = sys.proc.self.argv[0]

@@ -1,5 +1,5 @@
 import dom
-import data: ~~.mod_data
+import data: ~~.data
 let BASE = url_resolve(data.entry_uri()^, "../")
 let TREE = <main id:"audio-probe",
     <button id:"open", "Decode"> <button id:"play", "Play"> <button id:"pause", "Pause">

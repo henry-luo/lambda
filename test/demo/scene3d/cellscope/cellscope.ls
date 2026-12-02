@@ -1,10 +1,10 @@
 // S12.1.3: values describe the scene; only event handlers mutate retained DOM.
 import dom
-import data: .mod_data
-import model: .mod_model
-import assets: .mod_assets
-import ui: .mod_ui
-import present: .mod_present
+import data: .data
+import model: .model
+import assets: .assets
+import ui: .ui
+import present: .present
 
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target),"cellscope")
 

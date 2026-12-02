@@ -1,6 +1,6 @@
-import model: ~~.mod_model
-import files: ~~.mod_io
-import surface: ~~.mod_surface
+import model: ~~.model
+import files: ~~.io
+import surface: ~~.surface
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

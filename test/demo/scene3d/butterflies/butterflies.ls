@@ -6,8 +6,8 @@ import dom
 import s: lambda.scene
 import fx: lambda.scene.effects
 import navigation: ~~._navigation
-import atlas: .mod_atlas
-import glsl: .mod_glsl
+import atlas: .atlas
+import glsl: .glsl
 
 // the atlas is painted and serialized once; every viewport samples the same mipmapped texture
 let ATLAS = fx.svg_texture(atlas.atlas(), {id: "atlas", width: 2048, height: 2048, 'min-filter': 9987})^

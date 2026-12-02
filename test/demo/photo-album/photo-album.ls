@@ -2,23 +2,23 @@
 // S12.1.3 / D5.5.1: the native shell is retained; handlers publish state into regions and
 // mount only the grid rows near the viewport, keyed by row index.
 import dom
-import resources: ~~.mod_resources
+import resources: ~~.resources
 import updates: lambda.ui.core.publish
 import interaction: lambda.ui.core.interaction
 import component: lambda.ui.core.component
 import workspace_shell: lambda.ui.workspace.shell
-import corpus: .mod_corpus
-import L: .mod_library
-import G: .mod_grid
-import ui: .mod_ui
-import D: .mod_deck
-import C: .mod_collage
-import CA: .mod_collage_app
-import BK: .mod_book_app
-import B: .mod_book
-import F: .mod_film
-import FA: .mod_film_app
-import P: .mod_places
+import corpus: .corpus
+import L: .library
+import G: .grid
+import ui: .ui
+import D: .deck
+import C: .collage
+import CA: .collage_app
+import BK: .book_app
+import B: .book
+import F: .film
+import FA: .film_app
+import P: .places
 import maps: lambda.map
 import slide: lambda.slide
 import slide_html: lambda.slide.html

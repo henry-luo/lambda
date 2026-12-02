@@ -1,7 +1,7 @@
-import m: ~~.mod_model
-import f: ~~.mod_formula
-import io: ~~.mod_io
-import v: ~~.mod_view
+import m: ~~.model
+import f: ~~.formula
+import io: ~~.io
+import v: ~~.view
 
 function() {
 

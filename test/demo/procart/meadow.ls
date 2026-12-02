@@ -1,9 +1,9 @@
 // Run: ./lambda.exe view test/demo/procart/meadow.ls
 import dom
-import resources: ~~.mod_resources
-import ui: .mod_ui
-import meadow: .mod_meadow
-import viewer: .mod_scene_view
+import resources: ~~.resources
+import ui: .ui
+import meadow: .meadow_module
+import viewer: .scene_view
 import environment: lambda.procart.environment
 
 let SOURCE = input(url_resolve(resources.entry_uri()^,"meadow.mark"),'mark')^

@@ -1,7 +1,7 @@
-import fixture: ~~.fixtures.mod_export
-import files: ~~.~~.mod_io
-import model: ~~.~~.mod_model
-import shapes: ~~.~~.mod_shapes
+import fixture: ~~.fixtures._export
+import files: ~~.~~.io
+import model: ~~.~~.model
+import shapes: ~~.~~.shapes
 import image: lambda.editor.image
 import lambda.editor.core.step
 

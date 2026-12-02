@@ -1,5 +1,5 @@
 // Justified layout, windowing, hit testing, zoom anchoring and arrow navigation.
-import G: ~~.mod_grid
+import G: ~~.grid
 
 // two sections: three photos in March, five in February
 let items = [

@@ -1,6 +1,6 @@
-import model: ~~.mod_model
-import files: ~~.mod_io
-import ui: ~~.mod_ui
+import model: ~~.model
+import files: ~~.io
+import ui: ~~.ui
 
 fn named(st,name) => [for (e in st.entries where e.name == name) e][0]
 fn browse(st,name) map^ => files.navigate(st,named(st,name).path)^

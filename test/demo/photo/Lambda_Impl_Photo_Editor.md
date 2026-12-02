@@ -258,7 +258,7 @@ Both preview and export call the same operation definitions, in this order:
 7. Clamp and quantize once at the final RGBA8 boundary.
 
 Keep source pixels immutable and preserve alpha during RGB adjustments. Define
-color transforms once in `mod_pipeline.ls` and test neutral values as identity.
+color transforms once in `pipeline.ls` and test neutral values as identity.
 For the initial demo, define these as bounded SDR operations over decoded
 sRGB-like sample values; do not advertise a color-managed photographic
 exposure pipeline. Exposure can use `2^stops`; gamma's UI mapping must account
@@ -399,11 +399,11 @@ test/demo/photo/
   README.md                  launch, controls, scope, and verification
   photo.ls                   document shell, views, and event orchestration
   photo.css                  workspace layout and theme
-  mod_model.ls               recipe defaults, validation, history, transactions
-  mod_geometry.ls            crop constraints and viewport transforms
-  mod_pipeline.ls            shared preview/export evaluation
-  mod_presets.ls             preset parameter records
-  mod_io.ls                  open, recipe persistence, and export procedures
+  model.ls               recipe defaults, validation, history, transactions
+  geometry.ls            crop constraints and viewport transforms
+  pipeline.ls            shared preview/export evaluation
+  presets.ls             preset parameter records
+  io.ls                  open, recipe persistence, and export procedures
   assets/                    small licensed JPEG/PNG samples and UI assets
   ATTRIBUTION.md             source, license, and modifications for each asset
   tests/

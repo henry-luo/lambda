@@ -60,15 +60,15 @@ cutting patterns or assembly instructions for a physical pop-up mechanism.
 | File | Role |
 | --- | --- |
 | `greetings.ls` | The studio's state, its commands, the canvas gestures and the file exports |
-| `mod_templates.ls` | Formats, pages, occasions, verses and the thirty-two designs; `assemble` adds the inside spread and the back to a design's front |
-| `mod_effects.ls`, `mod_music.ls` | Effect catalogs, legacy defaults, and document-owned native music playback and cleanup (D11.3.1) |
-| `mod_popup.ls` | Pop-up scene catalogs, validated saved settings and a shared three-plane illustration for flat and live views |
-| `mod_preview.ls` | Persistent two-sided leaf, frame-driven presentation transforms and shading, interrupted turns and cleanup |
+| `templates.ls` | Formats, pages, occasions, verses and the thirty-two designs; `assemble` adds the inside spread and the back to a design's front |
+| `effects.ls`, `music.ls` | Effect catalogs, legacy defaults, and document-owned native music playback and cleanup (D11.3.1) |
+| `popup.ls` | Pop-up scene catalogs, validated saved settings and a shared three-plane illustration for flat and live views |
+| `preview.ls` | Persistent two-sided leaf, frame-driven presentation transforms and shading, interrupted turns and cleanup |
 | `_generate_music.py`, `assets/music/` | Reproducible original music-box miniatures; no downloaded music or runtime network requests |
-| `mod_art.ls` | Clip art, papers, patterns, borders, fonts and colour arithmetic |
-| `mod_render.ls` | Draws a page as HTML at any scale. The editor, the gallery thumbnails, the preview and every export share it |
-| `mod_model.ls` | Card edits, reshaping and undo history, as pure functions |
-| `mod_ui.ls` | The top bar, tool rail, panels, inspector, preview and dialogs |
+| `art.ls` | Clip art, papers, patterns, borders, fonts and colour arithmetic |
+| `render.ls` | Draws a page as HTML at any scale. The editor, the gallery thumbnails, the preview and every export share it |
+| `model.ls` | Card edits, reshaping and undo history, as pure functions |
+| `ui.ls` | The top bar, tool rail, panels, inspector, preview and dialogs |
 | `card.css`, `greetings.css` | Card rendering (shared with the exports) and the studio chrome |
 
 A card is plain Lambda data: `{title, template, occasion, format, effects: {animation, music}, popup: {design, color, depth}, pages: {front, left, right, back}}`, and each page is a paper, a pattern, a border and a list of text, art and photo items in card units (hundredths of an inch). The studio's `view` state holds the card, so every command re-renders it. A drag is the exception: pointer moves write only a presentation `transform` to the dragged element, which Radiant commits without layout, and the card changes once on release. Animation runs on separate wrappers so it preserves saved art rotations and mirrors. A stable audio owner outside the studio survives redraws; its frame callback checks for the end of a tune and replays the same decoded voice. It schedules frames only while music is playing.

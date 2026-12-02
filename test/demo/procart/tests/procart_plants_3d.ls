@@ -1,7 +1,7 @@
 // S12.1.1v3 / D9.5.6: real seeded solids, valid native scenes and display-only modes.
-import B: ~~.mod_plants
-import solids: ~~.mod_plant_solids
-import three: ~~.mod_botanical3d
+import B: ~~.plants_module
+import solids: ~~.plant_solids
+import three: ~~.botanical3d
 import scene: lambda.scene
 
 [for (recipe in B.SPECIES) (let p = B.generate(2026,recipe.id,3,25)^,

@@ -4,11 +4,11 @@ import crypto: lambda.io.crypto
 import secret: lambda.io.secret
 import hex: lambda.security.tuf.metadata
 import pairing: lambda.sync.pairing
-import profile: .mod_profile
-import agent: .mod_agent
-import model: .mod_model
-import ui: .mod_ui
-import resources: ~~.mod_resources
+import profile: .profile
+import agent: .agent
+import model: .model
+import ui: .ui
+import resources: ~~.resources
 let ENV = sys.proc.self.env
 let PATHS = profile.paths(ENV.HOME,ENV.SYNC_DEMO_ROOT,ENV.SYNC_DEMO_DIR)^
 let SERVICE = "Lambda Sync Demo (" ++ PATHS.root ++ ")"

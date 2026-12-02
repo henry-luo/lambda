@@ -20,7 +20,7 @@ def prepare(source, destination):
     for path in source.iterdir():
         if path.suffix in (".ls", ".css"):
             shutil.copyfile(path, destination / path.name)
-    shutil.copyfile(ROOT / "test/demo/mod_resources.ls", destination.parent / "mod_resources.ls")
+    shutil.copyfile(ROOT / "test/demo/resources.ls", destination.parent / "resources.ls")
     path = destination / "photos.ls"
     script = path.read_text()
     start, end = script.index("on photos_frame(evt) {"), script.index("\non click(evt)")

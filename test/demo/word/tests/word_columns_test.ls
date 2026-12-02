@@ -1,9 +1,9 @@
-import columns: ~~.mod_columns
-import model: ~~.mod_model
-import files: ~~.mod_io
-import page: ~~.mod_page
-import ruler: ~~.mod_ruler
-import stories: ~~.mod_stories
+import columns: ~~.columns
+import model: ~~.model
+import files: ~~.io
+import page: ~~.page
+import ruler: ~~.ruler
+import stories: ~~.stories
 import lambda.editor.core.doc
 import lambda.editor.model
 import lambda.editor.core.source_pos

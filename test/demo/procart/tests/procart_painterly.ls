@@ -1,5 +1,5 @@
 // painterly brushes, image analysis and stroke plans are pure and replay from a seed.
-import P: ~~.mod_painterly
+import P: ~~.painterly_module
 
 fn finite(xs) bool => all([for (v in xs) v - v == 0.0])
 fn in_unit(xs) bool => all([for (v in xs) v >= 0.0 and v <= 1.0]);

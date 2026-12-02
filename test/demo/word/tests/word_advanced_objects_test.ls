@@ -1,9 +1,9 @@
-import model: ~~.mod_model
-import shapes: ~~.mod_shapes
-import stories: ~~.mod_stories
-import equation: ~~.mod_equation
-import art: ~~.mod_wordart
-import files: ~~.mod_io
+import model: ~~.model
+import shapes: ~~.shapes
+import stories: ~~.stories
+import equation: ~~.equation
+import art: ~~.wordart
+import files: ~~.io
 import lambda.editor.core.doc
 import lambda.editor.core.step
 

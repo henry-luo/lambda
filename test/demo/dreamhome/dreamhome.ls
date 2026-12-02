@@ -4,15 +4,15 @@
 // orbiting over it or walking through it at eye height.
 import dom
 import radiant
-import resources: ~~.mod_resources
-import D: ~~.mod_document
-import A: ~~.greetings.mod_art
-import C: .mod_catalog
-import M: .mod_model
-import T: .mod_templates
-import P: .mod_plan
-import S: .mod_scene
-import ui: .mod_ui
+import resources: ~~.resources
+import D: ~~.document
+import A: ~~.greetings.art
+import C: .catalog
+import M: .model
+import T: .templates
+import P: .plan
+import S: .scene
+import ui: .ui
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "dreamhome.css"), 'text')^

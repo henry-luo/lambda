@@ -1,5 +1,5 @@
-import sprites: ~~.mod_sprites
-import geo: ~~.mod_geometry
+import sprites: ~~.sprites
+import geo: ~~.geometry
 let images = input("test/demo/doom/data/images.json", 'json')^
 let visuals = input("test/demo/doom/data/visuals.json", 'json')^
 let marine = {x: 0, y: 0, facing: 0, type: 3004, ai: {state: "idle"}, dead_at: null, collected: false}

@@ -1,16 +1,16 @@
 import dom
-import resources: ~~.mod_resources
+import resources: ~~.resources
 import office_style: lambda.ui.workspace.office
 import ribbon_style: lambda.ui.workspace.ribbon_style
-import m: .mod_model
-import f: .mod_formula
-import app: .mod_app
-import v: .mod_view
+import m: .model
+import f: .formula
+import app: .app
+import v: .view
 import overflow: lambda.ui.workspace.ribbon_overflow
-import selection: .mod_selection
-import sizing: .mod_resize
-import pane_resize: .mod_split_pane
-import window: .mod_window
+import selection: .selection
+import sizing: .resize
+import pane_resize: .split_pane
+import window: .window
 import virtual: lambda.ui.core.virtual_grid
 import focus: lambda.ui.core.focus
 import interaction: lambda.ui.core.interaction

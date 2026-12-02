@@ -1,4 +1,4 @@
-/* Dreamhome: the planner chrome. Sizes match CHROME in mod_ui.ls. */
+/* Dreamhome: the planner chrome. Sizes match CHROME in ui.ls. */
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; color: #1f2937; background: #eef1f5; }
 button { font: inherit; color: inherit; cursor: pointer; }

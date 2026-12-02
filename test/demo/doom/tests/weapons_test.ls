@@ -1,7 +1,7 @@
-import fixture: .mod_fixture
-import weapons: ~~.mod_weapons
-import combat: ~~.mod_combat
-import controls: ~~.mod_input
+import fixture: ._fixture
+import weapons: ~~.weapons
+import combat: ~~.combat
+import controls: ~~.input
 let images = input("test/demo/doom/data/images.json", 'json')^
 let level = fixture.level()
 let arena = fixture.map_data(level)

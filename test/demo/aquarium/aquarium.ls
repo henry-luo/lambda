@@ -1,9 +1,9 @@
 // lambda demo aquarium — native scene, editor state and frame callbacks in Lambda.
 import dom
 import camera: lambda.scene.camera
-import model: .mod_model
-import present: .mod_present
-import ui: .mod_ui
+import model: .model
+import present: .present
+import ui: .ui
 
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target),"aquarium")
 pn publish(owner,st) {

@@ -1,9 +1,9 @@
-// The mail demo's account task (test/demo/mail/mod_sync.ls) for an OAuth
+// The mail demo's account task (test/demo/mail/sync.ls) for an OAuth
 // account against the fake servers of test_mail.py: it trades the saved
 // refresh token for an access token, logs in to IMAP with it, and syncs the
 // Inbox. The refresh token goes to a test-only Keychain service, removed after.
 import secret: lambda.io.secret
-import sync: ~~.demo.mail.mod_sync
+import sync: ~~.demo.mail.sync
 
 let SERVICE = "Lambda Mail (oauth test)"
 

@@ -1,9 +1,9 @@
 // Run: ./lambda.exe view test/demo/procart/plants.ls
 import dom
-import ui: .mod_ui
-import botany: .mod_plants
-import draw: .mod_botanical
-import three: .mod_botanical3d
+import ui: .ui
+import botany: .plants_module
+import draw: .botanical
+import three: .botanical3d
 
 // HTML boolean attributes are present only when enabled, including in native view.
 fn action(id, text, disabled = false) element => <button *:(if (disabled) {disabled:true} else {}),type:"button",'data-act':id,text>

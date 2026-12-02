@@ -106,8 +106,8 @@ until saved; closing the window does not autosave.
 
 ## Implementation
 
-`draw.ls` owns event procedures and session state. `mod_scene.ls` produces the
-HTML shell and SVG; `mod_present.ls` updates retained controls and the page.
+`draw.ls` owns event procedures and session state. `scene.ls` produces the
+HTML shell and SVG; `present.ls` updates retained controls and the page.
 Page sizing publishes first; a requested frame applies the camera against the
 committed layout. Reading bounds immediately after sizing still exposes the
 previous layout, so startup scrolling must wait for that commit (**D7.1.1,
@@ -123,8 +123,8 @@ code now lives under `lmd/package/editor/draw/`, exposed through
 retains its examples, application shell, inspector, file actions, and theme; its
 old helper modules forward to the package. The model uses immutable document values
 (**S1.4**) and reuses `lambda.editor` drawing commands, transactions, history,
-geometry and connector routing. `mod_shapes.ls` shares contour geometry between
-painting, hit tests and boundary attachment; `mod_paint.ls` supplies SVG
+geometry and connector routing. `shapes.ls` shares contour geometry between
+painting, hit tests and boundary attachment; `paint.ls` supplies SVG
 patterns, marker definitions, line styles and text. Each completed drag records one transaction;
 Escape restores the pre-drag document. File restore validates geometry,
 unique identities, supported styles and connector endpoints before replacing

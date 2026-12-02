@@ -1,7 +1,7 @@
 // flower morphology is seeded and shared by both drawing modes (S12.1.1v3, PG2).
-import B: ~~.mod_plants
-import solids: ~~.mod_plant_solids
-import bloom: ~~.mod_bloom
+import B: ~~.plants_module
+import solids: ~~.plant_solids
+import bloom: ~~.bloom
 import transforms: lambda.scene.transform
 import camera: lambda.scene.camera
 

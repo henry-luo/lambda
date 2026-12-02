@@ -1,6 +1,6 @@
 // Estuary Bridge: the asphalt must sit above the deck slab throughout the span.
-import roads: ~~.~~.demo.midtown.mod_roads
-import mesh: ~~.~~.demo.midtown.mod_land_mesh
+import roads: ~~.~~.demo.midtown.roads
+import mesh: ~~.~~.demo.midtown.land_mesh
 
 let bridge = [for (st in roads.STRUCTURES where st.kind == "cable") st][0]
 let deck = mesh.cable_bridge(bridge)^.deck

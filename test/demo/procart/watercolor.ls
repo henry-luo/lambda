@@ -4,11 +4,11 @@
 // studies paint themselves; drag on the paper to paint. The sheet advances in a frame handler,
 // because each time step updates it in place (S12.1.1v3 / S12.1.3).
 import dom
-import resources: ~~.mod_resources
-import W: .mod_watercolor
+import resources: ~~.resources
+import W: .watercolor_module
 import wc: lambda.procart.watercolor
-import ui: .mod_ui
-import workshop: .mod_workshop
+import ui: .ui
+import workshop: .workshop
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = input(url_resolve(BASE, "watercolor.css"), 'text')^

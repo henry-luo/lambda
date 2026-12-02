@@ -1,8 +1,8 @@
-import focused: ~~.mod_context
-import model: ~~.mod_model
-import shapes: ~~.mod_shapes
-import equation: ~~.mod_equation
-import art: ~~.mod_wordart
+import focused: ~~.context
+import model: ~~.model
+import shapes: ~~.shapes
+import equation: ~~.equation
+import art: ~~.wordart
 import lambda.editor.core.doc
 import lambda.editor.core.step
 import lambda.editor.model

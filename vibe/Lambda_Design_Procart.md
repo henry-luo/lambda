@@ -12,8 +12,8 @@ Artworks are authored with domain tags: `flower`, `tree`, `stone` and `grass`.
 what an object is; its recipe selects the algorithm and its parameter defaults.
 
 The first implementation lives under `test/demo/procart/`. Its actual type
-schema is [mod_composition_schema.ls](../test/demo/procart/mod_composition_schema.ls);
-the semantic resolver is [mod_composition.ls](../test/demo/procart/mod_composition.ls).
+schema is [mod_composition_schema.ls](../test/demo/procart/composition_schema.ls);
+the semantic resolver is [mod_composition.ls](../test/demo/procart/composition.ls).
 The complete saved scene is [meadow.mark](../test/demo/procart/meadow.mark).
 The display page loads this literal Mark file; loading does not evaluate a
 Lambda script or execute a function stored in the artwork.

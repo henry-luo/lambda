@@ -21,7 +21,7 @@ Procedural generation builds content from algorithms and a seed instead of autho
 | Ear-clipping triangulation, polygon tests, clipping | `lmd/package/chart/geometry.ls` | Chart geometry |
 | Mesh isolines (marching over faces) | `lmd/package/chart/mesh_contour.ls` | Chart contour marks |
 | Exact orientation / incircle predicates | `math.orient2d`, `math.orient3d`, `math.incircle` | Robust geometry signs |
-| Ad-hoc PRNGs | `chart/network.ls` (`randoms`, Park–Miller), `test/demo/photo-album/mod_collage.ls` (`rand`, an LCG hash), `math.random(seed + i)` in demos | One-off randomness per consumer |
+| Ad-hoc PRNGs | `chart/network.ls` (`randoms`, Park–Miller), `test/demo/photo-album/collage.ls` (`rand`, an LCG hash), `math.random(seed + i)` in demos | One-off randomness per consumer |
 
 The package gives these a single home, adds the standard algorithm families, and fixes one determinism contract for all of them (PG2). Its consumers are the demos, `lambda.image` (rasters), `lambda.chart` (heatmaps, contours), `lambda.scene` (terrain meshes), `lambda.doc.tikz` (L-systems), SVG output, and user scripts.
 
@@ -143,7 +143,7 @@ Each noise and sampling family has two levels: a **point function** (`noise.simp
 
 **Current profile, accepted 2026-10-28.** A literal Mark document stores versioned recipes and seeded `flower`, `tree`, `stone` and `grass` objects, recursively composed through `group` elements under `meadow`. The artwork contains data; generator implementations remain code. Loading a document does not execute a Lambda function embedded in it. Generation is pure (**S12.1.1v3 / PG4**).
 
-The first profile is implemented under `test/demo/procart/`: [schema](../test/demo/procart/mod_composition_schema.ls), [resolver](../test/demo/procart/mod_composition.ls), [model](../test/demo/procart/mod_meadow.ls) and [complete saved meadow](../test/demo/procart/meadow.mark). These are application modules, not additional `lambda.procart` exports. [Semantic scene design PG11.1–PG11.8](Lambda_Design_Procart.md) gives the rationale; the [implementation record](impl/Lambda_Impl_Procart_Meadow.md) records qualification and remaining failures.
+The first profile is implemented under `test/demo/procart/`: [schema](../test/demo/procart/composition_schema.ls), [resolver](../test/demo/procart/composition.ls), [model](../test/demo/procart/meadow_module.ls) and [complete saved meadow](../test/demo/procart/meadow.mark). These are application modules, not additional `lambda.procart` exports. [Semantic scene design PG11.1–PG11.8](Lambda_Design_Procart.md) gives the rationale; the [implementation record](impl/Lambda_Impl_Procart_Meadow.md) records qualification and remaining failures.
 
 **Structural schema.** The standalone type-only schema uses ordinary recursive element types (**S2.6.1v2 / S11.4.12**):
 

@@ -1,4 +1,4 @@
-import model: ~~.mod_model
+import model: ~~.model
 let initial = model.history()
 let warm = {*:model.recipe(),preset:"warm"}
 let edited = model.commit_edit(initial,warm)

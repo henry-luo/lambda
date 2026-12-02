@@ -1,8 +1,8 @@
 // ./lambda.exe view test/demo/chart/normal.ls
 import chart: lambda.chart.chart
 import vega: lambda.chart.vega
-import gallery: .mod_gallery
-import catalog: .mod_catalog
+import gallery: .gallery
+import catalog: .catalog
 
 fn has_keyframes(entry) => entry.previous != null or entry.spec.timeline != null
 let motion = catalog.charts |: has_keyframes(~);

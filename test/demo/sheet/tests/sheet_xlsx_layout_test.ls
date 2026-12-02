@@ -1,11 +1,11 @@
 // XLSX layout and differential formatting survive import and editable JSON (D11.1.2).
 import x: lambda.doc.xlsx
-import files: ~~.mod_io
-import m: ~~.mod_model
-import f: ~~.mod_formula
-import c: ~~.mod_conditional
-import win: ~~.mod_window
-import layout: ~~.mod_grid_layout
+import files: ~~.io
+import m: ~~.model
+import f: ~~.formula
+import c: ~~.conditional
+import win: ~~.window
+import layout: ~~.grid_layout
 import grid: lambda.ui.core.virtual_grid
 
 let parsed=x.convert("test/input/xlsx/layout.xlsx")^

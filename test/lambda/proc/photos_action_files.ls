@@ -1,4 +1,4 @@
-import files: ~~.~~.demo.photos.mod_files
+import files: ~~.~~.demo.photos.files
 import io
 pn main() {
     io.mkdir("temp/photos") ^ { null }

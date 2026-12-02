@@ -1,12 +1,12 @@
 // The Greetings studio's pure parts: the catalog, assembling a card, card
 // edits, reshaping, undo history, colour arithmetic and file names.
-import A: ~~.mod_art
-import T: ~~.mod_templates
-import M: ~~.mod_model
-import R: ~~.mod_render
-import D: ~~.~~.mod_document
-import E: ~~.mod_effects
-import P: ~~.mod_popup
+import A: ~~.art
+import T: ~~.templates
+import M: ~~.model
+import R: ~~.render
+import D: ~~.~~.document
+import E: ~~.effects
+import P: ~~.popup
 
 let ART_KEYS = [for (a in A.ART) a.key]
 fn art_keys(items) => [for (it in items where it.kind == "art") it.art]

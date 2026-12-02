@@ -1,7 +1,7 @@
-import fixture: .mod_fixture
-import camera: ~~.mod_camera
-import controls: ~~.mod_input
-import sim: ~~.mod_sim
+import fixture: ._fixture
+import camera: ~~.camera
+import controls: ~~.input
+import sim: ~~.sim
 let level = fixture.level()
 let game = fixture.game(level)
 let follow = camera.cycle(game)

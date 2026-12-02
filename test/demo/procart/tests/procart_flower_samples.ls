@@ -1,9 +1,9 @@
 // four reference-inspired architectures retain seeded, pure construction (S12.1.1v3).
-import B: ~~.mod_plants
-import solids: ~~.mod_plant_solids
-import bloom: ~~.mod_bloom
+import B: ~~.plants_module
+import solids: ~~.plant_solids
+import bloom: ~~.bloom
 import camera: lambda.scene.camera
-import three: ~~.mod_botanical3d
+import three: ~~.botanical3d
 import scene: lambda.scene
 
 let ids = ["lupin","bluecrown","rosette","lotus"];

@@ -1,5 +1,5 @@
-import motion: ~~.mod_motion
-import game: ~~.mod_model
+import motion: ~~.motion
+import game: ~~.model
 
 let a = {x:0.0,y:0.0,kind:"funnel"}
 let b = {x:0.0,y:160.0,kind:"bin"}

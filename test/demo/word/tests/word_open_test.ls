@@ -1,7 +1,7 @@
-import storage: ~~.mod_io
-import opening: ~~.mod_open
-import picker: ~~.mod_file_picker
-import model: ~~.mod_model
+import storage: ~~.io
+import opening: ~~.open
+import picker: ~~.file_picker
+import model: ~~.model
 
 let source = "test/demo/word/tests/import.md"
 let original = storage.read_document(source)^

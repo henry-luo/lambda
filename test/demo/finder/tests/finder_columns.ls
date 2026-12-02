@@ -1,4 +1,4 @@
-import m: ~~.mod_model
+import m: ~~.model
 
 let rows = [{name:"Assets",path:"/demo/Assets",dir:true,size:0,kind:"Folder"},
     {name:"Projects",path:"/demo/Projects",dir:true,size:0,kind:"Folder"},

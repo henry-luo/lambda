@@ -1,6 +1,6 @@
 // Model checks for the Readability demo: page loading, reader availability,
 // per-tab reader mode, appearance settings and keyboard shortcuts.
-import model: ~~.mod_model
+import model: ~~.model
 
 let pages = model.load_pages("file://" ++ sys.proc.self.cwd ++ "/test/demo/readability/")^;
 [for (p in pages) {id: p.id, readerable: p.readerable, article: p.article != null}];

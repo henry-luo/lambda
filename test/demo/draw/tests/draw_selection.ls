@@ -1,6 +1,6 @@
-import model: ~~.mod_model
+import model: ~~.model
 import geom: lambda.editor.draw.geometry
-import scene: ~~.mod_scene
+import scene: ~~.scene
 let st = model.initial()
 let ids = ["n1","n2","n3","e1","e2"]
 let grouped = model.select_ids(st,ids)

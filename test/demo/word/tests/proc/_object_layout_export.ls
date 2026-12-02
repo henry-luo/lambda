@@ -1,8 +1,8 @@
-import fixture: ~~.fixtures.mod_export
-import files: ~~.~~.mod_io
-import model: ~~.~~.mod_model
-import groups: ~~.~~.mod_group_data
-import layout: ~~.~~.mod_object_layout
+import fixture: ~~.fixtures._export
+import files: ~~.~~.io
+import model: ~~.~~.model
+import groups: ~~.~~.group_data
+import layout: ~~.~~.object_layout
 import image: lambda.editor.image
 import lambda.editor.model
 import lambda.editor.core.source_pos

@@ -1,7 +1,7 @@
-import f: ~~.mod_formula
-import m: ~~.mod_model
-import cf: ~~.mod_conditional
-import dates: ~~.mod_formula_date
+import f: ~~.formula
+import m: ~~.model
+import cf: ~~.conditional
+import dates: ~~.formula_date
 // Each test formula is in A1 unless its row is supplied.
 fn call_count(st,row=0) any^ => len(st.cache.samples.sheet1["0"][string(row)]["0"] or {})
 function() {

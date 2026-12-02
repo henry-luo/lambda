@@ -18,7 +18,7 @@ def prepare(source, destination, dense):
     for path in source.iterdir():
         if path.suffix in (".ls", ".css"):
             shutil.copyfile(path, destination / path.name)
-    shutil.copyfile(SOURCE.parent / "mod_resources.ls", destination.parent / "mod_resources.ls")
+    shutil.copyfile(SOURCE.parent / "resources.ls", destination.parent / "resources.ls")
     path = destination / "draw.ls"
     script = path.read_text()
     start, end = script.index("on pointermove(evt) {"), script.index("on pointerup(evt) {")
@@ -31,7 +31,7 @@ def prepare(source, destination, dense):
     handler = handler.replace(marker, '    print("DRAW_MOVE " ++ string((clock()-measured)*1000) ++ "\\n")\n' + marker)
     path.write_text(script[:start] + handler + script[end:])
     if dense:
-        path = destination / "mod_model.ls"
+        path = destination / "model.ls"
         script = path.read_text()
         start, end = script.index("pub fn starter()"), script.index("pub fn showcase()")
         starter = '''pub fn starter() => drawing([

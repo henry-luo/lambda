@@ -1,6 +1,6 @@
 // Excel LAMBDA values use lexical bindings and the dynamic call path.
-import m: ~~.mod_model
-import f: ~~.mod_formula
+import m: ~~.model
+import f: ~~.formula
 
 fn make_named(sheet,book) {
     function calculate(expr) any^ => f.display({*:sheet,workbook:book,cells:[{row:0,col:0,raw:expr}]},0,0)

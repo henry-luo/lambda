@@ -1,8 +1,8 @@
-import m: ~~.~~.demo.slides.mod_model
-import ins: ~~.~~.demo.slides.mod_insert
-import data: ~~.~~.demo.slides.mod_insert_data
+import m: ~~.~~.demo.slides.model
+import ins: ~~.~~.demo.slides.insert
+import data: ~~.~~.demo.slides.insert_data
 import slide: lambda.slide
-import h: ~~.~~.demo.slides.mod_home
+import h: ~~.~~.demo.slides.home
 
 let base = m.initial()
 fn added(kind,p={}) any^ => ins.insert(base,kind,p)^

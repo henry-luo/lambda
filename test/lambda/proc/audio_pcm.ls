@@ -1,6 +1,6 @@
 // D9.5.6: PCM ownership and exact Soundflow-compatible mono encoding.
 import pcm: lambda.audio.pcm
-import synth: ~~.~~.demo.soundflow.mod_synth
+import synth: ~~.~~.demo.soundflow.synth
 pn main() {
  let samples=[0.0,0.5,-0.5,1.0,-1.0]
  let bytes=pcm.wav(samples,8000)^

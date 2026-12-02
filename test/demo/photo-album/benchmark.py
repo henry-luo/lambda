@@ -70,8 +70,8 @@ def prepare():
     for path in SOURCE.iterdir():
         if path.suffix in (".ls", ".css") and not path.name.startswith("_") or path.name == "world-outline.json":
             shutil.copyfile(path, app / path.name)
-    # modules import ~~.mod_resources, ~~.mod_publish and ~~.mod_midi from the demo collection's root
-    for shared in ("mod_resources.ls", "mod_publish.ls", "mod_midi.ls"):
+    # modules import ~~.resources, ~~.mod_publish and ~~.mod_midi from the demo collection's root
+    for shared in ("resources.ls", "publish.ls", "midi.ls"):
         shutil.copyfile(ROOT / "test/demo" / shared, WORK / shared)
     entry = app / "photo-album.ls"
     source = entry.read_text()

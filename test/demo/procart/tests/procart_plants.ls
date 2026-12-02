@@ -1,5 +1,5 @@
 // botanical growth, seed replay and display-only controls (S12.1.1v3, PG2).
-import B: ~~.mod_plants
+import B: ~~.plants_module
 
 let st = B.initial()
 let next = B.command(st,"next")

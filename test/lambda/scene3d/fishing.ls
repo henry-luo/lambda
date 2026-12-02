@@ -2,13 +2,13 @@
 // pose geometry and clips, the sea otter's rig and clips, and the pure game step through rowing, a cast,
 // a reel-in, the otter's dives, and a staged bite that the strike assist lands and releases. The step runs at a fixed 1/60 s with no host, so
 // it is deterministic; values are rounded so interpreter and JIT tiers print the same text.
-import w: ~~.~~.demo.fishing.mod_world
-import fish: ~~.~~.demo.fishing.mod_fish
-import angler: ~~.~~.demo.fishing.mod_angler
-import sim: ~~.~~.demo.fishing.mod_sim
-import otter: ~~.~~.demo.fishing.mod_otter
-import boat: ~~.~~.demo.fishing.mod_boat
-import scene: ~~.~~.demo.fishing.mod_scene
+import w: ~~.~~.demo.fishing.world
+import fish: ~~.~~.demo.fishing.fish
+import angler: ~~.~~.demo.fishing.angler
+import sim: ~~.~~.demo.fishing.sim
+import otter: ~~.~~.demo.fishing.otter
+import boat: ~~.~~.demo.fishing.boat
+import scene: ~~.~~.demo.fishing.scene
 import s: lambda.scene
 
 fn r2(x) => round(x * 100.0) / 100.0

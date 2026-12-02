@@ -1,4 +1,4 @@
-import m: ~~.mod_model
+import m: ~~.model
 
 let rows = [
     {name:"zeta.txt",path:"/demo/zeta.txt",dir:false,size:2048,modified:"2026-03-01",kind:"Text document"},

@@ -1,6 +1,6 @@
 // Test host supplies isolated paths and in-memory keys; production uses the OS vault.
-import demo: ~~.mod_agent
-import profile: ~~.mod_profile
+import demo: ~~.agent
+import profile: ~~.profile
 import peer: lambda.sync.peer_agent
 import cli: lambda.sync.cli
 import identity: lambda.sync.peer_identity

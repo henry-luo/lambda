@@ -1,6 +1,6 @@
 import s: lambda.scene
-import assets: ~~.mod_assets
-import data: ~~.mod_data
+import assets: ~~.assets
+import data: ~~.data
 
 // Golden batches have no entry-script argv; fixtures resolve from the harness working directory.
 let base = "file://" ++ sys.proc.self.cwd ++ "/test/demo/scene3d/cellscope/"

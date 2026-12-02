@@ -9,9 +9,9 @@ import dom
 import workspace_shell: lambda.ui.workspace.shell
 import archive: lambda.archive
 import store: lambda.archive.store
-import resources: ~~.mod_resources
-import model: .mod_model
-import ui: .mod_ui
+import resources: ~~.resources
+import model: .model
+import ui: .ui
 
 let BASE = url_resolve(resources.entry_uri()^, "./")
 let CSS = workspace_shell.css ++ input(url_resolve(BASE, "archive.css"), 'text')^

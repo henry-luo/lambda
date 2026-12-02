@@ -139,11 +139,11 @@ unaccepted sends are not durable across app termination.
 
 - `chat.ls`: document-owned tasks, participant state and event handlers
   (**S13.3.1v2**, **S12.1.3v2**).
-- `server.ls`, `mod_config.ls`: standalone server and environment configuration.
-- `mod_files.ls`: attachment selection and explicit saves, reusing Finder's
+- `server.ls`, `config.ls`: standalone server and environment configuration.
+- `files.ls`: attachment selection and explicit saves, reusing Finder's
   path/listing helpers; `lambda.chat.attachment`: bounded ZIP/image preparation
   and service-side validation (**D9.3.4**, **S12.1.1v3**).
-- `mod_ui.ls`, `chat.css`: native conversation UI and responsive layout.
+- `ui.ls`, `chat.css`: native conversation UI and responsive layout.
 - `lambda.chat`: reusable local service/client and pure message transitions.
 - `lambda.io.websocket`: native procedural transport (**D9.3.4**), including
   verified `wss://` client connections. The demo uses plain loopback WS;

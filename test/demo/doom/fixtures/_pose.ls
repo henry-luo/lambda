@@ -1,13 +1,13 @@
 // Offline capture fixture: use the actual scene/presenter and export its writes.
 import dom
-import data: ~~.mod_data
-import game_state: ~~.mod_state
-import world: ~~.mod_world
-import sim: ~~.mod_sim
-import scene: ~~.mod_scene
-import present: ~~.mod_present
-import camera: ~~.mod_camera
-import mechanics: ~~.mod_mechanics
+import data: ~~.data
+import game_state: ~~.state
+import world: ~~.world
+import sim: ~~.sim
+import scene: ~~.scene
+import present: ~~.present
+import camera: ~~.camera
+import mechanics: ~~.mechanics
 let BASE = url_resolve(data.entry_uri()^, "../")
 let RULES = data.rules(BASE)^
 let VISUALS = data.visuals(BASE)^

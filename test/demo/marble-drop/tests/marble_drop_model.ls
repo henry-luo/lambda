@@ -1,5 +1,5 @@
-import game: ~~.mod_model
-import sound: ~~.mod_sound
+import game: ~~.model
+import sound: ~~.sound
 
 fn advance(st, count = 100) => reduce([st,*[for (i in 1 to count) i]],(s,unused)any^ =>game.tick(s))
 fn send(st, inlet, color) any^ => advance(game.drop(st,inlet,color))

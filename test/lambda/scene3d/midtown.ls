@@ -3,20 +3,20 @@
 // the city (land, loop road, bridges, tunnel, open-road traffic). Values are rounded so interpreter
 // and JIT tiers print the same text.
 import s: lambda.scene
-import city: ~~.~~.demo.midtown.mod_city
-import v: ~~.~~.demo.midtown.mod_vehicle
-import tr: ~~.~~.demo.midtown.mod_traffic
-import pd: ~~.~~.demo.midtown.mod_peds
-import ms: ~~.~~.demo.midtown.mod_mission
-import cam: ~~.~~.demo.midtown.mod_camera
-import sc: ~~.~~.demo.midtown.mod_scene
-import present: ~~.~~.demo.midtown.mod_present
-import u: ~~.~~.demo.midtown.mod_util
-import world: ~~.~~.demo.midtown.mod_world
-import roads: ~~.~~.demo.midtown.mod_roads
-import land: ~~.~~.demo.midtown.mod_land
-import rt: ~~.~~.demo.midtown.mod_route
-import scenery: ~~.~~.demo.midtown.mod_scenery
+import city: ~~.~~.demo.midtown.city
+import v: ~~.~~.demo.midtown.vehicle
+import tr: ~~.~~.demo.midtown.traffic
+import pd: ~~.~~.demo.midtown.peds
+import ms: ~~.~~.demo.midtown.mission
+import cam: ~~.~~.demo.midtown.camera
+import sc: ~~.~~.demo.midtown.scene
+import present: ~~.~~.demo.midtown.present
+import u: ~~.~~.demo.midtown.util
+import world: ~~.~~.demo.midtown.world
+import roads: ~~.~~.demo.midtown.roads
+import land: ~~.~~.demo.midtown.land
+import rt: ~~.~~.demo.midtown.route
+import scenery: ~~.~~.demo.midtown.scenery
 
 fn r2(x) => round(x * 100.0) / 100.0
 fn drive_ticks(car, controls, ticks) any^ => reduce([car, *[for (i in 1 to ticks) i]], (c, i) any^ => v.step(c, controls, 1.0 / 60.0))

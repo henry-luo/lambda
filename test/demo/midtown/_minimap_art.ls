@@ -1,9 +1,9 @@
 // Render the city and region together into the static minimap asset. See the README for the command.
-import u: .mod_util
-import city: .mod_city
-import land: .mod_land
-import roads: .mod_roads
-import minimap: .mod_minimap
+import u: .util
+import city: .city
+import land: .land
+import roads: .roads
+import minimap: .minimap
 
 let PLAN_HALF = city.SHORE + 30.0
 fn kind_fill(kind) => if (kind == "P") "#4d7a45" else if (kind == "X") "#8a7967" else if (kind == "S" or kind == "I") "#4a4c52"

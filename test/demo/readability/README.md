@@ -44,8 +44,8 @@ The entry script loads every page once at start-up. For each page it runs `reada
 | File | Purpose |
 | --- | --- |
 | `readability.ls` | Entry point: loads the pages, the reactive view and its click and key handlers |
-| `mod_model.ls` | Page catalog, loading through the package, per-tab reader state, settings, shortcuts, date and reading-time labels |
-| `mod_ui.ls` | Tab strip, address bar and reader toggle, the original-page frame, and the reader view |
+| `model.ls` | Page catalog, loading through the package, per-tab reader state, settings, shortcuts, date and reading-time labels |
+| `ui.ls` | Tab strip, address bar and reader toggle, the original-page frame, and the reader view |
 | `readability.css` | Browser chrome and the reader themes |
 | `articles/` | The four sample pages and their SVG illustrations |
 | `tests/` | Model golden and the native replay |

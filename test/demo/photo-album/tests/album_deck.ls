@@ -1,7 +1,7 @@
 // Slideshow deck generation over the fixture: slide plan, layouts, transitions, morph pairs,
 // notes and credits, a successful lambda.slide compile, and a Mark round trip of the saved form.
-import L: ~~.mod_library
-import D: ~~.mod_deck
+import L: ~~.library
+import D: ~~.deck
 import slide: lambda.slide
 
 let manifest = input("test/demo/photo-album/fixture/photos.json", 'json')^

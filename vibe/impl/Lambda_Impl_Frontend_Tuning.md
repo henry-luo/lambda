@@ -185,7 +185,7 @@ The debug build reaches the 10 ms target on four of the five modules. The baseli
 | [render.ls](../../lmd/package/doc/latex/render.ls) | 3.275 → 3.199 | 15.180 → 6.373 | 18.476 → 9.561 | 11/11 | 17.836 → 9.119 |
 | [digest.ls](../../lmd/package/doc/latex/tex_engine/digest.ls) | 2.862 → 2.811 | 14.428 → 4.899 | 17.294 → 7.726 | 11/11 | 16.619 → 7.264 |
 | [commands.ls](../../lmd/package/editor/core/commands.ls) | 2.442 → 2.264 | 7.890 → 3.637 | 10.335 → 5.911 | 11/11 | 9.795 → 5.583 |
-| [mod_ui.ls](../../test/demo/word/mod_ui.ls) | 1.529 → 1.515 | 6.548 → 4.354 | 8.075 → 5.861 | 11/11 | 7.699 → 5.600 |
+| [mod_ui.ls](../../test/demo/word/ui.ls) | 1.529 → 1.515 | 6.548 → 4.354 | 8.075 → 5.861 | 11/11 | 7.699 → 5.600 |
 
 - Resolving a conditional used to compute its diagnostic line before testing the condition's type. A sample of repeated `expansion.ls` loads attributed 502 leaf samples to that scan. Deferring it cut the paired debug median from 42.55 ms to 23.51 ms on its own. Actual resolver diagnostics and raise sites now use a lazily built table of line start byte offsets in the syntax scratch arena. Diagnostic printing finds the first context line once, then advances through the excerpt (S3.2, S7.4.4). [Initial profile](../../temp/lambda_frontend_top5/expansion.sample), [lint-only pairs](../../temp/lambda_frontend_top5/debug-lint-pairs.jsonl)
 - Runtime system function registration records unique callable values in the existing name index, including overload collisions with compiler-only definitions. Local identifier resolution reuses its interned name. A resolver prepares built-in module descriptors once per unit and still consults the live registry. These changes reuse the lookup rules in D5.6.2, D9.3.4, S12.3.7 and S17.2.1.

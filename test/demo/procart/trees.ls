@@ -1,9 +1,9 @@
 // Run: ./lambda.exe view test/demo/procart/trees.ls
 import dom
-import resources: ~~.mod_resources
-import ui: .mod_ui
-import T: .mod_trees
-import viewer: .mod_scene_view
+import resources: ~~.resources
+import ui: .ui
+import T: .trees_module
+import viewer: .scene_view
 let DOCUMENTS=map([for (item in T.CATALOG) (item.id,input(url_resolve(resources.entry_uri()^,"samples/"++item.file),'mark')^)])
 view <tree_studio>() any^ state st:(T.initial(DOCUMENTS)^) {
  <body <div class:"app grammar-app tree-app",

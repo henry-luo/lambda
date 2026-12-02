@@ -1,5 +1,5 @@
 // a saved material study exercises mineral atlases and instanced plant surfaces together (PG14).
-import G: ~~.mod_grammar
+import G: ~~.grammar_module
 import scene: lambda.procart.scene
 import native: lambda.scene
 let source=input("test/demo/procart/samples/surfaces.mark",'mark')^

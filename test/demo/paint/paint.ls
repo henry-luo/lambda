@@ -3,10 +3,10 @@
 // through dom.set_canvas_pixels_rect, so only changed pixels are uploaded and repainted (PE7).
 import dom
 import paint: lambda.paint
-import resources: ~~.mod_resources
-import model: .mod_model
-import ui: .mod_ui
-import present: .mod_present
+import resources: ~~.resources
+import model: .model
+import ui: .ui
+import present: .present
 import watercolor: lambda.procart.watercolor
 
 let BASE = url_resolve(resources.entry_uri()^, ".")

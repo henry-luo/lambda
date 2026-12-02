@@ -1,5 +1,5 @@
-import m: ~~.mod_model
-import scene: ~~.mod_scene
+import m: ~~.model
+import scene: ~~.scene
 
 let a = m.make_object("o2","rect",{x:100.0,y:100.0,width:80.0,height:60.0})
 let b = m.make_object("o3","ellipse",{x:240.0,y:120.0,width:70.0,height:50.0})

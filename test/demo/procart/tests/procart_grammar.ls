@@ -1,5 +1,5 @@
 // saved recipes, registered living objects and primitive scenes use one pipeline (PG12).
-import G: ~~.mod_grammar
+import G: ~~.grammar_module
 import scene: lambda.procart.scene
 import native: lambda.scene
 let docs=map([for (id in ["primitives","ribbons","branchwork","garden"]) (id,input("test/demo/procart/samples/"++id++".mark",'mark')^)])

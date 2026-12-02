@@ -1,16 +1,16 @@
 // S12.1.3v2/S13.3.1v2: views are pure; a document-owned task holds the session.
 import dom
-import resources: ~~.mod_resources
+import resources: ~~.resources
 import grid: lambda.ui.core.virtual_grid
 import grid_view: lambda.ui.core.virtual_grid_view
 import gesture: lambda.ui.core.virtual_grid_gesture
-import capture: ~~.mod_splitter
-import model: .mod_model
-import tabs_model: .mod_tabs
-import session: .mod_session
-import changes: .mod_edit
-import exports: .mod_export
-import profiles: .mod_profiles
+import capture: ~~.splitter
+import model: .model
+import tabs_model: .tabs
+import session: .session
+import changes: .edit
+import exports: .export
+import profiles: .profiles
 
 let BASE=url_resolve(resources.entry_uri()^,".")
 let SAMPLE=slice(url_resolve(BASE,"sample.sqlite"),7)^
