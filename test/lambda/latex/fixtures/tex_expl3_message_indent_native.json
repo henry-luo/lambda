@@ -1,0 +1,437 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{short}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  short",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  short\n\nFor immediate help type H <return>",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{short}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    short\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one\\\\two}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  one",
+          "(demo)                    two",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  one\n(demo)                    two\n\nFor immediate help type H <return>",
+            "offset": 129,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{one\\\\two}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    one\n    two\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 129,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{before~\\iow_indent:n{nested}~after}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  before  nested  after",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  before  nested  after\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{before~\\iow_indent:n{nested}~after}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    before  nested  after\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{head~\\iow_indent:n{middle}~tail}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error: head  middle  tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: head  middle  tail\n\nFor immediate help type H <return>",
+            "offset": 137,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Oops}{head~\\iow_indent:n{middle}~tail}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nhead  middle  tail\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 137,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{short}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  short",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  short\n\nFor immediate help type H <return>",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{short}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    short\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one\\\\two}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  one",
+          "(demo)                    two",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  one\n(demo)                    two\n\nFor immediate help type H <return>",
+            "offset": 129,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{one\\\\two}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    one\n    two\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 129,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{60}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{short}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  short",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  short\n\nFor immediate help type H <return>",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{60}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{short}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    short\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{60}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one\\\\two}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  one",
+          "(demo)                    two",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  one\n(demo)                    two\n\nFor immediate help type H <return>",
+            "offset": 129,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{60}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{one\\\\two}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    one\n    two\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 129,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\l__iow_one_indent_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->    ",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_use:N\\l__iow_one_indent_int\\ExplSyntaxOff",
+      "tex": {
+        "text": "4",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_to_str:V\\l__iow_one_indent_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "    ",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{a~longer~line~of~words~that~wraps~around~when~the~target~width~is~small}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    a longer line of words that wraps around when the target width is small\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 192,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one\\\\\\\\two}}{Help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp\n]",
+        "messages": [
+          "! Package demo Error:  one",
+          "(demo)                ",
+          "(demo)                    two",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  one\n(demo)                \n(demo)                    two\n\nFor immediate help type H <return>",
+            "offset": 131,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{one\\\\\\\\two}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    one\n\n    two\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 131,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{60}\\msg_new:nnnn{demo}{oops}{Oops}{\\iow_indent:n{a~longer~line~of~words~that~wraps~around~when~the~target~width~is~small}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n    a longer line of words that wraps around when the target\n    width is small\n]",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nFor immediate help type H <return>",
+            "offset": 192,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

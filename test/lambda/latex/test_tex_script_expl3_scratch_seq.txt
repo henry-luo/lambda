@@ -4,7 +4,7 @@
   text: true,
   messages: true,
   diagnostics: true,
-  duplicate_guard: true
+  duplicate_recovered: true
 }
 {
   cases: 6,
@@ -12,7 +12,7 @@
   text: true,
   diagnostics: true,
   tree: true,
-  guards: true
+  qualified: true
 }
 {
   supported: true,

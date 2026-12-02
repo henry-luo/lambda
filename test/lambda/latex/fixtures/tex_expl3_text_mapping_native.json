@@ -1,0 +1,2979 @@
+{
+  "reference": "Retired native LaTeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{abc}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{abc}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AbcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{abc}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{a}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{a}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{a}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{{ab}cd}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "cd"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{{ab}cd}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AcdZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{{ab}cd}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "cd"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{{{ab}}c}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "c"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{{{ab}}c}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{{{ab}}c}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "c"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{{}c}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "c"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{{}c}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{{}c}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "c"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{~abc}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{~abc}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AbcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{~abc}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{~~abc}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{~~abc}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AbcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{~~abc}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{a~bc}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  " bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{a~bc}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "A bcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{a~bc}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      " bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{~~}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{~~}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{~~}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{~{ab}c}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "c"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{~{ab}c}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{~{ab}c}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "c"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{éclair}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "clair"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{éclair}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AclairZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{éclair}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "clair"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{#abc}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "abc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{#abc}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AabcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{#abc}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:n{$abc}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "abc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:n{$abc}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AabcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:n{$abc}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:N\\v\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:N\\vZ\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "A"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:N\\v}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_head:N\\v\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_head:N\\v}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "a"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\exp_args:No\\use:n{\\v}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "abc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\exp_args:No\\use:n{\\v}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AabcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\exp_args:No\\use:n{\\v}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:V\\l_tmpa_tl\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:V\\l_tmpa_tlZ\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "A"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:V\\l_tmpa_tl}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}\\tl_tail:f{\\v}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "bc"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}A\\tl_tail:f{\\v}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AbcZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\v{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\begin{document}{\\tl_tail:f{\\v}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\v",
+                    "start": 17,
+                    "end": 19
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 19,
+                    "end": 49
+                  }
+                ],
+                "_": [
+                  "\\v",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 49,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -106,9 +106,9 @@
 "duplicate sequence:"
 {
   text: "",
-  issue: "expl3-already-defined",
+  issue: null,
   unsupported: null,
-  matches_native: null
+  matches_native: true
 }
 "missing sort return:"
 {

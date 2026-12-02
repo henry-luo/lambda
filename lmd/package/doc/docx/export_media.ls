@@ -3,11 +3,6 @@ import c: .export_common
 import style: .export_style
 import media: lambda.doc.media
 import paths: lambda.io.path
-fn mime(bytes) any^ => if (slice(bytes,0,8)==b'\x89504E470D0A1A0A') {type:"image/png",ext:"png"}
-    else if (slice(bytes,0,3)==b'\xFFD8FF') {type:"image/jpeg",ext:"jpg"}
-    else if (slice(bytes,0,4)==binary("GIF8")) {type:"image/gif",ext:"gif"}
-    else if (slice(bytes,0,2)==binary("BM")) {type:"image/bmp",ext:"bmp"}
-    else if (slice(bytes,0,4) in [b'\x49492A00',b'\x4D4D002A']) {type:"image/tiff",ext:"tiff"} else null
 fn captured(src,opts) binary^ {
     if (starts_with(src,"data:")) media.data_uri_bytes(src)^
     else if (opts.base==null or contains(src,":") or starts_with(src,"//"))
@@ -18,7 +13,7 @@ pub fn records(nodes,opts) => [for (i,src in unique([for (entry in nodes where (
     // S7.4.2v3: the image helper discloses its ordinary error outcome.
     fn read_image() map^ {
         let bytes = captured(src,opts)^
-        let kind = mime(bytes)
+        let kind = media.sniff_image(bytes)
         let dimensions = if (kind==null) null else shape(load({data:bytes,max_pixels:16000000})^);
         if (kind==null or dimensions==null) raise error("Embedded image is outside the supported PNG/JPEG/GIF/BMP/TIFF profile")
         else {bytes:bytes,mime:kind.type,filename:"image" ++ string(i+1) ++ "." ++ kind.ext,width:dimensions[1],height:dimensions[0]}

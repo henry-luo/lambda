@@ -18,3 +18,9 @@
   resumed_prefix: true,
   resumed_matches_fresh: true
 }
+{
+  reused_across_paths: true,
+  rebound_job: true,
+  default_job: true,
+  expanded_job_uses_path: true
+}

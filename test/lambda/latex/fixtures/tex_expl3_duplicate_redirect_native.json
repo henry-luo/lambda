@@ -1,0 +1,140 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\seq_put_right:Nn\\l_tmpa_seq{OLD}\\seq_new:N\\l_tmpa_seq[\\seq_count:N\\l_tmpa_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\seq_new:N\\l_tmpb_seq[\\seq_count:N\\l_tmpb_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\seq_put_right:Nn\\g_tmpa_seq{OLD}{\\seq_new:N\\g_tmpa_seq}[\\seq_count:N\\g_tmpa_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[0]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\tl_set:Nn\\l_tmpa_tl{OLD}\\tl_new:N\\l_tmpa_tl[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\tl_set:Nn\\l_tmpb_tl{OLD}{\\tl_new:N\\l_tmpb_tl}[\\tl_use:N\\l_tmpb_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\tl_set:Nn\\l_tmpa_tl{OLD}\\tl_const:Nn\\l_tmpa_tl{NEW}[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEW]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\tl_set:Nn\\l_tmpa_tl{OLD}\\def\\x{A}\\tl_const:Nn\\l_tmpa_tl{\\x}\\def\\x{B}[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\x{A}\\def\\x{B}[B]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\cs_new:Npn\\sample:{OLD}\\cs_new:Npn\\sample:{NEW}[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEW]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\cs_new:Npn\\sample:#1{OLD#1}\\cs_new:Npn\\sample:#1{NEW#1}[\\sample:{X}]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEWX]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\cs_new_protected:Npn\\sample:{OLD}\\cs_new_protected:Npn\\sample:{NEW}[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[NEW]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\cs_new:Npn\\sample:{OLD}\\cs_new_eq:NN\\sample:\\c_empty_tl[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\cs_new:Npn\\sample:{OLD}\\def\\other{NEW}\\cs_new_eq:NN\\sample:\\other[\\sample:]\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\def\\other{NEW}[NEW]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\seq_new:c{l_tmpa_seq}[\\seq_count:N\\l_tmpa_seq]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\tl_new:c{l_tmpa_tl}[\\tl_use:N\\l_tmpa_tl]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\let\\oldseq\\l_tmpa_seq\\seq_new:N\\l_tmpa_seq\\ifx\\oldseq\\l_tmpa_seq Y\\else N\\fi\\ExplSyntaxOff",
+      "tex": {
+        "text": "Y",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    }
+  ]
+}

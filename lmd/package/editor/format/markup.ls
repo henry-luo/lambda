@@ -64,7 +64,8 @@ fn from_model(doc, envelope) any^ {
   let markdown = md.export_text(doc, envelope.markdown)^
   let parsed = parse(markdown, 'markdown')^
   let written = format(parsed, envelope.kind)^
-  if (envelope.kind == 'man') man_body(written, envelope.header)^ else written
+  if (not (written is string)) raise error("editor: markup export must produce text")
+  else if (envelope.kind == 'man') man_body(string(written), envelope.header)^ else written
 }
 fn import_as(source, kind) map^ {
   let converted = to_markdown(source, kind)^

@@ -10,6 +10,7 @@ let sources=[
  "\\ExplSyntaxOn\\begin{document}\\textbf{\\cs_if_exist:NTF\\relax{\\def\\foo{A}\\foo}{B}}\\ExplSyntaxOff\\end{document}",
  "\\ExplSyntaxOn\\begin{document}\\cs_if_exist:NTF\\relax{\\def\\foo#1{[#1]}\\foo{X}}{B}\\ExplSyntaxOff\\end{document}"
 ];
+let preloads=compare.preload_modes({script_expl3:true})^;
 let checks=[for(source in sources, mode in [false,true]){source:source,mode:mode,
- matches:compare.check_tree(source,{script_expl3:true,constructor_argument_mode:mode})^}];
+ matches:compare.check_tree(source,{script_expl3:true,constructor_argument_mode:mode},preloads[if (mode) 1 else 0])^}];
 {cases:len(checks),failures:[for(item in checks where not item.matches)item]}

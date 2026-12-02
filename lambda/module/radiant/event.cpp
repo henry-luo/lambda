@@ -5,6 +5,7 @@
 #include "radiant/event_frame.hpp"
 #include "event_adapter.hpp"
 #include "radiant/css_mutation_queries.hpp"
+#include "radiant/dom_mutation_record.hpp"
 #include "radiant/scroll_observer.hpp"
 #include "radiant/layout_host.hpp"
 #include "radiant/audio.hpp"
@@ -6519,10 +6520,13 @@ extern "C" bool dom_engine_inner_paint_attribute(DomElement* element, const char
         dom_element_is_svg(element) && dom_node_is_connected(element) && dom_js_svg_paint_viewport(element);
 }
 
-extern "C" void dom_engine_publish_inner_paint_attribute_change(DomElement* element) {
-    dom_layer_note_mutation(element);
-    doc_state_mark_dirty(element->doc->state);
-    to_repaint();
+extern "C" void dom_engine_publish_inner_paint_attribute_write(DomElement* element, const char* attribute,
+                                                                  bool changed) {
+    radiant_dom_note_inner_paint_write(element, attribute, changed);
+    if (changed) {
+        doc_state_mark_dirty(element->doc->state);
+        to_repaint();
+    }
 }
 
 extern "C" void dom_engine_publish_metadata_change(DomDocument* doc) {

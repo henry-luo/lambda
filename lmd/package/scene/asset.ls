@@ -1,9 +1,8 @@
 // D9.3.4: the loader returns ordinary scene values; playback is owned by Radiant.
+import model: .model
 fn prefixed(value, prefix) => prefix ++ "-" ++ string(value)
 // the attributes that name another scene resource by id, and so take the prefix too
-let REFERENCES = ["id", "geometry", "material", "texture", "skeleton",
-    "metal-rough-texture", "normal-texture", "occlusion-texture", "emissive-texture",
-    "clearcoat-texture", "clearcoat-roughness-texture", "clearcoat-normal-texture", "sheen-color-texture", "sheen-roughness-texture", "transmission-texture", "thickness-texture"]
+let REFERENCES = ["id", "geometry", "material", "texture", "skeleton", *model.MAPS]
 // shared with lambda.scene.motion, which compiles a character's body the same way
 pub fn rewrite(n, prefix, options) element {
     let kind = name(n)
@@ -29,6 +28,7 @@ pub fn rewrite(n, prefix, options) element {
     else if (kind == 'texture') <texture *: attrs>
     else if (kind == 'skeleton') <skeleton *: attrs, *children>
     else if (kind == 'bone') <bone *: attrs, *children>
+    else if (kind == 'bone-group') <'bone-group' *: attrs, *children>
     else if (kind == 'light') <light *: attrs>
     else if (kind == 'camera') <camera *: attrs>
     else if (kind == 'animation-clip') <'animation-clip' *: attrs,
@@ -40,7 +40,9 @@ pub fn load(source, options = {}) element^ {
     let checked_prefix = if (len(prefix) == 0 or len(prefix) > 48 or contains(prefix, "."))
         raise error("scene asset: id must be nonempty, at most 48 characters, and contain no dot")
     let source_format = if (options.format == null) 'auto' else options.format
-    let raw = input(source, {type: 'scene3d-asset', flavor: source_format})^
+    // captured bytes have no source URL; external resource references cannot resolve against one.
+    let raw = if (source is binary) parse(source, {type: 'scene3d-asset', flavor: source_format})^
+        else input(source, {type: 'scene3d-asset', flavor: source_format})^
     let clips = [for (c in ((content(raw)) ^ { [] }) where ((name(c) == 'animation-clip') ^ { false })) c]
     let matches = if (options.clip == null) clips else [for (c in clips where c.id == options.clip or c.label == options.clip) c]
     let checked_clip = if (options.clip != null and len(matches) != 1) raise error("scene asset: clip selection must match exactly one clip")

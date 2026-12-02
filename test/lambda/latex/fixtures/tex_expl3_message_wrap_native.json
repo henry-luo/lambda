@@ -1,0 +1,529 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnn{demo}{oops}{Oops~\\token_to_str:N\\foo}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! Package demo Error: Oops \\foo",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops \\foo\n\nType <return> to continue",
+            "offset": 108,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnnn{demo}{oops}{Escape~\\int_eval:n{\\tex_escapechar:D}}{Help~\\token_to_str:N\\foo}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp \\textbackslash{}foo\n]",
+        "messages": [
+          "! Package demo Error: Escape 92",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Escape 92\n\nFor immediate help type H <return>",
+            "offset": 148,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnn{demo}{oops}{Odd~chars~\\{~\\}~\\%~\\#~\\~}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! Package demo Error: Odd chars { } % # ~",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Odd chars { } % # ~\n\nType <return> to continue",
+            "offset": 108,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnn{demo}{oops}{Normal}\\cs_set:Npn\\msg_error_text:n#1{Custom}\\msg_error:nn{demo}{oops}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! Custom: Normal",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Custom: Normal\n\nType <return> to continue",
+            "offset": 128,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnn{demo}{oops}{Normal}\\cs_set:Npn\\c__msg_continue_text_tl{Continue}\\msg_error:nn{demo}{oops}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! Package demo Error: Normal",
+          "",
+          "Continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Normal\n\nContinue",
+            "offset": 135,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnn{demo}{oops}{Normal}\\cs_set:Npn\\c__msg_no_info_text_tl{Different~help}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nDifferent help\n]",
+        "messages": [
+          "! Package demo Error: Normal",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Normal\n\nType <return> to continue",
+            "offset": 140,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnn{demo}{oops}{A}\\msg_new:nnn{demo}{oops}{B}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! LaTeX Error: Message 'oops' for module 'demo' already defined.",
+          "",
+          "For immediate help type H <return>.",
+          "! Package demo Error: B",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Message 'oops' for module 'demo' already defined.\n\nFor immediate help type H <return>",
+            "offset": 87,
+            "line": 1
+          },
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: B\n\nType <return> to continue",
+            "offset": 112,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=92~\\msg_new:nnnn{demo}{oops}{Hello\\\\World}{Line~one\\\\Line~two}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLine one\nLine two\n]",
+        "messages": [
+          "! Package demo Error: Hello",
+          "(demo)                World",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Hello\n(demo)                World\n\nFor immediate help type H <return>",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=33~\\msg_new:nnn{demo}{oops}{Oops~\\token_to_str:N\\foo}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! Package demo Error: Oops \\foo",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops \\foo\n\nType <return> to continue",
+            "offset": 108,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=33~\\msg_new:nnnn{demo}{oops}{Escape~\\int_eval:n{\\tex_escapechar:D}}{Help~\\token_to_str:N\\foo}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp \\textbackslash{}foo\n]",
+        "messages": [
+          "! Package demo Error: Escape 92",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Escape 92\n\nFor immediate help type H <return>",
+            "offset": 148,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=33~\\msg_new:nnn{demo}{oops}{A}\\msg_new:nnn{demo}{oops}{B}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! LaTeX Error: Message 'oops' for module 'demo' already defined.",
+          "",
+          "For immediate help type H <return>.",
+          "! Package demo Error: B",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Message 'oops' for module 'demo' already defined.\n\nFor immediate help type H <return>",
+            "offset": 87,
+            "line": 1
+          },
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: B\n\nType <return> to continue",
+            "offset": 112,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=-1~\\msg_new:nnn{demo}{oops}{Oops~\\token_to_str:N\\foo}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! Package demo Error: Oops \\foo",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops \\foo\n\nType <return> to continue",
+            "offset": 108,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=-1~\\msg_new:nnnn{demo}{oops}{Escape~\\int_eval:n{\\tex_escapechar:D}}{Help~\\token_to_str:N\\foo}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp \\textbackslash{}foo\n]",
+        "messages": [
+          "! Package demo Error: Escape 92",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Escape 92\n\nFor immediate help type H <return>",
+            "offset": 148,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tex_escapechar:D=-1~\\msg_new:nnn{demo}{oops}{A}\\msg_new:nnn{demo}{oops}{B}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]",
+        "messages": [
+          "! LaTeX Error: Message 'oops' for module 'demo' already defined.",
+          "",
+          "For immediate help type H <return>.",
+          "! Package demo Error: B",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Message 'oops' for module 'demo' already defined.\n\nFor immediate help type H <return>",
+            "offset": 87,
+            "line": 1
+          },
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: B\n\nType <return> to continue",
+            "offset": 112,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{42\\\\thanks\\\\\\\\lorem~42~zeta~beautiful~grape~a~thanks~lorem~delta~zeta~ipsum~delta~ipsum~ipsum~delta~thanks~zeta~thanks}{~~b\\\\ipsum~thanks~alpha~lorem~grape~word~42~a~beautiful~~}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n b\nipsum thanks alpha lorem grape word 42 a beautiful \n]",
+        "messages": [
+          "! Package demo Error: 42",
+          "(demo)                thanks",
+          "(demo)                ",
+          "(demo)                lorem 42 zeta beautiful grape a thanks lorem delta",
+          "(demo)                zeta ipsum delta ipsum ipsum delta thanks zeta thanks",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 42\n(demo)                thanks\n(demo)                \n(demo)                lorem 42 zeta beautiful grape a thanks lorem delta\n(demo)                zeta ipsum delta ipsum ipsum delta thanks zeta thanks\n\nFor immediate help type H <return>",
+            "offset": 277,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{modulelong}{oops}{word~b~42~beautiful~beautiful~a~beautiful~beautiful~thanks~thanks~delta~word~delta~delta~beautiful~delta~delta~alpha~a~42~b~42~alpha~word~delta~grape~b}{a~b~word~delta~lorem~lorem~delta~42~a~delta~thanks~zeta}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\na b word delta lorem lorem delta 42 a delta thanks zeta\n]",
+        "messages": [
+          "! Package modulelong Error: word b 42 beautiful beautiful a beautiful",
+          "(modulelong)                beautiful thanks thanks delta word delta delta",
+          "(modulelong)                beautiful delta delta alpha a 42 b 42 alpha word",
+          "(modulelong)                delta grape b",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: word b 42 beautiful beautiful a beautiful\n(modulelong)                beautiful thanks thanks delta word delta delta\n(modulelong)                beautiful delta delta alpha a 42 b 42 alpha word\n(modulelong)                delta grape b\n\nFor immediate help type H <return>",
+            "offset": 320,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{m}{oops}{beautiful~thanks~42~zeta~b~42~lorem~word~delta~lorem~42~delta~42~ipsum~42~beautiful~ipsum}{thanks~zeta~thanks~beautiful~beautiful~zeta~lorem~lorem~ipsum~a~grape~b~grape~thanks~thanks~a~delta~grape~thanks~word~42~delta~zeta~delta~a~b~ipsum}\\msg_error:nn{m}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nthanks zeta thanks beautiful beautiful\nzeta lorem lorem ipsum a grape b grape\nthanks thanks a delta grape thanks word\n42 delta zeta delta a b ipsum\n]",
+        "messages": [
+          "! Package m Error: beautiful thanks 42",
+          "(m)                zeta b 42 lorem",
+          "(m)                word delta lorem 42",
+          "(m)                delta 42 ipsum 42",
+          "(m)                beautiful ipsum",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package m Error: beautiful thanks 42\n(m)                zeta b 42 lorem\n(m)                word delta lorem 42\n(m)                delta 42 ipsum 42\n(m)                beautiful ipsum\n\nFor immediate help type H <return>",
+            "offset": 332,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{zeta~alpha~a~grape~delta~42~42~alpha~beautiful~grape~a~b~grape~thanks~a~ipsum~delta~beautiful~thanks~42~b~delta~thanks~beautiful~alpha~b}{42~grape~alpha~grape~alpha~beautiful~thanks~delta~beautiful~42~ipsum~b~b}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n42 grape alpha grape alpha beautiful\nthanks delta beautiful 42 ipsum b b\n]",
+        "messages": [
+          "! Package demo Error: zeta alpha a grape",
+          "(demo)                delta 42 42",
+          "(demo)                alpha beautiful",
+          "(demo)                grape a b grape",
+          "(demo)                thanks a ipsum",
+          "(demo)                delta beautiful",
+          "(demo)                thanks 42 b",
+          "(demo)                delta thanks",
+          "(demo)                beautiful alpha",
+          "(demo)                b",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: zeta alpha a grape\n(demo)                delta 42 42\n(demo)                alpha beautiful\n(demo)                grape a b grape\n(demo)                thanks a ipsum\n(demo)                delta beautiful\n(demo)                thanks 42 b\n(demo)                delta thanks\n(demo)                beautiful alpha\n(demo)                b\n\nFor immediate help type H <return>",
+            "offset": 310,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{delta~beautiful~a~thanks~lorem~thanks~thanks~ipsum~a~lorem~delta~delta~delta~beautiful~delta~delta~thanks~delta~42~beautiful~42~thanks~grape~alpha~thanks~grape~word~beautiful~thanks~alpha}{zeta\\\\thanks~lorem~grape~grape~a~thanks~grape~a~thanks~42~thanks~word~beautiful~delta~b~ipsum~zeta~42~ipsum~delta~alpha~alpha~alpha~grape~grape}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nzeta\nthanks lorem grape grape a thanks grape\na thanks 42 thanks word beautiful delta\nb ipsum zeta 42 ipsum delta alpha alpha\nalpha grape grape\n]",
+        "messages": [
+          "! Package demo Error: delta beautiful a",
+          "(demo)                thanks lorem",
+          "(demo)                thanks thanks",
+          "(demo)                ipsum a lorem",
+          "(demo)                delta delta",
+          "(demo)                delta beautiful",
+          "(demo)                delta delta",
+          "(demo)                thanks delta 42",
+          "(demo)                beautiful 42",
+          "(demo)                thanks grape",
+          "(demo)                alpha thanks",
+          "(demo)                grape word",
+          "(demo)                beautiful thanks",
+          "(demo)                alpha",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: delta beautiful a\n(demo)                thanks lorem\n(demo)                thanks thanks\n(demo)                ipsum a lorem\n(demo)                delta delta\n(demo)                delta beautiful\n(demo)                delta delta\n(demo)                thanks delta 42\n(demo)                beautiful 42\n(demo)                thanks grape\n(demo)                alpha thanks\n(demo)                grape word\n(demo)                beautiful thanks\n(demo)                alpha\n\nFor immediate he",
+            "offset": 432,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{90}\\msg_new:nnnn{modulelong}{oops}{beautiful\\\\lorem~zeta~delta~alpha~alpha~delta~zeta~42~delta~word~b~delta~zeta~grape~b~word~b~ipsum~grape~word~b~delta~ipsum~beautiful~b}{word~a~grape~42~a~delta~b~grape~alpha~a~b~beautiful~thanks~thanks~ipsum~b~42~ipsum}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nword a grape 42 a delta b grape alpha a b beautiful thanks thanks ipsum b 42 ipsum\n]",
+        "messages": [
+          "! Package modulelong Error: beautiful",
+          "(modulelong)                lorem zeta delta alpha alpha delta zeta 42 delta word b",
+          "(modulelong)                delta zeta grape b word b ipsum grape word b delta ipsum",
+          "(modulelong)                beautiful b",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: beautiful\n(modulelong)                lorem zeta delta alpha alpha delta zeta 42 delta word b\n(modulelong)                delta zeta grape b word b ipsum grape word b delta ipsum\n(modulelong)                beautiful b\n\nFor immediate help type H <return>",
+            "offset": 331,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{modulelong}{oops}{grape~alpha~b~42~lorem~42~b~ipsum~42~word~b~alpha~b~beautiful~42~ipsum~word~zeta}{a~42~alpha~lorem~beautiful~alpha~grape~delta~word~word~ipsum~b~beautiful~42~zeta~lorem~a~beautiful~lorem}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\na 42 alpha lorem beautiful alpha grape\ndelta word word ipsum b beautiful 42\nzeta lorem a beautiful lorem\n]",
+        "messages": [
+          "! Package modulelong Error: grape alpha",
+          "(modulelong)                b 42 lorem",
+          "(modulelong)                42 b ipsum",
+          "(modulelong)                42 word b",
+          "(modulelong)                alpha b",
+          "(modulelong)                beautiful",
+          "(modulelong)                42 ipsum",
+          "(modulelong)                word zeta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: grape alpha\n(modulelong)                b 42 lorem\n(modulelong)                42 b ipsum\n(modulelong)                42 word b\n(modulelong)                alpha b\n(modulelong)                beautiful\n(modulelong)                42 ipsum\n(modulelong)                word zeta\n\nFor immediate help type H <return>",
+            "offset": 298,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{modulelong}{oops}{word~ipsum~alpha~grape~a~ipsum~thanks~a~thanks~grape~42~alpha~a~lorem~word~alpha~word~b~delta~alpha~grape~42~beautiful}{lorem\\\\word~lorem~delta~delta~grape~word~b~thanks~delta}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nlorem\nword lorem delta delta grape word b\nthanks delta\n]",
+        "messages": [
+          "! Package modulelong Error: word ipsum",
+          "(modulelong)                alpha",
+          "(modulelong)                grape a",
+          "(modulelong)                ipsum",
+          "(modulelong)                thanks a",
+          "(modulelong)                thanks",
+          "(modulelong)                grape 42",
+          "(modulelong)                alpha a",
+          "(modulelong)                lorem word",
+          "(modulelong)                alpha word",
+          "(modulelong)                b delta",
+          "(modulelong)                alpha",
+          "(modulelong)                grape 42",
+          "(modulelong)                beautiful",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: word ipsum\n(modulelong)                alpha\n(modulelong)                grape a\n(modulelong)                ipsum\n(modulelong)                thanks a\n(modulelong)                thanks\n(modulelong)                grape 42\n(modulelong)                alpha a\n(modulelong)                lorem word\n(modulelong)                alpha word\n(modulelong)                b delta\n(modulelong)                alpha\n(modulelong)                grape 42\n(modulelong)                beautiful\n\nF",
+            "offset": 287,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

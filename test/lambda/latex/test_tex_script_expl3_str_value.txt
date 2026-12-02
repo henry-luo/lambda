@@ -60,6 +60,7 @@
     matches: true
   }]
 {
-  issue: "latex-digest-unsupported",
-  unsupported: "expl3 value argument source mapping"
+  issue: null,
+  unsupported: null,
+  tree: true
 }

@@ -1,0 +1,468 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Oops~#1}\\msg_error:nnn{demo}{oops}{A}X\\ExplSyntaxOff",
+      "tex": {
+        "text": "X",
+        "messages": [
+          "! Package demo Error: Oops A",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops A\n\nType <return> to continue",
+            "offset": 74,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Oops~#1}\\msg_error:nnn{demo}{oops}{A}[\\the\\errhelp]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLaTeX does not know anything more about this error, sorry.\n\nTry typing <return> to proceed.\nIf that doesn't work, type X <return> to quit.\n]X",
+        "messages": [
+          "! Package demo Error: Oops A",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops A\n\nType <return> to continue",
+            "offset": 74,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops~#1}{More~about~#1}\\msg_error:nnn{demo}{oops}{A}[\\the\\errhelp]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nMore about A\n]X",
+        "messages": [
+          "! Package demo Error: Oops A",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops A\n\nFor immediate help type H <return>",
+            "offset": 90,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops~#1}{Line~one\\\\Line~two}\\msg_error:nnn{demo}{oops}{A}[\\the\\errhelp]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nLine one\nLine two\n]X",
+        "messages": [
+          "! Package demo Error: Oops A",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops A\n\nFor immediate help type H <return>",
+            "offset": 95,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Oops~#1}\\msg_error:nnn{demo}{oops}{A}\\msg_error:nnn{demo}{oops}{B}X\\ExplSyntaxOff",
+      "tex": {
+        "text": "X",
+        "messages": [
+          "! Package demo Error: Oops A",
+          "",
+          "Type <return> to continue.",
+          "! Package demo Error: Oops B",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops A\n\nType <return> to continue",
+            "offset": 74,
+            "line": 1
+          },
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops B\n\nType <return> to continue",
+            "offset": 103,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{Oops~#1}\\msg_redirect_name:nnn{demo}{oops}{none}\\msg_error:nnn{demo}{oops}{A}X\\ExplSyntaxOff",
+      "tex": {
+        "text": "X",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:N\\l_tmpa_seq X\\ExplSyntaxOff",
+      "tex": {
+        "text": "X",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 23,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_put_right:Nn\\l_tmpa_seq{OLD}\\seq_new:N\\l_tmpa_seq[\\seq_count:N\\l_tmpa_seq]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]X",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 56,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\tl_set:Nn\\l_tmpa_tl{OLD}\\tl_new:N\\l_tmpa_tl[\\tl_use:N\\l_tmpa_tl]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[]X",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_tl already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_tl already defined.\n\nFor immediate help type H <return>",
+            "offset": 47,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\cs_new:Npn\\test:{A}\\cs_new:Npn\\test:{B}[\\test:]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[B]X",
+        "messages": [
+          "! LaTeX Error: Control sequence \\test: already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\test: already defined.\n\nFor immediate help type H <return>",
+            "offset": 44,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_redirect_name:nnn{kernel}{command-already-defined}{none}\\seq_put_right:Nn\\l_tmpa_seq{OLD}\\seq_new:N\\l_tmpa_seq[\\seq_count:N\\l_tmpa_seq]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[0]X",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:N\\l_tmpa_seq[\\the\\errhelp]X\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nThis is a coding error.\n\nLaTeX has been asked to create a new control sequence '\\textbackslash{}l\\_tmpa\\_seq' but this\nname has already been used elsewhere.\n\nThe current meaning is:\n  macro:->\\textbackslash{}s\\_\\_seq \n]X",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 23,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnn{demo}{oops}{A~long~message~that~has~many~words~to~exercise~the~default~message~wrapping~in~the~engine~after~this~point}\\msg_error:nn{demo}{oops}X\\ExplSyntaxOff",
+      "tex": {
+        "text": "X",
+        "messages": [
+          "! Package demo Error: A long message that has many words to exercise the",
+          "(demo)                default message wrapping in the engine after this",
+          "(demo)                point",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: A long message that has many words to exercise the\n(demo)                default message wrapping in the engine after this\n(demo)                point\n\nType <return> to continue",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{Detailed~help}\\msg_redirect_class:nn{error}{none}\\msg_error:nn{demo}{oops}X\\ExplSyntaxOff",
+      "tex": {
+        "text": "X",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Depth~\\int_eval:n{\\tex_currentgrouplevel:D}}{Help~\\int_eval:n{\\tex_currentgrouplevel:D}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp 1\n]",
+        "messages": [
+          "! Package demo Error: Depth 2",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Depth 2\n\nFor immediate help type H <return>",
+            "offset": 151,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Width~\\int_use:N\\l_iow_line_count_int}{Help~\\int_use:N\\l_iow_line_count_int}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nHelp 78\n]",
+        "messages": [
+          "! Package demo Error: Width 76",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Width 76\n\nFor immediate help type H <return>",
+            "offset": 139,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Depth~\\int_eval:n{\\tex_currentgrouplevel:D}}{Help~\\int_eval:n{\\tex_currentgrouplevel:D}}{\\msg_error:nn{demo}{oops}}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "{}[]",
+        "messages": [
+          "! Package demo Error: Depth 3",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Depth 3\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Previous~\\the\\errhelp}{New~help}\\errhelp={OLD}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nNew help\n]",
+        "messages": [
+          "! Package demo Error: Previous ",
+          "(demo)                New help",
+          "(demo)                ",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Previous \n(demo)                New help\n(demo)                \n\nFor immediate help type H <return>",
+            "offset": 109,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{Help}\\cs_set:Npn\\c__msg_help_text_tl{Info~\\int_eval:n{\\tex_currentgrouplevel:D}}\\msg_error:nn{demo}{oops}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "Info 1."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nInfo 1",
+            "offset": 149,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Oops}{Help}\\cs_set:Npn\\c__msg_help_text_tl{\\l__msg_internal_tl}\\msg_error:nn{demo}{oops}\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! Package demo Error: Oops",
+          "",
+          "Package demo Error: Oops."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Oops\n\nPackage demo Error: Oops",
+            "offset": 126,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{Message}{\\int_eval:n{\\tex_escapechar:D}}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n92\n]",
+        "messages": [
+          "! Package demo Error: Message",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Message\n\nFor immediate help type H <return>",
+            "offset": 103,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\__msg_interrupt:NnnnN\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}protected\\textbackslash{}long macro:\\#1\\#2\\#3\\#4\\#5->\\textbackslash{}str\\_set:Ne \\textbackslash{}l\\_\\_msg\\_text\\_str \\{\\#1\\{\\#2\\}\\}\\textbackslash{}str\\_set:Ne \\textbackslash{}l\\_\\_msg\\_name\\_str \\{\\textbackslash{}msg\\_module\\_name:n \\{\\#2\\}\\}\\textbackslash{}cs\\_if\\_eq:cNTF \\{\\textbackslash{}c\\_\\_msg\\_more\\_text\\_prefix\\_tl \\#2/\\#3\\}\\textbackslash{}\\_\\_msg\\_no\\_more\\_text:nnnn \\{\\textbackslash{}\\_\\_msg\\_interrupt\\_wrap:nnn \\{\\textbackslash{}use:c \\{\\textbackslash{}c\\_\\_msg\\_text\\_prefix\\_tl \\#2/\\#3\\}\\#4\\}\\{\\textbackslash{}c\\_\\_msg\\_continue\\_text\\_tl \\}\\{\\textbackslash{}c\\_\\_msg\\_no\\_info\\_text\\_tl \\textbackslash{}tl\\_if\\_empty:NF \\#5\\{\\textbackslash{}\\textbackslash{}\\textbackslash{}\\textbackslash{}\\#5\\}\\}\\}\\{\\textbackslash{}\\_\\_msg\\_interrupt\\_wrap:nnn \\{\\textbackslash{}use:c \\{\\textbackslash{}c\\_\\_msg\\_text\\_prefix\\_tl \\#2/\\#3\\}\\#4\\}\\{\\textbackslash{}c\\_\\_msg\\_help\\_text\\_tl \\}\\{\\textbackslash{}use:c \\{\\textbackslash{}c\\_\\_msg\\_more\\_text\\_prefix\\_tl \\#2/\\#3\\}\\#4\\textbackslash{}tl\\_if\\_empty:NF \\#5\\{\\textbackslash{}\\textbackslash{}\\textbackslash{}\\textbackslash{}\\#5\\}\\}\\}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\__msg_no_more_text:nnnn\\ExplSyntaxOff",
+      "tex": {
+        "text": "\\textbackslash{}long macro:\\#1\\#2\\#3\\#4->",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\c__msg_continue_text_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->Type <return> to continue",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\c__msg_help_text_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->For immediate help type H <return>",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\c__msg_no_info_text_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->LaTeX does not know anything more about this error, sorry.\\textbackslash{}c\\_\\_msg\\_return\\_text\\_tl ",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\c__msg_return_text_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->\\textbackslash{}\\textbackslash{}\\textbackslash{}\\textbackslash{}Try typing <return> to proceed.\\textbackslash{}\\textbackslash{}If that doesn't work, type X <return> to quit.",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\meaning\\c__msg_coding_error_text_tl\\ExplSyntaxOff",
+      "tex": {
+        "text": "macro:->This is a coding error.\\textbackslash{}\\textbackslash{}\\textbackslash{}\\textbackslash{}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      }
+    }
+  ]
+}

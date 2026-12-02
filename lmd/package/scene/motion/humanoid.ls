@@ -35,3 +35,21 @@ pub let cmu = map([("Hips", 'hips'), ("LowerBack", 'spine'), ("Spine", 'chest'),
 
 // names that already are roles
 pub let vrm = map([for (r in roles) (string(r), r)])
+
+fn finger_parents(side, digit) array {
+    let joints = if (digit == "Thumb") ["Metacarpal", "Proximal", "Distal"] else ["Proximal", "Intermediate", "Distal"];
+    [for (i in 0 to 2) (side ++ digit ++ joints[i], if (i == 0) side ++ "Hand" else side ++ digit ++ joints[i - 1])]
+}
+
+// VRM 1.0 parent roles; omitted optional roles are skipped when resolving ancestry.
+pub let parent_roles = map([("spine", "hips"), ("chest", "spine"), ("upperChest", "chest"),
+    ("neck", "upperChest"), ("head", "neck"), ("leftEye", "head"), ("rightEye", "head"), ("jaw", "head"),
+    *[for (side in ["left", "right"]) for (pair in [["Shoulder","upperChest"], ["UpperArm",side ++ "Shoulder"],
+        ["LowerArm",side ++ "UpperArm"], ["Hand",side ++ "LowerArm"], ["UpperLeg","hips"],
+        ["LowerLeg",side ++ "UpperLeg"], ["Foot",side ++ "LowerLeg"], ["Toes",side ++ "Foot"]])
+        (side ++ pair[0], pair[1])],
+    *[for (side in ["left", "right"]) for (d in ["Thumb", "Index", "Middle", "Ring", "Little"])
+        *finger_parents(side, d)]])
+
+pub let parent_required = ["upperChest", *[for (side in ["left", "right"]) for (d in ["Thumb", "Index", "Middle", "Ring", "Little"])
+    for (part in (if (d == "Thumb") ["Proximal", "Distal"] else ["Intermediate", "Distal"])) side ++ d ++ part]]

@@ -1,0 +1,4474 @@
+{
+  "reference": "Retired native LaTeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\section*[prefix]{\\tl_tail:n{abc}}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "section",
+                "source_offset": 132,
+                "starred": true,
+                "toc": {
+                  "$": "brack_group",
+                  "_": [
+                    "prefix"
+                  ]
+                },
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    "bc"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\tl_tail:n{abc}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "bc",
+                            "start": 169,
+                            "end": 186
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "bc"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\widget[a]{\\tl_tail:n{{ab}cd}}[b]{z}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "widget",
+                    "source_offset": 132,
+                    "argument_groups": [
+                      {
+                        "kind": "optional",
+                        "raw": "a",
+                        "start": 139,
+                        "end": 142
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "cd",
+                        "start": 142,
+                        "end": 162
+                      },
+                      {
+                        "kind": "optional",
+                        "raw": "b",
+                        "start": 162,
+                        "end": 165
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "z",
+                        "start": 165,
+                        "end": 168
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "brack_group",
+                        "_": [
+                          "a"
+                        ]
+                      },
+                      "cd",
+                      {
+                        "$": "brack_group",
+                        "_": [
+                          "b"
+                        ]
+                      },
+                      "z"
+                    ]
+                  },
+                  "!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\tl_tail:n{{ab}cd} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      "cd",
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}alpha\\textbf{\\tl_tail:n{a\\textbf{X}}} beta\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "alpha",
+                  {
+                    "$": "textbf",
+                    "source_offset": 137,
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 167,
+                        "_": [
+                          "X"
+                        ]
+                      }
+                    ]
+                  },
+                  " beta"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\tl_tail:n{a\\textbf{X}}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "A",
+                          {
+                            "$": "textbf",
+                            "source_offset": 182,
+                            "_": [
+                              "X"
+                            ]
+                          },
+                          "B"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 186,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 190,
+                            "end": 193
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\foo \\tl_tail:n{~ab}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "foo",
+                    "source_offset": 132,
+                    "argument_groups": []
+                  },
+                  " b!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\tl_tail:n{~ab}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "b",
+                            "start": 169,
+                            "end": 186
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "b"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}{before \\tl_tail:n{a\\section{T}} after}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "before",
+                      {
+                        "$": "section",
+                        "source_offset": 163,
+                        "title": {
+                          "$": "curly_group",
+                          "_": [
+                            "T"
+                          ]
+                        }
+                      },
+                      "after"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\tl_tail:n{a\\section{T}} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab"
+                    ]
+                  },
+                  {
+                    "$": "section",
+                    "source_offset": 177,
+                    "title": {
+                      "$": "curly_group",
+                      "_": [
+                        "T"
+                      ]
+                    }
+                  },
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\textbf{\\emph{\\tl_head:n{abc}}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 132,
+                    "_": [
+                      {
+                        "$": "emph",
+                        "source_offset": 140,
+                        "_": [
+                          "a"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\tl_head:n{abc}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "AaB"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 178,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 182,
+                            "end": 185
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}(\\tl_head:n{{ab}cd})-& [x]\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "(ab)-& [x]"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\tl_head:n{{ab}cd}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "ab",
+                            "start": 169,
+                            "end": 189
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "ab"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\%\\_\\&\\tl_head:n{\\textbf{X}Y}\\{\\}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "%_&",
+                  {
+                    "$": "textbf",
+                    "source_offset": 160
+                  },
+                  "{}"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\tl_head:n{\\textbf{X}Y} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      {
+                        "$": "textbf",
+                        "source_offset": 176
+                      },
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\foo\\bar \\exp_args:No\\use:n{\\word}\\baz !\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "foo",
+                    "source_offset": 132,
+                    "argument_groups": []
+                  },
+                  {
+                    "$": "bar",
+                    "source_offset": 136,
+                    "argument_groups": []
+                  },
+                  " abc",
+                  {
+                    "$": "baz",
+                    "source_offset": 166,
+                    "argument_groups": []
+                  },
+                  " !"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\exp_args:No\\use:n{\\word}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "AabcB"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 188,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 192,
+                            "end": 195
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\section*[prefix]{\\exp_args:No\\textbf{\\word}}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "section",
+                "source_offset": 132,
+                "starred": true,
+                "toc": {
+                  "$": "brack_group",
+                  "_": [
+                    "prefix"
+                  ]
+                },
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    {
+                      "$": "textbf",
+                      "source_offset": 162,
+                      "_": [
+                        "abc"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\exp_args:No\\textbf{\\word}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "\\textbf{abc}",
+                            "start": 169,
+                            "end": 197
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c"
+                          ],
+                          {
+                            "$": "textbf",
+                            "source_offset": 182,
+                            "_": [
+                              "abc"
+                            ]
+                          }
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\widget[a]{\\exp_args:NV\\use:n\\l_tmpa_tl}[b]{z}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "widget",
+                    "source_offset": 132,
+                    "argument_groups": [
+                      {
+                        "kind": "optional",
+                        "raw": "a",
+                        "start": 139,
+                        "end": 142
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "abc",
+                        "start": 142,
+                        "end": 172
+                      },
+                      {
+                        "kind": "optional",
+                        "raw": "b",
+                        "start": 172,
+                        "end": 175
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "z",
+                        "start": 175,
+                        "end": 178
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "brack_group",
+                        "_": [
+                          "a"
+                        ]
+                      },
+                      "abc",
+                      {
+                        "$": "brack_group",
+                        "_": [
+                          "b"
+                        ]
+                      },
+                      "z"
+                    ]
+                  },
+                  "!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\exp_args:NV\\use:n\\l_tmpa_tl \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      "abc",
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}alpha\\textbf{\\exp_args:Nv\\use:n{l_tmpa_tl}} beta\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "alpha",
+                  {
+                    "$": "textbf",
+                    "source_offset": 137,
+                    "_": [
+                      "abc"
+                    ]
+                  },
+                  " beta"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\exp_args:Nv\\use:n{l_tmpa_tl}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "AabcB"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 192,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 196,
+                            "end": 199
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\foo \\bool_if:nTF{\\c_true_bool}{A}{B}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "foo",
+                    "source_offset": 132,
+                    "argument_groups": []
+                  },
+                  " A!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\bool_if:nTF{\\c_true_bool}{A}{B}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "A",
+                            "start": 169,
+                            "end": 203
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "A"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}{before \\bool_if:nTF{\\c_false_bool}{A}{\\textbf{B}} after}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "before",
+                      {
+                        "$": "textbf",
+                        "source_offset": 171,
+                        "_": [
+                          "B"
+                        ]
+                      },
+                      "after"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\bool_if:nTF{\\c_false_bool}{A}{\\textbf{B}} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      {
+                        "$": "textbf",
+                        "source_offset": 185,
+                        "_": [
+                          "B"
+                        ]
+                      },
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\textbf{\\emph{\\bool_if:nTF{\\int_compare_p:nNn{3}>{2}}{Y}{N}}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 132,
+                    "_": [
+                      {
+                        "$": "emph",
+                        "source_offset": 140,
+                        "_": [
+                          "Y"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\bool_if:nTF{\\int_compare_p:nNn{3}>{2}}{Y}{N}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "AYB"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 208,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 212,
+                            "end": 215
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}(\\str_if_eq:eeTF{\\word}{abc}{Y}{N})-& [x]\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "(Y)-& [x]"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\str_if_eq:eeTF{\\word}{abc}{Y}{N}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "Y",
+                            "start": 169,
+                            "end": 204
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "Y"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\%\\_\\&\\str_case:nn{b}{{a}{A}{b}{B}}\\{\\}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "%_&B{}"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\str_case:nn{b}{{a}{A}{b}{B}} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      "B",
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\foo\\bar \\int_eval:n{2+3*4}\\baz !\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "foo",
+                    "source_offset": 132,
+                    "argument_groups": []
+                  },
+                  {
+                    "$": "bar",
+                    "source_offset": 136,
+                    "argument_groups": []
+                  },
+                  "14",
+                  {
+                    "$": "baz",
+                    "source_offset": 159,
+                    "argument_groups": []
+                  },
+                  " !"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\int_eval:n{2+3*4}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "A14B"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 181,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 185,
+                            "end": 188
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\section*[prefix]{\\int_compare:nNnTF{2}<{3}{T}{F}}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "section",
+                "source_offset": 132,
+                "starred": true,
+                "toc": {
+                  "$": "brack_group",
+                  "_": [
+                    "prefix"
+                  ]
+                },
+                "title": {
+                  "$": "curly_group",
+                  "_": [
+                    "T"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\int_compare:nNnTF{2}<{3}{T}{F}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "T",
+                            "start": 169,
+                            "end": 202
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "T"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\widget[a]{\\prg_replicate:nn{3}{x}}[b]{z}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "widget",
+                    "source_offset": 132,
+                    "argument_groups": [
+                      {
+                        "kind": "optional",
+                        "raw": "a",
+                        "start": 139,
+                        "end": 142
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "xxx",
+                        "start": 142,
+                        "end": 167
+                      },
+                      {
+                        "kind": "optional",
+                        "raw": "b",
+                        "start": 167,
+                        "end": 170
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "z",
+                        "start": 170,
+                        "end": 173
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "brack_group",
+                        "_": [
+                          "a"
+                        ]
+                      },
+                      "xxx",
+                      {
+                        "$": "brack_group",
+                        "_": [
+                          "b"
+                        ]
+                      },
+                      "z"
+                    ]
+                  },
+                  "!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\prg_replicate:nn{3}{x} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      "xxx",
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}alpha\\textbf{\\prg_replicate:nn{2}{\\textbf{X}}} beta\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "alpha",
+                  {
+                    "$": "textbf",
+                    "source_offset": 137,
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 166,
+                        "_": [
+                          "X"
+                        ]
+                      },
+                      {
+                        "$": "textbf",
+                        "source_offset": 166,
+                        "_": [
+                          "X"
+                        ]
+                      }
+                    ]
+                  },
+                  " beta"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\prg_replicate:nn{2}{\\textbf{X}}B}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "A",
+                          {
+                            "$": "textbf",
+                            "source_offset": 181,
+                            "_": [
+                              "X"
+                            ]
+                          },
+                          {
+                            "$": "textbf",
+                            "source_offset": 181,
+                            "_": [
+                              "X"
+                            ]
+                          },
+                          "B"
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 195,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 199,
+                            "end": 202
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\foo \\tl_trim_spaces:n{~abc~}!\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "foo",
+                    "source_offset": 132,
+                    "argument_groups": []
+                  },
+                  " abc!"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\tl_trim_spaces:n{~abc~}}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "abc",
+                            "start": 169,
+                            "end": 195
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "abc"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}{before \\tl_trim_spaces:n{~\\textbf{A}~} after}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "before",
+                      {
+                        "$": "textbf",
+                        "source_offset": 170,
+                        "_": [
+                          "A"
+                        ]
+                      },
+                      "after"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\tl_trim_spaces:n{~\\textbf{A}~} \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      {
+                        "$": "textbf",
+                        "source_offset": 184,
+                        "_": [
+                          "A"
+                        ]
+                      },
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\textbf{\\emph{\\tl_map_function:nN{ab}\\wrap:n}}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 132,
+                    "_": [
+                      {
+                        "$": "emph",
+                        "source_offset": 140,
+                        "_": [
+                          "[a][b]"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\textit{A\\tl_map_function:nN{ab}\\wrap:nB}&\\foo{C}\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textit",
+                        "source_offset": 151,
+                        "_": [
+                          "A",
+                          {
+                            "$": "wrap",
+                            "source_offset": 183,
+                            "argument_groups": []
+                          },
+                          ":nB",
+                          {
+                            "$": "curly_group",
+                            "_": [
+                              "a"
+                            ]
+                          },
+                          {
+                            "$": "wrap",
+                            "source_offset": 183,
+                            "argument_groups": []
+                          },
+                          ":nB",
+                          {
+                            "$": "curly_group",
+                            "_": [
+                              "b"
+                            ]
+                          }
+                        ]
+                      },
+                      "alignment_tab",
+                      {
+                        "$": "foo",
+                        "source_offset": 193,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "C",
+                            "start": 197,
+                            "end": 200
+                          }
+                        ],
+                        "_": [
+                          "C"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}(\\seq_map_function:NN\\l_tmpa_seq\\wrap:n)-& [x]\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "([a][b])-& [x]"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}\\multicolumn{2}{c}{\\seq_map_function:NN\\l_tmpa_seq\\wrap:n}\\\\A&B\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "multicolumn",
+                        "source_offset": 151,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2",
+                            "start": 163,
+                            "end": 166
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "c",
+                            "start": 166,
+                            "end": 169
+                          },
+                          {
+                            "kind": "required",
+                            "raw": "[a][b]",
+                            "start": 169,
+                            "end": 209
+                          }
+                        ],
+                        "_": [
+                          [
+                            "2",
+                            "c",
+                            "[a][b]"
+                          ]
+                        ]
+                      },
+                      "row_sep",
+                      "A",
+                      "alignment_tab",
+                      "B"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\%\\_\\&\\clist_map_function:nN{a,b}\\wrap:n\\{\\}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "%_&[a][b]{}"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\def\\word{abc}\\tl_set:Nn\\l_tmpa_tl{abc}\\cs_new:Npn\\wrap:n#1{[#1]}\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b}\\begin{document}\\begin{tabular}{lc}A& \\clist_map_function:nN{a,b}\\wrap:n \\\\ C&D\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 13,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\word",
+                    "start": 17,
+                    "end": 22
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "abc",
+                    "start": 22,
+                    "end": 116
+                  }
+                ],
+                "_": [
+                  "\\word",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      "abc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 116,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 132,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "A",
+                      "alignment_tab",
+                      "[a][b]",
+                      "row_sep",
+                      " C",
+                      "alignment_tab",
+                      "D"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{\\A\\d+\\Z}{123}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{\\A\\d+\\Z}{123}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{\\A\\d+\\Z}{x123}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "ANZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{\\A\\d+\\Z}{x123}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "N",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{\\A[a-z0-9]+\\Z}{a3z}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{\\A[a-z0-9]+\\Z}{a3z}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{\\A[^a-z]+\\Z}{123}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{\\A[^a-z]+\\Z}{123}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{\\A\\s\\Z}{~}{\\textbf{Y}}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "A",
+                  {
+                    "$": "textbf",
+                    "source_offset": 125,
+                    "_": [
+                      "Y"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{\\A\\s\\Z}{~}{\\textbf{Y}}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "textbf",
+                        "source_offset": 143,
+                        "_": [
+                          "Y"
+                        ]
+                      },
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{\\A.\\Z}{\\foo}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{\\A.\\Z}{\\foo}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnTF{a}{a}{\\regex_match:nnTF{b}{b}{Y}{N}}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnTF{a}{a}{\\regex_match:nnTF{b}{b}{Y}{N}}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\regex_match:nnT{\\d}{4}{A}\\regex_match:nnF{\\d}{x}{B}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AABZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\regex_match:nnT{\\d}{4}{A}\\regex_match:nnF{\\d}{x}{B}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "AB",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\seq_if_in:NnTF\\l_tmpa_seq{b}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\seq_if_in:NnTF\\l_tmpa_seq{b}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\seq_if_in:NnTF\\l_tmpa_seq{z}{Y}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "ANZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\seq_if_in:NnTF\\l_tmpa_seq{z}{Y}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "N",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}A\\seq_if_in:NnTF\\l_tmpa_seq{a}{\\seq_if_in:NnTF\\l_tmpa_seq{b}{Y}{N}}{N}Z\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AYZ"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_set_from_clist:Nn\\l_tmpa_seq{a,b,c}\\cs_new:Npn\\wrap:n#1{[#1]}\\begin{document}\\begin{tabular}{lc}\\seq_if_in:NnTF\\l_tmpa_seq{a}{\\seq_if_in:NnTF\\l_tmpa_seq{b}{Y}{N}}{N}&Z\\\\Q&T\\end{tabular}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 79,
+            "_": [
+              {
+                "$": "tabular",
+                "source_offset": 95,
+                "columns": "lc",
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "Y",
+                      "alignment_tab",
+                      "Z",
+                      "row_sep",
+                      "Q",
+                      "alignment_tab",
+                      "T"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

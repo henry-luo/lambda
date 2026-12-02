@@ -14,6 +14,22 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-313"></a>
+
+### RI-313 — Scene render metric snapshots silently dropped later values
+
+**Fixed, 2026-12-02.** The event simulator stored a fixed 64 metrics and
+silently discarded subsequent fields when the scene statistics grew. This
+made `runtime_ticks`, `runtime_paused`, `runtime_faulted`, `camera_aspect`,
+and `animation_id` unavailable and caused 18 viewer scenarios to fail. The
+collector now uses owned growable storage, copies snapshots explicitly and
+reports allocation failures (D9.1.1v4 / D9.1.3v2). Six focused replays and the
+full 180/180 viewer/event suite pass on executable SHA-256
+`0591f3e1bd1ab4cf28a2f896b639d69161066ef5a203650fae33d0e1f8444cde`
+(`temp/glb-vrm/metrics-fix-focused.log`, `scene-gate-metrics-fixed.log`).
+Source in the shared renderer changed after that executable was built; recheck
+the final source snapshot before claiming its aggregate gate.
+
 <a id="ri-310"></a>
 
 ### RI-310 — Uploaded inline scene textures remain in the page image cache

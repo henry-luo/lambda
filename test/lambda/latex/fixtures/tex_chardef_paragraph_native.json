@@ -1,0 +1,308 @@
+{
+  "reference": "Retired native LaTeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\chardef\\x=65\\let\\a\\x\\chardef\\z=0\\def\\wrap{\\x}\\begin{document}\\mystery{\\x\n\nQ}\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 33,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\wrap",
+                    "start": 37,
+                    "end": 42
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\x",
+                    "start": 42,
+                    "end": 46
+                  }
+                ],
+                "_": [
+                  "\\wrap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 43,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 46,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "mystery",
+                    "source_offset": 62,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\x\n\nQ",
+                        "start": 70,
+                        "end": 77
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 71,
+                        "argument_groups": []
+                      },
+                      "parbreak",
+                      "Q"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\chardef\\x=65\\let\\a\\x\\chardef\\z=0\\def\\wrap{\\x}\\begin{document}\\mystery{\\x \n\nQ}\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 33,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\wrap",
+                    "start": 37,
+                    "end": 42
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\x",
+                    "start": 42,
+                    "end": 46
+                  }
+                ],
+                "_": [
+                  "\\wrap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 43,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 46,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "mystery",
+                    "source_offset": 62,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\x \n\nQ",
+                        "start": 70,
+                        "end": 78
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 71,
+                        "argument_groups": []
+                      },
+                      " ",
+                      "parbreak",
+                      "Q"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\chardef\\x=65\\let\\a\\x\\chardef\\z=0\\def\\wrap{\\x}\\begin{document}\\mystery{\\x\r\n\r\nQ}\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 33,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\wrap",
+                    "start": 37,
+                    "end": 42
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\x",
+                    "start": 42,
+                    "end": 46
+                  }
+                ],
+                "_": [
+                  "\\wrap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 43,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 46,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "mystery",
+                    "source_offset": 62,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\x\r\n\r\nQ",
+                        "start": 70,
+                        "end": 79
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 71,
+                        "argument_groups": []
+                      },
+                      "\r\n\r\nQ"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\chardef\\x=65\\let\\a\\x\\chardef\\z=0\\def\\wrap{\\x}\\begin{document}\\mystery{\\x% c\n\nQ}\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 33,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\wrap",
+                    "start": 37,
+                    "end": 42
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\x",
+                    "start": 42,
+                    "end": 46
+                  }
+                ],
+                "_": [
+                  "\\wrap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 43,
+                        "argument_groups": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 46,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "mystery",
+                    "source_offset": 62,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "\\x% c\n\nQ",
+                        "start": 70,
+                        "end": 80
+                      }
+                    ],
+                    "_": [
+                      {
+                        "$": "x",
+                        "source_offset": 71,
+                        "argument_groups": []
+                      },
+                      "\nQ"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

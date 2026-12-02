@@ -1,8 +1,10 @@
 import profile: lambda.doc.latex.tex_engine.profile
 import digest: lambda.doc.latex.tex_engine.digest
 let kernel = input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex", "text")^;
+let settings = {script_expl3: true, echo_definitions: true};
+let preload = profile.preload_expl3_kernel(kernel, settings, 100000, false)^;
 fn report(source) any^ {
-    let result = profile.expand_with_kernel(source, kernel, {script_expl3: true, echo_definitions: true}, 100000)^;
+    let result = profile.expand_with_kernel(source, kernel, settings, 100000, preload)^;
     let text = join([for (token in result.output) if (token.kind == "control") "\\" ++ token.value else token.value], "");
     {text: text, issue: result.issue, unsupported: result.unsupported,
         matches_native: if (result.issue != null) null else text == (parse(source, {type: "tex"})^.text)}
@@ -29,6 +31,6 @@ let fixture = profile.expand_with_kernel(fixture_source, kernel, {script_expl3: 
     issue: fixture.issue, unsupported: fixture.unsupported}
 "reference star pending:"; report("\\ExplSyntaxOn\\text_uppercase:n{\\ref*{key}}\\ExplSyntaxOff")
 let latex_source = "\\begin{document}\\ExplSyntaxOn\\text_uppercase:n{Hello~world}\\ExplSyntaxOff\\end{document}";
-let expanded = profile.expand_with_kernel(latex_source, kernel, {script_expl3: true, echo_definitions: true}, 100000)^;
+let expanded = profile.expand_with_kernel(latex_source, kernel, settings, 100000, preload)^;
 let ast = digest.digest(expanded)^;
 "case conversion AST:"; {issue: ast.issue, matches_native: if (ast.ast == null) null else ast.ast == (parse(latex_source, {type:"latex"})^)}

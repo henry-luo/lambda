@@ -215,7 +215,7 @@
       }]
   }]
 [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true]
-["__msg_interrupt:NnnnN", "__msg_interrupt:NnnnN", "__msg_interrupt:NnnnN"]
+[true, true, true]
 {
   lookahead_guard: "expl3 general text lookahead",
   custom_text: "CUSTOM/CUSTOM"

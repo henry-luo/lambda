@@ -1,0 +1,211 @@
+{
+  "reference": "Retired native engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\seq_new:N\\l_tmpa_seq\\ExplSyntaxOff",
+      "tex": {
+        "text": "",
+        "messages": [
+          "! LaTeX Error: Control sequence \\l_tmpa_seq already defined.",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 23,
+            "line": 1
+          }
+        ],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "tex_diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "LaTeX Error: Control sequence \\l_tmpa_seq already defined.\n\nFor immediate help type H <return>",
+            "offset": 23,
+            "line": 1
+          }
+        ],
+        "tex_packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\seq_count:N\\l_tmpa_seq\\end{document}",
+      "tex": {
+        "text": "\\begin{document}0\\end{document}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "0"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}A\\seq_use:Nn\\l_tmpa_seq{|}B\\end{document}",
+      "tex": {
+        "text": "\\begin{document}AB\\end{document}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "AB"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\textbf{\\seq_count:N\\l_tmpa_seq}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{0}\\end{document}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 29,
+                    "_": [
+                      "0"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\seq_put_right:Nn\\l_tmpa_seq{A}\\begin{document}\\seq_use:Nn\\l_tmpa_seq{|}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}A\\end{document}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 44,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "A"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\seq_put_right:Nn\\l_tmpa_seq{A}\\seq_use:Nn\\l_tmpa_seq{|}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}A\\end{document}",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "A"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\input{script-scratch-seq-child.tex}\\end{document}\n",
+      "tex": {
+        "text": "\\begin{document}\\textbf{0}\\end{document}\n",
+        "messages": [],
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 64,
+                    "_": [
+                      "0"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "paragraph",
+            "_": [
+              "\n"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

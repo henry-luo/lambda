@@ -98,6 +98,7 @@ DOM_OP(CORE, attribute_names,  attr, 1, "fn(n: any) -> array",                  
 // CORE — tree mutation
 // ---------------------------------------------------------------------------
 DOM_OP(CORE, create_node,      tree, 4, "pn(doc: any, type: int, name: string|null, data: string|null) -> any", dom_core_create_node, DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
+DOM_OP(CORE, create_from_markup, tree, 2, "pn(context: any, markup: any) -> any", dom_core_create_from_markup, DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
 DOM_OP(CORE, insert_before,    tree, 3, "pn(parent: any, node: any, ref: any) -> any",      dom_core_insert_before_op,    DOM_F_NEUTRAL | DOM_F_MUTATES, "", html_element, "", "insertBefore")
 DOM_OP(CORE, remove_child,     tree, 2, "pn(parent: any, node: any) -> any",                dom_core_remove_child_op,     DOM_F_NEUTRAL | DOM_F_MUTATES, "", html_element, "", "removeChild")
 DOM_OP(CORE, set_node_value,   tree, 2, "pn(n: any, data: string) -> null",                 dom_core_set_node_value,   DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")

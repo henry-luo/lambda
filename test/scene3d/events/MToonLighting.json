@@ -1,0 +1,11 @@
+{
+  "name":"MToon direct light produces distinct lit, boundary and shade colors",
+  "viewport":{"width":300,"height":100},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"assert_surface","source":"scene","target":"#mtoon","different_from_pixel":[0,0],"count":{"min":5000},
+     "pixels":[[50,50,153,0,0,255,3],[150,50,134,0,35,255,3],[250,50,0,0,153,255,3]]},
+    {"type":"render","file":"temp/glb-vrm/mtoon-native.png"}
+  ]
+}

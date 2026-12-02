@@ -1,0 +1,19 @@
+{
+  "name": "VRM first-person masking removes head-weighted triangles",
+  "viewport": {"width": 300, "height": 300},
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {"type":"scene","op":"play","target":"#world","clip":"avatar-asset-clip-0"},
+    {"type":"scene","op":"seek","target":"#world","seconds":0.5},
+    {"type":"scene","op":"automatic","target":"#world","enabled":true},
+    {"type":"snapshot_surface","source":"scene","target":"#world","name":"third"},
+    {"type":"click","target":{"selector":"#first"}},
+    {"type":"assert_surface","source":"scene","target":"#world","reference":"third","count":{"min":1}},
+    {"type":"animation_tick","seconds":0.25},
+    {"type":"assert_render_stats","source":"animation","target":"#world","clip":"avatar-asset-clip-0","fields":{"time":{"min":0.7}}},
+    {"type":"scene","op":"seek","target":"#world","seconds":0.5},
+    {"type":"click","target":{"selector":"#third"}},
+    {"type":"assert_surface","source":"scene","target":"#world","reference":"third","count":{"max":0}}
+  ]
+}

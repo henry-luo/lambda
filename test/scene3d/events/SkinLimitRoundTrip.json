@@ -1,0 +1,16 @@
+{
+  "name": "A full skin palette retains an animated ancestor through GLB",
+  "viewport": {"width":256,"height":128},
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {"type":"scene","op":"seek","target":"#skin-limit","seconds":0},
+    {"type":"snapshot_surface","source":"scene","target":"#skin-limit","name":"rest"},
+    {"type":"assert_surface","source":"scene","target":"#skin-limit","different_from_pixel":[0,0],"count":{"min":200}},
+    {"type":"scene","op":"seek","target":"#skin-limit","seconds":1},
+    {"type":"assert_surface","source":"scene","target":"#skin-limit","reference":"rest","count":{"min":200}},
+    {"type":"snapshot_surface","source":"scene","target":"#skin-limit","name":"held"},
+    {"type":"scene","op":"seek","target":"#skin-limit","seconds":1.5},
+    {"type":"assert_surface","source":"scene","target":"#skin-limit","reference":"held","count":{"max":0}}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name":"VRM viewer embeds external core resources on save",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"write_file","path":"temp/glb-vrm/viewer-external.vrm","content":"previous"},
+    {"type":"type","target":{"selector":"#model-vrm-save-path"},"text":"temp/glb-vrm/viewer-external.vrm","clear":true},
+    {"type":"click","target":{"selector":"#model-vrm-save"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Enable core resource embedding before saving this avatar."},
+    {"type":"assert_file","path":"temp/glb-vrm/viewer-external.vrm","equals":"previous"},
+    {"type":"click","target":{"selector":"#model-vrm-embed"}},
+    {"type":"assert_checked","target":{"selector":"#model-vrm-embed"},"checked":true},
+    {"type":"click","target":{"selector":"#model-vrm-save"}},
+    {"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Saved"},
+    {"type":"assert_file","path":"temp/glb-vrm/viewer-external.vrm","exists":true}
+  ]
+}

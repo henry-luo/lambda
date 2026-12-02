@@ -10,7 +10,8 @@ let bodies=[
  "{\\tl_gput_right:Nn\\l_tmpa_tl{A}}\\l_tmpa_tl",
  "\\let\\p\\tl_put_right:Nn\\p\\l_tmpa_tl{A}\\l_tmpa_tl"
 ];
-let results=[for(body in bodies, mode in [false,true])compare.check(body,mode)^];
+let preloads=compare.preload_modes()^;
+let results=[for(body in bodies, mode in [false,true])compare.check(body,mode,true,preloads)^];
 {cases:len(results),failures:[for(r in results where
  if(r.constructor) r.issue!=null or not r.text or not r.diagnostics or not r.messages or not r.ast
  else r.issue!="latex-digest-unsupported" or r.unsupported!="expl3 token-list assignment source mapping")r]}

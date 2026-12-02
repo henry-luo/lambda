@@ -14,3 +14,10 @@ pub fn data_uri_bytes(uri) binary^ {
         if (bytes is binary) bytes else raise error("Media: empty binary data URI")
     }
 }
+
+// Shared byte signatures for captured raster resources.
+pub fn sniff_image(bytes) any^ => if (slice(bytes,0,8)==b'\x89504E470D0A1A0A') {type:"image/png",ext:"png"}
+    else if (slice(bytes,0,3)==b'\xFFD8FF') {type:"image/jpeg",ext:"jpg"}
+    else if (slice(bytes,0,4)==binary("GIF8")) {type:"image/gif",ext:"gif"}
+    else if (slice(bytes,0,2)==binary("BM")) {type:"image/bmp",ext:"bmp"}
+    else if (slice(bytes,0,4) in [b'\x49492A00',b'\x4D4D002A']) {type:"image/tiff",ext:"tiff"} else null

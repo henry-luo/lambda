@@ -112,8 +112,9 @@
     matches: true
   }]
 {
-  issue: "latex-digest-unsupported",
-  unsupported: "expl3 boolean expression source mapping"
+  issue: null,
+  unsupported: null,
+  tree: true
 }
 {
   issue: "tex-unsupported-primitive",

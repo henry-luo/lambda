@@ -1,7 +1,9 @@
 import profile: lambda.doc.latex.tex_engine.profile
 let kernel = input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex", "text")^;
+let settings = {script_expl3: true};
+let preload = profile.preload_expl3_kernel(kernel, settings, 100000, false)^;
 fn report(source) any^ {
- let result = profile.expand_with_kernel(source, kernel, {script_expl3: true}, 100000)^;
+ let result = profile.expand_with_kernel(source, kernel, settings, 100000, preload)^;
  {text: join([for (t in result.output) if (t.kind == "control") "\\" ++ t.value else t.value], ""), issue: result.issue, unsupported: result.unsupported}
 }
 "basic:"; report("\\ExplSyntaxOn\\fp_eval:n{round(sqrt(2),4)}\\ExplSyntaxOff")

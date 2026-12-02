@@ -1,0 +1,8 @@
+{
+  evaluation_cases: 76,
+  evaluation_failures: [],
+  tex_cases: 16,
+  tex_failures: [],
+  public_cases: 5,
+  public_failures: []
+}

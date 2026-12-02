@@ -1,7 +1,9 @@
 import profile: lambda.doc.latex.tex_engine.profile
 let kernel = input(sys.lambda.home ++ "/package/doc/latex/tex_engine/kernel.tex", "text")^;
+let settings = {script_expl3: true, echo_definitions: true};
+let preload = profile.preload_expl3_kernel(kernel, settings, 100000, false)^;
 fn report(source) any^ {
-    let result = profile.expand_with_kernel(source, kernel, {script_expl3: true, echo_definitions: true}, 100000)^;
+    let result = profile.expand_with_kernel(source, kernel, settings, 100000, preload)^;
     let text = join([for (token in result.output) token.value], "");
     {text: text, issue: result.issue, unsupported: result.unsupported,
         matches_native: if (result.issue != null) null else text == (parse(source, {type: "tex"})^.text)}
@@ -63,7 +65,7 @@ let fixture_style = input("test/lambda/latex/fixtures/local_packages/lmdexpl.sty
 "integer expression error:"; report("\\ExplSyntaxOn\\int_eval:n{1/0}")
 
 let overflow_source = "\\ExplSyntaxOn\\int_eval:n{1/0}";
-let overflow = profile.expand_with_kernel(overflow_source, kernel, {script_expl3:true, echo_definitions:true}, 100000)^;
+let overflow = profile.expand_with_kernel(overflow_source, kernel, settings, 100000, preload)^;
 let native_overflow = parse(overflow_source, {type:"tex"})^;
 "integer expression recovery:"; {issue:overflow.issue, diagnostics:overflow.diagnostic_records == native_overflow.diagnostics,
     messages:overflow.messages == native_overflow.messages}

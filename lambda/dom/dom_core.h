@@ -49,6 +49,7 @@ enum DomOpFlags {
 // --- core: node reads
 // Node and tree operation rows (bodies in dom.cpp, beside the bridges they
 // call; the ordinal executor's arms delegate to these).
+Item dom_core_create_from_markup(Item context, Item markup);
 Item dom_core_append_child(Item parent, Item child);
 Item dom_core_remove_child_op(Item parent, Item child);
 Item dom_core_insert_before_op(Item parent, Item node, Item ref);

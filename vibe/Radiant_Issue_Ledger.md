@@ -20,9 +20,9 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
-<a id="ri-311"></a>
+<a id="ri-315"></a>
 
-### RI-311 — Debug Scene3D frame rate remains below the Stillwater battle target
+### RI-315 — Debug Scene3D frame rate remains below the Stillwater battle target
 
 **Status:** open, partially addressed. **Owner:** Radiant Scene3D under
 D9.5.6v2. **Blocks:** the requested 20 FPS debug-build target for a
@@ -54,6 +54,67 @@ frame-rate target.
 Dynamic geometry edits used by combat effects still trigger full projection,
 and the active replay remains below 20 FPS; further cost attribution and
 optimization are required.
+
+<a id="ri-314"></a>
+
+### RI-314 — Scene3D camera/material edit has a projection-generation mismatch
+
+**Status:** open; intended retained-update behavior needs qualification.
+**Owner:** Radiant Scene3D (D9.1.1v4 / D9.1.3v2). **Blocks:** the complete
+Scene3D regression gate. On the tested shared renderer snapshot,
+`Scene3dTest.CameraOnlyEditsRetainDrawsButMixedAndStructuralEditsReproject`
+renders the expected green pixels but observes projection generation 1 where
+the fixture expects 2 after simultaneous camera and material changes. The
+renderer has concurrent retained-material update work; determine whether this
+is an invalid retained update or a deliberate new contract before changing the
+fixture. The headless unit suite passed 659/660
+(`temp/glb-vrm/scene-unit-headless.log`). The renderer source changed after the
+tested executable was built, so retest against a stable final snapshot.
+
+<a id="ri-313"></a>
+
+- [RI-313 — Scene render metric snapshots silently dropped later values](<Radiant_Issue_Ledger (fixed).md#ri-313>).
+
+<a id="ri-312"></a>
+
+### RI-312 — Scene3D supports at most two morph targets per mesh
+
+**Status:** open. **Owner:** Radiant Scene3D geometry, animation and rendering
+(D9.1.1v4 / D9.1.3v2). **Blocks:** viewing and animating representative VRM
+avatars. The upstream three-vrm v3.5.5 twist sample has 57 face morph targets;
+the input owner currently rejects it before reaching Radiant. Independently,
+`scene3d_geometry.cpp` admits at most two target streams, `scene3d.cpp` stores
+two per-vertex target lanes and weights, and Scene3D animation reads at most
+two weights. The shared animation mixer also has a 16-component value limit.
+Expected: supported meshes retain and blend all admitted target weights and
+animation channels, with bounded memory and correct updates for shared
+geometry. The input/export investigation and sample hash are recorded in
+[`Lambda_Impl_GLB_VRM.md`](impl/Lambda_Impl_GLB_VRM.md); evidence is
+`temp/glb-vrm/three-vrm-twist-lambda.log`. Renderer changes are in progress
+in the shared worktree for a separate task, so the two workstreams must not
+overwrite one another.
+
+<a id="ri-311"></a>
+
+### RI-311 — Chart dashboard view fails in the Radiant baseline
+
+**Status:** open; cause and final ownership unconfirmed. **Blocks:** a clean
+Radiant baseline for the GLB/VRM work. On 2026-12-02 the offscreen native
+baseline reported `RadiantViewTest.LoadsLambdaChartDashboardAsHeadlessView`
+as failed, while an immediate isolated replay passed. The aggregate runner
+summary did not retain the individual failure diagnostic in the captured log;
+the trigger must be reproduced before assigning a fix. Expected: the chart
+dashboard loads reliably in both runs. The native host/test boundary follows
+D9.1.1v4 and D9.1.3v2. Evidence: `temp/glb-vrm/radiant-baseline.log` and
+`temp/glb-vrm/chart-dashboard-replay.log`.
+
+On the later `radiant-baseline-many-morph` run the failure reproduced in
+isolation with `LAMBDA_HEADLESS_GLFW_WINDOW=1`: AppKit aborted because an
+`NSWindow` was created off the main thread. The same test passes without that
+forced GLFW setting (`temp/glb-vrm/chart-dashboard-no-forced-glfw.log`); the
+crash trace is in the replay's `stdout.log`, referenced by
+`chart-dashboard-many-morph-replay.log`. This explains that run's failure but
+does not establish the cause of the earlier undocumented intermittent run.
 
 <a id="ri-310"></a>
 
