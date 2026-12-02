@@ -4709,12 +4709,14 @@ renderer refreshes immediately on projection edits, light-frame changes,
 rewinds and paused-time edits; otherwise it uses the animation mixer clock.
 Without an animation clock it updates normally.
 
-An opaque shader material may set `shadow-caster:true` to run the same vertex
+A shader material may set `shadow-caster:true` to run the same vertex
 shader in the light's depth pass. A mesh still controls `cast-shadow`. The
 optional host-owned `float scene_shadow_pass` is 1 in that depth pass and 0 in
 the visible pass. The vertex shader sees the scene camera view and position;
 the shadow projection maps that view to light clip space. The depth pass uses
 an opaque fragment and does not reproduce fragment discards or transparency.
+Transparent shader materials should opt in only when an opaque silhouette is
+appropriate. Additive shader materials cannot opt in.
 Shader casters that displace vertices should provide `bounds` encompassing that
 motion. An optional mesh `shadow-cull-distance` skips an entire shadow draw
 when its authored bounds are farther than that many world units in the XZ plane

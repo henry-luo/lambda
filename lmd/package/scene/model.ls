@@ -102,8 +102,8 @@ fn check_shader(n, by_id) bool^ {
     let blend = n["blend-mode"]
     let checked_mode = if (blend != null and not contains(['normal', 'additive'], blend)) raise fail("invalid shader blend mode")
         else if (blend == 'additive' and n.transparent != true) raise fail("shader additive blending requires transparency")
-    let checked_caster = if (n["shadow-caster"] == true and n.transparent == true)
-        raise fail("shader shadow caster requires opaque material")
+    let checked_caster = if (n["shadow-caster"] == true and blend == 'additive')
+        raise fail("additive shader shadow caster is unsupported")
     let u = uniform_map(n)^
     let shadow_names = ["scene_shadow_map", "scene_shadow_matrix", "scene_shadow_params", "scene_shadow_size", "scene_shadow_active"]
     let checked_shadow = if (n["shadow-input"] == true and any([for (k, v in u) contains(shadow_names, string(k))]))
