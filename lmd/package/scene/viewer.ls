@@ -59,7 +59,8 @@ pn camera_action(owner,current,action,home,options) {
     return moved(current,action,home,options)
 }
 
-view <orbit> state current:~.initial,drag:null,mode:"orbit",fitted:false,screen_pan:true { ~.rendered }
+// options.screen_pan:false pans along the ground plane, so panning never changes the camera's height
+view <orbit> state current:~.initial,drag:null,mode:"orbit",fitted:false,screen_pan:~.options.screen_pan != false { ~.rendered }
 on render(evt) {
     if (evt.event_phase != 2) { return 'pass' }
     // a retained viewer republishes its own orbit after an enclosing author projection.

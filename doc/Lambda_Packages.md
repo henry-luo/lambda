@@ -3233,7 +3233,10 @@ boundary (**D9.5.6**); its event handlers and camera procedures are procedural
 Dragging orbits; Shift-drag or pan mode pans; the wheel zooms. Arrow keys
 orbit, `+` and `-` zoom, and `R` resets. Set `pan_arrows` in `labels` to pan
 with unshifted arrow keys. The options `min_distance`, `max_distance`,
-`min_polar` and `max_polar` constrain camera movement; `after` inserts custom
+`min_polar` and `max_polar` constrain camera movement. Set `screen_pan` to
+false to pan along the ground plane instead of the screen, so panning never
+changes the camera's height; `set_screen_pan(owner, id, screen)` switches it on
+a live viewer. `after` inserts custom
 elements after the scene, and the remaining label fields customize the toolbar
 and help. Retain `source` in a binding when a parent view regenerates its
 content, and use `snapshot` before replacing a scene descriptor to preserve the
