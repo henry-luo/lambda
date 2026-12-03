@@ -4620,6 +4620,14 @@ UV selectors/transforms as standard maps. Factor/color tracks reuse existing
 playback without relinking (**S12.1.1v3, D10.1.7**). See the
 [qualified profile](../vibe/radiant/Radiant_Design_WebGL.md#physical-materials-m4-selected-profile).
 
+A scene can set `'linear-transparency': true` to draw non-transmissive transparent meshes into the HDR scene before linear effects and tone mapping. The default is `false`, retaining the later transparent pass. A built-in or shader material can set `'depth-write'` to enable or disable depth writes explicitly. When omitted, opaque materials write depth and transparent materials do not. These options are useful for water surfaces, depthless backdrops and alpha-tested models in depth-aware post effects (**D5.5.1–D5.5.2**).
+
+Physical materials may set `'fresnel-rim': [r, g, b]` to add linear RGB
+radiance multiplied by `(1 - abs(dot(normal, view)))³`. The rim is evaluated
+before fog and HDR post effects. Components must be finite and nonnegative;
+the default is zero. A three-component vector track can animate this value
+without relinking the material (**D5.5.1–D5.5.2**).
+
 The scene's `tone-mapping` is `'none'` by default, or `'neutral'`/`'aces'`;
 `exposure` defaults to 1. `max-pixel-ratio` caps the density a scene renders
 at: with `'max-pixel-ratio': 1.0` a full-window scene on a 2× display renders
@@ -4660,10 +4668,80 @@ See the [limits and defaults](../vibe/radiant/Radiant_Design_WebGL.md#transmissi
 Lambda describes the scene and its GLSL; the GPU does per-frame work such as vertex deformation and particle simulation ([plan](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). `shader_material(vertex, fragment, uniforms?, options?)` takes GLSL 330 bodies. The host declares the vertex inputs `position`, `normal`, `uv`, `color`, `tangent` and `instance_matrix`, the uniforms `model_matrix`, `view_matrix`, `projection_matrix` and `camera_position`, and the output `fragment_color` (linear; premultiplied when `transparent`). The `uniforms` map gives every other uniform the shader declares: numbers, number arrays, `#rrggbb` colors (linear), a texture ID for a `sampler2D`, or `"<simulation>.<variable>"`. A missing value or a type mismatch is a scene diagnostic. Options include `side`, `transparent` and `alpha-to-coverage`. A keyframe track on `<material id>.uniforms.<name>` animates a uniform, and re-renders that change only uniform values keep the linked program.
 
 `scene3d.model.INSTANCE_LIMIT` names the 16384-instance per-mesh bound.
+Animated property bindings grow with the scene rather than stopping at 1024;
+the mixer still supports at most 256 actions and 1024 channels per clip
+(D5.5.1–D5.5.2).
 Procart scene lowering splits larger equal-material groups into bounded meshes,
 preserving source IDs, matrices and material options (**S12.1.1v3 / D9.4.5**).
 
-With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch and do not cast shadows.
+Transparent shader materials may set `blend-mode:'additive'` to add their
+premultiplied linear color to the destination; ordinary premultiplied alpha
+blending remains the default. Additive mode requires `transparent:true`.
+Alpha retains standard source-over composition.
+
+Built-in materials may choose `wind-profile:'gust'` for a capped, two-frequency
+botanical bend, `gust-linear` for a height-linear bend, or `gust-flutter` for
+the capped bend plus leaf flutter. `wind-strength` controls the local X
+amplitude, `wind-height` the height scale, `wind-frequency` the world-root
+phase scale, `wind-lateral` the Z/X amplitude ratio, and `wind-flutter` the
+leaf flutter amplitude. For these profiles `wind-phase` is the first wave's
+phase: advance it at 1.25 radians per second for the default rates. Flutter
+uses UV.y clamped to 0–1. The default `quadratic` profile is unchanged. The
+same deformation runs in visible and shadow passes, and its bounds include
+the maximum wind displacement (D5.5.1–D5.5.2).
+
+An instanced, non-skinned triangle mesh using a built-in material may supply
+`instance-colors` as three nonnegative linear multipliers per matrix, in the
+same order as `instances`. These multiply vertex and material color without
+changing alpha; values above 1 are allowed. Individual transparent draws and
+mirrored opaque batches retain the corresponding colors. Replacing the array
+rebuilds its draw records; resource retention follows D5.5.1–D5.5.2.
+
+With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch; they cast shadows only when their material opts into the opaque depth profile below.
+
+Set `skin-input:true` on a shader material to draw a skinned mesh. Its vertex
+shader may call the host-provided `mat4 scene_skin_matrix()` to transform
+`position` and `mat3(scene_skin_matrix())` to transform `normal` or `tangent`
+in mesh-local coordinates. The function returns the identity for an unskinned
+mesh. It reads the same animated bone palette in visible and shadow passes,
+and its names are host-owned. Skinning uses the instance-data attribute
+locations, so a skin-enabled shader cannot take `instance-data`; skinned
+meshes also require one identity instance. Morph targets remain unsupported by
+shader materials. The palette follows D5.5.1–D5.5.2 resource ownership.
+
+A casting light may set `shadow-update-interval` in seconds to limit animated
+shadow-map refreshes. The default 0 refreshes whenever casters change. The
+renderer refreshes immediately on projection edits, light-frame changes,
+rewinds and paused-time edits; otherwise it uses the animation mixer clock.
+Without an animation clock it updates normally.
+
+A shader material may set `shadow-caster:true` to run the same vertex
+shader in the light's depth pass. A mesh still controls `cast-shadow`. The
+optional host-owned `float scene_shadow_pass` is 1 in that depth pass and 0 in
+the visible pass. The vertex shader sees the scene camera view and position;
+the shadow projection maps that view to light clip space. The depth pass uses
+an opaque fragment and does not reproduce fragment discards or transparency.
+Transparent shader materials should opt in only when an opaque silhouette is
+appropriate. Additive shader materials cannot opt in.
+Shader casters that displace vertices should provide `bounds` encompassing that
+motion. An optional mesh `shadow-cull-distance` skips an entire shadow draw
+when its authored bounds are farther than that many world units in the XZ plane
+from the camera; zero or missing disables the cull, and visible drawing is
+unchanged. Without authored bounds the cull conservatively keeps the draw.
+When shadow input is also enabled, its active flag is 0 during the depth pass
+and its sampler is a valid blank texture. Resource retention follows D5.5.1–D5.5.2.
+
+Set shader-material option `shadow-input:true` to receive the first
+single-map directional light's native shadow data. A shader may declare
+`sampler2DShadow scene_shadow_map`, `mat4 scene_shadow_matrix`,
+`vec4 scene_shadow_params`, `float scene_shadow_size` and
+`float scene_shadow_active`. The matrix maps world positions to shadow texture
+coordinates; parameters are intensity, depth bias, world-normal bias and PCF
+radius in texels. The host owns these uniforms and validates their types. The
+active flag is zero for a mesh that does not receive shadows, in an environment
+capture, or when no eligible light is present; the sampler remains valid. This
+profile does not expose cascaded or point-light shadow maps. Resource retention
+follows D5.5.1–D5.5.2.
 
 `simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution` and `delta`) and writes `fragment_color`. The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
 

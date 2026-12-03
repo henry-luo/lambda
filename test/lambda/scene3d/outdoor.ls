@@ -8,6 +8,9 @@ let water=o.water(0.4,{id:"water"});
 [
  s.validate(stage([o.fog('linear',{near:10.0,far:100.0})]))^,
  s.validate(stage([o.fog('exp2',{density:0.01})]))^,
+ s.validate(stage([o.fog('exp2',{'distance-mode':'view'})]))^,
+ s.validate(stage([o.fog('exp2',{'distance-mode':'radial'})]))^,
+ bad([o.fog('exp2',{'distance-mode':'invalid'})]),
  s.validate(stage([o.fog('height',{height:3.0,falloff:0.2})]))^,
  s.validate(stage([leaf,o.wind("leaf")^]))^,
  s.validate(stage([water,o.flow("water")^]))^,
