@@ -108,8 +108,10 @@ fn check_shader(n, by_id) bool^ {
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
+        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write", "double-sided-pass"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
+    let checked_double_pass = if (n["double-sided-pass"] == true and (n.transparent != true or n.side != 'double'))
+        raise fail("double-sided pass requires transparent double-sided shader material")
     let blend = n["blend-mode"]
     let checked_mode = if (blend != null and not contains(['normal', 'additive'], blend)) raise fail("invalid shader blend mode")
         else if (blend == 'additive' and n.transparent != true) raise fail("shader additive blending requires transparency")

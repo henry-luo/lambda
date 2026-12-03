@@ -2,6 +2,12 @@ import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"});
 [
+ contains(message(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
+  {side:'double', 'double-sided-pass':true}))])), "double-sided pass"),
+ contains(message(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
+  {side:'front', transparent:true, 'double-sided-pass':true}))])), "double-sided pass"),
+ s.validate(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
+  {side:'double', transparent:true, 'double-sided-pass':true}))])) ^ { false },
  *[for (value in [-1, 0.5, "maximum", inf]) contains(message(s.scene([camera,
     s.resources([s.texture("image.png", {id:"t", anisotropy:value})])])), "anisotropy")],
  *[for (value in [0, 1, 16]) s.validate(s.scene([camera,
