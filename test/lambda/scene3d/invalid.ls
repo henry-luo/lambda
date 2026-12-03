@@ -2,6 +2,8 @@ import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"});
 [
+ *[for (value in [-1, "fast", inf]) contains(message(s.scene([camera, s.light('spot', {decay:value})])), "light decay")],
+ *[for (value in [0, 1.2, 2]) s.validate(s.scene([camera, s.light('point', {decay:value})])) ^ { false }],
  contains(message(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
   {side:'double', 'double-sided-pass':true}))])), "double-sided pass"),
  contains(message(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},

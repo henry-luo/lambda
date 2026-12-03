@@ -379,7 +379,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
                     else if (kind == 'scene' and property == "environment-intensity") 'number'
                     else if (property == "morph-weights" and kind == 'mesh') 'vector'
                     else if ((kind == 'effect' and target.type == 'bloom' and contains(["strength", "threshold", "radius"], property)) or
-                        (property == "opacity" and kind == 'material') or (contains(["intensity", "distance", "angle", "penumbra"], property) and kind == 'light') or
+                        (property == "opacity" and kind == 'material') or (contains(["intensity", "distance", "angle", "penumbra", "decay"], property) and kind == 'light') or
                         (contains(["fov", "near", "far", "aspect", "view_height"], property) and kind == 'camera')) 'number' else null
                 let components = len(n.values) / len(n.times)
                 if (expected == null or n.type != expected or
@@ -486,6 +486,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         } else if (len(children) > 1) raise fail("duplicate material texture") else true
         true
     } else if (kind == 'light') {
+        let checked_decay = if (n.decay != null and (not numeric(n.decay) or n.decay < 0))
+            raise fail("invalid light decay")
         let checked_shadow_interval = if (n["shadow-update-interval"] != null and
             (not numeric(n["shadow-update-interval"]) or n["shadow-update-interval"] < 0))
             raise fail("invalid shadow update interval")
