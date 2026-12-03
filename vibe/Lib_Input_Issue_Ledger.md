@@ -17,21 +17,7 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 <a id="li-148"></a>
 
-### LI-148 — glTF scene import rejects avatars with more than two morph targets
-
-**Open, 2026-12-02. Owner:** `lambda-input` glTF scene import under D9.1.1v4
-and D9.1.3v2. **Blocks:** representative VRM loading. The pinned three-vrm
-twist sample has 57 face targets; `input-scene3d-gltf.cpp` rejects a primitive
-above two and also caps weight-channel width at two. The corresponding native
-GLB exporter now stores arbitrary target accessor counts and passes focused
-three- and 57-target tests, with a 57-target output independently validated
-and evaluated by Three.js (`temp/glb-vrm/many-morph-export-focused.log`,
-`many-morph-validator.log`, `many-morph-three.log`). Import remains limited
-because its consumer also has two-target geometry and animation limits; see
-[RI-312](Radiant_Issue_Ledger.md#ri-312). Preserve explicit rejection until the
-shared scene representation and renderer can carry and blend the full set.
-Reproduction and sample provenance: `temp/glb-vrm/three-vrm-twist-lambda.log`
-and [GLB/VRM implementation record](impl/Lambda_Impl_GLB_VRM.md).
+- [LI-148 — glTF scene import rejects avatars with more than two morph targets](<Lib_Input_Issue_Ledger (fixed).md#li-148>).
 
 <a id="li-147"></a>
 
@@ -89,7 +75,8 @@ Two native DOM failures were already observed in the baseline
 recorded under [LI-114](<Lib_Input_Issue_Ledger (fixed).md#li-114>), but that
 record does not identify them. The native DOM owner is lambda-input under
 D9.1.1v4 and D9.1.3v2; the failures block a clean input baseline.
-Reproduction: `temp/glb-vrm/input-baseline-loopback.log`.
+Reproduction: `temp/glb-vrm/input-baseline-loopback.log`; repeated in the
+loopback-enabled `temp/glb-vrm/input-outline-baseline.log` on 2026-12-03.
 
 <a id="li-139"></a>
 

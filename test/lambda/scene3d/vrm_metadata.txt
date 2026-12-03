@@ -14,6 +14,7 @@ true
 [true, true, true]
 ['group', "avatar", true, "Lambda Rig Fixture"]
 [2, true, true, true, true]
+[true, true, true]
 [true, true]
 ['html', true]
 [true, true, true]

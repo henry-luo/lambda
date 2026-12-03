@@ -11,20 +11,21 @@ fn frame(nodes, parents, profile, index, pose, node, child, rotations) map^ {
         (string(item.node)^,{*:(if (previous == null) {} else previous),rotation:item.rotation})])
     let live = {*:pose,*:updates}
     let count = len(nodes)^
-    let joint = frames.world_trs(nodes,parents,node,live,count)^
-    let tail = frames.world_trs(nodes,parents,child,live,count)^
-    let origin = t.point(joint.matrix,[0,0,0])^
-    let tail_world = t.point(tail.matrix,[0,0,0])^
-    let offset = t.point(t.inverse(joint.matrix)^,tail_world)^
+    // Springs use full matrices, so their frames need not decompose scaled ancestors.
+    let joint = frames.world_matrix(nodes,parents,node,live,count)^
+    let tail = frames.world_matrix(nodes,parents,child,live,count)^
+    let origin = t.point(joint,[0,0,0])^
+    let tail_world = t.point(tail,[0,0,0])^
+    let offset = t.point(t.inverse(joint)^,tail_world)^
     let distance = sqrt(v.dot(v.subtract(tail_world,origin),v.subtract(tail_world,origin)))
     let original = frames.local_trs(nodes,node,pose)^
     let center = profile.springs[index].center
     let collider_nodes = [for (group in profile.springs[index].colliderGroups)
         for (i in profile.colliderGroups[group].colliders) profile.colliders[i].node]
     let matrices = [for (i in 0 to count-1) if (contains(collider_nodes,i)^)
-        frames.world_trs(nodes,parents,i,live,count)^.matrix else null];
-    {frame:{origin:origin,restWorld:joint.matrix,length:distance},child:offset,
-     restRotation:original.rotation,center:if (center == null) null else frames.world_trs(nodes,parents,center,live,count)^.matrix,
+        frames.world_matrix(nodes,parents,i,live,count)^ else null];
+    {frame:{origin:origin,restWorld:joint,length:distance},child:offset,
+     restRotation:original.rotation,center:if (center == null) null else frames.world_matrix(nodes,parents,center,live,count)^,
      matrices:matrices}
 }
 

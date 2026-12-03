@@ -14,26 +14,14 @@ fn role_name(name) string => if (name == "leftThumbProximal") "leftThumbMetacarp
     else if (name == "rightThumbIntermediate") "rightThumbProximal" else name
 fn target_document(document: element) element^ {
     let roles = v0.humanoid_nodes(document)^
-    let nodes = document.json.nodes
-    let unsupported = [for (role, index in roles, let node = nodes[index] where node.matrix != null or
-        (node.rotation != null and node.rotation != [0,0,0,1])) role]
-    let checked = if (len(unsupported) > 0) raise error("vrm 0: VRMA requires identity legacy bone rest rotations")
     let mapped = map([for (role, index in roles) (role_name(string(role)^),{node:index})])
     let json = document.json;
     glb.replace_json(document,{*:json,extensions:{*:json.extensions,VRMC_vrm:{specVersion:"1.0",meta:{},humanoid:{humanBones:mapped}}}})^
 }
-// Rotate animation deltas into the legacy -Z basis while retaining the authored rest translation.
-fn legacy_pose(node, source) map^ {
-    let rotation = node.rotation
-    let translation = node.translation
-    let rest = if (source.translation == null) [0,0,0] else source.translation
-    let position = if (translation == null) null else [2*rest[0]-translation[0],translation[1],2*rest[2]-translation[2]];
-    {node:node.node,rotation:if (rotation == null) null else [0-rotation[0],rotation[1],0-rotation[2],rotation[3]],
-     translation:position}
-}
 pub fn target_frame(animation: map, target: map, clip_index: int, seconds, options = {}) map^ {
     let temporary = target_document(target.document)^
-    let sampled = vrma.retarget_sample(animation,temporary,clip_index,seconds)^
+    let sampled = vrma.retarget_legacy_sample(animation,temporary,clip_index,seconds)^
+    let checked_shear = vrma.check_scene_rotations(sampled.nodes)^
     let gaze_type = target.document.json.extensions.VRM.firstPerson.lookAtTypeName
     let checked_gaze = if (sampled.lookAt != null and not contains(["BlendShape","Bone"],gaze_type)^)
         raise error("vrm 0: VRMA look-at requires a supported legacy look-at type")
@@ -44,7 +32,7 @@ pub fn target_frame(animation: map, target: map, clip_index: int, seconds, optio
     let names = v0.expression_names(target.document)^
     let available_gaze = map([for (key, weight in gaze where contains(names,string(key)^)^) (string(key)^,weight)])
     let values = {*:sampled.expressions,*:available_gaze}
-    let poses = [for (node in sampled.nodes) legacy_pose(node,target.document.json.nodes[node.node])^]
+    let poses = sampled.nodes
     let eye_nodes = [for (eye in eyes) eye.node]
     let base_rotations = [*[for (node in poses where (node.rotation != null or node.translation != null) and not contains(eye_nodes,node.node)^)
         {node:node.node,rotation:if (node.rotation == null) [0,0,0,1] else node.rotation}],*eyes]

@@ -3,6 +3,7 @@ import glb: lambda.scene.glb
 import look: .look_at
 import frames: .constraints
 import graph: .projection
+import transform: lambda.scene.transform
 import v0: .v0
 
 fn range_map(source, default_scale) map^ {
@@ -37,8 +38,8 @@ pub fn bone_rotations(document: element, yaw, pitch) array^ {
     let mapped_eyes = [for (role in ["leftEye","rightEye"] where roles[role] != null) role]
     let eyes = [for (role in mapped_eyes, let index = roles[role], let parent = parents[string(index)^],
         let rest = frames.local_trs(nodes,index,{})^,
-        let world = frames.world_trs(nodes,parents,parent,{},len(nodes)^)^)
-        (role,{rest:rest.rotation,parentWorld:world.rotation})]
+        let world = frames.world_matrix(nodes,parents,parent,{},len(nodes)^)^)
+        (role,{rest:rest.rotation,parentWorld:transform.quaternion_from_matrix(world)^})]
     let rest_frames = {*:map(eyes),faceWorld:[0,1,0,0]};
     look.bone_rotations(converted(document,"bone")^,roles,yaw,pitch,rest_frames)^
 }

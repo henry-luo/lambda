@@ -1,5 +1,6 @@
 // D9.3.4: texture expressions retain each map's source UV rotation and factors.
 import vrm: lambda.scene.vrm
+import glb: lambda.scene.glb
 fn near(a,b) bool^ => len(a) == len(b) and all([for (i in 0 to len(a)^ - 1) abs(a[i]-b[i]) < 0.000001])
 let avatar = vrm.load("test/scene3d/assets/vrm/avatar.vrm",{id:"avatar"})^
 let json = avatar.document.json
@@ -46,3 +47,21 @@ let invalid_kind = vrm.edit_expression_material_binding(loaded,"preset","happy",
 [len(edited_values) == 1,near(edited_values[0].value,[3,0,0.4,0,2,-1.6])^,
  loaded.document.json.extensions.VRMC_vrm.expressions.preset.happy.textureTransformBinds[0].scale == [2,0.5],
  contains(invalid_texture,"invalid"),contains(invalid_kind,"kind")]
+;
+// MatCap UVs are generated from view space and are excluded from expression UV transforms.
+let cap_scene = <scene <resources <material id:"m",'gltf-material':0,mtoon:true,
+    'mtoon-matcap-texture':"cap",'mtoon-rim-texture':"rim",'mtoon-outline-texture':"outline">
+    <texture id:"cap"> <texture id:"rim"> <texture id:"outline">>>
+let cap_updates = vrm.expression_texture_updates({*:transformed,scene:cap_scene},{happy:1})^;
+[len(cap_updates)==2,cap_updates[0].id=="rim",cap_updates[1].id=="outline"]
+;
+// Retargeting an existing texture keeps its transform and the underlying binary.
+let texture_doc = glb.replace_json(toon.document,{*:toon_json,textures:[*toon_json.textures,toon_json.textures[0]]})^
+let before_info = texture_doc.json.materials[0].extensions.VRMC_materials_mtoon.shadeMultiplyTexture
+let texture_edit = vrm.edit_mtoon_texture(texture_doc,0,"shadeMultiplyTexture",1)^
+let after_info = texture_edit.json.materials[0].extensions.VRMC_materials_mtoon.shadeMultiplyTexture
+let bad_index = vrm.edit_mtoon_texture(texture_doc,0,"shadeMultiplyTexture",2) ^ {^.message}
+let bad_field = vrm.edit_mtoon_texture(texture_doc,0,"unrecognizedTexture",0) ^ {^.message}
+let missing_info = vrm.edit_mtoon_texture(texture_doc,0,"rimMultiplyTexture",0) ^ {^.message};
+[after_info.index==1,after_info.extensions==before_info.extensions,before_info.index==0,
+ content(texture_edit)^==content(texture_doc)^,contains(bad_index,"invalid"),contains(bad_field,"invalid"),contains(missing_info,"missing")]

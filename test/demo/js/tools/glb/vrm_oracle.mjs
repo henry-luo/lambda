@@ -27,13 +27,55 @@ assert.equal(vrm.meta.name, expectedName);
 assert.equal(vrm.humanoid.getRawBoneNode('hips')?.name, 'hips');
 assert.equal(vrm.humanoid.getRawBoneNode('head')?.name, 'head');
 if (expectedHeadIndex != null) {
-    assert.equal(vrm.humanoid.getRawBoneNode('head'), await result.parser.getDependency('node', Number(expectedHeadIndex)));
+    assert.ok(vrm.humanoid.getRawBoneNode('head') === await result.parser.getDependency('node', Number(expectedHeadIndex)),
+        'head must reference the expected glTF node');
 }
 let skinned = false;
 result.scene.traverse(node => { skinned ||= !!node.isSkinnedMesh; });
 assert.ok(skinned, 'fixture must contain a skinned mesh');
 assert.ok(result.animations.length, 'fixture must contain an animation');
 console.log(`three-vrm: ${vrm.meta.name}, humanoid roles, skinned mesh and ${result.animations.length} clip(s) loaded`);
+if (autoMask === '--matcap-expression') {
+    let material;
+    result.scene.traverse(node => { if (node.material?.isMToonMaterial) material = node.material; });
+    assert.ok(material?.matcapTexture, 'MatCap texture must load');
+    vrm.expressionManager.setValue('happy',0.5);
+    vrm.expressionManager.update();
+    for (const [actual, expected] of material.matcapFactor.toArray().map((value,i)=>[value,[1,0.5,0.5][i]]))
+        assert.ok(Math.abs(actual-expected)<1e-6);
+    console.log('three-vrm: edited MatCap texture and expression loaded');
+}
+if (autoMask === '--transparent-queue') {
+    let mesh;
+    result.scene.traverse(node => { if (node.isMesh && node.material?.isMToonMaterial) mesh = node; });
+    assert.ok(mesh && mesh.material.transparent && mesh.material.depthWrite);
+    assert.equal(mesh.renderOrder,3);
+    assert.ok(Math.abs(mesh.material.opacity-0.5)<1e-6);
+    console.log('three-vrm: transparent depth write and render queue loaded');
+}
+if (autoMask === '--outline') {
+    let mesh;
+    result.scene.traverse(node => { if (node.isMesh && Array.isArray(node.material) &&
+        node.material.some(material => material.isMToonMaterial)) mesh = node; });
+    const surface = mesh?.material.find(material => material.isMToonMaterial && !material.isOutline);
+    const outline = mesh?.material.find(material => material.isMToonMaterial && material.isOutline);
+    assert.ok(surface && outline, 'MToon outline must create a back-face pass');
+    assert.equal(surface.outlineWidthMode,'worldCoordinates');
+    assert.ok(Math.abs(surface.outlineWidthFactor-0.125)<1e-6);
+    assert.deepEqual(surface.outlineColorFactor.toArray(),[1,0,0]);
+    assert.ok(Math.abs(surface.outlineLightingMixFactor-0.25)<1e-6);
+    console.log('three-vrm: edited MToon outline fields and pass loaded');
+}
+if (autoMask === '--shade-texture') {
+    let material;
+    result.scene.traverse(node => { if (node.material?.isMToonMaterial) material = node.material; });
+    assert.ok(material?.shadeMultiplyTexture, 'shade texture must load');
+    assert.ok(Math.abs(material.shadeMultiplyTexture.offset.x-0.25)<1e-6);
+    const jsonLength = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20,20+jsonLength).toString('utf8').trim());
+    assert.equal(json.materials[0].extensions.VRMC_materials_mtoon.shadeMultiplyTexture.index,1);
+    console.log('three-vrm: retargeted shade texture and transform loaded');
+}
 if (autoMask === '--edited-first-person') {
     assert.deepEqual(vrm.firstPerson.meshAnnotations.slice(0, 2).map(annotation => annotation.type),
         ['thirdPersonOnly', 'both']);

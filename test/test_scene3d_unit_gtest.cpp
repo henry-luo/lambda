@@ -1949,14 +1949,14 @@ protected:
     void wide_render_weights(DomElement* object, bool active) {
         StrBuf* weights = strbuf_new();
         for (unsigned t = 0; t < 57; t++)
-            strbuf_append_format(weights, "%s%u", t ? " " : "", active && t == 56 ? 1 : 0);
+            strbuf_append_format(weights, "%s%d", t ? " " : "", active && t == 56 ? 1 : 0);
         attr(object, "morph-weights", weights->str); strbuf_free(weights);
     }
     void wide_render_morph(DomElement* geometry, DomElement* object, bool active) {
         StrBuf* deltas = strbuf_new();
         for (unsigned t = 0; t < 57; t++) {
             for (unsigned v = 0; v < 3; v++)
-                strbuf_append_format(deltas, "%s%u 0 0", deltas->length ? " " : "", t == 56 ? 1 : 0);
+                strbuf_append_format(deltas, "%s%d 0 0", deltas->length ? " " : "", t == 56 ? 1 : 0);
         }
         attr(geometry, "morph-positions", deltas->str); strbuf_free(deltas);
         wide_render_weights(object, active);
@@ -8119,7 +8119,181 @@ TEST_F(Scene3dTest, AnimationTimingBridgeCopiesTheSelectedPlanThroughLambdaAndJs
     EXPECT_EQ(scene3d_animations(world), state);
 }
 
-TEST_F(Scene3dTest, CameraOnlyEditsRetainDrawsButMixedAndStructuralEditsReproject) {
+TEST_F(Scene3dTest, MToonRimRespondsToLightingAndRejectsInvalidPower) {
+    auto* plane=mesh("plane","#000000","standard");
+    auto* material=plane->first_child->next_sibling->as_element();
+    attr(material,"mtoon","true");attr(material,"mtoon-rim","#00ff00");
+    attr(material,"mtoon-rim-mix","0");attr(material,"mtoon-rim-lift","1");
+    attr(material,"mtoon-rim-power","1");pixel(snapshot(),64,64,0,255,0);
+    // Without scene lighting, a fully light-mixed rim contributes no color.
+    attr(material,"mtoon-rim-mix","1");pixel(snapshot(),64,64,0,0,0);
+    attr(material,"mtoon-rim-mix","0");attr(material,"mtoon-rim-lift","0");
+    attr(material,"mtoon-rim-power","0");pixel(snapshot(),64,64,0,255,0);
+    attr(material,"mtoon-rim-power","-1");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
+    EXPECT_NE(strstr(scene3d_diagnostic(root),"MToon"),nullptr);
+    attr(material,"mtoon-rim-power","1");attr(material,"mtoon-rim-lift","1");
+    pixel(snapshot(),64,64,0,255,0);
+}
+
+TEST_F(Scene3dTest, MToonMatcapUsesGeneratedCoordinatesWithoutMeshUvs) {
+    auto* plane=buffer_quad("standard");auto* material=plane->last_child->as_element();
+    auto* image=map_texture("matcap","test/scene3d/assets/vrm/mtoon-shade.png");
+    attr(image,"uv-set","1");attr(material,"color","#000000");attr(material,"mtoon","true");
+    attr(material,"mtoon-rim-mix","0");attr(material,"mtoon-matcap-texture","matcap");
+    pixel(snapshot(),64,64,128,128,128);
+    attr(material,"mtoon-matcap","#ff0000");pixel(snapshot(),64,64,128,0,0);
+    // Sharing this texture with a UV-based rim must still validate that UV stream.
+    attr(material,"mtoon-rim-texture","matcap");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
+    EXPECT_NE(strstr(scene3d_diagnostic(root),"absent texture coordinate"),nullptr);
+}
+
+TEST_F(Scene3dTest, MToonOutlineExpandsBackFacesAndValidatesMode) {
+    attr(root,"background","#000000");
+    auto* object=mesh("box","#000000","standard");auto* material=object->last_child->as_element();
+    attr(material,"mtoon","true");attr(material,"mtoon-outline","#ff0000");
+    attr(material,"mtoon-outline-width","0.15");attr(material,"mtoon-outline-mix","0");
+    auto count_red = [](const auto* image) {
+        unsigned count=0;
+        for (unsigned y=0;y<128;y++) for (unsigned x=0;x<128;x++) {
+            const uint8_t* p=(const uint8_t*)image->pixels+y*image->pitch+x*4;
+            if (p[0]>180 && p[1]<10 && p[2]<10) count++;
+        }
+        return count;
+    };
+    auto* image=snapshot();ASSERT_NE(image,nullptr);EXPECT_EQ(count_red(image),0u);
+    attr(material,"mtoon-outline-mode","world");image=snapshot();ASSERT_NE(image,nullptr);EXPECT_GT(count_red(image),100u);
+    attr(material,"mtoon-outline-mode","screen");image=snapshot();ASSERT_NE(image,nullptr);EXPECT_GT(count_red(image),100u);
+    attr(material,"mtoon-outline-mode","invalid");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
+    EXPECT_NE(strstr(scene3d_diagnostic(root),"MToon outline"),nullptr);
+}
+
+TEST_F(Scene3dTest, MToonOutlineFollowsMorphAndSkinDeformation) {
+    attr(root,"background","#000000");attr(camera,"type","orthographic");attr(camera,"view_height","4");
+    auto* object=buffer_quad("standard");auto* geometry=object->first_child->as_element();
+    auto* material=object->last_child->as_element();
+    attr(geometry,"positions","-.5 -.5 0 .5 -.5 0 .5 .5 0 -.5 .5 0");
+    attr(geometry,"indices","0 1 2 0 2 3 2 1 0 3 2 0");
+    attr(geometry,"normals","1 0 0 1 0 0 1 0 0 1 0 0");
+    attr(geometry,"morph-positions",".5 0 0 .5 0 0 .5 0 0 .5 0 0");
+    attr(geometry,"skin-indices","0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0");
+    attr(geometry,"skin-weights","1 0 0 0 1 0 0 0 1 0 0 0 1 0 0 0");
+    auto* rig=element("skeleton",root);attr(rig,"id","outline-rig");
+    auto* bone=element("bone",rig);attr(bone,"id","outline-bone");
+    // An authored inverse bind keeps a bone edit from redefining the rest pose.
+    attr(bone,"inverse-bind-matrix","1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1");attr(object,"skeleton","outline-rig");
+    attr(object,"morph-weights","0");attr(material,"color","#000000");attr(material,"mtoon","true");
+    attr(material,"mtoon-outline-mode","world");attr(material,"mtoon-outline-width",".3");
+    attr(material,"mtoon-outline","#ff0000");attr(material,"mtoon-outline-mix","0");
+    auto center = [](const ImageSurface* image) {
+        unsigned count=0,sum=0;
+        for (unsigned y=0;y<128;y++) for (unsigned x=0;x<128;x++) {
+            const uint8_t* p=(const uint8_t*)image->pixels+y*image->pitch+x*4;
+            if (p[0]>180 && p[1]<10 && p[2]<10) {count++;sum+=x;}
+        }
+        return count ? (float)sum/count : -1.f;
+    };
+    auto* image=snapshot();ASSERT_NE(image,nullptr);float initial=center(image);ASSERT_GT(initial,0);
+    attr(object,"morph-weights","1");image=snapshot();ASSERT_NE(image,nullptr);float morphed=center(image);
+    EXPECT_GT(morphed,initial+10);
+    attr(bone,"position",".5 0 0");image=snapshot();ASSERT_NE(image,nullptr);
+    EXPECT_GT(center(image),morphed+10);
+}
+
+TEST_F(Scene3dTest, MToonOutlineKeepsVisibleEdgeOutsideMeshFrustum) {
+    attr(root,"background","#000000");attr(camera,"type","orthographic");attr(camera,"view_height","4");
+    auto* object=buffer_quad("standard");auto* geometry=object->first_child->as_element();
+    auto* material=object->last_child->as_element();
+    attr(geometry,"positions","-.5 -.5 0 .5 -.5 0 .5 .5 0 -.5 .5 0");
+    attr(geometry,"indices","0 1 2 0 2 3 2 1 0 3 2 0");
+    attr(geometry,"normals","-1 0 0 -1 0 0 -1 0 0 -1 0 0");attr(object,"position","2.6 0 0");
+    attr(material,"color","#000000");attr(material,"mtoon","true");attr(material,"mtoon-outline","#ff0000");
+    attr(material,"mtoon-outline-mix","0");
+    auto red_count=[](const ImageSurface* image) {
+        unsigned count=0;
+        for (unsigned y=0;y<128;y++) for (unsigned x=0;x<128;x++) {
+            const uint8_t* p=(const uint8_t*)image->pixels+y*image->pitch+x*4;
+            if (p[0]>180 && p[1]<10 && p[2]<10) count++;
+        }
+        return count;
+    };
+    for (unsigned instance=0;instance<2;instance++) for (const char* mode : {"world","screen"}) {
+        if (instance) {
+            attr(object,"position","3.1 0 0");
+            attr(object,"instances","2 0 0 0 0 .5 0 0 0 0 1 0 0 0 0 1");
+        }
+        attr(material,"mtoon-outline-mode",mode);attr(material,"mtoon-outline-width",!strcmp(mode,"world")?".3":".1");
+        attr(object,"frustum-culling","false");auto* image=snapshot();ASSERT_NE(image,nullptr);
+        unsigned reference=red_count(image);ASSERT_GT(reference,0u);
+        attr(object,"frustum-culling","true");image=snapshot();ASSERT_NE(image,nullptr);
+        EXPECT_EQ(red_count(image),reference);
+    }
+}
+
+TEST_F(Scene3dTest, MToonUvAnimationUsesSceneClockAndPreservesAudioClockWork) {
+    auto* object=buffer_quad("standard");auto* geometry=object->first_child->as_element();
+    auto* material=object->last_child->as_element();
+    attr(geometry,"uvs",".1 .1 .1 .1 .1 .1 .1 .1");
+    auto* texture=map_texture("moving-rim","test/scene3d/assets/fidelity/colors.png");
+    attr(texture,"wrap-s","10497");attr(texture,"wrap-t","10497");
+    attr(material,"color","#000000");attr(material,"mtoon","true");attr(material,"mtoon-rim","#ffffff");
+    attr(material,"mtoon-rim-mix","0");attr(material,"mtoon-rim-power","0");
+    attr(material,"mtoon-rim-texture","moving-rim");attr(material,"mtoon-uv-scroll-x","1");
+    auto* image=snapshot();ASSERT_NE(image,nullptr);
+    const uint8_t* p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    uint8_t original[3]={p[0],p[1],p[2]};
+    auto* runtime=scene3d_runtime(root);ASSERT_NE(runtime,nullptr);
+    ASSERT_TRUE(scene3d_runtime_step(runtime,60));EXPECT_NEAR(scene3d_runtime_sampled_time(runtime),.5,1e-6);
+    image=snapshot();ASSERT_NE(image,nullptr);
+    p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    EXPECT_TRUE(p[0]!=original[0] || p[1]!=original[1] || p[2]!=original[2])
+        << "before " << (unsigned)original[0] << "," << (unsigned)original[1] << "," << (unsigned)original[2]
+        << " after " << (unsigned)p[0] << "," << (unsigned)p[1] << "," << (unsigned)p[2];
+    ASSERT_TRUE(scene3d_runtime_reset_clock(runtime,0));image=snapshot();ASSERT_NE(image,nullptr);
+    p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    EXPECT_EQ(p[0],original[0]);EXPECT_EQ(p[1],original[1]);EXPECT_EQ(p[2],original[2]);
+    // Disabling material animation must not clear another observer's clock request.
+    ASSERT_TRUE(scene3d_runtime_clock_work(runtime,true));attr(material,"mtoon-uv-scroll-x","0");ASSERT_NE(snapshot(),nullptr);
+    ASSERT_TRUE(scene3d_runtime_pause(runtime,false));ASSERT_TRUE(scene3d_runtime_advance(runtime,.1));
+    Scene3dRuntimeStats stats={};ASSERT_TRUE(scene3d_runtime_stats(runtime,&stats));EXPECT_GT(stats.time,0);
+}
+
+TEST_F(Scene3dTest, MToonTransparentDepthWritesAndQueueOffsetsControlOverlap) {
+    attr(root,"background","#000000");
+    auto* front=mesh("plane","#000000","standard");auto* rear=mesh("plane","#000000","standard");
+    attr(front,"position","0 0 0.5");
+    auto* near_material=front->last_child->as_element();auto* far_material=rear->last_child->as_element();
+    for(auto* material:{near_material,far_material}) {
+        attr(material,"mtoon","true");attr(material,"alpha-mode","blend");attr(material,"opacity","0.5");
+        attr(material,"mtoon-rim-mix","0");attr(material,"mtoon-rim-power","0");
+    }
+    attr(near_material,"mtoon-rim","#00ff00");attr(far_material,"mtoon-rim","#ff0000");
+    attr(near_material,"mtoon-zwrite","true");
+    auto* image=snapshot();ASSERT_NE(image,nullptr);
+    const uint8_t* p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    EXPECT_LT(p[0],4);EXPECT_GT(p[1],100);
+    // Without depth writes, the farther red surface contributes before the nearer green one.
+    attr(near_material,"mtoon-zwrite","false");image=snapshot();ASSERT_NE(image,nullptr);
+    p=(const uint8_t*)image->pixels+64*image->pitch+64*4;EXPECT_GT(p[0],50);EXPECT_GT(p[1],p[0]);
+    // A lower blend queue intentionally draws green before red, despite their depth order.
+    attr(near_material,"mtoon-queue","-1");image=snapshot();ASSERT_NE(image,nullptr);
+    p=(const uint8_t*)image->pixels+64*image->pitch+64*4;EXPECT_GT(p[0],p[1]);
+    attr(near_material,"mtoon-queue","1");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
+    EXPECT_NE(strstr(scene3d_diagnostic(root),"MToon"),nullptr);
+}
+
+TEST_F(Scene3dTest, MToonOpaqueQueuePrecedesMaskedAtEqualDepth) {
+    auto* masked=mesh("plane","#000000","standard");auto* opaque=mesh("plane","#000000","standard");
+    auto* mask_material=masked->last_child->as_element();auto* opaque_material=opaque->last_child->as_element();
+    for(auto* material:{mask_material,opaque_material}) {
+        attr(material,"mtoon","true");attr(material,"mtoon-rim-mix","0");
+        attr(material,"mtoon-rim-power","0");
+    }
+    attr(mask_material,"alpha-mode","mask");attr(mask_material,"mtoon-rim","#00ff00");
+    attr(opaque_material,"alpha-mode","opaque");attr(opaque_material,"mtoon-rim","#ff0000");
+    pixel(snapshot(),64,64,255,0,0);
+}
+
+TEST_F(Scene3dTest, CameraAndMaterialEditsRetainDrawsButStructuralEditsReproject) {
     DomElement* plane=mesh();pixel(snapshot(),64,64,255,0,0);
     Scene3dStats before={},after={};ASSERT_TRUE(scene3d_stats(root,&before));
     attr(camera,"position","0 0 3");attr(camera,"fov","60");
@@ -8135,8 +8309,12 @@ TEST_F(Scene3dTest, CameraOnlyEditsRetainDrawsButMixedAndStructuralEditsReprojec
     attr(camera,"near","0.1");pixel(snapshot(),64,64,255,0,0);
     ASSERT_TRUE(scene3d_stats(root,&after));EXPECT_EQ(after.projection_generation,before.projection_generation);
     attr(camera,"position","0 0 4");attr(plane->first_child->next_sibling->as_element(),"color","#00ff00");
-    pixel(snapshot(),64,64,0,255,0);
-    ASSERT_TRUE(scene3d_stats(root,&after));EXPECT_EQ(after.projection_generation,before.projection_generation+1);
+    auto* mixed=snapshot();pixel(mixed,64,64,0,255,0);pixel(mixed,30,64,0,0,0,0);
+    // A value-only material edit and camera move both publish on retained draws.
+    ASSERT_TRUE(scene3d_stats(root,&after));EXPECT_EQ(after.projection_generation,before.projection_generation);
+    EXPECT_GT(after.snapshot_generation,before.snapshot_generation);
+    EXPECT_EQ(after.graphics.resources,before.graphics.resources);
+    EXPECT_EQ(after.graphics.allocated_bytes,before.graphics.allocated_bytes);
     // camera IDs and children are structural: they must still pass the full validator.
     attr(camera,"id","missing");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
     attr(camera,"id","main");pixel(snapshot(),64,64,0,255,0);
@@ -9973,7 +10151,7 @@ TEST_F(Scene3dTest, WideMorphAnimationChangesTheRenderedPose) {
     wide_render_morph(object->first_child->as_element(), object, false);
     StrBuf* values = strbuf_new();
     for (unsigned key = 0; key < 2; key++) for (unsigned target = 0; target < 57; target++)
-        strbuf_append_format(values, "%s%u", values->length ? " " : "", key == 1 && target == 56 ? 1 : 0);
+        strbuf_append_format(values, "%s%d", values->length ? " " : "", key == 1 && target == 56 ? 1 : 0);
     layer_track("wide-face", "animated-face.morph-weights", values->str); strbuf_free(values);
     auto* state = scene3d_prepare_animations(root); ASSERT_NE(state, nullptr);
     auto* action = scene3d_animation_action(state, "wide-face"); ASSERT_NE(action, nullptr);
@@ -9981,6 +10159,24 @@ TEST_F(Scene3dTest, WideMorphAnimationChangesTheRenderedPose) {
     pixel(snapshot(),80,64,255,0,0); pixel(snapshot(),36,64,0,0,0,0);
     ASSERT_TRUE(scene3d_animation_seek(state, .75));
     pixel(snapshot(),88,64,255,0,0); pixel(snapshot(),40,64,0,0,0,0);
+}
+
+TEST_F(Scene3dTest, WideMorphWeightsUpdateShadowCasters) {
+    auto* leaf = buffer_quad("standard");
+    auto* leaf_material = leaf->last_child->as_element();
+    attr(leaf_material, "color", "#00ff00"); attr(leaf_material, "side", "double");
+    attr(leaf_material, "foliage", "1"); attr(leaf_material, "foliage-thickness", "0");
+    auto* sun = element("light", root); attr(sun, "type", "directional");
+    attr(sun, "position", "0 0 -3"); attr(sun, "cast-shadow", "true"); attr(sun, "shadow-map-size", "512");
+    auto* caster = drawable("mesh", "-1 -1 0 1 -1 0 0 1 0"); attr(caster, "position", "0 0 -1");
+    attr(caster->last_child->as_element(), "side", "double");
+    wide_render_morph(caster->first_child->as_element(), caster, false);
+    pixel(snapshot(),64,64,0,0,0);
+    wide_render_weights(caster, true);
+    ImageSurface* lit = snapshot(); ASSERT_NE(lit, nullptr);
+    EXPECT_GT(((const uint8_t*)lit->pixels)[64*lit->pitch+64*4+1],200);
+    wide_render_weights(caster, false);
+    pixel(snapshot(),64,64,0,0,0);
 }
 
 TEST_F(Scene3dTest, DeformedAndShaderGeometryUsesAuthoredEnvelopesOrStaysUnculled) {
