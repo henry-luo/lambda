@@ -4725,8 +4725,11 @@ A shader material may set `shadow-caster:true` to run the same vertex
 shader in the light's depth pass. A mesh still controls `cast-shadow`. The
 optional host-owned `float scene_shadow_pass` is 1 in that depth pass and 0 in
 the visible pass. The vertex shader sees the scene camera view and position;
-the shadow projection maps that view to light clip space. The depth pass uses
-an opaque fragment and does not reproduce fragment discards or transparency.
+the shadow projection maps that view to light clip space. By default the depth pass uses an opaque fragment. A material may provide a
+`shadow-fragment` GLSL body to discard texels using the vertex shader varyings
+and the same material uniforms; the fragment output is ignored by the depth
+pass. It requires `shadow-caster:true`. This lets cutout materials reproduce
+their shadow silhouette, but does not produce fractional shadow transmission.
 Transparent shader materials should opt in only when an opaque silhouette is
 appropriate. Additive shader materials cannot opt in.
 Shader casters that displace vertices should provide `bounds` encompassing that
