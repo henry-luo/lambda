@@ -1,6 +1,6 @@
 # Lambda Math Support
 
-Lambda supports mathematical typesetting via a dedicated LaTeX math parser and a pure Lambda Script rendering pipeline. Math can appear in three contexts: **standalone**, embedded in **Markdown**, or embedded in a **LaTeX document**.
+Lambda supports mathematical typesetting through Lambda Script math parsing and rendering. Math can appear in three contexts: **standalone**, embedded in **Markdown**, or embedded in a **LaTeX document** (D10.2.2v2, D10.2.3).
 
 ---
 
@@ -46,7 +46,7 @@ $$
 
 - **Inline** — delimited by single `$...$`. Backslash-escaped `\$` is not treated as a math delimiter.
 - **Display block** — delimited by `$$...$$`, either on a single line or spanning multiple lines (opening `$$`, body lines, closing `$$` on its own line).
-- **Fenced ASCII math** — a fenced code block tagged `asciimath` becomes a display math block in the ASCII flavor.
+- **Fenced ASCII math** — a fenced code block tagged `asciimath` or `ascii-math` becomes a display math block in the ASCII flavor.
 
 ```lambda
 let doc = input('./report.md', 'markdown')^
@@ -56,7 +56,7 @@ let doc = input('./report.md', 'markdown')^
 
 ### 1.3 Math in LaTeX Documents
 
-When parsing a full LaTeX document (`type: 'latex'`), math mode content inside `$...$`, `$$...$$`, or math environments is detected automatically and parsed by the same direct LaTeX math parser.
+When parsing a full LaTeX document (`type: 'latex'`), math mode content inside `$...$`, `$$...$$`, or math environments is detected automatically and parsed by the shared Script math digester.
 
 ```lambda
 let doc = input('./paper.tex', 'latex')^
@@ -588,13 +588,14 @@ The `'ascii'` flavor is a lighter spelling handled by the same parser:
 let ast = parse("(a + b) / sqrt(c^2 + d^2)", 'math-ascii')^
 ```
 
-What the flavor changes today: a run of letters is one identifier and a
-parenthesised group after `^` or `_` is a script group. The current direct
-parser retains infix `/` as an operator rather than constructing a fraction;
-use LaTeX `\frac` for a structured fraction. This is an existing ASCII input
-gap, and MathML export preserves the parser's AST. The multi-character symbol
-tokens of AsciiMath proper (`->`, `<=`, `xx`, `+-`, `~~`, `..`, quoted text, …)
-are **not yet recognized**. Use the LaTeX flavor for more complete notation.
+AsciiMath and TeX use the same Script math digester with notation-specific
+rules. A run of letters is one AsciiMath identifier, and a parenthesised group
+after `^` or `_` is a script group. The parser retains infix `/` as an operator;
+use `\frac` for a structured fraction. Relations such as `->` and `<=` are
+recognized, while other AsciiMath spellings such as `xx`, `+-`, `~~`, `..`
+and quoted text do not yet have their standard AsciiMath meanings. MathML
+export preserves the resulting AST. AsciiMath binary sources must contain
+valid UTF-8; malformed bytes produce a parse error (S2.5.8, D10.2.3).
 
 ---
 

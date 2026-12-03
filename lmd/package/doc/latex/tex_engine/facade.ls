@@ -134,7 +134,12 @@ fn parsed_result(expanded, format) any^ {
 fn parse_using(source: string, options, format: string, budget: int, preload, checkpoint = null,
         capture_checkpoint: bool = false) any^ {
     let math = format == "math";
+    let prepared=if(math and len(source) > 0) digest.prepare_math_source(source)^ else null;
     if (math and len(source) == 0) {root:null, issue:null, unsupported:null}
+    else if (math and not prepared.requires_expansion) {
+        let parsed=digest.raw_math(prepared)^;
+        {root:parsed.ast,issue:parsed.issue,unsupported:parsed.unsupported}
+    }
     else {
         let options = if (math) {*:expansion.options_map(options), math_mode:true} else document_options(options);
         parsed_result(expand(source, options, budget, not math, preload, checkpoint, capture_checkpoint)^, format)

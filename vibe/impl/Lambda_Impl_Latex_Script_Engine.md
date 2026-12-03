@@ -15,6 +15,48 @@ The existing native engine design and historical Phase IV work are in
 [TeX engine design](../latex/Lambda_Design_TeX_Engine.md) and
 [LaTeX Phase IV implementation](Lambda_Impl_Latex_Phase4.md).
 
+## AsciiMath Script migration — 2026-12-03
+
+AsciiMath now shares the Script math digester with TeX. Its identifier,
+script-argument and recovery rules remain notation-specific; shared commands,
+groups and AST construction use the same functions. Runtime `parse()` and
+`input()` accept the existing AsciiMath aliases, including captured archive
+members. Input can defer source or receive an AST through a synchronous host
+callback; the returned AST belongs to Input, and Input does not depend on the
+runtime. Markdown keeps math source until the runtime renders it. MathML still
+uses native XML parsing. The native AsciiMath parser and scanner are retired
+(S1.8, D6.3.3, D9.1.3v2, D10.2.2v2, D10.2.3).
+
+The shared text reader works in Unicode code points. Malformed UTF-8 now
+returns an AsciiMath parse error before the reader can discard a byte; the
+retired native parser could preserve invalid byte strings. Valid non-ASCII
+text remains accepted (S2.5.8, D10.2.3).
+
+The 178-case and 484-case native-output snapshots match in automatic,
+interpreter and JIT modes. An additional 397 native captures cover punctuation,
+control characters and recovery, also in all three execution modes. The hosted
+and hostless Input boundary, headless CLI, existing math round trips, both
+Markdown AsciiMath fence spellings, and forced-GC interpreter and JIT
+AsciiMath cases pass. A final 77-case TeX/math golden sweep passed. After the
+final reader changes, the 31-document release golden
+matched in 17.87 seconds in automatic mode and 16.12 seconds in interpreter
+mode. The Lambda baseline
+passed 5,217/5,234 in the sandbox; all 17 host-service failures passed on
+retry. With graphics access, the Radiant baseline passed 8,202 cases, with
+297 partial and 20 skipped. See `temp/asciimath-script-port/checkpoint.md`
+for the current checkpoint.
+
+### Runtime-only CLI TeX dependency — open
+
+In the runtime-only `lambda-cli.exe`, even `parse("\\frac{a}{b}", "math")`
+fails to import the TeX facade. The static package registry imports `graphicx`,
+which imports the PDF package and its `radiant`-dependent output module; that
+host has no Radiant module. The AsciiMath entry uses the shared digester and
+works on this host. Separate the package metadata needed for parsing from the
+PDF rendering dependency while preserving package behavior (D9.1.1v4,
+D9.3.4, D10.2.2v2). Reproduction:
+`temp/asciimath-script-port/cli-tex-minimal.ls`.
+
 ## Implementation priorities and acceptance
 
 1. Complete core tokenization, expansion, scoped state, constructors, resources,
@@ -31,6 +73,75 @@ The existing native engine design and historical Phase IV work are in
    including resource authority, lifetime and formal-design changes, before
    retiring the C++ path. The input-owned defects remain in the
    [Lib and Input issue ledger](../Lib_Input_Issue_Ledger.md).
+
+## Remaining compatibility guards — 2026-12-02
+
+The active goal extends generated math and environment source mapping,
+non-ASCII and irregular diagnostic wrapping, and exceptional floating-point
+function inputs. Establish retired-engine behavior before changing each guard,
+retain complete native text, diagnostic and tree comparisons, and preserve the
+sub-60-second release golden (S1.8, S4.6.2, D10.2.2v2). The starting revision
+is `e7da5b590`; the checkout is clean and the independent retired reference at
+`temp/tex-port-goal/native-reference/` is available. Investigation artifacts go
+under `temp/tex-remaining-goal/`.
+
+The floating-point implementation now propagates NaN, infinity, signed zero
+and diagnostic counts through `sign`, rounding, trigonometric functions,
+extrema and division. It follows expl3's bounded precision scanner and
+distinguishes an explicit zero tie mode from omitted nearest-even. The release
+interpreter matches 438 exceptional and rounding-boundary values, 876 full
+expansion-mode comparisons, and the existing power and rounding references.
+The verified source-mapping implementation is also in the package: it re-reads
+reconstructed math using the native math categories, including generated
+math-environment bodies and Unicode emissions. It matches 43 initial trees and
+137 expanded native trees; 51 further Unicode trees match, with fourteen
+independently unsupported case-conversion operations and two cases which the
+retired engine also rejects. Three hundred thirty-three tree snapshots run in
+seven bounded test scripts (S1.8, S2.5.8, S4.6.2, D10.2.2v2).
+
+The message implementation counts Unicode scalars, handles irregular spaces
+and long words, and models the error interrupt's second wrap.
+It matches 468 native message cases, including 64 indentation boundaries,
+116 explicit break-marker cases and 15 help-text cases; 313 captures run in
+seventeen bounded regression scripts, with complete messages and diagnostics checked in both
+expansion modes and public parses. A narrow width-30 nested-indentation input
+caused the retired reference process to be killed while exhausting resources; it is
+not treated as a passing reference. The old engine also truncated an oversized
+Unicode diagnostic in the middle of a UTF-8 sequence, making its output
+invalid; the Script diagnostic boundary retains its existing qualification for
+that case. Generated `begin`/`end` delimiters now use their qualified emitted
+spelling; all 20 cases accepted by the retired engine matched, while eight
+other examples were rejected by that engine too. A release 31-document run
+before this final delimiter change was byte-exact in 18.18 seconds AUTO and
+16.58 seconds interpreter. The first broad release sweep was deliberately
+interrupted after 211 cases when a newly unguarded equation exposed a mismatch:
+the Script expander had not entered math mode for passthrough math environments.
+The implementation now follows the retired engine's environment depth,
+validates generated spacing through the shared output mapping, and matches 24
+mode/spacing expansions plus 143 math-environment trees including array column
+headers. It also qualifies the standalone-math reader's raw-versus-expanded
+boundary while retaining explicit file inputs; 58 native examples and the
+resource, Unicode, dimension and macro goldens pass. The raw math scanner also
+keeps verbatim spans intact and discards reader-generated paragraph tokens for
+blank math lines, restoring the existing HTML golden and matching 17 additional
+native newline/verbatim cases. Seven source-tree scripts, three math-mode
+and one standalone-math snapshot test exercise the implementation. A focused
+nine-test message and math replay passed; the 59-test math suite passed in the
+isolated candidate. The installed release binary preserved the 31-document
+golden byte-for-byte in 18.42 seconds AUTO and 16.20 seconds interpreter. The
+full 648-test LaTeX and math golden sweep was stopped after 350 cases when the
+user cleared the goal; the batch had not yet reported golden comparisons, and
+no test had timed out. An additional isolated source-name candidate admits ASCII `mathchardef` emissions
+only after reconstructed-byte qualification, re-lexes names whose TeX and
+native categories differ, and retains the non-ASCII control-name guard. It
+matches 62 native math-character trees, nine TeX outputs, and eight tilde math
+cases; a 69-tree snapshot fixture and focused tests are prepared. The candidate
+also fixes native joins across adjacent control/name tokens. It is not in
+production; its fixture and test files are preserved under
+`temp/tex-remaining-goal/uninstalled-tests/` so they do not create failing
+installed tests. On resumption, restore those files, promote only after focused
+checks, and rerun affected goldens, forced GC, the full sweep and release timing.
+No test deadline was added or extended. Investigation artifacts are under `temp/tex-remaining-goal/` (S1.8, S2.5.8, D10.2.2v2).
 
 ## Compatibility continuation — 2026-12-02
 

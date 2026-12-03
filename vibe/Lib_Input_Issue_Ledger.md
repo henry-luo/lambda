@@ -73,10 +73,14 @@ detached text mismatch remains unconfirmed:
 detached character node's owner document, whereas the fixture expects null.
 Two native DOM failures were already observed in the baseline
 recorded under [LI-114](<Lib_Input_Issue_Ledger (fixed).md#li-114>), but that
-record does not identify them. The native DOM owner is lambda-input under
+record does not identify them; [LI-135](<Lib_Input_Issue_Ledger (fixed).md#li-135>)
+also records two prior failures. The native DOM owner is lambda-input under
 D9.1.1v4 and D9.1.3v2; the failures block a clean input baseline.
-Reproduction: `temp/glb-vrm/input-baseline-loopback.log`; repeated in the
-loopback-enabled `temp/glb-vrm/input-outline-baseline.log` on 2026-12-03.
+Reproduce with the two named filters on `lambda-input/build/test/test_input_native`.
+The independent AsciiMath baseline also saw these failures; they did not block
+the migration. Evidence: `temp/input-math-retirement/native-loopback.log`,
+`temp/glb-vrm/input-baseline-loopback.log`, and the loopback-enabled
+`temp/glb-vrm/input-outline-baseline.log` on 2026-12-03.
 
 <a id="li-139"></a>
 

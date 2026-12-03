@@ -2974,6 +2974,115 @@
           }
         ]
       }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\tl_tail:n{aé}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "é"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\begin{quote}\\tl_tail:n{abc}\\end{quote}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 29,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}$\\tl_tail:n{abc}$\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "inline_math",
+                    "source_offset": 44,
+                    "source": "bc",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        [
+                          "b",
+                          "c"
+                        ]
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\begin{document}\\begin{itemize}\\item \\tl_tail:n{abc}\\end{itemize}\\ExplSyntaxOff\\end{document}",
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 13,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 29,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 44
+                      },
+                      " bc"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -20,10 +20,10 @@ extern "C" {
 }
 #define LAMBDA_STATIC
 #include "../lambda/lambda-data.hpp"
+#include "lambda/input/input.hpp"
 
 extern "C" String* format_data(Item item, String* type, String* flavor, Pool* pool);
 #include "math_format_runtime.hpp"
-extern "C" Item input_from_source(char* source, Url* url, String* type, String* flavor);
 extern "C" char* read_text_file(const char* filename);
 // Use the existing function from lib/file.c
 extern "C" char* read_text_file(const char *filename);
@@ -259,23 +259,18 @@ bool test_ascii_math_expressions_roundtrip(const char** test_cases, int num_case
             continue;
         }
 
-        // Parse the ASCII math expression using input_from_source
-        Item input_item = input_from_source(content_copy, test_url, type_str, flavor_str);
-        Input* input = input_item.element ? (Input*)input_item.element : nullptr;
-
-        if (!input) {
-            printf("Failed to parse - skipping case %d\n", i);
-            all_passed = false;
-            free(content_copy);
-            url_destroy(test_url);
-            continue;
+        // parse AsciiMath in Script; Markdown still uses native input.
+        Input* input = nullptr;
+        String* formatted = nullptr;
+        if (input_math_script_format(type, flavor)) {
+            formatted = runtime.roundtrip_script_math(content_copy, type_str, flavor_str);
+        } else {
+            input = input_from_source(content_copy, test_url, type_str, flavor_str);
+            if (input && !input->parse_failed) formatted = runtime.format(input->root, type_str, flavor_str, input->pool);
         }
 
-        // Format it back
-        String* formatted = runtime.format(input->root, type_str, flavor_str, input->pool);
-
         if (!formatted) {
-            printf("Failed to format - skipping case %d\n", i);
+            printf("Failed to parse - skipping case %d\n", i);
             all_passed = false;
             free(content_copy);
             url_destroy(test_url);

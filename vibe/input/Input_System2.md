@@ -1,5 +1,8 @@
 # Input System Cleanup Proposal
 
+> The inventory below is historical. TeX, LaTeX and AsciiMath input now use
+> Script instead of the listed native parsers (D9.1.3v2, D10.2.2v2, D10.2.3).
+
 Comprehensive restructuring proposal for `lambda/input/` and `lambda/format/` to improve consistency, eliminate duplication, and share more code between parsers and formatters.
 
 ---

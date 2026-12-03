@@ -1,0 +1,5307 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "expression": "sign((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sign((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sign(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sign(0^-1)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "sign(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sign(-(0^-1))}\\ExplSyntaxOff",
+      "text": "-1",
+      "diagnostics": []
+    },
+    {
+      "expression": "sign(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sign(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sign((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sign((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 35,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 35,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 35,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "round(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "round(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "sin((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sin((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sin(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sin(0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sin(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sin(-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sin(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sin(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "0.8414709848078965",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "sin((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sin((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "cos((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{cos((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "cos(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{cos(0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "cos(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{cos(-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "cos(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{cos(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "0.5403023058681397",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "cos((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{cos((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "tan((-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{tan((-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "tan(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{tan(0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "tan(-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{tan(-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 36,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "tan(((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{tan(((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1.557407724654902",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "tan((-10)^-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{tan((-10)^-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(1.234,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1.2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 49,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1.2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 49,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1.3",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1.2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 49,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(2.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(2.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(2.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(2.5,0,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 49,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min((-2)^0.5,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min((-2)^0.5,1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min(1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min(1,(-2)^0.5,2)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(1,(-2)^0.5,2)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min(0^-1,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(0^-1,1)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "min(1,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(1,0^-1)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "min(-(0^-1),1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(-(0^-1),1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "min(1,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(1,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "min(((-2)^0.5)^0,2)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(((-2)^0.5)^0,2)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min(2,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(2,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min((-2)^0.5,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min((-2)^0.5,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min(0^-1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(0^-1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "min(-0,0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(-0,0)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "min(0,-0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(0,-0)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "max((-2)^0.5,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max((-2)^0.5,1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max(1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max(1,(-2)^0.5,2)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(1,(-2)^0.5,2)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max(0^-1,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(0^-1,1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 35,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "max(1,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(1,0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 35,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "max(-(0^-1),1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(-(0^-1),1)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "max(1,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(1,-(0^-1))}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "max(((-2)^0.5)^0,2)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(((-2)^0.5)^0,2)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max(2,((-2)^0.5)^0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(2,((-2)^0.5)^0)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max((-2)^0.5,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max((-2)^0.5,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max(0^-1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(0^-1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "max(-0,0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(-0,0)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "max(0,-0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{max(0,-0)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "1/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{1/0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 27,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "-1/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{-1/0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 28,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "0/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{0/0}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 27,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 27,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "(-2)^0.5/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{(-2)^0.5/0}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "(0^-1)/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{(0^-1)/0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 32,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "0/(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{0/(0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "(0^-1)/(0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{(0^-1)/(0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 37,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-0,0^-1)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0^-1,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(0^-1,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(0^-1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-(0^-1),0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-(0^-1),0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(-(0^-1),-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-(0^-1),-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(-(0^-1),(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-(0^-1),(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(-1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-0,0^-1)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0^-1,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(0^-1,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(0^-1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-(0^-1),0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-(0^-1),0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(-(0^-1),-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-(0^-1),-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(-(0^-1),(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-(0^-1),(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-0,0^-1)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0^-1,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(0^-1,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(0^-1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-(0^-1),0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-(0^-1),0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-(0^-1),-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-(0^-1),-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-(0^-1),(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-(0^-1),(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-1.234,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,0^-1)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-0,0^-1)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0^-1,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "round(0^-1,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "round(0^-1,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-(0^-1),0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-(0^-1),0^-1)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "round(-(0^-1),-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-(0^-1),-(0^-1))}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "round(-(0^-1),(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-(0^-1),(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,0^-1)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,-(0^-1))}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 47,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 48,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "1/-0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{1/-0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 28,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "-1/-0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{-1/-0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 29,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "0/-0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{0/-0}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 28,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 28,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "-0/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{-0/0}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 28,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 28,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "(0^-1)/-0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{(0^-1)/-0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 33,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "-(0^-1)/-0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{-(0^-1)/-0}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "(-2)^0.5/0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{(-2)^0.5/0}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 34,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "0/0+1",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{0/0+1}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 29,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 29,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "(1/0)^0",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{(1/0)^0}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "sign(1/0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{sign(1/0)}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "min(2,1/0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{min(2,1/0)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "-1",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "1",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-1.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "-2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e9999,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-10000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e9999,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-1000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,-1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e9999,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-201)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,-201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e9999,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,-201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,201)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,201)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e9999,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "trunc(1e9999,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,10000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,10000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "trunc(1e9999,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,10001)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,10001)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "trunc(1e9999,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "trunc(1e9999,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "trunc(1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(-1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e-1000,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e-1000,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1e9999,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1e9999,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "trunc(1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0^-1,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0^-1,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0^-1,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(-1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(-1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc((-2)^0.5,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc((-2)^0.5,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "trunc(0^-1,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{trunc(0^-1,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1e-1000,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e9999,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1e-1000,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e9999,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "-1",
+      "zeroes": 1000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1e-1000,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,-1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e9999,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-201)}\\ExplSyntaxOff",
+      "text": "-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e-1000,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,-201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e9999,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,-201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,201)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,201)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e-1000,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e9999,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e-1000,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "floor(1e9999,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,10000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,10000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e-1000,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "floor(1e9999,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,10001)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,10001)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e-1000,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "floor(1e9999,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e-1000,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "floor(1e9999,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(-1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ],
+      "lead": "-1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "floor(1e-1000,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e-1000,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1e9999,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1e9999,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "floor(1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0^-1,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0^-1,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0^-1,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(-1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(-1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor((-2)^0.5,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor((-2)^0.5,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "floor(0^-1,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{floor(0^-1,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,-10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1e9999,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,-10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-10000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,-10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1e9999,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,-10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 1000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-1000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 1000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1e9999,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-201)}\\ExplSyntaxOff",
+      "text": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-201)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,-201)}\\ExplSyntaxOff",
+      "text": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e9999,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,-201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,201)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,201)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,201)}\\ExplSyntaxOff",
+      "text": "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e9999,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "ceil(1e9999,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,10000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,10000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "ceil(1e9999,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,10001)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,10001)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "ceil(1e9999,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(-1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "ceil(1e9999,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(-1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "ceil(1e-1000,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e-1000,-1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1e9999,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1e9999,-1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ],
+      "lead": "1",
+      "zeroes": 10000,
+      "tail": ""
+    },
+    {
+      "expression": "ceil(1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0^-1,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0^-1,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0^-1,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(-1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(-1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil((-2)^0.5,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil((-2)^0.5,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "ceil(0^-1,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{ceil(0^-1,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 38,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-10001)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e9999,-10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,-10001)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-10000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e9999,-10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,-10000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-1000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,-1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e9999,-1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,-1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-201)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,-201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e9999,-201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,-201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,201)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,201)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,201)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e9999,201)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,201)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "round(1e9999,1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,10000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,10000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "round(1e9999,10000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,10000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,10001)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,10001)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "round(1e9999,10001)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,10001)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,1e1000)}\\ExplSyntaxOff",
+      "text": "-1.234",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "0.",
+      "zeroes": 999,
+      "tail": "1"
+    },
+    {
+      "expression": "round(1e9999,1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,1e1000)}\\ExplSyntaxOff",
+      "text": null,
+      "diagnostics": [],
+      "lead": "1",
+      "zeroes": 9999,
+      "tail": ""
+    },
+    {
+      "expression": "round(1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-1.234,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-1e1000)}\\ExplSyntaxOff",
+      "text": "-0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e-1000,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e-1000,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1e9999,-1e1000)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1e9999,-1e1000)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-1.234,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0^-1,-1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,-1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-1.234,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 42,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 44,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0^-1,-0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,-0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-1.234,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0^-1,0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,0.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 40,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-1.234,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-1.234,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 41,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round((-2)^0.5,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round((-2)^0.5,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 43,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(0^-1,1.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(0^-1,1.5)}\\ExplSyntaxOff",
+      "text": "0",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        },
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 39,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(2.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(2.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(2.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(2.5,0,-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,-1)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(2.5,0,0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,0)}\\ExplSyntaxOff",
+      "text": "2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(2.5,0,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(2.5,0,1)}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(3.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(3.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "4",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 45,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(3.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(3.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "4",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(3.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(3.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(3.5,0,-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(3.5,0,-1)}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(3.5,0,0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(3.5,0,0)}\\ExplSyntaxOff",
+      "text": "3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(3.5,0,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(3.5,0,1)}\\ExplSyntaxOff",
+      "text": "4",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-2.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-2.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "-2",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-2.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-2.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "-2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-2.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-2.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-2.5,0,-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-2.5,0,-1)}\\ExplSyntaxOff",
+      "text": "-3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-2.5,0,0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-2.5,0,0)}\\ExplSyntaxOff",
+      "text": "-2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-2.5,0,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-2.5,0,1)}\\ExplSyntaxOff",
+      "text": "-2",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-3.5,0,(-2)^0.5)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-3.5,0,(-2)^0.5)}\\ExplSyntaxOff",
+      "text": "-4",
+      "diagnostics": [
+        {
+          "code": "tex-macro-mismatch",
+          "message": "Use of \\??? doesn't match its definition",
+          "offset": 46,
+          "line": 1
+        }
+      ]
+    },
+    {
+      "expression": "round(-3.5,0,0^-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-3.5,0,0^-1)}\\ExplSyntaxOff",
+      "text": "-3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-3.5,0,-(0^-1))",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-3.5,0,-(0^-1))}\\ExplSyntaxOff",
+      "text": "-4",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-3.5,0,-1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-3.5,0,-1)}\\ExplSyntaxOff",
+      "text": "-4",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-3.5,0,0)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-3.5,0,0)}\\ExplSyntaxOff",
+      "text": "-3",
+      "diagnostics": []
+    },
+    {
+      "expression": "round(-3.5,0,1)",
+      "source": "\\ExplSyntaxOn\\fp_eval:n{round(-3.5,0,1)}\\ExplSyntaxOff",
+      "text": "-3",
+      "diagnostics": []
+    }
+  ]
+}

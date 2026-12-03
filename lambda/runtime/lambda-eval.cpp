@@ -231,9 +231,13 @@ static bool read_script_input(void* owner, Input* input, const char* type,
         const char* flavor, const char* source, size_t length, Item* output) {
     bool fragment = !strcmp(type, "structurizr-fragment");
     bool tikz = !strcmp(type, "tikz");
-    if (!fragment && !tikz && (strcmp(type, "graph") || !flavor)) return false;
+    const char* math_format = input_math_script_format(type, flavor);
+    bool ascii_math = math_format && !strcmp(math_format, "math-ascii");
+    if (!fragment && !tikz && !ascii_math && (strcmp(type, "graph") || !flavor)) return false;
+    if (ascii_math && !length) { *output = ItemNull; return true; }
     const char* package = "lambda.graph.parser.dot";
-    if (tikz) package = "lambda.doc.tikz.parser";
+    if (ascii_math) package = "lambda.doc.latex.tex_engine.digest";
+    else if (tikz) package = "lambda.doc.tikz.parser";
     else if (fragment || !strcmp(flavor, "structurizr") || !strcmp(flavor, "c4"))
         package = "lambda.graph.parser.structurizr";
     else if (!strcmp(flavor, "d2")) package = "lambda.graph.parser.d2";
@@ -251,6 +255,7 @@ static bool read_script_input(void* owner, Input* input, const char* type,
         if (!ready) {
             input->parse_failed = true;
             input->parse_error_message = pool_strdup(input->pool, "Could not initialize the script input parser");
+            if (ascii_math) *output = ItemError;
             return true;
         }
     }
@@ -261,7 +266,10 @@ static bool read_script_input(void* owner, Input* input, const char* type,
     Rooted<Item> reply(roots, ItemNull);
     Rooted<Item> parent(roots, ItemNull);
     {
-        bytes.set(heap_binary_value_from_bytes(source, length));
+        if (ascii_math) {
+            String* text = heap_strcpy(source, length);
+            bytes.set(text ? (Item){.item = s2it(text)} : ItemError);
+        } else bytes.set(heap_binary_value_from_bytes(source, length));
         if (fragment) {
             String* parent_name = heap_strcpy(flavor, strlen(flavor));
             parent.set(parent_name ? (Item){.item = s2it(parent_name)} : ItemError);
@@ -269,7 +277,7 @@ static bool read_script_input(void* owner, Input* input, const char* type,
         Item args[] = {bytes.get(), parent.get()};
         if (item_is_error(args[0]) || item_is_error(args[1])) reply.set(ItemError);
         else reply.set(interp_call_package_export(runtime, package,
-            fragment ? "fragment" : "read", args, fragment ? 2 : 1));
+            fragment ? "fragment" : ascii_math ? "ascii_math" : "read", args, fragment ? 2 : 1));
     }
     allocation_scope.restore();
 
@@ -278,9 +286,24 @@ static bool read_script_input(void* owner, Input* input, const char* type,
         input->parse_failed = true;
         input->parse_error_message = pool_strdup(input->pool, error && error->message
             ? error->message : "Script input parser failed");
+        if (ascii_math) *output = ItemError;
         return true;
     }
     MapReader result(reply.get().map);
+    if (ascii_math) {
+        Item issue = result.get("issue").item();
+        if (get_type_id(issue) != LMD_TYPE_NULL) {
+            input->parse_failed = true;
+            input->parse_error_message = pool_strdup(input->pool,
+                is_text_type_id(get_type_id(issue)) ? issue.get_chars() : "Script AsciiMath parser failed");
+            *output = ItemError;
+        } else {
+            MarkBuilder builder(input);
+            *output = builder.deep_copy(result.get("ast").item());
+            if (item_is_error(*output)) input->parse_failed = true;
+        }
+        return true;
+    }
     ArrayReader errors = result.get("errors").asArray();
     if (errors.length()) {
         lambda::InputContext diagnostic(input, source, length);
@@ -350,12 +373,14 @@ Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd
     if (result && deferred && !result->parse_failed) {
         EvalContext* eval = runtime_get_eval_context(&runtime);
         // Native callers need the same runtime-owned parser as input() and parse().
-        Input* initialized = run_lambda_package_module(&runtime, "lambda.doc.latex.tex_engine.facade");
+        const char* package = !strcmp(deferred, "math-ascii")
+            ? "lambda.doc.latex.tex_engine.digest" : "lambda.doc.latex.tex_engine.facade";
+        Input* initialized = run_lambda_package_module(&runtime, package);
         bool ready = initialized && !item_is_error(initialized->root) && eval_context_matches(eval);
         if (initialized) pool_destroy(initialized->pool);
         if (!ready) {
             result->parse_failed = true;
-            result->parse_error_message = pool_strdup(result->pool, "Could not initialize the Script TeX parser");
+            result->parse_error_message = pool_strdup(result->pool, "Could not initialize the Script document parser");
         } else {
             RuntimeExecutionScope execution_scope(eval);
             RootFrame roots(2);
@@ -6017,7 +6042,7 @@ static Item parse_captured_input(Item node, String* type, String* flavor, Item o
     Item value = fs_node_input_deferred(node, type, flavor, parser, &deferred);
     if (!deferred) return value;
     if (get_type_id(value) != LMD_TYPE_STRING)
-        return runtime_error_itemf(ERR_PARSE_ERROR, "input: captured TeX source is not text");
+        return runtime_error_itemf(ERR_PARSE_ERROR, "input: captured Script source is not text");
     RootFrame roots(1);
     Rooted<Item> source(roots, ItemNull);
     // The archive retains this snapshot; the Script evaluator needs a GC-owned copy.
@@ -6238,7 +6263,7 @@ static Item input_resource(Item target_item, Item type, bool template_url_only) 
         Item raw = input->root;
         if (get_type_id(raw) != LMD_TYPE_STRING) {
             target_free(target);
-            return runtime_error_itemf(ERR_PARSE_ERROR, "input: TeX source is not text");
+            return runtime_error_itemf(ERR_PARSE_ERROR, "input: Script source is not text");
         }
         String* copy = heap_strcpy(raw.get_chars(), raw.get_len());
         if (!copy) { target_free(target); return ItemError; }
@@ -7455,19 +7480,37 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
     String* format_name = heap_strcpy(format, strlen(format));
     if (!format_name) return ItemError;
     format_item.set((Item){.item = s2it(format_name)});
-    if (get_type_id(source) == LMD_TYPE_BINARY) {
-        Binary* bytes = source.get_safe_binary();
+    if (get_type_id(text.get()) == LMD_TYPE_BINARY) {
+        // use the rooted slot after allocating the format name.
+        Binary* bytes = text.get().get_safe_binary();
         String* converted = heap_strcpy((const char*)binary_data(bytes), binary_length(bytes));
         if (!converted) return ItemError;
         text.set((Item){.item = s2it(converted)});
     }
     // The math input contract represents an empty source as null.
-    if (!strcmp(format, "math") && !text.get().get_len()) return ItemNull;
-    // TeX input cannot accept a literal NUL, including in file-loaded text.
+    bool ascii_math = !strcmp(format, "math-ascii");
+    if ((!strcmp(format, "math") || ascii_math) && !text.get().get_len()) return ItemNull;
+    // math and TeX input cannot accept a literal NUL, including in file-loaded text.
     if (memchr(text.get().get_chars(), 0, text.get().get_len()))
         return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Input format does not accept a literal NUL byte");
     const char* package = "lambda.doc.latex.tex_engine.facade";
     Runtime* runtime = context ? context->runtime : nullptr;
+    if (ascii_math) {
+        // asciimath shares the Script math digester without loading a TeX kernel.
+        Item args[] = {text.get()};
+        result.set(interp_call_package_export(runtime, "lambda.doc.latex.tex_engine.digest",
+            "ascii_math", args, 1));
+        if (get_type_id(result.get()) != LMD_TYPE_MAP)
+            return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script AsciiMath engine failed");
+        MapReader reply(result.get().map);
+        Item issue = reply.get("issue").item();
+        if (get_type_id(issue) == LMD_TYPE_NULL) return reply.get("ast").item();
+        Item detail = reply.get("unsupported").item();
+        return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script AsciiMath engine: %s%s%s",
+            is_text_type_id(get_type_id(issue)) ? issue.get_chars() : "unsupported input",
+            is_text_type_id(get_type_id(detail)) ? ": " : "",
+            is_text_type_id(get_type_id(detail)) ? detail.get_chars() : "");
+    }
     if (base_path.value) {
         String* name = heap_strcpy(base_path.value, strlen(base_path.value));
         if (!name) return ItemError;
@@ -7727,8 +7770,10 @@ Item fn_parse2(Item str_item, Item type) {
             !strcmp(type_str->chars, "latex-ts"))) {
         return parse_tex_script(parse_source_root.get(), parse_options_root.get(), type_str->chars, parse_options.tex_base);
     }
-    if (type_str && input_math_is_tex(type_str->chars, flavor_str ? flavor_str->chars : nullptr)) {
-        return parse_tex_script(parse_source_root.get(), parse_options_root.get(), "math", parse_options.tex_base);
+    const char* script_math = type_str
+        ? input_math_script_format(type_str->chars, flavor_str ? flavor_str->chars : nullptr) : nullptr;
+    if (script_math) {
+        return parse_tex_script(parse_source_root.get(), parse_options_root.get(), script_math, parse_options.tex_base);
     }
     // plain text has no parser state or Input-owned objects to retain.
     if (type_str && strcmp(type_str->chars, "text") == 0) {

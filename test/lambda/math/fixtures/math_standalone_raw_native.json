@@ -1,0 +1,1026 @@
+{
+  "reference": "Retired native math parser, input b350c38d",
+  "cases": [
+    {
+      "source": "x",
+      "math": {
+        "$": "math",
+        "_": [
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "x+y",
+      "math": {
+        "$": "math",
+        "_": [
+          "x",
+          {
+            "$": "operator",
+            "value": "+"
+          },
+          "y"
+        ]
+      }
+    },
+    {
+      "source": "x^2+y_1",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "subsup",
+            "base": "x",
+            "sup": "2"
+          },
+          {
+            "$": "operator",
+            "value": "+"
+          },
+          {
+            "$": "subsup",
+            "base": "y",
+            "sub": "1"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\alpha+\\beta",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "symbol_command",
+            "name": "alpha"
+          },
+          {
+            "$": "operator",
+            "value": "+"
+          },
+          {
+            "$": "symbol_command",
+            "name": "beta"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\frac{1}{2}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "fraction",
+            "cmd": "\\frac",
+            "numer": {
+              "$": "group",
+              "_": [
+                "1"
+              ]
+            },
+            "denom": {
+              "$": "group",
+              "_": [
+                "2"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\sqrt{x}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "radical",
+            "radicand": {
+              "$": "group",
+              "_": [
+                "x"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\left(x+y\\right)",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "delimiter_group",
+            "left": "(",
+            "right": ")",
+            "_": [
+              "x",
+              {
+                "$": "operator",
+                "value": "+"
+              },
+              "y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\text{hello world}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "text_command",
+            "cmd": "\\text",
+            "content": "hello world"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\text{a\\hskip1pt b}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "text_command",
+            "cmd": "\\text",
+            "body": {
+              "$": "text_group",
+              "_": [
+                "a",
+                {
+                  "$": "space_command",
+                  "cmd": "\\hskip",
+                  "value": "1pt"
+                },
+                " b"
+              ]
+            },
+            "content": "a\\hskip1pt b"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\mathbf{A}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "style_command",
+            "cmd": "\\mathbf",
+            "arg": {
+              "$": "group",
+              "_": [
+                "A"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\operatorname{argmax}_x",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "subsup",
+            "base": {
+              "$": "style_command",
+              "cmd": "\\operatorname",
+              "arg": {
+                "$": "group",
+                "_": [
+                  [
+                    "a",
+                    "r",
+                    "g",
+                    "m",
+                    "a",
+                    "x"
+                  ]
+                ]
+              }
+            },
+            "sub": "x"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\sum_{i=1}^n",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "subsup",
+            "base": {
+              "$": "command",
+              "name": "sum"
+            },
+            "sub": {
+              "$": "group",
+              "_": [
+                "i",
+                {
+                  "$": "relation",
+                  "value": "="
+                },
+                "1"
+              ]
+            },
+            "sup": "n"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\int_0^1 x\\,dx",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "subsup",
+            "base": {
+              "$": "command",
+              "name": "int"
+            },
+            "sub": "0",
+            "sup": "1"
+          },
+          "x",
+          {
+            "$": "space_command",
+            "value": "\\,"
+          },
+          [
+            "d",
+            "x"
+          ]
+        ]
+      }
+    },
+    {
+      "source": "\\begin{matrix}a&b\\\\c&d\\end{matrix}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "environment",
+            "name": "matrix",
+            "body": {
+              "$": "env_body",
+              "_": [
+                "a",
+                "col_sep",
+                "b",
+                "row_sep",
+                "c",
+                "col_sep",
+                "d"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{array}{cc}a&b\\\\c&d\\end{array}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "environment",
+            "name": "array",
+            "columns": "cc",
+            "body": {
+              "$": "env_body",
+              "_": [
+                "a",
+                "col_sep",
+                "b",
+                "row_sep",
+                "c",
+                "col_sep",
+                "d"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "a\\hskip1pt b",
+      "math": {
+        "$": "math",
+        "_": [
+          "a",
+          {
+            "$": "space_command",
+            "cmd": "\\hskip",
+            "value": "1pt"
+          },
+          "b"
+        ]
+      }
+    },
+    {
+      "source": "\\kern2em x",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "space_command",
+            "cmd": "\\kern",
+            "value": "2em"
+          },
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "\\ifmmode x\\else y\\fi",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "ifmmode"
+          },
+          "x",
+          {
+            "$": "command",
+            "name": "else"
+          },
+          "y",
+          {
+            "$": "command",
+            "name": "fi"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ifhmode x\\else y\\fi",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "ifhmode"
+          },
+          "x",
+          {
+            "$": "command",
+            "name": "else"
+          },
+          "y",
+          {
+            "$": "command",
+            "name": "fi"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\ifinner x\\else y\\fi",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "ifinner"
+          },
+          "x",
+          {
+            "$": "command",
+            "name": "else"
+          },
+          "y",
+          {
+            "$": "command",
+            "name": "fi"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\foo@bar{x}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "foo@bar",
+            "_": [
+              {
+                "$": "group",
+                "_": [
+                  "x"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def@x",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "def@x"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\let@x",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "let@x"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\foo{x}\\foo",
+      "math": {
+        "$": "math",
+        "_": [
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "\\def\\foo{x}\\ifmmode\\foo\\else y\\fi",
+      "math": {
+        "$": "math",
+        "_": [
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "\\def\\foo{x}a\\hskip1pt b",
+      "math": {
+        "$": "math",
+        "_": [
+          "a",
+          {
+            "$": "space_command",
+            "cmd": "\\hskip",
+            "value": "1.0pt"
+          },
+          "b"
+        ]
+      }
+    },
+    {
+      "source": "\\newcommand{\\foo}{x}\\foo",
+      "math": {
+        "$": "math",
+        "_": [
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "\\def\\foo{a}\\foo^2",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "subsup",
+            "base": "a",
+            "sup": "2"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\foo{x}% comment\n\\foo",
+      "math": {
+        "$": "math",
+        "_": [
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "a%\\def\\foo{x}\n+b",
+      "math": {
+        "$": "math",
+        "_": [
+          "a",
+          {
+            "$": "operator",
+            "value": "+"
+          },
+          "b"
+        ]
+      }
+    },
+    {
+      "source": "\\%\\def\\foo{x}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "escaped_symbol",
+            "value": "%"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\%text",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "escaped_symbol",
+            "value": "%"
+          },
+          [
+            "t",
+            "e",
+            "x",
+            "t"
+          ]
+        ]
+      }
+    },
+    {
+      "source": "\\definitely",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "definitely"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\letdown",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "letdown"
+          }
+        ]
+      }
+    },
+    {
+      "source": "a  b",
+      "math": {
+        "$": "math",
+        "_": [
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    },
+    {
+      "source": "a\nb",
+      "math": {
+        "$": "math",
+        "_": [
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    },
+    {
+      "source": "a% note\nb",
+      "math": {
+        "$": "math",
+        "_": [
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    },
+    {
+      "source": "漢字+😀",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "unicode_text",
+            "value": "漢字"
+          },
+          {
+            "$": "operator",
+            "value": "+"
+          },
+          {
+            "$": "unicode_text",
+            "value": "😀"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\text{café 中文}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "text_command",
+            "cmd": "\\text",
+            "content": "café 中文"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\{x\\}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "escaped_symbol",
+            "value": "{"
+          },
+          "x",
+          {
+            "$": "escaped_symbol",
+            "value": "}"
+          }
+        ]
+      }
+    },
+    {
+      "source": "a\\%b",
+      "math": {
+        "$": "math",
+        "_": [
+          "a",
+          {
+            "$": "escaped_symbol",
+            "value": "%"
+          },
+          "b"
+        ]
+      }
+    },
+    {
+      "source": "\\unknown{x}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "unknown",
+            "_": [
+              {
+                "$": "group",
+                "_": [
+                  "x"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\color{red}x",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "color_switch",
+            "cmd": "\\color",
+            "color": {
+              "$": "group",
+              "_": [
+                [
+                  "r",
+                  "e",
+                  "d"
+                ]
+              ]
+            },
+            "color_raw": "red"
+          },
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "\\overline{x}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "accent",
+            "cmd": "\\overline",
+            "base": {
+              "$": "group",
+              "_": [
+                "x"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\notin",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "symbol_command",
+            "name": "notin"
+          }
+        ]
+      }
+    },
+    {
+      "source": "a\\over b",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "infix_frac",
+            "cmd": "\\over",
+            "numer": {
+              "$": "group",
+              "_": [
+                "a"
+              ]
+            },
+            "denom": {
+              "$": "group",
+              "_": [
+                "b"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "1.2e3",
+      "math": {
+        "$": "math",
+        "_": [
+          [
+            "1.2",
+            "e",
+            "3"
+          ]
+        ]
+      }
+    },
+    {
+      "source": "\\begin{aligned}x&=y\\end{aligned}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "environment",
+            "name": "aligned",
+            "body": {
+              "$": "env_body",
+              "_": [
+                "x",
+                "col_sep",
+                {
+                  "$": "relation",
+                  "value": "="
+                },
+                "y"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "x_{a+b}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "subsup",
+            "base": "x",
+            "sub": {
+              "$": "group",
+              "_": [
+                "a",
+                {
+                  "$": "operator",
+                  "value": "+"
+                },
+                "b"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\frac{\\alpha}{\\beta}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "fraction",
+            "cmd": "\\frac",
+            "numer": {
+              "$": "group",
+              "_": [
+                {
+                  "$": "symbol_command",
+                  "name": "alpha"
+                }
+              ]
+            },
+            "denom": {
+              "$": "group",
+              "_": [
+                {
+                  "$": "symbol_command",
+                  "name": "beta"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{cases}a&b\\\\c&d\\end{cases}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "environment",
+            "name": "cases",
+            "body": {
+              "$": "env_body",
+              "_": [
+                "a",
+                "col_sep",
+                "b",
+                "row_sep",
+                "c",
+                "col_sep",
+                "d"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\verb!a&b!",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "verbatim",
+            "value": "a&b",
+            "starred": false,
+            "delimiter": "!"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\verb*|a b|",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "verbatim",
+            "value": "a b",
+            "starred": true,
+            "delimiter": "|"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{array}{cc}\\verb!a&b!&x\\\\c&d\\end{array}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "environment",
+            "name": "array",
+            "columns": "cc",
+            "body": {
+              "$": "env_body",
+              "_": [
+                {
+                  "$": "verbatim",
+                  "value": "a&b",
+                  "starred": false,
+                  "delimiter": "!"
+                },
+                "col_sep",
+                "x",
+                "row_sep",
+                "c",
+                "col_sep",
+                "d"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\text{a\\verb|b c|}",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "text_command",
+            "cmd": "\\text",
+            "body": {
+              "$": "text_group",
+              "_": [
+                "a",
+                {
+                  "$": "verbatim",
+                  "value": "b c",
+                  "starred": false,
+                  "delimiter": "|"
+                }
+              ]
+            },
+            "content": "a\\verb|b c|"
+          }
+        ]
+      }
+    },
+    {
+      "source": "\n\nx+1\n",
+      "math": {
+        "$": "math",
+        "_": [
+          "x",
+          {
+            "$": "operator",
+            "value": "+"
+          },
+          "1"
+        ]
+      }
+    },
+    {
+      "source": "\\par x",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "command",
+            "name": "par"
+          },
+          "x"
+        ]
+      }
+    },
+    {
+      "source": "\\verb|\\def\\x{a}|",
+      "math": {
+        "$": "math",
+        "_": [
+          {
+            "$": "verbatim",
+            "value": "\\def\\x{a}",
+            "starred": false,
+            "delimiter": "|"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # Unifying ASCII Math and LaTeX Math Parsers
 
+> **Historical record:** the Tree-sitter and native math parsers described
+> below have been retired. TeX math and AsciiMath now share the Script math
+> digester; MathML uses XML input (D9.1.3v2, D10.2.2v2, D10.2.3).
+
 ## Summary
 
 This document describes the completed unification of the ASCII math and LaTeX math input paths so both produce `MathASTNode` trees via a single tree-sitter grammar, and the two-phase simplification of the `latex_math` grammar that reduced the generated `parser.c` by **35% in size** and **18% in states**.

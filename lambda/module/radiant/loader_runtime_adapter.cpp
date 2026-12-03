@@ -386,12 +386,13 @@ static bool loader_render_embedded(UiContext* host, Input* input,
             continue;
         }
         RuntimeExecutionScope execution_scope(render_context);
-        RootFrame roots(5);
+        RootFrame roots(6);
         Rooted<Item> options(roots, ItemNull);
         Rooted<Item> option_name(roots, (Item){.item = s2it(heap_strcpy("display", 7))});
         Rooted<Item> argument(roots, ItemNull);
         Rooted<Item> rendered(roots, ItemNull);
         Rooted<Item> math_format(roots, (Item){.item = s2it(heap_strcpy("math", 4))});
+        Rooted<Item> ascii_format(roots, (Item){.item = s2it(heap_strcpy("math-ascii", 10))});
         for (int64_t i = 0; i < nodes->length; i++) {
             Element* node = nodes->items[i].element;
             bool display = false;
@@ -400,8 +401,11 @@ static bool loader_render_embedded(UiContext* host, Input* input,
                 ConstItem ast = node->get_attr("ast");
                 argument.set(*(Item*)&ast);
                 if (get_type_id(argument.get()) == LMD_TYPE_NULL && node->length) {
-                    // The markup reader retains TeX bytes; only the runtime owns its parser.
-                    argument.set(fn_parse2(node->items[0], math_format.get()));
+                    // the markup reader retains source until the Script parser runs.
+                    String* flavor = node->get_attr("flavor").string();
+                    Item selected = flavor && (!strcmp(flavor->chars, "ascii") ||
+                        !strcmp(flavor->chars, "asciimath")) ? ascii_format.get() : math_format.get();
+                    argument.set(fn_parse2(node->items[0], selected));
                 }
                 if (get_type_id(argument.get()) == LMD_TYPE_NULL) continue;
                 if (item_is_error(argument.get())) {

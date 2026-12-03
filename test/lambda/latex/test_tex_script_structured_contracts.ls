@@ -21,7 +21,7 @@ let optional = stream.optional_argument(stream.from_reader(reader.reader("x")))^
  dimension.format(65536) == "1.0pt", dimension.round_decimal([5]) == 32768,
  (glue.add(glue.zero(), {width:65536,stretch:2,stretch_order:1,shrink:0,shrink_order:0})^).width == 65536];
 let negative_sqrt=fp.evaluate("sqrt(-1)")^;
-[(fp.evaluate("1+2*3")^).value == "7", (fp.evaluate("1/0")^).issue == "expl3-fp-division-by-zero",
+[(fp.evaluate("1+2*3")^).value == "7", (fp.evaluate("1/0")^).issue == null and len((fp.evaluate("1/0")^).value) == 10001,
  negative_sqrt.issue == null and negative_sqrt.value == "0" and negative_sqrt.diagnostic_count == 2,
  decimal((fp.evaluate("1e999")^).value)^ == decimal("1e999")^,
  (fp.evaluate("1e")^).issue == "expl3-fp-number"];

@@ -24,8 +24,9 @@
 }
 "zero:"
 {
-  text: "",
-  issue: "expl3-fp-division-by-zero",
+  length: 10001,
+  prefix: "1000",
+  issue: null,
   unsupported: null
 }
 "full fixture:"
@@ -58,11 +59,11 @@
   issue: null,
   unsupported: null
 }
-"fractional round places unsupported:"
+"fractional round places:"
 {
-  text: "",
-  issue: "tex-unsupported-primitive",
-  unsupported: "fp round"
+  text: "0",
+  issue: null,
+  unsupported: null
 }
 "literal precision bound:"
 {
