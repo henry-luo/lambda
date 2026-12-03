@@ -342,6 +342,22 @@ before the runner timed out waiting for template reconciliation
 with 208 passes, three expected failures, and one skip
 (`radiant-render-baseline.log`).
 
+## Showcase viewer load checkpoint — 2026-12-03
+
+The full bundled viewer replay opens `test/input/latex-showcase.tex`, checks
+the preview content and forces a painted frame. Three interleaved release
+pairs took a median of 3.782 seconds before and 3.493 seconds after, including
+process startup. This is a 7.6% reduction. The 50% target remains open.
+The replay, phase timings and sample stacks are under `temp/latex-load/`.
+
+The runtime reuses a valid array certificate after an admitted indexed
+replacement (D4.3.3, S9.1.2). The LaTeX digester reconstructs verified
+contiguous ASCII as one source range and restores each token's exact byte
+positions (D10.2.2v2). The public TeX reconstruction retains its original
+segment layout. The 31-document corpus and focused reconstruction and typed
+array goldens pass. The showcase HTML matches byte for byte after normalizing
+the absolute font paths of the baseline package snapshot.
+
 ## Current checkpoint
 
 - **Power implementation and compatibility:** The source-derived fixed-point

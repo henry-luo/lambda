@@ -35,3 +35,9 @@
   separator: " ",
   covered: true
 }
+{
+  has_direct_run: true,
+  covered: true,
+  same_text: true,
+  same_offsets: true
+}

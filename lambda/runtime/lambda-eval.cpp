@@ -14315,8 +14315,11 @@ static Item lambda_array_set_checked_impl(Item owner, int64_t index, Item value,
     }
     Item set_result = fn_array_set(rooted_candidate.get().array, index, rooted_value.get());
     if (get_type_id(set_result) == LMD_TYPE_ERROR) return set_result;
-    bool post_store_proven = has_lane_contract &&
-        runtime_array_representation_matches_contract(rooted_candidate.get(), &lane_desc);
+    // The raw store can retain an exact proof for a boxed element replacement.
+    // Reuse it here instead of validating every untouched element again.
+    bool post_store_proven = lambda_array_rep_proves(rooted_candidate.get(), expected, true) ||
+        (has_lane_contract &&
+            runtime_array_representation_matches_contract(rooted_candidate.get(), &lane_desc));
     if (cow_profile_enabled() && post_store_proven) {
         g_cow_profile.array_checked_store_direct++;
     }

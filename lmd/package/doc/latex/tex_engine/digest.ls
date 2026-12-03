@@ -287,11 +287,15 @@ fn raw_inline_element(token, index, nested) any^ {
 }
 
 fn source_span(token, sources) any^ {
-    let found = [for (entry in sources where entry.id == token.file) entry];
-    if (token.direct != true or token.start < 0 or token.end < token.start or len(found) == 0) null
+    if (token.direct != true or token.start < 0 or token.end < token.start) null
     else {
-        let bytes = rebuild.source_bytes(found[0])^;
-        if (token.end > len(bytes)) null else utf8.decode(slice(bytes, token.start, token.end))^
+        // The first matching source owns the interval. No temporary match array is needed.
+        let source = rebuild.find_source(sources, token.file)^;
+        if (source == null) null
+        else {
+            let bytes = rebuild.source_bytes(source)^;
+            if (token.end > len(bytes)) null else utf8.decode(slice(bytes, token.start, token.end))^
+        }
     }
 }
 
@@ -2490,6 +2494,14 @@ fn synthetic_positions(tokens,span,bytes,index,at,positions=[]) any^ {
     }
 }
 fn mark_output_span(tokens,built,constructor_mode,span) any^ {
+    if ((span.source_run == true)^) {
+        return [for (i in 0 to span.count - 1)
+            marked_output(tokens[span.index + i],built,constructor_mode,span.start + i,span.start + i + 1)]
+    }
+    return mark_generated_span(tokens,built,constructor_mode,span)
+}
+
+fn mark_generated_span(tokens,built,constructor_mode,span) any^ {
     let first=tokens[span.index]; let bytes=if (first.reconstruct_text == null) null else binary(first.reconstruct_text)^;
     let positions=if (bytes == null or first.reconstruct_count != span.count or len(bytes) != span.end - span.start)
         null else synthetic_positions(tokens,span,bytes,span.index,0)^;
@@ -4640,7 +4652,7 @@ pub fn digest(expanded: map) Digested^ {
         let sources = rebuild.cache_sources(expanded.sources)^;
         let mapped = if (verified != null) verified
             else if (needs_output_mapping(expanded.output,sources,expanded.main_file,expanded.constructor_argument_mode)^)
-                rebuild.reconstruct(expanded,true)^ else null;
+                rebuild.reconstruct_for_digest(expanded)^ else null;
         let tokens = if (mapped == null or mapped.issue != null) expanded.output else mark_output_tokens(expanded.output,mapped,expanded.constructor_argument_mode)^;
         let parsed = blocks(tokens, sources)^;
         if (parsed.issue != null) {ast: null, issue: parsed.issue, unsupported: parsed.unsupported}

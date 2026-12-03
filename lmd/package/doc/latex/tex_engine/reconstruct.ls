@@ -16,7 +16,7 @@ pub fn cache_sources(sources: map[]) array^ => [for (source in sources)
     {*:source, reconstruct_bytes:binary(source.data) ^ { null }}]
 pub fn source_bytes(source) any^ => if (source.reconstruct_bytes is binary) source.reconstruct_bytes
     else binary(source.data)
-fn find_source(sources: map[], file: int?, at: int = 0) map | null | error {
+pub fn find_source(sources: map[], file: int?, at: int = 0) map | null | error {
     if (at >= len(sources)) null
     else {
         let source = sources[at];
@@ -100,6 +100,27 @@ fn append(st: Builder, data: string, src: int?, synthetic: bool) Builder^ {
             control_word_end:ends_in_letters and (odd or (word_start == 0 and st.control_word_end))}
     }
 }
+
+// A direct run has a one-to-one mapping between tokens, output bytes and
+// source bytes. Stop at the first gap, override or non-ASCII spelling.
+fn ascii_run_end(tokens: map[], index: int, bytes: binary, file: int, source: int, first_seq: int) int^ {
+    let limit = min(len(tokens), index + len(bytes) - source)
+    var pos = index
+    while (pos < limit) {
+        let t = tokens[pos];
+        let offset = pos - index;
+        if ((t.kind != "char" or t.direct != true or t.file != file or
+            t.seq != first_seq + offset or t.start != source + offset or
+            t.end != source + offset + 1 or t.echo_span != null or t.reconstruct_text != null)^) { break }
+        let c = bytes[source + offset];
+        if ((c < 32 or c >= 127 or t.value != chr(c))^) { break }
+        let cat = catcode(t.value);
+        if ((t.cat != cat and not (c == 64 and t.cat == 11))^) { break }
+        pos = pos + 1
+    }
+    return pos
+}
+
 fn separate(st: Builder, data: string, origin: int?) Builder^ {
     if (not st.control_word_end or not letter_byte(ord(reader.text_span(data, 0, 1)) or 0)) st
     else if (origin == null) {*:st, issue: "tex-reconstruct-missing-origin"}
@@ -129,14 +150,31 @@ pub fn effective_source_token(item: map) map => if (item.echo_span == null) item
     seq:item.echo_span.first_seq, last_seq:item.echo_span.last_seq,
     read_offset:item.read_offset, emit_origin:item.emit_origin}
 
-fn rebuild(st: Builder, tokens: map[], sources: map[], main: int, index: int) Builder^ {
-    if (st.issue != null or index >= len(tokens)) st
-    else {
+fn rebuild(initial: Builder, tokens: map[], sources: map[], main: int, bytes: binary?) Builder^ {
+    // Keep document-length token walks off the evaluator stack.
+    var current = initial, index = 0
+    while (index < len(tokens) and current.issue == null) {
+        let st = current;
         let item = tokens[index];
         let echo = item.echo_span;
         // echoed spans from other sources retain their main-file emission origin.
         let t = effective_source_token(item);
         let previous = st.previous;
+        if ((bytes != null and main >= 0 and previous.prev_valid == true and previous.prev_file == main and
+            previous.prev_seq != null and t.start != null and t.start >= 0 and t.start == previous.prev_end)^) {
+            let stop = ascii_run_end(tokens,index,bytes,main,t.start,previous.prev_seq + 1)^;
+            if (stop > index) {
+                let count = stop - index;
+                let end = t.start + count;
+                let body = parse(slice(bytes,t.start,end), 'text')^;
+                let emitted = append(st,body,t.start,false)^;
+                current = {*:emitted, token_spans:scan.add(emitted.token_spans,
+                    {index:index,count:count,start:st.length,end:emitted.length,source_run:true}),
+                    previous:{prev_valid:true,prev_file:main,prev_seq:previous.prev_seq + count,prev_end:end}}
+                index = stop
+                continue
+            }
+        }
         let piece = source_fragment(t,sources,previous.prev_valid,previous.prev_file,previous.prev_seq,previous.prev_end)^;
         let span = piece.span;
         let direct = piece.direct;
@@ -163,10 +201,12 @@ fn rebuild(st: Builder, tokens: map[], sources: map[], main: int, index: int) Bu
         let marked = if (after.issue != null or st.track_tokens != true) after else
             {*:after, token_spans: scan.add(after.token_spans, {index:index, count:count,
                 start:before.length, end:appended.length})};
-        if (marked.issue != null) {*:marked, failed_index: index}
-        else rebuild({*:marked, previous:{prev_valid:direct, prev_file:t.file, prev_seq:if (span) t.last_seq else t.seq,
-            prev_end:t.end}}, tokens, sources, main, index + count)
+        if ((marked.issue != null)^) { return {*:marked, failed_index:index} }
+        current = {*:marked, previous:{prev_valid:direct, prev_file:t.file, prev_seq:if (span) t.last_seq else t.seq,
+            prev_end:t.end}}
+        index = index + count
     }
+    return current
 }
 
 fn append_tail(built: Builder, result: map, sources: map[]) Builder^ {
@@ -185,11 +225,12 @@ fn append_tail(built: Builder, result: map, sources: map[]) Builder^ {
     }
 }
 
-pub fn reconstruct(result: map, track_tokens: bool = false) Reconstruction^ {
+fn reconstruct_output(result: map, track_tokens: bool, compact: bool) Reconstruction^ {
     let sources = cache_sources(result.sources)^;
+    let main = if (compact) find_source(sources, result.main_file)^ else null;
     let built = rebuild({chunks:null, length:0, definition_spans:null, token_spans:null, track_tokens:track_tokens,
             issue:null, previous:{prev_valid:false, prev_end:0}, odd_slashes:false, control_word_end:false},
-        result.output, sources, result.main_file, 0)^;
+        result.output, sources, result.main_file, main.reconstruct_bytes)^;
     let completed = append_tail(built, result, sources)^;
     // Materialize the collected fragments once, in emission order.
     let chunks = scan.finish(completed.chunks)^;
@@ -201,6 +242,12 @@ pub fn reconstruct(result: map, track_tokens: bool = false) Reconstruction^ {
         *:if ('prev_file' at previous) {prev_file:previous.prev_file, prev_seq:previous.prev_seq} else {},
         *:if (completed.failed_index != null) {failed_index:completed.failed_index} else {}}
 }
+
+pub fn reconstruct(result: map, track_tokens: bool = false) Reconstruction^ =>
+    reconstruct_output(result,track_tokens,false)
+
+// The digester expands direct runs back into per-token positions.
+pub fn reconstruct_for_digest(result: map) Reconstruction^ => reconstruct_output(result,true,true)
 
 // Appended segments have increasing output offsets, so locate the last match.
 fn segment_index(segments: Segment[], offset: int, low: int, high: int) int^ {

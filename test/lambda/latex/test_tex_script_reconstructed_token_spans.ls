@@ -60,3 +60,14 @@ let letter = [for (span in separator_built.token_spans where separator.output[sp
  separator:if(len(quad) == 1 and len(letter) == 1)
     emitted_text(separator_built,quad[0].end,letter[0].start)^ else null,
  covered:covered(separator_built.token_spans,len(separator.output))^}
+
+// D10.2.2v2: compact source runs must map every byte across UTF-8, source
+// gaps and generated tokens just as the public reconstruction does.
+let mixed = expand("\\def\\word{generated}\\begin{document}Plain ASCII, café % comment\nnext line \\word !\\end{document}")^;
+let detailed = rebuild.reconstruct(mixed,true)^;
+let compact = rebuild.reconstruct_for_digest(mixed)^;
+{has_direct_run:any([for (span in compact.token_spans) span.source_run == true and span.count > 1]),
+ covered:covered(compact.token_spans,len(mixed.output))^,
+ same_text:compact.text == detailed.text,
+ same_offsets:all([for (offset in 0 to len(binary(detailed.text)^))
+    rebuild.map_offset(compact.segments,offset)^ == rebuild.map_offset(detailed.segments,offset)^])}
