@@ -144,6 +144,10 @@ fn opaque_color(v) bool^ {
 }
 fn check_effect(n, by_id) bool^ {
     let checked_type = if (not contains(['bloom', 'fxaa', 'shader'], n.type)) raise fail("unknown postprocessing effect")
+    let checked_profile = if (n.profile != null and
+        (n.type != 'bloom' or not contains(['simple','unreal'],n.profile))) raise fail("invalid unreal bloom profile")
+    let checked_unreal_radius = if (n.type == 'bloom' and n.profile == 'unreal' and n.radius != null and
+        numeric(n.radius) and n.radius > 1) raise fail("unreal bloom radius must be at most one")
     let checked_domain = if ((n.domain != null and not contains(['linear', 'display'], n.domain)) or
         (n.type == 'bloom' and display_effect(n)) or (n.type == 'fxaa' and not display_effect(n)))
         raise fail("postprocessing requires linear effects before display effects")

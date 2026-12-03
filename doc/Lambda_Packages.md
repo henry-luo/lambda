@@ -4817,9 +4817,15 @@ s.normalize(scene)^
 
 | Constructor / effect | Supported profile |
 |---|---|
-| `post.effect('bloom', options?)` | Opaque HDR radiance above luminance `threshold` glows through a half-resolution separable blur. `strength` defaults to 1, `threshold` to 1, and `radius` to 2 logical viewport pixels; all are finite and nonnegative. Zero strength preserves the original image. An opaque viewport background is required; forward transparent objects do not contribute to the HDR glow. |
+| `post.effect('bloom', options?)` | Opaque HDR radiance above `threshold` glows. The default `profile:'simple'` uses one half-resolution blur; `strength`, `threshold`, and pixel `radius` default to 1, 1, and 2. `profile:'unreal'` uses five progressively blurred HDR levels; its defaults are 0.32, 0.82, and 0.55, and its radius ranges from 0 to 1. All values are finite and nonnegative; zero strength preserves the image. Bloom requires an opaque viewport background. Transparent draws participate when the scene enables `linear-transparency`. |
 | `post.effect('fxaa')` | A directional FXAA profile filters display color after tone mapping and transparent draws. It smooths shader/image edges without adding temporal history; it does not claim the full quality profile of Three.js's current FXAA addon. |
 | `post.shader(fragment, uniforms?, options?)` | GLSL 330 fragment body using host `color_input` (`sampler2D`), `resolution` (output width/height), and `fragment_color`. Supply `void main()` and declare authored uniforms as with a shader material. The pass preserves input alpha. |
+
+The five-level bloom profile uses a 0.01 soft high-pass transition and five
+separable Gaussian mip levels, matching the measured Three.js UnrealBloomPass
+profile. It allocates intermediate HDR targets at decreasing sizes, which are
+released when the profile is removed or the graphics context is lost
+(**D5.5.1–D5.5.2**).
 
 Shader effects default to `domain:'linear'`, before tone mapping. Set
 `domain:'display'` for tone-mapped linear color; texture/framebuffer conversion
