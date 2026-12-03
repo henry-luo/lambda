@@ -14,6 +14,44 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-320"></a>
+
+### RI-320 — Link descendants lose the link's pointer cursor
+
+**Fixed on 2026-12-03.** Radiant owns style resolution and native hit testing
+under D9.1.1v4. It did not block Lambda work. In the Homer Chinese painting
+gallery each tile is an `<a href>` containing an image and text. Hovering the
+image showed the arrow and hovering the text showed the I-beam, instead of
+the hand that browsers show over the whole link.
+
+`cursor` is inherited (CSS UI 4 §5.1). The `<a>` pointer was a UA default
+that `apply_element_default_style` wrote in code, not a declaration.
+Implicit inheritance in `resolve_css_inherited_properties` walks ancestor
+declarations only, so descendants never received it. Any descendant whose
+inline prop existed for another reason, such as opacity, object-fit or a
+styled child, held the prop default `auto`. Native hit testing lets the
+deepest element's cursor win, so that `auto` replaced the pointer.
+`getComputedStyle` gave `auto` for every link descendant.
+
+The pointer now lives in `HtmlUaElementDefault.cursor`. The new
+`layout_inherit_cursor` gives an element its own UA default or else its
+parent's computed cursor and images. It runs in the default-style pass, which
+both the CSS and UA-only paths take, and again in the inheritance loop in
+place of the declaration walk, which also restores the value after an `all`
+reset. Ordinary elements keep the canonical `auto` without a materialized
+prop. Scratch-lived anonymous boxes are skipped because they own no prop
+storage and are never hit-test targets.
+
+Verification: the new `test/ui/link_cursor_inherit.json` checks an image,
+paragraphs and a styled span inside a link, an explicit `auto` child, plain
+text, and a link nested in a `cursor: crosshair` zone, with 8 assertions.
+The cursor replays `sheet_resize`, `sheet_handle`, `workspace_instances`,
+`doc_editor_csv_table`, `doc_editor_text_formats` and
+`individual_transforms` pass. The layout baseline passes 3,851 of 3,852.
+The remaining failure, `dom_view_role_nested`, also fails with the new helper
+disabled, so it predates this change. The Homer gallery reports `pointer` on
+every part of all three tiles.
+
 <a id="ri-319"></a>
 
 ### RI-319 — Scene3D fingerprints process embedded textures byte by byte

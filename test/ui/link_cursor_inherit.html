@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Link cursor inheritance</title>
+<style>
+  /* each style rule gives its element inline props of its own, which must not reset the link's pointer */
+  .card { display: flex; flex-direction: column; width: 200px; text-decoration: none; }
+  .card img { display: block; width: 200px; height: 60px; object-fit: cover; }
+  .card p { margin: 4px 0; opacity: 0.95; }
+  .card .badge { vertical-align: middle; color: #a33; }
+  .own-auto { cursor: auto; }
+  .zone { cursor: crosshair; }
+</style>
+</head>
+<body>
+  <a id="card" class="card" href="#target">
+    <img id="card-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" alt="tile">
+    <p id="card-text">Text in a link <span id="card-badge" class="badge">badge</span></p>
+    <p id="card-auto" class="own-auto">an explicit auto keeps auto</p>
+  </a>
+  <p id="plain">plain text</p>
+  <div class="zone"><a id="zone-link" href="#target"><span id="zone-link-text" style="color: #333">nearer link wins</span></a></div>
+</body>
+</html>

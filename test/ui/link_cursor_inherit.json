@@ -1,0 +1,78 @@
+{
+  "name": "Link cursor: descendants inherit the link's UA pointer as a computed value",
+  "html": "test/ui/link_cursor_inherit.html",
+  "viewport": {
+    "width": 600,
+    "height": 400
+  },
+  "events": [
+    {
+      "type": "wait",
+      "ms": 100
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#card"
+      },
+      "property": "cursor",
+      "equals": "pointer"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#card-image"
+      },
+      "property": "cursor",
+      "equals": "pointer"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#card-text"
+      },
+      "property": "cursor",
+      "equals": "pointer"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#card-badge"
+      },
+      "property": "cursor",
+      "equals": "pointer"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#card-auto"
+      },
+      "property": "cursor",
+      "equals": "auto"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#plain"
+      },
+      "property": "cursor",
+      "equals": "auto"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#zone-link"
+      },
+      "property": "cursor",
+      "equals": "pointer"
+    },
+    {
+      "type": "assert_style",
+      "target": {
+        "selector": "#zone-link-text"
+      },
+      "property": "cursor",
+      "equals": "pointer"
+    }
+  ]
+}
