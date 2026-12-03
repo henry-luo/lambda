@@ -794,7 +794,7 @@ DOM_OP(CORE, history_traverse, navigation, 2, "pn(n: any, delta: int) -> bool", 
 DOM_RAW(history_traverse_native, navigation, bool, (void* owner, int delta), dom_engine_history_traverse_native, DOM_F_NATIVE)
 
 // Byte-backed audio appends to the engine seam; resource acquisition stays in lambda-io.
-DOM_OP(CORE, audio_open, media, 2, "pn(n: any, data: binary) -> int|null", dom_engine_audio_open, DOM_F_ENGINE | DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
+DOM_OP(CORE, audio_open, media, 2, "pn(n: any, data: binary|map) -> int|null", dom_engine_audio_open, DOM_F_ENGINE | DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
 DOM_OP(CORE, audio_play, media, 3, "pn(n: any, token: int, volume: float) -> bool", dom_engine_audio_play, DOM_F_ENGINE | DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
 DOM_OP(CORE, audio_pause, media, 2, "pn(n: any, token: int) -> bool", dom_engine_audio_pause, DOM_F_ENGINE | DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")
 DOM_OP(CORE, audio_close, media, 2, "pn(n: any, token: int) -> bool", dom_engine_audio_close, DOM_F_ENGINE | DOM_F_NEUTRAL | DOM_F_MUTATES, "", none, "", "")

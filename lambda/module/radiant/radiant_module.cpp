@@ -2415,10 +2415,50 @@ static DomDocument* radiant_window_document_from_item(Item node_item, const char
     return node ? radiant_dom_document_from_node(node) : nullptr;
 }
 
+static uint64_t radiant_audio_open_pcm(DomDocument* doc, const MapReader& fields) {
+    const auto left = fields.get("left").asArray();
+    const auto right = fields.get("right").asArray();
+    const auto rate = fields.get("rate").asInt();
+    const auto skip = fields.get("skip").asInt();
+    const auto lead = fields.get("lead").asInt();
+    const auto peak = fields.get("peak").asInt();
+    const auto gains = fields.get("gains").asArray();
+    const auto number = [](ItemReader value) { return value.isInt() ? (double)value.asInt() : value.asFloat(); };
+    const double gain_left = number(gains.get(0)), gain_right = number(gains.get(1));
+    // Stage only bounded, finite samples before admitting the voice to the document.
+    constexpr int64_t max_frames = 1 << 20;
+    if (!left.isValid() || !right.isValid() || left.length() != right.length() || rate < 8000 || rate > 192000 ||
+        skip < 0 || skip > left.length() || lead < 0 || lead > max_frames ||
+        peak < 1 || peak > INT16_MAX || !isfinite(gain_left) || !isfinite(gain_right) ||
+        gains.length() != 2) return 0;
+    const auto used = left.length() - skip;
+    if (used > max_frames - lead || used + lead == 0) return 0;
+    const size_t budget = radiant_audio_available_pcm(doc);
+    if (!budget) return 0;
+    auto* pcm = (int16_t*)mem_calloc((size_t)(used + lead) * 2, sizeof(int16_t), MEM_CAT_RENDER);
+    if (!pcm) return 0;
+    bool valid = true;
+    for (int64_t i = 0; i < used; i++) {
+        auto a = left.get(i + skip), b = right.get(i + skip);
+        const double l = number(a) * gain_left, r = number(b) * gain_right;
+        if (!isfinite(l) || !isfinite(r)) {
+            valid = false;
+            break;
+        }
+        pcm[(i + lead) * 2] = (int16_t)(fmax(-1.0, fmin(1.0, l)) * peak);
+        pcm[(i + lead) * 2 + 1] = (int16_t)(fmax(-1.0, fmin(1.0, r)) * peak);
+    }
+    auto* player = valid ? rdt_audio_open_pcm16(pcm, (size_t)(used + lead), (unsigned)rate, budget) : nullptr;
+    mem_free(pcm);
+    return radiant_audio_adopt(doc, player);
+}
+
 RADIANT_C_API Item fn_radiant_audio_open(Item node_item, Item bytes) {
     DomDocument* doc = radiant_window_document_from_item(node_item, "AUDIO_OPEN");
-    if (!doc || get_type_id(bytes) != LMD_TYPE_BINARY) return ItemNull;
-    uint64_t token = radiant_audio_open(doc, binary_data(bytes.get_binary()), bytes.get_binary()->len);
+    if (!doc) return ItemNull;
+    const uint64_t token = get_type_id(bytes) == LMD_TYPE_BINARY
+        ? radiant_audio_open(doc, binary_data(bytes.get_binary()), bytes.get_binary()->len)
+        : radiant_audio_open_pcm(doc, ItemReader(bytes.to_const()).asMap());
     return token ? radiant_int_item((int64_t)token) : ItemNull;
 }
 

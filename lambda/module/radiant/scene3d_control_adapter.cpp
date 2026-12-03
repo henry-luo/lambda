@@ -65,6 +65,26 @@ static Item scene3d_submit_poses(Scene3dEntry* entry, DomElement* root, const Ma
     return (Item){.item = valid ? ITEM_TRUE : ITEM_FALSE};
 }
 
+static Item scene3d_submit_instances(Scene3dEntry* entry, DomElement* root, const MapReader& request) {
+    Item data = request.get("values").item();
+    auto* node = static_cast<DomNode*>(radiant_dom_unwrap_node(request.get("node").item()));
+    const auto count = request.get("count").asInt();
+    if (get_type_id(data) != LMD_TYPE_ARRAY_NUM || !node || !node->is_element() ||
+        count <= 0 || count > 16384)
+        return (Item){.item = ITEM_FALSE};
+    auto* array = data.array_num;
+    int64_t shape[LAMBDA_ARRAY_NUM_MAX_NDIM], strides[LAMBDA_ARRAY_NUM_MAX_NDIM];
+    if (array->get_elem_type() != ELEM_FLOAT32 || array_num_get_shape_strides(array, shape, strides) != 1 || strides[0] != 1)
+        return (Item){.item = ITEM_FALSE};
+    bool valid = scene3d_control_instance_stream(entry, root, node->as_element(), (unsigned)count,
+                                                (const float*)array->data, (size_t)shape[0]);
+    if (valid) {
+        doc_state_mark_dirty(root->doc->state);
+        to_repaint();
+    }
+    return (Item){.item = valid ? ITEM_TRUE : ITEM_FALSE};
+}
+
 Item scene3d_control(DomElement* root, Item request) {
     // preparing animation can queue GC-allocating events; retain the command across that handoff (D6.3.3).
     RootFrame roots(1);
@@ -76,6 +96,8 @@ Item scene3d_control(DomElement* root, Item request) {
     const char* op = operation.isString()   ? operation.asString()->chars
                      : operation.isSymbol() ? operation.asSymbol()->chars
                                             : nullptr;
+    if (op && !strcmp(op, "instance_stream"))
+        return scene3d_submit_instances(entry, root, ItemReader(command.get().to_const()).asMap());
     if (op && !strcmp(op, "pose_batch"))
         return scene3d_submit_poses(entry, root, ItemReader(command.get().to_const()).asMap());
     if (op && !strncmp(op, "audio_", 6)) {
