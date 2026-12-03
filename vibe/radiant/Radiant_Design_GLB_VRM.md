@@ -60,11 +60,12 @@ chunk as a primitive binding. The current projection is a glTF core preview;
 the viewer applies supported morph, material color and texture-transform
 expression bindings through sliders. Retained expression binary settings,
 overrides and morph binding weights can be edited after projection checks.
-Source-level `expression_material_colors` calculates base and emissive
-factors; projected material updates use source identities and preflight all
-targets together with morph and texture updates. Original texture scale, offset
-and rotation are retained for expression evaluation. MToon-specific colors and
-unsafe texture projections are rejected. Look-at-space yaw and pitch can
+Source-level `expression_material_colors` calculates base, emissive, MToon
+shade, rim and MatCap factors; projected material updates use source identities and
+preflight all targets together with morph and texture updates. Original texture
+scale, offset and rotation are retained for expression evaluation. MatCap uses
+generated coordinates and is excluded from expression UV transforms. Unsupported
+material colors and unsafe texture projections are rejected. Look-at-space yaw and pitch can
 drive supported expression bindings with the VRM range maps and expression overrides;
 a world-space target can use a caller-supplied live look-at-space matrix.
 Bone gaze supports both eye range maps with caller-supplied rest frames, and
@@ -89,19 +90,30 @@ are currently limited to the VRMA path described below. Node constraint
 profiles can be ordered and evaluated through caller-supplied live frames or
 source-indexed local pose overrides, then applied to supported source-node
 projection copies. Constraint source, weight and axis edits are revalidated
-against the dependency graph. Matrix-backed nodes and nonuniform scale in world-frame
-calculation are explicitly rejected. VRMA 1.0 source mappings and glTF tracks
-can be loaded, sampled and retargeted through `scene.motion`; the viewer offers
-path-based VRMA loading, play, pause, seek and reset. Retargeting rejects matrix
-rest joints, nonuniform rest scale and animated unmapped humanoid ancestors.
+against the dependency graph. Matrix-backed nodes are explicitly rejected;
+spring frames use composed world matrices for positive nonuniform scale. VRMA 1.0 source mappings and
+glTF tracks can be loaded, sampled and retargeted using decomposed world rest
+frames; the viewer offers path-based VRMA loading, play, pause, seek and reset.
+Positive nonuniform rest scales are sampled, but strongly sheared frames can
+yield non-unit rotations that the scene pose validator cannot apply. Matrix rest
+joints and animated unmapped humanoid ancestors are rejected. Bone look-at
+derives its eye rest frames from the retained document.
 Supported node constraints are solved after retargeting each VRMA pose; their
 automatic scheduling for other animation sources remains open.
 MToon preview currently supports base and shade colors, shading shift and
-toony factor under direct lighting, core base/normal/emissive maps, and shade
-and shift textures with their UV transforms. It takes precedence over the
-unlit fallback. Rim and its maps, outline, UV animation, blend ordering and
-full indirect lighting remain incomplete;
-the loader emits a diagnostic. Projected MToon scenes refuse native GLB export
+toony factor under direct lighting, parametric rim color, Fresnel power, lift
+and lighting mix, MatCap color, core base/normal/emissive maps, and shade, shift,
+rim and MatCap textures with their transforms. Outlines support world and
+screen widths, a green-channel width texture, color and lighting mix, using
+deformed geometry in a back-face pass. Controlled unanimated width comparisons
+match pinned three-vrm, and a focused test exercises morph and skin deformation;
+broader animation and lighting coverage remain under
+verification. Blend queue offsets and optional
+transparent depth writes follow the MToon ordering rules; legacy Unity queues
+are mapped to relative MToon queues. It takes precedence over the unlit
+fallback. Outline coverage, UV animation and full indirect lighting remain incomplete;
+the default linear blending also differs from display-space previews.
+The loader emits a diagnostic. Projected MToon scenes refuse native GLB export
 because they omit extension data; retained-document export preserves it.
 Spring chains can be initialized and stepped from source-indexed local poses,
 with dependency ordering and caller-owned simulation history. Existing spring
@@ -117,7 +129,12 @@ The viewer can edit an avatar name and VRM 1.0 first-person mesh annotations,
 undo and redo retained-document edits, and save the VRM to an explicit path.
 It requires core embedding when the source
 has external core resources; this does not embed resources referenced only by
-extensions. Other viewer editing operations remain planned.
+extensions. Metadata edits can select an existing image as the thumbnail without
+rewriting the retained image payload. The package can edit validated MToon
+colors, numeric factors, outline mode and blend queues while retaining texture
+records and binary chunks. Existing MToon texture references can be retargeted
+without discarding their transforms or extras. Adding or removing texture
+records and a viewer interface for these edits remain planned.
 `lambda.scene.vrm.v0` retains VRM 0.0 metadata and legacy bone names, supports
 bounded metadata edits and retained export, checks known legacy references,
 and projects the glTF core. The
@@ -128,9 +145,9 @@ the source orientation unless the caller supplies a transform. A bounded
 render-only adapter maps VRM 0.x MToon colors, shading and texture transforms
 to the current preview without changing the retained source. Mesh-indexed
 legacy morph expressions map to source nodes and are available in the viewer;
-supported base/emissive/shade colors and texture transforms map by material
+supported base/emissive/shade/rim colors and texture transforms map by material
 name, and unsupported material expression properties are rejected. VRMA
-retargeting supports legacy rigs with identity bone rest rotations and
+retargeting supports legacy rigs with authored bone rest rotations and
 blend-shape or bone gaze with linear degree maps. Legacy spring roots and
 descendants use the same fixed-step viewer playback, with terminal tails and
 colliders projected from the retained source. Asymmetric vertical bone
@@ -156,8 +173,11 @@ The [current import profile](#current-gltf-and-glb-import-profile)
 includes a bounded set of glTF geometry, materials, skins, morphs and clips.
 The [current export profile](#gltf-and-glb-export)
 supports node transforms, skinning and multiple morph targets, subject to the
-bind and instancing limits below. Scene import and rendering still admit at
-most two morph targets per primitive.
+bind and instancing limits below. Scene import and rendering admit up to 2,048
+morph targets per primitive, with at most 1,572,864 scalar components in each
+position or normal delta stream. Targets beyond two are blended per mesh
+before drawing, including for shared geometry. Morph tangent targets are
+explicitly rejected by scene import.
 GLB embeds PNG/JPEG data-URI images; external image URIs remain references.
 A renderable scene conversion is therefore not an editable, lossless GLB
 document. VRM-specific loading, behavior and retained export currently cover
@@ -254,7 +274,7 @@ native draw path consumes the resulting bone matrices and morph weights.
 |---|---|
 | `<scene>` / any other root element | A scene with an `id` or transform becomes a root node; otherwise its children are root nodes. Other elements become a root node. |
 | `<group>`, `<rigid-body>` | Nodes with TRS or `matrix`; Euler XYZ becomes a quaternion |
-| `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh. Multiple relative position/normal morph targets and node weights are exported; importer and renderer support at most two. |
+| `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh. Relative position/normal morph targets and node weights import and render within the budgets above; the exporter also writes multiple targets. |
 | `<skeleton>`, `<bone>`, `<bone-group>` and skin attributes | A skin with preorder bone joints, inverse-bind matrices, `JOINTS_0` and `WEIGHTS_0`. Transform-only `bone-group` nodes retain their hierarchy and animation without consuming palette entries. An omitted inverse bind is inferred from the authored bone and mesh world transforms, matching Radiant. |
 | `instances` | One child node per instance matrix |
 | Physical / standard / Lambert / basic material | Standard `pbrMetallicRoughness` factors; Lambert exports metalness 0/roughness 1, basic also uses `KHR_materials_unlit`. Linear base color and opacity; `OPAQUE`, `BLEND` or `MASK` with cutoff; automatic transparency if no alpha mode is set |

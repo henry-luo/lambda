@@ -52,6 +52,14 @@ let animated = vrm.spring_initialize_pose(pose_document,map([("0",{rotation:init
  near(pose_two.rotations[0].rotation,two.rotations[0].rotation)^,
  near(pose_two.rotations[1].rotation,two.rotations[1].rotation)^,contains(animated,"animated")]
 ;
+// Nonuniform ancestors still define exact joint and child world positions.
+let scaled_pose = <'glb-document' json:{*:pose_document.json,nodes:[{scale:[3,2,1],children:[1]},
+    {translation:[0,1,0],children:[2]},{translation:[0,1,0]}]}>
+let scaled_rest = vrm.spring_initialize_pose(scaled_pose,{},0)^
+let scaled_step = vrm.spring_step_pose(scaled_pose,{},0,scaled_rest.states,0.1)^;
+[near(scaled_rest.states[0].current,[0,2,0])^,scaled_step.states[0].current[0]>0,
+ abs(sum([for (v in scaled_step.states[0].current) v*v])-4)<0.000001]
+;
 let pose_collider_document = <'glb-document' json:{*:collider_doc.json,
     nodes:[{children:[1,3]},{children:[2]},{translation:[0,1,0]},{}]}>
 let pose_centered = vrm.spring_initialize_pose(pose_collider_document,{},0)^

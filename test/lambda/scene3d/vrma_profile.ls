@@ -83,17 +83,29 @@ let scaled_only = [for (node in json.nodes) {*:node,
 let uniformly_scaled = vrma.retarget_sample(loaded,<'glb-document' json:{*:json,nodes:scaled_only}>,0,1)^
 let scaled_hips = [for (node in uniformly_scaled.nodes where node.role == "hips") node][0];
 [near(larger_hips.rotation,transform.quaternion_axis_angle([0,0,1],1.0))^,
- near(scaled_hips.translation,[0.4,0,0])^]
+ scaled_hips.translation == null]
 ;
 let unsafe_clip = {*:loaded.clips[0],channels:[*loaded.clips[0].channels,
     {source:{node:1,path:"rotation",role:null,expressions:[],lookAt:false},track:null}]}
 let unsafe_source = {*:loaded,clips:[unsafe_clip]}
 let unsafe_ancestor = vrma.retarget_sample(unsafe_source,source,0,1) ^ {^.message}
 let nonuniform_nodes = [for (i,node in json.nodes) if (i == 2) {*:node,scale:[1,2,1]} else node]
-let nonuniform_target = vrma.retarget_sample(loaded,<'glb-document' json:{*:json,nodes:nonuniform_nodes}>,0,1) ^ {^.message};
-[contains(unsafe_ancestor,"ancestor"),contains(nonuniform_target,"nonuniform")]
+let nonuniform_target = vrma.retarget_sample(loaded,<'glb-document' json:{*:json,nodes:nonuniform_nodes}>,0,1)^
+let nonuniform_hips = [for (node in nonuniform_target.nodes where node.role == "hips") node][0];
+[contains(unsafe_ancestor,"ancestor"),near(nonuniform_hips.rotation,hips.rotation)^]
+;
+// Three-vrm 3.5.5: rotated, nonuniform parent produces a sheared world rest frame.
+let sheared_nodes = [for (i,node in json.nodes) if (i == 0) {*:node,scale:[2,1,0.5]}
+    else if (i == 1) {*:node,rotation:[0,0,0.34289780745545134,0.9393727128473789]} else node]
+let sheared_sample = vrma.retarget_sample(loaded,<'glb-document' json:{*:json,nodes:sheared_nodes}>,0,1)^
+let sheared_hips = [for (node in sheared_sample.nodes where node.role == "hips") node][0];
+near(sheared_hips.rotation,[0,0,0.37830971361450605,0.8947866217629012])^
 ;
 let target_avatar = vrm.load("test/scene3d/assets/vrm/avatar.vrm",{id:"avatar"})^
+let sheared_target = {*:target_avatar,document:<'glb-document' json:{*:json,nodes:sheared_nodes}>}
+let shear_error = vrma.target_frame(loaded,sheared_target,0,1) ^ {^.message};
+contains(shear_error,"sheared rest frame")
+;
 let target_json = target_avatar.document.json
 let target_data = target_json.extensions.VRMC_vrm
 let animated_target = {*:target_avatar,document:<'glb-document' json:{*:target_json,extensions:{*:target_json.extensions,
@@ -144,3 +156,12 @@ let shared_profile = vrma.profile(document(shared_node,[shared_animation]))^;
  len(shared_profile.clips[0].channels[0].expressions) == 0,
  shared_profile.clips[0].channels[1].expressions == ["happy"],
  not shared_profile.clips[0].channels[1].lookAt]
+;
+// Rotation-only VRMA leaves the target's authored hip translation untouched.
+let offset_nodes = [for (i,node in target_json.nodes) if (i == 2) {*:node,translation:[0.1,0.2,0.3]} else node]
+let offset_target = {*:animated_target,document:<'glb-document' json:{*:animated_target.document.json,nodes:offset_nodes}>}
+let offset_sample = vrma.retarget_sample(loaded,offset_target.document,0,1)^
+let offset_hips = [for (node in offset_sample.nodes where node.role == "hips") node][0]
+let offset_edits = vrma.target_edits(loaded,offset_target,0,1)^
+let hip_positions = [for (change in offset_edits where contains(change.id,"node-2")^ and change.attribute == "position") change];
+[offset_hips.translation == null,len(hip_positions) == 0]

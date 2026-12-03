@@ -68,8 +68,9 @@ let solved_aim = vrm.solve_constraints(source_doc("aim",{source:2,aimAxis:"Posit
 let sheared = <'glb-document' json:{nodes:[{scale:[2,1,1],children:[1]},
     {extensions:{VRMC_node_constraint:{specVersion:"1.0",constraint:{aim:{source:2,aimAxis:"PositiveY"}}}}},
     {translation:[2,1,3]}]}>
-let bad_scale = vrm.solve_constraints(sheared) ^ {^.message};
-contains(bad_scale,"nonuniform scale")
+let scaled_aim = vrm.solve_constraints(sheared)^
+let expected_aim = t.quaternion_normalize([3,0,-2,1+sqrt(14)]);
+near(scaled_aim[0].rotation,expected_aim)^
 ;
 let wrong_node = vrm.solve_constraints(source_doc("rotation",{source:2}),map([("22",{rotation:src_current})])) ^ {^.message}
 let wrong_field = vrm.solve_constraints(source_doc("rotation",{source:2}),map([("2",{rotate:src_current})])) ^ {^.message};

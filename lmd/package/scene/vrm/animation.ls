@@ -4,7 +4,8 @@ import model: lambda.scene.model
 import scene_animation: lambda.scene.animation
 import humanoid: .humanoid_document
 import transform: lambda.scene.transform
-import motion: lambda.scene.motion
+import human_roles: lambda.scene.motion.humanoid
+import constraints: .constraints
 import projection: .projection
 import avatar: lambda.scene.vrm
 import expression: .expression
@@ -158,38 +159,43 @@ pub fn sample(loaded: map, clip_index: int, seconds) map^ {
     {humanoid:role_pose,expressions:expressions,lookAt:if (len(gaze) == 0) null else gaze[0]}
 }
 
-fn floats(values) array^ => [for (value in values) float(value)^]
-// Keep mapped joints and their intermediate ancestors; unrelated meshes do not define the rig.
-fn rig_joint(nodes, index, included, by_node, prefix) element^ {
-    let node = nodes[index]
-    let checked = if (not (node is map) or node.matrix != null) raise error("vrma: matrix rest joints cannot be retargeted")
-    let position = if (node.translation == null) [0,0,0] else node.translation
-    let rotation = if (node.rotation == null) [0,0,0,1] else node.rotation
-    let scale = if (node.scale == null) [1,1,1] else node.scale
-    let checked_trs = if (not transform.vector(position,3)^ or not transform.vector(rotation,4)^ or
-        abs(sum([for (x in rotation) x*x])-1)>0.00001 or not transform.vector(scale,3)^ or
-        any([for (v in scale) v <= 0]) or scale[0] != scale[1] or scale[1] != scale[2])
-        raise error("vrma: invalid or nonuniform retarget rest transform")
-    let role = by_node[string(index)^]
-    let children = if (node.children == null) [] else node.children;
-    <joint name:(prefix ++ string(index)^), position:floats(position)^, quaternion:floats(rotation)^,
-        scale:floats(scale)^, *:(if (role == null) {} else {humanoid:symbol(role)^}),
-        *[for (child in children where contains(included,child)^) rig_joint(nodes,child,included,by_node,prefix)^]>
+// VRMA normalizes rotations against the nearest mapped humanoid ancestor.
+fn source_parent(role, roles, parents, remaining) any^ {
+    if (remaining < 0) raise error("vrma: cyclic humanoid hierarchy")
+    else if (role == null) parents[string(roles.hips)^]
+    else if (roles[role] != null) roles[role]
+    else source_parent(human_roles.parent_roles[role],roles,parents,remaining-1)^
 }
-fn character(document, roles, clip, prefix) element^ {
-    let nodes = document.json.nodes
-    let parents = projection.parents(nodes)^
-    let indices = [for (role, index in roles) index]
-    let included = [for (i in 0 to len(nodes)^ - 1 where
-        any([for (node in indices) projection.descends_from(node,i,parents,len(nodes)^)^])) i]
-    let by_node = map([for (role, index in roles) (string(index)^,string(role)^)])
-    let roots = [for (i in included where parents[string(i)^] == null) i]
-    let skeleton = <skeleton *[for (i in roots) rig_joint(nodes,i,included,by_node,prefix)^]>
-    let children = [skeleton, *(if (clip == null) [] else [clip])];
-    <character source:'vrma',units:'m',*children>
+fn retarget_pose(role, source_index, target_index, sampled, source_nodes, source_parents,
+                 source_roles, target_nodes, target_parents, legacy) map^ {
+    let source_world = constraints.world_matrix(source_nodes,source_parents,source_index,{},len(source_nodes)^)^
+    let source_parent_index = source_parent(human_roles.parent_roles[role],source_roles,source_parents,64)^
+    let source_parent_world = constraints.world_matrix(source_nodes,source_parents,source_parent_index,{},len(source_nodes)^)^
+    let target_parent_world = constraints.world_matrix(target_nodes,target_parents,target_parents[string(target_index)^],{},len(target_nodes)^)^
+    let source_rest = transform.quaternion_from_matrix(source_world)^
+    let source_parent_rest = transform.quaternion_from_matrix(source_parent_world)^
+    let target_parent_rest = transform.quaternion_from_matrix(target_parent_world)^
+    let target_local = constraints.local_trs(target_nodes,target_index,{})^
+    let animated = sampled[role]
+    let normalized = if (animated.rotation == null) [0,0,0,1] else
+        transform.quaternion_multiply(transform.quaternion_multiply(source_parent_rest,animated.rotation),
+            transform.quaternion_inverse(source_rest))
+    // Legacy avatars use the opposite forward basis for normalized animation deltas.
+    let basis = if (legacy) [0-normalized[0],normalized[1],0-normalized[2],normalized[3]] else normalized
+    let rotation = transform.quaternion_multiply(transform.quaternion_multiply(
+        transform.quaternion_multiply(transform.quaternion_inverse(target_parent_rest),basis),target_parent_rest),target_local.rotation)
+    let translation = if (role != "hips" or animated.translation == null) null else {
+        let source_hips = source_world[13]
+        let target_world = constraints.world_matrix(target_nodes,target_parents,target_index,{},len(target_nodes)^)^
+        let checked_height = if (source_hips == 0) raise error("vrma: zero source hips height")
+        let position = transform.point(source_parent_world,animated.translation)^
+        let scaled = [for (i in 0 to 2) position[i]*target_world[13]/source_hips * (if (legacy and i != 1) 0-1 else 1)];
+        transform.point(transform.inverse(target_parent_world)^,scaled)^
+    };
+    {node:target_index,role:role,rotation:rotation,translation:translation}
 }
-// Retarget a fixed sample through the shared motion package; no interpolation is baked here.
-pub fn retarget_sample(loaded: map, target_document: element, clip_index: int, seconds) map^ {
+// Retarget a fixed sample through the VRMA normalized humanoid rest frames.
+fn retarget(loaded: map, target_document: element, clip_index: int, seconds, legacy) map^ {
     let sampled = sample(loaded,clip_index,seconds)^
     let source_roles = loaded.profile.humanoid
     let source_nodes = loaded.document.json.nodes
@@ -202,22 +208,17 @@ pub fn retarget_sample(loaded: map, target_document: element, clip_index: int, s
         raise error("vrma: animated unmapped humanoid ancestor is unsupported")
     let target_roles = avatar.humanoid_nodes(target_document)^
     let checked_target = avatar.check_humanoid_hierarchy(target_document)^
-    let channels = [for (role, value in sampled.humanoid, let index = source_roles[string(role)^])
-        <channel joint:("source-n" ++ string(index)^),
-            *:(if (value.translation == null) {} else {position:floats(value.translation)^}),
-            *:(if (value.rotation == null) {} else {quaternion:floats(value.rotation)^})>]
-    let clip = <clip name:"vrma-sample",duration:0.0,times:[0.0],*channels>
-    let from = character(loaded.document,source_roles,clip,"source-n")^
-    let to = character(target_document,target_roles,null,"target-n")^
-    let result = motion.retarget(clip,from,to)^
-    let motion_channels = content(result)^
-    let poses = [for (role, index in target_roles,
-        let matches = [for (channel in motion_channels where channel.joint == "target-n" ++ string(index)^) channel]
-        where len(matches) > 0, let channel = matches[0])
-        {node:index,role:string(role)^,rotation:channel.quaternion,
-            translation:channel.position}];
+    let target_nodes = target_document.json.nodes
+    let target_parents = projection.parents(target_nodes)^
+    let poses = [for (role, index in target_roles, let label = string(role)^ where source_roles[label] != null)
+        retarget_pose(label,source_roles[label],index,sampled.humanoid,source_nodes,parents,source_roles,target_nodes,target_parents,legacy)^];
     {nodes:poses,expressions:sampled.expressions,lookAt:sampled.lookAt}
 }
+
+pub fn retarget_sample(loaded: map, target_document: element, clip_index: int, seconds) map^ =>
+    retarget(loaded,target_document,clip_index,seconds,false)^
+pub fn retarget_legacy_sample(loaded: map, target_document: element, clip_index: int, seconds) map^ =>
+    retarget(loaded,target_document,clip_index,seconds,true)^
 
 pub fn advance_springs(document, pose, states, steps) map^ {
     if (steps == 0) {states:states,rotations:[]} else {
@@ -225,9 +226,27 @@ pub fn advance_springs(document, pose, states, steps) map^ {
         if (steps == 1) next else advance_springs(document,pose,next.states,steps-1)^
     }
 }
+// Eye appliers use the authored local rotation and parent rest-world orientation.
+fn eye_frames(document) map^ {
+    let roles = avatar.humanoid_nodes(document)^
+    let nodes = document.json.nodes
+    let parents = projection.parents(nodes)^;
+    map([for (role in ["leftEye","rightEye"], let index = roles[role] where index != null,
+        let local = constraints.local_trs(nodes,index,{})^,
+        let parent = constraints.world_matrix(nodes,parents,parents[string(index)^],{},len(nodes)^)^)
+        (role,{rest:local.rotation,parentWorld:transform.quaternion_from_matrix(parent)^})])
+}
+// Scene poses require unit quaternions; a sheared decomposed frame need not yield one.
+pub fn check_scene_rotations(nodes: array) bool^ {
+    let sheared = [for (node in nodes where node.rotation != null and
+        abs(sum([for (component in node.rotation) component*component])-1) >= 0.00001) node.role]
+    let checked = if (len(sheared) > 0) raise error("vrma: sheared rest frame cannot be applied as a scene rotation");
+    true
+}
 // Prepare all edits and the next caller-owned spring state before touching the scene.
 pub fn target_frame(loaded: map, target: map, clip_index: int, seconds, options = {}) map^ {
     let sampled = retarget_sample(loaded,target.document,clip_index,seconds)^
+    let checked_shear = check_scene_rotations(sampled.nodes)^
     let destination = target.document.json.extensions.VRMC_vrm
     let preset = if (destination.expressions.preset is map) destination.expressions.preset else {}
     let custom = if (destination.expressions.custom is map) destination.expressions.custom else {}
@@ -239,8 +258,8 @@ pub fn target_frame(loaded: map, target: map, clip_index: int, seconds, options 
     let values = if (sampled.lookAt != null and look.type == "expression")
         avatar.look_at_values(target,sampled.expressions,sampled.lookAt.yaw,sampled.lookAt.pitch)^ else sampled.expressions
     let eyes = if (sampled.lookAt != null and look.type == "bone")
-        (if (options.eye_frames is map) avatar.look_at_bone_rotations(target.document,sampled.lookAt.yaw,sampled.lookAt.pitch,options.eye_frames)^
-            else raise error("vrma: bone look-at requires eye rest frames")) else []
+        avatar.look_at_bone_rotations(target.document,sampled.lookAt.yaw,sampled.lookAt.pitch,
+            if (options.eye_frames is map) options.eye_frames else eye_frames(target.document)^)^ else []
     let unsupported_look = if (sampled.lookAt != null and not contains(["bone","expression"],look.type)^)
         raise error("vrma: unsupported target look-at")
     // Constraints observe the retargeted pose and override their destination rotations.

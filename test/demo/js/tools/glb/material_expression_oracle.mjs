@@ -33,6 +33,18 @@ close(toon.shadeColorFactor.toArray(),[0.525,0.1,0.4]);
 shade.clearAppliedWeight(); close(toon.shadeColorFactor.toArray(),[0.05,0.2,0.8]);
 console.log('three-vrm: additive MToon shade factor and reset match');
 
+const rim = new VRMExpressionMaterialColorBind({material:toon,type:'rimColor',targetValue:new Color(0,1,0),targetAlpha:1});
+rim.clearAppliedWeight(); rim.applyWeight(0.5);
+close(toon.parametricRimColorFactor.toArray(),[0,0.5,0]);
+rim.clearAppliedWeight(); close(toon.parametricRimColorFactor.toArray(),[0,0,0]);
+console.log('three-vrm: additive MToon rim factor and reset match');
+
+const matcap = new VRMExpressionMaterialColorBind({material:toon,type:'matcapColor',targetValue:new Color(1,0,0),targetAlpha:1});
+matcap.clearAppliedWeight(); matcap.applyWeight(0.5);
+close(toon.matcapFactor.toArray(),[1,0.5,0.5]);
+matcap.clearAppliedWeight(); close(toon.matcapFactor.toArray(),[1,1,1]);
+console.log('three-vrm: additive MToon MatCap factor and reset match');
+
 const uvMaterial = new MeshStandardMaterial();
 uvMaterial.map = new Texture();
 const uvBind = new VRMExpressionTextureTransformBind({material:uvMaterial,

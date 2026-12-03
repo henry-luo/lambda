@@ -137,7 +137,7 @@ pub fn edit_metadata(document: element, changes: map) element^ {
     let checked_extensions = if (details.metadata.extensions != null)
         raise error("vrm: extended metadata cannot be edited safely")
     let keys = [for (key, value in changes) string(key)]
-    let supported = ["name", "authors", "licenseUrl", "references", *metadata_strings, *metadata_flags,
+    let supported = ["name", "authors", "licenseUrl", "references", "thumbnailImage", *metadata_strings, *metadata_flags,
         *[for (key, value in metadata_enums) string(key)]]
     let checked_keys = if (any([for (key in keys) not contains(supported, key)]))
         raise error("vrm: unsupported metadata edit")
@@ -153,6 +153,75 @@ pub fn edit_metadata(document: element, changes: map) element^ {
     let result = glb.replace_json(document, revised)^
     let checked = check_metadata_fields(result)^;
     result
+}
+
+// Unknown material extensions can attach meaning to fields being edited.
+fn editable_mtoon(document: element, index: int) map^ {
+    let avatar = describe(document)^
+    let json = document.json, materials = json.materials
+    let checked_material = if (not (materials is array) or index < 0 or index >= len(materials)^ or
+        not (materials[index] is map)) raise error("vrm mtoon: invalid material index")
+    let material = materials[index], extensions = material.extensions
+    let checked_extensions = if (not (extensions is map) or
+        any([for (key, value in extensions where not contains(["VRMC_materials_mtoon","KHR_materials_unlit"],string(key)^)^) key]))
+        raise error("vrm mtoon: unsupported material extension")
+    let toon = extensions.VRMC_materials_mtoon
+    let checked_toon = if (not (toon is map) or toon.specVersion != "1.0" or toon.extensions != null)
+        raise error("vrm mtoon: invalid or extended MToon material");
+    {json:json,materials:materials,material:material,extensions:extensions,toon:toon}
+}
+// Edit supported MToon factors without replacing texture records or binary resources.
+pub fn edit_mtoon_factors(document: element, index: int, changes: map) element^ {
+    let source = editable_mtoon(document,index)^
+    let json = source.json, materials = source.materials, material = source.material, extensions = source.extensions, toon = source.toon
+    let colors = ["shadeColorFactor","matcapFactor","parametricRimColorFactor","outlineColorFactor"]
+    let units = ["shadingToonyFactor","giEqualizationFactor","rimLightingMixFactor","outlineLightingMixFactor"]
+    let positive = ["parametricRimFresnelPowerFactor","outlineWidthFactor"]
+    let numbers = ["shadingShiftFactor","parametricRimLiftFactor","uvAnimationScrollXSpeedFactor",
+        "uvAnimationScrollYSpeedFactor","uvAnimationRotationSpeedFactor",*units,*positive]
+    let keys = [for (key, value in changes) string(key)^]
+    let supported = [*colors,*numbers,"outlineWidthMode","transparentWithZWrite","renderQueueOffsetNumber"]
+    let checked_keys = if (len(keys) == 0 or any([for (key in keys) not contains(supported,key)^ or changes[key] == null]))
+        raise error("vrm mtoon: unsupported factor edit")
+    let bad_colors = any([for (key in colors where changes[key] != null)
+        not transform.vector(changes[key],3)^ or any([for (value in changes[key]) value < 0 or value > 1])])
+    let bad_numbers = any([for (key in numbers where changes[key] != null)
+        not transform.numeric(changes[key])^ or (contains(units,key)^ and (changes[key] < 0 or changes[key] > 1)) or
+        (contains(positive,key)^ and changes[key] < 0)])
+    let mode = if (changes.outlineWidthMode == null) toon.outlineWidthMode else changes.outlineWidthMode
+    let depth = if (changes.transparentWithZWrite == null) (if (toon.transparentWithZWrite == null) false else toon.transparentWithZWrite)
+        else changes.transparentWithZWrite
+    let queue = if (changes.renderQueueOffsetNumber == null) (if (toon.renderQueueOffsetNumber == null) 0 else toon.renderQueueOffsetNumber)
+        else changes.renderQueueOffsetNumber
+    let blend = material.alphaMode == "BLEND"
+    let checked_values = if (bad_colors or bad_numbers or (material.alphaMode != null and not contains(["OPAQUE","MASK","BLEND"],material.alphaMode)^) or
+        (mode != null and not contains(["none","worldCoordinates","screenCoordinates"],mode)^) or
+        not (depth is bool and queue is int) or (if (not blend) queue != 0 else if (depth) queue < 0 or queue > 9 else queue < -9 or queue > 0))
+        raise error("vrm mtoon: invalid factor or render queue")
+    let revised = {*:material,extensions:{*:extensions,VRMC_materials_mtoon:{*:toon,*:changes}}}
+    let updated = [for (i in 0 to len(materials)^ - 1) if (i == index) revised else materials[i]];
+    glb.replace_json(document,{*:json,materials:updated})^
+}
+
+// Retarget an existing texture reference without losing its UV transform or extras.
+pub fn edit_mtoon_texture(document: element, index: int, field: string, texture_index: int) element^ {
+    let source = editable_mtoon(document,index)^
+    let fields = ["shadeMultiplyTexture","shadingShiftTexture","matcapTexture","rimMultiplyTexture",
+        "outlineWidthMultiplyTexture","uvAnimationMaskTexture"]
+    let textures = source.json.textures
+    let checked = if (not contains(fields,field)^ or not (textures is array) or texture_index < 0 or texture_index >= len(textures)^ or
+        not (textures[texture_index] is map))
+        raise error("vrm mtoon: invalid texture edit")
+    let info = source.toon[field]
+    let texture_extensions = if (info.extensions == null) {} else info.extensions
+    let safe = if (not (info is map and info.index is int and info.index >= 0 and info.index < len(textures)^ and
+        texture_extensions is map) or any([for (key, value in texture_extensions
+        where string(key)^ != "KHR_texture_transform" or not (value is map) or value.extensions != null) key]))
+        raise error("vrm mtoon: missing or unsupported texture reference")
+    let replacement = {*:source.toon,*:map([(field,{*:info,index:texture_index})])}
+    let material = {*:source.material,extensions:{*:source.extensions,VRMC_materials_mtoon:replacement}}
+    let updated = [for (i in 0 to len(source.materials)^ - 1) if (i == index) material else source.materials[i]];
+    glb.replace_json(document,{*:source.json,materials:updated})^
 }
 
 // Assign role indices without renumbering glTF nodes or replacing other bone properties.

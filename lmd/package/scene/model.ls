@@ -10,7 +10,18 @@ pub let MORPH_COMPONENT_LIMIT = 1572864
 // the texture maps a standard material may name, beside its base color `texture`
 let STANDARD_MAPS = ["metal-rough-texture", "normal-texture", "occlusion-texture", "emissive-texture"]
 let PHYSICAL_MAPS = ["clearcoat-texture", "clearcoat-roughness-texture", "clearcoat-normal-texture", "sheen-color-texture", "sheen-roughness-texture", "transmission-texture", "thickness-texture"]
-let MTOON_MAPS = ["mtoon-shade-texture", "mtoon-shift-texture"]
+let MTOON_MAPS = ["mtoon-shade-texture", "mtoon-shift-texture", "mtoon-rim-texture", "mtoon-matcap-texture", "mtoon-outline-texture", "mtoon-uv-mask-texture"]
+let MTOON_COLORS = ["mtoon-shade", "mtoon-rim", "mtoon-matcap", "mtoon-outline"]
+let MTOON_NUMBERS = ["mtoon-shift", "mtoon-toony", "mtoon-shift-scale", "mtoon-rim-mix", "mtoon-rim-power", "mtoon-rim-lift", "mtoon-outline-width", "mtoon-outline-mix", "mtoon-uv-scroll-x", "mtoon-uv-scroll-y", "mtoon-uv-rotation"]
+fn mtoon_range(key,v) bool => if (key == "mtoon-toony" or key == "mtoon-rim-mix" or key == "mtoon-outline-mix") v >= 0 and v <= 1
+    else if (key == "mtoon-rim-power" or key == "mtoon-outline-width") v >= 0 else true
+fn mtoon_queue_valid(n) bool^ {
+    let queue = if (n["mtoon-queue"] == null) 0 else n["mtoon-queue"]
+    let blend = n["alpha-mode"] == 'blend' or (n["alpha-mode"] == null and n.transparent == true)
+    let depth = n["mtoon-zwrite"] == true;
+    numeric(queue)^ and queue == floor(queue) and
+        (if (not blend) queue == 0 else if (depth) queue >= 0 and queue <= 9 else queue >= -9 and queue <= 0)
+}
 pub let MAPS = [*STANDARD_MAPS, *PHYSICAL_MAPS, *MTOON_MAPS]
 let OUTDOOR_NUMBERS = ["wind-strength","wind-height","wind-frequency","wind-phase","wind-direction",
     "foliage","foliage-thickness","water-amplitude","water-frequency","water-phase","water-direction"]
@@ -375,11 +386,12 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_type = if (not contains(['basic', 'lambert', 'standard', 'physical'], n.type)) raise fail("unknown material type")
         let checked_mtoon = if ((n.mtoon != null and not (n.mtoon is bool)) or
             (n.mtoon == true and n.type != 'standard') or
-            (n.mtoon != true and (n["mtoon-shade"] != null or n["mtoon-shift"] != null or n["mtoon-toony"] != null or n["mtoon-shift-scale"] != null)) or
-            (n["mtoon-shade"] != null and not color(n["mtoon-shade"])) or
-            (n["mtoon-shift"] != null and not numeric(n["mtoon-shift"])) or
-            (n["mtoon-shift-scale"] != null and not numeric(n["mtoon-shift-scale"])) or
-            (n["mtoon-toony"] != null and (not numeric(n["mtoon-toony"]) or n["mtoon-toony"] < 0 or n["mtoon-toony"] > 1)))
+            (n.mtoon != true and (n["mtoon-zwrite"] != null or n["mtoon-queue"] != null or n["mtoon-outline-mode"] != null or
+                any([for (key in [*MTOON_COLORS,*MTOON_NUMBERS]) n[key] != null]))) or
+            (n["mtoon-outline-mode"] != null and not contains(['none','world','screen'],n["mtoon-outline-mode"])) or
+            (n["mtoon-zwrite"] != null and not (n["mtoon-zwrite"] is bool)) or not mtoon_queue_valid(n)^ or
+            any([for (key in MTOON_COLORS where n[key] != null) not color(n[key])]) or
+            any([for (key in MTOON_NUMBERS where n[key] != null) not numeric(n[key]) or not mtoon_range(key,n[key])]))
             raise fail("invalid MToon shading factors")
         let checked_outdoor = [for (key in OUTDOOR_NUMBERS where n[key]!=null)
             if (not numeric(n[key]) or not outdoor_range(key,n[key]) or
@@ -493,9 +505,10 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_width = if (contains(['line','line-segments'],kind) and (not numeric(width) or width <= 0)) raise fail("drawable width must be positive")
         // leave unsupported slots to material validation before resolving their UV streams.
         let map_textures = if (drawn_with.type == 'shader') [] else [
-            *[for (key in (if (drawn_with.type == 'physical') ["texture", *STANDARD_MAPS, *PHYSICAL_MAPS] else if (drawn_with.type == 'standard') ["texture", *STANDARD_MAPS, *(if (drawn_with.mtoon == true) MTOON_MAPS else [])] else ["texture"]) where drawn_with[key] != null) definition(by_id, drawn_with[key], 'texture')^],
-            *[for (c in ((content(drawn_with)) ^ { [] }) where ((name(c) == 'texture') ^ { false })) c]]
-        let checked_map_uv = [for (tex in map_textures, let set = value(tex["uv-set"], 0))
+            *[for (key in (if (drawn_with.type == 'physical') ["texture", *STANDARD_MAPS, *PHYSICAL_MAPS] else if (drawn_with.type == 'standard') ["texture", *STANDARD_MAPS, *(if (drawn_with.mtoon == true) MTOON_MAPS else [])] else ["texture"]) where drawn_with[key] != null) {key:key,texture:definition(by_id, drawn_with[key], 'texture')^}],
+            *[for (c in ((content(drawn_with)) ^ { [] }) where ((name(c) == 'texture') ^ { false })) {key:null,texture:c}]]
+        let checked_map_uv = [for (entry in map_textures, let tex = entry.texture,
+            let set = value(tex["uv-set"], 0) where entry.key != "mtoon-matcap-texture")
             if ((set == 1 and drawn_geometry.uvs1 == null) or
                 (tex["uv-set"] != null and set == 0 and (kind == 'mesh' or drawn_geometry["drawable-uvs"] == 'source') and drawn_geometry.type == 'buffer' and drawn_geometry.uvs == null))
                 raise fail("material requests an absent texture coordinate set") else true]

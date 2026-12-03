@@ -161,14 +161,16 @@ fn morph_updates(loaded: map, values: map, allow_material: bool, allow_texture: 
 
 pub fn morphs(loaded: map, values: map) array^ => morph_updates(loaded,values,false,false)^
 
+let mtoon_color_fields = {shadeColor:"shadeColorFactor",rimColor:"parametricRimColorFactor",matcapColor:"matcapFactor",outlineColor:"outlineColorFactor"}
+let mtoon_color_attributes = {shadeColor:"mtoon-shade",rimColor:"mtoon-rim",matcapColor:"mtoon-matcap",outlineColor:"mtoon-outline"}
 fn material_bind(bind, materials) map^ {
     let checked = if (not (bind is map and bind.material is int and materials is array and
         bind.material >= 0 and bind.material < len(materials)^ and
-        contains(["color","emissionColor","shadeColor"],bind.type)^ and transform.vector(bind.targetValue,4)^))
+        contains(["color","emissionColor","shadeColor","rimColor","matcapColor","outlineColor"],bind.type)^ and transform.vector(bind.targetValue,4)^))
         raise error("vrm expression: invalid or unsupported material color binding")
-    let checked_shade = if (bind.type == "shadeColor" and
+    let checked_shade = if (mtoon_color_fields[bind.type] != null and
         not (materials[bind.material].extensions.VRMC_materials_mtoon is map))
-        raise error("vrm expression: shade color requires an MToon material")
+        raise error("vrm expression: toon color requires an MToon material")
     let unsupported = if (bind.extensions != null) raise error("vrm expression: unsupported material color extension");
     bind
 }
@@ -176,8 +178,10 @@ fn material_base(material, kind) array^ {
     let value = if (kind == "color")
         (if (material.pbrMetallicRoughness.baseColorFactor == null) [1,1,1,1]
             else material.pbrMetallicRoughness.baseColorFactor)
-        else if (kind == "shadeColor") (if (material.extensions.VRMC_materials_mtoon.shadeColorFactor == null)
-            [0,0,0] else material.extensions.VRMC_materials_mtoon.shadeColorFactor)
+        else if (mtoon_color_fields[kind] != null) {
+            let factor = material.extensions.VRMC_materials_mtoon[mtoon_color_fields[kind]];
+            if (factor == null) (if (kind == "matcapColor") [1,1,1] else [0,0,0]) else factor
+        }
         else (if (material.emissiveFactor == null) [0,0,0] else material.emissiveFactor)
     let size = if (kind == "color") 4 else 3;
     if (transform.vector(value,size)^) value else raise error("vrm expression: invalid material base color")
@@ -216,12 +220,13 @@ pub fn material_updates(loaded: map, values: map, allow_texture = false) array^ 
     let checked_matches = if (len(missing) > 0) raise error("vrm expression: material projection is incomplete")
     let invalid = [for (entry in resolved where any([for (component in entry.factor.value) component < 0 or component > 1]) or
         (entry.factor.type == "emissionColor" and any([for (material in entry.matches) material.type == 'basic'])) or
-        (entry.factor.type == "shadeColor" and any([for (material in entry.matches) material.mtoon != true]))) entry.factor.material]
+        (mtoon_color_fields[entry.factor.type] != null and any([for (material in entry.matches) material.mtoon != true]))) entry.factor.material]
     let checked_range = if (len(invalid) > 0) raise error("vrm expression: material factor is unsupported by the renderer");
     [for (entry in resolved) for (material in entry.matches,
         let factor = entry.factor, let rgba = factor.value,
         let encoded = color.hex([*[for (i in 0 to 2) color.srgb_from_linear(rgba[i])^],1])^)
-        {id:material.id,attribute:if (factor.type == "color") "color" else if (factor.type == "shadeColor") "mtoon-shade" else "emissive",value:encoded,
+        {id:material.id,attribute:if (factor.type == "color") "color" else if (mtoon_color_attributes[factor.type] != null)
+            mtoon_color_attributes[factor.type] else "emissive",value:encoded,
          opacity:if (factor.type == "color") (if (material["alpha-mode"] == 'opaque') 1 else rgba[3]) else null}]
 }
 fn texture_binds(entry) array^ {
@@ -271,7 +276,8 @@ pub fn texture_updates(loaded: map, values: map) array^ {
     let materials = [for (node in nodes where name(node)^ == 'material') node]
     let textures = [for (node in nodes where name(node)^ == 'texture') node]
     let groups = [for (index in indices, let matches = [for (material in materials where material["gltf-material"] == index) material],
-        let refs = unique([for (material in matches) for (key in ["texture",*model.MAPS] where material[key] != null) material[key]]))
+        let refs = unique([for (material in matches) for (key in ["texture",*model.MAPS]
+            where key != "mtoon-matcap-texture" and material[key] != null) material[key]]))
         {index:index,matches:matches,refs:refs}]
     let missing = [for (group in groups where len(group.matches)^ == 0 or
         any([for (ref in group.refs) not any([for (texture in textures) texture.id == ref])])) group.index]

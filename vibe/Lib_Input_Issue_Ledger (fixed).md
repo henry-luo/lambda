@@ -6,6 +6,24 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-148"></a>
+
+### LI-148 — glTF scene import rejects avatars with more than two morph targets
+
+**Fixed, 2026-12-02.** The glTF scene importer and its renderer formerly
+accepted at most two morph targets, preventing the pinned three-vrm sample
+from loading. The importer retains complete position/normal target streams,
+defaults and weight tracks up to 2,048 targets and 1,572,864 scalar components
+per delta stream; it explicitly rejects unsupported tangent targets
+(D9.1.1v4 / D9.1.3v2). Native 3- and 57-target import/export round trips and
+the complete 81-test input model suite pass (`temp/glb-vrm/wide-import-model.log`).
+The real 57-target VRM loads and displays, and its expression changes and
+restores pixels (`wide-real-avatar-load.log`, `wide-real-expression-result.json`).
+A generated animated sample's 57 weights and blended vertex agree with
+Three.js (`wide-roundtrip-check.log`, `wide-roundtrip-three.log`). Further VRM
+features and complete milestone gates remain open in the
+[implementation plan](impl/Lambda_Impl_GLB_VRM.md).
+
 <a id="li-139"></a>
 
 ### LI-139 — Bootstrap CSS loses a rule on round trip

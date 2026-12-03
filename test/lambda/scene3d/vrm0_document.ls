@@ -74,6 +74,33 @@ let bad_toony = legacy_material.project(bad_toon({*:toon_property.floatPropertie
 let bad_cull = legacy_material.project(bad_toon({*:toon_property.floatProperties,'_CullMode':1})^) ^ {^.message};
 [contains(bad_toony,"unsupported"),contains(bad_cull,"unsupported")]
 ;
+let rim_property = {*:toon_property,
+    floatProperties:{*:toon_property.floatProperties,'_RimLightingMix':0.25,'_RimFresnelPower':3,'_RimLift':0.1},
+    vectorProperties:{*:toon_property.vectorProperties,'_RimColor':[0.5,0.25,0,1]},
+    textureProperties:{*:toon_property.textureProperties,'_RimTexture':0,'_SphereAdd':0}}
+let rim_source = glb.replace_json(legacy_toon.document,{*:toon_json,
+    extensions:{VRM:{*:toon_ext,materialProperties:[rim_property]}}})^
+let rim_projected = (legacy_material.project(rim_source)^).document.json.materials[0].extensions.VRMC_materials_mtoon
+let invalid_rim = legacy_material.project(bad_toon({*:toon_property.floatProperties,'_RimFresnelPower':-1})^) ^ {^.message};
+[abs(rim_projected.parametricRimColorFactor[0]-0.5**2.2)<0.000001,
+ rim_projected.rimLightingMixFactor==0.25,rim_projected.parametricRimFresnelPowerFactor==3,
+ rim_projected.parametricRimLiftFactor==0.1,rim_projected.rimMultiplyTexture.index==0,
+ rim_projected.matcapTexture.index==0,contains(invalid_rim,"unsupported")]
+;
+let outline_property = {*:toon_property,
+    floatProperties:{*:toon_property.floatProperties,'_OutlineWidthMode':2,'_OutlineWidth':3,
+        '_OutlineColorMode':1,'_OutlineLightingMix':0.25,'_UvAnimScrollX':0.2,'_UvAnimScrollY':0.3,'_UvAnimRotation':0.4},
+    vectorProperties:{*:toon_property.vectorProperties,'_OutlineColor':[0.5,0,0,1]},
+    textureProperties:{*:toon_property.textureProperties,'_OutlineWidthTexture':0,'_UvAnimMaskTexture':0}}
+let outline_source = glb.replace_json(legacy_toon.document,{*:toon_json,
+    extensions:{VRM:{*:toon_ext,materialProperties:[outline_property]}}})^
+let outline_projected = (legacy_material.project(outline_source)^).document.json.materials[0].extensions.VRMC_materials_mtoon;
+[outline_projected.outlineWidthMode=="screenCoordinates",abs(outline_projected.outlineWidthFactor-0.03)<0.000001,
+ abs(outline_projected.outlineColorFactor[0]-0.5**2.2)<0.000001,outline_projected.outlineLightingMixFactor==0.25,
+ outline_projected.outlineWidthMultiplyTexture.index==0,outline_projected.uvAnimationMaskTexture.index==0,
+ outline_projected.uvAnimationScrollXSpeedFactor==0.2,outline_projected.uvAnimationScrollYSpeedFactor== -0.3,
+ outline_projected.uvAnimationRotationSpeedFactor==0.4]
+;
 let expressions = v0.expression_names(loaded.document)^
 let weights = v0.expression_updates(loaded,{happy:0.5,blink:1})^
 let morph = weights.morphs[0].weights;
@@ -89,7 +116,7 @@ let invalid_expression = v0.expression_names(expression_document([
 let duplicate_expression = v0.expression_names(expression_document([
     {name:"joy",presetName:"joy"},{name:"happy",presetName:"unknown"}])^) ^ {^.message}
 let unsupported_expression = v0.expression_names(expression_document([
-    {name:"bad",materialValues:[{materialName:"m",propertyName:"_RimColor",targetValue:[1,1,1,1]}]}])^) ^ {^.message};
+    {name:"bad",materialValues:[{materialName:"m",propertyName:"_OutlineWidth",targetValue:[1,1,1,1]}]}])^) ^ {^.message};
 [contains(invalid_expression,"binding"),contains(duplicate_expression,"duplicate"),contains(unsupported_expression,"unsupported")]
 ;
 let legacy_mixed = v0.expression_updates(legacy_toon,{happy:0.5})^
@@ -99,6 +126,18 @@ let legacy_texture = legacy_mixed.textures[0].value;
  legacy_mixed.materials[0].value == "#be4996",len(legacy_mixed.textures) == 2,
  abs(legacy_texture[0]-1.25) < 0.000001,abs(legacy_texture[4]-0.5) < 0.000001]
 ;
+// Legacy rim expressions use the same retained material binding as VRM 1.0.
+let legacy_toon_json = legacy_toon.document.json
+let legacy_toon_vrm = legacy_toon_json.extensions.VRM
+let legacy_groups = legacy_toon_vrm.blendShapeMaster.blendShapeGroups
+let rim_group = {*:legacy_groups[0],materialValues:[*legacy_groups[0].materialValues,
+    {materialName:"legacy-toon",propertyName:"_RimColor",targetValue:[0,1,0,1]}]}
+let rim_document = glb.replace_json(legacy_toon.document,{*:legacy_toon_json,
+    extensions:{*:legacy_toon_json.extensions,VRM:{*:legacy_toon_vrm,blendShapeMaster:{blendShapeGroups:[rim_group]}}}})^
+let rim_updates = v0.expression_updates({*:legacy_toon,document:rim_document},{happy:1})^
+let rim_colors = [for (entry in rim_updates.materials where entry.attribute=="mtoon-rim") entry];
+[len(rim_colors)==1,rim_colors[0].value=="#00ff00"]
+;
 let motion = vrma.load("test/scene3d/assets/vrm/avatar-motion-v0.vrma")^
 let motion_changes = legacy_motion.target_edits(motion,loaded,0,1)^
 let hips_changes = [for (change in motion_changes where contains(change.id,"node-2")^ and change.attribute == "quaternion") change]
@@ -107,10 +146,12 @@ let gaze_motion = vrma.load("test/scene3d/assets/vrm/avatar-motion.vrma")^
 let unsupported_gaze = legacy_motion.target_edits(gaze_motion,loaded,0,1) ^ {^.message}
 let rotated_nodes = [for (i,node in loaded.document.json.nodes) if (i == 2) {*:node,rotation:[0,0,0.1,0.994987437]} else node]
 let rotated_document = glb.replace_json(loaded.document,{*:loaded.document.json,nodes:rotated_nodes})^
-let unsupported_rest = legacy_motion.target_edits(motion,{*:loaded,document:rotated_document},0,1) ^ {^.message};
+let rotated_changes = legacy_motion.target_edits(motion,{*:loaded,document:rotated_document},0,1)^
+let rotated_hips = [for (change in rotated_changes where contains(change.id,"node-2")^ and change.attribute == "quaternion") change][0];
 [len(hips_changes) >= 2,abs(hips_changes[0].value[2]+0.3894183338) < 0.000001,
  len(motion_morphs) > 0,abs(motion_morphs[0].value[0]-0.48) < 0.000001,contains(unsupported_gaze,"look-at"),
- contains(unsupported_rest,"rest rotations")]
+ abs(rotated_hips.value[2]-(-0.29536025194236276)) < 0.000001 and
+ abs(rotated_hips.value[3]-0.9553859366554752) < 0.000001]
 ;
 let gaze_target = v0.load("test/scene3d/assets/vrm/avatar-v0-gaze.vrm",{id:"gaze"})^
 let yaw_motion = vrma.load("test/scene3d/assets/vrm/avatar-motion-gaze.vrma")^
@@ -199,3 +240,17 @@ let shared_visibility = v0.first_person_visibility(shared,"first")^
 let original_node = [for (entry in shared_visibility where contains(entry.id,"node-7-primitive")^) entry]
 let duplicate_node = [for (entry in shared_visibility where contains(entry.id,"node-27-primitive")^) entry];
 [len(original_node) == 1,len(duplicate_node) == 1,not original_node[0].visible,not duplicate_node[0].visible]
+;
+// Legacy render queues retain their relative order within each depth-write group.
+fn legacy_queue_doc(depth) element^ {
+    let first = {*:toon_property,renderQueue:3000,keywordMap:{*:toon_property.keywordMap,'_ALPHABLEND_ON':true},
+        floatProperties:{*:toon_property.floatProperties,'_ZWrite':depth}}
+    let second = {*:first,renderQueue:3100};
+    glb.replace_json(legacy_toon.document,{*:toon_json,extensions:{VRM:{*:toon_ext,materialProperties:[first,second]}}})^
+}
+let blended = (legacy_material.project(legacy_queue_doc(0)^)^).document.json.materials
+let depth_blended = (legacy_material.project(legacy_queue_doc(1)^)^).document.json.materials
+let blend0 = blended[0].extensions.VRMC_materials_mtoon, blend1 = blended[1].extensions.VRMC_materials_mtoon
+let depth0 = depth_blended[0].extensions.VRMC_materials_mtoon, depth1 = depth_blended[1].extensions.VRMC_materials_mtoon;
+[blended[0].alphaMode=="BLEND",blend0.renderQueueOffsetNumber == -1,blend1.renderQueueOffsetNumber == 0,
+ depth0.transparentWithZWrite,depth0.renderQueueOffsetNumber == 0,depth1.renderQueueOffsetNumber == 1]

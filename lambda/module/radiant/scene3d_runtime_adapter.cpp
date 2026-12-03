@@ -15,6 +15,7 @@ static Item scene3d_runtime_value(Scene3dRuntime* runtime, bool capabilities) {
         const char *available[] = {"fixed_step",
                                    "command_batches",
                                    "animation_command_batches",
+                                   "pose_batch",
                                    "animation",
                                    "animation_masks",
                                    "animation_reference_additive",

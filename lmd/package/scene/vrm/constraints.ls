@@ -154,6 +154,20 @@ pub fn local_trs(nodes, index, pose) map^ {
         any([for (component in scale) component <= 0])) raise error("vrm constraint: invalid source TRS");
     {translation:translation,rotation:rotation,scale:scale}
 }
+// Compose first: nonuniform ancestors can introduce shear into a world frame.
+pub fn world_matrix(nodes, parents, index, pose, remaining) array^ {
+    if (index == null) [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
+    else if (remaining < 0) raise error("vrm constraint: cyclic node hierarchy")
+    else {
+        let local = local_trs(nodes,index,pose)^
+        let parent = world_matrix(nodes,parents,parents[string(index)^],pose,remaining-1)^;
+        t.multiply(parent,t.compose(local.translation,local.rotation,local.scale))^
+    }
+}
+fn aim_world(nodes, parents, index, pose, count) map^ {
+    let matrix = world_matrix(nodes,parents,index,pose,count)^;
+    {matrix:matrix,rotation:t.quaternion_from_matrix(matrix)^}
+}
 // Quaternion ancestry is exact for positive uniform scale; reject shear-prone parent transforms.
 pub fn world_trs(nodes, parents, index, pose, remaining) map^ {
     if (index == null) {matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],rotation:[0,0,0,1]}
@@ -173,9 +187,9 @@ fn solve_ordered(profile, nodes, parents, pose, index, rotations) array^ {
         let src_rest = local_trs(nodes,constraint.source,{})^
         let dst_rest = local_trs(nodes,constraint.node,{})^
         let src_live = local_trs(nodes,constraint.source,pose)^
-        let src_world = if (constraint.kind == "aim") world_trs(nodes,parents,constraint.source,pose,len(nodes)^)^ else null
-        let dst_world = if (constraint.kind == "aim") world_trs(nodes,parents,constraint.node,pose,len(nodes)^)^ else null
-        let parent = if (constraint.kind == "aim") world_trs(nodes,parents,parents[string(constraint.node)^],pose,len(nodes)^)^ else null
+        let src_world = if (constraint.kind == "aim") aim_world(nodes,parents,constraint.source,pose,len(nodes)^)^ else null
+        let dst_world = if (constraint.kind == "aim") aim_world(nodes,parents,constraint.node,pose,len(nodes)^)^ else null
+        let parent = if (constraint.kind == "aim") aim_world(nodes,parents,parents[string(constraint.node)^],pose,len(nodes)^)^ else null
         let frame = {srcRest:src_rest.rotation,srcRotation:src_live.rotation,dstRest:dst_rest.rotation,
             parentWorld:parent.rotation,srcPosition:if (src_world == null) null else t.point(src_world.matrix,[0,0,0])^,
             dstPosition:if (dst_world == null) null else t.point(dst_world.matrix,[0,0,0])^}

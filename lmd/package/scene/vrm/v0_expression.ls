@@ -20,7 +20,7 @@ fn convert_bind(bind, nodes, meshes) array^ {
 fn material_bind(bind, materials) map^ {
     let checked = if (not (bind is map and bind.materialName is string and bind.propertyName is string and
         t.vector(bind.targetValue,4)^)) raise error("vrm 0: invalid material expression binding")
-    let kind = {'_Color':"color",'_EmissionColor':"emissionColor",'_ShadeColor':"shadeColor"}[bind.propertyName]
+    let kind = {'_Color':"color",'_EmissionColor':"emissionColor",'_ShadeColor':"shadeColor",'_RimColor':"rimColor",'_OutlineColor':"outlineColor"}[bind.propertyName]
     let supported = if (kind == null and bind.propertyName != "_MainTex_ST")
         raise error("vrm 0: unsupported material expression property")
     let matches = [for (i, material in materials where material.name == bind.materialName) i]

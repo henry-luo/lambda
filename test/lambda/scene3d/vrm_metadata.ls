@@ -75,6 +75,13 @@ let hip_bindings = opened.bindings.hips;
 [opened.humanoid.hips, len(hip_bindings) >= 2,
     any([for (binding in hip_bindings) binding.kind == 'bone']),
     any([for (binding in hip_bindings) binding.kind == 'group']), opened.scene == avatar];
+// Existing image indices can be selected without rewriting shared image payloads.
+let thumbnail_edit = vrm.edit_metadata(opened.document,{thumbnailImage:0})^
+let thumbnail_saved = vrm.parse_document(vrm.write_document(thumbnail_edit)^)^
+let invalid_thumbnail_edit = vrm.edit_metadata(opened.document,{thumbnailImage:1}) ^ {^.message};
+[thumbnail_saved.json.extensions.VRMC_vrm.meta.thumbnailImage == 0,
+ content(thumbnail_saved)[0].data == content(opened.document)[0].data,
+ contains(invalid_thumbnail_edit,"thumbnail")];
 let mesh_nodes = [for (i in 0 to len(opened.document.json.nodes)^ - 1
     where opened.document.json.nodes[i].mesh != null) i]
 let mesh_bindings = vrm.node_bindings(opened, mesh_nodes[0])^

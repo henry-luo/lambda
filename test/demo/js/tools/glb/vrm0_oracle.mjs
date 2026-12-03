@@ -46,6 +46,34 @@ if (mode === 'mtoon') {
     assert.ok(Math.abs(projected.map.repeat.x-1.25)<1e-6);
     assert.ok(Math.abs(projected.map.repeat.y-0.5)<1e-6);
 }
+if (mode === 'mtoon-rim') {
+    const material = await result.parser.getDependency('material',0);
+    assert.ok(material.isMToonMaterial && material.rimMultiplyTexture && material.matcapTexture);
+    assert.deepEqual(material.matcapFactor.toArray(),[1,1,1]);
+    assert.ok(Math.abs(material.rimLightingMixFactor-0.25)<1e-6);
+    assert.ok(Math.abs(material.parametricRimFresnelPowerFactor-3)<1e-6);
+    assert.ok(Math.abs(material.parametricRimLiftFactor-0.1)<1e-6);
+    const base = [0.5 ** 2.2,0.25 ** 2.2,0];
+    for (let i=0;i<3;i++) assert.ok(Math.abs(material.parametricRimColorFactor.toArray()[i]-base[i])<1e-6);
+    let projected;
+    result.scene.traverse(node => { if (node.material?.name === 'legacy-toon') projected = node.material; });
+    assert.ok(projected);
+    // The happy expression above has already blended halfway from the gamma-decoded base.
+    const expected = [base[0]/2,(base[1]+1)/2,0];
+    for (let i=0;i<3;i++) assert.ok(Math.abs(projected.parametricRimColorFactor.toArray()[i]-expected[i])<1e-6);
+}
+if (mode === 'queue' || mode === 'queue-depth') {
+    const depthWrite = mode === 'queue-depth';
+    const orders = new Set();
+    result.scene.traverse(node => {
+        if (!node.isMesh) return;
+        assert.ok(node.material.transparent);
+        assert.equal(node.material.depthWrite,depthWrite);
+        orders.add(node.renderOrder);
+    });
+    assert.deepEqual([...orders].sort((a,b)=>a-b),depthWrite ? [0,1] : [18,19]);
+    console.log('three-vrm: legacy transparent queue and depth-write mapping match');
+}
 if (mode === 'spring') {
     vrm.update(1/60);
     const expected = [
