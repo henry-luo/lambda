@@ -14,6 +14,7 @@
 // the transpiler inferring [float, float] as a map type.
 
 import util: lambda.doc.latex.util
+import docmath: lambda.doc.math.math
 
 // ============================================================
 // Coordinate parsing — returns ["x", "y"] string arrays
@@ -316,8 +317,7 @@ fn render_put_body(body, i, n, px, py, sw, sc, ht, acc) any^ {
                 } else { render_put_body(body, i + 1, n, px, py, sw, sc, ht, acc) }
             }
             else if (tag == "inline_math" or tag == "display_math") {
-                let math_text = if (child.source is string) child.source else util.text_of(child)
-                let svg_el = make_text(px, py, math_text, sc, ht)
+                let svg_el = make_math(px, py, child, sc, ht)^
                 render_put_body(body, i + 1, n, px, py, sw, sc, ht, acc ++ [svg_el])
             }
             else { render_put_body(body, i + 1, n, px, py, sw, sc, ht, acc) }
@@ -482,6 +482,19 @@ fn make_text(px, py, text, sc, ht) {
           'font-size': "14px", fill: "black",
         text
     >
+}
+
+// The picture coordinates locate the math baseline, while the typesetter reports em geometry.
+fn make_math(px, py, node, sc, ht) any^ {
+    let box = docmath.render_box(node.ast, {display: string(name(node)) == "display_math"})^
+    let svg = box.element
+    let size = 14.0
+    let children = content(svg)^;
+    <svg class: "latex-picture-math", x: fmt(cx(px, sc)),
+        y: fmt(cy(py, ht, sc) - box.height * size),
+        width: fmt(box.width * size), height: fmt((box.height + box.depth) * size),
+        viewBox: svg.viewBox, overflow: "visible", fill: "currentColor",
+        for child in children { child }>
 }
 
 // ============================================================

@@ -13,7 +13,7 @@ true
 "11. framebox class:latex-framebox12. framebox has border:"
 true
 "13. parbox tag:"
-'div'
+'span'
 "14. parbox class:latex-parbox15. parbox has width:"
 true
 "16. raisebox tag:"

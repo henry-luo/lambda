@@ -46,4 +46,22 @@
   }, {
     name: "[r] content overflows to the left",
     ok: true
+  }, {
+    name: "list item keeps the paragraph break",
+    ok: true
+  }, {
+    name: "framed parbox wraps and keeps separate positions",
+    ok: true
+  }, {
+    name: "outer position supplies the default inner position",
+    ok: true
+  }, {
+    name: "fixed height allows bottom alignment",
+    ok: true
+  }, {
+    name: "picture formulas use positioned math SVGs",
+    ok: true
+  }, {
+    name: "nested item references use their own counters",
+    ok: true
   }]

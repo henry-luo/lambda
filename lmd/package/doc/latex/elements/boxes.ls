@@ -89,16 +89,13 @@ fn sized_box(class_name, parsed, frame, content_items) {
                 for c in content_items { c }>>
 }
 
-// \parbox[pos]{width}{text}
-// el children: [brack_group(pos)?, width_text, ...content_text]
-// content_items: already rendered non-brack children
+// \parbox[pos][height][inner-pos]{width}{text}
 pub fn render_parbox(el, content_items) {
     let parsed = parse_parbox_args(el)
-    let style = build_parbox_style(parsed.width, parsed.pos)
-    // content_items[0] is the width text (skip it), rest is actual content
+    let style = build_parbox_style(parsed)
     let body = if (len(content_items) > 1) slice(content_items, 1, len(content_items))
-               else content_items;
-    <div class: "latex-parbox", style: style, for c in body { c }>
+               else [];
+    <span class: "latex-parbox", 'data-latex-pos': parsed.pos, style: style, for c in body { c }>
 }
 
 // \raisebox{lift}[height][depth]{text}
@@ -174,16 +171,16 @@ fn parse_brack_args(el) {
     {width: width, pos: pos}
 }
 
-// for \parbox[pos]{width}{content}: extract optional [pos] from brack_groups
-fn parse_parbox_args(el) {
+fn parse_parbox_args(el) any^ {
     let args = util.command_args(el)
     let n = len(args)
     let brack_groups = collect_brack_groups(args, 0, n, [])
     let brack_count = len(brack_groups)
-    let pos = if (brack_count > 0) trim(util.text_of(brack_groups[0])) else null
-    // width comes from first non-brack child (handled by caller via content_items)
-    let width = find_first_non_brack_text(args, 0, n)
-    {width: width, pos: pos}
+    let pos = if (brack_count > 0) trim(util.text_of(brack_groups[0])) else "c"
+    let height = if (brack_count > 1) util.css_dimension(util.text_of(brack_groups[1])) else null
+    let inner_pos = if (brack_count > 2) trim(util.text_of(brack_groups[2])) else pos
+    let width = util.css_dimension(find_first_non_brack_text(args, 0, n))
+    {width: width, pos: pos, height: height, inner_pos: inner_pos}
 }
 
 fn collect_brack_groups(el, i, n, acc) any^ {
@@ -227,12 +224,15 @@ fn box_content_anchor(pos) {
     "display:inline-block;position:relative" ++ anchor
 }
 
-fn build_parbox_style(width, pos) {
-    let base = "display:inline-block;text-indent:0"
-    let w = if (width != null) base ++ ";width:" ++ width else base
-    let valign = resolve_vertical_pos(pos)
-    let result = if (valign != null) w ++ ";vertical-align:" ++ valign else w
-    result
+fn build_parbox_style(parsed) {
+    // a paragraph box wraps even inside a horizontal box such as \fbox.
+    let base = "display:inline-block;text-indent:0;white-space:normal;line-height:1.2;hyphens:auto"
+    let width = if (parsed.width == null) "" else ";width:" ++ parsed.width
+    let align = if (parsed.inner_pos == "b") "end"
+        else if (parsed.inner_pos == "c" or parsed.inner_pos == "m") "center"
+        else "start"
+    let height = if (parsed.height == null) "" else ";height:" ++ parsed.height ++ ";align-content:" ++ align
+    base ++ width ++ height
 }
 
 fn resolve_pos(pos) {
@@ -241,14 +241,5 @@ fn resolve_pos(pos) {
     else if (pos == "l") "left"
     else if (pos == "r") "right"
     else if (pos == "s") "justify"
-    else null
-}
-
-fn resolve_vertical_pos(pos) {
-    if (pos == null) null
-    else if (pos == "t") "top"
-    else if (pos == "b") "bottom"
-    else if (pos == "c") "middle"
-    else if (pos == "m") "middle"
     else null
 }

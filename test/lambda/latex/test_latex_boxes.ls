@@ -28,7 +28,8 @@ let framebox_el = <framebox <brack_group "5cm"> <brack_group "l"> "left text">
 "12. framebox has border:"; contains(boxes.render_framebox(framebox_el, ["left text"]).style, "border:")
 
 // ---- parbox ----
-let parbox_el = <parbox "5cm" "paragraph text">
+// S2.6.1v2 keeps adjacent command arguments in an array.
+let parbox_el = <parbox ["5cm", "paragraph text"]>
 "13. parbox tag:"; name(boxes.render_parbox(parbox_el, ["5cm", "paragraph text"]))
 "14. parbox class:"; boxes.render_parbox(parbox_el, ["5cm", "paragraph text"]).class
 "15. parbox has width:"; contains(boxes.render_parbox(parbox_el, ["5cm", "paragraph text"]).style, "width:5cm")

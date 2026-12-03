@@ -2036,8 +2036,15 @@ fn bold_math(rendered, info, block) {
 // Lists
 // ============================================================
 
+// Expose item markers to the splitter while retaining separate paragraphs inside items.
+fn list_body(el) any^ {
+    let children = content(el)^;
+    [for (child in children, node in (if ((child is element and name(child) == 'paragraph' and
+        util.find_child(child, 'item') != null) ^ { false }) content(child)^ else [child])) node]
+}
+
 fn render_itemize(el, info) {
-    let flat = util.flatten_paragraphs(el)
+    let flat = list_body(el)
     let items = split_list_items(flat, info)
     let opts = if (registry.active(info.packages, "enumitem")) enumitem.options(el) else {};
     let list_style = enumitem.list_style(opts, "itemize");
@@ -2046,7 +2053,7 @@ fn render_itemize(el, info) {
 }
 
 fn render_enumerate(el, info) any^ {
-    let flat = util.flatten_paragraphs(el)
+    let flat = list_body(el)
     // the enumerate and paralist packages read [(a)] as a label template
     let tpl = if (el.options_raw == null or registry.active(info.packages, "enumitem") or
         not (registry.active(info.packages, "enumerate") or registry.active(info.packages, "paralist"))) null
@@ -2063,13 +2070,15 @@ fn render_plain_enumerate(el, flat, info) {
         util.lookup(info.enumerate_starts, string(el.source_offset)) else enumitem.start(opts);
     let list_style = enumitem.list_style(opts, "enumerate");
     <ol class: if (enumitem.parenthesized_alpha(opts))
-            "latex-enumerate latex-enumerate-alpha-paren" else "latex-enumerate",
+            "latex-enumerate latex-enumerate-alpha-paren"
+        else if (opts.label == null) "latex-enumerate latex-enumerate-default"
+        else "latex-enumerate",
         start: if (first != null) string(first) else null,
         style: if (list_style != "") list_style else null, for li in items { li }>
 }
 
 fn render_description(el, info) {
-    let flat = util.flatten_paragraphs(el)
+    let flat = list_body(el)
     let items = split_desc_items(flat, info)
     let opts = if (registry.active(info.packages, "enumitem")) enumitem.options(el) else {};
     let list_style = enumitem.list_style(opts, "description");

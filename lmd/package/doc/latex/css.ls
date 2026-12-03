@@ -117,6 +117,14 @@ table.latex-tabular th {
   padding: 0.3em 0.8em;
 }
 .latex-makecell { display: inline-block; text-align: center; white-space: nowrap; }
+/* A frame around a parbox aligns the framed box with the surrounding text. */
+.latex-parbox,
+.latex-fbox:has(> .latex-parbox) { vertical-align: middle; }
+.latex-parbox[data-latex-pos='t'],
+.latex-fbox:has(> .latex-parbox[data-latex-pos='t']) { vertical-align: text-top; }
+.latex-parbox[data-latex-pos='b'],
+.latex-fbox:has(> .latex-parbox[data-latex-pos='b']) { vertical-align: text-bottom; }
+.latex-fbox > .latex-parbox { vertical-align: top; }
 .latex-diagonal-cell {
   display: inline-grid;
   grid-template-areas: 'cell';
@@ -132,6 +140,8 @@ table.latex-tabular th {
 table.latex-tabular .hline-top { border-top: 1px solid black; }
 table.latex-tabular .hline-bottom { border-bottom: 1px solid black; }
 table.latex-tabular tr.latex-hline + tr > td { border-top: 1px solid black; }
+/* A closing rule has no following cells, so its top edge collapses with the row above. */
+table.latex-tabular tr.latex-hline:last-child { border-top: 1px solid black; }
 table.latex-tabular tr.latex-toprule + tr > td { border-top: 2px solid black; }
 table.latex-tabular tr.latex-midrule + tr > td { border-top: 1px solid black; }
 table.latex-tabular tr.latex-bottomrule { border-bottom: 2px solid black; }
@@ -340,6 +350,9 @@ table.latex-tabular td[rowspan] {
 .latex-enumerate .latex-enumerate { list-style-type: lower-alpha; }
 .latex-enumerate .latex-enumerate .latex-enumerate { list-style-type: lower-roman; }
 .latex-enumerate .latex-enumerate .latex-enumerate .latex-enumerate { list-style-type: upper-alpha; }
+.latex-enumerate .latex-enumerate.latex-enumerate-default > li::marker { content: '(' counter(list-item, lower-alpha) ') '; }
+.latex-enumerate .latex-enumerate .latex-enumerate.latex-enumerate-default > li::marker { content: counter(list-item, lower-roman) '. '; }
+.latex-enumerate .latex-enumerate .latex-enumerate .latex-enumerate.latex-enumerate-default > li::marker { content: counter(list-item, upper-alpha) '. '; }
 .latex-enumerate-alpha-paren > li::marker { content: counter(list-item, lower-alpha) ') '; }
 .latex-item-label { font-weight: normal; margin-right: 0.3em; }
 .latex-logo { font-family: 'Computer Modern Serif', 'Latin Modern Roman', Georgia, serif; }

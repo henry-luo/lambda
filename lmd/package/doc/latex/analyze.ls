@@ -108,6 +108,8 @@ pub fn analyze_with_language(ast, packages, language, options = {}) {
         enumerate_starts: [],
         last_enumerate_by_depth: [],
         list_depth: 0,
+        enumerate_path: [],
+        enumerate_active: false,
         slug_counts: [],
         contents_anchors: [],
         in_appendix: false,
@@ -572,6 +574,7 @@ fn walk_element(el, st) any^ {
 
         // ---- list counters ----
         case 'enumerate': walk_enumerate(el, st)
+        case 'item': walk_list_item(el, st)
         case 'itemize': walk_nonnumbered_list(el, st)
         case 'description': walk_nonnumbered_list(el, st)
 
@@ -931,16 +934,46 @@ fn walk_enumerate(el, st) {
         add_entry(st.enumerate_starts, string(el.source_offset), first)
         else st.enumerate_starts
     let walked = walk_children(el, 0, len(el), {*:st, enumerate_starts: starts,
-        list_depth: depth})
+        list_depth: depth, enumerate_path: st.enumerate_path ++ [first - 1],
+        enumerate_active: true})
     // restore the parent depth after nested lists and record only direct items.
-    {*:walked, list_depth: st.list_depth,
+    {*:walked, list_depth: st.list_depth, enumerate_path: st.enumerate_path,
+        enumerate_active: st.enumerate_active, env_context: st.env_context,
+        env_context_num: st.env_context_num,
         last_enumerate_by_depth: add_entry(walked.last_enumerate_by_depth,
             string(depth), first + count_list_items_children(el, 0) - 1)}
 }
 
+// Each item advances the innermost enumerate counter and sets the reference value.
+fn walk_list_item(el, st) any^ {
+    if (not st.enumerate_active) walk_children(el, 0, len(el), st)
+    else {
+        let path = st.enumerate_path
+        let index = len(path) - 1
+        let next = slice(path, 0, index) ++ [path[index] + 1]
+        let reference = enumerate_reference(next)
+        walk_children(el, 0, len(el), {*:st, enumerate_path: next,
+            env_context: "item", env_context_num: reference})
+    }
+}
+
+fn enumerate_reference(path) any^ {
+    let first = string(path[0])
+    if (len(path) == 1) first
+    else {
+        let second = chr(96 + path[1])
+        if (len(path) == 2) first ++ second
+        else {
+            let third = first ++ "(" ++ second ++ ")" ++ util.roman(path[2])
+            if (len(path) == 3) third else third ++ chr(64 + path[3])
+        }
+    }
+}
+
 fn walk_nonnumbered_list(el, st) {
-    let walked = walk_children(el, 0, len(el), {*:st, list_depth: st.list_depth + 1})
-    {*:walked, list_depth: st.list_depth}
+    let walked = walk_children(el, 0, len(el), {*:st, list_depth: st.list_depth + 1,
+        enumerate_active: false})
+    {*:walked, list_depth: st.list_depth, enumerate_active: st.enumerate_active}
 }
 
 fn walk_numbered_env(el, st, env_type) any^ {
