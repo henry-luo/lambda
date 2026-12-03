@@ -4620,6 +4620,20 @@ UV selectors/transforms as standard maps. Factor/color tracks reuse existing
 playback without relinking (**S12.1.1v3, D10.1.7**). See the
 [qualified profile](../vibe/radiant/Radiant_Design_WebGL.md#physical-materials-m4-selected-profile).
 
+A mesh or other drawable may set a finite numeric `render-order` (default 0).
+Within each rendering pass, lower orders draw first; transparent draws of the
+same order remain sorted back to front. Depth-only draws and the opaque portion
+of the transmission pass retain their required precedence. The ordering uses
+the scene projection owned by Radiant (**D5.5.1–D5.5.2**).
+
+A scene can set `'linear-transparency': true` to draw non-transmissive transparent meshes into the HDR scene before linear effects and tone mapping. The default is `false`, retaining the later transparent pass. A built-in or shader material can set `'depth-write'` to enable or disable depth writes explicitly. When omitted, opaque materials write depth and transparent materials do not. These options are useful for water surfaces, depthless backdrops and alpha-tested models in depth-aware post effects (**D5.5.1–D5.5.2**).
+
+Physical materials may set `'fresnel-rim': [r, g, b]` to add linear RGB
+radiance multiplied by `(1 - abs(dot(normal, view)))³`. The rim is evaluated
+before fog and HDR post effects. Components must be finite and nonnegative;
+the default is zero. A three-component vector track can animate this value
+without relinking the material (**D5.5.1–D5.5.2**).
+
 The scene's `tone-mapping` is `'none'` by default, or `'neutral'`/`'aces'`;
 `exposure` defaults to 1. `max-pixel-ratio` caps the density a scene renders
 at: with `'max-pixel-ratio': 1.0` a full-window scene on a 2× display renders
@@ -4660,10 +4674,83 @@ See the [limits and defaults](../vibe/radiant/Radiant_Design_WebGL.md#transmissi
 Lambda describes the scene and its GLSL; the GPU does per-frame work such as vertex deformation and particle simulation ([plan](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). `shader_material(vertex, fragment, uniforms?, options?)` takes GLSL 330 bodies. The host declares the vertex inputs `position`, `normal`, `uv`, `color`, `tangent` and `instance_matrix`, the uniforms `model_matrix`, `view_matrix`, `projection_matrix` and `camera_position`, and the output `fragment_color` (linear; premultiplied when `transparent`). The `uniforms` map gives every other uniform the shader declares: numbers, number arrays, `#rrggbb` colors (linear), a texture ID for a `sampler2D`, or `"<simulation>.<variable>"`. A missing value or a type mismatch is a scene diagnostic. Options include `side`, `transparent` and `alpha-to-coverage`. A keyframe track on `<material id>.uniforms.<name>` animates a uniform, and re-renders that change only uniform values keep the linked program.
 
 `scene3d.model.INSTANCE_LIMIT` names the 16384-instance per-mesh bound.
+Animated property bindings grow with the scene rather than stopping at 1024;
+the mixer still supports at most 256 actions and 1024 channels per clip
+(D5.5.1–D5.5.2).
 Procart scene lowering splits larger equal-material groups into bounded meshes,
 preserving source IDs, matrices and material options (**S12.1.1v3 / D9.4.5**).
 
-With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch and do not cast shadows.
+Transparent shader materials may set `blend-mode:'additive'` to add their
+premultiplied linear color to the destination; ordinary premultiplied alpha
+blending remains the default. Additive mode requires `transparent:true`.
+Alpha retains standard source-over composition.
+
+Built-in materials may choose `wind-profile:'gust'` for a capped, two-frequency
+botanical bend, `gust-linear` for a height-linear bend, or `gust-flutter` for
+the capped bend plus leaf flutter. `wind-strength` controls the local X
+amplitude, `wind-height` the height scale, `wind-frequency` the world-root
+phase scale, `wind-lateral` the Z/X amplitude ratio, and `wind-flutter` the
+leaf flutter amplitude. For these profiles `wind-phase` is the first wave's
+phase: advance it at 1.25 radians per second for the default rates. Flutter
+uses UV.y clamped to 0–1. The default `quadratic` profile is unchanged. The
+same deformation runs in visible and shadow passes, and its bounds include
+the maximum wind displacement (D5.5.1–D5.5.2).
+
+An instanced, non-skinned triangle mesh using a built-in material may supply
+`instance-colors` as three nonnegative linear multipliers per matrix, in the
+same order as `instances`. These multiply vertex and material color without
+changing alpha; values above 1 are allowed. Individual transparent draws and
+mirrored opaque batches retain the corresponding colors. Replacing the array
+rebuilds its draw records; resource retention follows D5.5.1–D5.5.2.
+
+With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch; they cast shadows only when their material opts into the opaque depth profile below.
+
+Set `skin-input:true` on a shader material to draw a skinned mesh. Its vertex
+shader may call the host-provided `mat4 scene_skin_matrix()` to transform
+`position` and `mat3(scene_skin_matrix())` to transform `normal` or `tangent`
+in mesh-local coordinates. The function returns the identity for an unskinned
+mesh. It reads the same animated bone palette in visible and shadow passes,
+and its names are host-owned. Skinning uses the instance-data attribute
+locations, so a skin-enabled shader cannot take `instance-data`; skinned
+meshes also require one identity instance. Morph targets remain unsupported by
+shader materials. The palette follows D5.5.1–D5.5.2 resource ownership.
+
+A casting light may set `shadow-update-interval` in seconds to limit animated
+shadow-map refreshes. The default 0 refreshes whenever casters change. The
+renderer refreshes immediately on projection edits, light-frame changes,
+rewinds and paused-time edits; otherwise it uses the animation mixer clock.
+Without an animation clock it updates normally.
+
+A shader material may set `shadow-caster:true` to run the same vertex
+shader in the light's depth pass. A mesh still controls `cast-shadow`. The
+optional host-owned `float scene_shadow_pass` is 1 in that depth pass and 0 in
+the visible pass. The vertex shader sees the scene camera view and position;
+the shadow projection maps that view to light clip space. By default the depth pass uses an opaque fragment. A material may provide a
+`shadow-fragment` GLSL body to discard texels using the vertex shader varyings
+and the same material uniforms; the fragment output is ignored by the depth
+pass. It requires `shadow-caster:true`. This lets cutout materials reproduce
+their shadow silhouette, but does not produce fractional shadow transmission.
+Transparent shader materials should opt in only when an opaque silhouette is
+appropriate. Additive shader materials cannot opt in.
+Shader casters that displace vertices should provide `bounds` encompassing that
+motion. An optional mesh `shadow-cull-distance` skips an entire shadow draw
+when its authored bounds are farther than that many world units in the XZ plane
+from the camera; zero or missing disables the cull, and visible drawing is
+unchanged. Without authored bounds the cull conservatively keeps the draw.
+When shadow input is also enabled, its active flag is 0 during the depth pass
+and its sampler is a valid blank texture. Resource retention follows D5.5.1–D5.5.2.
+
+Set shader-material option `shadow-input:true` to receive the first
+single-map directional light's native shadow data. A shader may declare
+`sampler2DShadow scene_shadow_map`, `mat4 scene_shadow_matrix`,
+`vec4 scene_shadow_params`, `float scene_shadow_size` and
+`float scene_shadow_active`. The matrix maps world positions to shadow texture
+coordinates; parameters are intensity, depth bias, world-normal bias and PCF
+radius in texels. The host owns these uniforms and validates their types. The
+active flag is zero for a mesh that does not receive shadows, in an environment
+capture, or when no eligible light is present; the sampler remains valid. This
+profile does not expose cascaded or point-light shadow maps. Resource retention
+follows D5.5.1–D5.5.2.
 
 `simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution` and `delta`) and writes `fragment_color`. The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
 
@@ -4739,9 +4826,15 @@ s.normalize(scene)^
 
 | Constructor / effect | Supported profile |
 |---|---|
-| `post.effect('bloom', options?)` | Opaque HDR radiance above luminance `threshold` glows through a half-resolution separable blur. `strength` defaults to 1, `threshold` to 1, and `radius` to 2 logical viewport pixels; all are finite and nonnegative. Zero strength preserves the original image. An opaque viewport background is required; forward transparent objects do not contribute to the HDR glow. |
+| `post.effect('bloom', options?)` | Opaque HDR radiance above `threshold` glows. The default `profile:'simple'` uses one half-resolution blur; `strength`, `threshold`, and pixel `radius` default to 1, 1, and 2. `profile:'unreal'` uses five progressively blurred HDR levels; its defaults are 0.32, 0.82, and 0.55, and its radius ranges from 0 to 1. All values are finite and nonnegative; zero strength preserves the image. Bloom requires an opaque viewport background. Transparent draws participate when the scene enables `linear-transparency`. |
 | `post.effect('fxaa')` | A directional FXAA profile filters display color after tone mapping and transparent draws. It smooths shader/image edges without adding temporal history; it does not claim the full quality profile of Three.js's current FXAA addon. |
 | `post.shader(fragment, uniforms?, options?)` | GLSL 330 fragment body using host `color_input` (`sampler2D`), `resolution` (output width/height), and `fragment_color`. Supply `void main()` and declare authored uniforms as with a shader material. The pass preserves input alpha. |
+
+The five-level bloom profile uses a 0.01 soft high-pass transition and five
+separable Gaussian mip levels, matching the measured Three.js UnrealBloomPass
+profile. It allocates intermediate HDR targets at decreasing sizes, which are
+released when the profile is removed or the graphics context is lost
+(**D5.5.1–D5.5.2**).
 
 Shader effects default to `domain:'linear'`, before tone mapping. Set
 `domain:'display'` for tone-mapped linear color; texture/framebuffer conversion
@@ -4797,12 +4890,143 @@ their existing warnings/errors.
 `format(scene, 'gltf')^` returns JSON with an embedded buffer;
 `format(scene, 'glb')^` returns GLB bytes. Export preserves supported PBR
 factors/maps, their UV0/UV1 selectors and TRS transforms, RGB/RGBA colors,
-cameras, masks and tangents; image URIs remain references, including
-in GLB. Export supports a static subset: skeletons, deformation, animation
-and depth-only materials raise errors. Environment resources, tone mapping
+cameras, masks and tangents. GLB embeds PNG/JPEG data-URI images; external
+image URIs remain references. Node position, quaternion, scale and morph-weight
+tracks export with linear, discrete or Hermite interpolation; multiple morph
+targets are supported. Skinning preserves authored inverse binds and infers
+missing binds from the authored bone and mesh world transforms; singular
+bind transforms are rejected. Instanced skins or morph targets, unsupported animation tracks and
+depth-only materials raise errors. Environment resources, tone mapping
 and shadow settings are not encoded. See the
 [export profile](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export)
 for the precise mapping and refusals.
+
+Skins use at most 256 `<bone>` palette entries. A `<bone-group>` inside a
+skeleton or bone is a transform-only ancestor whose child bones and groups
+inherit its transform; it does not consume a palette entry. The glTF importer
+uses these nodes when non-joint ancestors would exceed that limit.
+
+`lambda.scene.glb` also exposes `read_document(path)`, `parse_document(bytes)`
+and `write_document(document)` for retaining a GLB JSON map and its ordered
+binary and unknown chunks. `edit_node_transform(document, index, changes)`
+validates translation, quaternion and scale changes for unextended TRS nodes,
+preserving node indices and chunks; matrix and extended nodes are rejected.
+`edit_node_morph_weights` changes default weights for an unextended mesh node
+after checking every primitive's target count.
+`edit_material_factors` edits supported PBR, emissive and alpha fields while
+preserving resources; unknown material extensions are rejected.
+`reparent_node` changes a static, unextended single-scene hierarchy without
+renumbering nodes; animated, skinned and extended graphs are rejected.
+`embed_core_resources(document, source_uri)` captures local external buffers
+and PNG/JPEG images as data URIs without changing their indices; it leaves
+extension-specific resources untouched and rejects remote dependencies.
+`lambda.scene.vrm` can inspect a VRM 1.0 metadata
+envelope, check basic humanoid role indices, and edit supported metadata fields;
+`vrm.write_document` checks metadata, humanoid hierarchy and supported source
+references before writing
+the retained GLB chunks. By default it preserves external URIs; options
+`{'embed-core': true, 'source-uri': path}` embed supported local core resources.
+This does not perform full VRM schema validation or embed extension-specific
+resources. `load` returns the core
+scene and source-index-based humanoid bindings, and `node_bindings` exposes
+the represented scene and skin copies for a source node. `preview_core` loads a
+generic glTF projection from captured bytes. Relative buffers and images resolve
+against a file or URL source; binary callers supply `source-uri` when external
+resources are present. The retained document keeps its original URIs. Guarded
+remote dependencies are rejected until network authority is available.
+`check_humanoid_hierarchy` checks mapped ancestry, required optional parents
+and direct positive scales. `edit_humanoid_nodes` changes role-to-node indices
+and validates these checks without renumbering the glTF nodes.
+Retained VRM 1.0 export also checks expression morph/material references,
+first-person mesh annotations, look-at ranges, spring indices and node-constraint sources;
+it is not a complete schema validator.
+`expression_morphs` calculates supported VRM morph bindings and `apply_expression_morphs` updates a mounted scene; the VRM viewer
+provides expression sliders for supported morph, material color and texture
+transform bindings. `edit_expression_settings` changes binary and override
+settings after checking the loaded avatar's supported expression bindings;
+`edit_expression_morph_weights` updates weights without changing target indices.
+`expression_material_colors` calculates additive base and emissive color factors
+from retained source data; `apply_expressions` preflights and applies supported
+morph, material and texture updates together. Texture transforms retain each
+map's original scale, offset and rotation. MToon shade color is supported;
+other MToon-specific colors, unrepresented texture references and
+renderer-unrepresentable colors are rejected. `look_at_expression_weights` maps VRM look-at-space yaw and
+pitch to expression weights; `look_at_morphs` calculates the morph subset,
+while `look_at_updates` and `apply_look_at` combine supported morph, material
+and texture bindings with expression overrides. `look_at_target_angles` and `apply_look_at_target`
+accept a world-space target and a caller-supplied live look-at-space matrix;
+automatic host tracking is not yet implemented. `look_at_bone_rotations`
+and `apply_look_at_bones` support bone gaze using caller-supplied eye rest
+frames; `look_at_target_bone_rotations` accepts a world target and live
+look-at-space matrix. `edit_look_at` validates and merges supported look-at
+and range fields in the retained document.
+`first_person_visibility` and `apply_first_person_visibility`
+support explicitly annotated visibility modes and head-weighted triangle masking
+for supported imported skins. `edit_first_person_annotations` validates and
+updates annotations by source node while retaining other annotation fields.
+The VRM 1.0 viewer can edit these annotations with undo, redo and retained
+export. The core-preview viewer does not switch cameras
+or apply first-person mode automatically. These operations do not yet validate
+all glTF/VRM references or supply complete avatar animation.
+`spring_profile` reads VRM 1.0 spring chains and colliders while checking node
+ancestry and chain overlap; `spring_world_colliders` resolves collider offsets
+using caller-supplied live node matrices. `edit_spring_joint` validates changes
+to existing joint parameters without renumbering referenced data.
+`spring_initialize` and `spring_step`
+expose a caller-driven world-space joint with sphere and capsule collision.
+`spring_initialize_center` and `spring_step_center` additionally accept a
+caller-supplied live center transform. `spring_initialize_chain` and
+`spring_step_chain` evaluate a source chain in order using a host callback
+that supplies updated frames and collider matrices after each parent rotation.
+The callback `frame_at(segment, node, child, rotations)` receives prior
+source-node rotations in order and returns `frame` (`origin`, `restWorld`,
+`length`), `child` and `restRotation` for initialization, plus a `matrices`
+array indexed by source node for collider resolution during stepping. For a
+centered chain, it also supplies the live `center` matrix. Each step returns
+new `states` and source-node `rotations`; initialize again to reset history.
+`spring_initialize_all` and `spring_step_all` derive frames from source-indexed
+local poses and order supported chains by their dependencies. Animated spring
+joint rotations, cyclic dependencies and nonuniform world scale are rejected.
+`constraint_profile` validates and orders VRM node constraints; `constraint_rotation`
+evaluates roll, aim or rotation from supplied frames, and `constraint_rotations`
+evaluates an ordered profile with host-provided updated frames.
+`edit_node_constraint` checks edited sources, weights and axes for invalid
+references and dependency cycles.
+`solve_constraints` can instead derive ordered frames from retained node TRS
+and source-indexed local pose overrides. It rejects matrix nodes and nonuniform
+scale where a world quaternion would be ambiguous. `apply_constraint_rotations`
+updates supported projected source-node copies after checking all targets. `lambda.scene.vrm.animation` reads and validates VRMA 1.0 source mappings,
+loads glTF animation tracks, samples them at fixed times and retargets samples
+through `scene.motion`. `apply_sample` updates a mounted avatar. The VRM
+viewer accepts a VRMA file path and provides play, pause, seek and reset. It
+applies supported constraints and fixed-step springs after retargeting; seek,
+reset and clip loops reset spring history.
+Matrix-backed rigs, nonuniform rest scale and animated unmapped humanoid
+ancestors are rejected; missing target expressions or look-at are reported.
+Other playback sources do not yet schedule avatar springs or constraints.
+MToon preview supports direct shade and shift factors and their textures, but
+not the complete material model; projected MToon scenes cannot be exported
+without losing extension data, so use retained-document export.
+
+`lambda.scene.vrm.v0` provides separate VRM 0.0 `read_document`,
+`parse_document`, `describe`, `humanoid_nodes`, `edit_metadata`, `load` and
+`write_document` operations. It retains legacy bone names and metadata without
+conversion, and checks known legacy morph, material, spring and first-person
+references before export. The viewer displays a labeled glTF-core preview for VRM 0.x; its
+title can be edited and saved with undo/redo and optional core-resource
+embedding. The viewer adjusts the legacy forward direction; package loading
+keeps the source orientation unless the caller supplies a transform. A bounded
+legacy MToon material adapter affects the projection only. `expression_names`,
+`expression_updates` and `apply_expressions` map supported legacy morph,
+base/emissive/shade color and texture-transform bindings; unsupported material
+expression properties are rejected. Other material and
+avatar-behavior adapters remain incomplete. `lambda.scene.vrm.v0_animation`
+retargets VRMA clips onto legacy rigs with identity bone rest rotations, and
+supports blend-shape or bone gaze with linear legacy maps; the viewer offers
+the same bounded playback controls and fixed-step spring playback. Asymmetric vertical bone gaze and
+nonlinear maps are rejected.
+See the
+[GLB and VRM design](../vibe/radiant/Radiant_Design_GLB_VRM.md).
 
 Anisotropy, iridescence, dispersion, cascaded shadows, global illumination/SSAO and
 depth-dependent postprocessing remain follow-on scope. The

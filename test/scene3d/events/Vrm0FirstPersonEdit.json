@@ -1,0 +1,20 @@
+{"name":"VRM 0.x first-person edit and save","viewport":{"width":1140,"height":1200},"input_turn_ms":0,"event_interval_ms":0,"events":[
+{"type":"wait","ms":250},
+{"type":"type","target":{"selector":"#model-vrm-first-node"},"text":"0","clear":true},
+{"type":"type","target":{"selector":"#model-vrm-first-type"},"text":"ThirdPersonOnly","clear":true},
+{"type":"click","target":{"selector":"#model-vrm-first-apply"}},
+{"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Unsaved changes"},
+{"type":"snapshot_surface","source":"scene","target":"#model-scene","name":"third"},
+{"type":"click","target":{"selector":"#model-vrm-first-view"}},
+{"type":"assert_text","target":{"selector":"#model-vrm-view-status"},"equals":"First-person visibility"},
+{"type":"assert_surface","source":"scene","target":"#model-scene","reference":"third","count":{"min":1}},
+{"type":"click","target":{"selector":"#model-vrm-third-view"}},
+{"type":"assert_surface","source":"scene","target":"#model-scene","reference":"third","count":{"max":0}},
+{"type":"click","target":{"selector":"#model-vrm-undo"}},
+{"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"No unsaved changes"},
+{"type":"click","target":{"selector":"#model-vrm-redo"}},
+{"type":"type","target":{"selector":"#model-vrm-save-path"},"text":"temp/glb-vrm/viewer-legacy-first.vrm","clear":true},
+{"type":"click","target":{"selector":"#model-vrm-save"}},
+{"type":"assert_text","target":{"selector":"#model-vrm-save-status"},"equals":"Saved"},
+{"type":"assert_file","path":"temp/glb-vrm/viewer-legacy-first.vrm","exists":true}
+]}

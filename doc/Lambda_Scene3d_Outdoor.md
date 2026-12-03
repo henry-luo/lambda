@@ -40,10 +40,15 @@ Eden visibility mask is still an Eden concern; fog does not create that mask.
 | `height` | 0 | Reference world Y elevation |
 | `falloff` | 0.1 | Nonnegative inverse-world-unit height falloff |
 
-Linear fog interpolates across camera-to-fragment distance. Exponential-squared
-fog uses `1-exp(-(density*distance)^2)`. Height fog integrates an exponential
-density profile along that ray; zero falloff becomes constant-density exponential
-fog. The reference height shares the terrain's elevation datum.
+Fog measures radial camera-to-fragment distance by default. Set
+`'distance-mode': 'view'` to use depth along the camera's forward axis,
+including for orthographic cameras. Both modes remain in linear scene space
+(**D5.5.1–D5.5.2**).
+
+Linear fog interpolates across the chosen distance. Exponential-squared
+fog uses `1-exp(-(density*distance)^2)`. Height fog averages an exponential
+density profile along the ray and scales it by the chosen distance; zero falloff
+becomes constant-density exponential fog. The reference height shares the terrain's elevation datum.
 
 Basic, Lambert, standard and physical materials, including native lines/sprites,
 apply fog to straight linear color before their output conversion and preserve

@@ -1,0 +1,15 @@
+{
+  "name":"VRM MToon preview renders and retains avatar playback",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"assert_text","target":{"selector":".model-header h1"},"equals":"avatar-mtoon.vrm"},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Lambda Rig Fixture"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade","equals":"#3f7ce7"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","different_from_pixel":[0,0],"count":{"min":500}},
+    {"type":"click","target":{"selector":"#model-play"}},
+    {"type":"animation_tick","seconds":0.5},
+    {"type":"assert_render_stats","source":"animation","target":"#model-scene","clip":"model-asset-clip-0","fields":{"time":{"min":0.45}}}
+  ]
+}

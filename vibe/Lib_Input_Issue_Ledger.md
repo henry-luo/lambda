@@ -15,50 +15,84 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-148"></a>
+
+- [LI-148 — glTF scene import rejects avatars with more than two morph targets](<Lib_Input_Issue_Ledger (fixed).md#li-148>).
+
+<a id="li-147"></a>
+
+### LI-147 — Guarded HTTP input lacks an explicit network capability
+
+**Open, 2026-12-02.** `input_from_http_with_deferred_tex` invokes the HTTP
+loader without an explicit network grant, and the current `SecurityIOClient`
+has no network authorization callback. D11.1.2 and D11.2.4 require authority
+checks before access, including cache hits. Nested scene dependencies now
+reject remote requests when a guarded caller is present; supporting an admitted
+network grant requires the shared input/host capability boundary rather than
+an asset-specific grant. The guarded nested behavior is covered in
+`temp/glb-vrm/asset-network-after.log`; the direct HTTP path remains open.
+
+<a id="li-146"></a>
+
+- [LI-146 — Scene asset dependencies dropped the caller's security client](<Lib_Input_Issue_Ledger (fixed).md#li-146>).
+
+<a id="li-145"></a>
+
+- [LI-145 — Retained GLB rejected dynamic JSON maps](<Lib_Input_Issue_Ledger (fixed).md#li-145>).
+
+<a id="li-144"></a>
+
+- [LI-144 — glTF export dropped an animation clip's trailing hold](<Lib_Input_Issue_Ledger (fixed).md#li-144>).
+
+<a id="li-143"></a>
+
+- [LI-143 — glTF export dropped the scene root transform](<Lib_Input_Issue_Ledger (fixed).md#li-143>).
+
+<a id="li-142"></a>
+
+- [LI-142 — A skin at the bone limit did not round-trip through glTF](<Lib_Input_Issue_Ledger (fixed).md#li-142>).
+
+<a id="li-141"></a>
+
+- [LI-141 — glTF export accepted non-finite float32 geometry after narrowing](<Lib_Input_Issue_Ledger (fixed).md#li-141>).
+
 <a id="li-140"></a>
 
-### LI-140 — Two native DOM ownership and epoch assertions fail
+### LI-140 — Native DOM fixture lifetime and epoch assertions fail
 
-**Open, 2026-12-03.** The input native suite fails
-`InputDomNativeTest.FindsBackedChildSlotsAcrossNodeKinds`, which expects a
-detached node to have no ancestor document, and
-`InputDomNativeTest.FindsElementsByIdWithinTheSelectedTree`, which expects a
-mutation epoch of `0x100000001` but observes `1`. The input DOM tests and
-implementation are unchanged from HEAD; the causes are unconfirmed. Two DOM
-failures were also recorded against the prior executable in LI-135
-(D9.1.1v4, D9.1.3v2). Reproduce with the two named filters on
-`lambda-input/build/test/test_input_native`. These failures block the complete
-input baseline but not the AsciiMath migration. Evidence:
-`temp/input-math-retirement/native-loopback.log`.
+**Open, 2026-12-02.** The loopback-enabled input baseline fails
+`InputDomNativeTest.FindsBackedChildSlotsAcrossNodeKinds`: the inserted
+node's ancestor document is non-null when the test expects null. It also
+fails `InputDomNativeTest.FindsElementsByIdWithinTheSelectedTree`: the
+mutation epoch is 1 when the test expects 4294967297. Both the document field
+and the `dom_mutation_epoch` API are currently 32-bit, so the fixture's 64-bit
+assignment truncates before the call. Decide whether the intended contract is
+64-bit before changing the field, interface and Lambda/Radiant callers. The
+detached text mismatch remains unconfirmed:
+`dom_node_ancestor_document` currently intentionally returns a registered
+detached character node's owner document, whereas the fixture expects null.
+Two native DOM failures were already observed in the baseline
+recorded under [LI-114](<Lib_Input_Issue_Ledger (fixed).md#li-114>), but that
+record does not identify them; [LI-135](<Lib_Input_Issue_Ledger (fixed).md#li-135>)
+also records two prior failures. The native DOM owner is lambda-input under
+D9.1.1v4 and D9.1.3v2; the failures block a clean input baseline.
+Reproduce with the two named filters on `lambda-input/build/test/test_input_native`.
+The independent AsciiMath baseline also saw these failures; they did not block
+the migration. Evidence: `temp/input-math-retirement/native-loopback.log`,
+`temp/glb-vrm/input-baseline-loopback.log`, and the loopback-enabled
+`temp/glb-vrm/input-outline-baseline.log` on 2026-12-03.
 
 <a id="li-139"></a>
 
-### LI-139 — Physics scene fixtures disagree with the compiler's root tag
-
-**Open, 2026-12-03.** All four `PhysicsSceneCompile` tests fail with
-`physics: expected scene root`: their fixture root is `scene3d`, while
-`physics_scene_compile` accepts `scene`. Both the fixture and compiler are
-unchanged from input HEAD. The intended root contract has not been established;
-changing either side without resolving it could hide a behavior defect
-(D9.1.1v4, D9.5.6v2). Reproduce with
-`lambda-input/build/test/test_physics_gtest --gtest_filter=PhysicsSceneCompile.*`.
-This blocks the complete input baseline but not the AsciiMath migration.
+- [LI-139 — Bootstrap CSS loses a rule on round trip](<Lib_Input_Issue_Ledger (fixed).md#li-139>).
 
 <a id="li-138"></a>
 
-### LI-138 — Bootstrap CSS loses a rule on format and reparse
-
-**Open, 2026-12-03.** `AllCSSFiles/CssFileRoundtripTest.FileRoundtrip/bootstrap_css`
-parses `lambda-input/test/input/bootstrap.css` with 1,280 rules, then formats
-and reparses 1,279 rules. The CSS parser, formatter, test and fixture are
-unchanged from input HEAD; the exact cause is unconfirmed (D9.1.3v2).
-Reproduce from `lambda-input` with
-`./build/test/css/test_css_roundtrip_unit --gtest_filter='*FileRoundtrip/bootstrap_css'`.
-This blocks the complete input baseline but not the AsciiMath migration.
+- [LI-138 — Physics scene tests used the retired root tag](<Lib_Input_Issue_Ledger (fixed).md#li-138>).
 
 <a id="li-137"></a>
 
-- [LI-137 — CSS cascade test refers to the retired scope field](<Lib_Input_Issue_Ledger (fixed).md#li-137>).
+- [LI-137 — Input baseline CSS scope test did not compile](<Lib_Input_Issue_Ledger (fixed).md#li-137>).
 
 <a id="li-136"></a>
 

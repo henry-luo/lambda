@@ -738,15 +738,16 @@ SysFuncInfo sys_func_defs[] = {
     {SYSFUNC_INPUT2, "input", 2, &TYPE_ANY, false, true, false, LMD_TYPE_ANY, true,
      C_RET_ITEM, NULL, "fn_input2", PROFILE_FILE_IO_FPTR(fn_input2), NULL, NULL, false, 0},
 
-    // LR07-18: an error operand or a bad format returns an error (D7.6.1), so
-    // a call types `string | error` and stays boxed (S7.8.1)
+    // LR07-18: an error operand or a bad format returns an error (D7.6.1).
+    // the two-argument row also admits binary GLB output (S11.4.9).
     {SYSFUNC_FORMAT1, "format", 1, &TYPE_STRING, false, true, true, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_format1", FPTR(fn_format1), NULL, NULL, false, 0,
      /* is_async */ false, /* success */ &TYPE_STRING, /* may_error */ true},
 
-    {SYSFUNC_FORMAT2, "format", 2, &TYPE_STRING, false, true, true, LMD_TYPE_ANY, false,
+    {SYSFUNC_FORMAT2, "format", 2, &TYPE_ANY, false, true, true, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_format2", FPTR(fn_format2), NULL, NULL, false, 0,
-     /* is_async */ false, /* success */ &TYPE_STRING, /* may_error */ true},
+     /* is_async */ false, /* success */ &TYPE_ANY, /* may_error */ true,
+     /* result */ SYS_RESULT_FORMAT, /* argument */ 0},
 
     {SYSFUNC_ERROR, "error", 1, &TYPE_ERROR, false, true, false, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_error", FPTR(fn_error), NULL, NULL, false, 0},

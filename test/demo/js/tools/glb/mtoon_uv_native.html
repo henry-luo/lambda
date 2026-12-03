@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}scene{display:block}</style>
+<scene id="world" width="300" height="100" camera="camera" background="#000000">
+  <camera id="camera" type="orthographic" view_height="2" position="0 0 4"></camera>
+  <resources>
+    <texture id="colors" src="../../../../scene3d/assets/fidelity/colors.png" min-filter="9728" mag-filter="9728" wrap-s="10497" wrap-t="10497"></texture>
+    <texture id="mask" src="../../../../scene3d/assets/vrm/mtoon-shade.png" min-filter="9728" mag-filter="9728"></texture>
+  </resources>
+  <mesh position="-2 0 0"><geometry type="buffer" positions="-.5 -.5 0 .5 -.5 0 .5 .5 0 -.5 .5 0" normals="0 0 1 0 0 1 0 0 1 0 0 1" uvs=".1 .1 .1 .1 .1 .1 .1 .1" indices="0 1 2 0 2 3"></geometry><material type="standard" color="#000000" mtoon="true" mtoon-rim="#ffffff" mtoon-rim-mix="0" mtoon-rim-power="0" mtoon-rim-texture="colors" mtoon-uv-scroll-x="1"></material></mesh>
+  <mesh position="0 0 0"><geometry type="buffer" positions="-.5 -.5 0 .5 -.5 0 .5 .5 0 -.5 .5 0" normals="0 0 1 0 0 1 0 0 1 0 0 1" uvs=".1 .1 .1 .1 .1 .1 .1 .1" indices="0 1 2 0 2 3"></geometry><material type="standard" color="#000000" mtoon="true" mtoon-rim="#ffffff" mtoon-rim-mix="0" mtoon-rim-power="0" mtoon-rim-texture="colors" mtoon-uv-mask-texture="mask" mtoon-uv-scroll-x="1"></material></mesh>
+  <mesh position="2 0 0"><geometry type="buffer" positions="-.5 -.5 0 .5 -.5 0 .5 .5 0 -.5 .5 0" normals="0 0 1 0 0 1 0 0 1 0 0 1" uvs=".1 .1 .1 .1 .1 .1 .1 .1" indices="0 1 2 0 2 3"></geometry><material type="standard" color="#000000" mtoon="true" mtoon-rim="#ffffff" mtoon-rim-mix="0" mtoon-rim-power="0" mtoon-rim-texture="colors" mtoon-uv-rotation="3.141592653589793"></material></mesh>
+</scene>
+<script type="module">
+import {pause, step} from '../../../../../lmd/package/scene/runtime.ls';
+const world=document.getElementById('world');
+globalThis.sceneRequest=async (operation,value)=>{
+  globalThis.sceneState=await (operation==='pause'?pause(world):step(world,value));
+};
+</script>

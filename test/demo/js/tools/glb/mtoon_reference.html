@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"/temp/glb-vrm/three-vrm-oracle/node_modules/three/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {MToonMaterial} from '/temp/glb-vrm/three-vrm-oracle/node_modules/@pixiv/three-vrm-materials-mtoon/lib/three-vrm-materials-mtoon.module.js';
+
+const renderer = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
+renderer.setSize(300,100);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#000000');
+const camera = new THREE.OrthographicCamera(-3,3,1,-1,0.1,100);
+camera.position.set(0,0,4);
+const rimCase = new URLSearchParams(location.search).has('rim');
+const matcapCase = new URLSearchParams(location.search).has('matcap');
+const matcapTransform = new URLSearchParams(location.search).has('transform');
+const queueCase = new URLSearchParams(location.search).has('queue');
+const outlineCase = new URLSearchParams(location.search).has('outline');
+const uvCase = new URLSearchParams(location.search).has('uv');
+const light = new THREE.DirectionalLight('#ffffff',1);
+light.position.set(0,0,5);
+scene.add(light);
+const shadeTexture = new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+shadeTexture.colorSpace = THREE.SRGBColorSpace; shadeTexture.needsUpdate = true;
+const shiftTexture = new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1);
+shiftTexture.needsUpdate = true;
+let matcapTexture;
+if (matcapCase) {
+    matcapTexture = await new THREE.TextureLoader().loadAsync('/test/scene3d/assets/fidelity/colors.png');
+    matcapTexture.flipY = false; matcapTexture.colorSpace = THREE.SRGBColorSpace;
+    matcapTexture.minFilter = THREE.NearestFilter; matcapTexture.magFilter = THREE.NearestFilter;
+    if (matcapTransform) {
+        matcapTexture.offset.set(-0.25,0.3);
+        matcapTexture.updateMatrix();
+    }
+    matcapTexture.needsUpdate = true;
+}
+const tiles = matcapCase ? [[-2,[0.6,0.2,0.7745966692]],[0,[0.2,0.6,0.7745966692]],[2,[-0.6,-0.6,0.5291502622]]] :
+    [[-2,[0,0,1]],[0,[1,0,0]],[2,[0,0,-1]]];
+if (uvCase) {
+    const colors = await new THREE.TextureLoader().loadAsync('/test/scene3d/assets/fidelity/colors.png');
+    colors.flipY = true; colors.colorSpace = THREE.SRGBColorSpace;
+    colors.minFilter = THREE.NearestFilter; colors.magFilter = THREE.NearestFilter;
+    colors.wrapS = colors.wrapT = THREE.RepeatWrapping; colors.needsUpdate = true;
+    const mask = new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1); mask.needsUpdate = true;
+    for (const x of [-2,0,2]) {
+        const geometry = new THREE.PlaneGeometry(1,1);
+        geometry.setAttribute('uv',new THREE.Float32BufferAttribute([.1,.1,.1,.1,.1,.1,.1,.1],2));
+        const material = new MToonMaterial({color:new THREE.Color('#000000'),
+            parametricRimColorFactor:new THREE.Color('#ffffff'),rimLightingMixFactor:0,
+            parametricRimFresnelPowerFactor:0,rimMultiplyTexture:colors,
+            uvAnimationMaskTexture:x===0?mask:null,uvAnimationScrollXSpeedFactor:x===2?0:1,
+            uvAnimationRotationSpeedFactor:x===2?Math.PI:0});
+        material.update(.5);
+        const mesh = new THREE.Mesh(geometry,material);mesh.position.x=x;scene.add(mesh);
+    }
+} else if (outlineCase) {
+    const mask = new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+    mask.needsUpdate = true;
+    for (const x of [-2,0,2]) {
+        const surface = new MToonMaterial({color:new THREE.Color('#000000'),
+            outlineWidthMode:x === 0?'screenCoordinates':'worldCoordinates',outlineWidthFactor:0.1,
+            outlineColorFactor:new THREE.Color('#ff0000'),outlineLightingMixFactor:0,
+            outlineWidthMultiplyTexture:x === 2?mask:null});
+        const outline = surface.clone(); outline.isOutline = true; outline.side = THREE.BackSide;
+        const geometry = new THREE.SphereGeometry(0.5,32,16);
+        geometry.clearGroups(); geometry.addGroup(0,geometry.index.count,0); geometry.addGroup(0,geometry.index.count,1);
+        const mesh = new THREE.Mesh(geometry,[surface,outline]); mesh.position.x = x; scene.add(mesh);
+    }
+} else if (queueCase) {
+    for (const x of [-2,0,2]) for (const near of [true,false]) {
+        const write = x === -2 && near;
+        const queue = x === 2 && near ? -1 : 0;
+        const material = new MToonMaterial({color:new THREE.Color('#000000'),transparent:true,opacity:0.5,
+            depthWrite:write,parametricRimColorFactor:new THREE.Color(near?'#00ff00':'#ff0000'),
+            rimLightingMixFactor:0,parametricRimFresnelPowerFactor:1,parametricRimLiftFactor:1});
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1,1),material);
+        mesh.position.set(x,0,near?0.2:0); mesh.renderOrder = write ? 0 : 19+queue;
+        scene.add(mesh);
+    }
+} else for (const [x, normal] of tiles) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute([-0.5,-0.5,0, 0.5,-0.5,0, 0.5,0.5,0, -0.5,0.5,0],3));
+    geometry.setAttribute('normal',new THREE.Float32BufferAttribute([...normal,...normal,...normal,...normal],3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));
+    geometry.setIndex([0,1,2,0,2,3]);
+    const material = matcapCase ? new MToonMaterial({color:new THREE.Color('#000000'),
+        rimLightingMixFactor:0,matcapTexture}) : rimCase ? new MToonMaterial({color:new THREE.Color('#000000'),
+        parametricRimColorFactor:new THREE.Color('#00ff00'),rimLightingMixFactor:x === 2 ? 1 : 0,
+        parametricRimFresnelPowerFactor:1,parametricRimLiftFactor:0}) :
+        new MToonMaterial({color:new THREE.Color('#ff0000'),shadeColorFactor:new THREE.Color('#0000ff'),
+            shadingShiftFactor:0,shadingToonyFactor:0.8});
+    if (rimCase && x === 0) material.rimMultiplyTexture = shadeTexture;
+    if (!rimCase && x === 0) { material.shadeMultiplyTexture = shadeTexture; material.shadingShiftTexture = shiftTexture;
+        material.shadingShiftTextureScale = 0.2; }
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.position.x = x;
+    scene.add(mesh);
+}
+renderer.render(scene,camera);
+globalThis.mtoonReady = true;
+</script>

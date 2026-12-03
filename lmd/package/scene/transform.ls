@@ -87,6 +87,30 @@ pub fn quaternion_normalize(q) {
     let length = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
     if (length > 0) [q[0] / length, q[1] / length, q[2] / length, q[3] / length] else [0.0, 0.0, 0.0, 1.0]
 }
+// Extract the rotation used by glTF world-frame decomposition, including scaled ancestors.
+pub fn quaternion_from_matrix(m) array^ {
+    let checked = if (not vector(m,16)) raise error("scene: invalid rotation matrix")
+    let scales = [for (c in 0 to 2) sqrt(sum([for (r in 0 to 2) m[c*4+r]*m[c*4+r]]))]
+    let checked_scale = if (any([for (s in scales) s == 0])) raise error("scene: singular rotation matrix")
+    let sx = if (determinant(m) < 0) 0-scales[0] else scales[0]
+    let a = m[0]/sx, b = m[4]/scales[1], c = m[8]/scales[2]
+    let d = m[1]/sx, e = m[5]/scales[1], f = m[9]/scales[2]
+    let g = m[2]/sx, h = m[6]/scales[1], i = m[10]/scales[2]
+    let trace = a+e+i;
+    if (trace > 0) {
+        let s = 0.5/sqrt(trace+1);
+        [(h-f)*s,(c-g)*s,(d-b)*s,0.25/s]
+    } else if (a > e and a > i) {
+        let s = 2*sqrt(1+a-e-i);
+        [0.25*s,(b+d)/s,(c+g)/s,(h-f)/s]
+    } else if (e > i) {
+        let s = 2*sqrt(1+e-a-i);
+        [(b+d)/s,0.25*s,(f+h)/s,(c-g)/s]
+    } else {
+        let s = 2*sqrt(1+i-a-e);
+        [(c+g)/s,(f+h)/s,0.25*s,(d-b)/s]
+    }
+}
 pub fn quaternion_rotate(q, v) {
     let p = quaternion_multiply(quaternion_multiply(q, [v[0], v[1], v[2], 0.0]), quaternion_inverse(q));
     [p[0], p[1], p[2]]
@@ -98,4 +122,20 @@ pub fn compose(position, q, scale) {
      2 * (x * y - w * z) * scale[1], (1 - 2 * (x * x + z * z)) * scale[1], 2 * (y * z + w * x) * scale[1], 0.0,
      2 * (x * z + w * y) * scale[2], 2 * (y * z - w * x) * scale[2], (1 - 2 * (x * x + y * y)) * scale[2], 0.0,
      position[0], position[1], position[2], 1.0]
+}
+
+// Shortest-path interpolation of unit quaternions, including nearly identical inputs.
+pub fn quaternion_slerp(a, b, amount) array^ {
+    let checked = if (not vector(a,4) or not vector(b,4) or not numeric(amount) or amount < 0 or amount > 1 or
+        abs(sum([for (x in a) x*x])-1) > 0.00001 or abs(sum([for (x in b) x*x])-1) > 0.00001)
+        raise error("scene: expected unit quaternions and interpolation in [0,1]")
+    let cosine = sum([for (i in 0 to 3) a[i]*b[i]])
+    let end = if (cosine < 0) [for (x in b) 0-x] else b
+    let d = min(1,abs(cosine));
+    if (d > 0.9995) quaternion_normalize([for (i in 0 to 3) a[i]+amount*(end[i]-a[i])])
+    else {
+        let theta = math.acos(d), denominator = sin(theta)
+        let left = sin((1-amount)*theta)/denominator, right = sin(amount*theta)/denominator;
+        quaternion_normalize([for (i in 0 to 3) left*a[i]+right*end[i]])
+    }
 }

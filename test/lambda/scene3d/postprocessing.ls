@@ -10,6 +10,10 @@ fn message(scene) => s.normalize(scene) ^ { ^.message }
 [
  valid(scene([])),
  valid(scene([post.effect('bloom'), post.effect('fxaa')])),
+ valid(scene([post.effect('bloom', {profile: 'unreal'})])),
+ valid(scene([post.effect('bloom', {profile: 'simple'})])),
+ contains(message(scene([post.effect('bloom', {profile: 'invalid'})])), "bloom profile"),
+ contains(message(scene([post.effect('bloom', {profile: 'unreal', radius: 1.1})])), "radius"),
  valid(scene([post.shader(COPY), post.shader(COPY, {}, {domain: 'display'})])),
  valid(scene([post.shader(TINT, {amount: 1.0}, {id: "tint"})])),
  valid(s.scene([s.camera(), post.chain([post.effect('bloom', {id: "glow"})]),

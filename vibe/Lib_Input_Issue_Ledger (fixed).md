@@ -6,16 +6,161 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-148"></a>
+
+### LI-148 — glTF scene import rejects avatars with more than two morph targets
+
+**Fixed, 2026-12-02.** The glTF scene importer and its renderer formerly
+accepted at most two morph targets, preventing the pinned three-vrm sample
+from loading. The importer retains complete position/normal target streams,
+defaults and weight tracks up to 2,048 targets and 1,572,864 scalar components
+per delta stream; it explicitly rejects unsupported tangent targets
+(D9.1.1v4 / D9.1.3v2). Native 3- and 57-target import/export round trips and
+the complete 81-test input model suite pass (`temp/glb-vrm/wide-import-model.log`).
+The real 57-target VRM loads and displays, and its expression changes and
+restores pixels (`wide-real-avatar-load.log`, `wide-real-expression-result.json`).
+A generated animated sample's 57 weights and blended vertex agree with
+Three.js (`wide-roundtrip-check.log`, `wide-roundtrip-three.log`). Further VRM
+features and complete milestone gates remain open in the
+[implementation plan](impl/Lambda_Impl_GLB_VRM.md).
+
+<a id="li-139"></a>
+
+### LI-139 — Bootstrap CSS loses a rule on round trip
+
+**Fixed, 2026-12-02.** Selector functions such as `:not([size="1"])` stored
+a reconstructed argument made from decoded token values, which dropped string
+quotes and descendant whitespace. The formatter emitted invalid or altered
+selectors, so the native CSS round trip lost a Bootstrap rule. The parser now
+retains the original token span for selector-list functions, sharing the source
+span helper used for language and `nth-child(... of ...)` arguments. Parsed
+selector structures still drive matching (D9.1.1v4 / D9.1.3v2). The focused
+quote/whitespace regression and Bootstrap both failed before the fix and the
+full round-trip suite passes 56/56 afterward; parser, selector-group and
+descendant suites pass 126/126, 20/20 and 19/19. Chrome independently accepts
+the repaired Bootstrap selector; other previously omitted vendor selectors
+remain outside this issue. Evidence: `temp/glb-vrm/css-functional-before.log`,
+`css-functional-fix-full.log`, `css-functional-parser.log`,
+`css-functional-groups.log`, `css-functional-descendant.log`, and
+`bootstrap-native-cssom-after.log`. An independent 2026-12-03 baseline
+observed the same mismatch (1,280 rules before formatting and 1,279 after)
+and recorded it as LI-138; this merged ledger tracks it as LI-139.
+
+<a id="li-146"></a>
+
+### LI-146 — Scene asset dependencies dropped the caller's security client
+
+**Fixed, 2026-12-02.** During model parsing, external OBJ/MTL and glTF asset
+reads used `input_from_url` without the parent parser's `SecurityIOClient`.
+A denied client therefore fell back to ambient reads. The shared dependency
+path now forwards the caller's client to local nested acquisition (D9.1.1v4 /
+D11.1.2 / D11.2.1). Guarded remote dependencies fail before fetching because
+the client has no network capability; [LI-147](Lib_Input_Issue_Ledger.md#li-147)
+tracks that remaining shared boundary. Native tests reproduce the ambient
+fallback and attempted remote connection before the fix and confirm both
+checks afterward: `temp/glb-vrm/asset-security-before.log`,
+`asset-security-after.log`, `asset-network-before.log` and
+`asset-network-after.log`.
+
+<a id="li-145"></a>
+
+### LI-145 — Retained GLB rejected dynamic JSON maps
+
+**Fixed, 2026-12-02.** A humanoid edit built an ordinary Lambda dynamic map,
+which the JSON formatter accepts but GLB preflight rejected as its internal
+virtual-map representation. The GLB writer now validates text keys and values
+through the traversal shared with JSON formatting, including a virtual root
+object; non-text keys and non-JSON values remain rejected (D9.1.1v4 /
+D9.5.5). Twelve focused Lambda tests pass in each execution tier, including
+JSON formatting and GLB/VRM edits; 75 owner model tests and four viewer replays
+pass. Three-vrm reopens the role edit and confirms the selected node; the
+Khronos glTF validator reports zero errors but does not validate VRM.
+Evidence: `temp/glb-vrm/vmap-tier-*.log`, `vmap-native-model.log`,
+`vmap-view.log`, `role-edit-three.log` and `role-edit-validator.log`.
+
+<a id="li-144"></a>
+
+### LI-144 — glTF export dropped an animation clip's trailing hold
+
+**Fixed, 2026-12-02.** A two-second scene clip whose last key was at one
+second exported as a one-second glTF clip and looped too early. The formatter
+now adds a constant tail through the declared duration, preserving the
+preceding cubic segment and its incoming tangent. It rejects a duration that
+ends before a track rather than silently altering the motion (D9.1.1v4 /
+D9.1.2v2). Native round-trip tests pass; Three.js matches a separately
+authored hold at six times, and Khronos reports zero errors or warnings.
+The 256-bone viewer replay also checks the held pose. Evidence:
+`temp/glb-vrm/clip-hold-before.log`, `temp/glb-vrm/clip-hold-after.log`,
+`temp/glb-vrm/hold-three.log`, `temp/glb-vrm/hold-validator.log` and
+`temp/glb-vrm/skin-limit-hold-view.log`.
+
+<a id="li-143"></a>
+
+### LI-143 — glTF export dropped the scene root transform
+
+**Fixed, 2026-12-02.** The formatter emitted a scene's children as glTF
+roots even when the scene carried a transform. It now emits a root node when
+the scene has an ID or transform, preserving root animation targets as well
+as placement (D9.1.1v4 / D9.1.2v2). The focused native regression and the
+75-test model suite pass; see `temp/glb-vrm/root-transform-before.log` and
+`temp/glb-vrm/clip-hold-after.log`.
+
+<a id="li-142"></a>
+
+### LI-142 — A skin at the bone limit did not round-trip through glTF
+
+**Fixed, 2026-12-02.** Import counted non-joint ancestors against the
+256-bone palette, so a valid full-size skin failed after export and reimport.
+When needed, import now represents non-joint transforms as `bone-group`
+nodes; Radiant and the formatter traverse them without allocating palette
+entries, and animation channels still target them. Smaller inputs retain
+their previous representation (D9.1.1v4 / D9.1.3v2 / D9.5.6v2). The native
+round trip includes re-export and an animated ancestor; package validation
+and an eight-assertion offscreen render replay pass. Evidence:
+`temp/glb-vrm/bone-limit-before.log`, `temp/glb-vrm/clip-hold-after.log` and
+`temp/glb-vrm/skin-limit-hold-view.log`.
+
+<a id="li-141"></a>
+
+### LI-141 — glTF export accepted non-finite float32 geometry after narrowing
+
+**Fixed, 2026-12-02.** Finite scene geometry such as a position of `1e100`
+overflowed when cast to float32 and was exported successfully. Length
+calculation also overflowed for large finite normals, writing zero normals.
+The glTF formatter now checks narrowing, including primitive sizes, and
+calculates normal lengths in double precision (D9.1.1v4 / D9.1.2v2). The
+focused regression fails before the fix and passes afterward; all 71 native
+model tests pass. The corrected large-normal GLB has zero Khronos validator
+errors or warnings (`temp/glb-vrm/normal-validator.log`). Evidence:
+`temp/glb-vrm/overflow-native-before.log`,
+`temp/glb-vrm/overflow-native-after.log` and
+`temp/glb-vrm/input-model-overflow.log`.
+
+<a id="li-138"></a>
+
+### LI-138 — Physics scene tests used the retired root tag
+
+**Fixed, 2026-12-02.** Four `PhysicsSceneCompile` fixtures used `scene3d`
+after the physics scene compiler had changed its root tag to `scene`. The
+tests now use the current tag and retain their existing assertions. All four
+focused tests pass (`temp/glb-vrm/physics-scene.log`). The input owner is
+defined by D9.1.1v4 and D9.1.3v2. An independent 2026-12-03 baseline
+recorded the same fixture mismatch as LI-139 and left the intended root
+contract unconfirmed; this merged ledger tracks it as LI-138.
+
 <a id="li-137"></a>
 
-### LI-137 — CSS cascade test refers to the retired scope field
+### LI-137 — Input baseline CSS scope test did not compile
 
-**Fixed, 2026-12-03.** `make -C lambda-input test-input-baseline` stopped
-compiling `test/css/test_css_style_node.cpp`: the test still used
-`CssDeclaration::scope_proximity` after that field became `scope.proximity`.
-The test now uses the current field without changing its cascade assertions
-(D9.1.1v4, D9.1.3v2). The focused scope-proximity test passes. Evidence:
-`temp/input-math-retirement/input-baseline.log`.
+**Fixed, 2026-12-02.** `test/css/test_css_style_node.cpp` still referenced
+`CssDeclaration::scope_proximity` after the field moved to
+`scope.proximity`. The test now uses the current field with unchanged
+assertions; `ScopeProximityFollowsSpecificityAndPrecedesSourceOrder` passes
+in `temp/glb-vrm/input-baseline-rerun.log`. Ownership follows D9.1.1v4 and
+D9.1.3v2. An independent 2026-12-03 input baseline reproduced the compile
+error, and its focused scope-proximity test passed after the fix
+(`temp/input-math-retirement/input-baseline.log`). Other baseline failures
+remain open.
 
 <a id="li-136"></a>
 

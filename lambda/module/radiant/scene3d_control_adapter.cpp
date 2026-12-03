@@ -1,4 +1,7 @@
 #include "scene3d_control_adapter.hpp"
+#include "radiant_dom_bridge.hpp"
+#include "radiant/event.hpp"
+#include "lib/memtrack.h"
 #include "scene3d_animation_adapter.hpp"
 #include "scene3d_audio_adapter.hpp"
 #include "scene3d_particles_adapter.hpp"
@@ -29,6 +32,39 @@ Item scene3d_physics_control(DomElement* root, Item request) {
     return scene3d_physics_operate(scene3d_control_services(entry).physics, command.get());
 }
 
+void to_repaint();
+
+static Item scene3d_submit_poses(Scene3dEntry* entry, DomElement* root, const MapReader& request) {
+    const auto nodes = request.get("nodes").asArray();
+    const auto values = request.get("values").asArray();
+    const int64_t count = nodes.length();
+    if (!nodes.isValid() || !values.isValid() || count < 0 || count > 8192 || values.length() < count * 8)
+        return (Item){.item = ITEM_FALSE};
+    if (count == 0) return (Item){.item = ITEM_TRUE};
+    auto* updates = (Scene3dPoseUpdate*)mem_alloc(count * sizeof(Scene3dPoseUpdate), MEM_CAT_RENDER);
+    if (!updates) return (Item){.item = ITEM_FALSE};
+    bool valid = true;
+    for (int64_t i = 0; i < count && valid; i++) {
+        auto* node = static_cast<DomNode*>(radiant_dom_unwrap_node(nodes.get(i).item()));
+        updates[i].node = node && node->is_element() ? node->as_element() : nullptr;
+        for (int j = 0; j < 8; j++) {
+            double value;
+            if (!physics_scene_real(values.get(i * 8 + j), NAN, &value) || !isfinite((float)value)) {
+                valid = false;
+                break;
+            }
+            updates[i].values[j] = (float)value;
+        }
+    }
+    valid = valid && scene3d_control_pose_batch(entry, root, updates, count);
+    mem_free(updates);
+    if (valid) {
+        doc_state_mark_dirty(root->doc->state);
+        to_repaint();
+    }
+    return (Item){.item = valid ? ITEM_TRUE : ITEM_FALSE};
+}
+
 Item scene3d_control(DomElement* root, Item request) {
     // preparing animation can queue GC-allocating events; retain the command across that handoff (D6.3.3).
     RootFrame roots(1);
@@ -40,6 +76,8 @@ Item scene3d_control(DomElement* root, Item request) {
     const char* op = operation.isString()   ? operation.asString()->chars
                      : operation.isSymbol() ? operation.asSymbol()->chars
                                             : nullptr;
+    if (op && !strcmp(op, "pose_batch"))
+        return scene3d_submit_poses(entry, root, ItemReader(command.get().to_const()).asMap());
     if (op && !strncmp(op, "audio_", 6)) {
         const char* action = scene3d_command_name(ItemReader(command.get().to_const()).asMap().get("payload").asMap().get("action"));
         auto payload = ItemReader(command.get().to_const()).asMap().get("payload").asMap();

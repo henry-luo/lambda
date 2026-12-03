@@ -1,0 +1,17 @@
+{
+  "name":"VRM viewer applies and resets an MToon shade expression",
+  "viewport":{"width":1140,"height":940},
+  "input_turn_ms":0,
+  "event_interval_ms":0,
+  "events":[
+    {"type":"click","target":{"selector":"[data-vrm-expression=happy]"}},
+    {"type":"key_press","key":"Home"},
+    {"type":"snapshot_surface","source":"scene","target":"#model-scene","name":"neutral"},
+    {"type":"key_press","key":"End"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade","equals":"#ff0000"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","reference":"neutral","count":{"min":10}},
+    {"type":"key_press","key":"Home"},
+    {"type":"assert_attribute","target":{"selector":"#model-asset-material-0"},"attribute":"mtoon-shade","equals":"#3f7ce7"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","reference":"neutral","count":{"max":0}}
+  ]
+}

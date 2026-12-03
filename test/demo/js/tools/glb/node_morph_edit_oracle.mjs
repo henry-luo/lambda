@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [file, modules] = process.argv.slice(2);
+if (!file || !modules) throw new Error('usage: node node_morph_edit_oracle.mjs <file.glb> <node_modules>');
+const root=resolve(modules);
+const {GLTFLoader}=await import(pathToFileURL(join(root,'three/examples/jsm/loaders/GLTFLoader.js')));
+globalThis.self=globalThis; globalThis.ProgressEvent ??= class ProgressEvent {}; globalThis.createImageBitmap ??= async () => ({width:2,height:2,close(){}});
+const bytes=await readFile(file);
+const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+const node=await gltf.parser.getDependency('node',7); let mesh; node.traverse(item=>{if(item.isMesh) mesh=item});
+assert.deepEqual(mesh.morphTargetInfluences,[0.25,0.75]);
+console.log('Three.js: edited node morph defaults loaded');

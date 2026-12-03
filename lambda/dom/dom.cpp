@@ -9152,8 +9152,10 @@ static bool dom_try_set_attribute_without_layout(DomElement* element, const char
     if (dom_edit_transaction_defer_mutation(element->doc, DOM_JS_MUTATION_ATTRIBUTE,
             element, element->parent, name, old_value.str, old_value.length)) return true;
     // these writes keep the HTML box tree valid while still notifying observers.
-    element->doc->advance_mutation_epoch();
-    if (inner_paint && !same_value) dom_engine_publish_inner_paint_attribute_change(element);
+    if (inner_paint)
+        dom_engine_publish_inner_paint_attribute_write(element, name, !same_value);
+    else
+        radiant_dom_note_metadata_write(element, name);
     dom_mutation_notify_observers(DOM_JS_MUTATION_ATTRIBUTE, element, element->parent,
                                   name, old_value.str, old_value.length);
     dom_engine_publish_metadata_change(element->doc);
@@ -15571,6 +15573,18 @@ extern "C" Item dom_prepend_variadic_bridge(void* elem_ptr, Item* args, int argc
 static DomElement* dom_op_element(Item n) {
     DomNode* node = (DomNode*)dom_unwrap_element(n);
     return node ? node->as_element() : nullptr;
+}
+
+extern "C" Item dom_core_create_from_markup(Item context, Item markup) {
+    RootFrame roots(2);
+    Rooted<Item> owner(roots, context);
+    Rooted<Item> source(roots, markup);
+    auto* parent = dom_op_element(owner.get());
+    if (!parent || !parent->doc || get_type_id(source.get()) != LMD_TYPE_ELEMENT)
+        return ItemNull;
+    // copy typed attributes into an independent DOM occurrence (D5.5.2).
+    auto* node = dom_build_fragment_node(source.get(), parent->doc, parent, DomFragmentScriptMode::inert, false);
+    return node ? dom_wrap_element(node) : ItemNull;
 }
 
 extern "C" Item dom_core_append_child(Item parent, Item child) {

@@ -1,0 +1,11 @@
+{
+  "name": "VRM core preview resolves its external texture beside the source",
+  "viewport": {"width": 1140, "height": 940},
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {"type":"assert_text","target":{"selector":".model-header h1"},"equals":"avatar-external-image.vrm"},
+    {"type":"assert_surface","source":"scene","target":"#model-scene","different_from_pixel":[0,0],"count":{"min":500}},
+    {"type":"assert_text","target":{"selector":"#model-avatar-name"},"equals":"Lambda Rig Fixture"}
+  ]
+}

@@ -4,11 +4,25 @@ import particles: .particles
 
 // the native per-mesh admission bound; generators must partition larger instance sets.
 pub let INSTANCE_LIMIT = 16384
+// Matches the native per-stream deformation budget.
+pub let MORPH_COMPONENT_LIMIT = 1572864
 
 // the texture maps a standard material may name, beside its base color `texture`
 let STANDARD_MAPS = ["metal-rough-texture", "normal-texture", "occlusion-texture", "emissive-texture"]
 let PHYSICAL_MAPS = ["clearcoat-texture", "clearcoat-roughness-texture", "clearcoat-normal-texture", "sheen-color-texture", "sheen-roughness-texture", "transmission-texture", "thickness-texture"]
-let MAPS = [*STANDARD_MAPS, *PHYSICAL_MAPS]
+let MTOON_MAPS = ["mtoon-shade-texture", "mtoon-shift-texture", "mtoon-rim-texture", "mtoon-matcap-texture", "mtoon-outline-texture", "mtoon-uv-mask-texture"]
+let MTOON_COLORS = ["mtoon-shade", "mtoon-rim", "mtoon-matcap", "mtoon-outline"]
+let MTOON_NUMBERS = ["mtoon-shift", "mtoon-toony", "mtoon-shift-scale", "mtoon-rim-mix", "mtoon-rim-power", "mtoon-rim-lift", "mtoon-outline-width", "mtoon-outline-mix", "mtoon-uv-scroll-x", "mtoon-uv-scroll-y", "mtoon-uv-rotation"]
+fn mtoon_range(key,v) bool => if (key == "mtoon-toony" or key == "mtoon-rim-mix" or key == "mtoon-outline-mix") v >= 0 and v <= 1
+    else if (key == "mtoon-rim-power" or key == "mtoon-outline-width") v >= 0 else true
+fn mtoon_queue_valid(n) bool^ {
+    let queue = if (n["mtoon-queue"] == null) 0 else n["mtoon-queue"]
+    let blend = n["alpha-mode"] == 'blend' or (n["alpha-mode"] == null and n.transparent == true)
+    let depth = n["mtoon-zwrite"] == true;
+    numeric(queue)^ and queue == floor(queue) and
+        (if (not blend) queue == 0 else if (depth) queue >= 0 and queue <= 9 else queue >= -9 and queue <= 0)
+}
+pub let MAPS = [*STANDARD_MAPS, *PHYSICAL_MAPS, *MTOON_MAPS]
 let OUTDOOR_NUMBERS = ["wind-strength","wind-height","wind-frequency","wind-phase","wind-direction",
     "foliage","foliage-thickness","water-amplitude","water-frequency","water-phase","water-direction"]
 fn outdoor_range(key,v) bool => if (key=="foliage") v>=0 and v<=1 else if (key=="wind-height") v>0
@@ -34,7 +48,10 @@ fn color(v) bool^ {
 let RESERVED = ["position", "normal", "uv", "uv1", "color", "tangent", "instance_matrix", "model_matrix", "view_matrix",
     "projection_matrix", "camera_position", "fragment_color"]
 let SIMULATION_RESERVED = ["resolution", "delta", "fragment_color"]
-let POST_RESERVED = ["color_input", "resolution", "fragment_color", "pass_color", "effect_main"]
+let POST_RESERVED = ["color_input", "resolution", "fragment_color", "pass_color", "effect_main",
+    "scene_depth", "scene_depth_size", "scene_projection", "scene_inv_projection", "scene_camera_world",
+    "scene_camera_position", "scene_half_a", "scene_half_b", "scene_shadow_map", "scene_shadow_matrix",
+    "scene_shadow_params", "scene_shadow_size", "scene_shadow_active"]
 let DRAWABLES = ['mesh', 'points', 'sprite', 'line', 'line-segments']
 let OBJECT_CHILDREN = ['group', 'lod', 'skeleton', 'camera', 'light', *DRAWABLES, 'particle-emitter', 'resources', 'geometry', 'material', 'texture',
     'animation-clip', 'rigid-body', 'collider', 'physics', 'joint', 'motion-controller', 'environment', 'simulation']
@@ -48,7 +65,7 @@ fn glsl_name(k, reserved = RESERVED) bool^ {
 fn uniform_type(v) any^ => if (numeric(v)) 'number' else if (v is array) 'vector'
     else if (v is string and slice(v, 0, 1) == "#") 'color' else null
 fn fields(node) map => map([for (k, v in node where k is string or k is symbol) (string(k), v)])
-fn nodes(node, depth = 0) array^ {
+pub fn nodes(node, depth = 0) array^ {
     let checked_element = if (not (node is element)) raise fail("scene children must be elements")
     let checked = if (depth > 64) raise fail("hierarchy quota exceeded");
     [node, *[for (child in ((content(node)) ^ { [] })) *nodes(child, depth + 1)^]]
@@ -87,13 +104,30 @@ fn check_sampler(by_id, v) bool^ {
 }
 fn check_shader(n, by_id) bool^ {
     let checked_blend = if (n["blend-space"] != null) raise fail("blend-space is not supported by shader materials")
-    let checked_outdoor = if (any([for (key in [*OUTDOOR_NUMBERS,"foliage-color"]) n[key]!=null]))
+    let checked_outdoor = if (any([for (key in [*OUTDOOR_NUMBERS,"foliage-color","wind-profile","wind-lateral","wind-flutter"]) n[key]!=null]))
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
+        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
+    let blend = n["blend-mode"]
+    let checked_mode = if (blend != null and not contains(['normal', 'additive'], blend)) raise fail("invalid shader blend mode")
+        else if (blend == 'additive' and n.transparent != true) raise fail("shader additive blending requires transparency")
+    let checked_shadow_fragment = if (n["shadow-fragment"] != null and not text(n["shadow-fragment"]))
+        raise fail("invalid shader shadow fragment")
+        else if (n["shadow-fragment"] != null and n["shadow-caster"] != true)
+            raise fail("shader shadow fragment requires shadow caster")
+    let checked_caster = if (n["shadow-caster"] == true and blend == 'additive')
+        raise fail("additive shader shadow caster is unsupported")
     let u = uniform_map(n)^
+    let shadow_names = ["scene_shadow_map", "scene_shadow_matrix", "scene_shadow_params", "scene_shadow_size", "scene_shadow_active"]
+    let checked_shadow = if (n["shadow-input"] == true and any([for (k, v in u) contains(shadow_names, string(k))]))
+        raise fail("shader shadow input uniforms are host-owned")
+    let checked_shadow_pass = if (n["shadow-caster"] == true and any([for (k, v in u) string(k) == "scene_shadow_pass"]))
+        raise fail("shader shadow caster uniforms are host-owned")
+    let skin_names = ["scene_skin_palette", "scene_skin_active", "scene_skin_indices", "scene_skin_weights", "scene_skin_matrix", "scene_skin_bone"]
+    let checked_skin = if (n["skin-input"] == true and any([for (k, v in u) contains(skin_names, string(k))]))
+        raise fail("shader skin input names are host-owned")
     let checked_values = [for (k, v in u) if (check_uniform(k, v, true)^ and uniform_type(v) == null) check_sampler(by_id, v)^ else true]
     if (len([for (k, v in u where ((uniform_type(v) == null) ^ { false })) k]) > 8) raise fail("shader sampler quota exceeded") else true
 }
@@ -125,9 +159,21 @@ fn opaque_color(v) bool^ {
 }
 fn check_effect(n, by_id) bool^ {
     let checked_type = if (not contains(['bloom', 'fxaa', 'shader'], n.type)) raise fail("unknown postprocessing effect")
+    let checked_profile = if (n.profile != null and
+        (n.type != 'bloom' or not contains(['simple','unreal'],n.profile))) raise fail("invalid unreal bloom profile")
+    let checked_unreal_radius = if (n.type == 'bloom' and n.profile == 'unreal' and n.radius != null and
+        numeric(n.radius) and n.radius > 1) raise fail("unreal bloom radius must be at most one")
     let checked_domain = if ((n.domain != null and not contains(['linear', 'display'], n.domain)) or
         (n.type == 'bloom' and display_effect(n)) or (n.type == 'fxaa' and not display_effect(n)))
         raise fail("postprocessing requires linear effects before display effects")
+    let post_flags = ["depth-input", "shadow-input", "half-a-input", "half-b-input"]
+    let checked_flags = if (any([for (k in post_flags where n[k] != null) not (n[k] is bool)]))
+        raise fail("postprocessing inputs must be boolean")
+    let checked_target = if (n["half-target"] != null and not contains(['a', 'b'], n["half-target"]))
+        raise fail("postprocessing half-target must be a or b")
+    let checked_inputs = if ((n.type != 'shader' or display_effect(n)) and
+        (n["half-target"] != null or any([for (k in post_flags) n[k] == true])))
+        raise fail("postprocessing inputs require a linear shader effect")
     if (n.type == 'shader') {
         let checked_source = if (not text(n.fragment)) raise fail("shader effect requires a fragment source")
         let u = uniform_map(n)^
@@ -178,7 +224,8 @@ pub fn check_geometry(n) bool^ {
         } else true
         let morph = n["morph-positions"], normals = n["morph-normals"]
         let checked_morph = if (morph != null or normals != null) {
-            if (not (morph is array) or not contains([len(p), len(p) * 2], len(morph)) or not all([for (x in morph) numeric(x)]) or
+            if (not (morph is array) or len(morph) == 0 or len(morph) % len(p) != 0 or
+                len(morph) > MORPH_COMPONENT_LIMIT or len(morph) / len(p) > animation.COMPONENT_LIMIT or not all([for (x in morph) numeric(x)]) or
                 (normals != null and (not (normals is array) or len(normals) != len(morph) or not all([for (x in normals) numeric(x)]))))
                 raise fail("invalid relative morph targets") else true
         } else true
@@ -204,7 +251,7 @@ fn parts(n, children, by_id) bool^ {
 fn check_node(n, all_nodes, by_id) bool^ {
     let checked_element = if (not (n is element)) raise fail("scene children must be elements")
     let kind = name(n)
-    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'postprocessing', 'effect', *particles.KINDS], kind))
+    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'bone-group', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'postprocessing', 'effect', *particles.KINDS], kind))
         raise fail("unknown scene element")
     let checked_refs = [for (key in (if (kind == 'scene') ["camera", "environment"] else if (contains(DRAWABLES, kind)) ["geometry", "material", "skeleton"]
         else if (kind == 'particle-emitter') ["geometry", "material", "surface"] else if (kind == 'material') ["texture", *MAPS] else []) where n[key] != null)
@@ -222,6 +269,10 @@ fn check_node(n, all_nodes, by_id) bool^ {
     let checked_color = if ((contains(['scene', 'environment', 'material', 'light'], kind) and n[color_key] != null and not color(n[color_key])) or
         (kind == 'light' and n["ground-color"] != null and not color(n["ground-color"]))) raise fail("invalid color")
     let checked_visible = if (n.visible != null and not (n.visible is bool)) raise fail("invalid visibility")
+    let checked_depth_write = if (kind == 'material' and n["depth-write"] != null and not (n["depth-write"] is bool))
+        raise fail("invalid material depth-write flag")
+    let checked_linear_transparency = if (kind == 'scene' and n["linear-transparency"] != null and not (n["linear-transparency"] is bool))
+        raise fail("invalid linear transparency flag")
     let checked_culling = if ((kind == 'scene' or contains(DRAWABLES,kind)) and n["frustum-culling"] != null and not (n["frustum-culling"] is bool)) raise fail("invalid frustum-culling flag")
     let checked_bounds = if (contains(DRAWABLES,kind) and n.bounds != null and
         (not t.vector(n.bounds,6) or any([for (i in 0 to 2) n.bounds[i] > n.bounds[i+3]]))) raise fail("bounds requires six ordered finite numbers")
@@ -240,7 +291,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
         else if (kind == 'postprocessing') ['effect']
         else if (kind == 'simulation') ['variable']
         else if (kind == 'environment') ['group', 'lod', 'light', *DRAWABLES, 'resources', 'geometry', 'material', 'texture']
-        else if (kind == 'skeleton' or kind == 'bone') ['bone']
+        else if (kind == 'skeleton' or kind == 'bone' or kind == 'bone-group') ['bone', 'bone-group']
         else if (kind == 'resources') ['geometry', 'collision-geometry', 'material', 'texture', 'environment']
         else if (kind == 'animation-clip') ['keyframe-track'] else if (kind == 'motion-controller') ['motion-state']
         else if (contains(DRAWABLES, kind)) ['geometry', 'material'] else if (kind == 'material') ['texture']
@@ -262,6 +313,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         raise fail("texture requires uv-set 0 or 1 and a six-number UV transform")
     if (kind == 'fog') {
         let near=value(n.near,0.0),far=value(n.far,1000.0),density=value(n.density,0.002),falloff=value(n.falloff,0.1)
+        let checked_distance_mode = if (n["distance-mode"] != null and not contains(['radial','view'],n["distance-mode"]))
+            raise fail("invalid fog distance mode")
         if (not contains(['linear','exp2','height'],n.type) or (n.color!=null and not color(n.color)) or
             not numeric(near) or near<0 or not numeric(far) or far<=near or not numeric(density) or density<0 or
             not numeric(falloff) or falloff<0 or (n.height!=null and not numeric(n.height))) raise fail("invalid fog type, color or range") else true
@@ -271,7 +324,11 @@ fn check_node(n, all_nodes, by_id) bool^ {
         if (len(effects) > 8) raise fail("postprocessing requires at most eight effect children")
         else if (any([for (i in ((1 to (len(effects) - 1)) ^ { [] })) not display_effect(effects[i]) and
             any([for (j in 0 to (i - 1)) display_effect(effects[j])])]))
-            raise fail("postprocessing requires linear effects before display effects") else true
+            raise fail("postprocessing requires linear effects before display effects")
+        else if (any([for (i, effect in effects, slot in ['a', 'b']
+            where effect[if (slot == 'a') "half-a-input" else "half-b-input"] == true)
+            effect["half-target"] == slot or not any([for (j in ((0 to (i - 1)) ^ { [] })) effects[j]["half-target"] == slot])]))
+            raise fail("postprocessing half inputs must name an earlier different target") else true
     } else if (kind == 'animation-clip') {
         if (not text(n.id) or len(children) == 0 or len(children) > 1024 or
             (n.duration != null and not numeric(n.duration)) or
@@ -308,6 +365,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
                     else if (kind == 'material' and contains(['standard', 'physical'], owner.type) and contains(["metalness", "roughness"], property)) 'number'
                     else if (kind == 'material' and owner.type!='shader' and contains(OUTDOOR_NUMBERS,property)) 'number'
                     else if (kind == 'material' and contains(['standard','physical'],owner.type) and property=="foliage-color") 'color'
+                    else if (kind == 'material' and owner.type == 'physical' and property == "fresnel-rim") 'vector'
                     else if (kind == 'material' and owner.type == 'physical' and contains(PHYSICAL_NUMBERS, property)) 'number'
                     else if (kind == 'material' and owner.type == 'physical' and contains(PHYSICAL_COLORS, property)) 'color' else null
                 let expected = if (material_type != null) material_type else if (contains(["position", "scale"], property)) 'vector'
@@ -323,7 +381,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
                         (contains(["fov", "near", "far", "aspect", "view_height"], property) and kind == 'camera')) 'number' else null
                 let components = len(n.values) / len(n.times)
                 if (expected == null or n.type != expected or
-                    (contains(["position", "scale"], property) and components != 3) or
+                    (contains(["position", "scale", "fresnel-rim"], property) and components != 3) or
                     (kind == 'sprite' and contains(["size","center"],property) and components != 2) or
                     (property == "morph-weights" and (target["morph-weights"] == null or components != len(target["morph-weights"]))))
                     raise fail("invalid animation binding type or components") else true
@@ -369,10 +427,26 @@ fn check_node(n, all_nodes, by_id) bool^ {
     else if (kind == 'simulation') check_simulation(n)^
     else if (kind == 'material') {
         let checked_type = if (not contains(['basic', 'lambert', 'standard', 'physical'], n.type)) raise fail("unknown material type")
+        let checked_mtoon = if ((n.mtoon != null and not (n.mtoon is bool)) or
+            (n.mtoon == true and n.type != 'standard') or
+            (n.mtoon != true and (n["mtoon-zwrite"] != null or n["mtoon-queue"] != null or n["mtoon-outline-mode"] != null or
+                any([for (key in [*MTOON_COLORS,*MTOON_NUMBERS]) n[key] != null]))) or
+            (n["mtoon-outline-mode"] != null and not contains(['none','world','screen'],n["mtoon-outline-mode"])) or
+            (n["mtoon-zwrite"] != null and not (n["mtoon-zwrite"] is bool)) or not mtoon_queue_valid(n)^ or
+            any([for (key in MTOON_COLORS where n[key] != null) not color(n[key])]) or
+            any([for (key in MTOON_NUMBERS where n[key] != null) not numeric(n[key]) or not mtoon_range(key,n[key])]))
+            raise fail("invalid MToon shading factors")
         let checked_outdoor = [for (key in OUTDOOR_NUMBERS where n[key]!=null)
             if (not numeric(n[key]) or not outdoor_range(key,n[key]) or
                 (not starts_with(key,"wind-") and not contains(['standard','physical'],n.type))) raise fail("invalid outdoor material factor or model") else true]
+        let checked_wind_profile = if (n["wind-profile"] != null and
+            not contains(['quadratic','gust','gust-linear','gust-flutter'],n["wind-profile"])) raise fail("invalid wind profile")
+        let checked_gust = [for (key in ["wind-lateral","wind-flutter"] where n[key] != null)
+            if (not numeric(n[key]) or n[key] < 0) raise fail("invalid gust wind factors") else true]
         let checked_foliage_color = if (n["foliage-color"]!=null and (not contains(['standard','physical'],n.type) or not color(n["foliage-color"]))) raise fail("invalid foliage color")
+        let checked_fresnel = if (n["fresnel-rim"] != null and
+            (n.type != 'physical' or not t.vector(n["fresnel-rim"],3) or any([for (v in n["fresnel-rim"]) v < 0])))
+            raise fail("invalid physical fresnel rim")
         let checked_pbr = [for (key in ["metalness", "roughness"] where n[key] != null)
             if (not contains(['standard', 'physical'], n.type) or not numeric(n[key]) or n[key] < 0 or n[key] > 1) raise fail("invalid material metalness or roughness") else true]
         let checked_physical = [for (key in PHYSICAL_NUMBERS where n[key] != null)
@@ -394,7 +468,9 @@ fn check_node(n, all_nodes, by_id) bool^ {
         // the maps of a standard material each name a texture
         let checked_maps = [for (key in MAPS where n[key] != null)
             if (not contains(['standard', 'physical'], n.type)) raise fail("texture maps require a standard material")
-            else if (contains(PHYSICAL_MAPS, key) and n.type != 'physical') raise fail("extension maps require a physical material") else definition(by_id, n[key], 'texture')^]
+            else if (contains(PHYSICAL_MAPS, key) and n.type != 'physical') raise fail("extension maps require a physical material")
+            else if (contains(MTOON_MAPS, key) and n.mtoon != true) raise fail("MToon maps require an MToon material")
+            else definition(by_id, n[key], 'texture')^]
         let checked_strengths = if ((n["normal-scale"] != null and not numeric(n["normal-scale"])) or
             (n["occlusion-strength"] != null and (not numeric(n["occlusion-strength"]) or n["occlusion-strength"] < 0 or n["occlusion-strength"] > 1)))
             raise fail("invalid material normal scale or occlusion strength")
@@ -408,6 +484,9 @@ fn check_node(n, all_nodes, by_id) bool^ {
         } else if (len(children) > 1) raise fail("duplicate material texture") else true
         true
     } else if (kind == 'light') {
+        let checked_shadow_interval = if (n["shadow-update-interval"] != null and
+            (not numeric(n["shadow-update-interval"]) or n["shadow-update-interval"] < 0))
+            raise fail("invalid shadow update interval")
         if (not contains(['ambient', 'directional', 'point', 'spot', 'hemisphere'], n.type) or (n.intensity != null and (not numeric(n.intensity) or n.intensity < 0)) or
             (n.distance != null and (not numeric(n.distance) or n.distance < 0)) or
             (n.angle != null and (not numeric(n.angle) or n.angle <= 0 or n.angle > 1.5707963267948966)) or
@@ -456,12 +535,17 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_skeleton = if (n.skeleton != null) {
             let rig = definition(by_id, n.skeleton, 'skeleton')^
             let bones = [for (b in nodes(rig)^ where ((name(b) == 'bone') ^ { false })) b]
-            if (len(bones) == 0 or len(bones) > 256 or n.instances != null) raise fail("invalid skeleton or skinned instances") else true
+            if (len(bones) == 0 or len(bones) > 256 or n.instances != null or
+                (n["instance-count"] != null and n["instance-count"] != 1)) raise fail("invalid skeleton or skinned instances") else true
         } else true
+        let checked_render_order = if (n["render-order"] != null and not numeric(n["render-order"]))
+            raise fail("invalid mesh render order") else true
         let checked_shadows = if (any([for (key in ["cast-shadow", "receive-shadow"] where n[key] != null) not (n[key] is bool)]))
             raise fail("invalid mesh shadow flags")
+        let checked_shadow_distance = if (n["shadow-cull-distance"] != null and
+            (not numeric(n["shadow-cull-distance"]) or n["shadow-cull-distance"] < 0)) raise fail("invalid shadow cull distance")
         let checked_weights = if (n["morph-weights"] != null and
-            (not (n["morph-weights"] is array) or len(n["morph-weights"]) < 1 or len(n["morph-weights"]) > 2 or
+            (not (n["morph-weights"] is array) or len(n["morph-weights"]) < 1 or len(n["morph-weights"]) > animation.COMPONENT_LIMIT or
             not all([for (x in n["morph-weights"]) numeric(x)]))) raise fail("invalid morph weights")
         // SH3: a shader mesh may draw instances its vertex shader places, with named per-instance numbers
         let drawn_with = mesh_material(n, by_id)^
@@ -479,18 +563,36 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_width = if (contains(['line','line-segments'],kind) and (not numeric(width) or width <= 0)) raise fail("drawable width must be positive")
         // leave unsupported slots to material validation before resolving their UV streams.
         let map_textures = if (drawn_with.type == 'shader') [] else [
-            *[for (key in (if (drawn_with.type == 'physical') ["texture", *MAPS] else if (drawn_with.type == 'standard') ["texture", *STANDARD_MAPS] else ["texture"]) where drawn_with[key] != null) definition(by_id, drawn_with[key], 'texture')^],
-            *[for (c in ((content(drawn_with)) ^ { [] }) where ((name(c) == 'texture') ^ { false })) c]]
-        let checked_map_uv = [for (tex in map_textures, let set = value(tex["uv-set"], 0))
+            *[for (key in (if (drawn_with.type == 'physical') ["texture", *STANDARD_MAPS, *PHYSICAL_MAPS] else if (drawn_with.type == 'standard') ["texture", *STANDARD_MAPS, *(if (drawn_with.mtoon == true) MTOON_MAPS else [])] else ["texture"]) where drawn_with[key] != null) {key:key,texture:definition(by_id, drawn_with[key], 'texture')^}],
+            *[for (c in ((content(drawn_with)) ^ { [] }) where ((name(c) == 'texture') ^ { false })) {key:null,texture:c}]]
+        let checked_map_uv = [for (entry in map_textures, let tex = entry.texture,
+            let set = value(tex["uv-set"], 0) where entry.key != "mtoon-matcap-texture")
             if ((set == 1 and drawn_geometry.uvs1 == null) or
                 (tex["uv-set"] != null and set == 0 and (kind == 'mesh' or drawn_geometry["drawable-uvs"] == 'source') and drawn_geometry.type == 'buffer' and drawn_geometry.uvs == null))
                 raise fail("material requests an absent texture coordinate set") else true]
         let shaded = drawn_with.type == 'shader'
+        let instance_colors = n["instance-colors"]
+        let checked_instance_colors = if (instance_colors != null and
+            (kind != 'mesh' or shaded or n.instances == null or len(n.instances) == 0 or
+             n.skeleton != null or n["morph-weights"] != null or drawn_geometry["skin-indices"] != null or
+             drawn_geometry["morph-positions"] != null or not (instance_colors is array) or
+             len(instance_colors) != len(n.instances)*3 or
+             not all([for (channel in instance_colors) numeric(channel) and channel >= 0])))
+            raise fail("instance colors require three nonnegative values per built-in mesh instance")
         let count_value = n["instance-count"], data = n["instance-data"]
         let checked_shaded = if (not shaded and (count_value != null or data != null))
             raise fail("instance-count and instance-data require a shader material")
-            else if (shaded and (n.skeleton != null or n["morph-weights"] != null))
+            else if (shaded and (n["morph-weights"] != null or drawn_geometry["morph-positions"] != null))
             raise fail("shader materials cannot draw skinned or morphed geometry")
+            else if (shaded and (n.skeleton != null or drawn_geometry["skin-indices"] != null) and drawn_with["skin-input"] != true)
+            raise fail("shader materials cannot draw skinned or morphed geometry without skin input")
+            else if (shaded and drawn_with["skin-input"] == true and data is map and len(data) > 0)
+            raise fail("shader skin input cannot share instance data locations")
+        let morph = drawn_geometry["morph-positions"]
+        let checked_morph_weights = if ((morph == null and n["morph-weights"] != null) or
+            (morph != null and (n["morph-weights"] == null or
+                len(morph) / len(drawn_geometry.positions) != len(n["morph-weights"]))))
+            raise fail("morph weights must match geometry targets")
         let checked_count = if (count_value != null and (not numeric(count_value) or floor(count_value) != count_value or
             count_value < 1 or count_value > INSTANCE_LIMIT or n.instances != null))
             raise fail("instance-count must be an integer in 1..16384 without instance matrices")

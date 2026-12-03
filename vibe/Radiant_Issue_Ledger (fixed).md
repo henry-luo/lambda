@@ -14,6 +14,71 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-314"></a>
+
+### RI-314 — Scene3D camera/material edit has a projection-generation mismatch
+
+**Fixed, 2026-12-02.** The earlier replay expected a projection rebuild for a
+material color edit mixed with a camera move. The current retained-update
+contract explicitly publishes direct color edits without compiling a projection
+(D9.1.1v4 / D9.1.3v2 / D9.5.6v2; [Scene3D Update checkpoint](radiant/Radiant_Design_Scene3D_Update.md#implementation-checkpoint)). The regression now
+requires stable projection and graphics resources while checking the changed
+material color, camera framing, and structural-validation failures. The
+focused replay passes, followed by the complete 185-case viewer and 669-case
+native gate (`temp/glb-vrm/retained-material-focused.log`,
+`temp/glb-vrm/scene3d-final-gate.log`). A spring package change overlapped
+that run; the later stable-source gate passes 185 viewer and 671 native tests
+(`temp/glb-vrm/scene3d-mtoon-final.log`).
+
+<a id="ri-316"></a>
+
+### RI-316 — Retained skin-bind replay rebuilds the scene projection
+
+**Fixed, 2026-12-02.** Skeletons were classified as simulation services, so
+an authored transform edit unnecessarily rebuilt the projection even though the
+pose pass refreshes derived bind matrices. A distinct skin classification keeps
+conservative branch and resource patching while allowing pose and bind refresh
+(D9.1.1v4 / D9.1.3v2 / D9.5.6v2). The original focused replay passes, and
+all 185 Scene3D viewer and event cases pass
+(`temp/glb-vrm/retained-skin-focused-escalated.log`,
+`temp/glb-vrm/retained-skin-view-gate.log`).
+
+<a id="ri-312"></a>
+
+### RI-312 — Scene3D supports at most two morph targets per mesh
+
+**Fixed, 2026-12-02.** Scene3D's two GPU deformation lanes and fixed-size
+animation values prevented avatars with larger morph sets from rendering.
+Geometry retains bounded source streams and blends wide targets into the
+existing lanes per draw, independently for meshes sharing geometry. Wide
+animation values use owner-managed storage, including staged command copies
+(D9.1.1v4 / D9.1.3v2 / D9.5.6v2). Tests cover 57 targets, independent shared
+mesh weights, animation, edit, context recovery and fixed-time comparison
+with Three.js (`temp/glb-vrm/wide-render-shared-tests.log`,
+`wide-animation-staging.log`, `wide-roundtrip-three.log`). Two independently
+sourced VRM avatars now display; a real expression changes and restores
+pixels (`wide-real-expression-result.json`, `wide-orion-view-result.json`).
+The full Scene3D unit suite passes 667/668; the remaining unrelated
+projection-generation failure is [RI-314](Radiant_Issue_Ledger.md#ri-314).
+Wide targets use CPU blending and remain subject to the documented component
+budgets; these results do not claim complete MToon or VRM support.
+
+<a id="ri-313"></a>
+
+### RI-313 — Scene render metric snapshots silently dropped later values
+
+**Fixed, 2026-12-02.** The event simulator stored a fixed 64 metrics and
+silently discarded subsequent fields when the scene statistics grew. This
+made `runtime_ticks`, `runtime_paused`, `runtime_faulted`, `camera_aspect`,
+and `animation_id` unavailable and caused 18 viewer scenarios to fail. The
+collector now uses owned growable storage, copies snapshots explicitly and
+reports allocation failures (D9.1.1v4 / D9.1.3v2). Six focused replays and the
+full 180/180 viewer/event suite pass on executable SHA-256
+`0591f3e1bd1ab4cf28a2f896b639d69161066ef5a203650fae33d0e1f8444cde`
+(`temp/glb-vrm/metrics-fix-focused.log`, `scene-gate-metrics-fixed.log`).
+Source in the shared renderer changed after that executable was built; recheck
+the final source snapshot before claiming its aggregate gate.
+
 <a id="ri-310"></a>
 
 ### RI-310 — Uploaded inline scene textures remain in the page image cache

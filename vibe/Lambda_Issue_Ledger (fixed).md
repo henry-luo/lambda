@@ -16,6 +16,29 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+## Scene inner-paint writes skip scene mutation coverage
+
+**Fixed 2026-12-02.** Lambda's DOM-to-Radiant adapter (D9.1.1v4 / D9.1.3v2)
+now publishes the scene source epoch along with the viewport-local layer stamp.
+The previous release rebuilt the projection on each direct material `color`
+write. The retained material replay now verifies that two tint changes update
+one consumer each, preserve the projection and GPU bytes, and restore the
+original pixels. Repeating an attribute value preserves epoch coverage for the
+next write. The SVG referenced-path repaint replay also passed.
+[Host adapter](../lambda/module/radiant/event.cpp#L6523) ·
+[Scene update design](radiant/Radiant_Design_Scene3D_Update.md)
+
+## GLB format result has an incorrect static type
+
+**Fixed 2026-12-02.** The two-argument `format` registry declared every
+successful result as `string`, although GLB formatting returns binary. The
+compiler now derives the result from known source and selector types, retaining
+a union when the selector is dynamic (**S11.4.9**, **D7.1.3**). The editor's
+dynamic markup boundary checks for text. Focused tests pass in all three tiers;
+the loopback-enabled Lambda baseline passes 5,231/5,231 and Test262 passes
+40,261/40,261. Evidence: `temp/glb-vrm/lambda-baseline-loopback.log` and
+`temp/glb-vrm/test262-baseline.log`.
+
 ## Exclusive test suites omit progress updates
 
 **Fixed 2026-11-25.** `test_lambda_gtest` took over six minutes to report

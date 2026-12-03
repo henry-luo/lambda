@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {resolve,join} from 'node:path';import {pathToFileURL} from 'node:url';
+const [avatarFile,motionFile,modules]=process.argv.slice(2);
+if (!avatarFile || !motionFile || !modules) throw new Error('usage: node upstream_vrma_oracle.mjs <avatar.vrm> <motion.vrma> <node_modules>');
+const root=resolve(modules);
+const {GLTFLoader}=await import(pathToFileURL(join(root,'three/examples/jsm/loaders/GLTFLoader.js')));
+const {AnimationMixer}=await import(pathToFileURL(join(root,'three/build/three.module.js')));
+const {VRMLoaderPlugin}=await import(pathToFileURL(join(root,'@pixiv/three-vrm/lib/three-vrm.module.js')));
+const {VRMAnimationLoaderPlugin,createVRMAnimationClip}=await import(pathToFileURL(join(root,'@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js')));
+globalThis.self=globalThis;globalThis.ProgressEvent??=class ProgressEvent{constructor(t,o){this.type=t;Object.assign(this,o)}};globalThis.createImageBitmap??=async()=>({width:2,height:2,close(){}});
+const load=async(path,plugin)=>{const b=await readFile(path),l=new GLTFLoader();l.register(p=>new plugin(p));return l.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')};
+const motion=(await load(motionFile,VRMAnimationLoaderPlugin)).userData.vrmAnimations[0];
+const vrm=(await load(avatarFile,VRMLoaderPlugin)).userData.vrm;
+const mixer=new AnimationMixer(vrm.scene);mixer.clipAction(createVRMAnimationClip(motion,vrm)).play();mixer.setTime(1.5);vrm.humanoid.update();
+const arm=vrm.humanoid.getRawBoneNode('rightUpperArm').quaternion.toArray();
+for (let i=0;i<4;i++) assert.ok(Math.abs(arm[i]-[0,0,0,1][i])<1e-6);
+assert.ok(Math.abs(vrm.expressionManager.getValue('happy')-1)<1e-6);
+console.log('three-vrm-animation: upstream sample arm and happy expression at 1.5 s match');

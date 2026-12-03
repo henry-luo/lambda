@@ -1,0 +1,255 @@
+{
+  "name": "VRM morph expressions update the mounted skinned mesh",
+  "viewport": {
+    "width": 300,
+    "height": 300
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#world",
+      "name": "neutral"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#smile"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#reset"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#first"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#third"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#look"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#avatar-asset-texture-1"
+      },
+      "attribute": "uv-transform",
+      "contains": "0.1"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#center"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#avatar-asset-texture-1"
+      },
+      "attribute": "uv-transform",
+      "not_contains": "0.1"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#color"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#uncolor"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#pose"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#unpose"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#eyes"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#eyes-reset"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "neutral",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#motion-reset"
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#world",
+      "name": "motion-rest"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#motion"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "motion-rest",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#motion-reset"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#world",
+      "reference": "motion-rest",
+      "count": {
+        "max": 0
+      }
+    }
+  ]
+}

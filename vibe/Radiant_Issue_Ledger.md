@@ -20,9 +20,13 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
-<a id="ri-311"></a>
+<a id="ri-316"></a>
 
-### RI-311 — Debug Scene3D frame rate remains below the Stillwater battle target
+- [RI-316 — Retained skin-bind replay rebuilds the scene projection](<Radiant_Issue_Ledger (fixed).md#ri-316>).
+
+<a id="ri-315"></a>
+
+### RI-315 — Debug Scene3D frame rate remains below the Stillwater battle target
 
 **Status:** open, partially addressed. **Owner:** Radiant Scene3D under
 D9.5.6v2. **Blocks:** the requested 20 FPS debug-build target for a
@@ -54,6 +58,40 @@ frame-rate target.
 Dynamic geometry edits used by combat effects still trigger full projection,
 and the active replay remains below 20 FPS; further cost attribution and
 optimization are required.
+
+<a id="ri-314"></a>
+
+- [RI-314 — Scene3D camera/material edit has a projection-generation mismatch](<Radiant_Issue_Ledger (fixed).md#ri-314>).
+
+<a id="ri-313"></a>
+
+- [RI-313 — Scene render metric snapshots silently dropped later values](<Radiant_Issue_Ledger (fixed).md#ri-313>).
+
+<a id="ri-312"></a>
+
+- [RI-312 — Scene3D supports at most two morph targets per mesh](<Radiant_Issue_Ledger (fixed).md#ri-312>).
+
+<a id="ri-311"></a>
+
+### RI-311 — Chart dashboard view fails in the Radiant baseline
+
+**Status:** open; cause and final ownership unconfirmed. **Blocks:** a clean
+Radiant baseline for the GLB/VRM work. On 2026-12-02 the offscreen native
+baseline reported `RadiantViewTest.LoadsLambdaChartDashboardAsHeadlessView`
+as failed, while an immediate isolated replay passed. The aggregate runner
+summary did not retain the individual failure diagnostic in the captured log;
+the trigger must be reproduced before assigning a fix. Expected: the chart
+dashboard loads reliably in both runs. The native host/test boundary follows
+D9.1.1v4 and D9.1.3v2. Evidence: `temp/glb-vrm/radiant-baseline.log` and
+`temp/glb-vrm/chart-dashboard-replay.log`.
+
+On the later `radiant-baseline-many-morph` run the failure reproduced in
+isolation with `LAMBDA_HEADLESS_GLFW_WINDOW=1`: AppKit aborted because an
+`NSWindow` was created off the main thread. The same test passes without that
+forced GLFW setting (`temp/glb-vrm/chart-dashboard-no-forced-glfw.log`); the
+crash trace is in the replay's `stdout.log`, referenced by
+`chart-dashboard-many-morph-replay.log`. This explains that run's failure but
+does not establish the cause of the earlier undocumented intermittent run.
 
 <a id="ri-310"></a>
 
