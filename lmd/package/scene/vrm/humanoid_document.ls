@@ -37,17 +37,7 @@ fn expected_parent(role, roles) any^ {
 
 // A matrix represents positive TRS when its nonzero basis is orthogonal and right-handed.
 fn positive_matrix(m) bool^ {
-    if (not transform.vector(m, 16)^) false
-    else if (m[3] != 0 or m[7] != 0 or m[11] != 0 or m[15] != 1) false
-    else {
-        let lengths = [for (c in 0 to 2) sqrt(sum([for (r in 0 to 2) m[c*4+r] * m[c*4+r]]))];
-        if (any([for (length in lengths) length == 0])) false else {
-            let dots = [for (pair in [[0,1], [0,2], [1,2]])
-                abs(sum([for (r in 0 to 2) (m[pair[0]*4+r] / lengths[pair[0]]) *
-                    (m[pair[1]*4+r] / lengths[pair[1]])]))];
-            transform.determinant(m)^ > 0 and all([for (dot in dots) dot <= 0.00001])
-        }
-    }
+    transform.decomposable_trs(m)^ and transform.determinant(m)^ > 0
 }
 
 // Validate mapped ancestry, including mandatory optional-bone dependencies.

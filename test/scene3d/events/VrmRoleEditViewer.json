@@ -1,0 +1,182 @@
+{
+  "name": "VRM humanoid role editing",
+  "viewport": {
+    "width": 1140,
+    "height": 940
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "wait",
+      "ms": 200
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === '14'"
+    },
+    {
+      "type": "select_option",
+      "target": {
+        "selector": "#model-vrm-role"
+      },
+      "value": "spine"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === '3'"
+    },
+    {
+      "type": "select_option",
+      "target": {
+        "selector": "#model-vrm-role"
+      },
+      "value": "leftEye"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === ''"
+    },
+    {
+      "type": "select_option",
+      "target": {
+        "selector": "#model-vrm-role"
+      },
+      "value": "head"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === '14'"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-role-node"
+      },
+      "text": "27",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-role-apply"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-save-status"
+      },
+      "equals": "Unsaved changes"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-undo"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === '14'"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-redo"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === '27'"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-role-node"
+      },
+      "text": "999",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-role-apply"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-save-status').textContent.includes('invalid')"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-save-path"
+      },
+      "text": "temp/glb-vrm/viewer-role-edited.vrm",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-save"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-save-status"
+      },
+      "equals": "Saved"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrma-path"
+      },
+      "text": "test/scene3d/assets/vrm/avatar-motion.vrma",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrma-load"
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-undo"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-save-status"
+      },
+      "equals": "Pause playback and unload VRMA before changing roles."
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrma-unload"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrma-status"
+      },
+      "equals": "Motion unloaded."
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-undo"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-role-node').value === '14'"
+    }
+  ]
+}

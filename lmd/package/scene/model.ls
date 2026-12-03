@@ -12,8 +12,8 @@ let STANDARD_MAPS = ["metal-rough-texture", "normal-texture", "occlusion-texture
 let PHYSICAL_MAPS = ["clearcoat-texture", "clearcoat-roughness-texture", "clearcoat-normal-texture", "sheen-color-texture", "sheen-roughness-texture", "transmission-texture", "thickness-texture"]
 let MTOON_MAPS = ["mtoon-shade-texture", "mtoon-shift-texture", "mtoon-rim-texture", "mtoon-matcap-texture", "mtoon-outline-texture", "mtoon-uv-mask-texture"]
 let MTOON_COLORS = ["mtoon-shade", "mtoon-rim", "mtoon-matcap", "mtoon-outline"]
-let MTOON_NUMBERS = ["mtoon-shift", "mtoon-toony", "mtoon-shift-scale", "mtoon-rim-mix", "mtoon-rim-power", "mtoon-rim-lift", "mtoon-outline-width", "mtoon-outline-mix", "mtoon-uv-scroll-x", "mtoon-uv-scroll-y", "mtoon-uv-rotation"]
-fn mtoon_range(key,v) bool => if (key == "mtoon-toony" or key == "mtoon-rim-mix" or key == "mtoon-outline-mix") v >= 0 and v <= 1
+let MTOON_NUMBERS = ["mtoon-shift", "mtoon-toony", "mtoon-shift-scale", "mtoon-rim-mix", "mtoon-rim-power", "mtoon-rim-lift", "mtoon-outline-width", "mtoon-outline-mix", "mtoon-uv-scroll-x", "mtoon-uv-scroll-y", "mtoon-uv-rotation", "mtoon-gi-equalization"]
+fn mtoon_range(key,v) bool => if (key == "mtoon-toony" or key == "mtoon-rim-mix" or key == "mtoon-outline-mix" or key == "mtoon-gi-equalization") v >= 0 and v <= 1
     else if (key == "mtoon-rim-power" or key == "mtoon-outline-width") v >= 0 else true
 fn mtoon_queue_valid(n) bool^ {
     let queue = if (n["mtoon-queue"] == null) 0 else n["mtoon-queue"]

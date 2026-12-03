@@ -117,6 +117,14 @@ let missing_look = vrma.target_edits(loaded,target_avatar,0,1) ^ {^.message};
 [len(hips_edits) >= 2,len(morph_edits) > 0,abs(morph_edits[0].value[0]-0.48) < 0.000001,
  contains(missing_look,"look-at")]
 ;
+let expression_state = vrm.expression_updates(animated_target,{happy:1})^
+let rest = vrma.rest_edits(animated_target,changes,expression_state)^
+let rest_hips = [for (change in rest where contains(change.id,"node-2")^ and change.attribute == "quaternion") change]
+let rest_morph = [for (change in rest where change.attribute == "morph-weights") change]
+let missing_rest = vrma.rest_edits(animated_target,[{id:"missing",attribute:"quaternion",value:[0,0,0,1]}],expression_state) ^ {^.message};
+[len(rest_hips)>=2,all([for (change in rest_hips) change.value==[0,0,0,1]]),
+ len(rest_morph)>0,abs(rest_morph[0].value[0]-0.8)<0.000001,contains(missing_rest,"missing source node")]
+;
 let constrained_nodes = [for (i,node in target_json.nodes) if (i == 3)
     {*:node,extensions:{VRMC_node_constraint:{specVersion:"1.0",constraint:{rotation:{source:2}}}}} else node]
 let constrained_target = {*:animated_target,document:<'glb-document' json:{*:animated_target.document.json,nodes:constrained_nodes}>}

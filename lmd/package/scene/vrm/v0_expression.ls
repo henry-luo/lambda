@@ -4,9 +4,19 @@ import t: lambda.scene.transform
 import expression: .expression
 import legacy_material: .v0_material
 
-let presets = {a:"aa",e:"ee",i:"ih",o:"oh",u:"ou",blink:"blink",joy:"happy",angry:"angry",
+pub let presets = {a:"aa",e:"ee",i:"ih",o:"oh",u:"ou",blink:"blink",joy:"happy",angry:"angry",
     sorrow:"sad",fun:"relaxed",lookup:"lookUp",lookdown:"lookDown",lookleft:"lookLeft",lookright:"lookRight",
     blink_l:"blinkLeft",blink_r:"blinkRight",neutral:"neutral"}
+pub fn legacy_preset(name: string) any^ {
+    let matches = [for (key,value in presets where value == name) string(key)^];
+    if (len(matches) == 0) null else matches[0]
+}
+pub let color_properties = {'_Color':"color",'_EmissionColor':"emissionColor",'_ShadeColor':"shadeColor",
+    '_RimColor':"rimColor",'_OutlineColor':"outlineColor"}
+pub fn legacy_color_property(kind: string) any^ {
+    let matches = [for (key,value in color_properties where value == kind) string(key)^];
+    if (len(matches) == 0) null else matches[0]
+}
 
 fn convert_bind(bind, nodes, meshes) array^ {
     let weight = if (bind.weight == null) 100 else bind.weight
@@ -20,7 +30,7 @@ fn convert_bind(bind, nodes, meshes) array^ {
 fn material_bind(bind, materials) map^ {
     let checked = if (not (bind is map and bind.materialName is string and bind.propertyName is string and
         t.vector(bind.targetValue,4)^)) raise error("vrm 0: invalid material expression binding")
-    let kind = {'_Color':"color",'_EmissionColor':"emissionColor",'_ShadeColor':"shadeColor",'_RimColor':"rimColor",'_OutlineColor':"outlineColor"}[bind.propertyName]
+    let kind = color_properties[bind.propertyName]
     let supported = if (kind == null and bind.propertyName != "_MainTex_ST")
         raise error("vrm 0: unsupported material expression property")
     let matches = [for (i, material in materials where material.name == bind.materialName) i]
@@ -30,7 +40,7 @@ fn material_bind(bind, materials) map^ {
      textures:if (kind != null) [] else [for (index in matches)
         {material:index,scale:[values[0],values[1]],offset:[values[2],1-values[1]-values[3]]}]}
 }
-fn convert_group(group, nodes, meshes, materials) map^ {
+pub fn convert_group(group, nodes, meshes, materials) map^ {
     let checked = if (not (group is map) or (group.isBinary != null and not (group.isBinary is bool)))
         raise error("vrm 0: invalid blend shape group")
     let preset = if (group.presetName is string) presets[group.presetName] else null

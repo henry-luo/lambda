@@ -42,3 +42,8 @@ let bad_outline_mix = s.validate(scene({mtoon:true,'mtoon-outline-mix':2})) ^ {^
 let bare_outline = s.validate(scene({'mtoon-outline-mode':'world'})) ^ {^.message};
 [s.validate(outline)^,contains(bad_outline_mode,"MToon"),contains(bad_outline_width,"MToon"),
  contains(bad_outline_mix,"MToon"),contains(bare_outline,"MToon")]
+;
+let good_gi = scene({mtoon:true,'mtoon-gi-equalization':0.4})
+let bad_gi = s.validate(scene({mtoon:true,'mtoon-gi-equalization':1.1})) ^ {^.message}
+let non_toon_gi = s.validate(scene({'mtoon-gi-equalization':0.4})) ^ {^.message};
+[s.validate(good_gi)^,contains(bad_gi,"MToon"),contains(non_toon_gi,"MToon")]

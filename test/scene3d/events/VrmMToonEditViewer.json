@@ -1,0 +1,161 @@
+{
+  "name": "VRM MToon factor editing",
+  "viewport": {
+    "width": 1140,
+    "height": 940
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "wait",
+      "ms": 200
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "name": "before"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-mtoon-value"
+      },
+      "text": "0.25",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-mtoon-apply"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-material-0"
+      },
+      "attribute": "mtoon-gi-equalization",
+      "equals": "0.25"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "reference": "before",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-save-status"
+      },
+      "equals": "Unsaved changes"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-undo"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-material-0"
+      },
+      "attribute": "mtoon-gi-equalization",
+      "equals": "0.9"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "reference": "before",
+      "count": {
+        "max": 0
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-value').value === '0.9'"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-redo"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-material-0"
+      },
+      "attribute": "mtoon-gi-equalization",
+      "equals": "0.25"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-value').value === '0.25'"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#model-scene",
+      "reference": "before",
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-mtoon-value"
+      },
+      "text": "2",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-mtoon-apply"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-material-0"
+      },
+      "attribute": "mtoon-gi-equalization",
+      "equals": "0.25"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-save-path"
+      },
+      "text": "temp/glb-vrm/viewer-gi-edited.vrm",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-save"
+      }
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrm-save-status"
+      },
+      "equals": "Saved"
+    },
+    {
+      "type": "assert_file",
+      "path": "temp/glb-vrm/viewer-gi-edited.vrm",
+      "exists": true
+    }
+  ]
+}

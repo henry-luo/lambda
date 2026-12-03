@@ -20,6 +20,10 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-317"></a>
+
+- [RI-317 — Numeric state writes leave the DOM live value stale](<Radiant_Issue_Ledger (fixed).md#ri-317>).
+
 <a id="ri-316"></a>
 
 - [RI-316 — Retained skin-bind replay rebuilds the scene projection](<Radiant_Issue_Ledger (fixed).md#ri-316>).

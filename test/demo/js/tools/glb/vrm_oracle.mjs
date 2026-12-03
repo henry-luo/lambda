@@ -25,7 +25,7 @@ const vrm = result.userData.vrm;
 assert.ok(vrm, 'VRM plugin must recognize the model');
 assert.equal(vrm.meta.name, expectedName);
 assert.equal(vrm.humanoid.getRawBoneNode('hips')?.name, 'hips');
-assert.equal(vrm.humanoid.getRawBoneNode('head')?.name, 'head');
+assert.equal(vrm.humanoid.getRawBoneNode('head')?.name, autoMask === '--role-viewer' ? 'alternate_head' : 'head');
 if (expectedHeadIndex != null) {
     assert.ok(vrm.humanoid.getRawBoneNode('head') === await result.parser.getDependency('node', Number(expectedHeadIndex)),
         'head must reference the expected glTF node');
@@ -75,6 +75,28 @@ if (autoMask === '--shade-texture') {
     const json = JSON.parse(bytes.subarray(20,20+jsonLength).toString('utf8').trim());
     assert.equal(json.materials[0].extensions.VRMC_materials_mtoon.shadeMultiplyTexture.index,1);
     console.log('three-vrm: retargeted shade texture and transform loaded');
+}
+if (autoMask === '--texture-add-remove') {
+    let material;
+    result.scene.traverse(node => { if (node.material?.isMToonMaterial) material = node.material; });
+    assert.ok(material?.rimMultiplyTexture, 'added rim texture must load');
+    assert.equal(material.shadeMultiplyTexture, null, 'removed shade texture must stay absent');
+    console.log('three-vrm: added rim and removed shade texture loaded');
+}
+if (autoMask === '--matrix-edit') {
+    const node = await result.parser.getDependency('node', 8);
+    node.updateMatrix();
+    const expected = [-2,0,0,0,0,1,0,0,0,0,3,0,1,2,3,1];
+    for (const [actual, value] of node.matrix.elements.map((entry, i) => [entry, expected[i]]))
+        assert.ok(Math.abs(actual - value) < 1e-6, 'matrix-authored node must retain its edited transform');
+    console.log('Three.js: edited signed-scale node matrix matches');
+}
+if (autoMask === '--gi' || autoMask === '--gi-viewer') {
+    let material;
+    result.scene.traverse(node => { if (node.material?.isMToonMaterial) material = node.material; });
+    assert.ok(material?.isMToonMaterial);
+    assert.ok(Math.abs(material.giEqualizationFactor-(autoMask === '--gi' ? 0.75 : 0.25))<1e-6);
+    console.log('three-vrm: edited MToon GI equalization factor loaded');
 }
 if (autoMask === '--edited-first-person') {
     assert.deepEqual(vrm.firstPerson.meshAnnotations.slice(0, 2).map(annotation => annotation.type),

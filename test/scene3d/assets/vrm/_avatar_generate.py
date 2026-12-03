@@ -13,6 +13,12 @@ def solid_png(rgba):
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0)) +
             chunk(b'IDAT', zlib.compress(b'\x00' + bytes(rgba))) + chunk(b'IEND', b''))
 
+def write_glb_document(path, document, remaining):
+    raw = json.dumps(document, separators=(',', ':')).encode()
+    raw += b' ' * (-len(raw) % 4)
+    header = b'glTF' + struct.pack('<II', 2, 20 + len(raw) + len(remaining))
+    path.write_bytes(header + struct.pack('<I4s', len(raw), b'JSON') + raw + remaining)
+
 here = pathlib.Path(__file__).resolve().parent
 (here / 'mtoon-shade.png').write_bytes(solid_png([128, 128, 128, 255]))
 (here / 'mtoon-shift.png').write_bytes(solid_png([128, 0, 0, 255]))
@@ -77,6 +83,16 @@ container = b'glTF' + struct.pack('<II', 2, 20 + len(raw) + len(remaining))
 container += struct.pack('<I4s', len(raw), b'JSON') + raw + remaining
 (here / 'avatar.vrm').write_bytes(container)
 
+# An unmapped intermediary permits a validated alternate head role in the viewer.
+role_avatar = json.loads(json.dumps(document))
+role_avatar['extensions']['VRMC_vrm']['lookAt'] = {'type': 'expression'}
+head = roles['head']
+intermediary = len(role_avatar['nodes'])
+spine = role_avatar['nodes'][roles['spine']]
+spine['children'] = [intermediary if child == head else child for child in spine['children']]
+role_avatar['nodes'].append({'name': 'alternate head', 'children': [head]})
+write_glb_document(here / 'avatar-role-edit.vrm', role_avatar, remaining)
+
 # VRM 0.0 is a separate retained format; the role list retains legacy thumb names.
 legacy = json.loads(json.dumps(document))
 legacy['extensionsUsed'] = [name for name in legacy['extensionsUsed'] if name != 'VRMC_vrm'] + ['VRM']
@@ -119,11 +135,14 @@ legacy_eyes['nodes'][roles['head']]['children'] = [left_eye, right_eye]
 legacy_eyes['extensions']['VRM']['humanoid']['humanBones'].extend([
     {'bone': 'leftEye', 'node': left_eye}, {'bone': 'rightEye', 'node': right_eye}])
 legacy_eyes['extensions']['VRM']['firstPerson'] = {'lookAtTypeName': 'Bone'}
-legacy_eyes_json = json.dumps(legacy_eyes, separators=(',', ':')).encode()
-legacy_eyes_json += b' ' * (-len(legacy_eyes_json) % 4)
-legacy_eyes_glb = b'glTF' + struct.pack('<II', 2, 20 + len(legacy_eyes_json) + len(remaining))
-legacy_eyes_glb += struct.pack('<I4s', len(legacy_eyes_json), b'JSON') + legacy_eyes_json + remaining
-(here / 'avatar-v0-eyes.vrm').write_bytes(legacy_eyes_glb)
+write_glb_document(here / 'avatar-v0-eyes.vrm', legacy_eyes, remaining)
+legacy_asymmetric = json.loads(json.dumps(legacy_eyes))
+legacy_asymmetric['extensions']['VRM']['firstPerson'].update({
+    'lookAtVerticalUp': {'yRange': 20}, 'lookAtVerticalDown': {'yRange': 40}})
+write_glb_document(here / 'avatar-v0-eyes-asymmetric.vrm', legacy_asymmetric, remaining)
+legacy_curved = json.loads(json.dumps(legacy_asymmetric))
+legacy_curved['extensions']['VRM']['firstPerson']['lookAtVerticalDown']['curve'] = [0, 0, 0, 0, 1, 1, 0, 0]
+write_glb_document(here / 'avatar-v0-eyes-curved.vrm', legacy_curved, remaining)
 
 # Legacy secondary animation owns a root and its descendants, including terminal tails.
 legacy_spring = json.loads(json.dumps(legacy))
@@ -185,16 +204,25 @@ motion_glb = b'glTF' + struct.pack('<II', 2, 20 + len(motion_json) + len(remaini
 motion_glb += struct.pack('<I4s', len(motion_json), b'JSON') + motion_json + remaining
 (here / 'avatar-motion.vrma').write_bytes(motion_glb)
 
-# A yaw key tests legacy expression gaze independently of a roll-only track.
-gaze_motion_bin = bytearray(remaining)
+# A non-rest first key proves unload restores authored transforms, not the first frame.
+nonrest_bin = bytearray(remaining)
+nonrest_accessor = motion['accessors'][motion['animations'][0]['samplers'][1]['output']]
+nonrest_view = motion['bufferViews'][nonrest_accessor['bufferView']]
+nonrest_offset = 8 + nonrest_view.get('byteOffset', 0) + nonrest_accessor.get('byteOffset', 0)
+struct.pack_into('<4f', nonrest_bin, nonrest_offset, 0, math.sin(.2), 0, math.cos(.2))
+write_glb_document(here / 'avatar-motion-nonrest.vrma', motion, nonrest_bin)
+
+# Yaw and pitch keys test legacy gaze independently of the original roll-only track.
 gaze_accessor = motion['accessors'][motion['animations'][0]['samplers'][0]['output']]
 gaze_view = motion['bufferViews'][gaze_accessor['bufferView']]
 gaze_offset = 8 + gaze_view.get('byteOffset', 0) + gaze_accessor.get('byteOffset', 0)
-for frame, angle in enumerate([0, .4, 0]):
-    struct.pack_into('<4f', gaze_motion_bin, gaze_offset + frame * 16, 0, math.sin(angle / 2), 0, math.cos(angle / 2))
-gaze_glb = b'glTF' + struct.pack('<II', 2, 20 + len(motion_json) + len(gaze_motion_bin))
-gaze_glb += struct.pack('<I4s', len(motion_json), b'JSON') + motion_json + gaze_motion_bin
-(here / 'avatar-motion-gaze.vrma').write_bytes(gaze_glb)
+for axis, filename in ((1, 'avatar-motion-gaze.vrma'), (0, 'avatar-motion-pitch.vrma')):
+    gaze_motion_bin = bytearray(remaining)
+    for frame, angle in enumerate([0, .4, 0]):
+        quaternion = [0, 0, 0, math.cos(angle / 2)]
+        quaternion[axis] = math.sin(angle / 2)
+        struct.pack_into('<4f', gaze_motion_bin, gaze_offset + frame * 16, *quaternion)
+    write_glb_document(here / filename, motion, gaze_motion_bin)
 
 # This clip omits look-at, which the initial VRM 0.x retarget profile rejects.
 legacy_motion = json.loads(json.dumps(motion))
@@ -245,12 +273,10 @@ toon = json.loads(json.dumps(document))
 toon['materials'][0]['extensions'] = {'KHR_materials_unlit': {}, 'VRMC_materials_mtoon': {
     'specVersion': '1.0', 'shadeColorFactor': [0.05, 0.2, 0.8],
     'shadingShiftFactor': 0.1, 'shadingToonyFactor': 0.8}}
-toon['extensionsUsed'].extend(['KHR_materials_unlit', 'VRMC_materials_mtoon'])
-toon_json = json.dumps(toon, separators=(',', ':')).encode()
-toon_json += b' ' * (-len(toon_json) % 4)
-toon_glb = b'glTF' + struct.pack('<II', 2, 20 + len(toon_json) + len(remaining))
-toon_glb += struct.pack('<I4s', len(toon_json), b'JSON') + toon_json + remaining
-(here / 'avatar-mtoon.vrm').write_bytes(toon_glb)
+for extension in ('KHR_materials_unlit', 'VRMC_materials_mtoon'):
+    if extension not in toon['extensionsUsed']:
+        toon['extensionsUsed'].append(extension)
+write_glb_document(here / 'avatar-mtoon.vrm', toon, remaining)
 
 # The same material uses separate core texture references and transforms for both maps.
 toon_maps = json.loads(json.dumps(toon))
@@ -259,21 +285,26 @@ toon_spec['shadeMultiplyTexture'] = {'index': 0, 'extensions': {'KHR_texture_tra
 toon_spec['shadingShiftTexture'] = {'index': 0, 'scale': .5}
 if 'KHR_texture_transform' not in toon_maps['extensionsUsed']:
     toon_maps['extensionsUsed'].append('KHR_texture_transform')
-maps_json = json.dumps(toon_maps, separators=(',', ':')).encode()
-maps_json += b' ' * (-len(maps_json) % 4)
-maps_glb = b'glTF' + struct.pack('<II', 2, 20 + len(maps_json) + len(remaining))
-maps_glb += struct.pack('<I4s', len(maps_json), b'JSON') + maps_json + remaining
-(here / 'avatar-mtoon-texture.vrm').write_bytes(maps_glb)
+write_glb_document(here / 'avatar-mtoon-texture.vrm', toon_maps, remaining)
 
 # A VRM 1.0 expression changes the retained MToon shade factor.
 toon_expression = json.loads(json.dumps(toon_maps))
 toon_expression['extensions']['VRMC_vrm']['expressions']['preset']['happy']['materialColorBinds'] = [
     {'material': 0, 'type': 'shadeColor', 'targetValue': [1, 0, 0, 1]}]
-toon_expression_json = json.dumps(toon_expression, separators=(',', ':')).encode()
-toon_expression_json += b' ' * (-len(toon_expression_json) % 4)
-toon_expression_glb = b'glTF' + struct.pack('<II', 2, 20 + len(toon_expression_json) + len(remaining))
-toon_expression_glb += struct.pack('<I4s', len(toon_expression_json), b'JSON') + toon_expression_json + remaining
-(here / 'avatar-mtoon-expression.vrm').write_bytes(toon_expression_glb)
+write_glb_document(here / 'avatar-mtoon-expression.vrm', toon_expression, remaining)
+
+# A leading standard material verifies that editing uses source material indices.
+toon_nonfirst = json.loads(json.dumps(toon_expression))
+toon_nonfirst['materials'].insert(0, {'name': 'Unused standard material'})
+for mesh in toon_nonfirst['meshes']:
+    for primitive in mesh['primitives']:
+        if 'material' in primitive:
+            primitive['material'] += 1
+for group in ('preset', 'custom'):
+    for expression in toon_nonfirst['extensions']['VRMC_vrm']['expressions'].get(group, {}).values():
+        for binding in expression.get('materialColorBinds', []) + expression.get('textureTransformBinds', []):
+            binding['material'] += 1
+write_glb_document(here / 'avatar-mtoon-nonfirst.vrm', toon_nonfirst, remaining)
 
 # The same avatar with a source-relative external glTF buffer exercises URL resolution.
 bin_size, bin_kind = struct.unpack_from('<I4s', remaining)

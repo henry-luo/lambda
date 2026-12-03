@@ -17,7 +17,8 @@ fn collider(source, count) map^ {
     let shape = source.shape
     let checked = if (not (source is map and source.node is int and source.node >= 0 and source.node < count and
         shape is map and ((shape.sphere is map and shape.capsule == null) or
-        (shape.capsule is map and shape.sphere == null)))) raise error("vrm spring: invalid collider")
+        (shape.capsule is map and shape.sphere == null))) or not spring.source_collider_shape_valid(shape)^)
+        raise error("vrm spring: invalid collider")
     let kind = if (shape.sphere != null) "sphere" else "capsule"
     let data = shape[kind]
     let unsupported = if (source.extensions != null or shape.extensions != null or data.extensions != null)

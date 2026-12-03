@@ -307,3 +307,18 @@ pub pn apply_frame(owner, loaded: map, target: map, clip_index: int, seconds, op
     let applied = expression.apply_edits(owner,prepared.changes)^
     return {states:prepared.states,rotations:prepared.rotations}
 }
+
+// Restore every projected source node touched by the motion and its expression bindings.
+pub fn rest_edits(target: map, changes: array, expressions: map) array^ {
+    let nodes = model.nodes(target.scene)^
+    let source = target.document.json.nodes
+    let pose = [for (change in changes where change.attribute == "quaternion" or change.attribute == "position",
+        let matches = [for (node in nodes where node.id == change.id and node["gltf-node"] is int) node],
+        let checked = if (len(matches) != 1) raise error("vrma: cannot restore missing source node"),
+        let local = constraints.local_trs(source,matches[0]["gltf-node"],{})^)
+        {id:change.id,attribute:change.attribute,value:if (change.attribute == "quaternion") local.rotation else local.translation}];
+    [*pose,*expression.edits(expressions)]
+}
+pub pn apply_rest(owner, target: map, changes: array, expressions: map) {
+    return expression.apply_edits(owner,rest_edits(target,changes,expressions)^)
+}

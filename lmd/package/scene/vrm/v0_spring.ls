@@ -2,6 +2,7 @@
 import glb: lambda.scene.glb
 import graph: .projection
 import t: lambda.scene.transform
+import spring_document: .spring_document
 
 fn direction(value, fallback, reverse_z = false) array^ {
     let checked = if (value != null and not (value is map)) raise error("vrm 0: invalid spring vector")
@@ -80,4 +81,53 @@ pub fn project(document: element, reverse_forward = false) element^ {
         glb.replace_json(document,{*:json,nodes:[*augmented,*tails],
             extensions:{*:json.extensions,VRMC_springBone:extension}})^
     }
+}
+
+// VRM 0 traverses every child and shares settings across a whole bone group.
+pub fn unproject(document: element) map^ {
+    let json = document.json, nodes = json.nodes
+    let profile = spring_document.profile(document)^
+    let checked = if (profile == null or not (nodes is array)) raise error("vrm 0: expected current spring profile")
+    let chains = profile.springs, colliders = profile.colliders, groups = profile.colliderGroups
+    let invalid_chain = [for (chain in chains where len(chain.joints)^ < 2) chain]
+    let checked_chains = if (len(invalid_chain) > 0) raise error("vrm 0: spring requires a terminal joint")
+    let terminals = [for (chain in chains) chain.joints[len(chain.joints)^-1].node]
+    let paths = [for (chain in chains) for (i in 0 to len(chain.joints)^-2,
+        let current = chain.joints[i].node, let next = chain.joints[i+1].node,
+        let children = if (nodes[current].children == null) [] else nodes[current].children
+        where children != [next] or nodes[current].mesh != null or nodes[current].skin != null) current]
+    let invalid_terminal = [for (index in terminals, let node = nodes[index],
+        let children = if (node.children == null) [] else node.children
+        where not (children is array and len(children)^ == 0) or node.mesh != null or node.skin != null or node.camera != null) index]
+    let terminal_offsets = [for (index in terminals) tail_offset(nodes[index])^]
+    let skins = if (json.skins == null) [] else json.skins
+    let checked_skins = if (not (skins is array) or any([for (skin in skins)
+        not (skin is map and skin.joints is array) or any([for (joint in skin.joints)
+            not (joint is int and joint >= 0 and joint < len(nodes)^)]) or
+        (skin.skeleton != null and not (skin.skeleton is int and skin.skeleton >= 0 and skin.skeleton < len(nodes)^))]))
+        raise error("vrm 0: skin references cannot be checked safely")
+    let role_nodes = [for (role,bone in json.extensions.VRMC_vrm.humanoid.humanBones) bone.node]
+    let referenced = [for (index in terminals where contains(role_nodes,index)^ or
+        any([for (skin in skins) skin.skeleton == index or (skin.joints is array and contains(skin.joints,index)^)]) or
+        any([for (collider in colliders) collider.node == index])) index]
+    let animated = glb.animation_targets_nodes(json,terminals)^
+    let checked_graph = if (len(paths) > 0 or len(invalid_terminal) > 0 or len(referenced) > 0 or animated)
+        raise error("vrm 0: spring traversal or terminal node is not representable")
+    let unequal = [for (chain in chains, let first = chain.joints[0].settings)
+        for (i in 0 to len(chain.joints)^-2 where chain.joints[i].settings != first) i]
+    let checked_settings = if (len(unequal) > 0) raise error("vrm 0: spring joint settings must match")
+    let selected = unique([for (group in groups) for (index in group.colliders) index])
+    let unmapped = if (len(selected) != len(colliders)) raise error("vrm 0: ungrouped spring collider is unsupported")
+    let legacy_groups = [for (group in groups, let entries = [for (index in group.colliders) colliders[index]],
+        let node = entries[0].node,
+        let checked = if (any([for (entry in entries) entry.type != "sphere" or entry.node != node]))
+            raise error("vrm 0: collider groups need spheres on one node"))
+        {node:node,colliders:[for (entry in entries) {offset:{x:entry.offset[0],y:entry.offset[1],z:0-entry.offset[2]},radius:entry.radius}]}]
+    let legacy_chains = [for (chain in chains, let settings = chain.joints[0].settings)
+        {bones:[chain.joints[0].node],stiffiness:settings.stiffness,dragForce:settings.dragForce,
+            gravityPower:settings.gravityPower,gravityDir:{x:settings.gravityDir[0],y:settings.gravityDir[1],z:settings.gravityDir[2]},
+            hitRadius:settings.hitRadius,*:(if (chain.center == null) {} else {center:chain.center}),
+            *:(if (chain.name == null) {} else {comment:chain.name}),
+            *:(if (len(chain.colliderGroups) == 0) {} else {colliderGroups:chain.colliderGroups})}];
+    {boneGroups:legacy_chains,colliderGroups:legacy_groups}
 }

@@ -52,6 +52,30 @@ pub fn settings(options: map) map^ {
     {stiffness:stiffness,dragForce:drag,gravityDir:gravity,gravityPower:power,hitRadius:radius}
 }
 
+// Source validation preserves unknown fields while checking present known values.
+pub fn source_joint_valid(source) bool^ {
+    if (not (source is map)) false else {
+        let fields = ["stiffness","dragForce","gravityDir","gravityPower","hitRadius"]
+        let keys = [for (key,value in source) string(key)^]
+        let nulls = any([for (key in fields where contains(keys,key)^) source[key] == null])
+        let options = map([for (key in fields where contains(keys,key)^) (key,source[key])]);
+        not nulls and (settings(options) ^ { null }) != null
+    }
+}
+pub fn source_collider_shape_valid(shape) bool^ {
+    if (not (shape is map)) false else {
+        let keys = [for (key,value in shape) string(key)^]
+        let kinds = [for (kind in ["sphere","capsule"] where contains(keys,kind)^) kind]
+        if (len(kinds) != 1 or not (shape[kinds[0]] is map)) false else {
+            let kind = kinds[0], data = shape[kind]
+            let fields = [for (key,value in data) string(key)^]
+            let vectors = if (kind == "capsule") ["offset","tail"] else ["offset"];
+            all([for (field in vectors where contains(fields,field)^) t.vector(data[field],3)^]) and
+                (not contains(fields,"radius")^ or (t.numeric(data.radius) and data.radius >= 0))
+        }
+    }
+}
+
 // All vectors and collider positions are world-space; restWorld maps the joint's rest-local space to world.
 pub fn step(joint_state: map, frame: map, options: map, delta) map^ {
     let current = joint_state.current, previous = joint_state.previous, axis = joint_state.axis, initial = joint_state.restRotation

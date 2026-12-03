@@ -7,6 +7,14 @@ import source_references: .source_references
 import first_person: .first_person
 
 let thumb_v1 = ["leftThumbMetacarpal","rightThumbMetacarpal"]
+// VRM 0 calls the metacarpal proximal and the proximal joint intermediate.
+let renamed_roles = {leftThumbProximal:"leftThumbMetacarpal",rightThumbProximal:"rightThumbMetacarpal",
+    leftThumbIntermediate:"leftThumbProximal",rightThumbIntermediate:"rightThumbProximal"}
+pub fn role_to_v1(role: string) string => if (renamed_roles[role] == null) role else renamed_roles[role]
+pub fn role_to_v0(role: string) string^ {
+    let matched = [for (key,value in renamed_roles where value == role) string(key)^];
+    if (len(matched) == 0) role else matched[0]
+}
 let roles = [*[for (role in humanoid.roles, let label = string(role)^ where not contains(thumb_v1,label)^) label],
     "leftThumbIntermediate","rightThumbIntermediate"]
 let text_fields = ["title","version","author","contactInformation","reference","otherPermissionUrl","otherLicenseUrl"]
@@ -90,8 +98,8 @@ pub fn expression_updates(loaded: map, values: map) map^ => expressions.updates(
 pub pn apply_expressions(owner, loaded: map, values: map) {
     return expressions.apply_all(owner,loaded,values)
 }
-let first_person_flags = {Auto:"auto",Both:"both",FirstPersonOnly:"firstPersonOnly",ThirdPersonOnly:"thirdPersonOnly"}
-fn annotation_map(first, meshes) map^ {
+pub let first_person_flags = {Auto:"auto",Both:"both",FirstPersonOnly:"firstPersonOnly",ThirdPersonOnly:"thirdPersonOnly"}
+pub fn annotation_map(first, meshes) map^ {
     let annotations = if (first.meshAnnotations == null) [] else first.meshAnnotations
     let checked = if (not (first is map and meshes is array and annotations is array) or
         first.extensions != null or any([for (entry in annotations) entry.extensions != null]))

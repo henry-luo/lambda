@@ -1,11 +1,33 @@
 pub fn numeric(v) bool => v is number and abs(v) <= 3.4028234e38
 pub fn vector(v, size) bool => v is array and len(v) == size and all([for (x in v) numeric(x)])
 
+// Validate known glTF texture-transform fields while retaining unknown fields.
+pub fn texture_transform_valid(mapping) bool^ {
+    if (not (mapping is map)) false else {
+        let fields = [for (key,value in mapping) string(key)^];
+        (not contains(fields,"offset")^ or vector(mapping.offset,2)) and
+        (not contains(fields,"scale")^ or vector(mapping.scale,2)) and
+        (not contains(fields,"rotation")^ or numeric(mapping.rotation)) and
+        (not contains(fields,"texCoord")^ or (mapping.texCoord is int and mapping.texCoord >= 0))
+    }
+}
+
 // the linear determinant also decides winding when a transform is baked into geometry.
 pub fn determinant(m) number => m[0] * (m[5] * m[10] - m[9] * m[6]) -
     m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2])
 pub fn affine(m) bool^ => vector(m, 16) and m[3] == 0 and m[7] == 0 and m[11] == 0 and m[15] == 1 and
     abs(determinant(m)) >= 0.0000000001
+
+// glTF permits signed or zero scale, but a node matrix must not contain shear.
+pub fn decomposable_trs(m) bool^ {
+    if (not vector(m,16) or m[3] != 0 or m[7] != 0 or m[11] != 0 or m[15] != 1) false
+    else {
+        let lengths = [for (c in 0 to 2) sqrt(sum([for (r in 0 to 2) m[c*4+r]*m[c*4+r]]))]
+        let dots = [for (pair in [[0,1],[0,2],[1,2]], let a = lengths[pair[0]], let b = lengths[pair[1]])
+            if (a == 0 or b == 0) 0 else abs(sum([for (r in 0 to 2) (m[pair[0]*4+r]/a)*(m[pair[1]*4+r]/b)]))];
+        all([for (dot in dots) dot <= 0.00001])
+    }
+}
 
 pub fn matrix(position, rotation, scale) array^ {
     let checked = if (not vector(position, 3) or not vector(rotation, 3) or not vector(scale, 3) or any([for (x in scale) x == 0]))

@@ -1,1 +1,1 @@
-{ seeded_default: "seeded", empty_default: "", write_ok: true, seeded_live: "typed", attr_unchanged: "seeded", write_empty: true, empty_live: "hello", free: null}
+{ seeded_default: "seeded", empty_default: "", write_ok: true, seeded_live: "typed", attr_unchanged: "seeded", write_empty: true, empty_live: "hello", number_write: true, number_live: "0.25", number_default: "1", number_second: true, number_second_live: "-3", number_invalid: true, number_sanitized: "", free: null}

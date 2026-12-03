@@ -8147,6 +8147,66 @@ TEST_F(Scene3dTest, MToonMatcapUsesGeneratedCoordinatesWithoutMeshUvs) {
     EXPECT_NE(strstr(scene3d_diagnostic(root),"absent texture coordinate"),nullptr);
 }
 
+TEST_F(Scene3dTest, MToonGiEqualizationBlendsDirectionalIndirectLight) {
+    attr(camera,"type","orthographic");attr(camera,"view_height","4");attr(root,"background","#000000");
+    auto* sky=element("light",root);attr(sky,"type","hemisphere");attr(sky,"ground-color","#000000");
+    DomElement* materials[2];
+    for (unsigned i=0;i<2;i++) {
+        auto* object=buffer_quad("standard");auto* geometry=object->first_child->as_element();
+        attr(object,"position",i?"1 0 0":"-1 0 0");attr(object,"scale",".4 .4 .4");
+        attr(geometry,"normals",i?"0 -1 0 0 -1 0 0 -1 0 0 -1 0":"0 1 0 0 1 0 0 1 0 0 1 0");
+        materials[i]=object->last_child->as_element();attr(materials[i],"mtoon","true");
+        attr(materials[i],"mtoon-gi-equalization","0");
+    }
+    auto* image=snapshot();ASSERT_NE(image,nullptr);
+    const uint8_t* up=(const uint8_t*)image->pixels+64*image->pitch+32*4;
+    const uint8_t* down=(const uint8_t*)image->pixels+64*image->pitch+96*4;
+    unsigned directional_up=up[0],directional_down=down[0];
+    EXPECT_GT(directional_up,100u);EXPECT_LT(directional_down,5u);
+    for (auto* material:materials) attr(material,"mtoon-gi-equalization",".5");
+    image=snapshot();ASSERT_NE(image,nullptr);
+    up=(const uint8_t*)image->pixels+64*image->pitch+32*4;
+    down=(const uint8_t*)image->pixels+64*image->pitch+96*4;
+    EXPECT_NEAR(up[0],srgb_byte(.75f/(float)M_PI),2);
+    EXPECT_NEAR(down[0],srgb_byte(.25f/(float)M_PI),2);
+    for (auto* material:materials) attr(material,"mtoon-gi-equalization","1");
+    image=snapshot();ASSERT_NE(image,nullptr);
+    up=(const uint8_t*)image->pixels+64*image->pitch+32*4;
+    down=(const uint8_t*)image->pixels+64*image->pitch+96*4;
+    EXPECT_NEAR(up[0],down[0],1);EXPECT_GT(up[0],directional_down);EXPECT_LT(up[0],directional_up);
+    attr(materials[0],"mtoon-gi-equalization","1.1");
+    EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
+    EXPECT_NE(strstr(scene3d_diagnostic(root),"MToon"),nullptr);
+}
+
+TEST_F(Scene3dTest, MToonGiEqualizationAveragesImageBasedLighting) {
+    attr(camera,"type","orthographic");attr(camera,"view_height","4");attr(root,"background","#000000");
+    auto* environment=element("environment",root);attr(environment,"id","gi-room");attr(root,"environment","gi-room");
+    for (unsigned i=0;i<2;i++) {
+        auto* wall=mesh("plane",i?"#0000ff":"#ff0000","basic",environment);
+        attr(wall,"position",i?"0 -1 0":"0 1 0");attr(wall,"rotation","1.57079632679 0 0");
+        attr(wall,"scale","8 8 1");attr(wall->last_child->as_element(),"side","double");
+    }
+    DomElement* materials[2];
+    for (unsigned i=0;i<2;i++) {
+        auto* object=buffer_quad("standard");auto* geometry=object->first_child->as_element();
+        attr(object,"position",i?"1 0 0":"-1 0 0");attr(object,"scale",".4 .4 .4");
+        attr(geometry,"normals",i?"0 -1 0 0 -1 0 0 -1 0 0 -1 0":"0 1 0 0 1 0 0 1 0 0 1 0");
+        materials[i]=object->last_child->as_element();attr(materials[i],"mtoon","true");
+        attr(materials[i],"mtoon-gi-equalization","0");
+    }
+    auto* image=snapshot();ASSERT_NE(image,nullptr);
+    const uint8_t* up=(const uint8_t*)image->pixels+64*image->pitch+32*4;
+    const uint8_t* down=(const uint8_t*)image->pixels+64*image->pitch+96*4;
+    EXPECT_GT(up[0],up[2]);EXPECT_GT(down[2],down[0]);
+    for (auto* material:materials) attr(material,"mtoon-gi-equalization","1");
+    image=snapshot();ASSERT_NE(image,nullptr);
+    up=(const uint8_t*)image->pixels+64*image->pitch+32*4;
+    down=(const uint8_t*)image->pixels+64*image->pitch+96*4;
+    EXPECT_NEAR(up[0],down[0],1);EXPECT_NEAR(up[2],down[2],1);
+    EXPECT_GT(up[0],0);EXPECT_GT(up[2],0);
+}
+
 TEST_F(Scene3dTest, MToonOutlineExpandsBackFacesAndValidatesMode) {
     attr(root,"background","#000000");
     auto* object=mesh("box","#000000","standard");auto* material=object->last_child->as_element();
@@ -8255,6 +8315,52 @@ TEST_F(Scene3dTest, MToonUvAnimationUsesSceneClockAndPreservesAudioClockWork) {
     ASSERT_TRUE(scene3d_runtime_clock_work(runtime,true));attr(material,"mtoon-uv-scroll-x","0");ASSERT_NE(snapshot(),nullptr);
     ASSERT_TRUE(scene3d_runtime_pause(runtime,false));ASSERT_TRUE(scene3d_runtime_advance(runtime,.1));
     Scene3dRuntimeStats stats={};ASSERT_TRUE(scene3d_runtime_stats(runtime,&stats));EXPECT_GT(stats.time,0);
+}
+
+TEST_F(Scene3dTest, MToonUvAnimationUpdatesMaskedShadowCoverage) {
+    mesh("plane","#ff0000","lambert");
+    auto* light=element("light",root);attr(light,"type","directional");attr(light,"position","3 0 3");
+    attr(light,"cast-shadow","true");attr(light,"shadow-map-size","512");
+    auto* caster=buffer_quad("standard");auto* geometry=caster->first_child->as_element();
+    auto* material=caster->last_child->as_element();
+    attr(caster,"position",".75 0 .75");attr(caster,"scale",".4 .4 .4");attr(caster,"cast-shadow","true");
+    attr(geometry,"uvs",".1 .1 .1 .1 .1 .1 .1 .1");
+    auto* texture=map_texture("uv-shadow","test/scene3d/assets/fidelity/layers.png");
+    map_texture("uv-shadow-mask","test/scene3d/assets/vrm/mtoon-shade.png");
+    attr(texture,"wrap-s","10497");attr(material,"texture","uv-shadow");attr(material,"mtoon","true");
+    attr(material,"alpha-mode","mask");attr(material,"alpha-cutoff",".75");attr(material,"side","double");
+    attr(material,"mtoon-uv-mask-texture","uv-shadow-mask");attr(material,"mtoon-uv-scroll-x","2");
+    auto* image=snapshot();ASSERT_NE(image,nullptr);
+    const uint8_t* p=(const uint8_t*)image->pixels+64*image->pitch+64*4;unsigned initial=p[0];
+    Scene3dStats before={},after={};ASSERT_TRUE(scene3d_stats(root,&before));
+    ASSERT_TRUE(scene3d_runtime_step(scene3d_runtime(root),60));image=snapshot();ASSERT_NE(image,nullptr);
+    p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    ASSERT_TRUE(scene3d_stats(root,&after));EXPECT_GT(after.shadow_passes,before.shadow_passes);
+    EXPECT_NE(p[0],initial);
+}
+
+TEST_F(Scene3dTest, MToonUvAnimationUsesMaskCoordinateSetBeforeTextureTransform) {
+    auto* object=buffer_quad("standard");auto* geometry=object->first_child->as_element();
+    auto* material=object->last_child->as_element();
+    attr(geometry,"uvs",".1 .6 .1 .6 .1 .6 .1 .6");
+    attr(geometry,"uvs1",".1 .1 .1 .1 .1 .1 .1 .1");
+    auto* color=map_texture("uv-color","test/scene3d/assets/fidelity/colors.png");
+    attr(color,"uv-set","1");attr(color,"uv-transform",".5 0 .25 0 1 0");
+    auto* mask=map_texture("uv-mask","test/scene3d/assets/fidelity/colors.png");attr(mask,"uv-set","0");
+    attr(material,"color","#000000");attr(material,"mtoon","true");attr(material,"mtoon-rim","#ffffff");
+    attr(material,"mtoon-rim-mix","0");attr(material,"mtoon-rim-power","0");
+    attr(material,"mtoon-rim-texture","uv-color");attr(material,"mtoon-uv-mask-texture","uv-mask");
+    attr(material,"mtoon-uv-scroll-x","1");
+    auto* image=snapshot();ASSERT_NE(image,nullptr);
+    const uint8_t* p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    uint8_t original[3]={p[0],p[1],p[2]};
+    auto* runtime=scene3d_runtime(root);ASSERT_TRUE(scene3d_runtime_step(runtime,60));
+    image=snapshot();ASSERT_NE(image,nullptr);p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    EXPECT_EQ(p[0],original[0]);EXPECT_EQ(p[1],original[1]);EXPECT_EQ(p[2],original[2]);
+    // The second UV set samples the mask's blue texel; the transformed color then crosses a texel boundary.
+    attr(mask,"uv-set","1");image=snapshot();ASSERT_NE(image,nullptr);
+    p=(const uint8_t*)image->pixels+64*image->pitch+64*4;
+    EXPECT_TRUE(p[0]!=original[0] || p[1]!=original[1] || p[2]!=original[2]);
 }
 
 TEST_F(Scene3dTest, MToonTransparentDepthWritesAndQueueOffsetsControlOverlap) {

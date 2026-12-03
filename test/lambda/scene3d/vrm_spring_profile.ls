@@ -70,11 +70,59 @@ let bad_joint_source = vrm.write_document(retained_spring({specVersion:"1.0",spr
 let bad_group_ref = vrm.write_document(retained_spring({specVersion:"1.0",springs:[{joints:[{node:0}],colliderGroups:[0]}]})^) ^ {^.message}
 let broad = retained_spring({specVersion:"1.0",extensions:{EXAMPLE:{kept:true}},springs:[{
     center:roles.rightFoot,joints:[{node:roles.hips},{node:roles.head}]}]})^
-let broad_saved = vrm.parse_document(vrm.write_document(broad)^)^;
+let bad_center_ancestry = vrm.write_document(broad) ^ {^.message}
+let broad_valid = retained_spring({specVersion:"1.0",extensions:{EXAMPLE:{kept:true}},springs:[{
+    center:roles.hips,joints:[{node:roles.hips},{node:roles.head}]}]})^
+let broad_saved = vrm.parse_document(vrm.write_document(broad_valid)^)^;
 [contains(bad_collider_source,"collider node"),contains(bad_group_source,"collider group index"),
  contains(bad_joint_source,"spring joint"),contains(bad_group_ref,"collider group index"),
- broad_saved.json.extensions.VRMC_springBone.extensions.EXAMPLE.kept,
- broad_saved.json.extensions.VRMC_springBone.springs[0].center == roles.rightFoot]
+ contains(bad_center_ancestry,"center ancestry"),broad_saved.json.extensions.VRMC_springBone.extensions.EXAMPLE.kept,
+ broad_saved.json.extensions.VRMC_springBone.springs[0].center == roles.hips]
+;
+let invalid_spring_parameters = [{dragForce:2},{dragForce:null},{hitRadius:-1},{stiffness:-1},
+    {gravityPower:-1},{gravityDir:[0,1]},{gravityDir:null}]
+let invalid_joint_results = [for (parameter in invalid_spring_parameters,
+    let source = {specVersion:"1.0",springs:[{joints:[{node:roles.hips,*:parameter}]}]},
+    let result = vrm.write_document(retained_spring(source)^) ^ {^.message}) contains(result,"joint parameters")]
+let invalid_shapes = [{},{sphere:{},capsule:{}},{sphere:{radius:-1}},
+    {capsule:{tail:[0,1]}},{sphere:{offset:null}},{sphere:null}]
+let invalid_shape_results = [for (shape in invalid_shapes,
+    let source = {specVersion:"1.0",colliders:[{node:roles.hips,shape:shape}]},
+    let result = vrm.write_document(retained_spring(source)^) ^ {^.message}) contains(result,"collider shape")]
+let extended_shape = retained_spring({specVersion:"1.0",colliders:[{node:roles.hips,
+    shape:{sphere:{radius:0.1,extras:{keep:true}},extensions:{EXAMPLE:{value:1}}}}],
+    springs:[{joints:[{node:roles.hips,extensions:{EXAMPLE:{value:2}}}]}]})^
+let extended_saved = vrm.parse_document(vrm.write_document(extended_shape)^)^;
+[all(invalid_joint_results),all(invalid_shape_results),
+ extended_saved.json.extensions.VRMC_springBone.colliders[0].shape.extensions.EXAMPLE.value == 1,
+ extended_saved.json.extensions.VRMC_springBone.springs[0].joints[0].extensions.EXAMPLE.value == 2]
+;
+let invalid_spring_envelopes = [null,{}, {specVersion:1},{specVersion:"1.0",colliders:null},
+    {specVersion:"1.0",springs:[]},{specVersion:"1.0",colliderGroups:null}]
+let invalid_spring_envelope_results = [for (extension in invalid_spring_envelopes,
+    let result = vrm.write_document(retained_spring(extension)^) ^ {^.message}) contains(result,"spring")]
+let future_spring = retained_spring({specVersion:"2.0",future:{kept:true}})^
+let future_spring_saved = vrm.parse_document(vrm.write_document(future_spring)^)^;
+[all(invalid_spring_envelope_results),future_spring_saved.json.extensions.VRMC_springBone.future.kept]
+;
+let invalid_paths = [
+    {specVersion:"1.0",springs:[{joints:[{node:roles.head},{node:roles.rightFoot}]}]},
+    {specVersion:"1.0",springs:[{joints:[{node:roles.hips},{node:roles.hips}]}]},
+    {specVersion:"1.0",springs:[{center:roles.hips,joints:[{node:roles.head}]},
+        {joints:[{node:roles.hips}]}]}]
+let invalid_path_results = [for (source in invalid_paths,
+    let result = vrm.write_document(retained_spring(source)^) ^ {^.message}) contains(result,"ancestry")];
+all(invalid_path_results)
+;
+let invalid_fields = [
+    {specVersion:"1.0",springs:[{name:null,joints:[{node:roles.hips}]}]},
+    {specVersion:"1.0",springs:[{center:null,joints:[{node:roles.hips}]}]},
+    {specVersion:"1.0",springs:[{colliderGroups:null,joints:[{node:roles.hips}]}]},
+    {specVersion:"1.0",colliders:[{node:roles.hips,shape:{sphere:{}}}],
+        colliderGroups:[{name:null,colliders:[0]}]}]
+let invalid_field_results = [for (source in invalid_fields,
+    let result = vrm.write_document(retained_spring(source)^) ^ {^.message}) contains(result,"vrm references")];
+all(invalid_field_results)
 ;
 let collider_source = retained_spring({specVersion:"1.0",colliders:[
     {node:roles.hips,shape:{sphere:{radius:0.1,extras:{kept:true}}}},

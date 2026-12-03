@@ -2,6 +2,7 @@
 import assets: .asset
 import transform: .transform
 import graph: .gltf_graph
+import vec: .camera
 import media: lambda.doc.media
 
 pub fn load(source, options = {}) element^ => assets.load(source, options)^
@@ -42,6 +43,34 @@ pub fn edit_node_transform(document: element, index: int, changes: map) element^
         raise error("glb: invalid node transform")
     let revised_nodes = [for (i in 0 to len(nodes)^ - 1) if (i == index) updated else nodes[i]];
     replace_json(document, {*:json, nodes:revised_nodes})^
+}
+
+// Refuse unsafe animation records before checking source node identities.
+pub fn animation_targets_nodes(json: map, indices: array) bool^ {
+    let animations = if (json.animations == null) [] else json.animations
+    let checked = if (not (animations is array) or has_extensions(animations)^ or
+        any([for (animation in animations) not (animation is map and animation.channels is array) or
+            any([for (channel in animation.channels) not (channel is map and channel.target is map) or
+                (channel.target.node != null and not (channel.target.node is int and json.nodes is array and
+                    channel.target.node >= 0 and channel.target.node < len(json.nodes)^))])]))
+        raise error("glb: animation references cannot be checked safely");
+    any([for (animation in animations) for (channel in animation.channels) contains(indices,channel.target.node)^])
+}
+
+// Keep matrix-authored nodes in matrix form; glTF forbids matrix animation targets.
+pub fn edit_node_matrix(document: element, index: int, matrix: array) element^ {
+    let json = document.json, nodes = json.nodes
+    let checked = if (name(document) != 'glb-document' or not (json is map and nodes is array) or
+        index < 0 or index >= len(nodes)^ or not (nodes[index] is map))
+        raise error("glb: invalid document or node index")
+    let node = nodes[index]
+    let safe = if (node.matrix == null or node.translation != null or node.rotation != null or node.scale != null or node.extensions != null)
+        raise error("glb: expected an unextended matrix-authored node")
+    let valid = if (not transform.decomposable_trs(matrix)^) raise error("glb: matrix must be decomposable to TRS")
+    let targeted = if (animation_targets_nodes(json,[index])^)
+        raise error("glb: animated nodes cannot use a matrix")
+    let revised_nodes = [for (i, item in nodes) if (i == index) {*:item,matrix:matrix} else item];
+    replace_json(document,{*:json,nodes:revised_nodes})^
 }
 
 // Node weights override mesh defaults without renumbering shared morph targets.
@@ -140,6 +169,74 @@ fn has_extensions(value, depth=0) bool^ {
         (string(key)^ == "extensions" and item != null) or has_extensions(item,depth+1)^])
     else if (value is array) any([for (item in value) has_extensions(item,depth+1)^])
     else false
+}
+// Complete a right-handed basis when zero scale leaves one or more axes unspecified.
+fn singular_rotation(matrix, lengths) array^ {
+    let axes = [for (column in 0 to 2) if (lengths[column] == 0) null
+        else [for (row in 0 to 2) matrix[column*4+row]/lengths[column]]]
+    let count = len([for (axis in axes where axis != null) axis])
+    let complete = if (count == 0) [[1,0,0],[0,1,0],[0,0,1]]
+        else if (count == 1) {
+            let index = if (axes[0] != null) 0 else if (axes[1] != null) 1 else 2
+            let axis = axes[index]
+            let guide = if (abs(axis[0]) < 0.9) [1,0,0] else [0,1,0]
+            let second = vec.unit(vec.cross(guide,axis))^;
+            if (index == 0) [axis,second,vec.cross(axis,second)]
+            else if (index == 1) [vec.cross(axis,second),axis,second]
+            else [second,vec.cross(axis,second),axis]
+        } else if (axes[0] == null) [vec.cross(axes[1],axes[2]),axes[1],axes[2]]
+        else if (axes[1] == null) [axes[0],vec.cross(axes[2],axes[0]),axes[2]]
+        else [axes[0],axes[1],vec.cross(axes[0],axes[1])]
+    let basis = [*[for (column in 0 to 2) *[*complete[column],0]],0,0,0,1];
+    transform.quaternion_normalize(transform.quaternion_from_matrix(basis)^)
+}
+// Extension payloads can point at the representation being removed.
+fn conversion_node(document, index) map^ {
+    let json = document.json, nodes = json.nodes
+    let checked = if (name(document) != 'glb-document' or not (json is map and nodes is array) or
+        index < 0 or index >= len(nodes)^ or not (nodes[index] is map))
+        raise error("glb: invalid document or node index")
+    let safe = if (has_extensions(json)^ or (json.extensionsUsed != null and
+        (not (json.extensionsUsed is array) or len(json.extensionsUsed) > 0)) or
+        (json.extensionsRequired != null and (not (json.extensionsRequired is array) or len(json.extensionsRequired) > 0)))
+        raise error("glb: extended documents cannot convert node transforms safely");
+    nodes[index]
+}
+// Preserve the local transform when converting a static, unextended matrix node to TRS.
+pub fn node_matrix_to_trs(document: element, index: int) element^ {
+    let json = document.json
+    let nodes = json.nodes
+    let node = conversion_node(document,index)^, matrix = node.matrix
+    let validated = edit_node_matrix(document,index,matrix)^
+    let lengths = [for (column in 0 to 2) sqrt(sum([for (row in 0 to 2) matrix[column*4+row]*matrix[column*4+row]]))]
+    let scale = [if (transform.determinant(matrix)^ < 0) 0-lengths[0] else lengths[0],lengths[1],lengths[2]]
+    let translation = [matrix[12],matrix[13],matrix[14]]
+    let rotation = if (any([for (length in lengths) length == 0])) singular_rotation(matrix,lengths)^
+        else transform.quaternion_normalize(transform.quaternion_from_matrix(matrix)^)
+    let recomposed = transform.compose(translation,rotation,scale)
+    let checked_roundtrip = if (any([for (i in 0 to 15) abs(matrix[i]-recomposed[i]) > 0.000001*max(1,abs(matrix[i]))]))
+        raise error("glb: matrix cannot be converted to TRS without changing the transform")
+    let fields = map([for (key, value in node where string(key)^ != "matrix") (string(key)^,value)])
+    let revised = {*:fields,translation:translation,rotation:rotation,scale:scale}
+    let updated = [for (i, item in nodes) if (i == index) revised else item];
+    replace_json(document,{*:json,nodes:updated})^
+}
+// glTF animation channels cannot target a node authored as a matrix.
+pub fn node_trs_to_matrix(document: element, index: int) element^ {
+    let node = conversion_node(document,index)^
+    let keys = [for (key, value in node) string(key)^]
+    let checked = if (any([for (key in ["translation","rotation","scale"] where contains(keys,key)^) node[key] == null]))
+        raise error("glb: invalid null node transform")
+    let translation = if (node.translation == null) [0,0,0] else node.translation
+    let rotation = if (node.rotation == null) [0,0,0,1] else node.rotation
+    let scale = if (node.scale == null) [1,1,1] else node.scale
+    let validated = edit_node_transform(document,index,{translation:translation,rotation:rotation,scale:scale})^
+    let matrix = transform.compose(translation,rotation,scale)
+    let fields = map([for (key, value in node where not contains(["translation","rotation","scale"],string(key)^)^)
+        (string(key)^,value)])
+    let updated = [for (i, item in document.json.nodes) if (i == index) {*:fields,matrix:matrix} else item]
+    let converted = replace_json(document,{*:document.json,nodes:updated})^;
+    edit_node_matrix(converted,index,matrix)^
 }
 fn node_children(node) array^ => if (node.children == null) [] else node.children
 fn with_children(node, children) map^ {

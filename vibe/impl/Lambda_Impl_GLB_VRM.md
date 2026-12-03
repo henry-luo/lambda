@@ -16,6 +16,317 @@ the formal-spec and design-document process before implementation.
 
 ## Current checkpoint
 
+- **2026-12-03 color editor in progress:** the viewer now has RGB factor
+  controls and expression-aware projected updates. A basic edit/undo smoke
+  passes (`color-stop-smoke.log`), as does the existing numeric editor replay
+  (`color-stop-view.log`); 13 GLB/VRM package scripts pass in all three tiers
+  (`commit-package-{auto,jit,interp}.log`). This change needs dedicated regression coverage for
+  active expressions, all color fields, save/reopen and
+  fresh aggregate gates before it can be claimed complete. The aggregate
+  results below predate this edit (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 reverse spring conversion:** a bounded 1.0 profile maps direct
+  chains with uniform active-joint settings to 0.x root groups, and maps
+  sphere collider groups attached to one node. The 0.x traversal additionally
+  simulates the leaf terminal; it is reported and the converter rejects
+  terminals referenced by humanoid roles, skins, animation or colliders.
+  Branches, unequal settings, capsules, ungrouped colliders and opaque fields
+  are refused. A required `VRMC_springBone` becomes required legacy `VRM`.
+  Converted single-joint/collider and multi-joint fixtures pass the official
+  0.x schema; the collider output has zero Khronos errors and 26 warnings
+  (`reverse-spring-{schema,gltf}.log`). three-vrm matches the source active
+  joint rotations and world matrices for 30 steps in both fixtures
+  (`reverse-spring-final-{three,multi-three}.log`); a native playback/reset replay
+  passes four assertions (`reverse-spring-view.log`). All 13 GLB/VRM scripts
+  pass in all tiers after sharing GLB animation-reference validation and
+  adding malformed skin checks (`reverse-spring-stable-{auto,jit,interp}.log`),
+  with matching selected source hashes. The post-change Lambda baseline passes
+  5,248/5,248 (`reverse-spring-final-lambda.log`), and Scene3D passes 192
+  viewer and 681 native cases (`reverse-spring-final-scene.log`), both with
+  matching selected source hashes. The full Radiant baseline passes with
+  8,262 passes, 295 partial and 20 skipped cases and no failures
+  (`radiant-stable-gate.log`); selected rendering, input, package and Scene3D
+  source and fixture hashes match (`radiant-stable-{before,after}.sha`)
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 legacy spring conversion:** the live 0.x spring adapter now also
+  converts supported roots, settings and sphere colliders to 1.0. Source node
+  indices stay stable; explicit terminal nodes, source-field replacement and
+  potential simulation differences are listed in the acceptance plan. If the
+  source requires VRM, the converted spring and projected MToon/texture
+  extensions retain that requirement. Unknown legacy fields and unsafe
+  hierarchies are refused. The converted fixtures pass the official VRM
+  schemas and the multi-joint result has zero glTF errors and 25 warnings
+  (`spring-conversion-schema.log`, `spring-conversion-gltf.log`). A one-joint
+  fixture, both with and without an active sphere collision, matches pinned
+  three-vrm joint rotations and world matrices within 1e-6 over 30 fixed steps
+  (`spring-{single,collider}-three.log`); removing the collider changes the
+  sampled result (`spring-collider-effect.log`). A two-joint chain diverges
+  by up to 0.05644 in a matrix or quaternion component over the same steps
+  (`spring-conversion-drift.log`): three-vrm 3.5.5 evaluates the explicit
+  terminal against a stale child world matrix, while the 0.x loader uses an
+  implicit terminal (`spring-conversion-lengths.log`). The converter reports
+  this limitation; it does not claim trajectory parity. A native VRMA
+  playback/reset replay passes four assertions (`spring-conversion-view.log`).
+  All 13 GLB/VRM scripts pass in auto, JIT and interpreter modes with matching
+  selected source hashes (`spring-package-final-{auto,jit,interp}.log`); the
+  regenerated single-joint and collider outputs pass three-vrm and schemas
+  (`spring-final-{single,collider,schema}.log`). The Lambda baseline passes
+  5,248/5,248 (`spring-lambda-gate.log`), and Scene3D passes 192 viewer and
+  681 native cases (`spring-scene-gate.log`), with matching selected source
+  hashes. Reverse spring conversion remains open
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 reverse shared texture transforms:** UV0 MToon maps can now
+  share one offset and scale when converting 1.0 to 0.x. Different transforms,
+  rotation and other UV sets are refused. Known texture-transform extensions
+  are admitted only in retained glTF data; opaque avatar extensions still
+  block conversion. The source and converted fixture pass official schemas;
+  the converted file has zero Khronos errors and 26 warnings
+  (`reverse-transform-{schema,gltf}.log`). three-vrm agrees on material and
+  expression factors and texture transforms; its 320×320 renders have identical
+  RGB pixels at weights 0, 0.5 and 1 (`reverse-transform-{three,pixels}.log`).
+  A native viewer expression/animation replay passes six assertions
+  (`reverse-transform-view.log`). The known-field texture-transform check is
+  shared with retained-document validation; all 13 GLB/VRM scripts pass in
+  all tiers (`reverse-transform-shared-{auto,jit,interp}.log`), and the
+  regenerated output passes schema and three-vrm checks
+  (`reverse-transform-shared-{schema,three}.log`). An aggregate was interrupted
+  to remove duplicate validation; the post-refactor Lambda baseline passes
+  5,248/5,248 (`shared-lambda-gate.log`) with matching selected source hashes.
+  The post-refactor Scene3D aggregate passes 192 viewer and 681 native cases
+  (`shared-scene-gate.log`) with matching selected source hashes
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 reverse MToon textures:** untransformed UV0 base, shade, rim,
+  MatCap, outline-width, UV-mask, normal and emissive texture references map
+  to 0.x with their original indices; normal scale is retained. Other UV sets,
+  transforms and unsupported texture properties are refused. Three focused
+  scripts pass in all tiers (`reverse-texture-{auto,jit,interp}.log`). Source
+  and converted files pass official schemas; the converted file has zero
+  Khronos errors and 27 warnings (`reverse-texture-{schema,gltf}.log`).
+  three-vrm matches material factors, texture presence/transforms and expression
+  values (`reverse-texture-three.log`); a simple 320×320 render has identical
+  RGB pixels at three expression weights (`reverse-texture-pixels.log`), and
+  the native viewer passes five assertions (`reverse-texture-view.log`). The
+  aggregates below precede this texture extension (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 reverse MToon:** untextured VRM 1.0 MToon factors with
+  representable shading and zero queue offset map to 0.x properties; removed
+  extension fields and approximate shading are reported. Textures, non-default
+  matcap factors, nonzero queue offsets and opaque data are refused. Three
+  affected scripts pass in all tiers (`reverse-toon-final-{auto,jit,interp}.log`).
+  All 13 GLB/VRM package scripts pass in all three tiers
+  (`reverse-toon-full-{auto,jit,interp}.log`). Both files pass official schemas
+  and Khronos validation with zero errors and 26 warnings each, and three-vrm
+  matches factors and expression weights (`reverse-toon-{schema,three}.log`,
+  `reverse-toon-{source,converted}-gltf.log`). A simple 320×320 fixture yields
+  identical RGB pixels at weights 0, 0.5 and 1, with 21,146 foreground pixels
+  (`reverse-toon-pixels.log`); a native viewer replay passes five assertions
+  (`reverse-toon-view-final.log`). The Lambda baseline passes 5,248/5,248
+  with loopback access (`reverse-lambda-network.log`) and Scene3D passes 192
+  viewer and 681 native cases (`reverse-scene-gate.log`); selected source
+  hashes match before and after both runs. The initial sandboxed Lambda run
+  failed network-dependent cases (`reverse-lambda-gate.log`). Textured reverse
+  conversion and other extensions remain open (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 reverse material expressions:** supported VRM 1.0 color and
+  texture-transform bindings map to legacy name-based bindings. Materials that
+  share a name must all have the same binding; missing names, incomplete or
+  differing bindings, unsupported color kinds and null transforms are refused.
+  Three focused package scripts pass all tiers
+  (`current-material-final-{auto,jit,interp}.log`). The source and converted
+  fixtures pass their schemas and three-vrm agrees at expression weights 0,
+  0.5 and 1 (`current-material-final-{schema,three}.log`); the converted file
+  passes six native-viewer assertions (`current-material-view.log`). Reverse
+  MToon, other extension conversion and post-change aggregates remain open
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 legacy MToon conversion:** supported 0.x MToon materials and
+  material color/texture expression bindings now project to 1.0. The conversion
+  plan enumerates replaced legacy and glTF material fields and reports the
+  approximate shading projection; unsupported shaders and opaque data are
+  refused. Projection also rejects dangling or non-object glTF texture indices.
+  Three affected package scripts pass in all tiers
+  (`version-mtoon-final-{auto,jit,interp}.log`). The saved fixture passes VRM
+  schemas and glTF validation with zero errors (`version-mtoon-final-{schema,gltf}.log`),
+  and three-vrm matches material factors and expression bindings at three weights
+  (`version-mtoon-final-three.log`). In fixed 320×320 headless renders, all
+  RGB pixels match at weights 0, 0.5 and 1, with 21,146–23,498 foreground pixels
+  (`version-mtoon-final-pixels.log`, `version-mtoon-converted.png`). The native
+  viewer passes six expression and animation assertions (`version-mtoon-view.log`).
+  The full Scene3D gate passes 192/192 viewer and 681/681 native cases with
+  matching selected source hashes (`conversion-scene-gate.log`,
+  `conversion-scene-{before,after}.sha`). Reverse MToon conversion, other
+  shaders and the post-conversion Lambda aggregate remain open
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 look-at conversion:** linear bone and expression gaze ranges,
+  types and offsets convert both ways; the legacy Z offset is reversed. A
+  VRM 0.x first-person record with no gaze type produces the bone default used
+  by three-vrm, and the inferred or newly introduced default is reported in
+  the loss plan. Before this fix the converted file dropped that default
+  (`version-first-gaze-before.log`, `version-first-gaze-after.log`). Nonlinear
+  legacy curves and inputs outside the 1.0 range are rejected. Three affected
+  scripts pass in all tiers (`version-look-{auto,jit,interp}.log`); independent
+  schemas and three-vrm comparisons cover bone and expression gaze at three
+  angles and offset mapping (`version-look-{schema,three}.log`,
+  `version-expression-look-{schema,three}.log`). Three-vrm's asymmetric
+  vertical-pitch difference remains documented above; broader look-at and
+  avatar-extension conversion remains open. All 13 GLB/VRM package scripts pass
+  all tiers (`version-look-full-{auto,jit,interp}.log`), and eight affected
+  viewer cases pass (`version-look-view.log`). Converted 0.x and 1.0 files also
+  pass four-assertion real-viewer morph and VRMA gaze replays
+  (`version-converted{0,1}-view.log`, `version-look-converted{0,1}-view.log`);
+  post-change aggregate gates remain open
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 first-person conversion:** mesh visibility annotations now map
+  in both directions. VRM 0.x mesh annotations expand to every referencing
+  node; conversion to 0.x requires all instances of a mesh to have the same
+  explicit flag. A legacy first-person bone must be the humanoid head. Three focused package tests pass in all
+  tiers (`version-first-{auto,jit,interp}.log`). Both source and converted
+  fixtures pass VRM schemas, and three-vrm confirms first/third-person layers
+  for all three explicit visibility modes in both directions
+  (`version-first-schema.log`, `version-first-three.log`). A head-weighted
+  skin also retains the automatic first-person triangle mask in three-vrm in
+  both directions (`version-first-auto-schema.log`, `version-first-auto-three.log`).
+  Broader avatar-extension conversion remains open (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 current morph conversion:** supported VRM 1.0 preset and custom
+  morph expressions now map to 0.x. Conversion requires identical bindings on
+  every node sharing a mesh and refuses incomplete or unequal bindings,
+  unmapped presets, material bindings and non-default overrides. Three affected
+  scripts pass all tiers (`current-morph-conversion-{auto,jit,interp}.log`).
+  Both source and converted fixtures pass the official schemas, and three-vrm
+  matches preset expression weights and sampled morph geometry at three
+  settings (`current-morph-schema.log`, `current-morph-three.log`). Broader
+  expression and avatar-extension conversion remain open. All 13 GLB/VRM
+  package scripts pass all tiers (`version-expression-full-{auto,jit,interp}.log`),
+  seven affected viewer cases pass (`version-expression-view.log`), and final
+  regenerated conversion outputs pass schemas and independent three-vrm checks
+  (`version-expression-final-schema.log`, `version-final-three.log`,
+  `legacy-morph-final-three.log`, `current-morph-final-three.log`). The last
+  full Lambda and Scene3D aggregates predate version conversion
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 legacy morph conversion:** VRM 0.x preset and custom morph
+  expressions now map to 1.0, expanding a mesh binding to all source nodes and
+  converting percentage weights. The plan reports dropped legacy preset
+  labels and other source details; reserved custom names and material bindings
+  are refused. Three affected scripts pass all tiers
+  (`legacy-morph-validated-{auto,jit,interp}.log`), including a shared-mesh
+  fixture. The converted fixture passes the VRM schema and three-vrm matches
+  its preset expression weights and sampled morph geometry at three settings
+  (`legacy-morph-schema.log`, `legacy-morph-three.log`). Broader expression
+  and avatar-extension conversion remain open
+  (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 bounded version conversion:** `vrm.plan_version_conversion` and
+  `vrm.convert_version` support a single-scene core-avatar profile in both
+  directions. Callers supply validated target metadata, inspect every replaced
+  metadata field and the scene-root adjustment, and explicitly accept the
+  reported changes. Source indices and chunks are retained, thumb names map
+  through the same table as VRMA retargeting, and a half-turn adjusts the
+  forward direction. Nonlinear look-at, unmapped expression features, reverse MToon, springs,
+  constraints, other extensions and opaque extras are rejected rather than dropped. Four
+  affected package tests pass all tiers (`version-thumbs-{auto,jit,interp}.log`).
+  The four source and converted fixtures pass the official VRM schemas
+  (`version-schema.log`); converted GLBs have zero Khronos errors and 26/25
+  warnings, including the legacy `VRM` extension-name warning
+  (`version-gltf{0,1}.log`). Pinned three-vrm compares
+  15 bone world transforms and sampled skinned vertices at three animation
+  times in both directions (`version-three-animated.log`). Broader conversion
+  of avatar extensions, representative real assets and post-change aggregate
+  gates remain open (**D9.3.4**, **S12.1.1v5**).
+
+- **2026-12-03 VRM 0.x expressions:** retained writing checks group names,
+  preset enums, binary flags, binding arrays, morph weights and material
+  binding value types. The preset table is shared with the runtime adapter;
+  schema-valid custom presets and unsupported data remain retained. Three
+  affected package scripts pass all tiers (`legacy-expression-final-{auto,jit,interp}.log`).
+  The official 0.x schema accepts a valid output and rejects invalid enum and
+  flag values (`legacy-expression-{valid,invalid}.log`); three-vrm reloads the
+  valid file (`legacy-expression-three.log`). All 13 GLB/VRM package scripts
+  pass all tiers (`vrm-legacy-writer-{auto,jit,interp}.log`), and six affected
+  viewer cases pass (`vrm-legacy-writer-view.log`). Full 0.x schema validation
+  remains open. The post-change Lambda baseline passes 5,248/5,248 with matching
+  selected source hashes (`writer-lambda-gate.log`, `writer-gate-{before,after}.sha`);
+  the broader post-change Scene3D gate remains open (**D9.3.4**).
+
+- **2026-12-03 VRM 0.x secondary data:** retained writing now checks the
+  legacy schema's secondary-animation arrays, spring numeric fields, named
+  vector components and collider records. Legacy numeric ranges remain those
+  of the 0.x schema; this source check does not impose 1.0 simulation bounds.
+  Three affected package tests pass in all tiers
+  (`legacy-secondary-{auto,jit,interp}.log`). The official 0.x schema accepts
+  a valid saved file and rejects a wrong-type value
+  (`legacy-secondary-{valid,invalid}.log`), and three-vrm reloads the valid
+  file (`legacy-secondary-three.log`). Full legacy schema validation and
+  post-change aggregate gates remain open (**D9.3.4**).
+
+- **2026-12-03 VRM spring hierarchy:** retained export now checks that each
+  spring joint descends from its predecessor, its center is the first joint or
+  an ancestor, and its center is outside all other chains' joint descendants,
+  as specified by [VRMC_springBone](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_springBone-1.0/README.md#center-space).
+  A sibling-branch center previously serialized
+  (`spring-ancestry-before.log`); it now fails explicitly. Five package tests
+  pass all three tiers (`spring-ancestry-{auto,jit,interp}.log`); 12 GLB/VRM
+  package scripts plus the MToon package test also pass all tiers
+  (`vrm-writer-hierarchy-{auto,jit,interp}.log`, `vrm-mtoon-hierarchy-{auto,jit,interp}.log`),
+  and four affected viewer cases pass (`spring-ancestry-view.log`). The pinned
+  real avatar still writes, passes its extension schemas and reloads in
+  three-vrm (`spring-ancestry-real-{save,schema,three}.log`). Broader
+  post-change gates remain open (**D9.3.4**).
+
+- **2026-12-03 VRM constraint writer:** retained output now checks known
+  1.0 constraint axes and weights using the same rules as runtime evaluation,
+  preserving optional extension payloads. An invalid aim axis and weight were
+  previously serialized (`constraint-writer-before.log`); they are now
+  refused. Four GLB/VRM package tests pass in all three tiers
+  (`constraint-writer-{auto,jit,interp}.log`), and official extension schemas
+  accept a valid output and reject both invalid values
+  (`constraint-schema-valid.log`, `constraint-schema-invalid.log`). Four
+  spring and constraint viewer cases pass (`spring-constraint-view.log`). Full
+  schema validation and post-change aggregate gates remain open (**D9.3.4**).
+- **2026-12-03 writer envelopes:** present spring and node-constraint
+  extensions now require an object and text version; known 1.0 spring arrays
+  and constraint alternatives reject explicit nulls and invalid structure.
+  Unknown versions remain retained. Four package scripts pass all tiers
+  (`spring-constraint-envelope-{auto,jit,interp}.log`), and four affected
+  viewer cases pass (`spring-constraint-envelope-view.log`). The pinned
+  three-vrm twist sample saves with zero errors across its 29 extension
+  schemas and reloads with 57 morphs, 57 spring joints and 14 constraints
+  (`real-spring-constraint-schema.log`, `real-spring-constraint-three.log`).
+  Full schema validation and post-change aggregates remain open (**D9.3.4**).
+
+- **2026-12-03 VRM spring writer:** source validation now checks present
+  spring joint parameters and collider shape values using shared spring
+  validation, while retaining opaque optional extensions. A `dragForce:2`
+  document formerly wrote bytes (`spring-writer-invalid-before.log`); it is
+  now rejected. Four focused GLB/VRM package tests pass in all three tiers
+  (`spring-writer-{auto,jit,interp}.log`). The official VRM schema accepts the
+  valid retained output and rejects the original invalid value
+  (`spring-schema-valid.log`, `spring-schema-invalid.log`). Full VRM schema
+  validation and the broader regression gates after this change remain open
+  (**D9.3.4**).
+
+- **2026-12-03 M3 point/line export:** lambda-input now emits glTF modes 0,
+  1 and 3 for untextured basic buffer drawables with unit screen size. It
+  rejects unsupported styling, per-vertex sizes, UVs and deformation rather than dropping them;
+  geometry and mesh caches distinguish topology. The owner model suite passes
+  83/83 within the passing input baseline (`temp/glb-vrm/drawable-input-network.log`);
+  the sandboxed attempt could not bind its HTTP fixtures. The exported GLB has
+  no Khronos validator issues (`drawable-validator-final.log`), Three.js loads
+  all three modes with the authored positions and color (`drawable-three-final.log`),
+  and the package golden passes all three execution tiers
+  (`drawable-package-final-{auto,jit,interp}.log`). Rasterization itself depends
+  on the target viewer. The Scene3D gate passes 192/192 viewer and 681/681
+  native cases (`drawable-scene-gate.log`), and the Lambda baseline passes
+  5,248/5,248 (`drawable-lambda-baseline.log`); the selected exporter and
+  viewer source hashes agree before and after both runs. The other milestone
+  gates remain open (**D9.1.1v4**, **D9.5.6v2**).
+
 - **Updated:** 2026-12-02; `/Users/henryluo/Projects/Lambda-opus`, branch
   `master`, base `bf9a2c8cf`; package names and paths rechecked after the
   scene rename. Inspect current status before implementation; preserve any edits.
@@ -54,6 +365,30 @@ the formal-spec and design-document process before implementation.
   edited avatar reopens in Three.js and three-vrm with zero Khronos glTF errors
   (`temp/glb-vrm/glb-node-three-transform.log`, `glb-node-three.log`,
   `glb-node-validator.log`); this is not complete VRM validation.
+  `glb.edit_node_matrix` now updates an existing unextended matrix-authored
+  node without changing animation or binary chunks. It accepts signed and
+  zero scales, and rejects shear, perspective, animation targets and opaque
+  animation extensions under the [glTF node transform rules](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#transformations).
+  Shared TRS decomposition validation also serves the humanoid hierarchy
+  checks. The GLB and humanoid package tests pass in all three execution
+  tiers (`node-matrix-{auto,jit,interp}.log`); an edited VRM has zero glTF
+  errors and zero extension-schema errors and its signed-scale node matrix
+  matches Three.js (`node-matrix-validator.log`, `node-matrix-schema.log`,
+  `node-matrix-three.log`). glTF reported 26 existing warnings. Explicit
+  `node_matrix_to_trs` now converts a static matrix node in an
+  unextended document, validating its recomposed transform and preserving
+  indices and chunks. It rejects animation targets and opaque references;
+  extended matrices remain open. It completes an
+  orthonormal frame for zero scales; signed, rotated and zero-scale cases pass
+  in three execution tiers (`matrix-trs-singular-{auto,jit,interp}.log`);
+  Three.js independently composes seven singular cases and the resulting GLB
+  passes Khronos validation (`singular-three.log`, `singular-validator.log`).
+  Three.js confirms the world
+  matrix and the Khronos validator reports no errors or warnings on the saved
+  result (`matrix-trs-three.log`, `matrix-trs-validator.log`). The reverse
+  `node_trs_to_matrix` conversion checks TRS and uses the same reference
+  restrictions; three-tier tests and independent Three.js/Khronos checks pass
+  (`trs-matrix-{auto,jit,interp,three,validator}.log`).
   Dynamic Lambda maps, including a virtual root, serialize with JSON-compatible
   text keys after the owner fix in LI-145; non-text keys are rejected.
   VRM core projection resolves external buffer and image URIs against the
@@ -79,7 +414,21 @@ the formal-spec and design-document process before implementation.
   preserves other role fields and chunks. A role-edited fixture reopens with
   the selected head node in three-vrm and has zero Khronos glTF errors
   (`temp/glb-vrm/role-edit-three.log`, `role-edit-validator.log`); this is not
-  full VRM validation. `check_humanoid_hierarchy` checks the
+  full VRM validation. The viewer now selects and edits humanoid roles, keeps
+  them in undo/redo history and saves a role-edited avatar; its 29-event replay
+  passes 12 assertions (`role-ui-final.log`). The saved avatar passes official
+  extension schemas and Khronos validation with zero errors and 25 warnings,
+  and three-vrm resolves the edited head node (`role-ui-schema.log`,
+  `role-ui-validator.log`, `role-ui-three.log`). Role changes are blocked while
+  native playback runs or VRMA is loaded. Unload restores source node poses and
+  current expression controls; a non-rest first frame verifies restoration in
+  both avatar versions (`motion-unload-{v1,v0}.log`), and its package tests pass
+  in all execution tiers (`motion-rest-{auto,jit,interp}.log`). After the role
+  editor and initial writer checks, the full Scene3D gate passes 192 viewer/event
+  and 681 native tests with matching source hashes (`scene3d-role-gate.log`,
+  `scene3d-role-{before,after}.sha`); later render-queue validation and the
+  Lambda baseline remain to be qualified by a fresh aggregate run.
+  `check_humanoid_hierarchy` checks the
   nearest mapped ancestry, mandatory optional parents, direct positive scales,
   and malformed or multiply parented child references; intermediate unmapped
   nodes are allowed. Matrix-authored bones must be decomposable to positive,
@@ -142,7 +491,7 @@ the formal-spec and design-document process before implementation.
   passed with both identity and nonuniform instance scales. All seven MToon
   native tests pass (`mtoon-outline-frustum-before.log`,
   `mtoon-outline-instance.log`). Broader animated, lighting and geometry
-  parity remains open. UV animation, full indirect
+  parity remains open. UV animation coverage, full indirect
   lighting and required-extension support remain open and the preview emits a
   diagnostic. Scene export rejects projected MToon materials because their
   extension data is incomplete; retained document export preserves it. The
@@ -161,17 +510,75 @@ the formal-spec and design-document process before implementation.
   retaining its UV transform and extras; it validates both indices and refuses
   unknown nested extensions. The edited avatar passes official schema checks
   and reopens in three-vrm (`vrm-texture-edit-schema.log`,
-  `vrm-texture-edit-three.log`). Adding and removing texture references and a
-  viewer editor remain open. The final 12-script package suite passes in all
+  `vrm-texture-edit-three.log`). `add_mtoon_texture` references an existing
+  glTF texture and `remove_mtoon_texture` removes a known reference while
+  refusing opaque metadata. A saved avatar with an added rim texture and
+  removed shade texture passes official schemas and reopens in three-vrm
+  (`texture-add-remove-schema.log`, `texture-add-remove-three.log`); Khronos
+  reports zero errors and 26 existing warnings
+  (`texture-add-remove-gltf-validator.log`). The generated source previously
+  duplicated `KHR_materials_unlit` in `extensionsUsed`, which caused one
+  glTF error before editing; its generator and four affected avatars now avoid
+  that duplication. Five affected viewer replays pass
+  (`fixed-fixture-VrmMToon*.log`), as do both related package tests in all
+  three execution tiers (`texture-add-remove-final-{auto,jit,interp}.log`).
+  The retained VRM writer formerly accepted out-of-range MToon texture indices
+  (`bad-mtoon-ref-before.log`). It now checks the six known texture slots,
+  UV transform shape, factors, color ranges, outline mode and queue fields,
+  sharing factor validation with editing. Unknown optional records and extras
+  remain intact. Broken-reference and factor tests pass in all three tiers
+  (`mtoon-write-validation-{auto,jit,interp}.log`). The real upstream sample
+  still round-trips with 29 known extensions, 57 morph targets, 57 spring
+  joints and 14 constraints (`mtoon-real-schema.log`, `mtoon-real-three.log`).
+  This is bounded validation, not a full VRM or glTF schema check.
+  The Lambda baseline then passed 5,247/5,248: adding the numeric input to a
+  shared test fixture changed the input count expected by `proc_dom_engine_rows`
+  (`lambda-texture-baseline.log`). The numeric test now has its own fixture;
+  both affected tests pass (`input-state-fixture-isolation.log`). The fresh
+  aggregate baseline passes 5,248/5,248 with unchanged scene and Lambda test
+  source hashes (`lambda-fixture-baseline.log`, `lambda-fixture-{before,after}.sha`).
+  Creating or deleting glTF texture records and viewer texture controls remain
+  open. The final 12-script package suite passes in all
   three tiers (`mtoon-texture-final-*.log`).
-  Next: implement MToon UV animation on the scene's existing clock. The audio
-  cue clock has its own work flag, so visual animation needs independent clock
-  ownership; advance and render on pause/step/seek without changing audio work.
-  Apply the mask before each affected texture's UV transform, including outline
-  width and alpha-tested shadows; MatCap is excluded. Include time-dependent
-  appearance in snapshot, environment and shadow invalidation, and compare
-  fixed times against the official specification and pinned three-vrm. The
-  culling change and these later package edits require fresh aggregate gates.
+  MToon UV scrolling and rotation now use the scene clock, with independent
+  visual and audio clock ownership. The mask is applied before affected UV
+  transforms, including outline-width sampling and masked shadows; MatCap is
+  excluded. Snapshot and cached environment/shadow keys include UV motion.
+  Fixed-time scroll, mask and rotation pixels match pinned three-vrm exactly
+  (`mtoon-uv-final-three.log`); a separate native test checks clock reset and
+  audio ownership, and another checks masked shadow coverage
+  (`mtoon-uv-shadow.log`). Conditional sampler variants also preserve the
+  physical four-shadow sampler budget (`mtoon-uv-sampler-native.log`). The
+  input-model suite passes 82/82 (`mtoon-uv-input-model.log`). More coverage of
+  transformed UV sets, long playback, and viewer controls remains open.
+  GI equalization now mixes the normal-dependent ambient, hemisphere and
+  image-based light with the specification's two-direction world-up/down
+  average. Focused tests verify factor 0 and 1 with hemisphere and captured
+  image environments (`mtoon-gi-environment.log`); the input model suite passes
+  82/82 (`mtoon-gi-input-model.log`), and package tests pass in all three tiers
+  (`mtoon-gi-package-*.log`). The VRM 0.x indirect-light factor maps to the
+  same value as three-vrm and its saved fixture passes the official schema
+  (`vrm0-gi-three.log`, `vrm0-gi-schema.log`). The pinned three-vrm shader
+  declares but does not apply GI equalization, so its pixels are not used as
+  an oracle for this specification-defined behavior. Its 0.x adapter also
+  treats an explicit zero `_IndirectLightIntensity` as absent; Lambda maps it
+  to equalization 1, following the inverse relationship used for nonzero
+  values. Broader indirect-light
+  parity remains open, and aggregate tests must be repeated after this change.
+  The VRM 1.0 viewer now edits the numeric MToon factors by source material
+  index and stores each edit in retained-document history. Undo and redo update
+  the scene projection and numeric control; avatars without materials retain
+  metadata history. The headless replay verifies changed pixels, exact undo,
+  redo, invalid-value rejection, and save (`snapshot-wait.log`); the saved
+  avatar reopens in three-vrm and passes extension schemas
+  (`mtoon-ui-three.log`, `mtoon-ui-schema.log`). Focused package and input-state
+  tests pass (`mtoon-ui-focused.log`). RI-317 records the numeric live-value
+  synchronization fix. The full Scene3D gate passes 186 viewer and 681 native
+  cases (`scene3d-mtoon-ui-gate.log`). A subsequent selector fix chooses the
+  first MToon material by source index and clears stale values for other
+  materials; its new 14-event viewer replay passes (`nonfirst-mtoon-final.log`).
+  The full gate predates that selector fix. Color, mode, queue and texture
+  viewer controls remain open.
   `check_metadata_fields` additionally checks required name/authors/license,
   supported metadata field types and permission values, references and
   thumbnail indices (`temp/glb-vrm/vrm-meta-fields-*.log`); thumbnail image
@@ -426,17 +833,35 @@ the formal-spec and design-document process before implementation.
   passes the viewer replay (`temp/glb-vrm/vrm0-gaze-three.log`,
   `vrm0-gaze-events.json`). Bone gaze with symmetric maps also matches
   three-vrm-animation and passes the viewer (`temp/glb-vrm/vrm0-bone-gaze-three.log`,
-  `vrm0-bone-gaze-events.json`); asymmetric vertical ranges are rejected
-  pending qualification. Legacy spring roots and their descendants now project
+  `vrm0-bone-gaze-events.json`). Asymmetric vertical ranges now use up for
+  negative VRMA pitch and down for positive pitch, as in the
+  [VRM look-at algorithm](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/lookAt.md#lookat-algorithm).
+  Both directions pass analytic checks in all tiers, and a pitch VRMA in the
+  native 0.x viewer passes 4/4 assertions (`vrm0-asymmetric-{auto,jit,interp}.log`,
+  `vrm0-asymmetric-final-view.log`). Both generated fixtures pass their
+  extension schemas (`vrm0-asym-schema.log`). Pinned three-vrm 3.5.5 selects
+  the up map for positive pitch (`vrm0-asymmetric-three-final.log`), so it is
+  not a parity oracle for asymmetric vertical gaze. VRM 0 degree-map curves
+  now use the shared Hermite sampler for expression and bone gaze, with finite
+  key validation and explicit refusal of opaque extensions. The
+  [VRM 0 schema](https://github.com/vrm-c/vrm-specification/blob/master/specification/0.0/schema/vrm.firstperson.degreemap.schema.json)
+  defines time, value and in/out tangents; the
+  [UniVRM mapping](https://github.com/vrm-c/UniVRM/issues/2452) evaluates
+  the normalized input and scales its result. Quarter-point,
+  endpoint, malformed and ordered-key tests pass in all execution tiers
+  (`vrm0-curve-final-{auto,jit,interp}.log`). A pitch-driven viewer replay
+  agrees within 1e-7 with an independently calculated Hermite rotation
+  (`vrm0-curve-final-view.log`); the retained output passes the VRM 0 schema
+  and reopens in three-vrm, which does not evaluate the curve
+  (`vrm0-curve-schema.log`, `vrm0-curve-three.log`). Legacy spring roots and their descendants now project
   to fixed-step chains, including collider offsets and generated terminal tails.
   Playback retains state on pause and resets it on seek or reset; a native
   viewer replay passes (`temp/glb-vrm/vrm0-spring-view.log`). One step with
   the viewer's forward rotation matches three-vrm for both chain joints
   (`temp/glb-vrm/vrm0-spring-forward-three.log`); focused package tests pass
   in all three tiers (`temp/glb-vrm/vrm0-spring-play-tier-*.log`). Nonlinear
-  legacy look-at curves are rejected. Other
-  legacy materials, broader spring profiles, full schema validation and
-  version conversion remain open.
+  Other legacy materials, broader spring profiles, full schema validation and
+  broader version conversion remain open.
   The legacy first-person API expands mesh annotations to all nodes using each
   mesh and uses the specified first-person bone, falling back to the humanoid
   head for an absent or `-1` bone. Explicit flags, invalid/duplicate entries,
@@ -529,8 +954,9 @@ the formal-spec and design-document process before implementation.
   save replays pass (`vrm-reference-export-view.log`). Export also checks known
   VRM 1.0 spring collider, joint and group indices and node-constraint source
   indices without imposing the narrower runtime simulation profile. Tests
-  include retained opaque data and an unsupported-but-serializable center
-  arrangement (`temp/glb-vrm/vrm-avatar-reference-tier-*.log`); four viewer
+  included retained opaque data and a center arrangement later found to violate
+  the specification; that arrangement is now rejected as recorded above
+  (`temp/glb-vrm/vrm-avatar-reference-tier-*.log`); four viewer
   save/motion replays pass (`vrm-avatar-reference-view.log`). Known look-at
   source fields and ranges are checked on export without interpreting opaque
   extensions (`temp/glb-vrm/vrm-look-source-tier-*.log`); the upstream avatar
@@ -644,7 +1070,10 @@ the formal-spec and design-document process before implementation.
   case also fails, and a minimal GLFW probe finds no monitors immediately after
   initialization, before host creation (`scene3d-platform-isolated.log`,
   `glfw-monitor-probe.cpp`). The complete gate is not green in that environment;
-  the frustum-culling repair was made after this run and also needs a new gate.
+  the frustum-culling repair was made after this run. The subsequent complete
+  Scene3D gate passes 185 viewer/event and 678 native tests with matching source
+  hashes (`scene3d-uv-gate.log`, `scene3d-uv-before.sha`,
+  `scene3d-uv-after.sha`).
 - **Regression checkpoint:** `make test-lambda-baseline` passes 5,241/5,241
   with loopback access (`temp/glb-vrm/lambda-baseline-loopback.log`); scene
   package hashes were unchanged across that run; MToon rim and thumbnail
@@ -652,6 +1081,37 @@ the formal-spec and design-document process before implementation.
   The sandboxed attempt passed 5,224/5,241 and logged denied loopback binds
   (`lambda-baseline-after-vrma.log`). `make test262-baseline` passes all
   40,261 selected cases with 2,652 skipped (`test262-vrma-final.log`).
+  A later baseline after GI changes reports 5,098/5,248: its only 150 failures
+  are the cases in one worker killed after a 180-second idle timeout
+  (`lambda-gi-baseline.log`), with matching scene-package source hashes
+  (`lambda-gi-before.sha`, `lambda-gi-after.sha`). Its first case,
+  `scene3d_midtown`, passes independently in 3.4 seconds, and the exact
+  150-case worker filter passes on replay (`lambda-midtown-replay.log`,
+  `lambda-batch1201-replay.log`). The aggregate remains failed; a fresh full
+  baseline is still required rather than combining the replay into its result.
+  After isolating the numeric-input fixture, the next Lambda baseline passes
+  5,248/5,248 (`lambda-fixture-baseline.log`); the subsequent matrix and
+  legacy-curve milestone also passes 5,248/5,248 with unchanged scene and
+  Lambda test hashes (`lambda-curve-baseline.log`, `lambda-curve-{before,after}.sha`).
+  The later Test262 baseline has zero failures/regressions, with 40,258 fully
+  passing and three slow regex cases passing only on isolated retry; 2,652 are
+  skipped (`test262-texture-baseline.log`). A full rerun with the same
+  thresholds passes all 40,261 selected cases, with zero non-fully-passing
+  cases and 2,652 skipped (`test262-curve-baseline.log`).
+  The subsequent Radiant baseline reports 8,257 passed, 295 partial and 20
+  skipped with no failures (`radiant-matrix-baseline.log`), including 681/681
+  native Scene3D and both MToon editor viewer cases. A concurrent edit to
+  `scene/viewer.ls` occurred during the build, so this aggregate does not
+  qualify an unchanged source snapshot (`radiant-matrix-{mid,after}.sha`);
+  both MToon cases ran after the edit.
+  The input-owner baseline now exits 0, including 82/82 model tests and the
+  two previously failing native DOM checks (`input-li140-baseline.log`).
+  LI-140 records the owner commits that changed the epoch and detached-node
+  contracts and the corrected boundary/lifetime assertions.
+  After the matrix, texture and legacy gaze changes, the full Scene3D gate
+  passes 189 viewer/event and 681 native cases with matching scene-package,
+  renderer, input-material and fixture hashes (`scene3d-curve-gate.log`,
+  `scene3d-curve-{before,after}.sha`).
 - **M3 in progress:** the native exporter now builds PNG/JPEG data-URI images
   into GLB buffer views. Focused tests check both image types, reimport and
   malformed data; the owner model suite passes 64/64

@@ -103,7 +103,9 @@ automatic scheduling for other animation sources remains open.
 MToon preview currently supports base and shade colors, shading shift and
 toony factor under direct lighting, parametric rim color, Fresnel power, lift
 and lighting mix, MatCap color, core base/normal/emissive maps, and shade, shift,
-rim and MatCap textures with their transforms. Outlines support world and
+rim and MatCap textures with their transforms. Indirect light supports GI
+equalization using the MToon specification's two-direction approximation for
+hemisphere and image-based light. Outlines support world and
 screen widths, a green-channel width texture, color and lighting mix, using
 deformed geometry in a back-face pass. Controlled unanimated width comparisons
 match pinned three-vrm, and a focused test exercises morph and skin deformation;
@@ -111,7 +113,10 @@ broader animation and lighting coverage remain under
 verification. Blend queue offsets and optional
 transparent depth writes follow the MToon ordering rules; legacy Unity queues
 are mapped to relative MToon queues. It takes precedence over the unlit
-fallback. Outline coverage, UV animation and full indirect lighting remain incomplete;
+fallback. UV scrolling and rotation use the scene clock and optional mask,
+including outline width and alpha-tested shadow sampling. Controlled
+half-second samples match pinned three-vrm; broader timing and UV-transform
+coverage remains under verification. Outline and indirect lighting coverage remain incomplete;
 the default linear blending also differs from display-space previews.
 The loader emits a diagnostic. Projected MToon scenes refuse native GLB export
 because they omit extension data; retained-document export preserves it.
@@ -125,18 +130,37 @@ history; seeking, resetting or looping resets it. Other playback sources do not
 yet schedule springs automatically.
 Core external buffers and PNG/JPEG images can be embedded as data URIs without
 renumbering; extension-specific resources remain outside that operation.
-The viewer can edit an avatar name and VRM 1.0 first-person mesh annotations,
+The viewer can edit an avatar name, VRM 1.0 humanoid role mappings and first-person mesh annotations,
 undo and redo retained-document edits, and save the VRM to an explicit path.
+Role changes require playback to be paused and a loaded VRMA to be unloaded;
+unloading restores authored transforms and the expression controls' current
+weights before a mapping can change.
+The retained GLB package also edits matrix-authored nodes with validated
+decomposable matrices; animation targets and opaque animation extensions are
+refused under the glTF node-transform rules (D9.3.4). Explicit
+`node_matrix_to_trs` converts matrix nodes in an unextended
+document, provided recomposition retains the transform; it refuses animated
+targets and opaque extensions. Signed and zero scales are supported.
+`node_trs_to_matrix` performs the reverse conversion under the same restrictions;
+extended cases remain open.
 It requires core embedding when the source
 has external core resources; this does not embed resources referenced only by
 extensions. Metadata edits can select an existing image as the thumbnail without
 rewriting the retained image payload. The package can edit validated MToon
 colors, numeric factors, outline mode and blend queues while retaining texture
-records and binary chunks. Existing MToon texture references can be retargeted
-without discarding their transforms or extras. Adding or removing texture
-records and a viewer interface for these edits remain planned.
+records and binary chunks. The VRM 1.0 viewer edits numerical MToon factors by
+source material index and projects each change immediately; undo and redo
+restore both the retained document and rendered factor. Existing MToon texture
+references can be retargeted without discarding their transforms or extras.
+The package can add a reference to an existing texture or remove a supported
+reference, refusing removal when it would discard opaque metadata. Creating or
+deleting glTF texture records and viewer controls for other MToon edits remain
+planned.
+Retained VRM 1.0 export validates known MToon factors and texture references;
+it preserves opaque optional extension records and is not a complete schema validator.
 `lambda.scene.vrm.v0` retains VRM 0.0 metadata and legacy bone names, supports
 bounded metadata edits and retained export, checks known legacy references,
+secondary-animation field types and expression group/binding fields,
 and projects the glTF core. The
 viewer labels this as a core preview and displays its title, author and license;
 it can edit and save the title with undo/redo and optional core embedding. It
@@ -148,11 +172,45 @@ legacy morph expressions map to source nodes and are available in the viewer;
 supported base/emissive/shade/rim colors and texture transforms map by material
 name, and unsupported material expression properties are rejected. VRMA
 retargeting supports legacy rigs with authored bone rest rotations and
-blend-shape or bone gaze with linear degree maps. Legacy spring roots and
+blend-shape or bone gaze with degree maps, including finite Hermite curves.
+Legacy spring roots and
 descendants use the same fixed-step viewer playback, with terminal tails and
-colliders projected from the retained source. Asymmetric vertical bone
-gaze and nonlinear maps are rejected. Other legacy materials,
-avatar behavior and conversion remain open.
+colliders projected from the retained source. Asymmetric vertical bone gaze
+uses the corresponding up and down maps. Malformed curves and opaque degree-map
+extensions are rejected. For
+positive VRMA pitch, pinned three-vrm 3.5.5 uses the up map instead of the
+VRMA down convention. Other legacy materials and avatar behavior remain open.
+
+Explicit `vrm.plan_version_conversion` and `vrm.convert_version` now cover a
+bounded core-avatar profile in both directions. The caller supplies target
+metadata and must accept the reported metadata replacement and scene-root
+adjustment. One scene, humanoid roles, glTF core data and
+`KHR_materials_unlit` are supported; source indices and binary chunks are
+retained, thumb roles are mapped, and a half-turn adjusts the avatar forward
+direction. Preset and custom morph expressions also convert both ways: 0.x
+mesh bindings expand to every referencing node, and conversion to 0.x requires
+matching bindings across all nodes sharing a mesh. First-person mesh
+annotations use the same rule; a 0.x first-person bone must be the humanoid
+head. Linear bone/expression look-at ranges and offsets convert both ways;
+inferred legacy gaze defaults are reported. Legacy MToon and supported material
+color/texture expressions project to 1.0 with explicit source-field and shading
+loss reports. Supported 1.0 material expressions map to 0.x when every material
+sharing a name has matching bindings. A bounded 1.0 MToon profile with UV0
+textures and a shared, unrotated transform also maps to 0.x, with representable shading factors and zero queue offset;
+the plan reports the approximation. Nonlinear legacy look-at curves, out-of-range inputs, unmapped
+material or expression features, differing or rotated texture transforms and unrepresentable reverse MToon, unsupported spring profiles, constraints,
+other extensions and opaque extras are refused until their semantics can be mapped.
+The bounded 0.x-to-1.0 spring conversion expands roots into chains, maps sphere
+colliders and adds explicit terminal nodes. It reports each source-field and
+graph change and warns that multi-joint simulation can differ. In three-vrm
+3.5.5, the added terminal's world matrix can be stale while its parent joint
+steps, producing a measurable difference from the legacy implicit terminal.
+The reverse conversion accepts direct chains with uniform active-joint settings,
+unreferenced leaf terminals and sphere collider groups on a single node.
+Legacy traversal simulates each terminal as an additional joint; that change is
+reported, and referenced terminals and unrepresentable chains are rejected.
+Ordinary edits preserve the source version. The metadata check does not assert
+license rights (**D9.3.4**, **S12.1.1v5**).
 
 Retained-document editing also supports node morph defaults, bounded material-factor changes and
 source-index-preserving reparenting in a static, unextended single scene.
@@ -275,6 +333,7 @@ native draw path consumes the resulting bone matrices and morph weights.
 | `<scene>` / any other root element | A scene with an `id` or transform becomes a root node; otherwise its children are root nodes. Other elements become a root node. |
 | `<group>`, `<rigid-body>` | Nodes with TRS or `matrix`; Euler XYZ becomes a quaternion |
 | `<mesh>` and its geometry/material | Node with one mesh primitive (POSITION, NORMAL, TEXCOORD_0/1 flipped to top-origin, linear RGB/RGBA COLOR_0, optional TANGENT with handedness preserved, `uint16`/`uint32` indices); shared geometry/material pairs share a mesh. Relative position/normal morph targets and node weights import and render within the budgets above; the exporter also writes multiple targets. |
+| `<points>`, `<line-segments>`, `<line>` | Buffer geometry with an untextured basic material and default unit screen size exports as modes 0, 1 and 3 respectively. Positions, optional normals and vertex colors, and indices are retained; shared geometry is cached separately for each topology. glTF does not specify identical point and line rasterization across viewers. |
 | `<skeleton>`, `<bone>`, `<bone-group>` and skin attributes | A skin with preorder bone joints, inverse-bind matrices, `JOINTS_0` and `WEIGHTS_0`. Transform-only `bone-group` nodes retain their hierarchy and animation without consuming palette entries. An omitted inverse bind is inferred from the authored bone and mesh world transforms, matching Radiant. |
 | `instances` | One child node per instance matrix |
 | Physical / standard / Lambert / basic material | Standard `pbrMetallicRoughness` factors; Lambert exports metalness 0/roughness 1, basic also uses `KHR_materials_unlit`. Linear base color and opacity; `OPAQUE`, `BLEND` or `MASK` with cutoff; automatic transparency if no alpha mode is set |
@@ -288,6 +347,11 @@ native draw path consumes the resulting bone matrices and morph weights.
 | `<animation-clip>` tracks | Position, quaternion, scale and morph-weight tracks become node channels with LINEAR, STEP or CUBICSPLINE interpolation; targets must be unique exported nodes. A longer explicit duration adds a constant final segment; a duration that ends before a track is rejected. Transform tracks require TRS rather than matrix transforms. Quaternion values must be normalized and times remain strictly increasing after float32 conversion. |
 
 Ambient lights, resource subtrees (including environments kept there), physics, colliders and joints have no glTF node and are left out, as are invisible subtrees. Scene tone mapping and shadow settings are not encoded. Hemisphere lights and environment elements outside resources are unsupported and raise errors. Singular inferred binds, instanced skins or morph targets, motion controllers, unsupported animation tracks and depth-only materials are also refused with an error naming the construct. Back-side materials export double-sided, since glTF cannot cull front faces only. GLB embeds PNG/JPEG data-URI images in binary buffer views. Other image URIs remain references; models loaded from files may therefore retain absolute `file:` URLs. glTF JSON retains image URIs.
+
+Point and line UVs, tangents, per-vertex point sizes, skinning, morphs, textured or non-basic materials,
+non-unit or world-space sizes, and sprites are refused; their native styling is
+not representable by this export profile. The topology remains subject to the
+target renderer's point sizes, line widths and joins (**D9.1.1v4**, **D9.5.6v2**).
 
 When glTF joint ancestors would exceed the 256-bone palette, import represents
 non-joint ancestors as `<bone-group>` nodes inside the skeleton. Their
@@ -416,7 +480,8 @@ look-at, constraints and spring controls as each becomes implemented. Keep
 preview state distinct from document edits: playback, camera and temporary
 poses do not modify the saved asset unless explicitly committed. Give edit
 operations undo/redo, dirty state, validation and an explicit save/export path.
-Opening `.vrm` directly in the CLI is a goal, not current documented behavior.
+The CLI opens `.vrm` files directly through the version-aware avatar viewer;
+the supported rendering, editing and playback profiles are described above.
 
 ## 7. Delivery and acceptance
 

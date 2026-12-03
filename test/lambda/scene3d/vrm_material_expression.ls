@@ -132,3 +132,17 @@ let bad_blend_queue = vrm.edit_mtoon_factors(blend_doc,0,{transparentWithZWrite:
 [depth_edit.json.materials[0].extensions.VRMC_materials_mtoon.renderQueueOffsetNumber==3,
  transparent_edit.json.materials[0].extensions.VRMC_materials_mtoon.renderQueueOffsetNumber== -3,
  contains(bad_depth_queue,"invalid"),contains(bad_blend_queue,"invalid")]
+;
+let numeric_edit = vrm.edit_mtoon_factors(toon.document,0,{giEqualizationFactor:0.25,shadingShiftFactor:0.4})^
+let numeric_updates = vrm.mtoon_numeric_updates(toon,toon.document,numeric_edit)^
+let undo_updates = vrm.mtoon_numeric_updates(toon,numeric_edit,toon.document)^
+let gi_change = [for (entry in numeric_updates where entry.attribute=="mtoon-gi-equalization") entry]
+let shift_change = [for (entry in numeric_updates where entry.attribute=="mtoon-shift") entry]
+let gi_undo = [for (entry in undo_updates where entry.attribute=="mtoon-gi-equalization") entry];
+[len(gi_change)==1,gi_change[0].id=="toon-asset-material-0",gi_change[0].value==0.25,
+ len(shift_change)==1,shift_change[0].value==0.4,len(gi_undo)==1,gi_undo[0].value==0.9]
+;
+// Metadata history remains usable for valid avatars with no material array.
+let no_materials = <'glb-document' json:{*:toon.document.json,materials:null}>
+let no_materials_renamed = <'glb-document' json:{*:no_materials.json,asset:{version:"2.0",generator:"history test"}}>;
+len(vrm.mtoon_numeric_updates(toon,no_materials,no_materials_renamed)^)==0

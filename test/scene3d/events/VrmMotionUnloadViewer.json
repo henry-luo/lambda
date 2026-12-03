@@ -1,0 +1,72 @@
+{
+  "name": "Motion unload restores authored pose",
+  "viewport": {
+    "width": 1140,
+    "height": 940
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "click",
+      "target": {
+        "selector": "[data-vrm-expression=happy]"
+      }
+    },
+    {
+      "type": "key_press",
+      "key": "End"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrma-path"
+      },
+      "text": "test/scene3d/assets/vrm/avatar-motion-nonrest.vrma",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrma-load"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-node-2"
+      },
+      "attribute": "quaternion",
+      "contains": "0.198669"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrma-unload"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-node-2"
+      },
+      "attribute": "quaternion",
+      "equals": "[\n  0,\n  0,\n  0,\n  1\n]"
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-node-7-primitive-0"
+      },
+      "attribute": "morph-weights",
+      "contains": "0.8"
+    },
+    {
+      "type": "assert_text",
+      "target": {
+        "selector": "#model-vrma-status"
+      },
+      "equals": "Motion unloaded."
+    }
+  ]
+}

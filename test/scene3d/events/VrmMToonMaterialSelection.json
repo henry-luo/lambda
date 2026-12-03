@@ -1,0 +1,92 @@
+{
+  "name": "VRM initial material selection",
+  "viewport": {
+    "width": 1140,
+    "height": 940
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "wait",
+      "ms": 200
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-index').value === '1'"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-value').value === '0.9'"
+    },
+    {
+      "type": "select_option",
+      "target": {
+        "selector": "#model-vrm-mtoon-field"
+      },
+      "value": "shadingShiftFactor"
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-value').value === '0.1'"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-mtoon-index"
+      },
+      "text": "0",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-mtoon-value"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-value').value === ''"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-mtoon-index"
+      },
+      "text": "1",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-mtoon-value"
+      }
+    },
+    {
+      "type": "assert_script",
+      "js": "document.getElementById('model-vrm-mtoon-value').value === '0.1'"
+    },
+    {
+      "type": "type",
+      "target": {
+        "selector": "#model-vrm-mtoon-value"
+      },
+      "text": "0.2",
+      "clear": true
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#model-vrm-mtoon-apply"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#model-asset-material-1"
+      },
+      "attribute": "mtoon-shift",
+      "equals": "0.2"
+    }
+  ]
+}

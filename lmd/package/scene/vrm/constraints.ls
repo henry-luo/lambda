@@ -6,6 +6,17 @@ import scene_dom: lambda.scene.dom
 import spring: .spring
 import v: lambda.scene.camera
 
+// Source and runtime use the same axis and weight bounds; extensions are retained separately.
+pub fn source_parameters_valid(kind, spec) bool^ {
+    if (not (spec is map) or not contains(["roll","aim","rotation"],kind)^) false else {
+        let keys = [for (key,value in spec) string(key)^]
+        let weight_valid = not contains(keys,"weight")^ or (t.numeric(spec.weight) and spec.weight >= 0 and spec.weight <= 1)
+        let axis_valid = if (kind == "roll") contains(["X","Y","Z"],spec.rollAxis)^
+            else if (kind == "aim") contains(["PositiveX","NegativeX","PositiveY","NegativeY","PositiveZ","NegativeZ"],spec.aimAxis)^
+            else true;
+        weight_valid and axis_valid
+    }
+}
 fn entry(node, index, count) any^ {
     let extensions = node.extensions
     let ext = if (extensions is map) extensions["VRMC_node_constraint"] else null;
@@ -18,12 +29,9 @@ fn entry(node, index, count) any^ {
         let kind = kinds[0], spec = constraint[kind]
         let weight = if (spec.weight == null) 1 else spec.weight
         let checked_spec = if (not (spec is map and spec.source is int and spec.source >= 0 and spec.source < count and
-            spec.source != index and t.numeric(weight) and weight >= 0 and weight <= 1))
-            raise error("vrm constraint: invalid source or weight")
+            spec.source != index and source_parameters_valid(kind,spec)^))
+            raise error("vrm constraint: invalid source, axis or weight")
         let axis = if (kind == "roll") spec.rollAxis else if (kind == "aim") spec.aimAxis else null
-        let checked_axis = if ((kind == "roll" and not contains(["X","Y","Z"],axis)^) or
-            (kind == "aim" and not contains(["PositiveX","NegativeX","PositiveY","NegativeY","PositiveZ","NegativeZ"],axis)^))
-            raise error("vrm constraint: invalid axis")
         let unsupported = if (ext.extensions != null or constraint.extensions != null or spec.extensions != null)
             raise error("vrm constraint: unsupported extension");
         {node:index,source:spec.source,kind:kind,axis:axis,weight:weight}

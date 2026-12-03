@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#222}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"/temp/glb-vrm/three-vrm-oracle/node_modules/three/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from '/temp/glb-vrm/three-vrm-oracle/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '/temp/glb-vrm/three-vrm-oracle/node_modules/@pixiv/three-vrm/lib/three-vrm.module.js';
+
+const loader=new GLTFLoader(); loader.register(parser=>new VRMLoaderPlugin(parser));
+const query=new URLSearchParams(location.search);
+const files=[query.get('source') || '/test/scene3d/assets/vrm/avatar-v0-mtoon.vrm',
+    query.get('converted') || '/temp/glb-vrm/version-mtoon-converted.vrm'];
+const avatars=await Promise.all(files.map(async file=>{
+    const gltf=await loader.loadAsync(file), avatar=gltf.userData.vrm;
+    VRMUtils.rotateVRM0(avatar); avatar.scene.updateMatrixWorld(true); return avatar;
+}));
+const renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+renderer.setSize(320,320); renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.NoToneMapping; document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#222222');
+scene.add(new THREE.AmbientLight(0xffffff,0.5));
+const light=new THREE.DirectionalLight(0xffffff,1);light.position.set(2,3,5);scene.add(light);
+const box=new THREE.Box3().setFromObject(avatars[0].scene);
+const center=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3());
+const span=Math.max(size.x,size.y,size.z)*0.7;
+const camera=new THREE.OrthographicCamera(-span,span,span,-span,0.01,span*20);
+camera.position.copy(center).add(new THREE.Vector3(0,0,span*4));camera.lookAt(center);camera.updateProjectionMatrix();
+const captures=[];
+for (const weight of [0,0.5,1]) {
+    const frames=[];
+    for (const avatar of avatars) {
+        scene.add(avatar.scene);avatar.expressionManager.setValue('happy',weight);avatar.expressionManager.update();
+        avatar.update(0);renderer.render(scene,camera);
+        const pixels=new Uint8Array(320*320*4);renderer.getContext().readPixels(0,0,320,320,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,pixels);
+        frames.push([...pixels]);scene.remove(avatar.scene);
+    }
+    captures.push(frames);
+}
+globalThis.mtoonConversionPixels=captures;
+globalThis.mtoonConversionReady=true;
+</script>

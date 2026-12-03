@@ -20,6 +20,23 @@ assert.equal(vrm.meta.title,expectedTitle);
 assert.ok(vrm.humanoid.getRawBoneNode('hips'));
 assert.ok(vrm.humanoid.getRawBoneNode('head'));
 assert.ok(result.animations.length > 0);
+if (mode === 'asymmetric-eyes') {
+    const eye = vrm.humanoid.getRawBoneNode('leftEye');
+    assert.ok(eye && vrm.lookAt?.applier);
+    vrm.lookAt.applier.applyYawPitch(0, 0.4 * 180 / Math.PI);
+    assert.equal(vrm.lookAt.applier.rangeMapVerticalUp.outputScale, 20);
+    assert.equal(vrm.lookAt.applier.rangeMapVerticalDown.outputScale, 40);
+    // The pinned renderer uses the up map for positive pitch; VRMA specifies down.
+    assert.ok(Math.abs(eye.quaternion.x + Math.sin((0.4 * 20 / 90) / 2)) < 1e-6);
+    console.log('three-vrm: positive legacy pitch uses the up map');
+}
+if (mode === 'curved-eyes') {
+    const length = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20,20+length).toString('utf8').trim());
+    assert.deepEqual(json.extensions.VRM.firstPerson.lookAtVerticalDown.curve, [0,0,0,0,1,1,0,0]);
+    assert.ok(vrm.humanoid.getRawBoneNode('leftEye'));
+    console.log('three-vrm: legacy curve is retained, but this renderer does not evaluate it');
+}
 if (vrm.expressionManager?.getExpression('happy') && vrm.expressionManager?.getExpression('blink')) {
     let mesh;
     result.scene.traverse(node => { if (node.isMesh && node.morphTargetInfluences?.length >= 2) mesh = node; });
@@ -61,6 +78,12 @@ if (mode === 'mtoon-rim') {
     // The happy expression above has already blended halfway from the gamma-decoded base.
     const expected = [base[0]/2,(base[1]+1)/2,0];
     for (let i=0;i<3;i++) assert.ok(Math.abs(projected.parametricRimColorFactor.toArray()[i]-expected[i])<1e-6);
+}
+if (mode === 'mtoon-gi') {
+    const material = await result.parser.getDependency('material',0);
+    assert.ok(material.isMToonMaterial);
+    assert.ok(Math.abs(material.giEqualizationFactor-0.75)<1e-6);
+    console.log('three-vrm: legacy indirect-light factor maps to GI equalization');
 }
 if (mode === 'queue' || mode === 'queue-depth') {
     const depthWrite = mode === 'queue-depth';

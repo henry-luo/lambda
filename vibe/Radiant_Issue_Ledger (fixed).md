@@ -14,6 +14,18 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-317"></a>
+
+### RI-317 — Numeric state writes leave the DOM live value stale
+
+**Fixed, 2026-12-03.** Under D9.1.3v2, numeric state writes previously
+changed only the text-control buffer, leaving the DOM live value stale. The
+number input now uses the existing sanitized value-commit path, keeping both
+stores synchronized without changing its default attribute. Repeated writes
+and invalid-value sanitization pass in `temp/glb-vrm/number-state-focused.log`;
+the VRM editor confirms the DOM value after undo and redo in
+`temp/glb-vrm/snapshot-wait.log`.
+
 <a id="ri-314"></a>
 
 ### RI-314 — Scene3D camera/material edit has a projection-generation mismatch

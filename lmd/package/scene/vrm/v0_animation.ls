@@ -7,14 +7,9 @@ import expression: .expression
 import legacy_gaze: .v0_look_at
 import legacy_spring: .v0_spring
 
-// VRM 0.x names the thumb joints one segment later than VRM 1.0.
-fn role_name(name) string => if (name == "leftThumbProximal") "leftThumbMetacarpal"
-    else if (name == "rightThumbProximal") "rightThumbMetacarpal"
-    else if (name == "leftThumbIntermediate") "leftThumbProximal"
-    else if (name == "rightThumbIntermediate") "rightThumbProximal" else name
 fn target_document(document: element) element^ {
     let roles = v0.humanoid_nodes(document)^
-    let mapped = map([for (role, index in roles) (role_name(string(role)^),{node:index})])
+    let mapped = map([for (role, index in roles) (v0.role_to_v1(string(role)^),{node:index})])
     let json = document.json;
     glb.replace_json(document,{*:json,extensions:{*:json.extensions,VRMC_vrm:{specVersion:"1.0",meta:{},humanoid:{humanBones:mapped}}}})^
 }

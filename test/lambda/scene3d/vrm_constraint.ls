@@ -107,3 +107,30 @@ let broken_document = glb.replace_json(constrained,{*:constrained.json,nodes:[fo
     if (i == 3) broken_node else node]})^
 let bad_constraint_export = vrm.write_document(broken_document) ^ {^.message};
 contains(bad_constraint_export,"constraint source")
+;
+let invalid_specs = [{aim:{source:2,aimAxis:"X"}}, {aim:{source:2}},
+    {roll:{source:2,rollAxis:"PositiveX"}}, {roll:{source:2}},
+    {rotation:{source:2,weight:2}}, {rotation:{source:2,weight:null}}]
+let invalid_outputs = [for (spec in invalid_specs,
+    let revised = {*:node3,extensions:{*:node3_ext,VRMC_node_constraint:{specVersion:"1.0",constraint:spec}}},
+    let doc = glb.replace_json(constrained,{*:constrained.json,nodes:[for (i,node in constraint_nodes)
+        if (i == 3) revised else node]})^,
+    let result = vrm.write_document(doc) ^ {^.message}) contains(result,"constraint parameters")]
+let ext_node = {*:node3,extensions:{*:node3_ext,VRMC_node_constraint:{specVersion:"1.0",
+    constraint:{rotation:{source:2,weight:0.5,extensions:{EXAMPLE:{kept:true}}}}}}}
+let ext_doc = glb.replace_json(constrained,{*:constrained.json,nodes:[for (i,node in constraint_nodes)
+    if (i == 3) ext_node else node]})^
+let ext_saved = vrm.parse_document(vrm.write_document(ext_doc)^)^;
+[all(invalid_outputs),ext_saved.json.nodes[3].extensions.VRMC_node_constraint.constraint.rotation.extensions.EXAMPLE.kept]
+;
+let invalid_envelopes = [null,{}, {specVersion:1}, {specVersion:"1.0",constraint:{rotation:{source:2},aim:null}}]
+let invalid_envelope_results = [for (extension in invalid_envelopes,
+    let revised = {*:node3,extensions:{*:node3_ext,VRMC_node_constraint:extension}},
+    let doc = glb.replace_json(constrained,{*:constrained.json,nodes:[for (i,node in constraint_nodes)
+        if (i == 3) revised else node]})^,
+    let result = vrm.write_document(doc) ^ {^.message}) contains(result,"constraint")]
+let future_node = {*:node3,extensions:{*:node3_ext,VRMC_node_constraint:{specVersion:"2.0",future:{kept:true}}}}
+let future_doc = glb.replace_json(constrained,{*:constrained.json,nodes:[for (i,node in constraint_nodes)
+    if (i == 3) future_node else node]})^
+let future_saved = vrm.parse_document(vrm.write_document(future_doc)^)^;
+[all(invalid_envelope_results),future_saved.json.nodes[3].extensions.VRMC_node_constraint.future.kept]

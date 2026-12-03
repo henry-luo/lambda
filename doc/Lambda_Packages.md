@@ -4880,7 +4880,10 @@ image URIs remain references. Node position, quaternion, scale and morph-weight
 tracks export with linear, discrete or Hermite interpolation; multiple morph
 targets are supported. Skinning preserves authored inverse binds and infers
 missing binds from the authored bone and mesh world transforms; singular
-bind transforms are rejected. Instanced skins or morph targets, unsupported animation tracks and
+bind transforms are rejected. Untextured basic points and lines with unit
+screen size export their glTF primitive modes; target renderers determine
+their rasterization. Unsupported drawable styling and deformation are rejected.
+Instanced skins or morph targets, unsupported animation tracks and
 depth-only materials raise errors. Environment resources, tone mapping
 and shadow settings are not encoded. See the
 [export profile](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export)
@@ -4896,6 +4899,14 @@ and `write_document(document)` for retaining a GLB JSON map and its ordered
 binary and unknown chunks. `edit_node_transform(document, index, changes)`
 validates translation, quaternion and scale changes for unextended TRS nodes,
 preserving node indices and chunks; matrix and extended nodes are rejected.
+`edit_node_matrix(document, index, matrix)` edits an existing unextended
+matrix-authored node when the matrix is decomposable into TRS. It refuses
+animated targets and opaque animation extensions, preserving indices and chunks.
+`node_matrix_to_trs(document, index)` explicitly converts a static matrix node
+to TRS in an unextended document, checking that recomposition preserves the
+transform, including signed and zero scales. It rejects animation targets and
+extensions. `node_trs_to_matrix(document, index)` performs the reverse conversion
+after validating TRS and the same reference restrictions.
 `edit_node_morph_weights` changes default weights for an unextended mesh node
 after checking every primitive's target count.
 `edit_material_factors` edits supported PBR, emissive and alpha fields while
@@ -4908,7 +4919,7 @@ extension-specific resources untouched and rejects remote dependencies.
 `lambda.scene.vrm` can inspect a VRM 1.0 metadata
 envelope, check basic humanoid role indices, and edit supported metadata fields;
 `vrm.write_document` checks metadata, humanoid hierarchy and supported source
-references before writing
+references, including known MToon factors and texture references, before writing
 the retained GLB chunks. By default it preserves external URIs; options
 `{'embed-core': true, 'source-uri': path}` embed supported local core resources.
 This does not perform full VRM schema validation or embed extension-specific
@@ -4921,9 +4932,13 @@ resources are present. The retained document keeps its original URIs. Guarded
 remote dependencies are rejected until network authority is available.
 `check_humanoid_hierarchy` checks mapped ancestry, required optional parents
 and direct positive scales. `edit_humanoid_nodes` changes role-to-node indices
-and validates these checks without renumbering the glTF nodes.
+and validates these checks without renumbering the glTF nodes. The VRM 1.0
+viewer edits role mappings with undo, redo and save. Pause playback and unload
+any VRMA before changing a role; unloading restores authored node transforms
+and the expression controls' current weights.
 Retained VRM 1.0 export also checks expression morph/material references,
-first-person mesh annotations, look-at ranges, spring indices and node-constraint sources;
+first-person mesh annotations, look-at ranges, spring indices, ancestry and joint parameters,
+collider shapes and node-constraint sources, axes and weights;
 it is not a complete schema validator.
 `expression_morphs` calculates supported VRM morph bindings and `apply_expression_morphs` updates a mounted scene; the VRM viewer
 provides expression sliders for supported morph, material color and texture
@@ -4933,8 +4948,8 @@ settings after checking the loaded avatar's supported expression bindings;
 `expression_material_colors` calculates additive base and emissive color factors
 from retained source data; `apply_expressions` preflights and applies supported
 morph, material and texture updates together. Texture transforms retain each
-map's original scale, offset and rotation. MToon shade color is supported;
-other MToon-specific colors, unrepresented texture references and
+map's original scale, offset and rotation. MToon shade, rim, MatCap and
+outline color bindings are supported; unrepresented texture references and
 renderer-unrepresentable colors are rejected. `look_at_expression_weights` maps VRM look-at-space yaw and
 pitch to expression weights; `look_at_morphs` calculates the morph subset,
 while `look_at_updates` and `apply_look_at` combine supported morph, material
@@ -4986,18 +5001,27 @@ through `scene.motion`. `apply_sample` updates a mounted avatar. The VRM
 viewer accepts a VRMA file path and provides play, pause, seek and reset. It
 applies supported constraints and fixed-step springs after retargeting; seek,
 reset and clip loops reset spring history.
-Matrix-backed rigs, nonuniform rest scale and animated unmapped humanoid
-ancestors are rejected; missing target expressions or look-at are reported.
+Matrix-backed rigs and positive nonuniform rest scale are supported where the
+resulting poses meet the scene's unit-quaternion constraint. Animated unmapped
+humanoid ancestors and missing target bindings are rejected; missing target
+expressions or look-at are reported.
 Other playback sources do not yet schedule avatar springs or constraints.
-MToon preview supports direct shade and shift factors and their textures, but
-not the complete material model; projected MToon scenes cannot be exported
-without losing extension data, so use retained-document export.
+MToon preview supports shade and shift, rim, MatCap, outline, transparency,
+UV animation and the documented indirect-light approximation, but its complete
+material profile remains under qualification. The VRM 1.0 viewer edits
+numerical MToon factors by material index with undo and redo.
+`edit_mtoon_factors` edits validated colors, factors, outline mode and blend
+queue; `edit_mtoon_texture` retargets an existing reference, while
+`add_mtoon_texture` and `remove_mtoon_texture` add or remove references to
+existing textures. Removal refuses opaque metadata. Projected MToon scenes
+cannot be exported without losing extension data, so use retained-document export.
 
 `lambda.scene.vrm.v0` provides separate VRM 0.0 `read_document`,
 `parse_document`, `describe`, `humanoid_nodes`, `edit_metadata`, `load` and
 `write_document` operations. It retains legacy bone names and metadata without
 conversion, and checks known legacy morph, material, spring and first-person
-references before export. The viewer displays a labeled glTF-core preview for VRM 0.x; its
+references plus supported secondary-animation and expression field types before
+export. The viewer displays a labeled glTF-core preview for VRM 0.x; its
 title can be edited and saved with undo/redo and optional core-resource
 embedding. The viewer adjusts the legacy forward direction; package loading
 keeps the source orientation unless the caller supplies a transform. A bounded
@@ -5006,10 +5030,46 @@ legacy MToon material adapter affects the projection only. `expression_names`,
 base/emissive/shade color and texture-transform bindings; unsupported material
 expression properties are rejected. Other material and
 avatar-behavior adapters remain incomplete. `lambda.scene.vrm.v0_animation`
-retargets VRMA clips onto legacy rigs with identity bone rest rotations, and
-supports blend-shape or bone gaze with linear legacy maps; the viewer offers
-the same bounded playback controls and fixed-step spring playback. Asymmetric vertical bone gaze and
-nonlinear maps are rejected.
+retargets VRMA clips onto legacy rigs with authored bone rest rotations, and
+supports blend-shape or bone gaze with finite legacy Hermite degree curves; the viewer offers
+the same bounded playback controls and fixed-step spring playback. Asymmetric
+vertical bone gaze uses the corresponding up and down maps; malformed curves
+and opaque degree-map extensions are rejected. Pinned three-vrm uses a different map for positive bone
+pitch, as documented in the design.
+
+For the bounded version-conversion profile, call
+`vrm.plan_version_conversion(document, target_version, target_metadata)^` to
+inspect the changed metadata fields and scene-root adjustment. Then call
+`vrm.convert_version(document, target_version, target_metadata,
+{'accept-losses': true})^`; it returns `{document, losses}`. Target metadata is
+supplied explicitly, including the target license fields. This profile supports
+a single scene, humanoid mappings, glTF core data and `KHR_materials_unlit`.
+It preserves glTF indices and binary chunks, maps legacy thumb roles and adds a
+half-turn over the scene roots for the version's forward convention. Preset and
+custom morph expressions convert in both directions: 0.x mesh bindings expand
+to all nodes that use the mesh, and 1.0 node bindings must agree across every
+instance of a mesh. First-person mesh annotations use the same expansion and
+agreement rule; a 0.x first-person bone must be the humanoid head. Linear
+bone and expression look-at ranges and offsets convert in both directions;
+the plan reports inferred legacy gaze defaults. VRM 0.x MToon and supported
+material color/texture expression bindings can be projected to 1.0; the plan
+reports the source material fields and approximated shading changes. Supported
+1.0 material expressions also map to 0.x when all materials sharing a name
+have matching bindings. 1.0 MToon factors and UV0 texture references with a
+shared, unrotated transform convert to legacy properties when shading parameters are representable
+and the render queue offset is zero; the plan reports the approximate material
+conversion. It refuses
+nonlinear legacy curves, ranges outside the 1.0 limits, unmapped material or
+expression features, differing or rotated texture transforms and otherwise unrepresentable reverse MToon,
+unrepresentable spring profiles, constraints, other extensions and
+opaque extras until their conversion is supported. Normal editing and export
+keep the source version. Metadata validation does not establish license rights.
+Supported VRM 0.x spring chains and sphere colliders also convert to 1.0;
+the conversion adds terminal nodes and reports that multi-joint simulation
+can differ between implementations. Conversion to 0.x supports direct chains
+with uniform joint settings, unreferenced terminal nodes and sphere collider
+groups attached to one node. Legacy traversal also simulates the terminal;
+the conversion reports this change. The caller must accept those changes.
 See the
 [GLB and VRM design](../vibe/radiant/Radiant_Design_GLB_VRM.md).
 

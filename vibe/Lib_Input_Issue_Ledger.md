@@ -58,25 +58,7 @@ an asset-specific grant. The guarded nested behavior is covered in
 
 <a id="li-140"></a>
 
-### LI-140 — Native DOM fixture lifetime and epoch assertions fail
-
-**Open, 2026-12-02.** The loopback-enabled input baseline fails
-`InputDomNativeTest.FindsBackedChildSlotsAcrossNodeKinds`: the inserted
-node's ancestor document is non-null when the test expects null. It also
-fails `InputDomNativeTest.FindsElementsByIdWithinTheSelectedTree`: the
-mutation epoch is 1 when the test expects 4294967297. Both the document field
-and the `dom_mutation_epoch` API are currently 32-bit, so the fixture's 64-bit
-assignment truncates before the call. Decide whether the intended contract is
-64-bit before changing the field, interface and Lambda/Radiant callers. The
-detached text mismatch remains unconfirmed:
-`dom_node_ancestor_document` currently intentionally returns a registered
-detached character node's owner document, whereas the fixture expects null.
-Two native DOM failures were already observed in the baseline
-recorded under [LI-114](<Lib_Input_Issue_Ledger (fixed).md#li-114>), but that
-record does not identify them. The native DOM owner is lambda-input under
-D9.1.1v4 and D9.1.3v2; the failures block a clean input baseline.
-Reproduction: `temp/glb-vrm/input-baseline-loopback.log`; repeated in the
-loopback-enabled `temp/glb-vrm/input-outline-baseline.log` on 2026-12-03.
+- [LI-140 — Native DOM fixture lifetime and epoch assertions fail](<Lib_Input_Issue_Ledger (fixed).md#li-140>).
 
 <a id="li-139"></a>
 

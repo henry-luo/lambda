@@ -1,6 +1,7 @@
 import s: lambda.scene
 import glb: lambda.scene.glb
 import media: lambda.doc.media
+import transform: lambda.scene.transform
 
 let source = "test/scene3d/assets/viewer.glb"
 let direct = glb.load(source, {id: "fixture"})^
@@ -32,6 +33,27 @@ let matrix_document = glb.replace_json(document, {*:document.json, nodes:matrix_
 let matrix_edit = glb.edit_node_transform(matrix_document, 0, {translation:[1,2,3]}) ^ {^.message};
 [contains(invalid_node, "index"), contains(invalid_rotation, "invalid node transform"),
     contains(invalid_field, "expected"), contains(deleted_field, "expected"), contains(matrix_edit, "cannot be edited safely")]
+;
+// Matrix-authored nodes accept decomposable signed and zero scales without changing animation or chunks.
+let matrix_value = [-2,0,0,0,0,0,0,0,0,0,3,0,1,2,3,1]
+let changed_matrix = glb.edit_node_matrix(document,3,matrix_value)^
+let saved_matrix = glb.parse_document(glb.write_document(changed_matrix)^)^
+let shear_matrix = glb.edit_node_matrix(document,3,[1,0,0,0,0.5,1,0,0,0,0,1,0,0,0,0,1]) ^ {^.message}
+let perspective_matrix = glb.edit_node_matrix(document,3,[1,0,0,1,0,1,0,0,0,0,1,0,0,0,0,1]) ^ {^.message}
+let trs_matrix = glb.edit_node_matrix(document,0,matrix_value) ^ {^.message}
+let animation = document.json.animations[0]
+let channel = animation.channels[0]
+let bad_animation = {*:animation,channels:[{*:channel,target:{*:channel.target,node:3}},*slice(animation.channels,1,len(animation.channels)^)^]}
+let targeted_document = glb.replace_json(document,{*:document.json,animations:[bad_animation,*slice(document.json.animations,1,len(document.json.animations)^)^]})^
+let animated_matrix = glb.edit_node_matrix(targeted_document,3,matrix_value) ^ {^.message}
+let extension_animation = {*:animation,extensions:{VENDOR_pointer:{}}}
+let extended_document = glb.replace_json(document,{*:document.json,animations:[extension_animation]})^
+let extended_matrix = glb.edit_node_matrix(extended_document,3,matrix_value) ^ {^.message}
+let invalid_matrix_index = glb.edit_node_matrix(document,99,matrix_value) ^ {^.message};
+[saved_matrix.json.nodes[3].matrix == matrix_value,document.json.nodes[3].matrix != matrix_value,
+ saved_matrix.json.animations == document.json.animations,content(saved_matrix)[0].data == content(document)[0].data,
+ contains(shear_matrix,"decomposable"),contains(perspective_matrix,"decomposable"),contains(trs_matrix,"matrix-authored"),
+ contains(animated_matrix,"animated"),contains(extended_matrix,"safely"),contains(invalid_matrix_index,"index")]
 ;
 let virtual_asset = map([("version", "2.0")])
 let virtual_nodes = map([("tag", "virtual")])
@@ -129,3 +151,67 @@ let extended_morph = glb.edit_node_morph_weights(extended_morph_doc,7,[0.25,0.75
 [morph_reopened.json.nodes[7].weights == [0.25,0.75],morph_doc.json.nodes[7].weights == [0,0],
  content(morph_reopened)[0].data == content(morph_doc)[0].data,contains(bad_weight_count,"match"),
  contains(non_mesh_weight,"mesh"),contains(extended_morph,"safely")]
+;
+let drawable_geometry = s.geometry([0,0,0, 1,0,0, 1,1,0, 0,1,0])
+let drawable_material = s.material('basic')
+let drawable_stage = s.scene([s.points(drawable_geometry,drawable_material)^,
+    s.line_segments(drawable_geometry,drawable_material)^,s.line(drawable_geometry,drawable_material)^])
+let drawable_document = glb.parse_document(glb.encode(drawable_stage)^)^
+let wide_stage = s.scene([s.points(drawable_geometry,drawable_material,{size:2})^])
+let wide_error = glb.encode(wide_stage) ^ {^.message};
+[[for (mesh in drawable_document.json.meshes) mesh.primitives[0].mode] == [0,1,3],
+ contains(wide_error,"unit screen size")]
+;
+let matrix_source = <'glb-document' json:{asset:{version:"2.0"},nodes:[{name:"matrix",matrix:[-2,0,0,0,0,3,0,0,0,0,4,0,1,2,3,1]}],
+    scenes:[{nodes:[0]}],scene:0}>
+let converted = glb.node_matrix_to_trs(matrix_source,0)^
+let converted_again = glb.parse_document(glb.write_document(converted)^)^
+let singular_source = glb.replace_json(matrix_source,{*:matrix_source.json,
+    nodes:[{matrix:[1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1]}]})^
+let singular_trs = glb.node_matrix_to_trs(singular_source,0)^.json.nodes[0]
+let opaque_source = glb.replace_json(matrix_source,{*:matrix_source.json,extensions:{EXAMPLE:{}}})^
+let opaque_error = glb.node_matrix_to_trs(opaque_source,0) ^ {^.message}
+let targeted_source = glb.replace_json(matrix_source,{*:matrix_source.json,
+    animations:[{channels:[{target:{node:0,path:"translation"}}]}]})^
+let targeted_error = glb.node_matrix_to_trs(targeted_source,0) ^ {^.message}
+let rotated_source = glb.replace_json(matrix_source,{*:matrix_source.json,
+    nodes:[{matrix:[0,-2,0,0,-3,0,0,0,0,0,4,0,1,2,3,1]}]})^
+let rotated_trs = glb.node_matrix_to_trs(rotated_source,0)^.json.nodes[0]
+let matrix_chunks = <'glb-document' json:matrix_source.json, *content(document)>
+let converted_chunks = glb.node_matrix_to_trs(matrix_chunks,0)^;
+[converted_again.json.nodes[0].matrix == null,converted_again.json.nodes[0].translation == [1,2,3],
+ converted_again.json.nodes[0].scale == [-2,3,4],converted_again.json.nodes[0].rotation == [0,0,0,1],
+ matrix_source.json.nodes[0].matrix != null,singular_trs.scale == [1,0,1],
+ contains(opaque_error,"extended"),contains(targeted_error,"animated"),rotated_trs.scale == [-2,3,4],
+ abs(rotated_trs.rotation[2]-0.7071067811865476) < 0.000001,
+ abs(rotated_trs.rotation[3]-0.7071067811865476) < 0.000001,
+ content(converted_chunks)[0].data == content(matrix_chunks)[0].data]
+;
+let singular_matrices = [[0,0,0,0,0,0,0,0,0,0,0,0,4,5,6,1],
+    [0,-2,0,0,0,0,0,0,0,0,0,0,1,2,3,1],
+    [0,0,0,0,0,-3,0,0,0,0,0,0,1,2,3,1],
+    [0,0,0,0,0,0,0,0,0,0,-4,0,1,2,3,1],
+    [0,0,0,0,-3,0,0,0,0,0,4,0,1,2,3,1],
+    [0,-2,0,0,0,0,0,0,0,0,4,0,1,2,3,1],
+    [0,-2,0,0,-3,0,0,0,0,0,0,0,1,2,3,1]]
+let singular_results = [for (matrix in singular_matrices,
+    let source = glb.replace_json(matrix_source,{*:matrix_source.json,nodes:[{matrix:matrix}]})^,
+    let node = glb.node_matrix_to_trs(source,0)^.json.nodes[0],
+    let recomposed = transform.compose(node.translation,node.rotation,node.scale))
+    all([for (i in 0 to 15) abs(matrix[i]-recomposed[i]) < 0.000001])];
+singular_results
+;
+let matrix_back = glb.node_trs_to_matrix(converted,0)^
+let identity_source = <'glb-document' json:{asset:{version:"2.0"},nodes:[{}]}>
+let identity_matrix = glb.node_trs_to_matrix(identity_source,0)^.json.nodes[0].matrix
+let trs_animated = glb.replace_json(converted,{*:converted.json,
+    animations:[{channels:[{target:{node:0,path:"rotation"}}]}]})^
+let trs_animated_error = glb.node_trs_to_matrix(trs_animated,0) ^ {^.message}
+let trs_extended = glb.replace_json(converted,{*:converted.json,extensions:{EXAMPLE:{}}})^
+let trs_extended_error = glb.node_trs_to_matrix(trs_extended,0) ^ {^.message}
+let trs_null = glb.replace_json(identity_source,{*:identity_source.json,nodes:[{scale:null}]})^
+let trs_null_error = glb.node_trs_to_matrix(trs_null,0) ^ {^.message};
+[matrix_back.json.nodes[0].matrix == matrix_source.json.nodes[0].matrix,
+ matrix_back.json.nodes[0].translation == null,matrix_back.json.nodes[0].rotation == null,
+ identity_matrix == [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
+ contains(trs_animated_error,"animated"),contains(trs_extended_error,"extended"),contains(trs_null_error,"null")]

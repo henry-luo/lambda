@@ -65,3 +65,80 @@ let bad_field = vrm.edit_mtoon_texture(texture_doc,0,"unrecognizedTexture",0) ^ 
 let missing_info = vrm.edit_mtoon_texture(texture_doc,0,"rimMultiplyTexture",0) ^ {^.message};
 [after_info.index==1,after_info.extensions==before_info.extensions,before_info.index==0,
  content(texture_edit)^==content(texture_doc)^,contains(bad_index,"invalid"),contains(bad_field,"invalid"),contains(missing_info,"missing")]
+;
+// Adding and removing references preserves all other fields and refuses opaque metadata.
+let added_texture = vrm.add_mtoon_texture(texture_doc,0,"rimMultiplyTexture",1)^
+let added_toon = added_texture.json.materials[0].extensions.VRMC_materials_mtoon
+let removed_texture = vrm.remove_mtoon_texture(added_texture,0,"shadeMultiplyTexture")^
+let removed_toon = removed_texture.json.materials[0].extensions.VRMC_materials_mtoon
+let duplicate_texture = vrm.add_mtoon_texture(texture_doc,0,"shadeMultiplyTexture",0) ^ {^.message}
+let missing_texture = vrm.remove_mtoon_texture(texture_doc,0,"rimMultiplyTexture") ^ {^.message}
+let opaque_info = {*:before_info,extras:{owned:"keep"}}
+let opaque_toon = {*:texture_doc.json.materials[0].extensions.VRMC_materials_mtoon,shadeMultiplyTexture:opaque_info}
+let opaque_material = {*:texture_doc.json.materials[0],extensions:{*:texture_doc.json.materials[0].extensions,VRMC_materials_mtoon:opaque_toon}}
+let opaque_doc = glb.replace_json(texture_doc,{*:texture_doc.json,materials:[opaque_material,*slice(texture_doc.json.materials,1,len(texture_doc.json.materials)^)^]})^
+let unsafe_remove = vrm.remove_mtoon_texture(opaque_doc,0,"shadeMultiplyTexture") ^ {^.message};
+[added_toon.rimMultiplyTexture.index==1,added_toon.shadeMultiplyTexture==before_info,
+ removed_toon.shadeMultiplyTexture==null,removed_toon.rimMultiplyTexture.index==1,
+ texture_doc.json.materials[0].extensions.VRMC_materials_mtoon.shadeMultiplyTexture==before_info,
+ content(removed_texture)^==content(texture_doc)^,contains(duplicate_texture,"already"),
+ contains(missing_texture,"missing"),contains(unsafe_remove,"opaque")]
+;
+let opaque_transform = {*:before_info,extensions:{KHR_texture_transform:{*:before_info.extensions.KHR_texture_transform,extras:{owned:true}}}}
+let transformed_toon = {*:texture_doc.json.materials[0].extensions.VRMC_materials_mtoon,shadeMultiplyTexture:opaque_transform}
+let transformed_material = {*:texture_doc.json.materials[0],extensions:{*:texture_doc.json.materials[0].extensions,VRMC_materials_mtoon:transformed_toon}}
+let transformed_doc = glb.replace_json(texture_doc,{*:texture_doc.json,materials:[transformed_material,*slice(texture_doc.json.materials,1,len(texture_doc.json.materials)^)^]})^
+let unsafe_transform = vrm.remove_mtoon_texture(transformed_doc,0,"shadeMultiplyTexture") ^ {^.message}
+let invalid_add = vrm.add_mtoon_texture(texture_doc,0,"rimMultiplyTexture",99) ^ {^.message};
+[contains(unsafe_transform,"opaque"),contains(invalid_add,"invalid")]
+;
+// Retained export refuses broken known texture references while preserving opaque data.
+fn with_texture_info(field, info) element^ {
+    let material = texture_doc.json.materials[0]
+    let toon = material.extensions.VRMC_materials_mtoon
+    let updated = {*:material,extensions:{*:material.extensions,VRMC_materials_mtoon:{*:toon,*:map([(field,info)])}}};
+    glb.replace_json(texture_doc,{*:texture_doc.json,materials:[updated,*slice(texture_doc.json.materials,1,len(texture_doc.json.materials)^)^]})^
+}
+let fields = ["shadeMultiplyTexture","shadingShiftTexture","matcapTexture","rimMultiplyTexture",
+    "outlineWidthMultiplyTexture","uvAnimationMaskTexture"]
+let invalid_references = [for (field in fields) vrm.write_document(with_texture_info(field,{index:99})^) ^ {^.message}]
+let null_reference = vrm.write_document(with_texture_info("rimMultiplyTexture",null)^) ^ {^.message}
+let invalid_coord = vrm.write_document(with_texture_info("rimMultiplyTexture",{index:0,texCoord:-1})^) ^ {^.message}
+let invalid_shift = vrm.write_document(with_texture_info("shadingShiftTexture",{index:0,scale:"bad"})^) ^ {^.message}
+let invalid_transform = vrm.write_document(with_texture_info("rimMultiplyTexture",{index:0,extensions:{KHR_texture_transform:{offset:[1]}}})^) ^ {^.message}
+let opaque_reference = with_texture_info("rimMultiplyTexture",{index:0,extensions:{VENDOR_texture:{data:42}},extras:{keep:true}})^
+let opaque_saved = vrm.parse_document(vrm.write_document(opaque_reference)^)^;
+[all([for (message in invalid_references) contains(message,"invalid MToon texture")^]),
+ contains(null_reference,"invalid MToon texture"),contains(invalid_coord,"invalid MToon texture"),
+ contains(invalid_shift,"invalid MToon texture"),contains(invalid_transform,"invalid MToon texture"),
+ opaque_saved.json.materials[0].extensions.VRMC_materials_mtoon.rimMultiplyTexture.extensions.VENDOR_texture.data==42,
+ opaque_saved.json.materials[0].extensions.VRMC_materials_mtoon.rimMultiplyTexture.extras.keep,
+ content(opaque_saved)^==content(texture_doc)^]
+;
+fn with_toon_fields(changes) element^ {
+    let material = texture_doc.json.materials[0]
+    let toon = material.extensions.VRMC_materials_mtoon
+    let updated = {*:material,extensions:{*:material.extensions,VRMC_materials_mtoon:{*:toon,*:changes}}};
+    glb.replace_json(texture_doc,{*:texture_doc.json,materials:[updated,*slice(texture_doc.json.materials,1,len(texture_doc.json.materials)^)^]})^
+}
+let bad_factors = [{shadeColorFactor:[1,2,0]}, {shadeColorFactor:null}, {giEqualizationFactor:1.1}, {outlineWidthFactor:-1},
+    {uvAnimationScrollXSpeedFactor:null}, {outlineWidthMode:"invalid"}, {transparentWithZWrite:1},
+    {renderQueueOffsetNumber:10}, {renderQueueOffsetNumber:1}, {parametricRimFresnelPowerFactor:-1}]
+let invalid_factors = [for (changes in bad_factors) vrm.write_document(with_toon_fields(changes)^) ^ {^.message}]
+let opaque_toon_doc = with_toon_fields({extras:{keep:true},extensions:{VENDOR_toon:{data:7}}})^
+let opaque_toon_saved = vrm.parse_document(vrm.write_document(opaque_toon_doc)^)^;
+[all([for (message in invalid_factors) contains(message,"invalid MToon factor")^]),
+ opaque_toon_saved.json.materials[0].extensions.VRMC_materials_mtoon.extensions.VENDOR_toon.data==7,
+ opaque_toon_saved.json.materials[0].extensions.VRMC_materials_mtoon.extras.keep]
+;
+fn blended_toon(changes) element^ {
+    let doc = with_toon_fields(changes)^
+    let materials = doc.json.materials
+    let first = {*:materials[0],alphaMode:"BLEND"};
+    glb.replace_json(doc,{*:doc.json,materials:[first,*slice(materials,1,len(materials)^)^]})^
+}
+let valid_depth = vrm.write_document(blended_toon({transparentWithZWrite:true,renderQueueOffsetNumber:2})^)
+let valid_blend = vrm.write_document(blended_toon({transparentWithZWrite:false,renderQueueOffsetNumber:-2})^)
+let invalid_depth = vrm.write_document(blended_toon({transparentWithZWrite:true,renderQueueOffsetNumber:-2})^) ^ {^.message}
+let invalid_blend = vrm.write_document(blended_toon({transparentWithZWrite:false,renderQueueOffsetNumber:2})^) ^ {^.message};
+[valid_depth is binary,valid_blend is binary,contains(invalid_depth,"invalid MToon factor"),contains(invalid_blend,"invalid MToon factor")]

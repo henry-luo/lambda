@@ -1722,9 +1722,12 @@ RADIANT_C_API Item fn_radiant_set_state(Item node_item, Item name_item, Item val
     // bits, the form-control writers, or the generic state map — and schedules
     // the pseudo-class restyle, so script never bypasses that bookkeeping.
     if (kind == RSTATE_TEXT) {
-        // range values use the canonical numeric writer, including thumb state.
+        // Numeric inputs share a live-value store with their text buffer and IDL value.
         FormControlProp* control = elem->form_control();
-        if (control && control->control_type == FORM_CONTROL_RANGE) {
+        char normalized_type[32];
+        const char* input_type = radiant_input_type_normalize(elem->get_attribute("type"), normalized_type, sizeof(normalized_type));
+        if (control && (control->control_type == FORM_CONTROL_RANGE ||
+            (elem->tag_name() && !str_icmp_cstr(elem->tag_name(), "input") && !strcmp(input_type, "number")))) {
             const char* text = fn_to_cstr(value_item);
             return (Item){.item = b2it(radiant_input_commit_value(elem, state, text ? text : "") ? 1 : 0)};
         }

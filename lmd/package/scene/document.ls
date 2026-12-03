@@ -112,11 +112,28 @@ fn first_person_controls() array => [
     <button type:"button",id:"model-vrm-third-view",'data-model-action':"model-vrm-third-view","Third-person visibility">,
     <p id:"model-vrm-view-status",role:"status">]
 
-fn vrm_information(metadata) element => section("Avatar", [
+fn vrm_information(metadata, initial_head, initial_material, initial_gi, initial_shade) element => section("Avatar", [
     <div class:"model-field", <span "Name"> <span id:"model-avatar-name",metadata.name>>,
     <div class:"model-field", <span "Authors"> <span id:"model-avatar-authors",join(metadata.authors, ", ")>>,
     <a href:metadata.licenseUrl, "View avatar license">,
     *vrm_edit_controls(metadata.name),
+    select_row("model-vrm-role", "Humanoid role", [for (role in vrm_io.humanoid_roles) [role,role]], "head"),
+    <label 'for':"model-vrm-role-node", "Role node index">,
+    <input id:"model-vrm-role-node",type:"number",min:0,value:initial_head>,
+    <button type:"button",id:"model-vrm-role-apply",'data-model-action':"model-vrm-role-apply","Apply role">,
+    <label 'for':"model-vrm-mtoon-index", "MToon material index">,
+    <input id:"model-vrm-mtoon-index",'data-vrm-mtoon-index':"true",type:"number",min:0,value:initial_material>,
+    select_row("model-vrm-mtoon-field", "MToon factor",
+        [for (spec in vrm_io.mtoon_numeric_fields) [spec.field,spec.label]], "giEqualizationFactor"),
+    <label 'for':"model-vrm-mtoon-value", "Factor value">,
+    <input id:"model-vrm-mtoon-value",type:"number",step:"any",value:string(initial_gi)>,
+    <button type:"button",id:"model-vrm-mtoon-apply",'data-model-action':"model-vrm-mtoon-apply","Apply factor">,
+    select_row("model-vrm-mtoon-color-field", "MToon color", [for (spec in vrm_io.mtoon_color_specs) [spec.field,spec.label]], "shadeColorFactor"),
+    *[for (i,label in ["Red","Green","Blue"]) <div class:"model-field",
+        <label 'for':("model-vrm-mtoon-color-" ++ string(i)),label>
+        <input id:("model-vrm-mtoon-color-" ++ string(i)),type:"number",min:0,max:1,step:"any",
+            value:if (initial_shade == null) "" else string(initial_shade[i])>>],
+    <button type:"button",id:"model-vrm-mtoon-color-apply",'data-model-action':"model-vrm-mtoon-color-apply","Apply color">,
     <label 'for':"model-vrm-first-node", "First-person mesh node index">,
     <input id:"model-vrm-first-node",type:"number",min:0>,
     <label 'for':"model-vrm-first-type", "Visibility (auto, both, firstPersonOnly, thirdPersonOnly)">,
@@ -132,7 +149,8 @@ fn vrma_controls() element => section("VRM Animation", [
     <div class:"model-toggles",
         <button type:"button",id:"model-vrma-load",'data-model-action':"model-vrma-load","Load">
         <button type:"button",id:"model-vrma-play",'data-model-action':"model-vrma-play","Play">
-        <button type:"button",id:"model-vrma-reset",'data-model-action':"model-vrma-reset","Reset">>,
+        <button type:"button",id:"model-vrma-reset",'data-model-action':"model-vrma-reset","Reset">
+        <button type:"button",id:"model-vrma-unload",'data-model-action':"model-vrma-unload","Unload">>,
     <div class:"model-slider",<div class:"model-field",<label 'for':"model-vrma-seek","Time">
         <output id:"model-vrma-time","0">>
         <input id:"model-vrma-seek",type:"range",'data-vrma-seek':"true",min:0,max:1,step:0.01,value:0>>,
@@ -151,9 +169,9 @@ fn vrm0_information(metadata) element => section("Avatar", [
     *first_person_controls(),
     <p "VRM 0.x preview: forward direction, supported expressions, some MToon shading and VRMA spring playback are adapted; other legacy features remain incomplete.">])
 
-fn inspector(clips, points, lights, skeleton, expression_names, expression_supported, metadata, legacy) element =>
+fn inspector(clips, points, lights, skeleton, expression_names, expression_supported, metadata, legacy, initial_head, initial_material, initial_gi, initial_shade) element =>
     <aside id:"model-inspector",'aria-label':"Model settings",
-        *(if (metadata == null) [] else [vrm_information(metadata),vrma_controls()]);
+        *(if (metadata == null) [] else [vrm_information(metadata,initial_head,initial_material,initial_gi,initial_shade),vrma_controls()]);
         *(if (legacy == null) [] else [vrm0_information(legacy),vrma_controls()]);
         section("Display", [
             <div class:"model-toggles",
@@ -231,6 +249,62 @@ pn motion_apply(owner, animation, avatar, seconds, states, rotations, steps) map
     return {ok:true,states:result^.states,rotations:result^.rotations}
 }
 
+pn expression_values(owner) {
+    return map([for (control in dom.query_selector_all(owner,"[data-vrm-expression]"))
+        (dom.get_attribute(control,"data-vrm-expression"),dom.range_value(control))])
+}
+
+// Reset source-node poses and expression bindings before discarding a motion.
+pn motion_restore(owner, animation, avatar) {
+    let legacy = avatar.document.json.extensions.VRM != null
+    let frame = if (legacy) vrm0_motion.target_frame(animation,avatar,0,0,{springs:true})
+        else vrma_io.target_frame(animation,avatar,0,0,{springs:true})
+    if (frame is error) { scene_dom.text(owner,"model-vrma-status",frame.message)^; return false }
+    let values = expression_values(owner)^
+    let expressions = if (legacy) vrm0_io.expression_updates(avatar,values) else vrm_io.expression_updates(avatar,values)
+    if (expressions is error) { scene_dom.text(owner,"model-vrma-status",expressions.message)^; return false }
+    let restored = vrma_io.apply_rest(owner,avatar,frame^.changes,expressions^)
+    if (restored is error) { scene_dom.text(owner,"model-vrma-status",restored.message)^; return false }
+    return true
+}
+
+// Restore the displayed factor from the retained material after selection or history changes.
+pn sync_mtoon_editor(owner, document) {
+    let index = int(dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-index"),"value"))
+    let field = dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-field"),"value")
+    let specs = [for (spec in vrm_io.mtoon_numeric_fields where spec.field == field) spec]
+    let value_node = scene_dom.node(owner,"model-vrm-mtoon-value")
+    if (index is error or len(specs) == 0) { dom.set_state(value_node,"value",""); return false }
+    let materials = document.json.materials
+    if (not (materials is array) or index^ < 0 or index^ >= len(materials)^) { dom.set_state(value_node,"value",""); return false }
+    let toon = materials[index^].extensions.VRMC_materials_mtoon
+    if (not (toon is map)) { dom.set_state(value_node,"value",""); return false }
+    let value = if (toon[field] == null) specs[0].fallback else toon[field]
+    dom.set_state(value_node,"value",string(value)^)
+    return true
+}
+
+pn sync_mtoon_color(owner, document) {
+    let index = int(dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-index"),"value"))
+    let field = dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-color-field"),"value")
+    let specs = [for (spec in vrm_io.mtoon_color_specs where spec.field == field) spec]
+    let materials = document.json.materials
+    let toon = if (index is error or not (materials is array) or index^ < 0 or index^ >= len(materials)^)
+        null else materials[index^].extensions.VRMC_materials_mtoon
+    let value = if (not (toon is map) or len(specs) == 0) null
+        else if (toon[field] == null) specs[0].fallback else toon[field]
+    for (i in 0 to 2) dom.set_state(scene_dom.node(owner,"model-vrm-mtoon-color-" ++ string(i)^),
+        "value",if (value is array and len(value) == 3) string(value[i])^ else "")
+    return value != null
+}
+
+pn sync_role_editor(owner, document) {
+    let role = dom.get_state(scene_dom.node(owner,"model-vrm-role"),"value")
+    let bone = document.json.extensions.VRMC_vrm.humanoid.humanBones[role]
+    dom.set_state(scene_dom.node(owner,"model-vrm-role-node"),"value",if (bone.node is int) string(bone.node)^ else "")
+    return true
+}
+
 view <model_viewer> state turning:false, frame:null, last_frame:null, playing:false,
     motion:null, motion_running:false, motion_frame:null, motion_last:null, motion_elapsed:0.0,
     motion_spring_states:null, motion_spring_rotations:null, motion_spring_accum:0.0,
@@ -253,19 +327,42 @@ on click(evt) {
         scene_dom.text(owner,"model-vrm-view-status",if (mode == "first") "First-person visibility" else "Third-person visibility")^
         return 'handled'
     }
-    if (action == "model-vrm-apply" or action == "model-vrm-first-apply") {
+    if (action == "model-vrm-apply" or action == "model-vrm-first-apply" or action == "model-vrm-mtoon-apply" or
+        action == "model-vrm-mtoon-color-apply" or action == "model-vrm-role-apply") {
+        if (action == "model-vrm-role-apply" and (playing or motion != null)) {
+            scene_dom.text(owner,"model-vrm-save-status","Pause playback and unload VRMA before editing roles.")^
+            return 'handled'
+        }
         let value = dom.get_state(scene_dom.node(owner,"model-vrm-edit-name"),"value")
         let node_text = if (action == "model-vrm-first-apply") dom.get_state(scene_dom.node(owner,"model-vrm-first-node"),"value") else null
         let node_index = if (action == "model-vrm-first-apply") int(node_text) else null
         if (node_index is error) { scene_dom.text(owner,"model-vrm-save-status","Enter a valid mesh index.")^; return 'handled' }
+        let editing_mtoon = action == "model-vrm-mtoon-apply" or action == "model-vrm-mtoon-color-apply"
+        let material_index = if (editing_mtoon) int(dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-index"),"value")) else null
+        let factor = if (action == "model-vrm-mtoon-apply") float(dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-value"),"value")) else null
+        let factor_name = if (action == "model-vrm-mtoon-apply") dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-field"),"value") else null
+        let color_name = if (action == "model-vrm-mtoon-color-apply") dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-color-field"),"value") else null
+        let color_values = if (action == "model-vrm-mtoon-color-apply") [for (i in 0 to 2)
+            float(dom.get_state(scene_dom.node(owner,"model-vrm-mtoon-color-" ++ string(i)^),"value"))] else []
+        let role = if (action == "model-vrm-role-apply") dom.get_state(scene_dom.node(owner,"model-vrm-role"),"value") else null
+        let role_node = if (action == "model-vrm-role-apply") int(dom.get_state(scene_dom.node(owner,"model-vrm-role-node"),"value")) else null
+        if (material_index is error or factor is error or role_node is error or any([for (value in color_values) value is error])) {
+            scene_dom.text(owner,"model-vrm-save-status","Enter a valid index and value.")^; return 'handled' }
         let visibility = if (action == "model-vrm-first-apply") dom.get_state(scene_dom.node(owner,"model-vrm-first-type"),"value") else null
-        let edited = if (action == "model-vrm-first-apply" and ~.version == "0.0")
+        let edited = if (editing_mtoon)
+                vrm_io.edit_mtoon_factors(avatar_document,material_index^,
+                    if (action == "model-vrm-mtoon-apply") map([(factor_name,factor^)]) else map([(color_name,color_values)]))
+            else if (action == "model-vrm-role-apply") vrm_io.edit_humanoid_nodes(avatar_document,map([(role,role_node^)]))
+            else if (action == "model-vrm-first-apply" and ~.version == "0.0")
                 vrm0_io.edit_first_person_annotations(avatar_document,[{mesh:node_index^,firstPersonFlag:visibility}])
             else if (action == "model-vrm-first-apply") vrm_io.edit_first_person_annotations(avatar_document,[{node:node_index^,type:visibility}])
             else if (~.version == "0.0") vrm0_io.edit_metadata(avatar_document,{title:value})
             else vrm_io.edit_metadata(avatar_document,{name:value})
         if (edited is error) { scene_dom.text(owner,"model-vrm-save-status",edited.message)^; return 'handled' }
         if (edited^ == avatar_document) { return 'handled' }
+        let projected = if (editing_mtoon)
+            vrm_io.apply_mtoon_updates(owner,~.avatar,avatar_document,edited^,expression_values(owner)^) else null
+        if (projected is error) { scene_dom.text(owner,"model-vrm-save-status",projected.message)^; return 'handled' }
         // Store retained documents so undo includes every edited field and save has an exact boundary.
         avatar_history = [*slice(avatar_history,0,avatar_history_index+1)^,edited^]
         avatar_history_index = avatar_history_index+1
@@ -277,11 +374,22 @@ on click(evt) {
     if (action == "model-vrm-undo" or action == "model-vrm-redo") {
         let next = avatar_history_index + (if (action == "model-vrm-undo") -1 else 1)
         if (next < 0 or next >= len(avatar_history)^) { return 'handled' }
-        avatar_document = avatar_history[next]
+        let restored = avatar_history[next]
+        let roles_changed = ~.version == "1.0" and
+            avatar_document.json.extensions.VRMC_vrm.humanoid.humanBones != restored.json.extensions.VRMC_vrm.humanoid.humanBones
+        if (roles_changed and (playing or motion != null)) {
+            scene_dom.text(owner,"model-vrm-save-status","Pause playback and unload VRMA before changing roles.")^
+            return 'handled'
+        }
+        let projected = if (~.version == "1.0")
+            vrm_io.apply_mtoon_updates(owner,~.avatar,avatar_document,restored,expression_values(owner)^) else null
+        if (projected is error) { scene_dom.text(owner,"model-vrm-save-status",projected.message)^; return 'handled' }
+        avatar_document = restored
         let value = if (~.version == "0.0") (avatar_document.json.extensions.VRM.meta.title or "")
             else avatar_document.json.extensions.VRMC_vrm.meta.name
         avatar_history_index = next; avatar_dirty = avatar_document != avatar_saved_document
         dom.set_state(scene_dom.node(owner,"model-vrm-edit-name")^,"value",value)
+        if (~.version == "1.0") { sync_mtoon_editor(owner,restored)^; sync_mtoon_color(owner,restored)^; sync_role_editor(owner,restored)^ }
         scene_dom.text(owner,"model-avatar-name",value)^
         scene_dom.text(owner,"model-vrm-save-status",if (avatar_dirty) "Unsaved changes" else "No unsaved changes")^
         return 'handled'
@@ -318,13 +426,26 @@ on click(evt) {
             return 'handled'
         }
         if (playing) { playback(owner,[],false)^; playing = false }
-        let applied = motion_apply(owner,candidate,~.avatar,0,null,null,0)^
+        let applied = motion_apply(owner,candidate,{*:~.avatar,document:avatar_document},0,null,null,0)^
         if (not applied.ok) { return 'handled' }
         if (motion_frame != null) dom.cancel_frame(owner,motion_frame)
         motion = candidate; motion_running = false; motion_frame = null; motion_last = null; motion_elapsed = 0.0
         motion_spring_states = applied.states; motion_spring_rotations = applied.rotations; motion_spring_accum = 0.0
         scene_dom.attr(scene_dom.node(owner,"model-vrma-seek"),"max",candidate.clips[0].clip.duration)^
         scene_dom.text(owner,"model-vrma-play","Play")^
+        return 'handled'
+    }
+    if (action == "model-vrma-unload") {
+        if (motion == null) { return 'handled' }
+        if (motion_frame != null) dom.cancel_frame(owner,motion_frame)
+        motion_running = false; motion_frame = null; motion_last = null
+        if (not motion_restore(owner,motion,{*:~.avatar,document:avatar_document})^) { return 'handled' }
+        motion = null; motion_elapsed = 0.0; motion_spring_states = null
+        motion_spring_rotations = null; motion_spring_accum = 0.0
+        scene_dom.text(owner,"model-vrma-play","Play")^
+        scene_dom.text(owner,"model-vrma-time","0")^
+        dom.set_state(scene_dom.node(owner,"model-vrma-seek")^,"value","0")
+        scene_dom.text(owner,"model-vrma-status","Motion unloaded.")^
         return 'handled'
     }
     if (action == "model-vrma-play" or action == "model-vrma-reset") {
@@ -334,7 +455,7 @@ on click(evt) {
             if (motion_frame != null) dom.cancel_frame(owner,motion_frame)
             motion_running = false; motion_frame = null; motion_last = null
             if (action == "model-vrma-reset") {
-                let applied = motion_apply(owner,motion,~.avatar,0,null,null,0)^
+                let applied = motion_apply(owner,motion,{*:~.avatar,document:avatar_document},0,null,null,0)^
                 if (applied.ok) {
                     motion_elapsed = 0.0; motion_spring_states = applied.states
                     motion_spring_rotations = applied.rotations; motion_spring_accum = 0.0
@@ -408,7 +529,7 @@ on model_vrma_frame(evt) {
         let looped = duration > 0 and next >= duration
         let accumulated = if (looped) 0.0 else motion_spring_accum + min(delta,0.05)
         let steps = min(3,int(floor(accumulated*60.0)))
-        let applied = motion_apply(owner,motion,~.avatar,seconds,
+        let applied = motion_apply(owner,motion,{*:~.avatar,document:avatar_document},seconds,
             if (looped) null else motion_spring_states,if (looped) null else motion_spring_rotations,steps)^
         if (not applied.ok) {
             motion_running = false; motion_frame = null; motion_last = null
@@ -425,6 +546,11 @@ on model_vrma_frame(evt) {
 
 on change(evt) {
     let owner = dom.closest(evt.target, ".model-document")
+    if (dom.get_attribute(evt.target,"data-vrm-mtoon-index") != null) {
+        sync_mtoon_editor(owner,avatar_document)^
+        sync_mtoon_color(owner,avatar_document)^
+        return 'handled'
+    }
     if (dom.get_attribute(evt.target, "data-model-clip") != null) {
         if (playing) {
             playback(owner, clip_selection(owner), true)^
@@ -435,6 +561,18 @@ on change(evt) {
     }
     let field = dom.get_attribute(evt.target, "data-model-select")
     if (field == null) { return 'pass' }
+    if (field == "model-vrm-role") {
+        sync_role_editor(owner,avatar_document)^
+        return 'handled'
+    }
+    if (field == "model-vrm-mtoon-field") {
+        sync_mtoon_editor(owner,avatar_document)^
+        return 'handled'
+    }
+    if (field == "model-vrm-mtoon-color-field") {
+        sync_mtoon_color(owner,avatar_document)^
+        return 'handled'
+    }
     let scene = scene_dom.node(owner, "model-scene")
     let value = dom.get_state(evt.target, "value")
     if (field == "model-environment" and value == "off") {
@@ -456,7 +594,7 @@ on input(evt) {
         if (motion == null) { return 'handled' }
         if (playing) { playback(owner,[],false)^; playing = false }
         let seconds = dom.range_value(evt.target)
-        let applied = motion_apply(owner,motion,~.avatar,seconds,null,null,0)^
+        let applied = motion_apply(owner,motion,{*:~.avatar,document:avatar_document},seconds,null,null,0)^
         if (applied.ok) {
             motion_elapsed = seconds; motion_last = null; motion_spring_states = applied.states
             motion_spring_rotations = applied.rotations; motion_spring_accum = 0.0
@@ -466,10 +604,10 @@ on input(evt) {
     let expression = dom.get_attribute(evt.target, "data-vrm-expression")
     if (expression != null) {
         let owner = dom.closest(evt.target, ".model-document")
-        let values = map([for (control in dom.query_selector_all(owner, "[data-vrm-expression]"))
-            (dom.get_attribute(control, "data-vrm-expression"), dom.range_value(control))])
-        let applied = if (~.version == "0.0") vrm0_io.apply_expressions(owner,~.avatar,values)
-            else vrm_io.apply_expressions(owner,~.avatar,values)
+        let values = expression_values(owner)^
+        let current = {*:~.avatar,document:avatar_document}
+        let applied = if (~.version == "0.0") vrm0_io.apply_expressions(owner,current,values)
+            else vrm_io.apply_expressions(owner,current,values)
         if (applied is error) { scene_dom.text(owner, "model-expression-status", "Expression update unavailable")^ }
         else { scene_dom.text(owner, "model-expression-status", "")^ }
         scene_dom.text(owner, dom.get_attribute(evt.target, "data-expression-value"), string(dom.range_value(evt.target)))^
@@ -555,6 +693,14 @@ fn render_asset(source, asset, format_label, avatar = null, legacy = null) eleme
     let skeleton = has_kind(asset, 'skeleton')^
     let filename = paths.basename(source)^
     let metadata = if (avatar == null or legacy != null) null else avatar.document.json.extensions.VRMC_vrm.meta
+    let initial_head = if (metadata == null) "" else avatar.document.json.extensions.VRMC_vrm.humanoid.humanBones.head.node
+    let materials = if (metadata == null or not (avatar.document.json.materials is array)) [] else avatar.document.json.materials
+    let toon_indices = [for (index, material in materials where material.extensions.VRMC_materials_mtoon is map) index]
+    let initial_material = if (len(toon_indices) == 0) 0 else toon_indices[0]
+    let first_toon = if (len(toon_indices) == 0) null else materials[initial_material].extensions.VRMC_materials_mtoon
+    let initial_gi = if (not (first_toon is map)) "" else if (first_toon.giEqualizationFactor != null) first_toon.giEqualizationFactor else 0.9
+    let initial_shade = if (not (first_toon is map)) null else
+        if (first_toon.shadeColorFactor == null) vrm_io.mtoon_color_specs[0].fallback else first_toon.shadeColorFactor
     let expressions = if (avatar == null) null else if (legacy != null)
         avatar.document.json.extensions.VRM.blendShapeMaster else avatar.document.json.extensions.VRMC_vrm.expressions
     let expression_check = if (expressions == null) null else if (legacy != null)
@@ -577,7 +723,7 @@ fn render_asset(source, asset, format_label, avatar = null, legacy = null) eleme
         reset:"Fit model",help:"Drag to orbit · Shift-drag to pan · Scroll to zoom · R to fit"})^
     let shell = <div class:"model-document",
         <header class:"model-header",<h1 title:filename,filename> <span class:"model-format",format_label>>
-        <main class:"model-workspace",<div class:"model-stage",stage>; inspector(clips,points,lights,skeleton,expression_names,expression_supported,metadata,legacy)>>;
+        <main class:"model-workspace",<div class:"model-stage",stage>; inspector(clips,points,lights,skeleton,expression_names,expression_supported,metadata,legacy,initial_head,initial_material,initial_gi,initial_shade)>>;
     <html <head <meta charset:"UTF-8"><title filename><style CSS>>
         <body apply(<model_viewer tree:shell, avatar:avatar, source:source,version:if (avatar == null) null else if (legacy == null) "1.0" else "0.0">)>>
 }

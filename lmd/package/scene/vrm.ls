@@ -12,6 +12,36 @@ import spring_pose: .vrm.spring_pose
 import constraints: .vrm.constraints
 import humanoid_document: .vrm.humanoid_document
 import source_references: .vrm.source_references
+import legacy: .vrm.v0
+import version_conversion: .vrm.version_conversion
+import color: lambda.color
+
+pub let humanoid_roles = humanoid_document.bone_roles
+
+// Validate both envelopes before reporting or returning a converted document.
+fn prepared_conversion(document: element, target: string, metadata: map) map^ {
+    let source = if (target == "1.0") legacy.write_document(document)^
+        else if (target == "0.0") write_document(document)^
+        else raise error("vrm conversion: expected target version 0.0 or 1.0")
+    let result = version_conversion.prepare(document,target,metadata)^
+    let checked_target = if (target == "1.0") write_document(result.document)^
+        else legacy.write_document(result.document)^;
+    result
+}
+pub fn plan_version_conversion(document: element, target: string, metadata: map) map^ {
+    let result = prepared_conversion(document,target,metadata)^;
+    {source:if (target == "1.0") "0.0" else "1.0",target:target,losses:result.losses}
+}
+pub fn convert_version(document: element, target: string, metadata: map, options: map = {}) map^ {
+    let keys = [for (key,value in options) string(key)^]
+    let invalid = if (any([for (key in keys) key != "accept-losses"]) or
+        (contains(keys,"accept-losses")^ and not (options["accept-losses"] is bool)))
+        raise error("vrm conversion: invalid options")
+    let result = prepared_conversion(document,target,metadata)^
+    let accepted = if (len(result.losses) > 0 and options["accept-losses"] != true)
+        raise error("vrm conversion: explicit acceptance required for " ++ join(result.losses,", ")^);
+    result
+}
 
 // inspect only the VRM 1.0 envelope; rendering and full schema validation are separate.
 pub fn describe(document: element) map^ {
@@ -52,6 +82,7 @@ pub fn write_document(document: element, options: map = {}) binary^ {
     let look_at_settings = look_at.check_source(envelope["look-at"])^
     let spring_references = source_references.springs(document)^
     let constraint_references = source_references.constraints(document)^
+    let mtoon_references = source_references.mtoon(document)^
     let saved = glb.prepare_write(document,options)^;
     glb.write_document(saved)^
 }
@@ -155,6 +186,10 @@ pub fn edit_metadata(document: element, changes: map) element^ {
     result
 }
 
+// D9.3.4/D9.5.6v2: editing and source validation share the same factor definitions.
+pub let mtoon_numeric_fields = source_references.mtoon_numeric_fields
+pub let mtoon_color_specs = expression.mtoon_color_specs
+
 // Unknown material extensions can attach meaning to fields being edited.
 fn editable_mtoon(document: element, index: int) map^ {
     let avatar = describe(document)^
@@ -174,54 +209,131 @@ fn editable_mtoon(document: element, index: int) map^ {
 pub fn edit_mtoon_factors(document: element, index: int, changes: map) element^ {
     let source = editable_mtoon(document,index)^
     let json = source.json, materials = source.materials, material = source.material, extensions = source.extensions, toon = source.toon
-    let colors = ["shadeColorFactor","matcapFactor","parametricRimColorFactor","outlineColorFactor"]
-    let units = ["shadingToonyFactor","giEqualizationFactor","rimLightingMixFactor","outlineLightingMixFactor"]
-    let positive = ["parametricRimFresnelPowerFactor","outlineWidthFactor"]
-    let numbers = ["shadingShiftFactor","parametricRimLiftFactor","uvAnimationScrollXSpeedFactor",
-        "uvAnimationScrollYSpeedFactor","uvAnimationRotationSpeedFactor",*units,*positive]
+    let colors = source_references.mtoon_color_fields
+    let numbers = [for (spec in mtoon_numeric_fields) spec.field]
     let keys = [for (key, value in changes) string(key)^]
     let supported = [*colors,*numbers,"outlineWidthMode","transparentWithZWrite","renderQueueOffsetNumber"]
     let checked_keys = if (len(keys) == 0 or any([for (key in keys) not contains(supported,key)^ or changes[key] == null]))
         raise error("vrm mtoon: unsupported factor edit")
-    let bad_colors = any([for (key in colors where changes[key] != null)
-        not transform.vector(changes[key],3)^ or any([for (value in changes[key]) value < 0 or value > 1])])
-    let bad_numbers = any([for (key in numbers where changes[key] != null)
-        not transform.numeric(changes[key])^ or (contains(units,key)^ and (changes[key] < 0 or changes[key] > 1)) or
-        (contains(positive,key)^ and changes[key] < 0)])
-    let mode = if (changes.outlineWidthMode == null) toon.outlineWidthMode else changes.outlineWidthMode
-    let depth = if (changes.transparentWithZWrite == null) (if (toon.transparentWithZWrite == null) false else toon.transparentWithZWrite)
-        else changes.transparentWithZWrite
-    let queue = if (changes.renderQueueOffsetNumber == null) (if (toon.renderQueueOffsetNumber == null) 0 else toon.renderQueueOffsetNumber)
-        else changes.renderQueueOffsetNumber
-    let blend = material.alphaMode == "BLEND"
-    let checked_values = if (bad_colors or bad_numbers or (material.alphaMode != null and not contains(["OPAQUE","MASK","BLEND"],material.alphaMode)^) or
-        (mode != null and not contains(["none","worldCoordinates","screenCoordinates"],mode)^) or
-        not (depth is bool and queue is int) or (if (not blend) queue != 0 else if (depth) queue < 0 or queue > 9 else queue < -9 or queue > 0))
+    let revised_toon = {*:toon,*:changes}
+    let checked_values = if (not source_references.mtoon_factors_valid(revised_toon)^ or
+        not source_references.mtoon_queue_valid(material,revised_toon)^)
         raise error("vrm mtoon: invalid factor or render queue")
-    let revised = {*:material,extensions:{*:extensions,VRMC_materials_mtoon:{*:toon,*:changes}}}
+    let revised = {*:material,extensions:{*:extensions,VRMC_materials_mtoon:revised_toon}}
     let updated = [for (i in 0 to len(materials)^ - 1) if (i == index) revised else materials[i]];
     glb.replace_json(document,{*:json,materials:updated})^
 }
 
-// Retarget an existing texture reference without losing its UV transform or extras.
-pub fn edit_mtoon_texture(document: element, index: int, field: string, texture_index: int) element^ {
-    let source = editable_mtoon(document,index)^
-    let fields = ["shadeMultiplyTexture","shadingShiftTexture","matcapTexture","rimMultiplyTexture",
-        "outlineWidthMultiplyTexture","uvAnimationMaskTexture"]
+// Build source-indexed renderer edits before touching shared projected materials.
+pub fn mtoon_numeric_updates(loaded: map, before: element, after: element) array^ {
+    let checked = if (not (loaded.scene is element)) raise error("vrm mtoon: scene projection is required")
+    // glTF permits documents without a materials array.
+    let previous = if (before.json.materials == null) [] else before.json.materials,
+        next = if (after.json.materials == null) [] else after.json.materials
+    let valid = if (not (previous is array and next is array) or len(previous)^ != len(next)^)
+        raise error("vrm mtoon: material identities changed")
+    let materials = [for (node in model.nodes(loaded.scene)^ where name(node)^ == 'material' and node.mtoon == true) node]
+    let changes = [for (index, material in next, let original = previous[index].extensions.VRMC_materials_mtoon,
+        let revised = material.extensions.VRMC_materials_mtoon where original is map and revised is map)
+        for (spec in mtoon_numeric_fields,
+            let old = if (original[spec.field] == null) spec.fallback else original[spec.field],
+            let value = if (revised[spec.field] == null) spec.fallback else revised[spec.field] where old != value)
+        {index:index,attribute:spec.attribute,value:value}]
+    let invalid = if (any([for (change in changes) not transform.numeric(change.value)^]))
+        raise error("vrm mtoon: invalid projected factor")
+    let targets = [for (change in changes) for (material in materials where material["gltf-material"] == change.index)
+        {id:material.id,attribute:change.attribute,value:change.value}]
+    let missing = if (any([for (target in targets) not (target.id is string)]))
+        raise error("vrm mtoon: material projection has no identity");
+    targets
+}
+pub pn apply_mtoon_numeric_updates(owner, loaded: map, before: element, after: element) {
+    return expression.apply_edits(owner,mtoon_numeric_updates(loaded,before,after)^)
+}
+
+// Recompute active expressions against edited bases before touching scene materials.
+pub fn mtoon_color_updates(loaded: map, before: element, after: element, values: map = {}) array^ {
+    let checked = if (not (loaded.scene is element)) raise error("vrm mtoon: scene projection is required")
+    let previous = if (before.json.materials == null) [] else before.json.materials,
+        next = if (after.json.materials == null) [] else after.json.materials
+    let valid = if (not (previous is array and next is array) or len(previous)^ != len(next)^)
+        raise error("vrm mtoon: material identities changed")
+    let materials = [for (node in model.nodes(loaded.scene)^ where name(node)^ == 'material' and node.mtoon == true) node]
+    let changes = [for (index, material in next, let old = previous[index].extensions.VRMC_materials_mtoon,
+        let revised = material.extensions.VRMC_materials_mtoon where old is map and revised is map)
+        for (spec in mtoon_color_specs,
+            let prior = if (old[spec.field] == null) spec.fallback else old[spec.field],
+            let base = if (revised[spec.field] == null) spec.fallback else revised[spec.field] where prior != base)
+        {index:index,kind:spec.kind,attribute:spec.attribute,base:base}]
+    let evaluated = if (len(changes) == 0) [] else expression.material_colors(after,values,true)^
+    let resolved = [for (change in changes,
+        let bound = [for (entry in evaluated where entry.material == change.index and entry.type == change.kind) entry])
+        {*:change,value:if (len(bound) == 0) change.base else bound[0].value}]
+    let invalid = if (any([for (change in resolved) not transform.vector(change.value,3)^ or
+        any([for (component in change.value) component < 0 or component > 1]) or
+        not any([for (material in materials) material["gltf-material"] == change.index])]))
+        raise error("vrm mtoon: color projection is incomplete or out of range")
+    let targets = [for (change in resolved) for (material in materials where material["gltf-material"] == change.index,
+        let encoded = color.hex([*[for (component in change.value) color.srgb_from_linear(component)^],1])^)
+        {id:material.id,attribute:change.attribute,value:encoded}]
+    let missing = if (any([for (target in targets) not (target.id is string)]))
+        raise error("vrm mtoon: material projection has no identity");
+    targets
+}
+pub pn apply_mtoon_updates(owner, loaded: map, before: element, after: element, values: map = {}) {
+    let numeric = mtoon_numeric_updates(loaded,before,after)^
+    let colors = mtoon_color_updates(loaded,before,after,values)^
+    return expression.apply_edits(owner,[*numeric,*colors])
+}
+
+fn checked_mtoon_texture(source, field, texture_index) bool^ {
     let textures = source.json.textures
-    let checked = if (not contains(fields,field)^ or not (textures is array) or texture_index < 0 or texture_index >= len(textures)^ or
+    if (not contains(source_references.mtoon_texture_fields,field)^ or not (textures is array) or texture_index < 0 or texture_index >= len(textures)^ or
         not (textures[texture_index] is map))
-        raise error("vrm mtoon: invalid texture edit")
-    let info = source.toon[field]
-    let texture_extensions = if (info.extensions == null) {} else info.extensions
-    let safe = if (not (info is map and info.index is int and info.index >= 0 and info.index < len(textures)^ and
-        texture_extensions is map) or any([for (key, value in texture_extensions
-        where string(key)^ != "KHR_texture_transform" or not (value is map) or value.extensions != null) key]))
-        raise error("vrm mtoon: missing or unsupported texture reference")
-    let replacement = {*:source.toon,*:map([(field,{*:info,index:texture_index})])}
+        raise error("vrm mtoon: invalid texture edit") else true
+}
+fn replace_mtoon_texture(document, source, index, field, info) element^ {
+    let retained = map([for (key, value in source.toon where string(key)^ != field) (string(key),value)])
+    let replacement = if (info == null) retained else {*:retained,*:map([(field,info)])}
     let material = {*:source.material,extensions:{*:source.extensions,VRMC_materials_mtoon:replacement}}
     let updated = [for (i in 0 to len(source.materials)^ - 1) if (i == index) material else source.materials[i]];
     glb.replace_json(document,{*:source.json,materials:updated})^
+}
+// Retarget an existing texture reference without losing its UV transform or extras.
+pub fn edit_mtoon_texture(document: element, index: int, field: string, texture_index: int) element^ {
+    let source = editable_mtoon(document,index)^
+    let checked = checked_mtoon_texture(source,field,texture_index)^
+    let textures = source.json.textures
+    let info = source.toon[field]
+    let texture_extensions = if (info.extensions == null) {} else info.extensions
+    let safe = if (not source_references.mtoon_texture_valid(info,field,textures)^ or not (texture_extensions is map) or any([for (key, value in texture_extensions
+        where string(key)^ != "KHR_texture_transform" or not (value is map) or value.extensions != null) key]))
+        raise error("vrm mtoon: missing or unsupported texture reference")
+    replace_mtoon_texture(document,source,index,field,{*:info,index:texture_index})^
+}
+// New references use glTF's default UV set and preserve all existing texture records.
+pub fn add_mtoon_texture(document: element, index: int, field: string, texture_index: int) element^ {
+    let source = editable_mtoon(document,index)^
+    let checked = checked_mtoon_texture(source,field,texture_index)^
+    let absent = if (source.toon[field] != null) raise error("vrm mtoon: texture reference already exists");
+    replace_mtoon_texture(document,source,index,field,{index:texture_index})^
+}
+// Refuse to discard opaque texture metadata when removing an authored reference.
+pub fn remove_mtoon_texture(document: element, index: int, field: string) element^ {
+    let source = editable_mtoon(document,index)^
+    let info = source.toon[field]
+    let checked = if (not contains(source_references.mtoon_texture_fields,field)^ or not (info is map) or not (info.index is int))
+        raise error("vrm mtoon: missing or invalid texture reference")
+    let valid = checked_mtoon_texture(source,field,info.index)^
+    let ext = if (info.extensions == null) {} else info.extensions
+    let transform = ext.KHR_texture_transform
+    let unsafe = if (info.extras != null or not (ext is map) or
+        any([for (key, value in info where not contains(["index","texCoord","scale","extensions"],string(key)^)^) key]) or
+        any([for (key, value in ext where string(key)^ != "KHR_texture_transform") key]) or
+        (transform != null and (not (transform is map) or transform.extras != null or transform.extensions != null or
+            any([for (key, value in transform where not contains(["offset","rotation","scale","texCoord"],string(key)^)^) key]))))
+        raise error("vrm mtoon: texture reference contains opaque metadata");
+    replace_mtoon_texture(document,source,index,field,null)^
 }
 
 // Assign role indices without renumbering glTF nodes or replacing other bone properties.

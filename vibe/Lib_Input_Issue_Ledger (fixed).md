@@ -6,6 +6,21 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-140"></a>
+
+### LI-140 — Native DOM fixture lifetime and epoch assertions fail
+
+**Fixed, 2026-12-03.** Under D9.1.1v4 / D9.1.3v2, two native input tests
+retained assertions from before owner commits `291f9620` and `46d3443c`.
+The first commit explicitly made mutation epochs 32-bit with a reserved
+unstamped value; the second retained registered character nodes' document
+ownership while detached. The tests now verify ownership before and after
+detachment and exercise the epoch immediately below the sentinel and across
+its wrap. The original failures reproduce in `input-li140-before.log`;
+`make -C lambda-input PROFILE=debug test-input-baseline` exits 0 with both
+cases and all 82 model tests passing (`temp/glb-vrm/input-li140-baseline.log`).
+The runtime contracts and reference outputs were not changed.
+
 <a id="li-148"></a>
 
 ### LI-148 — glTF scene import rejects avatars with more than two morph targets

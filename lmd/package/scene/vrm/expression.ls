@@ -161,8 +161,15 @@ fn morph_updates(loaded: map, values: map, allow_material: bool, allow_texture: 
 
 pub fn morphs(loaded: map, values: map) array^ => morph_updates(loaded,values,false,false)^
 
-let mtoon_color_fields = {shadeColor:"shadeColorFactor",rimColor:"parametricRimColorFactor",matcapColor:"matcapFactor",outlineColor:"outlineColorFactor"}
-let mtoon_color_attributes = {shadeColor:"mtoon-shade",rimColor:"mtoon-rim",matcapColor:"mtoon-matcap",outlineColor:"mtoon-outline"}
+// One table connects retained glTF factors, expression kinds and scene attributes.
+pub let mtoon_color_specs = [
+    {kind:"shadeColor",field:"shadeColorFactor",attribute:"mtoon-shade",fallback:[0,0,0],label:"Shade"},
+    {kind:"rimColor",field:"parametricRimColorFactor",attribute:"mtoon-rim",fallback:[0,0,0],label:"Rim"},
+    {kind:"matcapColor",field:"matcapFactor",attribute:"mtoon-matcap",fallback:[1,1,1],label:"MatCap"},
+    {kind:"outlineColor",field:"outlineColorFactor",attribute:"mtoon-outline",fallback:[0,0,0],label:"Outline"}]
+let mtoon_color_fields = map([for (spec in mtoon_color_specs) (spec.kind,spec.field)])
+let mtoon_color_attributes = map([for (spec in mtoon_color_specs) (spec.kind,spec.attribute)])
+let mtoon_color_defaults = map([for (spec in mtoon_color_specs) (spec.kind,spec.fallback)])
 fn material_bind(bind, materials) map^ {
     let checked = if (not (bind is map and bind.material is int and materials is array and
         bind.material >= 0 and bind.material < len(materials)^ and
@@ -180,7 +187,7 @@ fn material_base(material, kind) array^ {
             else material.pbrMetallicRoughness.baseColorFactor)
         else if (mtoon_color_fields[kind] != null) {
             let factor = material.extensions.VRMC_materials_mtoon[mtoon_color_fields[kind]];
-            if (factor == null) (if (kind == "matcapColor") [1,1,1] else [0,0,0]) else factor
+            if (factor == null) mtoon_color_defaults[kind] else factor
         }
         else (if (material.emissiveFactor == null) [0,0,0] else material.emissiveFactor)
     let size = if (kind == "color") 4 else 3;

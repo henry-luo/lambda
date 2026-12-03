@@ -1,34 +1,50 @@
 // D9.3.4: VRM 0.x blend-shape look-at uses its legacy degree maps.
-import glb: lambda.scene.glb
 import look: .look_at
+import animation: lambda.scene.animation
 import frames: .constraints
 import graph: .projection
 import transform: lambda.scene.transform
 import v0: .v0
 
-fn range_map(source, default_scale) map^ {
+fn range_map(source, angle, default_scale) number^ {
     let checked = if (source != null and not (source is map)) raise error("vrm 0: invalid look-at degree map")
-    let supported_curve = if (source.curve != null and source.curve != [0,0,0,1,1,1,1,0])
-        raise error("vrm 0: nonlinear look-at curves are unsupported");
-    {inputMaxValue:if (source.xRange == null) 90 else source.xRange,
-     outputScale:if (source.yRange == null) default_scale else source.yRange}
+    let extensions = if (source.extensions != null) raise error("vrm 0: extended look-at degree map is unsupported")
+    let maximum = if (source.xRange == null) 90 else source.xRange
+    let scale = if (source.yRange == null) default_scale else source.yRange
+    let linear = look.range_map({inputMaxValue:maximum,outputScale:scale},angle,default_scale,false,true)^
+    let curve = source.curve;
+    if (curve == null) linear else {
+        // VRM 0 stores Unity keyframes as time, value, in-tangent, out-tangent.
+        let valid = if (not (curve is array) or len(curve)^ == 0 or len(curve)^ % 4 != 0 or
+            not all([for (value in curve) transform.numeric(value)^])) raise error("vrm 0: invalid look-at curve")
+        let keys = len(curve)^ div 4
+        let times = [for (i in 0 to keys-1) curve[4*i]]
+        let values = [for (i in 0 to keys-1) curve[4*i+1]]
+        let input = if (maximum == 0) (if (angle == 0) 0 else 1) else abs(angle)/maximum
+        let track = animation.track("look.curve",times,values,'number',{
+            interpolation:'hermite','in-tangents':[for (i in 0 to keys-1) curve[4*i+2]],
+            'out-tangents':[for (i in 0 to keys-1) curve[4*i+3]]})
+        let sampled = animation.sample(track,input) ^ { raise error("vrm 0: invalid look-at curve keys") }
+        let result = sampled[0]*scale
+        let finite = if (not transform.numeric(result)^) raise error("vrm 0: invalid look-at curve result");
+        result
+    }
 }
-fn converted(document: element, kind) element^ {
+fn ranges(document: element, kind, yaw, pitch) map^ {
     let first = document.json.extensions.VRM.firstPerson
     let expected = if (kind == "expression") "BlendShape" else "Bone"
     let checked = if (not (first is map) or first.lookAtTypeName != expected)
         raise error("vrm 0: VRMA look-at requires a supported legacy look-at type")
+    let checked_angles = if (not (transform.numeric(yaw)^ and transform.numeric(pitch)^))
+        raise error("vrm 0: invalid look-at angles")
     let scale = if (kind == "expression") 1 else 10
-    let configuration = {type:kind,rangeMapHorizontalInner:range_map(first.lookAtHorizontalInner,scale)^,
-        rangeMapHorizontalOuter:range_map(first.lookAtHorizontalOuter,scale)^,
-        rangeMapVerticalUp:range_map(first.lookAtVerticalUp,scale)^,rangeMapVerticalDown:range_map(first.lookAtVerticalDown,scale)^}
-    let checked_vertical = if (kind == "bone" and configuration.rangeMapVerticalUp != configuration.rangeMapVerticalDown)
-        raise error("vrm 0: asymmetric vertical bone gaze is unsupported")
-    let json = document.json
-    glb.replace_json(document,{*:json,extensions:{*:json.extensions,VRMC_vrm:{lookAt:configuration}}})^
+    {inner:range_map(first.lookAtHorizontalInner,yaw,scale)^,outer:range_map(first.lookAtHorizontalOuter,yaw,scale)^,
+        up:range_map(first.lookAtVerticalUp,pitch,scale)^,down:range_map(first.lookAtVerticalDown,pitch,scale)^}
 }
-pub fn expression_weights(document: element, yaw, pitch) map^ =>
-    look.expression_weights(converted(document,"expression")^,yaw,pitch)^
+pub fn expression_weights(document: element, yaw, pitch) map^ {
+    let mapped = ranges(document,"expression",yaw,pitch)^;
+    look.expression_from_ranges(yaw,pitch,mapped.outer,mapped.up,mapped.down)
+}
 
 // Eye rest-parent frames follow the retained hierarchy before the viewer's outer rotation.
 pub fn bone_rotations(document: element, yaw, pitch) array^ {
@@ -40,6 +56,7 @@ pub fn bone_rotations(document: element, yaw, pitch) array^ {
         let rest = frames.local_trs(nodes,index,{})^,
         let world = frames.world_matrix(nodes,parents,parent,{},len(nodes)^)^)
         (role,{rest:rest.rotation,parentWorld:transform.quaternion_from_matrix(world)^})]
-    let rest_frames = {*:map(eyes),faceWorld:[0,1,0,0]};
-    look.bone_rotations(converted(document,"bone")^,roles,yaw,pitch,rest_frames)^
+    let rest_frames = {*:map(eyes),faceWorld:[0,1,0,0]}
+    let mapped = ranges(document,"bone",yaw,pitch)^;
+    look.bone_rotations_from_ranges(roles,yaw,pitch,rest_frames,mapped.inner,mapped.outer,mapped.up,mapped.down)^
 }
