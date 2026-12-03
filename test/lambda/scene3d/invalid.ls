@@ -2,6 +2,10 @@ import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"});
 [
+ *[for (value in [-1, 0.5, "maximum", inf]) contains(message(s.scene([camera,
+    s.resources([s.texture("image.png", {id:"t", anisotropy:value})])])), "anisotropy")],
+ *[for (value in [0, 1, 16]) s.validate(s.scene([camera,
+    s.resources([s.texture("image.png", {id:"t", anisotropy:value})])])) ^ { false }],
  *[for (size in [0, -1, 1.5, 4097, "small"]) contains(message(s.scene([camera,
     s.resources([s.texture("image.png", {id:"t", 'max-size':size})])])), "max-size")],
  contains(message(<div>), "expected scene"),

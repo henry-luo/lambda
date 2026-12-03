@@ -518,6 +518,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_space = if (n["color-space"] != null and not contains(['srgb', 'linear'], n["color-space"])) raise fail("invalid texture color space")
         let checked_size = if (n["max-size"] != null and ((not numeric(n["max-size"]) or floor(n["max-size"]) != n["max-size"]) or n["max-size"] < 1 or n["max-size"] > 4096))
             raise fail("texture max-size must be an integer in 1..4096")
+        let checked_anisotropy = if (n.anisotropy != null and (not numeric(n.anisotropy) or n.anisotropy < 0 or (n.anisotropy > 0 and n.anisotropy < 1)))
+            raise fail("texture anisotropy must be zero (GPU maximum) or at least one")
         let checked_sampler = [for (key in ["wrap-s", "wrap-t", "min-filter", "mag-filter"] where n[key] != null)
             if (not contains(if (key == "wrap-s" or key == "wrap-t") [10497, 33071, 33648]
                 else if (key == "min-filter") [9728, 9729, 9984, 9985, 9986, 9987] else [9728, 9729], n[key]))
