@@ -4620,6 +4620,12 @@ UV selectors/transforms as standard maps. Factor/color tracks reuse existing
 playback without relinking (**S12.1.1v3, D10.1.7**). See the
 [qualified profile](../vibe/radiant/Radiant_Design_WebGL.md#physical-materials-m4-selected-profile).
 
+A mesh or other drawable may set a finite numeric `render-order` (default 0).
+Within each rendering pass, lower orders draw first; transparent draws of the
+same order remain sorted back to front. Depth-only draws and the opaque portion
+of the transmission pass retain their required precedence. The ordering uses
+the scene projection owned by Radiant (**D5.5.1–D5.5.2**).
+
 A scene can set `'linear-transparency': true` to draw non-transmissive transparent meshes into the HDR scene before linear effects and tone mapping. The default is `false`, retaining the later transparent pass. A built-in or shader material can set `'depth-write'` to enable or disable depth writes explicitly. When omitted, opaque materials write depth and transparent materials do not. These options are useful for water surfaces, depthless backdrops and alpha-tested models in depth-aware post effects (**D5.5.1–D5.5.2**).
 
 Physical materials may set `'fresnel-rim': [r, g, b]` to add linear RGB

@@ -522,6 +522,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
             if (len(bones) == 0 or len(bones) > 256 or n.instances != null or
                 (n["instance-count"] != null and n["instance-count"] != 1)) raise fail("invalid skeleton or skinned instances") else true
         } else true
+        let checked_render_order = if (n["render-order"] != null and not numeric(n["render-order"]))
+            raise fail("invalid mesh render order") else true
         let checked_shadows = if (any([for (key in ["cast-shadow", "receive-shadow"] where n[key] != null) not (n[key] is bool)]))
             raise fail("invalid mesh shadow flags")
         let checked_shadow_distance = if (n["shadow-cull-distance"] != null and
