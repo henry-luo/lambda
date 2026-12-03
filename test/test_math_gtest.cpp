@@ -20,6 +20,8 @@ extern "C" {
 #define LAMBDA_STATIC
 #include "../lambda/lambda-data.hpp"
 #include "lambda/input/input.hpp"
+#include "lambda/core/mark_reader.hpp"
+#include "test_graph_input_host.hpp"
 
 extern "C" String* format_data(Item item, String* type, String* flavor, Pool* pool);
 #include "math_format_runtime.hpp"
@@ -367,7 +369,7 @@ bool test_math_expressions_roundtrip(
 ) {
     MathFormatTestRuntime runtime;
     bool all_passed = true;
-    bool tex_math = input_math_is_tex(input_format, input_flavor);
+    bool script_math = input_math_script_format(input_format, input_flavor) != nullptr;
     String* type = create_lambda_string(input_format);
     String* flavor = create_lambda_string(input_flavor);
 
@@ -375,8 +377,8 @@ bool test_math_expressions_roundtrip(
         const char* original = test_cases[i];
         Url* test_url = nullptr;
         String* formatted = nullptr;
-        if (tex_math) {
-            formatted = runtime.roundtrip_tex_math(original, type, flavor);
+        if (script_math) {
+            formatted = runtime.roundtrip_script_math(original, type, flavor);
         } else {
             test_url = url_parse("test://memory");
             Input* input = test_url ? input_from_source(original, test_url, type, flavor) : nullptr;
@@ -686,4 +688,65 @@ TEST_F(MathRoundtripTest, IndexedMathFileTest) {
     }
 
     EXPECT_EQ(failed, 0) << "Some indexed math expressions failed roundtrip";
+}
+
+TEST(ScriptMathInputTest, NativeHostAdoptsAsciiMathAndHonorsSourceLength) {
+    lambda_home_init();
+    Input* parsed = nullptr;
+    Input* nested = nullptr;
+    {
+        GraphInputHost host;
+        String* type = create_lambda_string("math-ascii");
+        const char source[] = {'a', '+', 'b', '+', 'c'};
+        InputParseOptions options = {};
+        options.script_parser = host.parser();
+        parsed = input_from_source_n_with_name_parent(source, 3, nullptr, type, nullptr, nullptr, &options);
+        nested = host.read("\\alpha + \\frac{a}{b} + π", nullptr, type, nullptr);
+        const char invalid[] = {'a', 0, 'b'};
+        Input* rejected = input_from_source_n_with_name_parent(invalid, sizeof(invalid), nullptr,
+            type, nullptr, nullptr, &options);
+        const char invalid_utf8[] = {'a', (char)0x80, 'b'};
+        Input* rejected_utf8 = input_from_source_n_with_name_parent(invalid_utf8, sizeof(invalid_utf8), nullptr,
+            type, nullptr, nullptr, &options);
+        free(type);
+        ASSERT_NE(parsed, nullptr);
+        ASSERT_FALSE(parsed->parse_failed) << (parsed->parse_error_message ? parsed->parse_error_message : "");
+        ASSERT_NE(nested, nullptr);
+        ASSERT_FALSE(nested->parse_failed) << (nested->parse_error_message ? nested->parse_error_message : "");
+        ASSERT_NE(rejected, nullptr);
+        EXPECT_TRUE(rejected->parse_failed);
+        EXPECT_EQ(rejected->root.type_id(), LMD_TYPE_ERROR);
+        ASSERT_NE(rejected_utf8, nullptr);
+        EXPECT_TRUE(rejected_utf8->parse_failed);
+        EXPECT_EQ(rejected_utf8->root.type_id(), LMD_TYPE_ERROR);
+    }
+    // the result must outlive the runtime that supplied the parser.
+    ElementReader root(parsed->root);
+    ASSERT_TRUE(root.hasTag("math"));
+    ASSERT_EQ(root.childCount(), 3);
+    EXPECT_STREQ(root.childAt(0).cstring(), "a");
+    EXPECT_STREQ(root.childAt(1).asElement().get_attr_string("value"), "+");
+    EXPECT_STREQ(root.childAt(2).cstring(), "b");
+    ElementReader rich(nested->root);
+    ASSERT_EQ(rich.childCount(), 5);
+    EXPECT_STREQ(rich.childAt(0).asElement().get_attr_string("name"), "alpha");
+    ElementReader fraction = rich.childAt(2).asElement();
+    ASSERT_TRUE(fraction.hasTag("fraction"));
+    EXPECT_STREQ(fraction.get_attr("numer").asElement().childAt(0).cstring(), "a");
+    EXPECT_STREQ(fraction.get_attr("denom").asElement().childAt(0).cstring(), "b");
+    EXPECT_STREQ(rich.childAt(4).asElement().get_attr_string("value"), "π");
+}
+
+TEST(ScriptMathInputTest, NativeHostReportsAsciiMathErrors) {
+    lambda_home_init();
+    GraphInputHost host;
+    String* type = create_lambda_string("math");
+    String* flavor = create_lambda_string("ascii");
+    Input* result = host.read("\\frac", nullptr, type, flavor);
+    free(type);
+    free(flavor);
+    ASSERT_NE(result, nullptr);
+    EXPECT_TRUE(result->parse_failed);
+    EXPECT_EQ(result->root.type_id(), LMD_TYPE_ERROR);
+    EXPECT_NE(result->parse_error_message, nullptr);
 }

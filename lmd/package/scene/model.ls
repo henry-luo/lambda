@@ -108,11 +108,17 @@ fn check_shader(n, by_id) bool^ {
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
+        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write", "double-sided-pass"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
+    let checked_double_pass = if (n["double-sided-pass"] == true and (n.transparent != true or n.side != 'double'))
+        raise fail("double-sided pass requires transparent double-sided shader material")
     let blend = n["blend-mode"]
     let checked_mode = if (blend != null and not contains(['normal', 'additive'], blend)) raise fail("invalid shader blend mode")
         else if (blend == 'additive' and n.transparent != true) raise fail("shader additive blending requires transparency")
+    let checked_shadow_fragment = if (n["shadow-fragment"] != null and not text(n["shadow-fragment"]))
+        raise fail("invalid shader shadow fragment")
+        else if (n["shadow-fragment"] != null and n["shadow-caster"] != true)
+            raise fail("shader shadow fragment requires shadow caster")
     let checked_caster = if (n["shadow-caster"] == true and blend == 'additive')
         raise fail("additive shader shadow caster is unsupported")
     let u = uniform_map(n)^
@@ -155,6 +161,10 @@ fn opaque_color(v) bool^ {
 }
 fn check_effect(n, by_id) bool^ {
     let checked_type = if (not contains(['bloom', 'fxaa', 'shader'], n.type)) raise fail("unknown postprocessing effect")
+    let checked_profile = if (n.profile != null and
+        (n.type != 'bloom' or not contains(['simple','unreal'],n.profile))) raise fail("invalid unreal bloom profile")
+    let checked_unreal_radius = if (n.type == 'bloom' and n.profile == 'unreal' and n.radius != null and
+        numeric(n.radius) and n.radius > 1) raise fail("unreal bloom radius must be at most one")
     let checked_domain = if ((n.domain != null and not contains(['linear', 'display'], n.domain)) or
         (n.type == 'bloom' and display_effect(n)) or (n.type == 'fxaa' and not display_effect(n)))
         raise fail("postprocessing requires linear effects before display effects")
@@ -369,7 +379,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
                     else if (kind == 'scene' and property == "environment-intensity") 'number'
                     else if (property == "morph-weights" and kind == 'mesh') 'vector'
                     else if ((kind == 'effect' and target.type == 'bloom' and contains(["strength", "threshold", "radius"], property)) or
-                        (property == "opacity" and kind == 'material') or (contains(["intensity", "distance", "angle", "penumbra"], property) and kind == 'light') or
+                        (property == "opacity" and kind == 'material') or (contains(["intensity", "distance", "angle", "penumbra", "decay"], property) and kind == 'light') or
                         (contains(["fov", "near", "far", "aspect", "view_height"], property) and kind == 'camera')) 'number' else null
                 let components = len(n.values) / len(n.times)
                 if (expected == null or n.type != expected or
@@ -476,6 +486,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         } else if (len(children) > 1) raise fail("duplicate material texture") else true
         true
     } else if (kind == 'light') {
+        let checked_decay = if (n.decay != null and (not numeric(n.decay) or n.decay < 0))
+            raise fail("invalid light decay")
         let checked_shadow_interval = if (n["shadow-update-interval"] != null and
             (not numeric(n["shadow-update-interval"]) or n["shadow-update-interval"] < 0))
             raise fail("invalid shadow update interval")
@@ -510,6 +522,14 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_space = if (n["color-space"] != null and not contains(['srgb', 'linear'], n["color-space"])) raise fail("invalid texture color space")
         let checked_size = if (n["max-size"] != null and ((not numeric(n["max-size"]) or floor(n["max-size"]) != n["max-size"]) or n["max-size"] < 1 or n["max-size"] > 4096))
             raise fail("texture max-size must be an integer in 1..4096")
+        let checked_anisotropy = if (n.anisotropy != null and (not numeric(n.anisotropy) or n.anisotropy < 0 or (n.anisotropy > 0 and n.anisotropy < 1)))
+            raise fail("texture anisotropy must be zero (GPU maximum) or at least one")
+        let checked_mipmaps = if (n.mipmaps != null) {
+            if (not (n.mipmaps is array) or len(n.mipmaps) < 1 or len(n.mipmaps) > 12 or
+                any([for (src in n.mipmaps) not (src is string) or len(src) == 0]) or
+                not contains([9984, 9985, 9986, 9987], n["min-filter"]))
+                raise fail("texture mipmaps require image sources and a mipmap min-filter") else true
+        }
         let checked_sampler = [for (key in ["wrap-s", "wrap-t", "min-filter", "mag-filter"] where n[key] != null)
             if (not contains(if (key == "wrap-s" or key == "wrap-t") [10497, 33071, 33648]
                 else if (key == "min-filter") [9728, 9729, 9984, 9985, 9986, 9987] else [9728, 9729], n[key]))
@@ -530,6 +550,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
             if (len(bones) == 0 or len(bones) > 256 or n.instances != null or
                 (n["instance-count"] != null and n["instance-count"] != 1)) raise fail("invalid skeleton or skinned instances") else true
         } else true
+        let checked_render_order = if (n["render-order"] != null and not numeric(n["render-order"]))
+            raise fail("invalid mesh render order") else true
         let checked_shadows = if (any([for (key in ["cast-shadow", "receive-shadow"] where n[key] != null) not (n[key] is bool)]))
             raise fail("invalid mesh shadow flags")
         let checked_shadow_distance = if (n["shadow-cull-distance"] != null and

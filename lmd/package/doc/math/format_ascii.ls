@@ -1,4 +1,4 @@
-// AsciiMath source writer; TeX and ASCII input share the direct-parser AST.
+// AsciiMath source writer; TeX and ASCII input share the Script math AST.
 import common: .format_common
 import util: .util
 

@@ -1,0 +1,4416 @@
+{
+  "reference": "Retired native TeX and LaTeX engines, input b350c38d with pre-handoff parse route restored",
+  "kernel_messages": [
+    "\\z@=\\dimen10",
+    "\\p@=\\dimen11",
+    "\\maxdimen=\\dimen12",
+    "\\z@skip=\\skip10",
+    "\\hideskip=\\skip11",
+    "\\@tempdima=\\dimen13",
+    "\\@tempdimb=\\dimen14",
+    "\\@tempdimc=\\dimen15",
+    "\\@tempcnta=\\count23",
+    "\\@tempcntb=\\count24",
+    "\\@tempskipa=\\skip12",
+    "\\@tempskipb=\\skip13",
+    "\\@temptokena=\\toks10",
+    "\\@tempboxa=\\box10",
+    "\\voidb@x=\\box11",
+    "\\textwidth=\\dimen16",
+    "\\textheight=\\dimen17",
+    "\\linewidth=\\dimen18",
+    "\\columnwidth=\\dimen19",
+    "\\columnsep=\\dimen20",
+    "\\columnseprule=\\dimen21",
+    "\\marginparwidth=\\dimen22",
+    "\\marginparsep=\\dimen23",
+    "\\marginparpush=\\dimen24",
+    "\\oddsidemargin=\\dimen25",
+    "\\evensidemargin=\\dimen26",
+    "\\topmargin=\\dimen27",
+    "\\headheight=\\dimen28",
+    "\\headsep=\\dimen29",
+    "\\footskip=\\dimen30",
+    "\\paperwidth=\\dimen31",
+    "\\paperheight=\\dimen32",
+    "\\fboxsep=\\dimen33",
+    "\\fboxrule=\\dimen34",
+    "\\arraycolsep=\\dimen35",
+    "\\tabcolsep=\\dimen36",
+    "\\arrayrulewidth=\\dimen37",
+    "\\doublerulesep=\\dimen38",
+    "\\labelwidth=\\dimen39",
+    "\\labelsep=\\dimen40",
+    "\\itemindent=\\dimen41",
+    "\\listparindent=\\dimen42",
+    "\\leftmargin=\\dimen43",
+    "\\rightmargin=\\dimen44",
+    "\\unitlength=\\dimen45",
+    "\\jot=\\dimen46",
+    "\\abovecaptionskip=\\skip14",
+    "\\belowcaptionskip=\\skip15",
+    "\\smallskipamount=\\skip16",
+    "\\medskipamount=\\skip17",
+    "\\bigskipamount=\\skip18",
+    "\\topsep=\\skip19",
+    "\\itemsep=\\skip20",
+    "\\parsep=\\skip21",
+    "\\partopsep=\\skip22",
+    "\\floatsep=\\skip23",
+    "\\textfloatsep=\\skip24",
+    "\\intextsep=\\skip25"
+  ],
+  "cases": [
+    {
+      "source": "\\begin{document}\\begin{equation}\\ifmmode M\\else H\\fi/\\ifhmode H\\else N\\fi/\\ifinner I\\else O\\fi\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}M/N/I\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "M/N/I",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "M",
+                    {
+                      "$": "operator",
+                      "value": "/"
+                    },
+                    "N",
+                    {
+                      "$": "operator",
+                      "value": "/"
+                    },
+                    "I"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\hskip1pt b\\kern1pt c\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\hskip{1.0pt}b\\kern{1.0pt}c\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt}b\\kern{1.0pt}c",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "b",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\kern",
+                      "value": "1.0pt"
+                    },
+                    "c"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}$x+\\hskip1pt y$\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}$x+\\hskip{1.0pt}y$\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "$x+\\hskip{1.0pt}y$",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    },
+                    "x",
+                    {
+                      "$": "operator",
+                      "value": "+"
+                    },
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "y",
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}\\ifmmode M\\else H\\fi/\\ifhmode H\\else N\\fi/\\ifinner I\\else O\\fi\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}M/N/I\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "M/N/I",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "M",
+                    {
+                      "$": "operator",
+                      "value": "/"
+                    },
+                    "N",
+                    {
+                      "$": "operator",
+                      "value": "/"
+                    },
+                    "I"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\hskip1pt b\\kern1pt c\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\hskip{1.0pt}b\\kern{1.0pt}c\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt}b\\kern{1.0pt}c",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "b",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\kern",
+                      "value": "1.0pt"
+                    },
+                    "c"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}$x+\\hskip1pt y$\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}$x+\\hskip{1.0pt}y$\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "$x+\\hskip{1.0pt}y$",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    },
+                    "x",
+                    {
+                      "$": "operator",
+                      "value": "+"
+                    },
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "y",
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{gather}\\ifmmode M\\else H\\fi/\\ifhmode H\\else N\\fi/\\ifinner I\\else O\\fi\\end{gather}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{gather}M/N/I\\end{gather}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "gather",
+                "source_offset": 16,
+                "source": "M/N/I",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "M",
+                    {
+                      "$": "operator",
+                      "value": "/"
+                    },
+                    "N",
+                    {
+                      "$": "operator",
+                      "value": "/"
+                    },
+                    "I"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{gather}a\\hskip1pt b\\kern1pt c\\end{gather}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{gather}a\\hskip{1.0pt}b\\kern{1.0pt}c\\end{gather}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "gather",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt}b\\kern{1.0pt}c",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "b",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\kern",
+                      "value": "1.0pt"
+                    },
+                    "c"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{gather}$x+\\hskip1pt y$\\end{gather}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{gather}$x+\\hskip{1.0pt}y$\\end{gather}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "gather",
+                "source_offset": 16,
+                "source": "$x+\\hskip{1.0pt}y$",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    },
+                    "x",
+                    {
+                      "$": "operator",
+                      "value": "+"
+                    },
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "y",
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\ifmmode M\\else H\\fi/\\ifhmode H\\else N\\fi/\\ifinner I\\else O\\fi\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}H/H/O\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "H/H/O"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\hskip1pt b\\kern1pt c\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\hspace{1.0pt}b\\hspace{1.0pt}c\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 40,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt",
+                            "start": 40,
+                            "end": 40
+                          }
+                        ],
+                        "_": [
+                          "1.0pt"
+                        ]
+                      },
+                      "b",
+                      {
+                        "$": "hspace",
+                        "source_offset": 49,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt",
+                            "start": 49,
+                            "end": 50
+                          }
+                        ],
+                        "_": [
+                          "1.0pt"
+                        ]
+                      },
+                      "c"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}$x+\\hskip1pt y$\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}$x+\\hskip{1.0pt}y$\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "inline_math",
+                        "source_offset": 30,
+                        "source": "x+\\hskip{1.0pt}y",
+                        "ast": {
+                          "$": "math",
+                          "_": [
+                            "x",
+                            {
+                              "$": "operator",
+                              "value": "+"
+                            },
+                            {
+                              "$": "space_command",
+                              "cmd": "\\hskip",
+                              "value": "1.0pt"
+                            },
+                            "y"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{equation}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}MI\\hskip{1.0pt}X\\end{equation}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 147,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 147,
+                        "end": 147
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation*}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{equation*}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation*}MI\\hskip{1.0pt}X\\end{equation*}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation*",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 149,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 149,
+                        "end": 149
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{align}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}MI\\hskip{1.0pt}X\\end{align}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 141,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 141,
+                        "end": 141
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align*}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{align*}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align*}MI\\hskip{1.0pt}X\\end{align*}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align*",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 143,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 143,
+                        "end": 143
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{alignat}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{alignat}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{alignat}MI\\hskip{1.0pt}X\\end{alignat}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "alignat",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 145,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 145,
+                        "end": 145
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{gather}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{gather}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{gather}MI\\hskip{1.0pt}X\\end{gather}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "gather",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 143,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 143,
+                        "end": 143
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{multline}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{multline}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{multline}MI\\hskip{1.0pt}X\\end{multline}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "multline",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 147,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 147,
+                        "end": 147
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{eqnarray}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{eqnarray}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{eqnarray}MI\\hskip{1.0pt}X\\end{eqnarray}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "eqnarray",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 147,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 147,
+                        "end": 147
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{IEEEeqnarray}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{IEEEeqnarray}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{IEEEeqnarray}MI\\hskip{1.0pt}X\\end{IEEEeqnarray}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "IEEEeqnarray",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 155,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 155,
+                        "end": 155
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{array}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}MI\\hskip{1.0pt}X\\end{array}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 141,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 141,
+                        "end": 141
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{aligned}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{aligned}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{aligned}MI\\hskip{1.0pt}X\\end{aligned}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "aligned",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 145,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 145,
+                        "end": 145
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{split}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{split}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{split}MI\\hskip{1.0pt}X\\end{split}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "split",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 141,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 141,
+                        "end": 141
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{cases}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{cases}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{cases}MI\\hskip{1.0pt}X\\end{cases}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "cases",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 141,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 141,
+                        "end": 141
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{matrix}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{matrix}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{matrix}MI\\hskip{1.0pt}X\\end{matrix}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "matrix",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 143,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 143,
+                        "end": 143
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{pmatrix}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{pmatrix}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{pmatrix}MI\\hskip{1.0pt}X\\end{pmatrix}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "pmatrix",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 145,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 145,
+                        "end": 145
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{smallmatrix}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{smallmatrix}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{smallmatrix}MI\\hskip{1.0pt}X\\end{smallmatrix}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "smallmatrix",
+                "source_offset": 16,
+                "source": "MI\\hskip{1.0pt}X",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    [
+                      "M",
+                      "I"
+                    ],
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "X"
+                  ]
+                }
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 153,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 153,
+                        "end": 153
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{quote}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}HO\\hspace{1.0pt}X\\end{quote}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "HO",
+                      {
+                        "$": "hspace",
+                        "source_offset": 79,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt",
+                            "start": 79,
+                            "end": 79
+                          }
+                        ],
+                        "_": [
+                          "1.0pt"
+                        ]
+                      },
+                      "X"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 141,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 141,
+                        "end": 141
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{displaymath}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip1pt X\\end{displaymath}\\ifmmode M\\else H\\fi\\ifinner I\\else O\\fi\\hskip2pt Z\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{displaymath}HO\\hspace{1.0pt}X\\end{displaymath}HO\\hspace{2.0pt}Z\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "displaymath",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "HO",
+                      {
+                        "$": "hspace",
+                        "source_offset": 85,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt",
+                            "start": 85,
+                            "end": 85
+                          }
+                        ],
+                        "_": [
+                          "1.0pt"
+                        ]
+                      },
+                      "X"
+                    ]
+                  }
+                ]
+              },
+              {
+                "$": "paragraph",
+                "_": [
+                  "HO",
+                  {
+                    "$": "hspace",
+                    "source_offset": 153,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 153,
+                        "end": 153
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "Z"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}A{\\ifmmode M\\else H\\fi\\hskip1pt B}C\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}A{M\\hskip{1.0pt}B}C\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "A{M\\hskip{1.0pt}B}C",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "A",
+                    {
+                      "$": "group",
+                      "_": [
+                        "M",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\hskip",
+                          "value": "1.0pt"
+                        },
+                        "B"
+                      ]
+                    },
+                    "C"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}\\ifmmode M\\else H\\fi\\hskip1pt B\\end{equation}\\ifmmode M\\else H\\fi\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}M\\hskip{1.0pt}B\\end{equation}H\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "M\\hskip{1.0pt}B",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "M",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\hskip",
+                          "value": "1.0pt"
+                        },
+                        "B"
+                      ]
+                    }
+                  },
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "H"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}\\begin{quote}\\ifmmode M\\else H\\fi\\hskip1pt B\\end{quote}\\ifmmode M\\else H\\fi\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}\\begin{quote}M\\hskip{1.0pt}B\\end{quote}M\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "\\begin{quote}M\\hskip{1.0pt}B\\end{quote}M",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    {
+                      "$": "ignored_begin",
+                      "name": "quote"
+                    },
+                    "M",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "B",
+                    {
+                      "$": "malformed_end"
+                    },
+                    {
+                      "$": "group",
+                      "_": [
+                        [
+                          "q",
+                          "u",
+                          "o",
+                          "t",
+                          "e"
+                        ]
+                      ]
+                    },
+                    "M"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}$x+\\hskip1pt y$\\ifmmode M\\else H\\fi\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}$x+\\hskip{1.0pt}y$M\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "$x+\\hskip{1.0pt}y$M",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    },
+                    "x",
+                    {
+                      "$": "operator",
+                      "value": "+"
+                    },
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "y",
+                    {
+                      "$": "punctuation",
+                      "value": "$"
+                    },
+                    "M"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}\\begin{align}\\ifmmode M\\else H\\fi\\end{align}\\ifmmode M\\else H\\fi\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}\\begin{align}M\\end{align}M\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "\\begin{align}M\\end{align}M",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    {
+                      "$": "environment",
+                      "name": "align",
+                      "body": {
+                        "$": "env_body",
+                        "_": [
+                          "M"
+                        ]
+                      }
+                    },
+                    "M"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\newenvironment{equation}{Q}{R}\\begin{equation}\\ifmmode M\\else H\\fi\\hskip1pt X\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\newenvironment{equation}{Q}{R}QH\\hspace{1.0pt}XR\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "newenvironment",
+                    "source_offset": 16,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "equation",
+                        "start": 31,
+                        "end": 41
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "Q",
+                        "start": 41,
+                        "end": 44
+                      },
+                      {
+                        "kind": "required",
+                        "raw": "R",
+                        "start": 44,
+                        "end": 62
+                      }
+                    ],
+                    "_": [
+                      "equation",
+                      {
+                        "$": "curly_group",
+                        "_": [
+                          "Q"
+                        ]
+                      },
+                      {
+                        "$": "curly_group",
+                        "_": [
+                          "R"
+                        ]
+                      }
+                    ]
+                  },
+                  "QH",
+                  {
+                    "$": "hspace",
+                    "source_offset": 93,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "1.0pt",
+                        "start": 93,
+                        "end": 93
+                      }
+                    ],
+                    "_": [
+                      "1.0pt"
+                    ]
+                  },
+                  "XR"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}a\\hskip1pt b\\end{document}",
+      "tex": {
+        "text": "\\begin{document}a\\hspace{1.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "hspace",
+                    "source_offset": 27,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "1.0pt",
+                        "start": 27,
+                        "end": 27
+                      }
+                    ],
+                    "_": [
+                      "1.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\hskip1pt b\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\hspace{1.0pt}b\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 40,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt",
+                            "start": 40,
+                            "end": 40
+                          }
+                        ],
+                        "_": [
+                          "1.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{itemize}\\item a\\hskip1pt b\\end{itemize}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{itemize}\\item a\\hspace{1.0pt}b\\end{itemize}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 31
+                      },
+                      " a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 48,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt",
+                            "start": 48,
+                            "end": 48
+                          }
+                        ],
+                        "_": [
+                          "1.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\textbf{a\\hskip1pt b}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{a\\hskip1pt b}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 16,
+                    "_": [
+                      "a",
+                      {
+                        "$": "hskip",
+                        "source_offset": 25,
+                        "argument_groups": []
+                      },
+                      "1pt b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\hskip1pt b\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\hskip{1.0pt}b\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\hskip1pt b\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\hskip{1.0pt}b\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}{c}a\\hskip1pt b\\end{array}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}{c}a\\hskip{1.0pt}b\\end{array}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "columns": "c",
+                "source": "a\\hskip{1.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\gap{\\hskip1pt }\\begin{document}a\\gap b\\end{document}",
+      "tex": {
+        "text": "\\def\\gap{\\hskip1pt }\\begin{document}a\\hspace{1.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 0,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\gap",
+                    "start": 4,
+                    "end": 8
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\hskip1pt ",
+                    "start": 8,
+                    "end": 20
+                  }
+                ],
+                "_": [
+                  "\\gap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "hskip",
+                        "source_offset": 9,
+                        "argument_groups": []
+                      },
+                      "1pt "
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 20,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "hspace",
+                    "source_offset": 42,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "1.0pt",
+                        "start": 42,
+                        "end": 42
+                      }
+                    ],
+                    "_": [
+                      "1.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}a\\hskip1pt b\\end{equation}\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}a\\hskip{1.0pt}b\\end{equation}\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "a\\hskip{1.0pt}b",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "a",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\hskip",
+                          "value": "1.0pt"
+                        },
+                        "b"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}a\\hskip1pt plus 2pt b\\end{document}",
+      "tex": {
+        "text": "\\begin{document}a\\hspace{1.0pt plus 2.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "hspace",
+                    "source_offset": 36,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "1.0pt plus 2.0pt",
+                        "start": 36,
+                        "end": 36
+                      }
+                    ],
+                    "_": [
+                      "1.0pt plus 2.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\hskip1pt plus 2pt b\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\hspace{1.0pt plus 2.0pt}b\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 49,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt plus 2.0pt",
+                            "start": 49,
+                            "end": 49
+                          }
+                        ],
+                        "_": [
+                          "1.0pt plus 2.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{itemize}\\item a\\hskip1pt plus 2pt b\\end{itemize}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{itemize}\\item a\\hspace{1.0pt plus 2.0pt}b\\end{itemize}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 31
+                      },
+                      " a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 57,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "1.0pt plus 2.0pt",
+                            "start": 57,
+                            "end": 57
+                          }
+                        ],
+                        "_": [
+                          "1.0pt plus 2.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\textbf{a\\hskip1pt plus 2pt b}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{a\\hskip1pt plus 2pt b}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 16,
+                    "_": [
+                      "a",
+                      {
+                        "$": "hskip",
+                        "source_offset": 25,
+                        "argument_groups": []
+                      },
+                      "1pt plus 2pt b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\hskip1pt plus 2pt b\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\hskip{1.0pt plus 2.0pt}b\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt plus 2.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt plus 2.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\hskip1pt plus 2pt b\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\hskip{1.0pt plus 2.0pt}b\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\hskip{1.0pt plus 2.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt plus 2.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}{c}a\\hskip1pt plus 2pt b\\end{array}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}{c}a\\hskip{1.0pt plus 2.0pt}b\\end{array}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "columns": "c",
+                "source": "a\\hskip{1.0pt plus 2.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\hskip",
+                      "value": "1.0pt plus 2.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\gap{\\hskip1pt plus 2pt }\\begin{document}a\\gap b\\end{document}",
+      "tex": {
+        "text": "\\def\\gap{\\hskip1pt plus 2pt }\\begin{document}a\\hspace{1.0pt plus 2.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 0,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\gap",
+                    "start": 4,
+                    "end": 8
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\hskip1pt plus 2pt ",
+                    "start": 8,
+                    "end": 29
+                  }
+                ],
+                "_": [
+                  "\\gap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "hskip",
+                        "source_offset": 9,
+                        "argument_groups": []
+                      },
+                      "1pt plus 2pt "
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 29,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "hspace",
+                    "source_offset": 51,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "1.0pt plus 2.0pt",
+                        "start": 51,
+                        "end": 51
+                      }
+                    ],
+                    "_": [
+                      "1.0pt plus 2.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}a\\hskip1pt plus 2pt b\\end{equation}\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}a\\hskip{1.0pt plus 2.0pt}b\\end{equation}\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "a\\hskip{1.0pt plus 2.0pt}b",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "a",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\hskip",
+                          "value": "1.0pt plus 2.0pt"
+                        },
+                        "b"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}a\\vskip2pt b\\end{document}",
+      "tex": {
+        "text": "\\begin{document}a\\vspace{2.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "vspace",
+                    "source_offset": 27,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 27,
+                        "end": 27
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\vskip2pt b\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\vspace{2.0pt}b\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "vspace",
+                        "source_offset": 40,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2.0pt",
+                            "start": 40,
+                            "end": 40
+                          }
+                        ],
+                        "_": [
+                          "2.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{itemize}\\item a\\vskip2pt b\\end{itemize}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{itemize}\\item a\\vspace{2.0pt}b\\end{itemize}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 31
+                      },
+                      " a",
+                      {
+                        "$": "vspace",
+                        "source_offset": 48,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "2.0pt",
+                            "start": 48,
+                            "end": 48
+                          }
+                        ],
+                        "_": [
+                          "2.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\textbf{a\\vskip2pt b}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{a\\vskip2pt b}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 16,
+                    "_": [
+                      "a",
+                      {
+                        "$": "vskip",
+                        "source_offset": 25,
+                        "argument_groups": []
+                      },
+                      "2pt b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\vskip2pt b\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\vspace{2.0pt}b\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\vspace{2.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\vspace",
+                      "value": "2.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\vskip2pt b\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\vspace{2.0pt}b\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\vspace{2.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\vspace",
+                      "value": "2.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}{c}a\\vskip2pt b\\end{array}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}{c}a\\vspace{2.0pt}b\\end{array}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "columns": "c",
+                "source": "a\\vspace{2.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\vspace",
+                      "value": "2.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\gap{\\vskip2pt }\\begin{document}a\\gap b\\end{document}",
+      "tex": {
+        "text": "\\def\\gap{\\vskip2pt }\\begin{document}a\\vspace{2.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 0,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\gap",
+                    "start": 4,
+                    "end": 8
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\vskip2pt ",
+                    "start": 8,
+                    "end": 20
+                  }
+                ],
+                "_": [
+                  "\\gap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "vskip",
+                        "source_offset": 9,
+                        "argument_groups": []
+                      },
+                      "2pt "
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 20,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "vspace",
+                    "source_offset": 42,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0pt",
+                        "start": 42,
+                        "end": 42
+                      }
+                    ],
+                    "_": [
+                      "2.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}a\\vskip2pt b\\end{equation}\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}a\\vspace{2.0pt}b\\end{equation}\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "a\\vspace{2.0pt}b",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "a",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\vspace",
+                          "value": "2.0pt"
+                        },
+                        "b"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}a\\kern-1pt b\\end{document}",
+      "tex": {
+        "text": "\\begin{document}a\\hspace{-1.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "hspace",
+                    "source_offset": 26,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "-1.0pt",
+                        "start": 26,
+                        "end": 27
+                      }
+                    ],
+                    "_": [
+                      "-1.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\kern-1pt b\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\hspace{-1.0pt}b\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 39,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "-1.0pt",
+                            "start": 39,
+                            "end": 40
+                          }
+                        ],
+                        "_": [
+                          "-1.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{itemize}\\item a\\kern-1pt b\\end{itemize}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{itemize}\\item a\\hspace{-1.0pt}b\\end{itemize}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 31
+                      },
+                      " a",
+                      {
+                        "$": "hspace",
+                        "source_offset": 47,
+                        "argument_groups": [
+                          {
+                            "kind": "required",
+                            "raw": "-1.0pt",
+                            "start": 47,
+                            "end": 48
+                          }
+                        ],
+                        "_": [
+                          "-1.0pt"
+                        ]
+                      },
+                      "b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\textbf{a\\kern-1pt b}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{a\\kern-1pt b}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 16,
+                    "_": [
+                      "a",
+                      {
+                        "$": "kern",
+                        "source_offset": 25,
+                        "argument_groups": []
+                      },
+                      "-1pt b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\kern-1pt b\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\kern{-1.0pt}b\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\kern{-1.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\kern",
+                      "value": "-1.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\kern-1pt b\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\kern{-1.0pt}b\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\kern{-1.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\kern",
+                      "value": "-1.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}{c}a\\kern-1pt b\\end{array}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}{c}a\\kern{-1.0pt}b\\end{array}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "columns": "c",
+                "source": "a\\kern{-1.0pt}b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\kern",
+                      "value": "-1.0pt"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\gap{\\kern-1pt }\\begin{document}a\\gap b\\end{document}",
+      "tex": {
+        "text": "\\def\\gap{\\kern-1pt }\\begin{document}a\\hspace{-1.0pt}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 0,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\gap",
+                    "start": 4,
+                    "end": 8
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\kern-1pt ",
+                    "start": 8,
+                    "end": 20
+                  }
+                ],
+                "_": [
+                  "\\gap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "kern",
+                        "source_offset": 9,
+                        "argument_groups": []
+                      },
+                      "-1pt "
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 20,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "hspace",
+                    "source_offset": 37,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "-1.0pt",
+                        "start": 37,
+                        "end": 42
+                      }
+                    ],
+                    "_": [
+                      "-1.0pt"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}a\\kern-1pt b\\end{equation}\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}a\\kern{-1.0pt}b\\end{equation}\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "a\\kern{-1.0pt}b",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "a",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\kern",
+                          "value": "-1.0pt"
+                        },
+                        "b"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}a\\mskip2mu b\\end{document}",
+      "tex": {
+        "text": "\\begin{document}a\\mskip2mu b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "mskip",
+                    "source_offset": 17,
+                    "argument_groups": []
+                  },
+                  "2mu b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\mskip2mu b\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\mskip2mu b\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "mskip",
+                        "source_offset": 30,
+                        "argument_groups": []
+                      },
+                      "2mu b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{itemize}\\item a\\mskip2mu b\\end{itemize}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{itemize}\\item a\\mskip2mu b\\end{itemize}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 31
+                      },
+                      " a",
+                      {
+                        "$": "mskip",
+                        "source_offset": 38,
+                        "argument_groups": []
+                      },
+                      "2mu b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\textbf{a\\mskip2mu b}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{a\\mskip2mu b}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 16,
+                    "_": [
+                      "a",
+                      {
+                        "$": "mskip",
+                        "source_offset": 25,
+                        "argument_groups": []
+                      },
+                      "2mu b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\mskip2mu b\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\mskip2mu b\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\mskip2mu b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "command",
+                      "name": "mskip"
+                    },
+                    [
+                      "2",
+                      "m",
+                      "u",
+                      "b"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\mskip2mu b\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\mskip2mu b\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\mskip2mu b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "command",
+                      "name": "mskip"
+                    },
+                    [
+                      "2",
+                      "m",
+                      "u",
+                      "b"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}{c}a\\mskip2mu b\\end{array}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}{c}a\\mskip2mu b\\end{array}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "columns": "c",
+                "source": "a\\mskip2mu b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "command",
+                      "name": "mskip"
+                    },
+                    [
+                      "2",
+                      "m",
+                      "u",
+                      "b"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\gap{\\mskip2mu }\\begin{document}a\\gap b\\end{document}",
+      "tex": {
+        "text": "\\def\\gap{\\mskip2mu }\\begin{document}a\\mskip{2.0mu}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 0,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\gap",
+                    "start": 4,
+                    "end": 8
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\mskip2mu ",
+                    "start": 8,
+                    "end": 20
+                  }
+                ],
+                "_": [
+                  "\\gap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "mskip",
+                        "source_offset": 9,
+                        "argument_groups": []
+                      },
+                      "2mu "
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 20,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "mskip",
+                    "source_offset": 42,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "2.0mu",
+                        "start": 42,
+                        "end": 42
+                      }
+                    ],
+                    "_": [
+                      "2.0mu"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}a\\mskip2mu b\\end{equation}\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}a\\mskip2mu b\\end{equation}\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "a\\mskip2mu b",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "a",
+                        {
+                          "$": "command",
+                          "name": "mskip"
+                        },
+                        [
+                          "2",
+                          "m",
+                          "u",
+                          "b"
+                        ]
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}a\\mkern3mu b\\end{document}",
+      "tex": {
+        "text": "\\begin{document}a\\mkern3mu b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "mkern",
+                    "source_offset": 17,
+                    "argument_groups": []
+                  },
+                  "3mu b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}a\\mkern3mu b\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}a\\mkern3mu b\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      "a",
+                      {
+                        "$": "mkern",
+                        "source_offset": 30,
+                        "argument_groups": []
+                      },
+                      "3mu b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{itemize}\\item a\\mkern3mu b\\end{itemize}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{itemize}\\item a\\mkern3mu b\\end{itemize}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "itemize",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "paragraph",
+                    "_": [
+                      {
+                        "$": "item",
+                        "source_offset": 31
+                      },
+                      " a",
+                      {
+                        "$": "mkern",
+                        "source_offset": 38,
+                        "argument_groups": []
+                      },
+                      "3mu b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\textbf{a\\mkern3mu b}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\textbf{a\\mkern3mu b}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  {
+                    "$": "textbf",
+                    "source_offset": 16,
+                    "_": [
+                      "a",
+                      {
+                        "$": "mkern",
+                        "source_offset": 25,
+                        "argument_groups": []
+                      },
+                      "3mu b"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{equation}a\\mkern3mu b\\end{equation}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{equation}a\\mkern3mu b\\end{equation}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "equation",
+                "source_offset": 16,
+                "source": "a\\mkern3mu b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\mkern",
+                      "value": "3mu"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{align}a\\mkern3mu b\\end{align}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{align}a\\mkern3mu b\\end{align}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "align",
+                "source_offset": 16,
+                "source": "a\\mkern3mu b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\mkern",
+                      "value": "3mu"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{array}{c}a\\mkern3mu b\\end{array}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{array}{c}a\\mkern3mu b\\end{array}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "array",
+                "source_offset": 16,
+                "columns": "c",
+                "source": "a\\mkern3mu b",
+                "ast": {
+                  "$": "math",
+                  "_": [
+                    "a",
+                    {
+                      "$": "space_command",
+                      "cmd": "\\mkern",
+                      "value": "3mu"
+                    },
+                    "b"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\def\\gap{\\mkern3mu }\\begin{document}a\\gap b\\end{document}",
+      "tex": {
+        "text": "\\def\\gap{\\mkern3mu }\\begin{document}a\\mkern{3.0mu}b\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "paragraph",
+            "_": [
+              {
+                "$": "def",
+                "source_offset": 0,
+                "argument_groups": [
+                  {
+                    "kind": "required",
+                    "raw": "\\gap",
+                    "start": 4,
+                    "end": 8
+                  },
+                  {
+                    "kind": "required",
+                    "raw": "\\mkern3mu ",
+                    "start": 8,
+                    "end": 20
+                  }
+                ],
+                "_": [
+                  "\\gap",
+                  {
+                    "$": "curly_group",
+                    "_": [
+                      {
+                        "$": "mkern",
+                        "source_offset": 9,
+                        "argument_groups": []
+                      },
+                      "3mu "
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$": "document",
+            "source_offset": 20,
+            "_": [
+              {
+                "$": "paragraph",
+                "_": [
+                  "a",
+                  {
+                    "$": "mkern",
+                    "source_offset": 37,
+                    "argument_groups": [
+                      {
+                        "kind": "required",
+                        "raw": "3.0mu",
+                        "start": 37,
+                        "end": 42
+                      }
+                    ],
+                    "_": [
+                      "3.0mu"
+                    ]
+                  },
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "\\begin{document}\\begin{quote}\\begin{equation}a\\mkern3mu b\\end{equation}\\end{quote}\\end{document}",
+      "tex": {
+        "text": "\\begin{document}\\begin{quote}\\begin{equation}a\\mkern3mu b\\end{equation}\\end{quote}\\end{document}",
+        "diagnostics": [],
+        "packages": []
+      },
+      "latex": {
+        "$": "latex_document",
+        "_": [
+          {
+            "$": "document",
+            "source_offset": 0,
+            "_": [
+              {
+                "$": "quote",
+                "source_offset": 16,
+                "_": [
+                  {
+                    "$": "equation",
+                    "source_offset": 29,
+                    "source": "a\\mkern3mu b",
+                    "ast": {
+                      "$": "math",
+                      "_": [
+                        "a",
+                        {
+                          "$": "space_command",
+                          "cmd": "\\mkern",
+                          "value": "3mu"
+                        },
+                        "b"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

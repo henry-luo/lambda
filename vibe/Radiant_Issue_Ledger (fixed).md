@@ -14,6 +14,26 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-318"></a>
+
+### RI-318 — Vegetation window patches rebuild the Scene3D projection
+
+**Fixed on 2026-12-03.** Radiant owns the Scene3D resource and animation
+transaction under D9.5.6v2. Verdant can now stream its vegetation window in
+Adaptive and Fast modes. The issue no longer blocks the Homer port.
+
+The sibling Homer fixture `serenity/tests/verdant-crossings.json` reproduced
+the rebuild after a complete source scan with no trusted mutation journal.
+A complete digest now validates resource edits by node identity. Direct scene
+animation clips participate in the patch, and opacity tracks keep their
+conservative instancing check. Scene3D also uses 8,192 resource slots to
+stage incoming draws while the live ones still render, within the 512 MiB
+graphics byte quota.
+
+The rebuilt release host passed the Adaptive and Fast crossing fixture with
+zero changes to projection generation or shader links. The focused named
+geometry, texture and mixed-resource namespace fixtures also passed.
+
 <a id="ri-317"></a>
 
 ### RI-317 — Numeric state writes leave the DOM live value stale
@@ -25,7 +45,6 @@ stores synchronized without changing its default attribute. Repeated writes
 and invalid-value sanitization pass in `temp/glb-vrm/number-state-focused.log`;
 the VRM editor confirms the DOM value after undo and redo in
 `temp/glb-vrm/snapshot-wait.log`.
-
 <a id="ri-314"></a>
 
 ### RI-314 — Scene3D camera/material edit has a projection-generation mismatch

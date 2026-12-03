@@ -14,8 +14,6 @@ fn digit(c: string) bool => c != "" and index_of("0123456789", c) != null
 fn is_nan_value(value) bool => value != value
 fn infinite(value: decimal) bool => value == decimal.inf or value == -decimal.inf
 fn invalid_operations(step) int => if (step.invalid_operations is int) step.invalid_operations else 0
-fn pending_exception(step) bool^ => step != null and step.issue == null and
-    (invalid_operations(step)^ > 0 or is_nan_value(step.value) or infinite(step.value))
 fn skip(s: string, i: int) int => if (ch(s, i) == " ") skip(s, i + 1) else i
 fn zeroes(count: int) string^ => reader.repeat_text("0", count)
 fn first_nonzero(s: string, i: int = 0) int => if (i >= len(s) or ch(s, i) != "0") i else first_nonzero(s, i + 1)
@@ -40,19 +38,19 @@ fn magnitude(value: decimal) int^ {
 }
 
 // decimal ties are rounded to an even last digit, independently of Lambda's round().
-fn nearest_even(value: decimal, tie: decimal = 0m) decimal^ {
+fn nearest_even(value: decimal, tie: decimal = 0m, tie_to_zero: bool = false) decimal^ {
     let whole = trunc(value)^;
     let difference = abs(value - whole)^;
     // Nonzero tie modes choose positive or negative infinity, as expl3 does.
-    let tie_up = if (tie > 0m) value > 0m else if (tie < 0m) value < 0m else abs(whole % 2m)^ == 1m;
+    let tie_up = if (tie_to_zero) false else if (tie > 0m) value > 0m else if (tie < 0m) value < 0m else abs(whole % 2m)^ == 1m;
     let up = difference > 0.5m or (difference == 0.5m and tie_up);
     if (not up) whole else whole + if (value < 0m) -1m else 1m
 }
 
-fn places(value: decimal, digits: int, tie: decimal = 0m) decimal^ {
+fn places(value: decimal, digits: int, tie: decimal = 0m, tie_to_zero: bool = false) decimal^ {
     let power = 10m ** abs(digits);
-    if (digits >= 0) nearest_even(value * power,tie)^ / power
-    else nearest_even(value / power,tie)^ * power
+    if (digits >= 0) nearest_even(value * power,tie,tie_to_zero)^ / power
+    else nearest_even(value / power,tie,tie_to_zero)^ * power
 }
 
 // Scale decimal places before directed rounding and keep a negative zero result.
@@ -282,11 +280,50 @@ fn extreme_tail(source: string, name: string, current: ParseStep) ParseStep^ {
     else {
         let next = expression(source, at + 1)^;
         if (next.issue != null) next
-        else if (pending_exception(next)^) {issue:"expl3-fp-unsupported",unsupported:name,index:at}
         else {
+            // NaN propagates even when it is not the selected numeric extremum.
+            let has_nan = is_nan_value(current.value) or is_nan_value(next.value);
             let choose_next = if (name == "min") next.value < current.value else next.value > current.value;
-            extreme_tail(source, name, {*:next, value: if (choose_next) next.value else current.value})
+            extreme_tail(source, name, {*:next, value: if (has_nan) decimal.nan else if (choose_next) next.value else current.value,
+                invalid_operations:invalid_operations(current)+invalid_operations(next)})
         }
+    }
+}
+
+// Calls retain diagnostics even if a later operation returns a finite value.
+fn call_result(value, end: int, count: int) ParseStep =>
+    {issue:null,value:value,index:end + 1,invalid_operations:count}
+
+// expl3 converts an integer precision to a bounded signed small integer.
+fn rounding_digits(value: decimal) int^ {
+    let limit=100000000m;
+    if(value >= limit) 100000000 else if(value <= -limit) -100000000 else int(value)
+}
+
+fn rounding_call(name: string, first, second, third, end: int) ParseStep^ {
+    let count=invalid_operations(first)+invalid_operations(second)+invalid_operations(third);
+    let position_nan=second != null and is_nan_value(second.value);
+    let position_invalid=second != null and not position_nan and not infinite(second.value) and
+        second.value != trunc(second.value)^;
+    if (position_nan or position_invalid or is_nan_value(first.value))
+        call_result(decimal.nan,end,count + if(position_invalid) 1 else 0)
+    else if (infinite(first.value) or first.value == 0m) call_result(first.value,end,count)
+    else {
+        let digits=if(second == null) 0 else rounding_digits(second.value)^;
+        let keep=magnitude(first.value)^ + 1 + digits;
+        let tie=if(third == null or is_nan_value(third.value)) 0m else third.value;
+        // An explicit zero tie mode differs from the omitted nearest-even mode.
+        let tie_to_zero=third != null and not is_nan_value(third.value) and third.value == 0m;
+        // A normalized expl3 value has 16 significant digits; avoid huge powers when no rounding is needed.
+        let value=if(keep >= 16) first.value else if(keep < 0) {
+            let away=(name == "floor" and first.value < 0m) or (name == "ceil" and first.value > 0m);
+            if(not away) first.value * 0m
+            else if(-digits >= MAX_EXPONENT) if(first.value < 0m) -decimal.inf else decimal.inf
+            else normalize((if(first.value < 0m) -1m else 1m) * (10m ** -digits))^
+        }
+        else if(name == "round") normalize(places(first.value,digits,tie,tie_to_zero)^) ^ {null}
+        else normalize(directed_places(first.value,digits,name)^) ^ {null};
+        if(value == null) {issue:"expl3-fp-range",index:end} else call_result(value,end,count)
     }
 }
 
@@ -294,9 +331,7 @@ fn call(source: string, name: string, start: int) ParseStep^ {
     let first = expression(source, start)^;
     let at = skip(source, first.index);
     if (first.issue != null) first
-    else if (name == "min" or name == "max")
-        if (pending_exception(first)^) {issue:"expl3-fp-unsupported",unsupported:name,index:at}
-        else extreme_tail(source, name, first)
+    else if (name == "min" or name == "max") extreme_tail(source, name, first)
     else {
         let second = if (ch(source, at) == ",") expression(source, at + 1)^ else null;
         let after_second = if (second == null) at else skip(source, second.index);
@@ -312,41 +347,25 @@ fn call(source: string, name: string, start: int) ParseStep^ {
             let value=if (is_nan or invalid) decimal.nan else if (infinite(first.value)) first.value
                 else square_root(first.value) ^ { null };
             if (value == null) {issue: "expl3-fp-range", index: end}
-            else {issue:null,value:value,index:end + 1,
-                invalid_operations:invalid_operations(first) + if (invalid) 1 else 0}
+            else call_result(value,end,invalid_operations(first) + if (invalid) 1 else 0)
         }
         else if (name == "abs" and second == null)
-            {issue:null,value:if (is_nan_value(first.value)) first.value else abs(first.value),index:end + 1,
-                invalid_operations:invalid_operations(first)}
-        // Other function-specific exceptional-value rules are not yet qualified.
-        else if (pending_exception(first)^ or pending_exception(second)^ or pending_exception(third)^)
-            {issue:"expl3-fp-unsupported",unsupported:name,index:end}
-        else if (contains(["sin","cos"],name) and second == null) {
-            let value = trig(first.value,name == "cos")^;
-            if(value.issue != null) {issue:value.issue,unsupported:name,index:end}
-            else {issue:null,value:value.value,index:end + 1}
-        }
-        else if (name == "tan" and second == null) {
-            let value = tangent(first.value)^;
-            if(value.issue != null) {issue:value.issue,unsupported:name,index:end}
-            else {issue:null,value:value.value,index:end + 1}
-        }
+            call_result(if (is_nan_value(first.value)) first.value else abs(first.value),end,invalid_operations(first))
         else if (name == "sign" and second == null)
-            {issue: null, value: if (first.value == 0m) first.value else if (first.value < 0m) -1m else 1m, index: end + 1}
-        else if (contains(["trunc","floor","ceil"],name) and third == null and
-            (second == null or (second.value >= -200m and second.value <= 200m and second.value == trunc(second.value)^))) {
-            let digits = if (second == null) 0 else int(second.value)^;
-            let value = normalize(directed_places(first.value,digits,name)^) ^ { null };
-            if (value == null) {issue: "expl3-fp-range", index: end}
-            else {issue: null, value: value, index: end + 1}
+            call_result(if(is_nan_value(first.value) or first.value == 0m) first.value
+                else if(first.value < 0m) -1m else 1m,end,invalid_operations(first))
+        else if (contains(["sin","cos","tan"],name) and second == null) {
+            let invalid=infinite(first.value);
+            if (invalid or is_nan_value(first.value))
+                call_result(decimal.nan,end,invalid_operations(first) + if(invalid) 1 else 0)
+            else {
+                let result=if(name == "tan") tangent(first.value)^ else trig(first.value,name == "cos")^;
+                if(result.issue != null) {issue:result.issue,unsupported:name,index:end}
+                else call_result(result.value,end,invalid_operations(first))
+            }
         }
-        else if (name == "round" and (second == null or (second.value >= -200m and second.value <= 200m and second.value == trunc(second.value)^))) {
-            let digits = if (second == null) 0 else int(second.value)^;
-            let tie = if (third == null) 0m else third.value;
-            let value = normalize(places(first.value, digits, tie)^) ^ { null };
-            if (value == null) {issue: "expl3-fp-range", index: end}
-            else {issue: null, value: value, index: end + 1}
-        }
+        else if (contains(["trunc","floor","ceil"],name) and third == null or name == "round")
+            rounding_call(name,first,second,third,end)
         else {issue: "expl3-fp-unsupported", unsupported: name, index: start}
     }
 }
@@ -452,10 +471,14 @@ fn term_tail(source: string, left: ParseStep) ParseStep^ {
     else {
         let right = unary(source, at + 1)^;
         if (right.issue != null) right
-        else if (operator == "/" and right.value == 0m and not is_nan_value(left.value))
-            {issue: "expl3-fp-division-by-zero", index: at}
         else {
-            let value = normalize(if (operator == "*") left.value * right.value else left.value / right.value) ^ { null };
+            // Decimal division traps on zero; expl3 carries the signed infinity or NaN.
+            let zero_divisor=operator == "/" and right.value == 0m and not is_nan_value(left.value);
+            let quotient=if(not zero_divisor) null else if(left.value == 0m) decimal.nan
+                else if(parts(left.value)^.negative != parts(right.value)^.negative) -decimal.inf else decimal.inf;
+            let value = normalize(if(is_nan_value(left.value) or is_nan_value(right.value)) decimal.nan
+                else if(operator == "*") left.value * right.value
+                else if(zero_divisor) quotient else left.value / right.value) ^ { null };
             if (value == null) {issue: "expl3-fp-range", index: at}
             else {
                 let invalid=is_nan_value(value) and not is_nan_value(left.value) and not is_nan_value(right.value);

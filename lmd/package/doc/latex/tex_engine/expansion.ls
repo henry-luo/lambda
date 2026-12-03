@@ -52,7 +52,8 @@ fn result(input: map, definitions: map, groups: array, output: map[], count: int
         begin_hooks: [], end_hooks: [], package_frames: [],
         counter_resets: [], engine_counters: [], output_streams: [], input_streams: {}, font_families: {}, random_seed: 12345,
         current_package: null, current_options: null, current_is_class: false, option_decls: [], pass_options: [],
-        math_depth: 0, display_math: false, main_file: input.reader.file_id,
+        // A standalone math input starts in math mode before any delimiters.
+        math_depth: if (options.math_mode == true) 1 else 0, display_math: false, main_file: input.reader.file_id,
         echo_definitions: options.echo_definitions == true, echo_incomplete: false,
         conditions: [], counts: {}, unknown_counts: {}, dimens: {}, skips: {}, muskips: {}, boxes: {}, box_serial: 0, box_metrics: {}, box_metrics_reported: false, toks: {}, lowercase: {}, uppercase: {}, code_tables: {sfcode: {}, mathcode: {}, delcode: {}},
         expression_arithmetic_error: false,
@@ -2950,50 +2951,62 @@ fn expl3_message_text(st: State, tokens, budget, levels = 1, line_index = null, 
     let replacements=map([for(c in ["{","}","#","%","~"," "])
         *["control:" ++ c,expl3.token_list(text_tokens(c)^)]]);
     let newline=expl3.token_list(text_tokens(chr(10))^);
+    let allow_break=expl3.token_list([{kind:"message-allow-break",value:chr(3)}]);
     let indent=latex_macro(1,false,false,false,[],[
         {kind:"message-indent-open",value:chr(1)},parameter_token(0),{kind:"message-indent-close",value:chr(2)}])^;
     let first=if(levels > 0) begin_group(st,null,true)^ else st;
     let narrowed=if(levels > 1 and line_index != null) save_count(first,line_index,line_width,false)^ else first;
     let grouped=if(levels > 1) begin_group(narrowed,null,true)^ else narrowed;
     let scoped={*:grouped,definitions:if(levels > 0) {*:grouped.definitions,*:replacements,
-        'control:\\':newline,'control:iow_indent:n':indent,
+        'control:\\':newline,'control:iow_indent:n':indent,'control:iow_wrap_allow_break:':allow_break,
         'control:protect':meaning(grouped,control_token("token_to_str:N"))^} else grouped.definitions,
         parameters:if(levels > 0) {*:grouped.parameters,escapechar:92} else grouped.parameters,
         input:stream.push(grouped.input,[brace_token(true),*tokens,brace_token(false)])};
     let scanned=expanded_text(scoped,budget)^;
     let closed=if(levels > 0) end_group(scanned.state,null,true)^ else scanned.state;
     let current=if(levels > 1) end_group(closed,null,true)^ else closed;
-    let plain=all([for(t in scanned.tokens) contains(["message-indent-open","message-indent-close"],t.kind) or
+    let plain=all([for(t in scanned.tokens) contains(["message-indent-open","message-indent-close","message-allow-break"],t.kind) or
         (t.kind == "char" and ((ord(t.value) or 0) == 10 or
-            ((ord(t.value) or 0) >= 32 and (ord(t.value) or 0) < 127)))]);
+            ((ord(t.value) or 0) >= 32 and (ord(t.value) or 0) != 127)))]);
     {state:current,text:if (plain) token_text(current,scanned.tokens)^ else null}
 }
 
-fn expl3_message_short(text, width) bool^ => text != null and width > 0 and
-    all([for(line in split(text,chr(10))^) len(binary(line)^) <= width and
-        not starts_with(line," ") and not ends_with(line," ") and not contains(line,"  ")]);
-
-// Wrap ASCII words at spaces, keeping explicit line breaks and continuation prefixes.
-fn expl3_message_wrap_line(line, width, prefix, leading = "") any^ {
-    let bytes=binary(line)^; let size=len(bytes);
-    let irregular=starts_with(line," ")^ or ends_with(line," ")^ or contains(line,"  ")^;
-    var start=0, head=leading, chunks=null;
+// Native wrapping counts Unicode scalars and respects spaces and explicit breaks.
+fn expl3_message_wrap_line(line, width, prefix, leading = "", levels = null, indent_unit = null, next_width = null,
+        boundaries = null, breaks = null) any^ {
+    let chars=split(line,"")^; let size=len(chars);
+    let continued=int(if(next_width == null) width else next_width)^;
+    var start=0, head=leading, chunks=null, limit=width;
     while (true) {
-        let room=width - len(binary(head)^);
-        if (room <= 0) { return null }
+        let room=(limit - len(head))^;
+        if (room < 0) { return null }
         if (size - start <= room) { return join([*scan.finish(chunks)^,head ++ slice(line,start,size)],chr(10)) }
-        if (irregular) { return null }
-        let spaces=[for(i in start + 1 to start + room where bytes[i] == 32) i];
-        if (len(spaces) == 0) { return null }
-        let at=spaces[len(spaces) - 1];
+        // A soft break is between characters; a space break consumes the space.
+        let within=if(room > 0) [for(i in start + 1 to min(start + room,size - 1) where
+            chars[i] == " " or (breaks != null and breaks[i])) i] else [];
+        // An overlong word stays intact until its next permitted break.
+        let later=if(len(within)==0 and start + room + 1 < size)
+            [for(i in start + room + 1 to size - 1 where
+                chars[i] == " " or (breaks != null and breaks[i])) i] else [];
+        let candidate=int(if(len(within)>0) within[len(within) - 1] else if(len(later)>0) later[0] else size)^;
+        let soft=candidate < size and breaks != null and breaks[candidate];
+        // When the next chunk cannot fit, expl3 trims the separator of the previous chunk.
+        let at=if(not soft and boundaries != null and candidate == start + room and candidate > start and candidate < size and
+            boundaries[candidate - 1]) candidate - 1 else candidate;
+        if(at == size) { return join([*scan.finish(chunks)^,head ++ slice(line,start,size)],chr(10)) }
         chunks=scan.add(chunks,head ++ slice(line,start,at));
-        start=at + 1; head=prefix
+        start=at + if(soft) 0 else 1;
+        // A continuation starts at the indentation active at its first character.
+        let indent=if(levels == null or start >= len(levels)) 0 else int(levels[start])^;
+        head=prefix ++ reader.repeat_text(if(indent_unit == null) "" else indent_unit,indent)^;
+        limit=continued
     }
 }
 // Preserve indentation boundaries independently of explicit and wrapped lines.
 fn expl3_message_lines(text, indent_unit) any^ {
     let chars=split(text,"")^;
-    var at=0, indent=0, first=null, varied=false, row=null, rows=null, boundary=0, has_chars=false;
+    var at=0, indent=0, first=null, row=null, levels=null, boundaries=null, breaks=null, rows=null,
+        boundary=0, break_pending=false, has_chars=false;
     while (at < len(chars)) {
         let c=chars[at];
         // Adjacent indentation markers share one serialized chunk separator.
@@ -3007,20 +3020,27 @@ fn expl3_message_lines(text, indent_unit) any^ {
             if (has_chars) { boundary=1 }
             indent=indent - 1
         }
+        else if (c == chr(3)) { break_pending=true }
         else if (c == chr(10)) {
-            rows=scan.add(rows,{text:join(scan.finish(row)^,"")^,indent:first or 0,varied:varied});
-            first=null; varied=false; row=null; boundary=0; has_chars=false
+            rows=scan.add(rows,{text:join(scan.finish(row)^,"")^,indent:first or 0,levels:scan.finish(levels)^,
+                boundaries:scan.finish(boundaries)^,breaks:scan.finish(breaks)^});
+            first=null; row=null; levels=null; boundaries=null; breaks=null; boundary=0; break_pending=false; has_chars=false
         }
         else {
             if (first == null) { first=indent }
-            else if (first != indent) { varied=true }
-            if (boundary > 0) { row=scan.add(row,reader.repeat_text(" ",boundary)^); boundary=0 }
-            row=scan.add(row,c); has_chars=true
+            if (boundary > 0) {
+                row=scan.add(row,reader.repeat_text(" ",boundary)^);
+                levels=scan.add(levels,indent); boundaries=scan.add(boundaries,true);
+                breaks=scan.add(breaks,break_pending); boundary=0; break_pending=false
+            }
+            row=scan.add(row,c); levels=scan.add(levels,indent); boundaries=scan.add(boundaries,false);
+            breaks=scan.add(breaks,break_pending); break_pending=false; has_chars=true
         }
         at=at + 1
     }
     if (indent != 0) null else scan.finish(scan.add(rows,
-        {text:join(scan.finish(row)^,"")^,indent:first or 0,varied:varied}))
+        {text:join(scan.finish(row)^,"")^,indent:first or 0,levels:scan.finish(levels)^,
+            boundaries:scan.finish(boundaries)^,breaks:scan.finish(breaks)^}))
 }
 fn expl3_message_wrap(text, width, prefix = "", indent_unit = null) any^ {
     if (text == null) null
@@ -3029,10 +3049,14 @@ fn expl3_message_wrap(text, width, prefix = "", indent_unit = null) any^ {
         if (lines == null) null else {
             let wrapped=[for(i,line in lines) {
                 let indentation=reader.repeat_text(if(indent_unit == null) "" else indent_unit,line.indent)^;
-                let next=prefix ++ indentation;
+                // The native wrapper drops an overwide continuation prefix.
+                let dropped=len(prefix) > width;
+                let effective_prefix=if(dropped) "" else prefix;
+                let continued_width=width + if(dropped) 1 else 0;
+                let next=effective_prefix ++ indentation;
                 let leading=if(i == 0) indentation else next;
-                if (line.varied and len(binary(leading ++ line.text)^) > width) null
-                else expl3_message_wrap_line(line.text,width,next,leading)^
+                expl3_message_wrap_line(line.text,if(i == 0) width else continued_width,
+                    effective_prefix,leading,line.levels,indent_unit,continued_width,line.boundaries,line.breaks)^
             }];
             if (any([for(line in wrapped) line == null])) null else join(wrapped,chr(10))
         }
@@ -3135,10 +3159,12 @@ fn expl3_message_interrupt(st: State, macro, budget, call) State^ {
                     else {
                         let internal=assign_meaning(body.state,"control:l__msg_internal_tl",expl3.token_list(text_tokens(message)^),false)^;
                         let ending=expl3_message_text(internal,[control_token(if(no_info) "c__msg_continue_text_tl" else "c__msg_help_text_tl")],budget)^;
+                        // The error interrupt wraps the entire first-pass message again.
+                        let full=if(ending.text == null) null else
+                            expl3_message_wrap(message ++ chr(10) ++ chr(10) ++ ending.text,width)^;
                         if (ending.state.issue != null) ending.state
-                        else if (not expl3_message_short(ending.text,width)^) unsupported(ending.state,"expl3 message wrapping")
+                        else if (full == null) unsupported(ending.state,"expl3 message wrapping")
                         else {
-                            let full=message ++ chr(10) ++ chr(10) ++ ending.text;
                             let diagnosed=record_diagnostic(ending.state,"tex-errmessage",full)^;
                             let flushed=terminal_flush(diagnosed)^;
                             let lines=split("! " ++ full ++ ".",chr(10))^;
@@ -3213,7 +3239,8 @@ fn emit_spacing(st: State, original, command, budget) State^ {
         let value = if (is_glue) glue.format(scanned.value, mu)^
             else dimension.format(scanned.value, if (mu) "mu" else "pt")^;
         let tokens = [control_token(name), brace_token(true), *text_tokens(value), brace_token(false)];
-        emit_generated(closed.state, tokens)
+        // Spacing emits a reconstructible command at the scanner's source boundary.
+        emit_generated(closed.state, tokens, true)
     }
 }
 
@@ -5806,8 +5833,11 @@ fn latex_newenvironment(st: State, mode, budget) State^ {
 fn begin_environment(st: State, name, passthrough) State^ {
     let opened = begin_group(st, null, true)^;
     let final_index = len(opened.groups) - 1;
-    {*:opened, groups: [for (i, scope in opened.groups)
-        if (i == final_index) {*:scope, environment: name, passthrough: passthrough} else scope]}
+    // Passthrough math environments own a math-depth entry until their matching end.
+    let math_environment=passthrough and reader.math_environment_name(name)^;
+    {*:opened, math_depth:opened.math_depth + if(math_environment) 1 else 0,
+        groups: [for (i, scope in opened.groups)
+        if (i == final_index) {*:scope, environment:name, passthrough:passthrough, environment_math:math_environment} else scope]}
 }
 
 fn latex_document_hook(st: State, is_begin) State^ {
@@ -5917,7 +5947,9 @@ fn latex_end(st: State, original, budget) State^ {
         }
         else if (ready.groups[depth - 1].passthrough) {
             let emitted = environment_output(ready, original, argument.raw, named.name, "end", closed.echo, closed.span)^;
-            let ended = end_group(ready, null, true, true)^;
+            let was_math=ready.groups[depth - 1].environment_math == true;
+            let closing=if(was_math and ready.math_depth > 0) {*:ready,math_depth:ready.math_depth - 1} else ready;
+            let ended = end_group(closing, null, true, true)^;
             {*:ended, output: ended.output ++ emitted}
         }
         else {*:ready, input: stream.push(ready.input,

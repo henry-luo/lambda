@@ -43,6 +43,14 @@ pub fn text_span(s: string, start: int, end: int) string => slice(s, start, end)
 // Doubling keeps long generated spellings linear in their output size.
 pub fn repeat_text(text: string, count: int) string^ => if (count <= 0) "" else if (count == 1) text
     else { let half = repeat_text(text, count div 2)^; half ++ half ++ if (count % 2 == 1) text else "" }
+// The native expander treats starred forms of these environments as math too.
+pub fn math_environment_base(name: string) string =>
+    if(ends_with(name,"*")) slice(name,0,len(name)-1) or "" else name
+pub fn math_environment_name(name: string) bool => contains([
+    "equation","eqnarray","align","alignat","aligned","gather","multline","split",
+    "IEEEeqnarray","cases","array","matrix","pmatrix","bmatrix","vmatrix","Vmatrix","smallmatrix"],
+    math_environment_base(name))
+
 fn code_point(c: string) int => ord(c) or 0
 
 pub fn catcode(c: string, overrides: map) int {

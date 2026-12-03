@@ -57,7 +57,9 @@ the repaired Bootstrap selector; other previously omitted vendor selectors
 remain outside this issue. Evidence: `temp/glb-vrm/css-functional-before.log`,
 `css-functional-fix-full.log`, `css-functional-parser.log`,
 `css-functional-groups.log`, `css-functional-descendant.log`, and
-`bootstrap-native-cssom-after.log`.
+`bootstrap-native-cssom-after.log`. An independent 2026-12-03 baseline
+observed the same mismatch (1,280 rules before formatting and 1,279 after)
+and recorded it as LI-138; this merged ledger tracks it as LI-139.
 
 <a id="li-146"></a>
 
@@ -157,7 +159,9 @@ errors or warnings (`temp/glb-vrm/normal-validator.log`). Evidence:
 after the physics scene compiler had changed its root tag to `scene`. The
 tests now use the current tag and retain their existing assertions. All four
 focused tests pass (`temp/glb-vrm/physics-scene.log`). The input owner is
-defined by D9.1.1v4 and D9.1.3v2.
+defined by D9.1.1v4 and D9.1.3v2. An independent 2026-12-03 baseline
+recorded the same fixture mismatch as LI-139 and left the intended root
+contract unconfirmed; this merged ledger tracks it as LI-138.
 
 <a id="li-137"></a>
 
@@ -168,7 +172,10 @@ defined by D9.1.1v4 and D9.1.3v2.
 `scope.proximity`. The test now uses the current field with unchanged
 assertions; `ScopeProximityFollowsSpecificityAndPrecedesSourceOrder` passes
 in `temp/glb-vrm/input-baseline-rerun.log`. Ownership follows D9.1.1v4 and
-D9.1.3v2. Other baseline failures remain open.
+D9.1.3v2. An independent 2026-12-03 input baseline reproduced the compile
+error, and its focused scope-proximity test passed after the fix
+(`temp/input-math-retirement/input-baseline.log`). Other baseline failures
+remain open.
 
 <a id="li-136"></a>
 

@@ -2,6 +2,22 @@ import s: lambda.scene
 fn message(scene) any^ => s.normalize(scene) ^ { ^.message }
 let camera = s.camera({id: "main"});
 [
+ *[for (value in [-1, "fast", inf]) contains(message(s.scene([camera, s.light('spot', {decay:value})])), "light decay")],
+ *[for (value in [0, 1.2, 2]) s.validate(s.scene([camera, s.light('point', {decay:value})])) ^ { false }],
+ contains(message(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
+  {side:'double', 'double-sided-pass':true}))])), "double-sided pass"),
+ contains(message(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
+  {side:'front', transparent:true, 'double-sided-pass':true}))])), "double-sided pass"),
+ s.validate(s.scene([camera, s.mesh(s.box(), s.shader_material("void main(){}", "void main(){}", {},
+  {side:'double', transparent:true, 'double-sided-pass':true}))])) ^ { false },
+ *[for (value in [-1, 0.5, "maximum", inf]) contains(message(s.scene([camera,
+    s.resources([s.texture("image.png", {id:"t", anisotropy:value})])])), "anisotropy")],
+ *[for (value in [0, 1, 16]) s.validate(s.scene([camera,
+    s.resources([s.texture("image.png", {id:"t", anisotropy:value})])])) ^ { false }],
+ *[for (value in [[], [""], [1], "mip.png"]) contains(message(s.scene([camera,
+    s.resources([s.texture("image.png", {id:"t", mipmaps:value, 'min-filter':9987})])])), "mipmaps")],
+ contains(message(s.scene([camera, s.resources([s.texture("image.png", {id:"t", mipmaps:["one.png"]})])])), "mipmaps"),
+ s.validate(s.scene([camera, s.resources([s.texture("image.png", {id:"t", mipmaps:["one.png"], 'min-filter':9987})])])) ^ { false },
  *[for (size in [0, -1, 1.5, 4097, "small"]) contains(message(s.scene([camera,
     s.resources([s.texture("image.png", {id:"t", 'max-size':size})])])), "max-size")],
  contains(message(<div>), "expected scene"),

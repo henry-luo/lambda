@@ -20,6 +20,10 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-318"></a>
+
+- [RI-318 — Vegetation window patches rebuild the Scene3D projection](<Radiant_Issue_Ledger (fixed).md#ri-318>).
+
 <a id="ri-317"></a>
 
 - [RI-317 — Numeric state writes leave the DOM live value stale](<Radiant_Issue_Ledger (fixed).md#ri-317>).
