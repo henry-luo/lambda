@@ -656,10 +656,9 @@ view <code> {
   else { <code *[rendered_children(~)]> }
 }
 view <math> {
-  // Markup readers keep TeX source in math nodes; parse it for the shared typesetter.
+  // markup readers keep math source in nodes; parse it for the shared typesetter.
   let source = if (len(content(~)) > 0) content(~)[0] else ""
-  let parsed = if (~.flavor == "ascii") { null }
-    else { parse(source, {type: "math", flavor: "latex"}) ^ { null } }
+  let parsed = parse(source, {type: "math", flavor: if (~.flavor == "ascii") "ascii" else "latex"}) ^ { null }
   let display = ~.type == "block"
   let rendered = if (parsed == null) { null }
     else { math_renderer.render_math(parsed, {display: display}) ^ { null } }

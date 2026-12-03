@@ -20,12 +20,14 @@ struct MathFormatTestRuntime {
     }
     ~MathFormatTestRuntime() { runtime_cleanup(&runtime); }
 
-    String* roundtrip_tex_math(const char* source, String* type, String* flavor) {
+    String* roundtrip_script_math(const char* source, String* type, String* flavor) {
         if (!ready) return nullptr;
-        // D10.2.2v2: TeX math uses the runtime parser before Script formatting.
+        // D10.2.3: both math notations use the Script parser before formatting.
         RootFrame roots(3);
         Rooted<String*> text(roots, heap_strcpy(source, strlen(source)));
-        Rooted<Symbol*> notation(roots, heap_create_symbol(type->chars, type->len));
+        const char* script_format = input_math_script_format(type->chars, flavor ? flavor->chars : nullptr);
+        if (!script_format) return nullptr;
+        Rooted<Symbol*> notation(roots, heap_create_symbol(script_format, strlen(script_format)));
         if (!text.get() || !notation.get()) return nullptr;
         Rooted<Item> parsed(roots, fn_parse2({.item = s2it(text.get())}, {.item = y2it(notation.get())}));
         if (get_type_id(parsed.get()) != LMD_TYPE_ELEMENT) return nullptr;

@@ -6,6 +6,7 @@
 > MVP compiler sections updated against sources on 2026-11-10. The release host
 > builds after RI-004; focused verification and remaining failures are recorded in
 > [the retirement checkpoint](../../vibe/impl/Lambda_Impl_MIR_Full_Retirement.md#current-checkpoint).
+> TeX and AsciiMath parser ownership verified on 2026-12-03.
 
 This guide is for developers working on the **Lambda and Radiant C++ runtime engine** itself — building the compiler, modifying the parser, extending the JIT backend, and developing the layout engine.
 
@@ -393,8 +394,8 @@ The grammar (`grammar.js`) defines:
 ### Additional Grammars
 
 Lambda also includes Tree-sitter grammars for isolated language-reference
-checks (LaTeX and LaTeX math are parsed by the direct C parsers in
-`lambda/input/input-latex-c.cpp`):
+checks. TeX, LaTeX and AsciiMath use the Lambda Script math and document
+engines (D10.2.2v2, D10.2.3):
 
 | Grammar | Location | Purpose |
 |---------|----------|---------|

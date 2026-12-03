@@ -6,6 +6,17 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-137"></a>
+
+### LI-137 — CSS cascade test refers to the retired scope field
+
+**Fixed, 2026-12-03.** `make -C lambda-input test-input-baseline` stopped
+compiling `test/css/test_css_style_node.cpp`: the test still used
+`CssDeclaration::scope_proximity` after that field became `scope.proximity`.
+The test now uses the current field without changing its cascade assertions
+(D9.1.1v4, D9.1.3v2). The focused scope-proximity test passes. Evidence:
+`temp/input-math-retirement/input-baseline.log`.
+
 <a id="li-136"></a>
 
 ### LI-136 — Scene asset imports retain redundant geometry and embedded image copies

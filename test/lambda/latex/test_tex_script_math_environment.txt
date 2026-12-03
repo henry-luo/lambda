@@ -70,16 +70,16 @@
     native: null
   }, {
     body: "\\begin{equation} a% comment\n+b \\end{equation}",
-    issue: "latex-digest-unsupported",
-    unsupported: "math environment source mapping",
-    matches: null,
+    issue: null,
+    unsupported: null,
+    matches: true,
     actual: null,
     native: null
   }, {
     body: "\\def\\m{x}\\begin{equation}\\m+1\\end{equation}",
-    issue: "latex-digest-unsupported",
-    unsupported: "math environment source mapping",
-    matches: null,
+    issue: null,
+    unsupported: null,
+    matches: true,
     actual: null,
     native: null
   }, {
@@ -161,9 +161,9 @@
     native: null
   }, {
     body: "\\begin{equation}a\\hskip1pt b\\end{equation}",
-    issue: "latex-digest-unsupported",
-    unsupported: "math environment source mapping",
-    matches: null,
+    issue: null,
+    unsupported: null,
+    matches: true,
     actual: null,
     native: null
   }, {
@@ -175,9 +175,9 @@
     native: null
   }, {
     body: "\\def\\e{equation}\\begin{\\e}x\\end{equation}",
-    issue: "latex-digest-unsupported",
-    unsupported: "math environment source mapping",
-    matches: null,
+    issue: null,
+    unsupported: null,
+    matches: true,
     actual: null,
     native: null
   }]

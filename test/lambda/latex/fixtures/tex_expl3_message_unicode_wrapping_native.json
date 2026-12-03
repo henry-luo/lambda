@@ -1,0 +1,5090 @@
+{
+  "reference": "Retired native TeX engine, input b350c38d with pre-handoff parse route restored",
+  "cases": [
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{café}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: café",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: café\n\nFor immediate help type H <return>",
+            "offset": 119,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{café}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: café"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{café}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: café"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{naïve}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: naïve",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: naïve\n\nFor immediate help type H <return>",
+            "offset": 120,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{naïve}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: naïve"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{naïve}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: naïve"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Ωmega}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Ωmega",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Ωmega\n\nFor immediate help type H <return>",
+            "offset": 120,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Ωmega}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: Ωmega"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Ωmega}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Ωmega"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{漢字}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: 漢字",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 漢字\n\nFor immediate help type H <return>",
+            "offset": 120,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{漢字}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: 漢字"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{漢字}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: 漢字"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{😀}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: 😀",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 😀\n\nFor immediate help type H <return>",
+            "offset": 118,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{😀}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: 😀"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{😀}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: 😀"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{é}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: é",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: é\n\nFor immediate help type H <return>",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{é}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: é"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{é}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: é"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Ångström}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Ångström",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Ångström\n\nFor immediate help type H <return>",
+            "offset": 124,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Ångström}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: Ångström"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{Ångström}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: Ångström"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{中文~测试}{aide~éclair}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: 中文 测试",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 中文 测试\n\nFor immediate help type H <return>",
+            "offset": 127,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{中文~测试}{aide~éclair}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: 中文 测试"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{中文~测试}{aide~éclair}\\msg_info:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Info: 中文 测试"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{alpha~~beta~gamma~delta~epsilon~zeta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta",
+          "(demo)                gamma",
+          "(demo)                delta",
+          "(demo)                epsilon",
+          "(demo)                zeta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{~alpha~beta~gamma~delta~epsilon}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  alpha",
+          "(demo)                beta gamma",
+          "(demo)                delta",
+          "(demo)                epsilon"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{alpha~beta~gamma~delta~epsilon~}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta",
+          "(demo)                gamma",
+          "(demo)                delta",
+          "(demo)                epsilon "
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before ",
+          "(demo)                    nested",
+          "(demo)                    value",
+          "(demo)                 after",
+          "(demo)                gamma",
+          "(demo)                delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~~beta~gamma~delta~epsilon~zeta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta gamma",
+          "(demo)                delta epsilon zeta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{~alpha~beta~gamma~delta~epsilon}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  alpha beta gamma",
+          "(demo)                delta epsilon"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~beta~gamma~delta~epsilon~}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta gamma",
+          "(demo)                delta epsilon "
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  nested",
+          "(demo)                    value  after",
+          "(demo)                gamma delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~~beta~gamma~delta~epsilon~zeta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta gamma delta epsilon",
+          "(demo)                zeta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{~alpha~beta~gamma~delta~epsilon}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  alpha beta gamma delta epsilon"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~beta~gamma~delta~epsilon~}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta gamma delta epsilon "
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  nested value  after gamma",
+          "(demo)                delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{alpha~~beta~gamma~delta~epsilon~zeta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta gamma delta epsilon zeta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{~alpha~beta~gamma~delta~epsilon}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  alpha beta gamma delta epsilon"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{alpha~beta~gamma~delta~epsilon~}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha beta gamma delta epsilon "
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha abcdefghijklmnopqrstuvwx beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  nested value  after gamma delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{café~élève~naïve~über~Ωmega~中文~終わり}{aide~éclair~secours}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: café élève",
+          "(demo)                naïve",
+          "(demo)                über",
+          "(demo)                Ωmega 中文",
+          "(demo)                終わり",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: café élève\n(demo)                naïve\n(demo)                über\n(demo)                Ωmega 中文\n(demo)                終わり\n\nFor immediate help type H\n<return>",
+            "offset": 172,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{café~élève~naïve~über~Ωmega~中文~終わり}{aide~éclair~secours}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: café élève naïve",
+          "(demo)                über Ωmega 中文",
+          "(demo)                終わり",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: café élève naïve\n(demo)                über Ωmega 中文\n(demo)                終わり\n\nFor immediate help type H <return>",
+            "offset": 172,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{café~élève~naïve~über~Ωmega~中文~終わり}{aide~éclair~secours}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: café élève naïve über Ωmega 中文",
+          "(demo)                終わり",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: café élève naïve über Ωmega 中文\n(demo)                終わり\n\nFor immediate help type H <return>",
+            "offset": 172,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{demo}{oops}{漢字漢字漢字~beta~gamma~delta~epsilon}{aide~éclair~secours}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: 漢字漢字漢字",
+          "(demo)                beta",
+          "(demo)                gamma",
+          "(demo)                delta",
+          "(demo)                epsilon",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 漢字漢字漢字\n(demo)                beta\n(demo)                gamma\n(demo)                delta\n(demo)                epsilon\n\nFor immediate help type H\n<return>",
+            "offset": 165,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{漢字漢字漢字~beta~gamma~delta~epsilon}{aide~éclair~secours}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: 漢字漢字漢字 beta gamma",
+          "(demo)                delta epsilon",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 漢字漢字漢字 beta gamma\n(demo)                delta epsilon\n\nFor immediate help type H <return>",
+            "offset": 165,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{漢字漢字漢字~beta~gamma~delta~epsilon}{aide~éclair~secours}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: 漢字漢字漢字 beta gamma delta epsilon",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 漢字漢字漢字 beta gamma delta epsilon\n\nFor immediate help type H <return>",
+            "offset": 165,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  nested",
+          "(demo)                    value  after",
+          "(demo)                gamma delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: before  nested",
+          "(demo)                    value  after",
+          "(demo)                gamma delta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: before  nested\n(demo)                    value  after\n(demo)                gamma delta\n\nFor immediate help type H <return>",
+            "offset": 163,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{Alpha~\\iow_indent:n{one~two~three}~omega~theta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: Alpha  one two",
+          "(demo)                    three  omega",
+          "(demo)                theta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{Alpha~\\iow_indent:n{one~two~three}~omega~theta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Alpha  one two",
+          "(demo)                    three  omega",
+          "(demo)                theta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Alpha  one two\n(demo)                    three  omega\n(demo)                theta\n\nFor immediate help type H <return>",
+            "offset": 157,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{hello\\iow_indent:n{wide~text}world~next}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: hello wide text",
+          "(demo)                world next"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{hello\\iow_indent:n{wide~text}world~next}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: hello wide text",
+          "(demo)                world next",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: hello wide text\n(demo)                world next\n\nFor immediate help type H <return>",
+            "offset": 150,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one~\\iow_indent:n{two~three}~four}~five~six}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  one  two three ",
+          "(demo)                    four  five six"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one~\\iow_indent:n{two~three}~four}~five~six}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:  one  two three ",
+          "(demo)                    four  five",
+          "(demo)                six",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  one  two three \n(demo)                    four  five\n(demo)                six\n\nFor immediate help type H <return>",
+            "offset": 168,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~one~~two~}~~after~last}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:    one two   after",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~one~~two~}~~after~last}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:    one two   after",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:    one two   after\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 149,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{café~漢字~😀}~tail~finish}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  café 漢字 😀 ",
+          "(demo)                tail finish"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{café~漢字~😀}~tail~finish}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  café 漢字 😀 ",
+          "(demo)                tail finish",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  café 漢字 😀 \n(demo)                tail finish\n\nFor immediate help type H <return>",
+            "offset": 160,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta}~\\iow_indent:n{gamma}~delta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha  beta  ",
+          "(demo)                    gamma  delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta}~\\iow_indent:n{gamma}~delta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha  beta  ",
+          "(demo)                    gamma  delta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha  beta  \n(demo)                    gamma  delta\n\nFor immediate help type H <return>",
+            "offset": 163,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta~gamma\\\\delta~epsilon}~after~zeta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha  beta gamma",
+          "(demo)                    delta epsilon",
+          "(demo)                 after zeta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta~gamma\\\\delta~epsilon}~after~zeta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha  beta gamma",
+          "(demo)                    delta",
+          "(demo)                    epsilon ",
+          "(demo)                after zeta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha  beta gamma\n(demo)                    delta\n(demo)                    epsilon \n(demo)                after zeta\n\nFor immediate help type H <return>",
+            "offset": 168,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  nested value  after gamma",
+          "(demo)                delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after~gamma~delta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: before  nested value  after gamma",
+          "(demo)                delta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: before  nested value  after gamma\n(demo)                delta\n\nFor immediate help type H <return>",
+            "offset": 163,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{Alpha~\\iow_indent:n{one~two~three}~omega~theta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: Alpha  one two three  omega theta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{Alpha~\\iow_indent:n{one~two~three}~omega~theta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: Alpha  one two three  omega theta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: Alpha  one two three  omega theta\n\nFor immediate help type H <return>",
+            "offset": 157,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{hello\\iow_indent:n{wide~text}world~next}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: hello wide text world next"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{hello\\iow_indent:n{wide~text}world~next}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: hello wide text world next",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: hello wide text world next\n\nFor immediate help type H <return>",
+            "offset": 150,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{unbrokenlongword}~after~gamma}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  unbrokenlongword  after",
+          "(demo)                gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{before~\\iow_indent:n{unbrokenlongword}~after~gamma}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: before  unbrokenlongword  after",
+          "(demo)                gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: before  unbrokenlongword  after\n(demo)                gamma\n\nFor immediate help type H <return>",
+            "offset": 161,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one~\\iow_indent:n{two~three}~four}~five~six}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  one  two three  four  five six"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{\\iow_indent:n{one~\\iow_indent:n{two~three}~four}~five~six}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:  one  two three  four  five six",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  one  two three  four  five six\n\nFor immediate help type H <return>",
+            "offset": 168,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~one~~two~}~~after~last}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:    one two   after last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~one~~two~}~~after~last}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:    one two   after last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:    one two   after last\n\nFor immediate help type H <return>",
+            "offset": 149,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{café~漢字~😀}~tail~finish}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  café 漢字 😀  tail finish"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{café~漢字~😀}~tail~finish}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  café 漢字 😀  tail finish",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  café 漢字 😀  tail finish\n\nFor immediate help type H <return>",
+            "offset": 160,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta}~\\iow_indent:n{gamma}~delta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha  beta   gamma  delta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta}~\\iow_indent:n{gamma}~delta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha  beta   gamma  delta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha  beta   gamma  delta\n\nFor immediate help type H <return>",
+            "offset": 163,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta~gamma\\\\delta~epsilon}~after~zeta}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha  beta gamma",
+          "(demo)                    delta epsilon  after zeta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{alpha~\\iow_indent:n{beta~gamma\\\\delta~epsilon}~after~zeta}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha  beta gamma",
+          "(demo)                    delta epsilon  after zeta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha  beta gamma\n(demo)                    delta epsilon  after zeta\n\nFor immediate help type H <return>",
+            "offset": 168,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 115,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 116,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "aaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \naaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "aaaaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \naaaaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 119,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "abcdefghijklmnopqrstuvwx",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \nabcdefghijklmnopqrstuvwx\n(demo)                beta\n\nType <return> to continue",
+            "offset": 134,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 115,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 116,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "aaaaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \naaaaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 119,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "abcdefghijklmnopqrstuvwx",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \nabcdefghijklmnopqrstuvwx\n(demo)                beta\n\nType <return> to continue",
+            "offset": 134,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 115,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 116,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)                aaaaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)                aaaaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 119,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "abcdefghijklmnopqrstuvwx",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \nabcdefghijklmnopqrstuvwx\n(demo)                beta\n\nType <return> to continue",
+            "offset": 134,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha aaaaa beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha aaaaa beta\n\nType <return> to continue",
+            "offset": 115,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha aaaaaa beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha aaaaaa beta\n\nType <return> to continue",
+            "offset": 116,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha aaaaaaa beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha aaaaaaa beta\n\nType <return> to continue",
+            "offset": 117,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha aaaaaaaaa",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha aaaaaaaaa\n(demo)                beta\n\nType <return> to continue",
+            "offset": 119,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: alpha",
+          "(demo)               ",
+          "abcdefghijklmnopqrstuvwx",
+          "(demo)                beta",
+          "",
+          "Type <return> to continue."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha\n(demo)               \nabcdefghijklmnopqrstuvwx\n(demo)                beta\n\nType <return> to continue",
+            "offset": 134,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{28}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaa beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                aaaaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha aaaaa beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha aaaaaa beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha aaaaaaa beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~aaaaaaaaa~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha aaaaaaaaa",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{alpha~abcdefghijklmnopqrstuvwx~beta}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: alpha",
+          "(demo)                abcdefghijklmnopqrstuvwx",
+          "(demo)                beta"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{42\\\\thanks\\\\\\\\lorem~42~zeta~beautiful~grape~a~thanks~lorem~delta~zeta~ipsum~delta~ipsum~ipsum~delta~thanks~zeta~thanks}{~~b\\\\ipsum~thanks~alpha~lorem~grape~word~42~a~beautiful~~}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n b\nipsum thanks alpha lorem grape word 42 a beautiful \n]",
+        "messages": [
+          "! Package demo Error: 42",
+          "(demo)                thanks",
+          "(demo)                ",
+          "(demo)                lorem 42 zeta beautiful grape a thanks lorem delta",
+          "(demo)                zeta ipsum delta ipsum ipsum delta thanks zeta thanks",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 42\n(demo)                thanks\n(demo)                \n(demo)                lorem 42 zeta beautiful grape a thanks lorem delta\n(demo)                zeta ipsum delta ipsum ipsum delta thanks zeta thanks\n\nFor immediate help type H <return>",
+            "offset": 277,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{modulelong}{oops}{word~ipsum~alpha~grape~a~ipsum~thanks~a~thanks~grape~42~alpha~a~lorem~word~alpha~word~b~delta~alpha~grape~42~beautiful}{lorem\\\\word~lorem~delta~delta~grape~word~b~thanks~delta}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nlorem\nword lorem delta delta grape word b\nthanks delta\n]",
+        "messages": [
+          "! Package modulelong Error: word ipsum",
+          "(modulelong)                alpha",
+          "(modulelong)                grape a",
+          "(modulelong)                ipsum",
+          "(modulelong)                thanks a",
+          "(modulelong)                thanks",
+          "(modulelong)                grape 42",
+          "(modulelong)                alpha a",
+          "(modulelong)                lorem word",
+          "(modulelong)                alpha word",
+          "(modulelong)                b delta",
+          "(modulelong)                alpha",
+          "(modulelong)                grape 42",
+          "(modulelong)                beautiful",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: word ipsum\n(modulelong)                alpha\n(modulelong)                grape a\n(modulelong)                ipsum\n(modulelong)                thanks a\n(modulelong)                thanks\n(modulelong)                grape 42\n(modulelong)                alpha a\n(modulelong)                lorem word\n(modulelong)                alpha word\n(modulelong)                b delta\n(modulelong)                alpha\n(modulelong)                grape 42\n(modulelong)                beautiful\n\nF",
+            "offset": 287,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{20}\\msg_new:nnnn{m}{oops}{delta~b~lorem~alpha}{a\\\\grape~delta~beautiful~thanks~ipsum~lorem~zeta~thanks~delta~alpha~word~a~word~a~42~42~b}\\msg_error:nn{m}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\na\ngrape delta\nbeautiful thanks\nipsum lorem zeta\nthanks delta alpha\nword a word a 42 42\nb\n]",
+        "messages": [
+          "! Package m Error:",
+          "delta b lorem alpha",
+          "",
+          "For immediate help",
+          "type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package m Error:\ndelta b lorem alpha\n\nFor immediate help\ntype H <return>",
+            "offset": 204,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{20}\\msg_new:nnnn{modulelong}{oops}{delta}{42\\\\a~word~lorem~beautiful~a~word~alpha~42~zeta~grape~lorem~beautiful~a~grape~beautiful~lorem~42~lorem~word~lorem~lorem~lorem}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\n42\na word lorem\nbeautiful a word\nalpha 42 zeta grape\nlorem beautiful a\ngrape beautiful\nlorem 42 lorem word\nlorem lorem lorem\n]",
+        "messages": [
+          "! Package modulelong",
+          "Error: delta",
+          "",
+          "For immediate help",
+          "type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong\nError: delta\n\nFor immediate help\ntype H <return>",
+            "offset": 244,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{90}\\msg_new:nnnn{modulelong}{oops}{zeta~thanks~zeta~word~lorem~delta~word~grape~lorem~delta~b~lorem~42~grape~zeta}{beautiful\\\\42~thanks~beautiful~delta~ipsum~ipsum~b~ipsum~grape~ipsum~grape~lorem}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nbeautiful\n42 thanks beautiful delta ipsum ipsum b ipsum grape ipsum grape lorem\n]",
+        "messages": [
+          "! Package modulelong Error: zeta thanks zeta word lorem delta word grape lorem delta b",
+          "(modulelong)                lorem 42 grape zeta",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: zeta thanks zeta word lorem delta word grape lorem delta b\n(modulelong)                lorem 42 grape zeta\n\nFor immediate help type H <return>",
+            "offset": 272,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnnn{modulelong}{oops}{42~42}{beautiful\\\\zeta~grape~alpha~b}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nbeautiful\nzeta grape alpha b\n]",
+        "messages": [
+          "! Package modulelong Error: 42",
+          "(modulelong)                42",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: 42\n(modulelong)                42\n\nFor immediate help type H\n<return>",
+            "offset": 148,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{grape~ipsum~delta~thanks~thanks~word~grape~b~a~a}{a\\\\delta~word~ipsum~thanks~grape~a~b}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\na\ndelta word ipsum thanks grape a b\n]",
+        "messages": [
+          "! Package demo Error: grape ipsum delta thanks thanks word grape b a a",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: grape ipsum delta thanks thanks word grape b a a\n\nFor immediate help type H <return>",
+            "offset": 186,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{90}\\msg_new:nnnn{modulelong}{oops}{42\\\\alpha~alpha~thanks~ipsum~grape~word~beautiful~alpha~grape~lorem~word~lorem~thanks~thanks~ipsum~b}{ipsum\\\\alpha~42~word~b~alpha~alpha~alpha~beautiful~delta~b~delta~zeta~delta~b~delta~word~zeta}\\msg_error:nn{modulelong}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nipsum\nalpha 42 word b alpha alpha alpha beautiful delta b delta zeta delta b delta word zeta\n]",
+        "messages": [
+          "! Package modulelong Error: 42",
+          "(modulelong)                alpha alpha thanks ipsum grape word beautiful alpha grape",
+          "(modulelong)                lorem word lorem thanks thanks ipsum b",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package modulelong Error: 42\n(modulelong)                alpha alpha thanks ipsum grape word beautiful alpha grape\n(modulelong)                lorem word lorem thanks thanks ipsum b\n\nFor immediate help type H <return>",
+            "offset": 307,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{60}\\msg_new:nnnn{demo}{oops}{alpha~lorem~lorem~42~zeta~delta~grape~a}{grape\\\\delta~beautiful~word~thanks~42~alpha~beautiful~42~beautiful~word~42~word~word~delta~ipsum~grape~delta~word~ipsum~ipsum}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\ngrape\ndelta beautiful word thanks 42 alpha beautiful 42 beautiful\nword 42 word word delta ipsum grape delta word ipsum ipsum\n]",
+        "messages": [
+          "! Package demo Error: alpha lorem lorem 42 zeta delta grape",
+          "(demo)                a",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: alpha lorem lorem 42 zeta delta grape\n(demo)                a\n\nFor immediate help type H <return>",
+            "offset": 266,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{20}\\msg_new:nnnn{demo}{oops}{ipsum~delta~b~beautiful~grape~ipsum~alpha~alpha~b~lorem~42~lorem~lorem}{beautiful\\\\beautiful~zeta~beautiful~zeta~word~ipsum~grape~ipsum~ipsum~alpha~lorem~b~word~zeta~ipsum~a~alpha~grape~ipsum~thanks~b~a~b~thanks~delta~alpha}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nbeautiful\nbeautiful zeta\nbeautiful zeta word\nipsum grape ipsum\nipsum alpha lorem b\nword zeta ipsum a\nalpha grape ipsum\nthanks b a b thanks\ndelta alpha\n]",
+        "messages": [
+          "! Package demo",
+          "Error: ipsum delta",
+          "b beautiful grape",
+          "ipsum alpha alpha b",
+          "lorem 42 lorem",
+          "lorem",
+          "",
+          "For immediate help",
+          "type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo\nError: ipsum delta\nb beautiful grape\nipsum alpha alpha b\nlorem 42 lorem\nlorem\n\nFor immediate help\ntype H <return>",
+            "offset": 323,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{90}\\msg_new:nnnn{demo}{oops}{42~grape~word~alpha~grape~word~42~delta~lorem~delta~lorem~lorem~delta~thanks~thanks~zeta~42~ipsum~beautiful~42~ipsum~thanks~42~word~b~grape}{lorem\\\\zeta~word~ipsum~delta~42~delta~word~grape~42~zeta~ipsum~a~delta~delta~42~42~b~delta~lorem~thanks}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nlorem\nzeta word ipsum delta 42 delta word grape 42 zeta ipsum a delta delta 42 42 b delta lorem\nthanks\n]",
+        "messages": [
+          "! Package demo Error: 42 grape word alpha grape word 42 delta lorem delta lorem lorem",
+          "(demo)                delta thanks thanks zeta 42 ipsum beautiful 42 ipsum thanks 42",
+          "(demo)                word b grape",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: 42 grape word alpha grape word 42 delta lorem delta lorem lorem\n(demo)                delta thanks thanks zeta 42 ipsum beautiful 42 ipsum thanks 42\n(demo)                word b grape\n\nFor immediate help type H <return>",
+            "offset": 344,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{30}\\msg_new:nnnn{demo}{oops}{zeta\\\\\\\\42~lorem~42~b~beautiful~thanks~b~alpha~thanks~word~grape}{thanks\\\\b~alpha~grape~a~42~ipsum~grape~b~delta}\\msg_error:nn{demo}{oops}[\\the\\errhelp]\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nthanks\nb alpha grape a 42 ipsum grape\nb delta\n]",
+        "messages": [
+          "! Package demo Error: zeta",
+          "(demo)                ",
+          "(demo)                42",
+          "(demo)                lorem",
+          "(demo)                42 b",
+          "(demo)               ",
+          "beautiful",
+          "(demo)                thanks",
+          "(demo)                b",
+          "(demo)                alpha",
+          "(demo)                thanks",
+          "(demo)                word",
+          "(demo)                grape",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: zeta\n(demo)                \n(demo)                42\n(demo)                lorem\n(demo)                42 b\n(demo)               \nbeautiful\n(demo)                thanks\n(demo)                b\n(demo)                alpha\n(demo)                thanks\n(demo)                word\n(demo)                grape\n\nFor immediate help type H\n<return>",
+            "offset": 212,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnn{demo}{oops}{before~\\iow_indent:n{nested~value}~after}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: before  nested",
+          "(demo)                    value  after"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{a~~b}{help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: a  b"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\msg_new:nnnn{demo}{oops}{a~~b}{help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: a  b",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: a  b\n\nFor immediate help type H <return>",
+            "offset": 76,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package démø Warning: café 漢字",
+          "(démø)                alpha beta",
+          "(démø)                gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package démø Error: café 漢字",
+          "(démø)                alpha",
+          "(démø)                beta",
+          "(démø)                gamma",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package démø Error: café 漢字\n(démø)                alpha\n(démø)                beta\n(démø)                gamma\n\nFor immediate help type H\n<return>",
+            "offset": 147,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package démø Info: café 漢字 alpha",
+          "(démø)             beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package démø Warning: café 漢字 alpha beta",
+          "(démø)                gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package démø Error: café 漢字 alpha beta",
+          "(démø)                gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package démø Error: café 漢字 alpha beta\n(démø)                gamma\n\nFor immediate help type H <return>",
+            "offset": 147,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package démø Info: café 漢字 alpha beta",
+          "(démø)             gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package démø Warning: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package démø Error: café 漢字 alpha beta gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package démø Error: café 漢字 alpha beta gamma\n\nFor immediate help type H <return>",
+            "offset": 147,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{démø}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{démø}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package démø Info: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 漢字 Warning: café 漢字",
+          "(漢字)                alpha beta",
+          "(漢字)                gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package 漢字 Error: café 漢字",
+          "(漢字)                alpha beta",
+          "(漢字)                gamma",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package 漢字 Error: café 漢字\n(漢字)                alpha beta\n(漢字)                gamma\n\nFor immediate help type H\n<return>",
+            "offset": 147,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 漢字 Info: café 漢字 alpha",
+          "(漢字)             beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 漢字 Warning: café 漢字 alpha beta",
+          "(漢字)                gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package 漢字 Error: café 漢字 alpha beta",
+          "(漢字)                gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package 漢字 Error: café 漢字 alpha beta\n(漢字)                gamma\n\nFor immediate help type H <return>",
+            "offset": 147,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 漢字 Info: café 漢字 alpha beta",
+          "(漢字)             gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 漢字 Warning: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package 漢字 Error: café 漢字 alpha beta gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package 漢字 Error: café 漢字 alpha beta gamma\n\nFor immediate help type H <return>",
+            "offset": 147,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{漢字}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{漢字}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 漢字 Info: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 😀 Warning: café 漢字 alpha",
+          "(😀)                beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package 😀 Error: café 漢字 alpha",
+          "(😀)                beta gamma",
+          "",
+          "For immediate help type H",
+          "<return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package 😀 Error: café 漢字 alpha\n(😀)                beta gamma\n\nFor immediate help type H\n<return>",
+            "offset": 143,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{32}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 😀 Info: café 漢字 alpha",
+          "(😀)             beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 😀 Warning: café 漢字 alpha beta",
+          "(😀)                gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package 😀 Error: café 漢字 alpha beta",
+          "(😀)                gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package 😀 Error: café 漢字 alpha beta\n(😀)                gamma\n\nFor immediate help type H <return>",
+            "offset": 143,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 😀 Info: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_warning:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 😀 Warning: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_error:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package 😀 Error: café 漢字 alpha beta gamma",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package 😀 Error: café 漢字 alpha beta gamma\n\nFor immediate help type H <return>",
+            "offset": 143,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{😀}{oops}{café~漢字~alpha~beta~gamma}{aide~éclair}\\msg_info:nn{😀}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package 😀 Info: café 漢字 alpha beta gamma"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{36}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{a~b~c}~tail~end}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  a b c ",
+          "(demo)                tail end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{36}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{a~b~c}~tail~end}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  a b c ",
+          "(demo)                tail end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  a b c \n(demo)                tail end\n\nFor immediate help type H <return>",
+            "offset": 145,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{37}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~a~~b~}~~c~d}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:    a b   c d"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{37}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~a~~b~}~~c~d}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:    a b   c d",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:    a b   c d\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a~\\iow_indent:n{b~c}~d}~z}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one  a  b c  d ",
+          "(demo)                z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a~\\iow_indent:n{b~c}~d}~z}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one  a  b c  d ",
+          "(demo)                z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one  a  b c  d \n(demo)                z\n\nFor immediate help type H <return>",
+            "offset": 154,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{39}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a}~\\iow_indent:n{b}~end}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one  a   b  end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{39}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a}~\\iow_indent:n{b}~end}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one  a   b  end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one  a   b  end\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{a~b~c}~tail~end}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  a b c  tail",
+          "(demo)                end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{a~b~c}~tail~end}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  a b c  tail",
+          "(demo)                end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  a b c  tail\n(demo)                end\n\nFor immediate help type H <return>",
+            "offset": 145,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{41}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~a~~b~}~~c~d}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:    a b   c d"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{41}\\msg_new:nnnn{demo}{oops}{~\\iow_indent:n{~a~~b~}~~c~d}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:    a b   c d",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:    a b   c d\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{42}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a~\\iow_indent:n{b~c}~d}~z}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one  a  b c  d  z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{42}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a~\\iow_indent:n{b~c}~d}~z}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one  a  b c  d  z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one  a  b c  d  z\n\nFor immediate help type H <return>",
+            "offset": 154,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a}~\\iow_indent:n{b}~end}{more~help}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one  a   b  end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{one~\\iow_indent:n{a}~\\iow_indent:n{b}~end}{more~help}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one  a   b  end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one  a   b  end\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghi"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghi",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghi\n\nFor immediate help type H <return>",
+            "offset": 144,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abc~\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abc def ghi"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abc~\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abc def ghi",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abc def ghi\n\nFor immediate help type H <return>",
+            "offset": 145,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{prefix~abcdef\\iow_wrap_allow_break: ghijkl~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: prefix abcdef",
+          "(demo)                ghijkl tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{prefix~abcdef\\iow_wrap_allow_break: ghijkl~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: prefix abcdef",
+          "(demo)                ghijkl tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: prefix abcdef\n(demo)                ghijkl tail\n\nFor immediate help type H <return>",
+            "offset": 158,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi~jkl}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghi jkl"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi~jkl}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghi jkl",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghi jkl\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abc\\iow_wrap_allow_break: def~ghi}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdef ghi ",
+          "(demo)                tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abc\\iow_wrap_allow_break: def~ghi}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdef ghi ",
+          "(demo)                tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdef ghi \n(demo)                tail\n\nFor immediate help type H <return>",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{~\\iow_wrap_allow_break: text~~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  text end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{~\\iow_wrap_allow_break: text~~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:  text end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  text end\n\nFor immediate help type H <return>",
+            "offset": 144,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{word\\iow_wrap_allow_break: }{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: word"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{word\\iow_wrap_allow_break: }{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: word",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: word\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{\\iow_wrap_allow_break: word}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: word"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{\\iow_wrap_allow_break: word}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: word",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: word\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghi"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghi",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghi\n\nFor immediate help type H <return>",
+            "offset": 144,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abc~\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abc def ghi"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abc~\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abc def ghi",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abc def ghi\n\nFor immediate help type H <return>",
+            "offset": 145,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{prefix~abcdef\\iow_wrap_allow_break: ghijkl~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: prefix abcdefghijkl tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{prefix~abcdef\\iow_wrap_allow_break: ghijkl~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: prefix abcdefghijkl tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: prefix abcdefghijkl tail\n\nFor immediate help type H <return>",
+            "offset": 158,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi~jkl}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghi jkl"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi~jkl}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghi jkl",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghi jkl\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abc\\iow_wrap_allow_break: def~ghi}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdef ghi  tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abc\\iow_wrap_allow_break: def~ghi}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdef ghi  tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdef ghi  tail\n\nFor immediate help type H <return>",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{~\\iow_wrap_allow_break: text~~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  text end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{~\\iow_wrap_allow_break: text~~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:  text end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  text end\n\nFor immediate help type H <return>",
+            "offset": 144,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{word\\iow_wrap_allow_break: }{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: word"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{word\\iow_wrap_allow_break: }{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: word",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: word\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{\\iow_wrap_allow_break: word}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: word"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{\\iow_wrap_allow_break: word}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: word",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: word\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghi"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghi",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghi\n\nFor immediate help type H <return>",
+            "offset": 144,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{abc~\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abc def ghi"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{abc~\\iow_wrap_allow_break: def~ghi}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abc def ghi",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abc def ghi\n\nFor immediate help type H <return>",
+            "offset": 145,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{prefix~abcdef\\iow_wrap_allow_break: ghijkl~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: prefix abcdefghijkl tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{prefix~abcdef\\iow_wrap_allow_break: ghijkl~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: prefix abcdefghijkl tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: prefix abcdefghijkl tail\n\nFor immediate help type H <return>",
+            "offset": 158,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi~jkl}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghi jkl"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi~jkl}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghi jkl",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghi jkl\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abc\\iow_wrap_allow_break: def~ghi}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdef ghi  tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abc\\iow_wrap_allow_break: def~ghi}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdef ghi  tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdef ghi  tail\n\nFor immediate help type H <return>",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{~\\iow_wrap_allow_break: text~~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning:  text end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{~\\iow_wrap_allow_break: text~~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error:  text end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error:  text end\n\nFor immediate help type H <return>",
+            "offset": 144,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{word\\iow_wrap_allow_break: }{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: word"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{word\\iow_wrap_allow_break: }{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: word",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: word\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{\\iow_wrap_allow_break: word}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: word"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{\\iow_wrap_allow_break: word}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: word",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: word\n\nFor immediate help type H <return>",
+            "offset": 138,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefg",
+          "(demo)                hijklmno end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefg",
+          "(demo)                hijklmno",
+          "(demo)                end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefg\n(demo)                hijklmno\n(demo)                end\n\nFor immediate help type H <return>",
+            "offset": 153,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijk",
+          "(demo)                lmnop z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijk",
+          "(demo)                lmnop z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijk\n(demo)                lmnop z\n\nFor immediate help type H <return>",
+            "offset": 175,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one abcdef",
+          "(demo)                ghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one abcdef",
+          "(demo)                ghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one abcdef\n(demo)                ghijkl last\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijkl",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijkl",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijkl\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghijkl",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghijkl",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghijkl\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcd tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{35}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcd tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcd tail\n\nFor immediate help type H <return>",
+            "offset": 189,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmno",
+          "(demo)                end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmno",
+          "(demo)                end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmno\n(demo)                end\n\nFor immediate help type H <return>",
+            "offset": 153,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmnop",
+          "(demo)                z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmnop",
+          "(demo)                z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmnop\n(demo)                z\n\nFor immediate help type H <return>",
+            "offset": 175,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one abcdefghijkl",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one abcdefghijkl",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one abcdefghijkl\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijkl",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijkl",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijkl\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghijkl",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghijkl",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghijkl\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcd tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcd tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcd tail\n\nFor immediate help type H <return>",
+            "offset": 189,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdefgh",
+          "(demo)                    ij  tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{38}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdefgh",
+          "(demo)                    ij  tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdefgh\n(demo)                    ij  tail\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmno",
+          "(demo)                end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmno",
+          "(demo)                end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmno\n(demo)                end\n\nFor immediate help type H <return>",
+            "offset": 153,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmnop z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmnop z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmnop z\n\nFor immediate help type H <return>",
+            "offset": 175,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one abcdefghijkl",
+          "(demo)                last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one abcdefghijkl",
+          "(demo)                last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one abcdefghijkl\n(demo)                last\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijkl last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghijkl last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcd tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcd tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcd tail\n\nFor immediate help type H <return>",
+            "offset": 189,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdefgh ij",
+          "(demo)                 tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdefgh ij",
+          "(demo)                 tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdefgh ij\n(demo)                 tail\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmno end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmno end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmno end\n\nFor immediate help type H <return>",
+            "offset": 153,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmnop z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmnop z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmnop z\n\nFor immediate help type H <return>",
+            "offset": 175,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one abcdefghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one abcdefghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one abcdefghijkl last\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijkl last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghijkl last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcd tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcd tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcd tail\n\nFor immediate help type H <return>",
+            "offset": 189,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdefgh ij  tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{45}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdefgh ij  tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdefgh ij  tail\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmno end"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcdefg\\iow_wrap_allow_break: hijklmno~end}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmno end",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmno end\n\nFor immediate help type H <return>",
+            "offset": 153,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijklmnop z"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcde\\iow_wrap_allow_break: fghijk\\iow_wrap_allow_break: lmnop~z}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijklmnop z",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijklmnop z\n\nFor immediate help type H <return>",
+            "offset": 175,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: one abcdefghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{one~abcdef\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: one abcdefghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: one abcdefghijkl last\n\nFor immediate help type H <return>",
+            "offset": 155,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdefghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcdef\\iow_wrap_allow_break: ~ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdefghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdefghijkl last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcdef ghijkl last"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{abcdef~\\iow_wrap_allow_break: ghijkl~last}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcdef ghijkl last",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcdef ghijkl last\n\nFor immediate help type H <return>",
+            "offset": 152,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: abcd tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{a\\iow_wrap_allow_break: b\\iow_wrap_allow_break: c\\iow_wrap_allow_break: d~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: abcd tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: abcd tail\n\nFor immediate help type H <return>",
+            "offset": 189,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_warning:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "Package demo Warning: lead  abcdefgh ij  tail"
+        ],
+        "diagnostics": [],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{lead~\\iow_indent:n{abcd\\iow_wrap_allow_break: efgh~ij}~tail}{help~text}\\msg_error:nn{demo}{oops}TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "TAIL",
+        "messages": [
+          "! Package demo Error: lead  abcdefgh ij  tail",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: lead  abcdefgh ij  tail\n\nFor immediate help type H <return>",
+            "offset": 170,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{message~body}{café~漢字~αβ\\iow_wrap_allow_break: γδε~end}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\ncafé 漢字 αβγδε end\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 164,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{message~body}{First~\\iow_indent:n{nested~\\iow_wrap_allow_break: help~text}~after}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nFirst  nested help text  after\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 180,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{message~body}{leading~~spaces~and~longwordlongwordlongword~end}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nleading spaces and\nlongwordlongwordlongword end\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 162,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{message~body}{line~one\\\\line~two~é😀}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nline one\nline two é😀\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 139,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{40}\\msg_new:nnnn{demo}{oops}{message~body}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nabcdefghi\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{message~body}{café~漢字~αβ\\iow_wrap_allow_break: γδε~end}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\ncafé 漢字 αβγδε end\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 164,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{message~body}{First~\\iow_indent:n{nested~\\iow_wrap_allow_break: help~text}~after}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nFirst  nested help text  after\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 180,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{message~body}{leading~~spaces~and~longwordlongwordlongword~end}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nleading spaces and longwordlongwordlongword end\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 162,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{message~body}{line~one\\\\line~two~é😀}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nline one\nline two é😀\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 139,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{55}\\msg_new:nnnn{demo}{oops}{message~body}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nabcdefghi\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{message~body}{café~漢字~αβ\\iow_wrap_allow_break: γδε~end}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\ncafé 漢字 αβγδε end\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 164,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{message~body}{First~\\iow_indent:n{nested~\\iow_wrap_allow_break: help~text}~after}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nFirst  nested help text  after\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 180,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{message~body}{leading~~spaces~and~longwordlongwordlongword~end}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nleading spaces and longwordlongwordlongword end\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 162,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{message~body}{line~one\\\\line~two~é😀}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nline one\nline two é😀\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 139,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    },
+    {
+      "source": "\\ExplSyntaxOn\\int_set:Nn\\l_iow_line_count_int{78}\\msg_new:nnnn{demo}{oops}{message~body}{abc\\iow_wrap_allow_break: def\\iow_wrap_allow_break: ghi}\\msg_error:nn{demo}{oops}[\\the\\errhelp]TAIL\\ExplSyntaxOff",
+      "tex": {
+        "text": "[\nabcdefghi\n]TAIL",
+        "messages": [
+          "! Package demo Error: message body",
+          "",
+          "For immediate help type H <return>."
+        ],
+        "diagnostics": [
+          {
+            "code": "tex-errmessage",
+            "message": "Package demo Error: message body\n\nFor immediate help type H <return>",
+            "offset": 169,
+            "line": 1
+          }
+        ],
+        "packages": []
+      }
+    }
+  ]
+}

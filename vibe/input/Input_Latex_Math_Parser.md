@@ -1,5 +1,9 @@
 # LaTeX and Math C Parser Proposal
 
+> **Superseded 2026-12-03:** TeX, LaTeX and AsciiMath now use the shared
+> Lambda Script engine; the native math dispatcher, parser and scanner have
+> been retired. MathML remains XML input (D9.1.3v2, D10.2.2v2, D10.2.3).
+
 > **Status:** proposal with direct-parser implementation in worktree (2026-08-31)
 >
 > **Update (2026-10-12):** the two Tree-sitter grammars (`lambda/tree-sitter-latex/`, `lambda/tree-sitter-latex-math/`) were removed. The `lambda-cst` verifier linked them but never ran a LaTeX or math differential, so the retention clauses below are superseded.

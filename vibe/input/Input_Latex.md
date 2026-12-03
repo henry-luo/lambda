@@ -6,8 +6,8 @@ On 2026-11-25 the user directed retirement before fixing remaining Script test
 failures. D10.2.2v2 assigns TeX and LaTeX parsing to the Lambda Script engine
 in the runtime; native clients migrate to the runtime document parser, and Input
 does not import the runtime (D9.1.3v2). Runtime and CLI document input, TeX
-math and embedded Markdown math now use Script. Standalone Input reports that
-a runtime host is required, while native AsciiMath remains available. The C
+math, AsciiMath and embedded Markdown math now use Script. Standalone Input
+reports that a runtime host is required. The C
 TeX engine and native LaTeX document digester are removed; Script parity and
 full native-client and test qualification remain incomplete.
 
@@ -24,6 +24,12 @@ retains the parsed value in its own arena and does not retain the runtime
 pointer; a hostless read reports that a parser is required and may be retried
 when a host becomes available. Member bytes never confer external resource
 authority (S12.4.1v2, D9.1.3v2, D11.1.2).
+
+The native AsciiMath reader and scanner have been retired alongside the
+`input-latex*` sources. AsciiMath uses the Script math digester shared with
+TeX; a synchronous Script host can adopt its AST into a native Input, and
+Markdown retains source for runtime rendering. MathML remains on the native
+XML path (D9.1.3v2, D10.2.2v2, D10.2.3).
 
 The Lambda-owned [script TeX engine implementation plan](../impl/Lambda_Impl_Latex_Script_Engine.md) tracks package-specific progress and issues. General Lambda language and runtime issues remain in the Lambda issue ledger.
 

@@ -17,6 +17,15 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## Runtime-only CLI profile omits the WOFF2 include path — 2026-12-03
+
+**Fixed.** The CLI profile replaced the shared include list while still
+compiling Input's font decompressor, so a split checkout could not find
+`woff2/decode.h`. Its profile now includes the Input-owned WOFF2 headers
+(D9.1.1v4). `make lambda-cli` builds successfully and the Script AsciiMath
+public and forced-GC checks pass in the resulting host. Evidence is under
+`temp/asciimath-script-port/`.
+
 ## Papertrails intermittent native crash during frame evaluation
 
 **Status:** open; ownership and trigger unconfirmed. **Blocks:** reliable Homer

@@ -10,7 +10,10 @@ fn report(source) any^ {
 "expanded macro:"; report("\\ExplSyntaxOn\\cs_new:Npn\\myval:{2}\\fp_eval:n{sqrt(\\myval:)}\\ExplSyntaxOff")
 "edef:"; report("\\ExplSyntaxOn\\edef\\saved{\\fp_eval:n{1/3}}\\saved\\ExplSyntaxOff")
 "trigonometric:"; report("\\ExplSyntaxOn\\fp_eval:n{sin(1)}\\ExplSyntaxOff")
-"zero:"; report("\\ExplSyntaxOn\\fp_eval:n{1/0}\\ExplSyntaxOff")
+"zero:"; {
+ let zero_result=report("\\ExplSyntaxOn\\fp_eval:n{1/0}\\ExplSyntaxOff")^;
+ {length:len(zero_result.text),prefix:slice(zero_result.text,0,4),issue:zero_result.issue,unsupported:zero_result.unsupported}
+}
 let fixture_style = input("test/lambda/latex/fixtures/local_packages/lmdexpl.sty", "text")^;
 let source = "\\usepackage{lmdexpl}\\greet/\\twice{A}/\\sumof{8}{5}/\\sorted{pear,apple,kiwi}/\\shout{Hello, world}/\\ready/\\roottwo";
 let result = profile.expand_with_kernel(source, kernel, {script_expl3: true, resources: {local: {'lmdexpl.sty': {data: fixture_style}}, bundled: {}}}, 100000)^;
@@ -19,7 +22,7 @@ let result = profile.expand_with_kernel(source, kernel, {script_expl3: true, res
 "rounding ties:"; report("\\ExplSyntaxOn\\fp_eval:n{round(2.5)}/\\fp_eval:n{round(3.5)}/\\fp_eval:n{round(-2.5)}/\\fp_eval:n{round(1250,-2)}\\ExplSyntaxOff")
 "signed zero:"; report("\\ExplSyntaxOn\\fp_eval:n{-0}/\\fp_eval:n{-0*2}\\ExplSyntaxOff")
 "nested expandable primitive:"; report("\\ExplSyntaxOn\\fp_eval:n{sqrt(\\int_eval:n{1+3})}\\ExplSyntaxOff")
-"fractional round places unsupported:"; report("\\ExplSyntaxOn\\fp_eval:n{round(1.2345,1.5)}\\ExplSyntaxOff")
+"fractional round places:"; report("\\ExplSyntaxOn\\fp_eval:n{round(1.2345,1.5)}\\ExplSyntaxOff")
 "literal precision bound:"; report("\\ExplSyntaxOn\\fp_eval:n{0.123456789012345650000000000000000001}\\ExplSyntaxOff")
 "exponent bound:"; report("\\ExplSyntaxOn\\fp_eval:n{1e201}\\ExplSyntaxOff")
 "domain:"; report("\\ExplSyntaxOn\\fp_eval:n{sqrt(-1)}\\ExplSyntaxOff")

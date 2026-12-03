@@ -210,9 +210,9 @@
     native: null
   }, {
     body: "\\begin{equation}!%comment\n12\\end{equation}",
-    issue: "latex-digest-unsupported",
-    unsupported: "math environment source mapping",
-    matches: null,
+    issue: null,
+    unsupported: null,
+    matches: true,
     actual: null,
     native: null
   }, {

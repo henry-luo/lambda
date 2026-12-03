@@ -3,6 +3,5 @@
   fp_failures: [],
   tex_cases: 26,
   tex_failures: [],
-  guard_failures: [],
   underflow_failures: []
 }

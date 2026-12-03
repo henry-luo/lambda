@@ -1,0 +1,256 @@
+[<math
+    "x"
+    <operator value: "+">
+    "y">, <math
+    <subsup base: "alpha", sub: <group
+        "b"
+        <operator value: "+">
+        "c">, sup: "2">
+    <relation value: "<=">
+    <unicode_text value: "π">>, <math
+    'row_sep'
+    "alpha"
+    <operator value: "+">
+    'row_sep'
+    "frac"
+    <group
+      "a">
+    <group
+      "b">>, <math
+    <environment name: "matrix", body: <env_body
+        "a"
+        'col_sep'
+        "b"
+        'row_sep'
+        "c"
+        'col_sep'
+        "d">>>, <math
+    <text_command cmd: "\\text", body: <text_group
+        "cost "
+        <embedded_math
+          "x">>, content: "cost $x$">
+    <operator value: "+">
+    "x"
+    <command name: "'">>, <math
+    <subsup base: "x", sub: "1", sup: "2">>, <math
+    <subsup base: "a", sub: <group
+        "b"
+        <operator value: "+">
+        "c">, sup: <group
+        "2">>>, <math
+    "alpha"
+    <operator value: "+">
+    "beta"
+    <relation value: "=">
+    "gamma">, <math
+    ["abc", "123.45"]
+    <unicode_text value: "→">
+    "x">, <math
+    <radical index: <brack_group
+        "3">, radicand: <group
+        "x">>>, <math
+    <delimiter_group left: "(", right: ")",
+      "x"
+      <operator value: "+">
+      "y">>, <math
+    <command name: "unknown",
+      <group
+        "foo">
+      <brack_group
+        "bar">>>, <math
+    <command name: "over">
+    "a">, <math
+    "a"
+    <command name: "over">
+    "b">, <math
+    <subsup base: <command name: "sum">, sub: <group
+        "i"
+        <relation value: "=">
+        "1">, sup: "n">>, <math
+    <command name: "sin">
+    <punctuation value: "(">
+    "x"
+    <punctuation value: ")">>, <math
+    <style_command cmd: "\\mathrm", arg: <group
+        "x">>
+    <operator value: "+">
+    <style_command cmd: "\\mathbb", arg: <group
+        "R">>>, <math
+    <accent cmd: "\\hat", base: <group
+        "x">>
+    <operator value: "+">
+    <accent cmd: "\\vec", base: <group
+        "y">>>, <math
+    <verbatim value: "text", starred: false, delimiter: "|">>, <math
+    <environment name: "cases", body: <env_body
+        "a"
+        'col_sep'
+        "b"
+        'row_sep'
+        "c"
+        'col_sep'
+        "d">>>, <math
+    <punctuation value: "(">
+    <punctuation value: "(">
+    <punctuation value: "(">
+    "a"
+    <punctuation value: ")">
+    <punctuation value: ")">
+    <punctuation value: ")">>, error, <math
+    <subsup base: "x", sub: <group
+        "ab">>>, <math
+    <symbol_command name: "Delta">>, <math
+    <symbol_command name: "Gamma">>, <math
+    <symbol_command name: "Lambda">>, <math
+    <symbol_command name: "Omega">>, <math
+    <symbol_command name: "Phi">>, <math
+    <symbol_command name: "Pi">>, <math
+    <symbol_command name: "Psi">>, <math
+    <symbol_command name: "Sigma">>, <math
+    <symbol_command name: "Theta">>, <math
+    <symbol_command name: "Upsilon">>, <math
+    <symbol_command name: "Xi">>, <math
+    <symbol_command name: "alpha">>, <math
+    <symbol_command name: "beta">>, <math
+    <symbol_command name: "chi">>, <math
+    <symbol_command name: "delta">>, <math
+    <symbol_command name: "epsilon">>, <math
+    <symbol_command name: "eta">>, <math
+    <symbol_command name: "gamma">>, <math
+    <symbol_command name: "iota">>, <math
+    <symbol_command name: "kappa">>, <math
+    <symbol_command name: "lambda">>, <math
+    <symbol_command name: "mu">>, <math
+    <symbol_command name: "nu">>, <math
+    <symbol_command name: "omega">>, <math
+    <symbol_command name: "omicron">>, <math
+    <symbol_command name: "phi">>, <math
+    <symbol_command name: "pi">>, <math
+    <symbol_command name: "psi">>, <math
+    <symbol_command name: "rho">>, <math
+    <symbol_command name: "sigma">>, <math
+    <symbol_command name: "tau">>, <math
+    <symbol_command name: "theta">>, <math
+    <symbol_command name: "upsilon">>, <math
+    <symbol_command name: "xi">>, <math
+    <symbol_command name: "zeta">>, <math
+    <symbol_command name: "angle">>, <math
+    <symbol_command name: "approx">>, <math
+    <symbol_command name: "ast">>, <math
+    <symbol_command name: "asymp">>, <math
+    <symbol_command name: "bigcirc">>, <math
+    <symbol_command name: "bigtriangledown">>, <math
+    <symbol_command name: "bigtriangleup">>, <math
+    <symbol_command name: "blacksquare">>, <math
+    <symbol_command name: "bot">>, <math
+    <symbol_command name: "bowtie">>, <math
+    <symbol_command name: "boxdot">>, <math
+    <symbol_command name: "boxminus">>, <math
+    <symbol_command name: "boxplus">>, <math
+    <symbol_command name: "boxtimes">>, <math
+    <symbol_command name: "bullet">>, <math
+    <symbol_command name: "cap">>, <math
+    <symbol_command name: "cdot">>, <math
+    <symbol_command name: "circ">>, <math
+    <symbol_command name: "cong">>, <math
+    <symbol_command name: "cup">>, <math
+    <symbol_command name: "dashv">>, <math
+    <symbol_command name: "diamond">>, <math
+    <symbol_command name: "div">>, <math
+    <symbol_command name: "equiv">>, <math
+    <symbol_command name: "exists">>, <math
+    <symbol_command name: "forall">>, <math
+    <symbol_command name: "geq">>, <math
+    <symbol_command name: "gg">>, <math
+    <symbol_command name: "in">>, <math
+    <command name: "inf">>, <math
+    <symbol_command name: "infty">>, <math
+    <command name: "int">>, <math
+    <symbol_command name: "leftarrow">>, <math
+    <symbol_command name: "leftrightarrow">>, <math
+    <symbol_command name: "leq">>, <math
+    <command name: "lim">>, <math
+    <symbol_command name: "ll">>, <math
+    <symbol_command name: "lnot">>, <math
+    <symbol_command name: "mapsto">>, <math
+    <symbol_command name: "models">>, <math
+    <symbol_command name: "mp">>, <math
+    <symbol_command name: "nabla">>, <math
+    <symbol_command name: "neg">>, <math
+    <not_overlay target: "=">>, <math
+    <symbol_command name: "notin">>, <math
+    <symbol_command name: "odot">>, <math
+    <symbol_command name: "oplus">>, <math
+    <symbol_command name: "oslash">>, <math
+    <symbol_command name: "otimes">>, <math
+    <symbol_command name: "parallel">>, <math
+    <symbol_command name: "partial">>, <math
+    <symbol_command name: "perp">>, <math
+    <symbol_command name: "pm">>, <math
+    <symbol_command name: "prec">>, <math
+    <symbol_command name: "preceq">>, <math
+    <command name: "prod">>, <math
+    <symbol_command name: "propto">>, <math
+    <symbol_command name: "rightarrow">>, <math
+    <symbol_command name: "sim">>, <math
+    <symbol_command name: "simeq">>, <math
+    <symbol_command name: "sqcap">>, <math
+    <symbol_command name: "sqcup">>, <math
+    <symbol_command name: "square">>, <math
+    <symbol_command name: "star">>, <math
+    <symbol_command name: "subset">>, <math
+    <symbol_command name: "succ">>, <math
+    <symbol_command name: "succeq">>, <math
+    <command name: "sum">>, <math
+    <symbol_command name: "supset">>, <math
+    <symbol_command name: "times">>, <math
+    <symbol_command name: "to">>, <math
+    <symbol_command name: "top">>, <math
+    <symbol_command name: "triangle">>, <math
+    <symbol_command name: "triangleleft">>, <math
+    <symbol_command name: "triangleright">>, <math
+    <symbol_command name: "vdash">>, <math
+    <symbol_command name: "vee">>, <math
+    <symbol_command name: "wedge">>, <math
+    <symbol_command name: "wr">>, <math
+    <command name: "arccos">>, <math
+    <command name: "arcosh">>, <math
+    <command name: "arcsin">>, <math
+    <command name: "arctan">>, <math
+    <command name: "arsinh">>, <math
+    <command name: "artanh">>, <math
+    <command name: "cos">>, <math
+    <command name: "cosh">>, <math
+    <command name: "cot">>, <math
+    <command name: "coth">>, <math
+    <command name: "csc">>, <math
+    <command name: "csch">>, <math
+    <command name: "sec">>, <math
+    <command name: "sech">>, <math
+    <command name: "sin">>, <math
+    <command name: "sinh">>, <math
+    <command name: "tan">>, <math
+    <command name: "tanh">>, <math
+    <command name: "arg">>, <math
+    <command name: "deg">>, <math
+    <command name: "det">>, <math
+    <command name: "dim">>, <math
+    <command name: "exp">>, <math
+    <command name: "gcd">>, <math
+    <command name: "hom">>, <math
+    <command name: "inf">>, <math
+    <command name: "ker">>, <math
+    <command name: "lcm">>, <math
+    <command name: "lg">>, <math
+    <command name: "liminf">>, <math
+    <command name: "limsup">>, <math
+    <command name: "ln">>, <math
+    <command name: "log">>, <math
+    <command name: "max">>, <math
+    <command name: "min">>, <math
+    <command name: "sup">>, <math
+    <command name: "ALPHA">>, <math
+    <command name: "alphaa">>, <math
+    <command name: "arcsinn">>, <math
+    <command name: "Cos">>, <math
+    <command name: "arrow">>]

@@ -15,6 +15,51 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-140"></a>
+
+### LI-140 — Two native DOM ownership and epoch assertions fail
+
+**Open, 2026-12-03.** The input native suite fails
+`InputDomNativeTest.FindsBackedChildSlotsAcrossNodeKinds`, which expects a
+detached node to have no ancestor document, and
+`InputDomNativeTest.FindsElementsByIdWithinTheSelectedTree`, which expects a
+mutation epoch of `0x100000001` but observes `1`. The input DOM tests and
+implementation are unchanged from HEAD; the causes are unconfirmed. Two DOM
+failures were also recorded against the prior executable in LI-135
+(D9.1.1v4, D9.1.3v2). Reproduce with the two named filters on
+`lambda-input/build/test/test_input_native`. These failures block the complete
+input baseline but not the AsciiMath migration. Evidence:
+`temp/input-math-retirement/native-loopback.log`.
+
+<a id="li-139"></a>
+
+### LI-139 — Physics scene fixtures disagree with the compiler's root tag
+
+**Open, 2026-12-03.** All four `PhysicsSceneCompile` tests fail with
+`physics: expected scene root`: their fixture root is `scene3d`, while
+`physics_scene_compile` accepts `scene`. Both the fixture and compiler are
+unchanged from input HEAD. The intended root contract has not been established;
+changing either side without resolving it could hide a behavior defect
+(D9.1.1v4, D9.5.6v2). Reproduce with
+`lambda-input/build/test/test_physics_gtest --gtest_filter=PhysicsSceneCompile.*`.
+This blocks the complete input baseline but not the AsciiMath migration.
+
+<a id="li-138"></a>
+
+### LI-138 — Bootstrap CSS loses a rule on format and reparse
+
+**Open, 2026-12-03.** `AllCSSFiles/CssFileRoundtripTest.FileRoundtrip/bootstrap_css`
+parses `lambda-input/test/input/bootstrap.css` with 1,280 rules, then formats
+and reparses 1,279 rules. The CSS parser, formatter, test and fixture are
+unchanged from input HEAD; the exact cause is unconfirmed (D9.1.3v2).
+Reproduce from `lambda-input` with
+`./build/test/css/test_css_roundtrip_unit --gtest_filter='*FileRoundtrip/bootstrap_css'`.
+This blocks the complete input baseline but not the AsciiMath migration.
+
+<a id="li-137"></a>
+
+- [LI-137 — CSS cascade test refers to the retired scope field](<Lib_Input_Issue_Ledger (fixed).md#li-137>).
+
 <a id="li-136"></a>
 
 - [LI-136 — Scene asset imports retain redundant geometry and embedded image copies](<Lib_Input_Issue_Ledger (fixed).md#li-136>).
