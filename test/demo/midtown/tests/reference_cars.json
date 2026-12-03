@@ -6,8 +6,10 @@
   },
   "events": [
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "click",
@@ -16,8 +18,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 300
+      "type": "advance_time",
+      "ms": 300,
+      "steps": 3,
+      "render": false
     },
     {
       "type": "key_press",
@@ -30,8 +34,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "assert_attribute",
@@ -120,8 +126,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "assert_attribute",
@@ -210,8 +218,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "assert_attribute",
@@ -314,8 +324,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "assert_attribute",

@@ -77,7 +77,7 @@ fn garage_scene() element^ {
 fn stage_scene(st) element^ {
     let look = sc.LOOKS[st.look];
     // the live controls edit these DOM attributes as numeric text.
-    sc.scene(st, {exposure: string(look.exposure), 'environment-intensity': string(look.env_i)})
+    sc.scene(st, {exposure: string(look.exposure), 'environment-intensity': string(look.env_i)}, st.lumen_geometry)
 }
 
 pub fn page(st) element^ => <div id: "midtown", class: "drive", 'data-started': "false", 'data-help': "false", 'data-paused': "false",

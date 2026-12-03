@@ -6,8 +6,10 @@
   },
   "events": [
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "click",
@@ -16,8 +18,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 300
+      "type": "advance_time",
+      "ms": 300,
+      "steps": 3,
+      "render": false
     },
     {
       "type": "key_press",
@@ -30,8 +34,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 300
+      "type": "advance_time",
+      "ms": 300,
+      "steps": 3,
+      "render": false
     },
     {
       "type": "click",
@@ -40,8 +46,10 @@
       }
     },
     {
-      "type": "wait",
-      "ms": 500
+      "type": "advance_time",
+      "ms": 500,
+      "steps": 5,
+      "render": false
     },
     {
       "type": "snapshot_surface",
@@ -62,16 +70,20 @@
       "key": "ArrowUp"
     },
     {
-      "type": "wait",
-      "ms": 4000
+      "type": "advance_time",
+      "ms": 4000,
+      "steps": 40,
+      "render": false
     },
     {
       "type": "key_up",
       "key": "ArrowUp"
     },
     {
-      "type": "wait",
-      "ms": 300
+      "type": "advance_time",
+      "ms": 300,
+      "steps": 3,
+      "render": false
     },
     {
       "type": "assert_surface",

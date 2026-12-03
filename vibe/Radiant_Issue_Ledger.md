@@ -20,6 +20,10 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-319"></a>
+
+- [RI-319 — Scene3D fingerprints process embedded textures byte by byte](<Radiant_Issue_Ledger (fixed).md#ri-319>).
+
 <a id="ri-318"></a>
 
 - [RI-318 — Vegetation window patches rebuild the Scene3D projection](<Radiant_Issue_Ledger (fixed).md#ri-318>).

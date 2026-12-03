@@ -15,4 +15,5 @@ pub let CARS = [
 
 pub fn find(id) => ([for (car in CARS where car.id == id) car] ++ [null])[0]
 pub fn load(car) element^ => s.load(url_resolve(resources.entry_uri()^, "assets/cars/" ++ car.file)^,
-    {id: car.id, lights: false, transform: {visible: true, position: car.offset, scale: [car.scale, car.scale, car.scale]}})
+    // `visible` is also read through the DOM string attribute API.
+    {id: car.id, lights: false, transform: {visible: "true", position: car.offset, scale: [car.scale, car.scale, car.scale]}})

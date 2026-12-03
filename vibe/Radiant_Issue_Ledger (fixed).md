@@ -14,6 +14,29 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-319"></a>
+
+### RI-319 — Scene3D fingerprints process embedded textures byte by byte
+
+**Fixed on 2026-12-03.** Radiant owns Scene3D projection and resource
+fingerprints under D9.5.6v2. The Midtown garage and map replays repeatedly
+fingerprinted long texture data URIs during projection. Release event profiles
+and samples in `temp/midtown-debug-under5/` capture the original costs.
+
+Source attributes and texture sampling keys now reduce long strings with the
+existing bulk hash. The rest of each fingerprint continues to include the
+ordered declarations and texture parameters. Midtown also mounts imported
+geometry as typed DOM data and scopes generated assets to the city that uses
+them. The typed copies preserve the document ownership boundary in D5.5.2.
+
+The four unmodified replays took 7.02 to 14.41 seconds in the debug host.
+After the changes, three repeats of all four passed in 2.73 to 4.78 seconds
+each. The fixtures still check the same assertions, full-size captures and
+held driving intervals. The map replay advances readiness by frame count and
+requests its first paint through the scene captures. Evidence is in
+`temp/midtown-debug-under5/before-debug.log` and
+`temp/midtown-debug-under5/verified.log`.
+
 <a id="ri-318"></a>
 
 ### RI-318 — Vegetation window patches rebuild the Scene3D projection

@@ -69,7 +69,7 @@ fn paint(id, color, glow) element => s.material('physical', {id: id, color: colo
 fn lamps(lights) => if (lights) 4.0 else 0.7
 fn ground_light(style, look) => if (style == "shop-a" or style == "shop-b") look.shops
     else if (style == "home-brick" or style == "home-light") look.windows * 0.65 else look.windows * 0.4
-fn materials(look, lights) => [
+fn lumen_materials(look, lights) => [
     std("m-asphalt", "#ffffff", {texture: "t-asphalt", roughness: 0.93}),
     std("m-sidewalk", "#ffffff", {texture: "t-sidewalk", roughness: 0.9}),
     std("m-grass", "#ffffff", {texture: "t-grass", roughness: 0.97}),
@@ -97,33 +97,30 @@ fn materials(look, lights) => [
     // glossy, not transmissive: refraction would cost a second opaque pass and its capture targets
     std("m-water", "#1f4d60", {roughness: 0.06, metalness: 0.35, 'water-amplitude': 0.05, 'water-frequency': 0.3}),
     s.material('basic', {id: "m-sky", color: "#ffffff", side: 'back'}),
-    // vehicles
-    // car paint: a metallic base under a clear coat that mirrors the sky
-    *[for (c in CAR_PAINTS) paint(paint_id(c), c, lamps(lights))],
+    *[for (c in TRAFFIC_PAINTS) paint(paint_id(c), c, lamps(lights))],
     // parked cars carry their paint as vertex colours, and their lamps are off
     paint("m-parked", "#ffffff", 0.0),
-    std("m-tyre", "#191919", {roughness: 0.9}),
-    std("m-hub", "#c9ccd1", {roughness: 0.25, metalness: 0.9}),
-    s.material('basic', {id: "m-indicator", color: "#6e3a05", emissive: "#ff7a10", 'emissive-intensity': 1.2}),
     std("m-person", "#ffffff", {roughness: 0.85}),
     // props
     std("m-cone", "#f05a1a", {roughness: 0.6}),
     std("m-crate", "#ffffff", {texture: "t-crate", roughness: 0.85}),
     std("m-barrel", "#2f5f9a", {roughness: 0.4, metalness: 0.5}),
     std("m-bin", "#2d5a3b", {roughness: 0.7}),
-    s.material('basic', {id: "m-beacon-pickup", color: "#000000", emissive: "#3cff9a", 'emissive-intensity': 1.6, 'alpha-mode': 'blend', opacity: 0.35, side: 'double'}),
-    s.material('basic', {id: "m-beacon-drop", color: "#000000", emissive: "#ffb12e", 'emissive-intensity': 1.6, 'alpha-mode': 'blend', opacity: 0.35, side: 'double'}),
-    s.material('basic', {id: "m-parcel", color: "#c58a3c", emissive: "#ffcf7a", 'emissive-intensity': 1.2}),
     *ls.materials(look)]
 
-fn textures() => [
+fn shared_materials(lights) => [
+    paint("m-paint-c0262d", "#c0262d", lamps(lights)),
+    std("m-tyre", "#191919", {roughness: 0.9}),
+    std("m-hub", "#c9ccd1", {roughness: 0.25, metalness: 0.9}),
+    s.material('basic', {id: "m-indicator", color: "#6e3a05", emissive: "#ff7a10", 'emissive-intensity': 1.2}),
+    s.material('basic', {id: "m-beacon-pickup", color: "#000000", emissive: "#3cff9a", 'emissive-intensity': 1.6, 'alpha-mode': 'blend', opacity: 0.35, side: 'double'}),
+    s.material('basic', {id: "m-beacon-drop", color: "#000000", emissive: "#ffb12e", 'emissive-intensity': 1.6, 'alpha-mode': 'blend', opacity: 0.35, side: 'double'}),
+    s.material('basic', {id: "m-parcel", color: "#c58a3c", emissive: "#ffcf7a", 'emissive-intensity': 1.2})]
+
+fn lumen_textures() => [
     *[for (k in 0 to (city.STYLES - 1)) *[tx.texture("t-facade-" ++ string(k), tx.facade_svg(k, false), 512, 512),
         tx.texture("t-facade-" ++ string(k) ++ "-lit", tx.facade_svg(k, true), 512, 512),
         tx.texture("t-facade-" ++ string(k) ++ "-mr", tx.facade_mr_svg(k), 128, 128, {'color-space': 'linear'})]],
-    // the car atlas: sampled at cell centres without mipmaps, so a distant car never mixes cells
-    *[for (a in [["t-car-base", ["#ffffff", "#0e1319", "#1b1c1f", "#f4f1e6", "#5c0d0c"], 'srgb'], ["t-car-mr", ["#006b8c", "#000ad9", "#00b400", "#003c00", "#005000"], 'linear'],
-            ["t-car-glow", ["#000000", "#000000", "#000000", "#fff2d0", "#ff2a1a"], 'srgb'], ["t-car-coat", ["#ffffff", "#000000", "#000000", "#000000", "#000000"], 'linear']])
-        tx.texture(a[0], tx.car_atlas_svg(a[1]), 80, 16, {'color-space': a[2], 'min-filter': 9728, 'mag-filter': 9728, 'wrap-s': 33071, 'wrap-t': 33071})],
     *[for (style in city.GROUND_STYLES) *[tx.texture("t-ground-" ++ style, tx.ground_floor_svg(style, false), 512, 144, {'wrap-t': 33071}),
         tx.texture("t-ground-" ++ style ++ "-lit", tx.ground_floor_svg(style, true), 512, 144, {'wrap-t': 33071})]],
     tx.texture("t-asphalt", tx.asphalt_svg(), 256, 256), tx.texture("t-sidewalk", tx.sidewalk_svg(), 256, 256),
@@ -131,6 +128,11 @@ fn textures() => [
     tx.texture("t-gravel", tx.gravel_svg(), 256, 256), tx.texture("t-roof", tx.roof_svg(), 128, 128),
     tx.texture("t-crate", tx.crate_svg(), 128, 128), tx.texture("t-pool", tx.pool_svg(), 128, 128, {'wrap-s': 33071, 'wrap-t': 33071}),
     *ls.textures()]
+fn car_textures() => [
+    // the car atlas: sampled at cell centres without mipmaps, so a distant car never mixes cells
+    *[for (a in [["t-car-base", ["#ffffff", "#0e1319", "#1b1c1f", "#f4f1e6", "#5c0d0c"], 'srgb'], ["t-car-mr", ["#006b8c", "#000ad9", "#00b400", "#003c00", "#005000"], 'linear'],
+            ["t-car-glow", ["#000000", "#000000", "#000000", "#fff2d0", "#ff2a1a"], 'srgb'], ["t-car-coat", ["#ffffff", "#000000", "#000000", "#000000", "#000000"], 'linear']])
+        tx.texture(a[0], tx.car_atlas_svg(a[1]), 80, 16, {'color-space': a[2], 'min-filter': 9728, 'mag-filter': 9728, 'wrap-s': 33071, 'wrap-t': 33071})]]
 
 // ---- shared geometry: one buffer per vehicle kind, people, props, furniture and trees
 // the people on the sidewalks: skin and hair tones, then twelve outfits (looks for mod_mesh.person)
@@ -184,16 +186,17 @@ pub fn walk_clip(peds) any^ {
         *[for (p in peds) s.track(p.id ++ "-fig.position", [for (a in keys) a / u.TAU * STRIDE],
             [for (a in keys, c in [0.0, 0.03 * abs(cos(p.gait + a)), 0.0]) c], 'vector')]], {duration: STRIDE, autoplay: true})
 }
-fn shared_geometry() any^ => [
-    *[for (kind in ["sedan", "hatch", "van", "taxi", "pickup", "suv"]) m.geometry("g-" ++ kind, cm.merged(cm.CARS[kind])^)],
+fn player_geometry() any^ => [
     m.geometry("g-player", cm.merged(cm.CARS.player)^),
     m.geometry("g-player-sedan", cm.merged(cm.car("sedan", false))^),
     m.geometry("g-tyre", m.tyre()), m.geometry("g-hub", m.hub()),
     m.geometry("g-indicator-l", cm.indicator(1.0)^), m.geometry("g-indicator-r", cm.indicator(-1.0)^),
+    m.geometry("g-beacon", m.post(0.0, 0.0, 0.0, 40.0, 2.4, 2.4, 20)),
+    m.geometry("g-parcel", m.block(0.0, -0.35, 0.0, 0.7, 0.7, 0.7))]
+fn lumen_shared_geometry() any^ => [
+    *[for (kind in ["sedan", "hatch", "van", "taxi", "pickup", "suv"]) m.geometry("g-" ++ kind, cm.merged(cm.CARS[kind])^)],
     *person_geometry(),
     m.geometry("g-cone", m.cone()), m.geometry("g-crate", m.crate(1.0)), m.geometry("g-barrel", m.barrel()), m.geometry("g-bin", m.bin()),
-    m.geometry("g-beacon", m.post(0.0, 0.0, 0.0, 40.0, 2.4, 2.4, 20)),
-    m.geometry("g-parcel", m.block(0.0, -0.35, 0.0, 0.7, 0.7, 0.7)),
     *ls.tree_geometry()]
 
 // ---- static city geometry, merged per material
@@ -417,8 +420,13 @@ let SKY = s.environment('sky', {id: "sky", 'sun-direction': LOOKS.day.sun, 'sun-
 // ---- the whole scene
 pub let PHYSICS_TIMESTEP = 1.0 / 120.0
 pub let PHYSICS_MAX_SUBSTEPS = 24
-pub fn scene(st, attributes = {}) element^ {
+// Map switches reuse the immutable city meshes and colliders. Each viewport mounts its own DOM copy.
+pub fn lumen_geometry() => {town: [*ground_cover(), *buildings(), *parked_cars()],
+    landmarks: landmarks(), region: [*(ls.elements() ^ { [] }), *(ls.scenery_elements() ^ { [] }), city_body()],
+    shared: lumen_shared_geometry() ^ { [] }}
+pub fn scene(st, attributes = {}, lumen = null) element^ {
     let look = LOOKS[st.look];
+    let fixed = if (st.terrain == null) lumen or lumen_geometry() else null;
     s.scene([
         // 24 substeps of 1/120 s let a frame as slow as 200 ms (a debug build or a busy machine) catch up;
         // the default 8 covers only 67 ms, and the debt past that pauses the scene
@@ -428,9 +436,11 @@ pub fn scene(st, attributes = {}) element^ {
             'shadow-normal-bias': 0.05, 'shadow-softness': 1.5}),
         s.light('hemisphere', {id: "hemi", position: [0.0, 1.0, 0.0], color: look.sky, 'ground-color': look.ground, intensity: look.hemi_i}),
         o.fog('height', {id: "haze", color: look.fog, density: look.density, height: 0.0, falloff: 0.012}),
-        s.resources([*(if (SKY == null) [] else [SKY]), *textures(), *materials(look, st.lights), *(shared_geometry() ^ { [] })]),
-        *(if (st.terrain == null) [*ground_cover(), *buildings(), *parked_cars(), *street_furniture(look), *landmarks(),
-            *surroundings(st.look), *(ls.elements() ^ { [] }), *(ls.scenery_elements() ^ { [] }), city_body()]
+        // Metropolis supplies its own materials. Admitting Lumen-only SVG textures here rasterizes unused assets.
+        s.resources([*(if (SKY == null) [] else [SKY]), *car_textures(), *shared_materials(st.lights),
+            *(player_geometry() ^ { [] }),
+            *(if (st.terrain == null) [*lumen_textures(), *lumen_materials(look, st.lights), *fixed.shared] else [])]),
+        *(if (st.terrain == null) [*fixed.town, *street_furniture(look), *fixed.landmarks, *surroundings(st.look), *fixed.region]
             else [metropolis.model(st.terrain)^]),
         player_body(st.car, look, st.lights), *[for (id in WHEEL_IDS) wheel_body(id)],
         *[for (id in INDICATOR_IDS) indicator_body(id)],

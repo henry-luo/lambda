@@ -30,7 +30,8 @@ let REQUESTED_SPAWN = spawn_at(sys.proc.self.env.MIDTOWN_SPAWN, DEFAULT_SPAWN)
 let SPAWN_Y = if (TERRAIN == null) null else metropolis.ground(TERRAIN, REQUESTED_SPAWN.x, REQUESTED_SPAWN.z)^
 let SPAWN = if (TERRAIN == null) REQUESTED_SPAWN else if (SPAWN_Y == null) DEFAULT_SPAWN else {*: REQUESTED_SPAWN, y: SPAWN_Y}
 let START = {*: present.initial(SPAWN, TERRAIN), sound: sound.initial(),
-    garage: false, garage_was_paused: false, switching: false, vehicle: "coupe"}
+    garage: false, garage_was_paused: false, switching: false, vehicle: "coupe",
+    lumen_geometry: if (TERRAIN == null) sc.lumen_geometry() else null}
 fn owner_of(evt) => dom.get_element_by_id(dom.root_node(evt.target), "midtown")
 
 // The selected detailed asset moves between scenes without duplicating its textures.
@@ -101,22 +102,22 @@ pn switch_map(owner, st) {
     let terrain = if (st.terrain == null) metropolis.load_terrain()^ else null
     let start = if (terrain == null) present.START else terrain.spawn
     let base = present.initial(start, terrain)
+    let lumen = if (terrain == null) st.lumen_geometry or sc.lumen_geometry() else st.lumen_geometry
     let next = {*: base, started: true, paused: st.paused, look: st.look, lights: st.lights,
         camera: cam.cut_to(base.camera, base.car, st.camera.mode), sound: {*: sound.initial(), muted: st.sound.muted},
-        garage: false, garage_was_paused: false, switching: true, vehicle: st.vehicle}
-    let tree = sc.scene(next)^
+        garage: false, garage_was_paused: false, switching: true, vehicle: st.vehicle, lumen_geometry: lumen}
+    let tree = sc.scene(next, {}, lumen)^
     let stage = dom.get_element_by_id(owner, "stage")
     let model = if ((reference_car.find(st.vehicle)^) == null) null else dom.get_element_by_id(owner, st.vehicle)
     // construct the replacement off-tree so a failed load leaves the current viewport intact.
-    let staging = dom.create_element(dom.owner_document(owner), "div")
-    let scene = scene_dom.mount(staging, tree)^
+    let scene = scene_dom.create_markup(stage, tree)^
     // keep the selected model alive while its old scene and GPU resources are retired.
     if (model != null) dom.remove_child(dom.parent_node(model), model)
     dom.remove_child(stage, st.handles.scene)
     dom.append_child(stage, scene)
     if (model != null) dom.append_child(dom.get_element_by_id(owner, "player-reference-slot"), model)
-    let handles = present.bind(owner)^
-    let bound = {*: next, handles: handles}
+    // the HUD and its decoded minimap still belong to the same document.
+    let bound = {*: next, handles: {*: st.handles, scene: scene}}
     vehicle_visibility(bound, st.vehicle)^
     let color = [for (p in hud.PAINTS where p.id == dom.get_attribute(owner, "data-paint")) p.color][0]
     scene_dom.attr(dom.get_element_by_id(owner, "m-paint-c0262d"), "color", color)^
@@ -162,10 +163,11 @@ pn command(owner, st, act) {
         if (selected == null and kind != "coupe" and kind != "sedan") { return st }
         if (kind != st.vehicle) {
             let slot = dom.get_element_by_id(owner, "garage-reference-slot")
+            // build the replacement before removing the current car from the garage.
+            let model = if (selected == null) null else scene_dom.create_markup(slot, reference_car.load(selected)^, 1024)^
             scene_dom.clear(slot)^
-            if (selected != null) {
-                // Bound imported texture dimensions so garage and city previews fit the shared graphics budget.
-                scene_dom.mount(slot, reference_car.load(selected)^, 1024)^
+            if (model != null) {
+                dom.append_child(slot, model)
                 let colors = [for (p in hud.PAINTS where p.id == dom.get_attribute(owner, "data-paint")) p.color]
                 paint_reference_car(owner, selected, colors[0])^
             }

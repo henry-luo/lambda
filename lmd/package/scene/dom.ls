@@ -58,3 +58,15 @@ pub pn mount(parent,tree,texture_size=null) {
     dom.append_child(parent,node)
     return node
 }
+
+// Keep packed geometry and transforms typed through the detached DOM copy (D5.5.2).
+pub pn create_markup(context,tree,texture_size=null) {
+    let node = dom.create_from_markup(context,tree)
+    if (node == null) { raise error("scene markup: could not build DOM subtree") }
+    if (texture_size != null) {
+        let size = string(texture_size)
+        if (name(tree) == 'texture') dom.set_attribute(node,"max-size",size)
+        for (texture in dom.query_selector_all(node,"texture")) dom.set_attribute(texture,"max-size",size)
+    }
+    return node
+}
