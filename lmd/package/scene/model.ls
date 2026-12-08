@@ -51,7 +51,9 @@ let SIMULATION_RESERVED = ["resolution", "delta", "fragment_color"]
 let POST_RESERVED = ["color_input", "resolution", "fragment_color", "pass_color", "effect_main",
     "scene_depth", "scene_depth_size", "scene_projection", "scene_inv_projection", "scene_camera_world",
     "scene_camera_position", "scene_half_a", "scene_half_b", "scene_shadow_map", "scene_shadow_matrix",
-    "scene_shadow_params", "scene_shadow_size", "scene_shadow_active"]
+    "scene_shadow_params", "scene_shadow_size", "scene_shadow_active", "scene_view", "scene_history",
+    "scene_history_valid", "scene_previous_depth", "scene_previous_projection", "scene_previous_inv_projection",
+    "scene_previous_view", "scene_previous_camera_world"]
 let DRAWABLES = ['mesh', 'points', 'sprite', 'line', 'line-segments']
 let OBJECT_CHILDREN = ['group', 'lod', 'skeleton', 'camera', 'light', *DRAWABLES, 'particle-emitter', 'resources', 'geometry', 'material', 'texture',
     'animation-clip', 'rigid-body', 'collider', 'physics', 'joint', 'motion-controller', 'environment', 'simulation']
@@ -168,7 +170,7 @@ fn check_effect(n, by_id) bool^ {
     let checked_domain = if ((n.domain != null and not contains(['linear', 'display'], n.domain)) or
         (n.type == 'bloom' and display_effect(n)) or (n.type == 'fxaa' and not display_effect(n)))
         raise fail("postprocessing requires linear effects before display effects")
-    let post_flags = ["depth-input", "shadow-input", "half-a-input", "half-b-input"]
+    let post_flags = ["depth-input", "shadow-input", "half-a-input", "half-b-input", "history-input"]
     let checked_flags = if (any([for (k in post_flags where n[k] != null) not (n[k] is bool)]))
         raise fail("postprocessing inputs must be boolean")
     let checked_target = if (n["half-target"] != null and not contains(['a', 'b'], n["half-target"]))
@@ -330,7 +332,15 @@ fn check_node(n, all_nodes, by_id) bool^ {
         else if (any([for (i, effect in effects, slot in ['a', 'b']
             where effect[if (slot == 'a') "half-a-input" else "half-b-input"] == true)
             effect["half-target"] == slot or not any([for (j in ((0 to (i - 1)) ^ { [] })) effects[j]["half-target"] == slot])]))
-            raise fail("postprocessing half inputs must name an earlier different target") else true
+            raise fail("postprocessing half inputs must name an earlier different target")
+        // one history per target (the main chain, a, b); a half target with one has no other writer, so its
+        // previous content is that effect's last output
+        else if (any([for (slot in [null, 'a', 'b'])
+            len([for (effect in effects where effect["history-input"] == true and effect["half-target"] == slot) effect]) > 1]))
+            raise fail("postprocessing history input allows one shader effect per target")
+        else if (any([for (slot in ['a', 'b'] where any([for (effect in effects) effect["history-input"] == true and effect["half-target"] == slot]))
+            len([for (effect in effects where effect["half-target"] == slot) effect]) > 1]))
+            raise fail("postprocessing history target must have one writer") else true
     } else if (kind == 'animation-clip') {
         if (not text(n.id) or len(children) == 0 or len(children) > 1024 or
             (n.duration != null and not numeric(n.duration)) or

@@ -3925,3 +3925,28 @@ representation. Its isolated MariaDB/Connector-J comparison covers the
 signed boundary and unsigned maximum in entity and raw-map results;
 `test/rdb/fixture/mysql_unsigned_bigint_option.ls` checks the driver option
 and invalid values. Consumers must explicitly enable the lossless mode.
+
+## A `fn` between a `view` and its `on` handler breaks the document's parse
+
+**Open, 2026-12-07.** In a template document, a top-level `fn` declared
+after a `view` and before an `on` handler makes the C parser reject the
+document's final expression: `<html ...>` on the last line reports E100
+("this token cannot continue the previous line"). The same `fn` placed before
+the `view`, or the handler placed directly after the `view`, parses. Minimal
+reproduction:
+
+```lambda
+view <p> () any^ state st: {s:"a"} {
+ <body <div id:"x",st.s>>
+}
+fn f(a) any^ => a
+on click(evt) {
+ st={s:f("b")^}
+ return 'handled'
+}
+<html <body apply(<p>)>>
+```
+
+No S#/D# ruling states where handlers may appear relative to their view.
+Found while writing Homer's `serenity/tests/canyon-sound.ls`, which keeps its
+helper above the view.

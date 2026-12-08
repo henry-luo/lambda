@@ -564,6 +564,22 @@ and publish one final CPU snapshot per changed viewport. The target/pass continu
 qualification are recorded in
 [the Three.js feature plan](../impl/Radiant_Impl_Scene3d_Three_Features.md).
 
+A linear shader pass may take a temporal history (`'history-input'`), as
+Three.js's TRAA node keeps one. Each target allows one such pass: one on the
+main chain, and one on each half target. For the main chain the entry retains
+two full-size RGBA16F color targets. Each rendered frame the pass draws into
+the slot the previous frame did not write. For a half target the entry retains
+one spare half-size target. The pass draws into the spare while the target
+still holds its last output, then the two swap. So a half target with a
+history pass must have no other writer. Any history pass also keeps two RGBA32F
+depth targets. After the frame's linear passes, the entry copies sample 0 of the
+multisampled depth and keeps the camera matrices for the next frame. A pass
+reads the previous frame's output, depth and camera. Its history is valid only
+after a frame wrote it with the same program at the same size. New targets, a new program and context loss clear it, and the shader sees
+`scene_history_valid` 0. Radiant keeps no velocity target, so shaders reproject
+by depth and the camera matrices. Retained targets follow the post chain's
+lifetime (**D5.5.1 / D5.5.2**).
+
 Environments are captured into a linear RGBA16F cube-UV atlas and
 GGX-prefiltered in the r186 PMREM layout. Standard materials sample diffuse
 and specular environment lighting; Lambert materials take its irradiance.

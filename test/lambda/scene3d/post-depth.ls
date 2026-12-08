@@ -16,5 +16,14 @@ let join=post.shader(COPY,{}, {'half-a-input':true,'half-b-input':true});
  contains(message([post.shader(COPY,{}, {'depth-input':1})]),"boolean"),
  contains(message([post.shader(COPY,{}, {domain:'display','depth-input':true})]),"linear shader"),
  contains(message([post.effect('bloom',{'half-target':'a'})]),"linear shader"),
- contains(message([post.shader(COPY,{scene_depth:1})]),"uniform name")
+ contains(message([post.shader(COPY,{scene_depth:1})]),"uniform name"),
+ valid([a,post.shader(COPY,{}, {'depth-input':true,'history-input':true})]),
+ contains(message([post.shader(COPY,{}, {'history-input':true}),post.shader(COPY,{}, {'history-input':true})]),"history input"),
+ valid([post.shader(COPY,{}, {'half-target':'a','history-input':true}),post.shader(COPY,{}, {'history-input':true,'half-a-input':true})]),
+ contains(message([post.shader(COPY,{}, {'half-target':'a','history-input':true}),post.shader(COPY,{}, {'half-target':'a','history-input':true})]),"history input"),
+ contains(message([post.shader(COPY,{}, {'half-target':'a','history-input':true}),post.shader(COPY,{}, {'half-target':'a'})]),"one writer"),
+ contains(message([post.shader(COPY,{}, {'half-target':'b'}),post.shader(COPY,{}, {'half-target':'b','history-input':true})]),"one writer"),
+ contains(message([post.shader(COPY,{}, {'history-input':1})]),"boolean"),
+ contains(message([post.effect('bloom',{'history-input':true})]),"linear shader"),
+ contains(message([post.shader(COPY,{scene_history:1})]),"uniform name")
 ]

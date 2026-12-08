@@ -4829,7 +4829,7 @@ s.normalize(scene)^
 
 | Constructor / effect | Supported profile |
 |---|---|
-| `post.effect('bloom', options?)` | Opaque HDR radiance above `threshold` glows. The default `profile:'simple'` uses one half-resolution blur; `strength`, `threshold`, and pixel `radius` default to 1, 1, and 2. `profile:'unreal'` uses five progressively blurred HDR levels; its defaults are 0.32, 0.82, and 0.55, and its radius ranges from 0 to 1. All values are finite and nonnegative; zero strength preserves the image. Bloom requires an opaque viewport background. Transparent draws participate when the scene enables `linear-transparency`. |
+| `post.effect('bloom', options?)` | Opaque HDR radiance above `threshold` glows. The default `profile:'simple'` uses one half-resolution blur; `strength`, `threshold`, and pixel `radius` default to 1, 1, and 2. `profile:'unreal'` uses five progressively blurred HDR levels; its defaults are 0.32, 0.82, and 0.55, and its radius ranges from 0 to 1. It matches Three.js's `UnrealBloomPass`, which weighs the levels by 3 × `strength`; Three.js's TSL `BloomNode` weighs the same levels by `strength` alone, so a `BloomNode` strength *s* is an `'unreal'` strength of *s* / 3. All values are finite and nonnegative; zero strength preserves the image. Bloom requires an opaque viewport background. Transparent draws participate when the scene enables `linear-transparency`. |
 | `post.effect('fxaa')` | A directional FXAA profile filters display color after tone mapping and transparent draws. It smooths shader/image edges without adding temporal history; it does not claim the full quality profile of Three.js's current FXAA addon. |
 | `post.shader(fragment, uniforms?, options?)` | GLSL 330 fragment body using host `color_input` (`sampler2D`), `resolution` (output width/height), and `fragment_color`. Supply `void main()` and declare authored uniforms as with a shader material. The pass preserves input alpha. |
 
@@ -4844,8 +4844,20 @@ Shader effects default to `domain:'linear'`, before tone mapping. Set
 handles sRGB storage. All linear effects precede display effects. Bloom is
 linear and FXAA is display-only; invalid orders produce diagnostics. Custom
 passes expose color, numeric uniforms, scene textures and simulation samplers,
-with the existing reflection/type limits; depth and arbitrary attachments are
-not exposed by this profile.
+with the existing reflection/type limits. Linear shader effects can opt in to
+more scene inputs:
+
+| Option | Host inputs |
+|---|---|
+| `'depth-input': true` | `scene_depth` (`sampler2DMS`, read with `texelFetch`), `scene_depth_size`, and the camera: `scene_projection` (lens), `scene_inv_projection`, `scene_view` (world to view), `scene_camera_world` and `scene_camera_position`. |
+| `'shadow-input': true` | The first single-cascade directional shadow: `scene_shadow_map`, `scene_shadow_matrix`, `scene_shadow_params`, `scene_shadow_size` and `scene_shadow_active`. |
+| `'half-target': 'a'` or `'b'` | The pass writes a retained half-size RGBA16F target instead of the chain color; it keeps the shader's alpha. |
+| `'half-a-input'`, `'half-b-input'` | `scene_half_a` / `scene_half_b`, written by an earlier effect in the chain. |
+| `'history-input': true` | For a temporal filter: `scene_history`, this effect's own output from the previous rendered frame; `scene_history_valid` (0 after new targets, a new program or a lost context); `scene_previous_depth`, that frame's depth in R (full float precision, sampled nearest); and its camera, `scene_previous_projection`, `scene_previous_inv_projection`, `scene_previous_view` and `scene_previous_camera_world`. One effect per target may take it: one on the main chain, and one on each half target. A half target with a history effect has no other writer. |
+
+A frame is drawn when the scene changes, so a temporal filter advances once
+per rendered frame; an effect whose uniforms change each frame keeps it
+moving.
 
 Give an effect an `id` to animate a shader uniform with
 `"grade.uniforms.amount"` or a bloom parameter with `"glow.strength"`,
