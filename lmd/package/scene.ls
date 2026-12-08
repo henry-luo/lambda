@@ -42,6 +42,10 @@ pub fn shader_material(vertex, fragment, uniforms = {}, options = {}) element =>
 // SH5: a GPU simulation of `variables`, stepped every `timestep` seconds toward its numeric `time` uniform
 pub fn simulation(id, width, height, variables, uniforms = {time: 0.0}, options = {}) element =>
     <simulation id: id, width: width, height: height, uniforms: uniforms, *: options, *variables>
+// SH8: a `width` × `height` texture that `children` (groups and drawables) are drawn into each frame, with the
+// view's camera and lights, before the view; materials and effects sample it by naming its ID as a uniform
+pub fn picture(id, width, height, children, options = {}) element =>
+    <picture id: id, width: width, height: height, *: options, *children>
 // one simulated quantity: RGBA records, `width` × `height` of them, computed by a fragment shader body
 pub fn variable(name, shader, initial = null) element =>
     <variable name: name, shader: shader, *: (if (initial == null) {} else {initial: initial})>

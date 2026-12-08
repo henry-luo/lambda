@@ -1,6 +1,6 @@
 # Scene3D GPU shaders and simulation — implementation plan
 
-**Status:** SH1–SH7 approved by the user 2026-10-27. M1 committed as 83516dde4; M2 delivered by the effects work (7a4d19af0); M3–M5 built 2026-10-27 on branch `worktree-scene3d-sim`. See §7.
+**Status:** SH1–SH7 approved by the user 2026-10-27; SH8 (pictures) approved 2026-12-08 for the Canyon mirror ball. M1 committed as 83516dde4; M2 delivered by the effects work (7a4d19af0); M3–M5 built 2026-10-27 on branch `worktree-scene3d-sim`. See §7.
 
 **Driving case:** port the three.js butterfly swarm (`temp/butterflies/index.html`) to a native Lambda Scene3D demo: a large swarm in the centre and a right-hand column of three single butterflies whose wing pattern, flex, curl and flap settings the reader changes live with sliders.
 
@@ -101,6 +101,7 @@ Verification budget: scene3d unit and integration tests in the edit loop; releas
 - **SH5** A `<simulation>` element (ping-pong RGBA32F variables) that steps on its `time` uniform and resets when time goes backwards.
 - **SH6** Simulation state and compiled programs survive reprojection while their structure is unchanged.
 - **SH7** The page uses four `<scene>` viewports: the swarm plus three single butterflies.
+- **SH8** A `<picture>` element (three.js render target): its groups and drawables are drawn every rendered frame into a retained texture that materials and postprocessing shaders sample by naming its ID. Driving case: the Homer Canyon port's mirror ball, which draws the canyon bent into its own picture each frame.
 
 ## 7. Progress
 
@@ -151,6 +152,15 @@ Evidence: `Scene3dTest.ButterfliesSwarmFliesAndSlidersRetuneOneWing` (20 events,
 
 Qualification (2026-10-27, worktree, debug build): `make test-scene3d` passes 98/98 view cases and 44 native units after two older collection tests were updated from 12 to 13 tiles. `make test-radiant-baseline` reported failures that are all independent of this work: the video and media/jQuery UI fixtures need the tracked `test/media` and `test/jquery-ui` links, which do not resolve inside `.claude/worktrees/`; the layout failures (`wpt-css-sizing` 6, `wpt-css-text` 1, `wpt-css-inline` 1), `CssCascadeMemory.PageLoadAndRecascadeStayWithinBaseline` (identical byte counts) and `dom_browser_global_profile` (8/10) reproduce identically with this branch's `radiant/` changes reverted to master `e18e28acc`.
 
+
+### Pictures — SH8 (built 2026-12-08)
+
+- `<picture id width height mipmaps? background?>` holds groups and drawables only (`SCENE_LAYER_PICTURE`). `scene3d_find_pictures` collects at most four before materials are built, so a sampler uniform can name one (`Scene3dShaderUniform.picture`). The ID has no dot, since a dotted name is a simulation variable. Width and height are integers from 1 to 4096. `mipmaps` defaults to false and `background` to transparent. A picture cannot sit inside an environment, an LOD or another picture.
+- `scene3d_picture_prepare` keeps one RGBA16F target with depth per picture (`Scene3dEntry.picture_targets`), reused while its size and mip flag are unchanged and reset on context loss. `native_gl_float_target(..., mipmaps)` allocates the full chain, and `native_gl_float_target_mipmaps` regenerates it.
+- `scene3d_draw_pictures` runs every rendered frame after the shadow maps and particle sorting and before the view. It copies the view pass, with its camera, lights, shadow maps and fog, at tone 0 (linear). It draws each picture's visible meshes opaque then transparent without culling, because a picture's vertex shaders may place content anywhere, then rebuilds the mips. Standard materials in a picture take the scene's light table (`scene_needed`, `needs_lights`). Picture content never casts shadows or shapes the shadow frustum. A transmissive material in a picture falls back to the background, as it does without a capture.
+- A picture's own content sampling it is a diagnostic (`scene3d_mesh`), so no feedback loop can form. A picture sampled by an earlier picture's content reads the previous frame.
+- Package: `lambda.scene.picture(id, width, height, children, options)`. The validator mirrors the engine (`check_picture`, `picture_content`, `check_sampler`).
+- Tests: `make test-scene3d-picture` (`radiant/test/fixtures/scene3d/picture.ls`) checks a picture's centre, edge and 1×1 mip level through a sampling material, that the content stays out of the view, context-loss recovery, the flat (no mipmaps) mode and five refused scenes. `test/lambda/scene3d/picture.ls` covers the package rules.
 
 ### Custom shader skinning
 

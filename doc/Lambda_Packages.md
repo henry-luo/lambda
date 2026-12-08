@@ -4674,7 +4674,7 @@ See the [limits and defaults](../vibe/radiant/Radiant_Design_WebGL.md#transmissi
 
 ### Shader materials and GPU simulations
 
-Lambda describes the scene and its GLSL; the GPU does per-frame work such as vertex deformation and particle simulation ([plan](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). `shader_material(vertex, fragment, uniforms?, options?)` takes GLSL 330 bodies. The host declares the vertex inputs `position`, `normal`, `uv`, `color`, `tangent` and `instance_matrix`, the uniforms `model_matrix`, `view_matrix`, `projection_matrix` and `camera_position`, and the output `fragment_color` (linear; premultiplied when `transparent`). The `uniforms` map gives every other uniform the shader declares: numbers, number arrays, `#rrggbb` colors (linear), a texture ID for a `sampler2D`, or `"<simulation>.<variable>"`. A missing value or a type mismatch is a scene diagnostic. Options include `side`, `transparent` and `alpha-to-coverage`. A keyframe track on `<material id>.uniforms.<name>` animates a uniform, and re-renders that change only uniform values keep the linked program.
+Lambda describes the scene and its GLSL; the GPU does per-frame work such as vertex deformation and particle simulation ([plan](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). `shader_material(vertex, fragment, uniforms?, options?)` takes GLSL 330 bodies. The host declares the vertex inputs `position`, `normal`, `uv`, `color`, `tangent` and `instance_matrix`, the uniforms `model_matrix`, `view_matrix`, `projection_matrix` and `camera_position`, and the output `fragment_color` (linear; premultiplied when `transparent`). The `uniforms` map gives every other uniform the shader declares: numbers, number arrays, `#rrggbb` colors (linear), a texture ID for a `sampler2D`, `"<simulation>.<variable>"`, or a picture ID. A missing value or a type mismatch is a scene diagnostic. Options include `side`, `transparent` and `alpha-to-coverage`. A keyframe track on `<material id>.uniforms.<name>` animates a uniform, and re-renders that change only uniform values keep the linked program.
 
 `scene3d.model.INSTANCE_LIMIT` names the 16384-instance per-mesh bound.
 Animated property bindings grow with the scene rather than stopping at 1024;
@@ -4775,6 +4775,8 @@ s.validate(s.scene([
 ```
 
 The [Butterflies demo](../test/demo/scene3d/butterflies/README.md) builds a 4,096-butterfly swarm and flexible wings this way.
+
+`picture(id, width, height, children, options?)` draws its groups and drawables each frame into a `width × height` texture. Width and height are integers from 1 to 4096, and the ID has no dots. The picture is drawn after the shadow maps and before the view, with the view's camera and lights and without culling. Its content appears only in the picture, so its vertex shaders may place it anywhere, for example a mirror ball's view of its surroundings. A shader material or postprocessing shader samples it by naming the picture's ID as a `sampler2D` uniform; the picture's own content cannot. `mipmaps: true` keeps a mip chain for `textureLod` reads. `background` (default `transparent`) is the clear colour. The texture holds linear RGBA16F values, so alpha holds whatever the content writes. A scene holds at most four pictures, none inside an environment, LOD or another picture ([SH8](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
 
 ### Environments and shadows
 

@@ -56,7 +56,7 @@ let POST_RESERVED = ["color_input", "resolution", "fragment_color", "pass_color"
     "scene_previous_view", "scene_previous_camera_world"]
 let DRAWABLES = ['mesh', 'points', 'sprite', 'line', 'line-segments']
 let OBJECT_CHILDREN = ['group', 'lod', 'skeleton', 'camera', 'light', *DRAWABLES, 'particle-emitter', 'resources', 'geometry', 'material', 'texture',
-    'animation-clip', 'rigid-body', 'collider', 'physics', 'joint', 'motion-controller', 'environment', 'simulation']
+    'animation-clip', 'rigid-body', 'collider', 'physics', 'joint', 'motion-controller', 'environment', 'simulation', 'picture']
 let IDENT = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
 fn glsl_name(k, reserved = RESERVED) bool^ {
     let s = string(k)
@@ -97,10 +97,12 @@ fn check_uniform(k, v, samplers, reserved = null) bool^ =>
     else if ((uniform_type(v) == 'vector' and (len(v) < 1 or len(v) > 256 or not all([for (x in v) numeric(x)]))) or
         (uniform_type(v) == 'color' and not color(v)) or (uniform_type(v) == null and (not samplers or not text(v))))
         raise fail("invalid shader uniform value") else true
-// SH5: "<simulation>.<variable>" samples a simulation variable's records; other text names a texture
+// SH5/SH8: "<simulation>.<variable>" samples a simulation variable's records; other text names a picture or a texture
 fn check_sampler(by_id, v) bool^ {
     let parts = split(string(v), ".")
-    if (len(parts) == 1) { let texture = definition(by_id, v, 'texture')^; true }
+    let found = by_id[id_key(v)^]
+    if (len(parts) == 1 and found != null and name(found) == 'picture') true
+    else if (len(parts) == 1) { let texture = definition(by_id, v, 'texture')^; true }
     else if (len(parts) != 2 or not contains([for (c in ((content(definition(by_id, parts[0], 'simulation')^)) ^ { [] })) string(c.name)], parts[1]))
         raise fail("shader uniform names no simulation variable") else true
 }
@@ -134,6 +136,28 @@ fn check_shader(n, by_id) bool^ {
         raise fail("shader skin input names are host-owned")
     let checked_values = [for (k, v in u) if (check_uniform(k, v, true)^ and uniform_type(v) == null) check_sampler(by_id, v)^ else true]
     if (len([for (k, v in u where ((uniform_type(v) == null) ^ { false })) k]) > 8) raise fail("shader sampler quota exceeded") else true
+}
+// SH8: what a picture draws: groups and drawables all the way down (a drawable keeps its own parts)
+fn picture_content(n) bool^ => all([for (c in ((content(n)) ^ { [] }))
+    if (name(c) == 'group') picture_content(c)^ else (contains(DRAWABLES, name(c)) ^ { false })])
+// SH8: a picture, drawn each frame into a texture that materials and effects sample by its ID
+fn check_picture(n, all_nodes, by_id) bool^ {
+    let w = n.width, h = n.height
+    let inside = nodes(n)^
+    let checked_count = if (len([for (c in all_nodes where ((name(c) == 'picture') ^ { false })) c]) > 4)
+        raise fail("a scene holds at most four pictures")
+    let checked_shape = if (not text(n.id) or contains(string(n.id), ".") or not numeric(w) or not numeric(h) or
+        w < 1 or h < 1 or w > 4096 or h > 4096 or floor(w) != w or floor(h) != h)
+        raise fail("picture requires a unique ID without dots and integer width and height from 1 to 4096")
+    let checked_options = if ((n.mipmaps != null and not (n.mipmaps is bool)) or (n.background != null and not color(n.background)))
+        raise fail("invalid picture mipmaps flag or background")
+    let checked_nested = if (any([for (c in ((slice(inside, 1, len(inside))) ^ { [] })) name(c) == 'picture']))
+        raise fail("pictures cannot sit inside environments, LODs or pictures")
+    let checked_content = if (not picture_content(n)^) raise fail("pictures hold groups and drawables only")
+    // the picture's own content draws into its texture, so it cannot also sample it
+    let materials = [for (c in inside where ((contains(DRAWABLES, name(c))) ^ { false })) mesh_material(c, by_id)^]
+    if (any([for (m in materials where m.type == 'shader') any([for (k, v in uniform_map(m)^) text(v) and string(v) == string(n.id)])]))
+        raise fail("a picture's content cannot sample its own picture") else true
 }
 // SH5: a GPU simulation of one to four variables, stepped toward its numeric `time` uniform
 fn check_simulation(n) bool^ {
@@ -255,7 +279,7 @@ fn parts(n, children, by_id) bool^ {
 fn check_node(n, all_nodes, by_id) bool^ {
     let checked_element = if (not (n is element)) raise fail("scene children must be elements")
     let kind = name(n)
-    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'bone-group', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'postprocessing', 'effect', *particles.KINDS], kind))
+    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'bone-group', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'picture', 'postprocessing', 'effect', *particles.KINDS], kind))
         raise fail("unknown scene element")
     let checked_refs = [for (key in (if (kind == 'scene') ["camera", "environment"] else if (contains(DRAWABLES, kind)) ["geometry", "material", "skeleton"]
         else if (kind == 'particle-emitter') ["geometry", "material", "surface"] else if (kind == 'material') ["texture", *MAPS] else []) where n[key] != null)
@@ -293,7 +317,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
         else if (kind == 'group' or kind == 'rigid-body') OBJECT_CHILDREN
         else if (kind == 'lod') ['group']
         else if (kind == 'postprocessing') ['effect']
-        else if (kind == 'simulation') ['variable']
+        else if (kind == 'simulation') ['variable'] else if (kind == 'picture') ['group', *DRAWABLES]
         else if (kind == 'environment') ['group', 'lod', 'light', *DRAWABLES, 'resources', 'geometry', 'material', 'texture']
         else if (kind == 'skeleton' or kind == 'bone' or kind == 'bone-group') ['bone', 'bone-group']
         else if (kind == 'resources') ['geometry', 'collision-geometry', 'material', 'texture', 'environment']
@@ -428,6 +452,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let near = value(n.near, 0.1), far = value(n.far, 100.0)
         if (any([for (c in ((slice(inside, 1, len(inside))) ^ { [] })) contains(['camera', 'environment'], name(c))]))
             raise fail("environments cannot hold cameras or environments")
+        else if (any([for (c in inside) name(c) == 'picture'])) raise fail("pictures cannot sit inside environments, LODs or pictures")
         else if (any([for (c in inside) name(c) == 'light' and c["cast-shadow"] == true])) raise fail("environment lights cannot cast shadows")
         // an image environment takes its light from `src` (a Radiance HDR file) instead of content
         else if (n.src != null and (not (n.src is string) or len(n.src) == 0 or len(inside) > 1))
@@ -437,6 +462,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
     } else if (kind == 'geometry') check_geometry(n)^
     else if (kind == 'material' and n.type == 'shader') check_shader(n, by_id)^
     else if (kind == 'simulation') check_simulation(n)^
+    else if (kind == 'picture') check_picture(n, all_nodes, by_id)^
     else if (kind == 'material') {
         let checked_type = if (not contains(['basic', 'lambert', 'standard', 'physical'], n.type)) raise fail("unknown material type")
         let checked_mtoon = if ((n.mtoon != null and not (n.mtoon is bool)) or
@@ -667,6 +693,7 @@ fn normalized(n) element {
     else if (kind == 'line-segments') <'line-segments' *: attrs, *children>
     else if (kind == 'resources') <resources *: attrs, *children>
     else if (kind == 'environment') <environment *: attrs, *children>
+    else if (kind == 'picture') <picture *: attrs, *children>
     else n
 }
 pub fn validate(scene) bool^ {
