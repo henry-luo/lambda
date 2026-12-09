@@ -17,6 +17,7 @@ static Item scene3d_runtime_value(Scene3dRuntime* runtime, bool capabilities) {
                                    "animation_command_batches",
                                    "pose_batch",
                                    "instance_stream",
+                                   "simulation_steps", "simulation_read", "simulation_write",
                                    "animation",
                                    "animation_masks",
                                    "animation_reference_additive",

@@ -39,7 +39,8 @@ pub fn material(kind = 'basic', options = {}) element => <material type: kind, c
 // SH1: GLSL bodies behind the host prefix, and the values of the uniforms they declare
 pub fn shader_material(vertex, fragment, uniforms = {}, options = {}) element =>
     <material type: 'shader', vertex: vertex, fragment: fragment, uniforms: uniforms, *: options>
-// SH5: a GPU simulation of `variables`, stepped every `timestep` seconds toward its numeric `time` uniform
+// SH5: a GPU simulation of `variables`, stepped every `timestep` seconds toward its numeric `time` uniform;
+// with a `shader` option (SH12) that one fragment body computes every variable, each `variable` then without one
 pub fn simulation(id, width, height, variables, uniforms = {time: 0.0}, options = {}) element =>
     <simulation id: id, width: width, height: height, uniforms: uniforms, *: options, *variables>
 // SH8: a `width` × `height` texture that `children` (groups and drawables) are drawn into each frame, with the
@@ -47,8 +48,9 @@ pub fn simulation(id, width, height, variables, uniforms = {time: 0.0}, options 
 pub fn picture(id, width, height, children, options = {}) element =>
     <picture id: id, width: width, height: height, *: options, *children>
 // one simulated quantity: RGBA records, `width` × `height` of them, computed by a fragment shader body
+// (null under a joint simulation shader)
 pub fn variable(name, shader, initial = null) element =>
-    <variable name: name, shader: shader, *: (if (initial == null) {} else {initial: initial})>
+    <variable name: name, *: (if (shader == null) {} else {shader: shader}), *: (if (initial == null) {} else {initial: initial})>
 pub fn effect_material(kind, texture, uniforms = {}, options = {}) element^ => effects.material(kind, texture, uniforms, options)^
 pub fn postprocessing(children) element => post.chain(children)
 pub fn post_effect(kind, options = {}) element => post.effect(kind, options)

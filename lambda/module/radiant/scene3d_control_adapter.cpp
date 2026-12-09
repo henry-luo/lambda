@@ -85,6 +85,52 @@ static Item scene3d_submit_instances(Scene3dEntry* entry, DomElement* root, cons
     return (Item){.item = valid ? ITEM_TRUE : ITEM_FALSE};
 }
 
+
+static Item scene3d_manual_control(Scene3dEntry* entry, DomElement* root, const MapReader& req, const char* op) {
+    const Item no = (Item){.item = ITEM_FALSE};
+    auto count = req.get("count");
+    if (!count.isInt() || count.asInt() <= 0 || count.asInt() > 262144) return no;
+    unsigned n = (unsigned)count.asInt();
+    bool valid = false;
+    if (!strcmp(op, "simulation_steps")) {
+        auto stages = req.get("passes").asArray();
+        auto steps = req.get("steps");
+        if (!stages.isValid() || stages.length() < 1 || stages.length() > 16 || !steps.isInt() ||
+            steps.asInt() < 1 || steps.asInt() > 240) return no;
+        const char* passes[16];
+        for (int i = 0; i < stages.length(); ++i)
+            if (!(passes[i] = scene3d_command_name(stages.get(i)))) return no;
+        valid = scene3d_control_steps(entry, passes, stages.length(), steps.asInt(), n);
+    } else {
+        const char* id = scene3d_command_name(req.get("id"));
+        const char* field = scene3d_command_name(req.get("field"));
+        auto first = req.get("first");
+        if (!id || !field || !first.isInt() || first.asInt() < 0 || first.asInt() > 262144) return no;
+        unsigned start = first.asInt();
+        if (!strcmp(op, "simulation_read")) {
+            // Copy names before allocating the result, which can move the request.
+            char sim_id[128], variable[128];
+            if (strlen(id) >= sizeof(sim_id) || strlen(field) >= sizeof(variable)) return no;
+            strcpy(sim_id, id); strcpy(variable, field);
+            auto* out = array_num_new(ELEM_FLOAT32, 4 * n);
+            if (!out || !scene3d_control_records(entry, sim_id, variable, start, n, (float*)out->data, false)) return no;
+            return (Item){.array_num = out};
+        }
+        Item data = req.get("values").item();
+        if (get_type_id(data) != LMD_TYPE_ARRAY_NUM) return no;
+        auto* array = data.array_num;
+        int64_t shape[LAMBDA_ARRAY_NUM_MAX_NDIM], strides[LAMBDA_ARRAY_NUM_MAX_NDIM];
+        if (array->get_elem_type() != ELEM_FLOAT32 || array_num_get_shape_strides(array, shape, strides) != 1 ||
+            strides[0] != 1 || shape[0] != 4 * n) return no;
+        valid = scene3d_control_records(entry, id, field, start, n, (float*)array->data, true);
+    }
+    if (valid) {
+        doc_state_mark_dirty(root->doc->state);
+        to_repaint();
+    }
+    return (Item){.item = valid ? ITEM_TRUE : ITEM_FALSE};
+}
+
 Item scene3d_control(DomElement* root, Item request) {
     // preparing animation can queue GC-allocating events; retain the command across that handoff (D6.3.3).
     RootFrame roots(1);
@@ -96,6 +142,8 @@ Item scene3d_control(DomElement* root, Item request) {
     const char* op = operation.isString()   ? operation.asString()->chars
                      : operation.isSymbol() ? operation.asSymbol()->chars
                                             : nullptr;
+    if (op && (!strcmp(op, "simulation_steps") || !strcmp(op, "simulation_read") || !strcmp(op, "simulation_write")))
+        return scene3d_manual_control(entry, root, ItemReader(command.get().to_const()).asMap(), op);
     if (op && !strcmp(op, "instance_stream"))
         return scene3d_submit_instances(entry, root, ItemReader(command.get().to_const()).asMap());
     if (op && !strcmp(op, "pose_batch"))
