@@ -95,9 +95,9 @@ static Item scene3d_manual_control(Scene3dEntry* entry, DomElement* root, const 
     if (!strcmp(op, "simulation_steps")) {
         auto stages = req.get("passes").asArray();
         auto steps = req.get("steps");
-        if (!stages.isValid() || stages.length() < 1 || stages.length() > 16 || !steps.isInt() ||
+        if (!stages.isValid() || stages.length() < 1 || stages.length() > 8 || n > 65536 || !steps.isInt() ||
             steps.asInt() < 1 || steps.asInt() > 240) return no;
-        const char* passes[16];
+        const char* passes[8];
         for (int i = 0; i < stages.length(); ++i)
             if (!(passes[i] = scene3d_command_name(stages.get(i)))) return no;
         valid = scene3d_control_steps(entry, passes, stages.length(), steps.asInt(), n);
@@ -105,7 +105,7 @@ static Item scene3d_manual_control(Scene3dEntry* entry, DomElement* root, const 
         const char* id = scene3d_command_name(req.get("id"));
         const char* field = scene3d_command_name(req.get("field"));
         auto first = req.get("first");
-        if (!id || !field || !first.isInt() || first.asInt() < 0 || first.asInt() > 262144) return no;
+        if (!id || !field || !first.isInt() || first.asInt() < 0 || first.asInt() > 4096 * 4096) return no;
         unsigned start = first.asInt();
         if (!strcmp(op, "simulation_read")) {
             // Copy names before allocating the result, which can move the request.

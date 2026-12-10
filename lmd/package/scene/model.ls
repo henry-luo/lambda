@@ -52,7 +52,7 @@ let POST_RESERVED = ["color_input", "resolution", "fragment_color", "pass_color"
     "scene_depth", "scene_depth_size", "scene_projection", "scene_inv_projection", "scene_camera_world",
     "scene_camera_position", "scene_half_a", "scene_half_b", "scene_shadow_map", "scene_shadow_matrix",
     "scene_shadow_params", "scene_shadow_size", "scene_shadow_active", "scene_view", "scene_history",
-    "scene_history_valid", "scene_previous_depth", "scene_previous_projection", "scene_previous_inv_projection",
+    "scene_history_valid", "scene_sample_index", "scene_previous_depth", "scene_previous_projection", "scene_previous_inv_projection",
     "scene_previous_view", "scene_previous_camera_world"]
 let DRAWABLES = ['mesh', 'points', 'sprite', 'line', 'line-segments']
 let OBJECT_CHILDREN = ['group', 'lod', 'skeleton', 'camera', 'light', *DRAWABLES, 'particle-emitter', 'resources', 'geometry', 'material', 'texture',
@@ -159,23 +159,43 @@ fn check_picture(n, all_nodes, by_id) bool^ {
     if (any([for (m in materials where m.type == 'shader') any([for (k, v in uniform_map(m)^) text(v) and string(v) == string(n.id)])]))
         raise fail("a picture's content cannot sample its own picture") else true
 }
-// SH5: a GPU simulation of one to four variables, stepped toward its numeric `time` uniform
-fn check_simulation(n) bool^ {
+// SH5: a GPU simulation of one to four variables, stepped toward its numeric `time` uniform; each variable
+// has its own shader, or (SH12) the simulation's one `shader` writes `next_<name>` for every variable.
+// SH13: its samplers read textures or another simulation's variables, not a picture or itself.
+fn check_simulation(n, by_id) bool^ {
     let w = n.width, h = n.height, step = value(n.timestep, 1.0 / 60.0)
+    let checked_flags = if (any([for (k in ["field-grid","scratch","linear-filter"] where n[k] != null) not (n[k] is bool)]))
+        raise fail("simulation storage flags must be boolean")
+    let large = n["field-grid"] == true
+    let checked_storage = if ((large or n.scratch == true) and (n.manual != true or n["active-rows"] == true or n["scatter-vertex"] != null))
+        raise fail("field-grid and scratch require a manual full-grid simulation")
     let checked_shape = if (not text(n.id) or contains(string(n.id), ".") or not numeric(w) or not numeric(h) or w < 1 or h < 1 or
-        floor(w) != w or floor(h) != h or w * h > 262144 or not numeric(step) or step <= 0 or step > 1)
-        raise fail("simulation requires an ID without dots, at most 262144 width × height records and a timestep in (0, 1]")
+        floor(w) != w or floor(h) != h or (if (large) w > 4096 or h > 4096 else w*h > 262144) or not numeric(step) or step <= 0 or step > 1)
+        raise fail("invalid simulation ID, texture dimensions or timestep")
+    let joint = n.shader != null
+    let checked_joint = if (joint and not text(n.shader)) raise fail("a simulation shader requires GLSL text")
     let variables = content(n)
     let names = [for (v in variables) string(v.name)]
+    let outputs = if (joint) [for (x in names) "next_" ++ x] else []
     let checked_variables = if (len(variables) < 1 or len(variables) > 4) raise fail("simulation requires one to four variable children")
-        else if (any([for (v in variables) not glsl_name(v.name, SIMULATION_RESERVED) or not text(v.shader) or
-            (v.initial != null and (not (v.initial is array) or len(v.initial) != w * h * 4 or not all([for (x in v.initial) numeric(x)])))]))
-            raise fail("simulation variable requires a GLSL name, a shader and 4 initial numbers per record")
+        else if (any([for (v in variables) not glsl_name(v.name, SIMULATION_RESERVED) or (if (joint) v.shader != null else not text(v.shader)) or
+            (v.format != null and not contains(["r32f","rg32f","rgba32f"],v.format)) or
+            (v.initial != null and (large or not (v.initial is array) or len(v.initial) != w * h * 4 or not all([for (x in v.initial) numeric(x)])))]))
+            raise fail("simulation variable requires a GLSL name, a shader unless the simulation has one, and 4 initial numbers per record")
         else if (len(unique(names)) != len(names)) raise fail("duplicate simulation variable")
+        else if (any([for (x in names) contains(outputs, x)])) raise fail("simulation variable takes another variable's output name")
     let u = uniform_map(n)^
-    let checked_values = [for (k, v in u) if (check_uniform(k, v, false)^ and contains(names, string(k)))
-        raise fail("simulation uniform repeats a variable name") else true]
+    let checked_values = [for (k, v in u) if (check_uniform(k, v, true, SIMULATION_RESERVED)^ and (contains(names, string(k)) or contains(outputs, string(k))))
+        raise fail("simulation uniform repeats a variable or output name") else true]
+    let checked_samplers = [for (k, v in u) if (uniform_type(v)^ == null) check_simulation_sampler(n, by_id, v)^ else true]
     if (not numeric(u.time)) raise fail("simulation requires a numeric time uniform") else true
+}
+fn check_simulation_sampler(n, by_id, v) bool^ {
+    let parts = split(string(v), ".")
+    let found = by_id[id_key(v)^]
+    if (len(parts) == 1 and found != null and name(found) == 'picture') raise fail("a simulation cannot sample a picture")
+    else if (len(parts) == 2 and parts[0] == string(n.id)) raise fail("shader uniform names no simulation variable")
+    else check_sampler(by_id, v)^
 }
 fn display_effect(n) bool => n.domain == 'display' or (n.domain == null and n.type == 'fxaa')
 fn opaque_color(v) bool^ {
@@ -194,9 +214,10 @@ fn check_effect(n, by_id) bool^ {
     let checked_domain = if ((n.domain != null and not contains(['linear', 'display'], n.domain)) or
         (n.type == 'bloom' and display_effect(n)) or (n.type == 'fxaa' and not display_effect(n)))
         raise fail("postprocessing requires linear effects before display effects")
-    let post_flags = ["depth-input", "shadow-input", "half-a-input", "half-b-input", "history-input"]
+    let post_flags = ["sample-sequence", "background-input", "depth-input", "shadow-input", "half-a-input", "half-b-input", "history-input"]
     let checked_flags = if (any([for (k in post_flags where n[k] != null) not (n[k] is bool)]))
         raise fail("postprocessing inputs must be boolean")
+    let checked_sequence = if (n["sample-sequence"] == true and (n["history-input"] != true or n["half-target"] != null)) raise fail("a sample sequence requires main-chain shader history")
     let checked_target = if (n["half-target"] != null and not contains(['a', 'b'], n["half-target"]))
         raise fail("postprocessing half-target must be a or b")
     let checked_inputs = if ((n.type != 'shader' or display_effect(n)) and
@@ -461,7 +482,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
         else true
     } else if (kind == 'geometry') check_geometry(n)^
     else if (kind == 'material' and n.type == 'shader') check_shader(n, by_id)^
-    else if (kind == 'simulation') check_simulation(n)^
+    else if (kind == 'simulation') check_simulation(n, by_id)^
     else if (kind == 'picture') check_picture(n, all_nodes, by_id)^
     else if (kind == 'material') {
         let checked_type = if (not contains(['basic', 'lambert', 'standard', 'physical'], n.type)) raise fail("unknown material type")
@@ -707,6 +728,7 @@ pub fn validate(scene) bool^ {
     let unique_ids = if (len(by_id) != len(named)) raise fail("invalid or duplicate scene ID")
     let checked_nodes = [for (n in all_nodes) check_node(n, all_nodes, by_id)^]
     let checked_topologies = [for (n in all_nodes where ((contains(DRAWABLES,name(n))) ^ { false })) check_topology(n,by_id)^]
+    let checked_simulations = if (len([for (n in all_nodes where ((name(n) == 'simulation') ^ { false })) n]) > 8) raise fail("simulation quota exceeded")
     let checked_chains = if (len([for (n in all_nodes where ((name(n) == 'postprocessing') ^ { false })) n]) > 1)
         raise fail("scene accepts one postprocessing chain")
     let checked_bloom = if (any([for (n in all_nodes) name(n) == 'effect' and n.type == 'bloom']) and

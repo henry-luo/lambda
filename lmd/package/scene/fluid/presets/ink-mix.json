@@ -1,0 +1,82 @@
+{
+  "RENDERER_STATE": {
+    "Nraymarch": 64,
+    "spp_per_frame": 1,
+    "max_spp": 32,
+    "show_bounds": true,
+    "skyColor": [
+      0,
+      0,
+      0
+    ],
+    "sunColor": [
+      0.5489273590657855,
+      0.5489273590657855,
+      0.5489273590657855
+    ],
+    "sunPower": 0.6392870967421813,
+    "sunLatitude": 31.0812622887005,
+    "sunLongitude": 83.36742649385936,
+    "colliderSpec": [
+      0.38235294117647056,
+      0.35236447520184544,
+      0.35236447520184544
+    ],
+    "colliderDiffuse": [
+      0.5,
+      0.09342560553633233,
+      0.03921568627450983
+    ],
+    "colliderRoughness": 0.09925328445660495,
+    "exposure": 2.572082697836626,
+    "gamma": 1.3232924840295135,
+    "saturation": 1,
+    "anisotropy": 0.5438412313677659,
+    "extinctionScale": 0.2198724926139093,
+    "emissionScale": -10,
+    "blackbodyEmission": -11.619147601146414,
+    "TtoKelvin": 0.9924693630221351
+  },
+  "SOLVER_STATE": {
+    "timestep": 1.2130956989140604,
+    "NprojSteps": 8,
+    "vorticity_scale": 0.05458930645113272,
+    "Nx": 400,
+    "Ny": 64,
+    "Nz": 400,
+    "max_timesteps": 500,
+    "expansion": 0
+  },
+  "SIMULATION_STATE": {
+    "inject_radius": 0.15,
+    "inject_period": 400,
+    "inject_angle": 360,
+    "inject_velocity": 10,
+    "ink_inflow_rate": 0.08822514173920439
+  },
+  "CAMERA_STATE": {
+    "pos": [
+      -136.56344835616565,
+      607.2760906365112,
+      -289.5904468801808
+    ],
+    "tar": [
+      195.3731270391555,
+      -7.663367095905049,
+      179.35431289282414
+    ],
+    "near": 1,
+    "far": 20000
+  },
+  "GUI_STATE": {
+    "visible": true
+  },
+  "EDITOR_STATE": {
+    "common_glsl": "//////////////////////////////////////////////////////////////////////////////////////////////////////\n// Bind UI parameters to uniforms used in the various programs\n//////////////////////////////////////////////////////////////////////////////////////////////////////\n\n// Injection geometry \nuniform float inject_radius;              // {\"name\":\"inject_radius\",     \"min\":0.0, \"max\":0.2,    \"step\":0.01, \"default\":0.01}\nuniform float inject_period;              // {\"name\":\"inject_period\",     \"min\":0.0, \"max\":400.0,  \"step\":0.01, \"default\":25.0}\nuniform float inject_angle;               // {\"name\":\"inject_angle\",      \"min\":0.0, \"max\":360.0,  \"step\":0.01, \"default\":0.0}\nuniform float inject_velocity;            // {\"name\":\"inject_velocity\",   \"min\":0.0, \"max\":10.0,   \"step\":0.01, \"default\":50.0}\n\n// Ink\nuniform float ink_inflow_rate;            // {\"name\":\"ink_inflow_rate\",  \"min\":0.0, \"max\":1.0,     \"step\":0.01, \"default\":1.0}\n\nfloat length2(vec3 v) { return dot(v, v); }\n\n/******************************************************/\n/*                 mandatory function                 */\n/******************************************************/\n\nfloat cos60;\nfloat sin60;\nfloat M_PI = 3.1415926;\n\nvoid init()\n{\n\t// Any global constants defined here are available in all functions\n \tcos60 = 0.5;\n    sin60 = sqrt(3.0)/2.0;\n  \n}",
+    "initial_glsl": "//////////////////////////////////////////////////////////////////////////////////////////////////////\n// Specify the initial conditions for the simulation, \n// i.e. populate all the relevant fields (velocity, temperature, debris density/albedo) at time 0.0\n//////////////////////////////////////////////////////////////////////////////////////////////////////\n\n/******************************************************/\n/*                 mandatory function                 */\n/******************************************************/\n\nvoid initial_conditions(in vec3 wsP,               // world space center of current voxel\n                        in vec3 L, in float dL,    // world-space extents of grid, and voxel-size\n                        inout vec3 v,              // initial velocity\n                        inout vec4 T,              // initial temperature\n                        inout vec3 medium,         // initial per-channel medium density (extinction)\n                        inout vec3 mediumAlbedo)   // initial per-channel medium albedo\n{\n    v = vec3(0.0);\n    T = vec4(0.0);\n    medium = vec3(0.0);\n    mediumAlbedo = vec3(0.0);\n}",
+    "inject_glsl": "//////////////////////////////////////////////////////////////////////////////////////////////////////\n// Update the velocity, temperature and medium fields via:\n//\n//  - specification of boundary   inflow/outflow      due to Dirichlet BC (i.e. v, T are modified in-place)\n//  - specification of volumetric inflow/outflow rate due to sources/sinks (vInflow, Tinflow)\n//////////////////////////////////////////////////////////////////////////////////////////////////////\n\nvoid rotateXZ(inout vec3 v, float angle)\n{\n\tfloat C = cos(angle);\n  \tfloat S = sin(angle);\n  \tv = vec3(C*v.x + S*v.z, v.y, -S*v.x + C*v.z);\n}\n\n/******************************************************/\n/*                 mandatory function                 */\n/******************************************************/\n\nvoid inject(in vec3 wsP,                 // world space center of current voxel\n            in float time,               // time\n            in vec3 L, in float dL,      // world-space extents of grid, and voxel-size\n            inout vec3 v,                // modify velocity in-place (defaults to no change)\n            inout vec3 vInflow,          // velocity inflow rate (defaults to zero)\n            inout vec4 T,                // modify temperature in-place (defaults to no change)\n            inout vec4 Tinflow,          // temperature inflow rate (defaults to zero)\n            inout vec3 mediumInflow,     // medium density (extinction) inflow rate (defaults to zero)\n            inout vec3 mediumAlbedo)     // medium albedo\n{\n    float scale = 0.2*L.x;\n    vec3 origin = L/2.0;\n    vec3 inject_center1 = origin + scale*vec3(-1.0, 0.0, 0.0);\n    vec3 inject_center2 = origin + scale*vec3( 1.0, 0.0, 0.0);\n  \tvec3 inject_center3 = origin + scale*vec3( cos60, 0.0, sin60);\n    vec3 inject_center4 = origin + scale*vec3(-cos60, 0.0, sin60);\n    vec3 inject_center5 = origin + scale*vec3(-cos60, 0.0,-sin60);\n    vec3 inject_center6 = origin + scale*vec3( cos60, 0.0,-sin60);\n  \n  \tfloat R = 0.5*L.y * inject_radius;\n    float R2 = R*R;\n  \tvec3 center;\n    vec3 color;\n    bool hit = false;\n  \tif      (length2(wsP - inject_center1) <= R2) { hit = true; center = inject_center1; color = vec3(1.0, 0.0, 0.0); }\n\telse if (length2(wsP - inject_center2) <= R2) { hit = true; center = inject_center2; color = vec3(1.0, 1.0, 0.0); }\n    else if (length2(wsP - inject_center3) <= R2) { hit = true; center = inject_center3; color = vec3(0.0, 1.0, 0.0); }\n    else if (length2(wsP - inject_center4) <= R2) { hit = true; center = inject_center4; color = vec3(0.0, 1.0, 1.0); }\n    else if (length2(wsP - inject_center5) <= R2) { hit = true; center = inject_center5; color = vec3(0.0, 0.0, 1.0); }\n  \telse if (length2(wsP - inject_center6) <= R2) { hit = true; center = inject_center6; color = vec3(1.0, 0.0, 1.0); }\n  \n    if (hit)\n    {\n        float swing_angle = radians(inject_angle) * sin(2.0*M_PI*time/inject_period);\n        float r = length(wsP - center);\n        float radial_falloff = max(0.0, 1.0 - r*r*(3.0 - 2.0*r));\n        vInflow = normalize(origin-center) * inject_velocity * radial_falloff;\n        rotateXZ(vInflow, swing_angle);\n\n        // Also inject absorbing/scattering medium\n      \tmediumInflow = color * ink_inflow_rate * radial_falloff;\n        mediumAlbedo = vec3(1.0);\n    }\n}\n\n",
+    "influence_glsl": "//////////////////////////////////////////////////////////////////////////////////////////////////////\n// Apply any external forces to the fluid\n//////////////////////////////////////////////////////////////////////////////////////////////////////\n\n/******************************************************/\n/*                 mandatory function                 */\n/******************************************************/\nvec3 externalForces(in vec3 wsP,                       // world space center of current voxel\n                    in float time,                     // time\n                    in vec3 L, in float dL,            // world-space extents of grid, and voxel-size\n                    in vec3 v, in float P, in vec4 T,  // velocity, pressure, temperature at current voxel\n                    in vec3 medium)                    // medium density (extinction) at current voxel\n{\n    return vec3(0.0);\n}",
+    "collide_glsl": "//////////////////////////////////////////////////////////////////////////////////////////////////////\n// Specify regions which contain impenetrable, static collider material\n//////////////////////////////////////////////////////////////////////////////////////////////////////\n\n/******************************************************/\n/*                 mandatory function                 */\n/******************************************************/\n\nfloat collisionSDF(in vec3 wsP,            // world space center of current voxel\n                   in float time,          // time\n                   in vec3 L, in float dL) // world-space extents of grid, and voxel-size\n{\n    // Regions which are solid obstacles have SDF < 0.0\n    return 1.0e6;\n}\n",
+    "render_glsl": "//////////////////////////////////////////////////////////////////////////////////////////////////////\n// Specify the fluid emission field and phase function\n//////////////////////////////////////////////////////////////////////////////////////////////////////\n\n/******************************************************/\n/*                 mandatory functions                */\n/******************************************************/\n\n// Specify how the temperature is mapped to the local emission radiance\nvec3 temperatureToEmission(in vec4 T)\n{\n  \treturn vec3(0.0);\n}\n\n// Optionally remap the medium density (extinction) and albedo\nvoid mediumRemap(inout vec3 medium,\n                 inout vec3 mediumAlbedo)\n{}\n\n// Specify phase function of medium\nfloat phaseFunction(float mu,         // cosine of angle between incident and scattered ray\n                    float anisotropy) // anisotropy coefficient\n{\n    const float pi = 3.141592653589793;\n    float g = anisotropy;\n    float gSqr = g*g;\n    return (1.0/(4.0*pi)) * (1.0 - gSqr) / pow(1.0 - 2.0*g*mu + gSqr, 1.5);\n}"
+  }
+}
