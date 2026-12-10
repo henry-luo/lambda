@@ -4708,6 +4708,8 @@ rebuilds its draw records; resource retention follows D5.5.1–D5.5.2.
 
 With a shader material, a mesh's `instance-count` (up to 16384) draws instances the vertex shader places itself (`gl_InstanceID`), and `instance-data` maps up to six names to 1–4 numbers per instance. Shader meshes are drawn as one batch; they cast shadows only when their material opts into the opaque depth profile below.
 
+A triangle buffer geometry may carry per-vertex streams for its shader materials beside its built-in ones: `attributes` maps up to six GLSL names to 1–4 numbers per vertex, for example `<geometry type:'buffer', positions:p, attributes:{tissue:t, bladeUV:b}>`. The vertex shader declares nothing; the names arrive as `float`/`vec2`/`vec3`/`vec4` inputs. Geometry attributes and the mesh's `instance-data` share six input locations (8–13), attributes first, so their names must differ and their total is at most six. Skin and morph data use the same locations, so such geometries carry no attributes; points, sprites and lines refuse them, and so do built-in meshes with `instance-colors`. Built-in materials ignore the streams. A glTF primitive's application-specific `_NAME` attribute imports as the stream `NAME` (static triangle primitives only; skinned, morphed and drawable primitives keep ignoring them, with a warning), and the glTF writer exports a stream back as `_NAME` ([SH9](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+
 Set `skin-input:true` on a shader material to draw a skinned mesh. Its vertex
 shader may call the host-provided `mat4 scene_skin_matrix()` to transform
 `position` and `mat3(scene_skin_matrix())` to transform `normal` or `tangent`
@@ -4752,10 +4754,30 @@ coordinates; parameters are intensity, depth bias, world-normal bias and PCF
 radius in texels. The host owns these uniforms and validates their types. The
 active flag is zero for a mesh that does not receive shadows, in an environment
 capture, or when no eligible light is present; the sampler remains valid. This
-profile does not expose cascaded or point-light shadow maps. Resource retention
-follows D5.5.1–D5.5.2.
+profile does not expose point-light shadow maps. Resource retention follows
+D5.5.1–D5.5.2.
 
-`simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution` and `delta`) and writes `fragment_color`. The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
+Set `shadow-input:'cascaded'` instead to read the first directional light with
+two or more `shadow-cascades`. The shader may declare `sampler2DShadow
+scene_shadow_cascade0` to `scene_shadow_cascade3`, `mat4
+scene_shadow_matrices[4]`, `vec4 scene_shadow_ranges[4]`, `float
+scene_shadow_count` and the shared `scene_shadow_params`, `scene_shadow_size`
+and `scene_shadow_active`. Each range holds the view depths where its cascade
+begins (−10¹⁰ for the first), ends and starts fading into the next, as
+Three.js's `SunLight` records them, then the cascade's depth span in world
+units, so a bias can be stated in metres. The shader selects and blends the
+cascades itself; missing cascades read a blank map
+([SH10](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+
+Set `environment-input:true` to read the scene's prefiltered environment in the
+fragment stage: the host declares `vec3 scene_environment_radiance(vec3
+direction, float roughness)`, the radiance from a world direction at a GGX
+roughness (1 is the diffuse level) times `environment-intensity`, together with
+the atlas `scene_environment` and `scene_environment_active`. In an environment
+capture, or without an environment, the flag is 0 and the helper returns black
+([SH11](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+
+`simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution`, `delta` and `step_time`, the time the step reaches: one frame may take several steps, which share its uniforms; [SH14](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)) and writes `fragment_color`. When one computation yields several variables, give the simulation a `shader` option instead and pass `null` as each variable's shader: one pass then writes every variable as `next_<name>` ([SH12](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). Simulation uniforms may also name a texture (static data such as rest records) or `"<simulation>.<variable>"` of any other simulation of the scene ([SH13](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)); pictures are drawn after simulations step, so a simulation cannot sample one. A scene holds at most eight simulations, and their steps run in time order, ties to the one declared first: two simulations with one timestep that sample each other alternate step by step, each reading the other as of its own step ([SH15](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
 
 ```lambda
 import s: lambda.scene
@@ -4811,7 +4833,7 @@ as authored values, and stopping playback restores the authored state.
 
 `lambda.scene.postprocessing` constructs an ordered color-pass chain. Place
 one `post.chain(children)` directly in the scene; `s.postprocessing(children)`
-is the same constructor. Each chain accepts at most eight effects. Construction
+is the same constructor. Each chain accepts at most sixteen effects. Construction
 and validation stay pure (**S12.1.1v3 / D9.3.4**); Radiant owns execution,
 retained targets and shader programs (**D5.5.1 / D5.5.2**).
 
@@ -4852,10 +4874,30 @@ more scene inputs:
 | Option | Host inputs |
 |---|---|
 | `'depth-input': true` | `scene_depth` (`sampler2DMS`, read with `texelFetch`), `scene_depth_size`, and the camera: `scene_projection` (lens), `scene_inv_projection`, `scene_view` (world to view), `scene_camera_world` and `scene_camera_position`. |
-| `'shadow-input': true` | The first single-cascade directional shadow: `scene_shadow_map`, `scene_shadow_matrix`, `scene_shadow_params`, `scene_shadow_size` and `scene_shadow_active`. |
+| `'shadow-input': true` | The first single-cascade directional shadow: `scene_shadow_map`, `scene_shadow_matrix`, `scene_shadow_params`, `scene_shadow_size` and `scene_shadow_active`. `'cascaded'` reads the first cascaded directional light, with the cascade names shader materials use (SH10). |
 | `'half-target': 'a'` or `'b'` | The pass writes a retained half-size RGBA16F target instead of the chain color; it keeps the shader's alpha. |
 | `'half-a-input'`, `'half-b-input'` | `scene_half_a` / `scene_half_b`, written by an earlier effect in the chain. |
+| `output: '<target>'` | The pass writes the chain's `post.target` of that ID instead of the chain color, at the target's size (`resolution` is the target's), keeping the shader's alpha; the chain color passes on unchanged. See below. |
 | `'history-input': true` | For a temporal filter: `scene_history`, this effect's own output from the previous rendered frame; `scene_history_valid` (0 after new targets, a new program or a lost context); `scene_previous_depth`, that frame's depth in R (full float precision, sampled nearest); and its camera, `scene_previous_projection`, `scene_previous_inv_projection`, `scene_previous_view` and `scene_previous_camera_world`. One effect per target may take it: one on the main chain, and one on each half target. A half target with a history effect has no other writer. |
+
+`post.target(id, options?)` declares a texture of the chain: linear RGBA16F at
+`'resolution-scale'` of the postprocessing raster (in (0, 1], default 1; the
+size is rounded down, at least one texel), or at a fixed integer `width` ×
+`height` from 1 to 4096, with `mipmaps: true` for a mip chain rebuilt after each
+write. Exactly one linear shader effect writes it through `output`; effects
+after that writer sample it by naming its ID as a `sampler2D` uniform. An
+effect cannot read its own output, `output` excludes `half-target` and
+`history-input`, and shader materials and simulations cannot sample a target.
+The ID has no dots and differs from every picture's. A chain holds at most
+sixteen targets ([SH16](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+
+```lambda
+post.chain([
+    post.target("glow", {'resolution-scale': 0.25, mipmaps: true}),
+    post.shader(BRIGHT, {}, {output: "glow"}),
+    post.shader(ADD_GLOW, {glow: "glow"})
+])
+```
 
 A frame is drawn when the scene changes, so a temporal filter advances once
 per rendered frame; an effect whose uniforms change each frame keeps it

@@ -1,0 +1,164 @@
+{
+  "name": "PostTargetsAreWrittenOnceAndSampledByLaterEffects",
+  "viewport": {
+    "width": 160,
+    "height": 160
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "log",
+      "message": "post targets (SH16): two targets, each written by one effect and sampled by a later one"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#targets",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#targets",
+      "width": 128,
+      "height": 128,
+      "pixels": [
+        [
+          32,
+          64,
+          255,
+          188,
+          255,
+          255,
+          3
+        ],
+        [
+          96,
+          64,
+          0,
+          188,
+          255,
+          255,
+          3
+        ],
+        [
+          16,
+          16,
+          255,
+          188,
+          255,
+          255,
+          3
+        ],
+        [
+          112,
+          112,
+          0,
+          188,
+          255,
+          255,
+          3
+        ]
+      ]
+    },
+    {
+      "type": "scene",
+      "target": "#targets",
+      "op": "lose_context"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#targets",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#targets",
+      "width": 128,
+      "height": 128,
+      "pixels": [
+        [
+          32,
+          64,
+          255,
+          188,
+          255,
+          255,
+          3
+        ],
+        [
+          96,
+          64,
+          0,
+          188,
+          255,
+          255,
+          3
+        ]
+      ]
+    },
+    {
+      "type": "log",
+      "message": "post target diagnostics"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#unwritten",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "postprocessing target requires exactly one writer"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#early",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "sampled only by effects after their writer"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#doubled",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "postprocessing target requires exactly one writer"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#nowhere",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "postprocessing output names no target"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#looped",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "sampled only by effects after their writer"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#material",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "only postprocessing effects sample a postprocessing target"
+    }
+  ]
+}

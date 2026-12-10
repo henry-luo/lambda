@@ -20,6 +20,45 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-322"></a>
+
+- [RI-322 — Scene3D service failures leave no log line](<Radiant_Issue_Ledger (fixed).md#ri-322>).
+
+<a id="ri-321"></a>
+
+### RI-321 — macOS GL corrupts large per-fragment arrays in a simulation shader
+
+**Status:** open, platform defect; avoided in the affected shader. **Owner:**
+Radiant Scene3D simulations (SH12 in
+[the shader plan](impl/Radiant_Impl_Scene3d_Shaders.md); no `S#`/`D#` ruling
+covers it). **Blocks:** nothing now; any heavy simulation or material shader
+with many local arrays can hit it.
+
+Homer's Kelp blade solver (`serenity/kelp/blades.glsl`, a joint simulation of
+2304 × 86 records) solves a whole nine-joint blade in every fragment. Its
+first form kept about twenty local arrays (roughly 700 floats a fragment),
+passed two of them to a function with an `out` array parameter, and read the
+record's own joint with a per-fragment index. On the development Mac
+(Apple GPU, OpenGL 4.1 over Metal) one step from rest, with zero initial
+records and finite inputs throughout, wrote half-turn quaternions (`w = 0`,
+the `align()` fallback) into 70–110 of the 2304 records of the first row. The CPU
+reference (Homer `temp/kelp/blade-ref.mjs`) and every other fragment of the
+same blade gave the identity. The corrupt set changed from run to run
+(10,098, 11,199 and 10,921 records over the texture in three runs), and two
+reads of one array element in one fragment disagreed. Picking the joint with
+loop indices, and moving the `out`-parameter inputs to global arrays, each
+left the corruption in place.
+
+Expected: a fragment's private arrays hold what it wrote. The cause inside
+the driver is unconfirmed; the evidence points at private (stack) memory
+under register pressure. Restructuring the shader with the same arithmetic
+removed it: the later stages became one loop carrying running values, and
+the out-of-bounds speculative reads (`tangents[n + 1]`, `q2[joint + 1]` at
+the last link) went away. The rewrite matches the CPU reference to 7e-7 after one step, and
+to 1.5e-4 in rotation after 30 live-current steps, identically over three
+runs. Keep heavy simulation shaders to running values and loop-index reads,
+and verify a new one against a CPU reference record by record.
+
 <a id="ri-320"></a>
 
 - [RI-320 — Link descendants lose the link's pointer cursor](<Radiant_Issue_Ledger (fixed).md#ri-320>).

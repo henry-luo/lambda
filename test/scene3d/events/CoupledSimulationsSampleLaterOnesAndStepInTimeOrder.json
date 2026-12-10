@@ -1,0 +1,120 @@
+{
+  "name": "CoupledSimulationsSampleLaterOnesAndStepInTimeOrder",
+  "viewport": {
+    "width": 160,
+    "height": 160
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "log",
+      "message": "coupled (SH15): pace samples tick, declared after it; a one-second seek steps them in time order"
+    },
+    {
+      "type": "scene",
+      "op": "play",
+      "target": "#coupled",
+      "clip": "climb"
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#coupled",
+      "seconds": 0
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#coupled",
+      "name": "rest"
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#coupled",
+      "seconds": 1
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#coupled",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#coupled",
+      "width": 128,
+      "height": 128,
+      "pixels": [
+        [
+          32,
+          56,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          32,
+          44,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          32,
+          112,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          96,
+          48,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          96,
+          60,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          96,
+          112,
+          0,
+          0,
+          0,
+          255,
+          2
+        ]
+      ]
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#coupled",
+      "fields": {
+        "simulation_steps": {
+          "baseline": "rest",
+          "eq": 12
+        }
+      }
+    }
+  ]
+}

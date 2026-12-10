@@ -9432,6 +9432,78 @@ TEST_F(Scene3dTest, FloatTargetsDrawRegionByRegionAndKeepHdrValues) {
     native_gl_destroy(graphics);
 }
 
+// SH12: one draw writes several exact float targets, output k into the k-th; none may be sampled meanwhile
+TEST_F(Scene3dTest, RecordTargetsTakeEveryOutputOfOneDrawAndRejectFeedback) {
+    char diagnostic[256] = {};
+    auto *graphics = native_gl_create(true, diagnostic, sizeof(diagnostic));
+    ASSERT_NE(graphics, nullptr) << diagnostic;
+    struct GraphicsOwner {
+        NativeGlContext *value;
+        ~GraphicsOwner() { native_gl_destroy(value); }
+    } owner{graphics};
+    NativeGlResource records[3];
+    for (auto &target : records) {
+        target = native_gl_float_target(graphics, 4, 2, false, true);
+        ASSERT_NE(target.id, 0u) << native_gl_diagnostic(graphics);
+    }
+    NativeGlResource vertices = quad_vertices(graphics);
+    NativeGlResource joint = native_gl_program(graphics, quad_vertex,
+        "#version 330 core\nlayout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;"
+        "void main(){a=vec4(1,-2,3,-4);b=vec4(gl_FragCoord.xy,1000.5,0);c=vec4(-.125);}");
+    ASSERT_NE(joint.id, 0u) << native_gl_diagnostic(graphics);
+    ASSERT_TRUE(native_gl_begin_records(graphics, records, 3)) << native_gl_diagnostic(graphics);
+    NativeGlDraw draw = {joint, vertices, 6, 1, false, false, 2, false};
+    ASSERT_TRUE(native_gl_draw(graphics, &draw)) << native_gl_diagnostic(graphics);
+    float output[32];
+    const float first[] = {1, -2, 3, -4};
+    ASSERT_TRUE(native_gl_float_target_read(graphics, records[0], 0, 0, 4, 2, output, 32));
+    for (unsigned i = 0; i < 32; i++)
+        EXPECT_FLOAT_EQ(output[i], first[i % 4]);
+    ASSERT_TRUE(native_gl_float_target_read(graphics, records[1], 0, 0, 4, 2, output, 32));
+    for (unsigned i = 0; i < 8; i++) {
+        EXPECT_FLOAT_EQ(output[i * 4], i % 4 + .5f);
+        EXPECT_FLOAT_EQ(output[i * 4 + 1], i / 4 + .5f);
+        EXPECT_FLOAT_EQ(output[i * 4 + 2], 1000.5f);
+    }
+    ASSERT_TRUE(native_gl_float_target_read(graphics, records[2], 0, 0, 4, 2, output, 32));
+    for (unsigned i = 0; i < 32; i++)
+        EXPECT_FLOAT_EQ(output[i], -.125f);
+    // every bound target counts as the draw's own, not only the first
+    NativeGlResource feedback = native_gl_program(graphics, quad_vertex,
+        "#version 330 core\nuniform sampler2D state;layout(location=0) out vec4 a;layout(location=1) out vec4 b;"
+        "void main(){a=b=texelFetch(state,ivec2(gl_FragCoord.xy),0);}");
+    NativeGlDraw sample = {feedback, vertices, 6, 1, false, false, 2, false};
+    sample.bindings[sample.binding_count++] = {"state", records[1], NATIVE_GL_BIND_FLOAT};
+    ASSERT_TRUE(native_gl_begin_records(graphics, records, 2));
+    EXPECT_FALSE(native_gl_draw(graphics, &sample));
+    // a target outside the set may be sampled: the two written records copy the third
+    sample.bindings[0] = {"state", records[2], NATIVE_GL_BIND_FLOAT};
+    ASSERT_TRUE(native_gl_draw(graphics, &sample)) << native_gl_diagnostic(graphics);
+    ASSERT_TRUE(native_gl_float_target_read(graphics, records[1], 0, 0, 4, 2, output, 32));
+    for (unsigned i = 0; i < 32; i++)
+        EXPECT_FLOAT_EQ(output[i], -.125f);
+    NativeGlResource repeated[] = {records[0], records[0]}, wide = native_gl_float_target(graphics, 8, 2, false, true);
+    NativeGlResource mismatched[] = {records[0], wide}, bytes[] = {native_gl_target(graphics, 4, 2, 1)};
+    EXPECT_FALSE(native_gl_begin_records(graphics, records, 0));
+    EXPECT_FALSE(native_gl_begin_records(graphics, repeated, 2));
+    EXPECT_FALSE(native_gl_begin_records(graphics, mismatched, 2));
+    EXPECT_FALSE(native_gl_begin_records(graphics, bytes, 1));
+    NativeGlResource five[] = {records[0], records[1], records[2], wide, bytes[0]};
+    EXPECT_FALSE(native_gl_begin_records(graphics, five, 5));
+    // releasing an attached target frees its storage; the remaining ones still draw together
+    NativeGlStats before, after;
+    ASSERT_TRUE(native_gl_stats(graphics, &before));
+    native_gl_release(graphics, records[2]);
+    ASSERT_TRUE(native_gl_stats(graphics, &after));
+    EXPECT_EQ(before.allocated_bytes - after.allocated_bytes, 4u * 2u * 16u);
+    NativeGlResource swapped[] = {records[1], records[0]};
+    ASSERT_TRUE(native_gl_begin_records(graphics, swapped, 2)) << native_gl_diagnostic(graphics);
+    NativeGlDraw again = {joint, vertices, 6, 1, false, false, 2, false};
+    ASSERT_TRUE(native_gl_draw(graphics, &again)) << native_gl_diagnostic(graphics);
+    ASSERT_TRUE(native_gl_float_target_read(graphics, records[1], 0, 0, 4, 2, output, 32));
+    EXPECT_FLOAT_EQ(output[3], -4.0f);
+}
+
 TEST_F(Scene3dTest, MultisampledHdrTargetsResolveUnclippedRadianceAndRejectFeedback) {
     char diagnostic[256];NativeGlContext* graphics=native_gl_create(true,diagnostic,sizeof(diagnostic));
     ASSERT_NE(graphics,nullptr)<<diagnostic;

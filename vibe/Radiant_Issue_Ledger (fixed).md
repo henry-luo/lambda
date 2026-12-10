@@ -14,6 +14,41 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-322"></a>
+
+### RI-322 — Scene3D service failures leave no log line
+
+**Fixed on 2026-12-09** with the SH16 engine change. **Owner:** Radiant
+Scene3D (`scene3d_prepare_services()` and `scene3d_prepare_navigation()` in
+`radiant/radiant/scene3d/scene3d.cpp`; no `S#`/`D#` ruling covers
+diagnostics). It did not block Lambda work; it cost debugging time.
+
+`scene3d_fail()` stores a frame's diagnostic and logs it as
+`scene3d projection: …`. The physics, particle, audio and navigation owners
+instead write `entry->diagnostic` directly, and their failures return through
+`scene3d_compile()` without a log line. Homer's Kelp still put a fish group,
+a fish material and a mesh under ids that a simulation already used. Physics
+indexing rejected the scene with `physics: duplicate scene ID` (physics indexes
+every scene id). The frame returned no image, `log.txt` held nothing about it,
+and the debug build traced the cause only under lldb (breakpoints on
+`physics_scene_fail`). An event-file `scene` snapshot probe with a
+`diagnostic` substring does read the stored text, which is the only clue
+without a debugger.
+
+Expected: every rejected frame logs its diagnostic once, whichever owner
+wrote it. Fix: log `entry->diagnostic` where a service prepare fails, as
+`scene3d_fail()` does.
+
+Fix: `scene3d_service_failed()` logs `entry->diagnostic` as
+`scene3d services: …` or `scene3d navigation: …` whenever either prepare
+fails, whichever owner wrote the text. A failure that already went through
+`scene3d_fail()` (audio admission) logs twice, once under each prefix.
+Verified with the debug engine: the SH16 fixture
+`PostTargetsAreWrittenOnceAndSampledByLaterEffects` and the postprocessing,
+simulation, picture and post-history fixtures pass, and a scene with two
+meshes under one id now logs `scene3d services: physics: duplicate scene ID`
+(probe in `temp/sh16/dup.ls`, not kept as a test).
+
 <a id="ri-320"></a>
 
 ### RI-320 — Link descendants lose the link's pointer cursor

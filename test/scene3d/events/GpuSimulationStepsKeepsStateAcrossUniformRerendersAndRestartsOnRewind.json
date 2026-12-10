@@ -465,6 +465,303 @@
     },
     {
       "type": "log",
+      "message": "joint simulation: one pass writes position and velocity; four steps from rest (eight with the follower's) lift the particles 0.375, and the follower rides 0.5 above them"
+    },
+    {
+      "type": "scene",
+      "op": "play",
+      "target": "#joint",
+      "clip": "drop"
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#joint",
+      "seconds": 0
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#joint",
+      "name": "rest"
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#joint",
+      "seconds": 1
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#joint",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#joint",
+      "width": 128,
+      "height": 128,
+      "pixels": [
+        [
+          16,
+          84,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          48,
+          84,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          80,
+          84,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          112,
+          84,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          16,
+          96,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          48,
+          96,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          80,
+          96,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          112,
+          96,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          16,
+          68,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          48,
+          68,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          80,
+          68,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          112,
+          68,
+          255,
+          255,
+          255,
+          255,
+          2
+        ]
+      ]
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#joint",
+      "fields": {
+        "simulation_steps": {
+          "baseline": "rest",
+          "eq": 8
+        }
+      }
+    },
+    {
+      "type": "log",
+      "message": "eight steps: the velocity output kept accelerating them, to 0.75 above the centre"
+    },
+    {
+      "type": "scene",
+      "op": "seek",
+      "target": "#joint",
+      "seconds": 2
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#joint",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#joint",
+      "width": 128,
+      "height": 128,
+      "pixels": [
+        [
+          16,
+          40,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          48,
+          40,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          80,
+          40,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          112,
+          40,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          16,
+          84,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          48,
+          84,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          80,
+          84,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          112,
+          84,
+          0,
+          0,
+          0,
+          255,
+          2
+        ],
+        [
+          16,
+          24,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          48,
+          24,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          80,
+          24,
+          255,
+          255,
+          255,
+          255,
+          2
+        ],
+        [
+          112,
+          24,
+          255,
+          255,
+          255,
+          255,
+          2
+        ]
+      ]
+    },
+    {
+      "type": "log",
       "message": "simulation diagnostics"
     },
     {
@@ -493,6 +790,33 @@
       "height": 32,
       "success": false,
       "diagnostic": "shader uniform names no simulation variable"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#doubled",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "a shader unless the simulation has one"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#selfish",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "shader uniform names no simulation variable"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#pictured",
+      "width": 32,
+      "height": 32,
+      "success": false,
+      "diagnostic": "a simulation cannot sample a picture"
     }
   ]
 }

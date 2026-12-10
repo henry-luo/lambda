@@ -1,0 +1,277 @@
+{
+  "name": "OneSampleScenesKeepHardEdgesAndReplacingChainsLeaveNoSilhouette",
+  "viewport": {
+    "width": 80,
+    "height": 560
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "log",
+      "message": "target options (SH17): one-sample scenes have hard silhouettes"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#hard",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#hard",
+      "width": 64,
+      "height": 64,
+      "region": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "rgba": [
+        [
+          1,
+          254
+        ]
+      ],
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#hard",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          32,
+          32,
+          255,
+          255,
+          255,
+          255,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0,
+          0,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#soft",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#soft",
+      "width": 64,
+      "height": 64,
+      "region": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "rgba": [
+        [
+          1,
+          254
+        ]
+      ],
+      "count": {
+        "min": 1
+      }
+    },
+    {
+      "type": "log",
+      "message": "a chain that replaces the scene leaves no silhouette sample, multisampled or not"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#covered-single",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#covered-single",
+      "width": 64,
+      "height": 64,
+      "region": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "rgba": [
+        [
+          1,
+          255
+        ]
+      ],
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#covered-multi",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#covered-multi",
+      "width": 64,
+      "height": 64,
+      "region": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "rgba": [
+        [
+          1,
+          255
+        ]
+      ],
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "log",
+      "message": "a one-sample scene's depth is a sampler2D"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#depth",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#depth",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          32,
+          32,
+          255,
+          0,
+          0,
+          255,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0,
+          0,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "scene",
+      "target": "#depth",
+      "op": "lose_context"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#depth",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#depth",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          32,
+          32,
+          255,
+          0,
+          0,
+          255,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0,
+          0,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "log",
+      "message": "a picture without a depth buffer still draws its content"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#mirror",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#mirror",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          32,
+          32,
+          255,
+          0,
+          0,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#mismatched",
+      "width": 64,
+      "height": 64,
+      "success": false,
+      "diagnostic": "postprocessing input scene_depth has an invalid type"
+    }
+  ]
+}

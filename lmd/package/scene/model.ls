@@ -47,11 +47,13 @@ fn color(v) bool^ {
 // names their host prefix leaves free
 let RESERVED = ["position", "normal", "uv", "uv1", "color", "tangent", "instance_matrix", "model_matrix", "view_matrix",
     "projection_matrix", "camera_position", "fragment_color"]
-let SIMULATION_RESERVED = ["resolution", "delta", "fragment_color"]
+let SIMULATION_RESERVED = ["resolution", "delta", "step_time", "fragment_color"]
 let POST_RESERVED = ["color_input", "resolution", "fragment_color", "pass_color", "effect_main",
     "scene_depth", "scene_depth_size", "scene_projection", "scene_inv_projection", "scene_camera_world",
     "scene_camera_position", "scene_half_a", "scene_half_b", "scene_shadow_map", "scene_shadow_matrix",
-    "scene_shadow_params", "scene_shadow_size", "scene_shadow_active", "scene_view", "scene_history",
+    "scene_shadow_params", "scene_shadow_size", "scene_shadow_active", "scene_shadow_cascade0",
+    "scene_shadow_cascade1", "scene_shadow_cascade2", "scene_shadow_cascade3", "scene_shadow_matrices",
+    "scene_shadow_ranges", "scene_shadow_count", "scene_view", "scene_history",
     "scene_history_valid", "scene_sample_index", "scene_previous_depth", "scene_previous_projection", "scene_previous_inv_projection",
     "scene_previous_view", "scene_previous_camera_world"]
 let DRAWABLES = ['mesh', 'points', 'sprite', 'line', 'line-segments']
@@ -97,22 +99,32 @@ fn check_uniform(k, v, samplers, reserved = null) bool^ =>
     else if ((uniform_type(v) == 'vector' and (len(v) < 1 or len(v) > 256 or not all([for (x in v) numeric(x)]))) or
         (uniform_type(v) == 'color' and not color(v)) or (uniform_type(v) == null and (not samplers or not text(v))))
         raise fail("invalid shader uniform value") else true
-// SH5/SH8: "<simulation>.<variable>" samples a simulation variable's records; other text names a picture or a texture
-fn check_sampler(by_id, v) bool^ {
+// SH5/SH8: "<simulation>.<variable>" samples a simulation variable's records; other text names a picture or a texture.
+// SH16: with `post`, also a postprocessing target, which only effects sample.
+fn check_sampler(by_id, v, post = false) bool^ {
     let parts = split(string(v), ".")
     let found = by_id[id_key(v)^]
     if (len(parts) == 1 and found != null and name(found) == 'picture') true
+    else if (len(parts) == 1 and found != null and name(found) == 'target')
+        (if (post) true else raise fail("only postprocessing effects sample a postprocessing target"))
     else if (len(parts) == 1) { let texture = definition(by_id, v, 'texture')^; true }
     else if (len(parts) != 2 or not contains([for (c in ((content(definition(by_id, parts[0], 'simulation')^)) ^ { [] })) string(c.name)], parts[1]))
         raise fail("shader uniform names no simulation variable") else true
 }
+// SH10: the host names of a shadow input, single-map or cascaded
+let SHADOW_NAMES = ["scene_shadow_map", "scene_shadow_matrix", "scene_shadow_params", "scene_shadow_size", "scene_shadow_active",
+    "scene_shadow_cascade0", "scene_shadow_cascade1", "scene_shadow_cascade2", "scene_shadow_cascade3",
+    "scene_shadow_matrices", "scene_shadow_ranges", "scene_shadow_count"]
+// SH10: `shadow-input` is a boolean, or 'cascaded' for the first cascaded directional light
+fn shadow_input(v) bool => v == null or v is bool or v == 'cascaded'
 fn check_shader(n, by_id) bool^ {
     let checked_blend = if (n["blend-space"] != null) raise fail("blend-space is not supported by shader materials")
     let checked_outdoor = if (any([for (key in [*OUTDOOR_NUMBERS,"foliage-color","wind-profile","wind-lateral","wind-flutter"]) n[key]!=null]))
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage", "shadow-input", "shadow-caster", "skin-input", "depth-write", "double-sided-pass"] where n[key] != null) not (n[key] is bool)]) or len(content(n)) != 0)
+        any([for (key in ["transparent", "alpha-to-coverage", "clock-input", "shadow-caster", "skin-input", "environment-input", "depth-write", "double-sided-pass"] where n[key] != null) not (n[key] is bool)]) or
+        not shadow_input(n["shadow-input"]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
     let checked_double_pass = if (n["double-sided-pass"] == true and (n.transparent != true or n.side != 'double'))
         raise fail("double-sided pass requires transparent double-sided shader material")
@@ -126,9 +138,12 @@ fn check_shader(n, by_id) bool^ {
     let checked_caster = if (n["shadow-caster"] == true and blend == 'additive')
         raise fail("additive shader shadow caster is unsupported")
     let u = uniform_map(n)^
-    let shadow_names = ["scene_shadow_map", "scene_shadow_matrix", "scene_shadow_params", "scene_shadow_size", "scene_shadow_active"]
-    let checked_shadow = if (n["shadow-input"] == true and any([for (k, v in u) contains(shadow_names, string(k))]))
+    let checked_shadow = if (n["shadow-input"] != null and n["shadow-input"] != false and any([for (k, v in u) contains(SHADOW_NAMES, string(k))]))
         raise fail("shader shadow input uniforms are host-owned")
+    let checked_environment = if (n["environment-input"] == true and any([for (k, v in u) starts_with(string(k), "scene_environment")]))
+        raise fail("shader environment input uniforms are host-owned")
+    let checked_clock = if (n["clock-input"] == true and any([for (k, v in u) string(k) == "scene_clock"]))
+        raise fail("shader clock input is host-owned")
     let checked_shadow_pass = if (n["shadow-caster"] == true and any([for (k, v in u) string(k) == "scene_shadow_pass"]))
         raise fail("shader shadow caster uniforms are host-owned")
     let skin_names = ["scene_skin_palette", "scene_skin_active", "scene_skin_indices", "scene_skin_weights", "scene_skin_matrix", "scene_skin_bone"]
@@ -149,8 +164,10 @@ fn check_picture(n, all_nodes, by_id) bool^ {
     let checked_shape = if (not text(n.id) or contains(string(n.id), ".") or not numeric(w) or not numeric(h) or
         w < 1 or h < 1 or w > 4096 or h > 4096 or floor(w) != w or floor(h) != h)
         raise fail("picture requires a unique ID without dots and integer width and height from 1 to 4096")
-    let checked_options = if ((n.mipmaps != null and not (n.mipmaps is bool)) or (n.background != null and not color(n.background)))
-        raise fail("invalid picture mipmaps flag or background")
+    // SH17: 'depth-buffer':false leaves the picture's target without depth
+    let checked_options = if ((n.mipmaps != null and not (n.mipmaps is bool)) or
+        (n["depth-buffer"] != null and not (n["depth-buffer"] is bool)) or (n.background != null and not color(n.background)))
+        raise fail("invalid picture mipmaps flag or background, or depth-buffer flag")
     let checked_nested = if (any([for (c in ((slice(inside, 1, len(inside))) ^ { [] })) name(c) == 'picture']))
         raise fail("pictures cannot sit inside environments, LODs or pictures")
     let checked_content = if (not picture_content(n)^) raise fail("pictures hold groups and drawables only")
@@ -205,6 +222,21 @@ fn opaque_color(v) bool^ {
             (len(hex) == 8 and lower(slice(hex, 6, 8)) == "ff")
     }
 }
+// SH16: a postprocessing target, an RGBA16F texture one effect writes (its `output`) and later effects
+// sample by its ID: `resolution-scale` of the postprocessing raster (default 1), or a fixed integer `width` and `height`
+fn check_post_target(n) bool^ {
+    let w = n.width, h = n.height, scale = n["resolution-scale"]
+    let sized = w != null or h != null
+    if (not text(n.id) or contains(string(n.id), ".") or (sized and scale != null) or
+        (sized and (not numeric(w) or not numeric(h) or w < 1 or h < 1 or w > 4096 or h > 4096 or floor(w) != w or floor(h) != h)) or
+        (scale != null and (not numeric(scale) or scale <= 0 or scale > 1)) or (n.mipmaps != null and not (n.mipmaps is bool)))
+        raise fail("postprocessing target requires an ID without dots and a resolution-scale in (0, 1] or integer width and height from 1 to 4096")
+    else true
+}
+// SH16: the target IDs an effect's uniforms sample, and whether an effect before `i` writes target `id`
+fn sampled_targets(e, ids) any^ => [for (k, v in uniform_map(e)^ where ((text(v) and contains(ids, string(v))) ^ { false })) string(v)]
+fn written_before(effects, i: int, id) bool =>
+    any([for (j in ((0 to (i - 1)) ^ { [] })) effects[j].output != null and string(effects[j].output) == id])
 fn check_effect(n, by_id) bool^ {
     let checked_type = if (not contains(['bloom', 'fxaa', 'shader'], n.type)) raise fail("unknown postprocessing effect")
     let checked_profile = if (n.profile != null and
@@ -215,18 +247,22 @@ fn check_effect(n, by_id) bool^ {
         (n.type == 'bloom' and display_effect(n)) or (n.type == 'fxaa' and not display_effect(n)))
         raise fail("postprocessing requires linear effects before display effects")
     let post_flags = ["sample-sequence", "background-input", "depth-input", "shadow-input", "half-a-input", "half-b-input", "history-input"]
-    let checked_flags = if (any([for (k in post_flags where n[k] != null) not (n[k] is bool)]))
+    let checked_flags = if (any([for (k in post_flags where n[k] != null and k != "shadow-input") not (n[k] is bool)]) or
+        not shadow_input(n["shadow-input"]))
         raise fail("postprocessing inputs must be boolean")
     let checked_sequence = if (n["sample-sequence"] == true and (n["history-input"] != true or n["half-target"] != null)) raise fail("a sample sequence requires main-chain shader history")
     let checked_target = if (n["half-target"] != null and not contains(['a', 'b'], n["half-target"]))
         raise fail("postprocessing half-target must be a or b")
+    // SH16: `output` names the chain's <target> this effect writes instead of the chain color
+    let checked_output = if (n.output != null and (not text(n.output) or n["half-target"] != null or n["history-input"] == true))
+        raise fail("postprocessing output requires a target ID, without half-target or history-input")
     let checked_inputs = if ((n.type != 'shader' or display_effect(n)) and
-        (n["half-target"] != null or any([for (k in post_flags) n[k] == true])))
+        (n["half-target"] != null or n.output != null or any([for (k in post_flags) n[k] != null and n[k] != false])))
         raise fail("postprocessing inputs require a linear shader effect")
     if (n.type == 'shader') {
         let checked_source = if (not text(n.fragment)) raise fail("shader effect requires a fragment source")
         let u = uniform_map(n)^
-        let checked_values = [for (k, v in u) if (check_uniform(k, v, true, POST_RESERVED)^ and uniform_type(v) == null) check_sampler(by_id, v)^ else true]
+        let checked_values = [for (k, v in u) if (check_uniform(k, v, true, POST_RESERVED)^ and uniform_type(v) == null) check_sampler(by_id, v, true)^ else true]
         if (len([for (k, v in u where ((uniform_type(v) == null) ^ { false })) k]) > 8) raise fail("shader sampler quota exceeded") else true
     } else {
         let checked_uniforms = if (n.uniforms != null) raise fail("built-in effects take numeric options, not uniforms")
@@ -278,7 +314,17 @@ pub fn check_geometry(n) bool^ {
                 (normals != null and (not (normals is array) or len(normals) != len(morph) or not all([for (x in normals) numeric(x)]))))
                 raise fail("invalid relative morph targets") else true
         } else true
+        // SH9: named per-vertex streams for shader materials share locations 8–13 with skin and morph lanes
+        let attributes = n.attributes
+        let checked_attributes = if (attributes == null) true
+            else if (not (attributes is map) or len([for (k, v in attributes) k]) > 6 or skin != null or morph != null)
+            raise fail("geometry attributes need a buffer geometry without skin or morph data and at most 6 streams")
+            else if (any([for (k, v in attributes) not glsl_name(k) or not (v is array) or len(v) < vertices or
+                len(v) > 4 * vertices or len(v) % vertices != 0 or not geometry_components(v)^]))
+            raise fail("a geometry attribute needs 1 to 4 numbers per vertex under a GLSL name") else true
         true
+    } else if (n.attributes != null) {
+        raise fail("geometry attributes need a buffer geometry without skin or morph data and at most 6 streams")
     } else {
         let size = value(n.size, [1.0, 1.0, 1.0])
         if (not t.vector(size, 3) or not all([for (x in size) x > 0])) raise fail("invalid primitive size") else true
@@ -300,7 +346,7 @@ fn parts(n, children, by_id) bool^ {
 fn check_node(n, all_nodes, by_id) bool^ {
     let checked_element = if (not (n is element)) raise fail("scene children must be elements")
     let kind = name(n)
-    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'bone-group', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'picture', 'postprocessing', 'effect', *particles.KINDS], kind))
+    let checked_kind = if (not contains(['scene', 'group', 'lod', 'skeleton', 'bone', 'bone-group', 'camera', 'light', *DRAWABLES, 'resources', 'geometry', 'collision-geometry', 'material', 'texture', 'animation-clip', 'keyframe-track', 'physics', 'rigid-body', 'collider', 'joint', 'motion-controller', 'motion-state', 'environment', 'fog', 'simulation', 'variable', 'picture', 'postprocessing', 'effect', 'target', *particles.KINDS], kind))
         raise fail("unknown scene element")
     let checked_refs = [for (key in (if (kind == 'scene') ["camera", "environment"] else if (contains(DRAWABLES, kind)) ["geometry", "material", "skeleton"]
         else if (kind == 'particle-emitter') ["geometry", "material", "surface"] else if (kind == 'material') ["texture", *MAPS] else []) where n[key] != null)
@@ -333,11 +379,14 @@ fn check_node(n, all_nodes, by_id) bool^ {
         (not numeric(n["environment-intensity"]) or n["environment-intensity"] < 0)) raise fail("invalid environment intensity")
     let checked_density = if (kind == 'scene' and n["max-pixel-ratio"] != null and
         (not numeric(n["max-pixel-ratio"]) or n["max-pixel-ratio"] <= 0)) raise fail("max-pixel-ratio must be a positive number")
+    // SH17: antialias:false renders the scene into single-sample targets
+    let checked_antialias = if (kind == 'scene' and n.antialias != null and not (n.antialias is bool))
+        raise fail("scene antialias must be a boolean")
     let children = content(n)
     let allowed = if (kind == 'scene') ['fog', 'postprocessing', *OBJECT_CHILDREN]
         else if (kind == 'group' or kind == 'rigid-body') OBJECT_CHILDREN
         else if (kind == 'lod') ['group']
-        else if (kind == 'postprocessing') ['effect']
+        else if (kind == 'postprocessing') ['effect', 'target']
         else if (kind == 'simulation') ['variable'] else if (kind == 'picture') ['group', *DRAWABLES]
         else if (kind == 'environment') ['group', 'lod', 'light', *DRAWABLES, 'resources', 'geometry', 'material', 'texture']
         else if (kind == 'skeleton' or kind == 'bone' or kind == 'bone-group') ['bone', 'bone-group']
@@ -368,9 +417,20 @@ fn check_node(n, all_nodes, by_id) bool^ {
             not numeric(near) or near<0 or not numeric(far) or far<=near or not numeric(density) or density<0 or
             not numeric(falloff) or falloff<0 or (n.height!=null and not numeric(n.height))) raise fail("invalid fog type, color or range") else true
     } else if (kind == 'effect') check_effect(n, by_id)^
+    else if (kind == 'target') check_post_target(n)^
     else if (kind == 'postprocessing') {
-        let effects = content(n)
-        if (len(effects) > 8) raise fail("postprocessing requires at most eight effect children")
+        let children = (content(n)) ^ { [] }
+        let effects = [for (c in children where ((name(c) == 'effect') ^ { false })) c]
+        let ids = [for (c in children where ((name(c) == 'target') ^ { false })) string(c.id)]
+        if (len(effects) > 16) raise fail("postprocessing requires at most sixteen effect children")
+        else if (len(ids) > 16) raise fail("postprocessing holds at most sixteen targets")
+        // SH16: every target has one writer, and only effects after it sample it
+        else if (any([for (e in effects where e.output != null) not contains(ids, string(e.output))]))
+            raise fail("postprocessing output names no target of the chain")
+        else if (any([for (id in ids) len([for (e in effects where ((e.output != null and string(e.output) == id) ^ { false })) e]) != 1]))
+            raise fail("postprocessing target requires exactly one writer")
+        else if (any([for (i, e in effects) any([for (id in sampled_targets(e, ids)^) not written_before(effects, i, id)])]))
+            raise fail("postprocessing targets are sampled only by effects after their writer")
         else if (any([for (i in ((1 to (len(effects) - 1)) ^ { [] })) not display_effect(effects[i]) and
             any([for (j in 0 to (i - 1)) display_effect(effects[j])])]))
             raise fail("postprocessing requires linear effects before display effects")
@@ -619,6 +679,8 @@ fn check_node(n, all_nodes, by_id) bool^ {
         // SH3: a shader mesh may draw instances its vertex shader places, with named per-instance numbers
         let drawn_with = mesh_material(n, by_id)^
         let drawn_geometry = mesh_part(n, 'geometry', by_id)^
+        let checked_drawable_attributes = if (kind != 'mesh' and drawn_geometry.attributes != null)
+            raise fail("geometry attributes require triangle meshes")
         let checked_drawable_material = if (kind != 'mesh' and (drawn_with.type != 'basic' or drawn_with.depth_only == true or
             n.skeleton != null or n["morph-weights"] != null or drawn_geometry["skin-indices"] != null or drawn_geometry["morph-positions"] != null))
             raise fail("drawables require basic color without deformation")
@@ -644,7 +706,7 @@ fn check_node(n, all_nodes, by_id) bool^ {
         let checked_instance_colors = if (instance_colors != null and
             (kind != 'mesh' or shaded or n.instances == null or len(n.instances) == 0 or
              n.skeleton != null or n["morph-weights"] != null or drawn_geometry["skin-indices"] != null or
-             drawn_geometry["morph-positions"] != null or not (instance_colors is array) or
+             drawn_geometry["morph-positions"] != null or drawn_geometry.attributes != null or not (instance_colors is array) or
              len(instance_colors) != len(n.instances)*3 or
              not all([for (channel in instance_colors) numeric(channel) and channel >= 0])))
             raise fail("instance colors require three nonnegative values per built-in mesh instance")
@@ -666,6 +728,13 @@ fn check_node(n, all_nodes, by_id) bool^ {
             count_value < 1 or count_value > INSTANCE_LIMIT or n.instances != null))
             raise fail("instance-count must be an integer in 1..16384 without instance matrices")
         let count = if (count_value != null) count_value else if (n.instances != null) len(n.instances) else 1
+        let ring = n["instance-ring"]
+        let checked_ring = if (ring != null and (not (ring is array) or len(ring) != 4 or
+            not all([for (v in ring) numeric(v)]) or ring[2] < 0 or ring[2] >= ring[3] or
+            n.instances == null or count < 1 or count > 64 or n["cast-shadow"] != false or shaded or
+            n.skeleton != null or morph != null or n["instance-colors"] != null or data != null or
+            drawn_with.transparent == true))
+            raise fail("instance-ring requires opaque indexed static placements and an ordered XZ ring")
         let checked_data = if (data == null) true
             else if (not (data is map)) raise fail("instance-data must be a map of at most 6 attributes")
             else {
@@ -675,6 +744,12 @@ fn check_node(n, all_nodes, by_id) bool^ {
                     len(e[1]) > 4 * count or len(e[1]) % count != 0 or not all([for (x in e[1]) numeric(x)])]))
                     raise fail("instance data needs 1 to 4 numbers per instance under a GLSL name") else true
             }
+        let attribute_names = if (shaded and drawn_geometry.attributes is map) [for (k, v in drawn_geometry.attributes) k] else []
+        let data_names = if (data is map) [for (k, v in data) k] else []
+        let checked_inputs = if (len(attribute_names) + len(data_names) > 6)
+            raise fail("geometry attributes and instance data share at most 6 shader inputs")
+            else if (any([for (k in attribute_names) contains(data_names, k)]))
+            raise fail("geometry attributes and instance data need distinct names") else true
         true
     } else true
 }
