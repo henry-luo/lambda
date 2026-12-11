@@ -1,0 +1,32 @@
+{
+  mesh: {
+    edit: true,
+    atomic: true,
+    mirror: true,
+    xy: true,
+    unwelded: true,
+    normals: true,
+    apply: true
+  },
+  deletion: {
+    faces_only: true,
+    faces: true,
+    loose: true
+  },
+  seam: true,
+  bevel: {
+    selection: true,
+    threshold: true,
+    slots: true,
+    trimmed: true,
+    rounded: true
+  },
+  output: {
+    scene: true,
+    ortho: true,
+    lens: true,
+    material: true,
+    coverage: true,
+    reuse: true
+  }
+}

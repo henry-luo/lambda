@@ -1,0 +1,4 @@
+{
+  extrude: [true, true, true, true, true, true, true, true],
+  solidify: [true, true, true, true, true, true]
+}

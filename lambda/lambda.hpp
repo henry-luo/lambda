@@ -377,6 +377,13 @@ typedef enum SysFunc {
     SYSFUNC_RNG_KEYS,            // math.rng_keys(key, paths) - keyed path batch
     SYSFUNC_RNG_UNIFORM,         // math.rng_uniform(keys, counters) - row-major draws
     SYSFUNC_TRANSFORM_BUFFER,    // math.transform_buffer(matrix, positions, normals)
+    SYSFUNC_MESH_BEVEL,
+    SYSFUNC_MESH_BOOLEAN,       // math.mesh_boolean(target, operand, operation)
+    SYSFUNC_MESH_TRIANGLE_EDGES, // math.mesh_triangle_edges(indices, vertex_count)
+    SYSFUNC_MESH_TRIANGLE_DRAW,
+    SYSFUNC_MESH_TRIANGLE_RAY,
+    SYSFUNC_MESH_TESSELLATE,
+    SYSFUNC_MESH_POLYGON_NORMALS,
     SYSFUNC_POLYGON_DISTANCES,   // math.polygon_distances(points, outline)
     SYSPROC_IO_SQLITE_CREATE,   // lambda.io.sqlite create(path) - create-only target
     SYSPROC_IO_SQLITE_CLONE,    // lambda.io.sqlite clone(source, path) - snapshot target
@@ -1273,6 +1280,13 @@ extern "C" {
     Item fn_math_irfft(Item a, Item length);
     Item fn_math_solve(Item a, Item b);
     Item fn_math_lstsq(Item a, Item b);
+    Item fn_math_mesh_bevel(Item polygons, Item width, Item segments);
+    Item fn_math_mesh_boolean(Item target, Item operand, Item operation);
+    Item fn_math_mesh_triangle_edges(Item indices, Item vertex_count);
+    Item fn_math_mesh_polygon_normals(Item layout);
+    Item fn_math_mesh_triangle_draw(Item surface, Item material);
+    Item fn_math_mesh_triangle_ray(Item surface, Item origin, Item direction, Item distance);
+    Item fn_math_mesh_tessellate(Item positions, Item corners, Item offsets);
     Item fn_math_orient2d(Item a, Item b, Item c);
     Item fn_math_orient3d(Item a, Item b, Item c, Item d);
     Item fn_math_incircle(Item a, Item b, Item c, Item d);

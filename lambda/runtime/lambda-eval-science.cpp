@@ -9,9 +9,15 @@
 #include "lib/procgen/delaunay.h"
 #include "lib/procgen/rng.h"
 #include "lib/procgen/geometry_buffer.h"
+#include "lib/polygon_tessellation.hpp"
+#include "lambda/module/modeling/mesh_boolean.hpp"
 #include <float.h>
 #include <math.h>
 #include <string.h>
+#if !defined(LAMBDA_WASM)
+#include "lambda/module/modeling/mesh_bevel.hpp"
+#include "lambda/module/modeling/mesh_preview.hpp"
+#endif
 
 // Scratch contains no Items: GC roots belong to the boundary readers/builders.
 struct ScienceScratch {
@@ -660,6 +666,391 @@ Item fn_math_delaunay(Item points, Item ids, Item seed) {
     for (int i = 0; i < triangles * 3; i++) result->items[i] = output[i];
     return {.array_num = result};
 }
+
+namespace {
+
+bool mesh_real_buffer(Item item, lam::ArrayList<double>& values, size_t maximum) {
+    const int64_t count = vector_length(item);
+    if (count < 0 || static_cast<uint64_t>(count) > maximum || vector_is_ndim(item) ||
+        !values.reserve(static_cast<size_t>(count))) return false;
+    RootFrame roots(1);
+    Rooted<Item> array(roots, item);
+    for (int64_t i = 0; i < count; ++i) {
+        double value;
+        if (!science_real(vector_get(array.get(), i), &value) || !values.append(value)) return false;
+    }
+    return true;
+}
+
+bool mesh_index_buffer(Item item, lam::ArrayList<uint32_t>& values, size_t maximum) {
+    const int64_t count = vector_length(item);
+    if (count < 0 || static_cast<uint64_t>(count) > maximum || vector_is_ndim(item) ||
+        !values.reserve(static_cast<size_t>(count))) return false;
+    RootFrame roots(1);
+    Rooted<Item> array(roots, item);
+    for (int64_t i = 0; i < count; ++i) {
+        int64_t value;
+        if (!science_int_at(array.get(), i, &value) || value < 0 || value > UINT32_MAX ||
+            !values.append(static_cast<uint32_t>(value))) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+Item fn_math_mesh_tessellate(Item positions, Item corners, Item offsets) {
+    GUARD_ERROR3(positions, corners, offsets);
+    RootFrame roots(3);
+    Rooted<Item> points(roots, positions), vertices(roots, corners), starts(roots, offsets);
+    constexpr size_t max_polygon_corners = 256;
+    constexpr size_t max_corners = 3 * scene_model::mesh_triangle_limit;
+    lam::ArrayList<double> xyz;
+    lam::ArrayList<uint32_t> corner_vertices, polygon_starts;
+    if (!mesh_real_buffer(points.get(), xyz, 3 * scene_model::mesh_vertex_limit) || xyz.size() % 3 ||
+        !mesh_index_buffer(vertices.get(), corner_vertices, max_corners) ||
+        !mesh_index_buffer(starts.get(), polygon_starts, scene_model::mesh_triangle_limit + 1) ||
+        polygon_starts.empty() || polygon_starts[0] != 0 || polygon_starts.back() != corner_vertices.size())
+        return science_error("blender: invalid packed polygon mesh");
+
+    // Validate the whole mesh before passing any slices to the tessellator.
+    for (uint32_t vertex : corner_vertices)
+        if (vertex >= xyz.size() / 3) return science_error("blender: polygon vertex index is out of range");
+    for (size_t i = 1; i < polygon_starts.size(); ++i) {
+        uint32_t first = polygon_starts[i - 1], end = polygon_starts[i];
+        if (end < first || end > corner_vertices.size() || end - first < 3 || end - first > max_polygon_corners)
+            return science_error("blender: invalid polygon corner range");
+    }
+
+    const size_t triangle_corners = 3 * (corner_vertices.size() - 2 * (polygon_starts.size() - 1));
+    lam::ArrayList<unsigned> triangles;
+    lam::ArrayList<unsigned> local_triangles;
+    if (!triangles.reserve(triangle_corners)) return ItemError;
+    double polygon[3 * max_polygon_corners];
+    for (size_t i = 1; i < polygon_starts.size(); ++i) {
+        uint32_t first = polygon_starts[i - 1], count = polygon_starts[i] - first;
+        for (uint32_t corner = 0; corner < count; ++corner)
+            memcpy(polygon + 3 * corner, xyz.data() + 3 * corner_vertices[first + corner], 3 * sizeof(double));
+        local_triangles.clear();
+        if (const char* error = lam::tessellate_simple_polygon(polygon, count, local_triangles, decimal_geometry_sign))
+            return science_error(error);
+        for (unsigned corner : local_triangles) triangles.append(first + corner);
+    }
+    ArrayNum* result = array_int_new(triangles.size());
+    if (!result) return ItemError;
+    for (size_t i = 0; i < triangles.size(); ++i) result->items[i] = triangles[i];
+    return {.array_num = result};
+}
+
+#if !defined(LAMBDA_WASM)
+namespace {
+
+struct BooleanInputBuffers {
+    lam::ArrayList<double> positions, uvs, normals, uvs1;
+    lam::ArrayList<uint32_t> indices, faces;
+
+    scene_model::TriangleSurface surface() const {
+        return {positions.data(), positions.size()/3, indices.data(), indices.size()/3,
+                faces.empty() ? nullptr : faces.data(), uvs.empty() ? nullptr : uvs.data(),
+                normals.empty() ? nullptr : normals.data(), uvs1.empty() ? nullptr : uvs1.data()};
+    }
+};
+
+bool mesh_read_positions_and_indices(Item input, BooleanInputBuffers& buffers) {
+    RootFrame roots(1);
+    Rooted<Item> source(roots, input);
+    return mesh_real_buffer(item_at(source.get(), 0), buffers.positions, scene_model::mesh_vertex_limit * 3) &&
+        mesh_index_buffer(item_at(source.get(), 1), buffers.indices, scene_model::mesh_triangle_limit * 3) &&
+        buffers.positions.size() % 3 == 0 && buffers.indices.size() % 3 == 0;
+}
+
+bool boolean_read_surface(Item input, BooleanInputBuffers& buffers) {
+    const int64_t fields = fn_len(input);
+    if (fields != 5 && fields != 6) return false;
+    RootFrame roots(2);
+    Rooted<Item> source(roots, input), attribute(roots, ItemNull);
+    if (!mesh_read_positions_and_indices(source.get(), buffers) ||
+        !mesh_index_buffer(item_at(source.get(), 2), buffers.faces, scene_model::mesh_triangle_limit) ||
+        buffers.indices.size() / 3 != buffers.faces.size()) return false;
+    attribute.set(item_at(source.get(), 3));
+    if (get_type_id(attribute.get()) != LMD_TYPE_NULL &&
+        (!mesh_real_buffer(attribute.get(), buffers.uvs, scene_model::mesh_triangle_limit * 6) ||
+         buffers.uvs.size() != buffers.indices.size() * 2)) return false;
+    attribute.set(item_at(source.get(), 4));
+    if (get_type_id(attribute.get()) != LMD_TYPE_NULL &&
+        (!mesh_real_buffer(attribute.get(), buffers.normals, scene_model::mesh_triangle_limit * 9) ||
+         buffers.normals.size() != buffers.indices.size() * 3)) return false;
+    if (fields == 5) return true;
+    attribute.set(item_at(source.get(), 5));
+    return get_type_id(attribute.get()) == LMD_TYPE_NULL ||
+        (mesh_real_buffer(attribute.get(), buffers.uvs1, scene_model::mesh_triangle_limit * 6) &&
+         buffers.uvs1.size() == buffers.indices.size() * 2);
+}
+
+template<class Integer>
+ArrayNum* boolean_box_indices(const lam::ArrayList<Integer>& input) {
+    ArrayNum* result = array_int_new(input.size());
+    if (!result) return nullptr;
+    for (size_t i = 0; i < input.size(); ++i) result->items[i] = input[i];
+    return result;
+}
+
+ArrayNum* boolean_box_reals(const lam::ArrayList<double>& input) {
+    ArrayNum* result = array_num_new(ELEM_FLOAT64, input.size());
+    if (result && !input.empty()) memcpy(result->float_items,input.data(),input.size()*sizeof(double));
+    return result;
+}
+
+Item mesh_box_result(const scene_model::BooleanResult& output) {
+    RootFrame roots(8);
+    Rooted<ArrayNum*> positions(roots, boolean_box_reals(output.positions));
+    Rooted<ArrayNum*> indices(roots, boolean_box_indices(output.indices));
+    Rooted<ArrayNum*> faces(roots, boolean_box_indices(output.source_faces));
+    Rooted<ArrayNum*> objects(roots, boolean_box_indices(output.source_meshes));
+    Rooted<ArrayNum*> uvs(roots, boolean_box_reals(output.corner_uvs));
+    Rooted<ArrayNum*> normals(roots, boolean_box_reals(output.corner_normals));
+    Rooted<ArrayNum*> uvs1(roots, output.corner_uvs1.empty() ? nullptr : boolean_box_reals(output.corner_uvs1));
+    Rooted<Array*> packed(roots, array_plain());
+    if (!normals.get() || !positions.get() || !indices.get() || !faces.get() || !objects.get() || !uvs.get() ||
+        (!output.corner_uvs1.empty() && !uvs1.get()) || !packed.get()) return ItemError;
+    ArrayNum* buffers[] = {positions.get(), indices.get(), faces.get(), objects.get(), uvs.get(), normals.get()};
+    for (ArrayNum* buffer : buffers)
+        array_push_verbatim(packed.get(), Item{.array_num = buffer});
+    if (uvs1.get()) array_push_verbatim(packed.get(), Item{.array_num = uvs1.get()});
+    return {.array = packed.get()};
+}
+
+}  // namespace
+
+Item fn_math_mesh_boolean(Item target, Item operand, Item operation) {
+    GUARD_ERROR3(target, operand, operation);
+    if (get_type_id(operation) != LMD_TYPE_INT)
+        return science_error("mesh Boolean: expected operation 0, 1 or 2");
+    const int64_t code = lambda_int_item_to_lane(operation.item);
+    if (code < 0 || code > 2) return science_error("mesh Boolean: expected operation 0, 1 or 2");
+
+    RootFrame roots(2);
+    Rooted<Item> a(roots, target), b(roots, operand);
+    BooleanInputBuffers left, right;
+    if (!boolean_read_surface(a.get(), left) || !boolean_read_surface(b.get(), right))
+        return science_error("mesh Boolean: invalid packed surface");
+    scene_model::BooleanResult output;
+    const char* error = scene_model::mesh_boolean(left.surface(), right.surface(),
+        static_cast<scene_model::BooleanOperation>(code), output);
+    if (error) return science_error(error);
+
+    return mesh_box_result(output);
+}
+
+Item fn_math_mesh_triangle_edges(Item indices, Item vertex_count) {
+    GUARD_ERROR2(indices, vertex_count);
+    if (get_type_id(vertex_count) != LMD_TYPE_INT)
+        return science_error("mesh triangle edges: expected a vertex count");
+    const int64_t vertices = lambda_int_item_to_lane(vertex_count.item);
+    RootFrame roots(4);
+    Rooted<Item> source(roots, indices);
+    lam::ArrayList<uint32_t> corners;
+    if (vertices < 0 || vertices > static_cast<int64_t>(scene_model::mesh_vertex_limit) ||
+        !mesh_index_buffer(source.get(), corners, 3 * scene_model::mesh_triangle_limit))
+        return science_error("mesh triangle edges: invalid index buffer or vertex count");
+
+    scene_model::TriangleEdges topology;
+    if (const char* error = scene_model::mesh_triangle_edges(corners.data(), corners.size(), vertices, topology))
+        return science_error(error);
+    Rooted<ArrayNum*> endpoints(roots, boolean_box_indices(topology.endpoints));
+    Rooted<ArrayNum*> corner_edges(roots, boolean_box_indices(topology.corner_edges));
+    Rooted<Array*> result(roots, array_plain());
+    if (!endpoints.get() || !corner_edges.get() || !result.get()) return ItemError;
+    array_push_verbatim(result.get(), Item{.array_num = endpoints.get()});
+    array_push_verbatim(result.get(), Item{.array_num = corner_edges.get()});
+    return {.array = result.get()};
+}
+
+Item fn_math_mesh_polygon_normals(Item layout) {
+    GUARD_ERROR1(layout);
+    RootFrame roots(4);
+    Rooted<Item> source(roots, layout);
+    constexpr size_t max_corners = 3 * scene_model::mesh_triangle_limit;
+    lam::ArrayList<double> xyz;
+    lam::ArrayList<uint32_t> vertices, edges, offsets, smooth;
+    if (fn_len(source.get()) != 5 ||
+        !mesh_real_buffer(item_at(source.get(), 0), xyz, scene_model::mesh_vertex_limit * 3) || xyz.size() % 3 ||
+        !mesh_index_buffer(item_at(source.get(), 1), vertices, max_corners) ||
+        !mesh_index_buffer(item_at(source.get(), 2), edges, max_corners) || edges.size() != vertices.size() ||
+        !mesh_index_buffer(item_at(source.get(), 3), offsets, scene_model::mesh_triangle_limit + 1) ||
+        !mesh_index_buffer(item_at(source.get(), 4), smooth, scene_model::mesh_triangle_limit) ||
+        offsets.size() != smooth.size() + 1)
+        return science_error("mesh normals: invalid packed polygon mesh");
+    const scene_model::PolygonShading mesh{xyz.data(), xyz.size()/3, vertices.data(), edges.data(), vertices.size(),
+                                          offsets.data(), smooth.data(), smooth.size()};
+    scene_model::SurfaceNormals normals;
+    if (const char* error = scene_model::polygon_normals(mesh, normals)) return science_error(error);
+    Rooted<ArrayNum*> corner(roots, boolean_box_reals(normals.corners));
+    Rooted<ArrayNum*> point(roots, boolean_box_reals(normals.points));
+    Rooted<Array*> packed(roots, array_plain());
+    if (!corner.get() || !point.get() || !packed.get()) return ItemError;
+    array_push_verbatim(packed.get(), Item{.array_num = corner.get()});
+    array_push_verbatim(packed.get(), Item{.array_num = point.get()});
+    return {.array = packed.get()};
+}
+
+Item fn_math_mesh_triangle_draw(Item surface, Item material) {
+    GUARD_ERROR2(surface, material);
+    if (get_type_id(material) != LMD_TYPE_INT)
+        return science_error("mesh triangle draw: expected a material slot");
+    const int64_t slot = lambda_int_item_to_lane(material.item);
+    RootFrame roots(6);
+    Rooted<Item> source(roots, surface);
+    BooleanInputBuffers input;
+    if (slot < 0 || slot > UINT32_MAX || !boolean_read_surface(source.get(), input))
+        return science_error("mesh triangle draw: invalid surface or material slot");
+    scene_model::TriangleDraw draw;
+    if (const char* error = scene_model::draw_triangles(input.surface(), static_cast<uint32_t>(slot), draw))
+        return science_error(error);
+    Rooted<ArrayNum*> positions(roots, boolean_box_reals(draw.positions));
+    Rooted<ArrayNum*> normals(roots, boolean_box_reals(draw.normals));
+    Rooted<ArrayNum*> uvs(roots, boolean_box_reals(draw.uvs));
+    Rooted<ArrayNum*> uvs1(roots, draw.uvs1.empty() ? nullptr : boolean_box_reals(draw.uvs1));
+    Rooted<Array*> result(roots, array_plain());
+    if (!positions.get() || !normals.get() || !uvs.get() ||
+        (!draw.uvs1.empty() && !uvs1.get()) || !result.get()) return ItemError;
+    ArrayNum* buffers[] = {positions.get(), normals.get(), uvs.get()};
+    for (ArrayNum* buffer : buffers)
+        array_push_verbatim(result.get(), Item{.array_num = buffer});
+    if (uvs1.get()) array_push_verbatim(result.get(), Item{.array_num = uvs1.get()});
+    return {.array = result.get()};
+}
+
+Item fn_math_mesh_triangle_ray(Item surface, Item origin, Item direction, Item distance) {
+    GUARD_ERROR3(surface, origin, direction);
+    GUARD_ERROR1(distance);
+    RootFrame roots(3);
+    Rooted<Item> source(roots, surface), start(roots, origin), heading(roots, direction);
+    double limit;
+    lam::ArrayList<double> point, ray;
+    BooleanInputBuffers input;
+    const int64_t fields = fn_len(source.get());
+    if (!science_real(distance, &limit) || limit < 0 ||
+        !mesh_real_buffer(start.get(), point, 3) || point.size() != 3 ||
+        !mesh_real_buffer(heading.get(), ray, 3) || ray.size() != 3 ||
+        (ray[0] == 0 && ray[1] == 0 && ray[2] == 0) ||
+        (fields != 5 && fields != 6) || !mesh_read_positions_and_indices(source.get(), input))
+        return science_error("mesh triangle ray: invalid surface or ray");
+    scene_model::MeshRayHit hit;
+    if (const char* error = scene_model::ray_cast_triangles(input.surface(), point.data(), ray.data(), limit, hit))
+        return science_error(error);
+    if (!hit.hit) return ItemNull;
+    const double components[] = {static_cast<double>(hit.triangle), hit.distance,
+                                 hit.normal[0], hit.normal[1], hit.normal[2]};
+    ArrayNum* result = array_num_new(ELEM_FLOAT64, 5);
+    if (!result) return ItemError;
+    memcpy(result->float_items, components, sizeof(components));
+    return {.array_num = result};
+}
+
+Item fn_math_mesh_bevel(Item polygons, Item width, Item segments) {
+    GUARD_ERROR3(polygons, width, segments);
+    double offset;
+    const int64_t fields = fn_len(polygons);
+    if (!science_real(width, &offset) || (fields != 3 && (fields < 5 || fields > 7)))
+        return science_error("mesh bevel: expected a packed polygon surface and finite width");
+    RootFrame inputs(3);
+    Rooted<Item> source(inputs, polygons), profile(inputs, segments), endpoints(inputs, ItemNull);
+    int64_t count;
+    lam::ArrayList<scene_model::BevelEdge> selected;
+    bool clamp_overlap = true;
+    if (get_type_id(profile.get()) == LMD_TYPE_INT) {
+        count = lambda_int_item_to_lane(profile.get().item);
+    } else {
+        const int64_t length = vector_length(profile.get());
+        if (length < 2 || length > 4 || vector_is_ndim(profile.get()) ||
+            !science_int_at(profile.get(),0,&count))
+            return science_error("mesh bevel: invalid segment and overlap settings");
+        const Item second = vector_get(profile.get(),1);
+        if (get_type_id(second) == LMD_TYPE_BOOL && length < 4) {
+            clamp_overlap = it2b(second);
+            if (length == 3) {
+                endpoints.set(vector_get(profile.get(),2));
+                const int64_t n = vector_length(endpoints.get());
+                if (n < 2 || n % 2 || n > 2*static_cast<int64_t>(scene_model::max_bevel_selected_edges) ||
+                    vector_is_ndim(endpoints.get()) || !selected.reserve(n/2))
+                    return science_error("mesh bevel: expected one to 64 endpoint pairs");
+                for (int64_t i = 0; i < n; i += 2) {
+                    int64_t a, b;
+                    if (!science_int_at(endpoints.get(),i,&a) || !science_int_at(endpoints.get(),i+1,&b) ||
+                        a < 0 || b < 0 || a > UINT32_MAX || b > UINT32_MAX ||
+                        !selected.append({static_cast<uint32_t>(a),static_cast<uint32_t>(b)}))
+                        return science_error("mesh bevel: invalid selected edge endpoints");
+                }
+            }
+        } else {
+            int64_t a, b;
+            if (length < 3 || !science_int_at(profile.get(),1,&a) || !science_int_at(profile.get(),2,&b) ||
+                a < 0 || b < 0 || a > UINT32_MAX || b > UINT32_MAX ||
+                !selected.append({static_cast<uint32_t>(a),static_cast<uint32_t>(b)}))
+                return science_error("mesh bevel: invalid selected edge endpoints");
+            if (length == 4) {
+                const Item clamp = vector_get(profile.get(),3);
+                if (get_type_id(clamp) != LMD_TYPE_BOOL)
+                    return science_error("mesh bevel: expected a Boolean overlap flag");
+                clamp_overlap = it2b(clamp);
+            }
+        }
+    }
+    if (count < 1 || count > scene_model::max_bevel_segments)
+        return science_error("mesh bevel: expected a segment count from 1 to 32");
+    lam::ArrayList<double> positions, uvs, uvs1;
+    lam::ArrayList<uint32_t> corners, offsets, materials;
+    if (!mesh_real_buffer(item_at(source.get(), 0), positions, 4096 * 3) ||
+        !mesh_index_buffer(item_at(source.get(), 1), corners, 12288) ||
+        !mesh_index_buffer(item_at(source.get(), 2), offsets, 4097) ||
+        positions.size() % 3 || offsets.empty())
+        return science_error("mesh bevel: invalid packed polygon surface");
+    bool loop_slide = true;
+    if (fields >= 5) {
+        const Item slide = item_at(source.get(),4);
+        if (get_type_id(slide) != LMD_TYPE_BOOL ||
+            !mesh_index_buffer(item_at(source.get(),3),materials,4096) ||
+            (!materials.empty() && materials.size() != offsets.size()-1))
+            return science_error("mesh bevel: invalid materials or loop slide flag");
+        loop_slide = it2b(slide);
+    }
+    if ((fields >= 6 && (!mesh_real_buffer(item_at(source.get(),5),uvs,2*12288) || uvs.size() != 2*corners.size())) ||
+        (fields == 7 && (!mesh_real_buffer(item_at(source.get(),6),uvs1,2*12288) || uvs1.size() != 2*corners.size())))
+        return science_error("mesh bevel: invalid corner UV buffer");
+    scene_model::BooleanResult output;
+    const scene_model::PolygonSurface surface{positions.data(),positions.size()/3,corners.data(),offsets.data(),
+        offsets.size()-1,corners.size(),materials.empty() ? nullptr : materials.data(),
+        uvs.empty() ? nullptr : uvs.data(), uvs1.empty() ? nullptr : uvs1.data()};
+    if (const char* error = scene_model::mesh_bevel(surface,offset,output,static_cast<unsigned>(count),
+        clamp_overlap,selected.data(),selected.size(),loop_slide)) return science_error(error);
+    return mesh_box_result(output);
+}
+
+#else
+Item fn_math_mesh_bevel(Item, Item, Item) {
+    return science_error("mesh bevel is unavailable in this runtime profile");
+}
+
+Item fn_math_mesh_boolean(Item, Item, Item) {
+    return science_error("mesh Boolean is unavailable in this runtime profile");
+}
+
+Item fn_math_mesh_triangle_edges(Item, Item) {
+    return science_error("mesh triangle edges are unavailable in this runtime profile");
+}
+
+Item fn_math_mesh_polygon_normals(Item) {
+    return science_error("mesh polygon normals require the native geometry runtime");
+}
+
+Item fn_math_mesh_triangle_draw(Item, Item) {
+    return science_error("mesh triangle draw is unavailable in this runtime profile");
+}
+
+Item fn_math_mesh_triangle_ray(Item, Item, Item, Item) {
+    return science_error("mesh triangle ray is unavailable in this runtime profile");
+}
+#endif
 
 Item fn_math_transform_buffer(Item matrix, Item positions, Item normals) {
     GUARD_ERROR3(matrix, positions, normals);

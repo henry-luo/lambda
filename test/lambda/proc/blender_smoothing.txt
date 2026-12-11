@@ -1,0 +1,21 @@
+{
+  point: true,
+  indexed: true,
+  mixed: true,
+  same_winding: true,
+  nonmanifold: true,
+  cancelled: true,
+  edits: {
+    triangulate: true,
+    extrude: true,
+    attached: true,
+    solidify: true,
+    weld: true,
+    boolean: true
+  },
+  preview_export: {
+    draw: true,
+    glb: true,
+    custom: true
+  }
+}

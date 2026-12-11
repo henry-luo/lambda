@@ -1,0 +1,61 @@
+{
+  difference: true,
+  union: true,
+  intersection: true,
+  moved: true,
+  touching: true,
+  invalid_bevel: true,
+  bevel: true,
+  round: true,
+  clamp: true,
+  overlap_error: true,
+  selected_edge: true,
+  selected_edge_clamp: true,
+  stack: true,
+  export: true,
+  cycle: true,
+  transferred: true,
+  normals: true,
+  recovered: true,
+  selected_edges: {
+    geometry: true,
+    clamp: true,
+    empty: true,
+    unordered: true,
+    round: true,
+    errors: true
+  },
+  concave: {
+    geometry: true,
+    clamp: true,
+    round: true,
+    junctions: true,
+    atomic: true,
+    export: true
+  },
+  reverse_stack: {
+    geometry: true,
+    clamp: true,
+    round: true,
+    export: true,
+    snapshots: true
+  },
+  uvs: {
+    all: true,
+    selected: true,
+    glb: true,
+    errors: true
+  },
+  oblique: true,
+  picking: {
+    authored: true,
+    reflected: true,
+    collapsed: true,
+    cut: true,
+    movement: true,
+    visibility: true,
+    invalid: true
+  },
+  reference_trace: true,
+  lifecycle: true
+}

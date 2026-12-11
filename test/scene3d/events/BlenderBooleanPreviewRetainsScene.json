@@ -1,0 +1,610 @@
+{
+  "name": "BlenderBooleanPreviewRetainsScene",
+  "viewport": {
+    "width": 320,
+    "height": 240
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "click",
+      "target": {
+        "selector": "#start"
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#preview",
+      "name": "before"
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "name": "before"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#move"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "before",
+      "count": {
+        "min": 20
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "before",
+          "eq": 1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#move"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "before",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "before",
+          "eq": 2
+        },
+        "patch_geometry_uploads": {
+          "baseline": "before",
+          "eq": 2
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "before",
+          "eq": 0
+        }
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#preview",
+      "name": "steady"
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "name": "steady"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#noop"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#noop"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "steady",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_uploads": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "projection_patches": {
+          "baseline": "steady",
+          "eq": 0
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#prop"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#prop"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "steady",
+      "count": {
+        "min": 30
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_uploads": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "projection_patches": {
+          "baseline": "steady",
+          "eq": 1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#prop"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#prop"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "steady",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_uploads": {
+          "baseline": "steady",
+          "eq": 0
+        }
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#preview",
+      "name": "shared"
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "name": "shared"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#widen"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#widen"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "shared",
+      "count": {
+        "min": 15
+      },
+      "region": [
+        15,
+        13,
+        58,
+        36
+      ]
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "shared",
+      "count": {
+        "min": 15
+      },
+      "region": [
+        90,
+        13,
+        55,
+        36
+      ]
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "shared",
+          "eq": 1
+        },
+        "patch_geometry_consumers": {
+          "baseline": "shared",
+          "eq": 2
+        },
+        "patch_geometry_uploads": {
+          "baseline": "shared",
+          "eq": 1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#widen"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#widen"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "shared",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "shared",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "shared",
+          "eq": 2
+        },
+        "patch_geometry_consumers": {
+          "baseline": "shared",
+          "eq": 4
+        },
+        "patch_geometry_uploads": {
+          "baseline": "shared",
+          "eq": 2
+        }
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#preview",
+      "name": "deletion"
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "name": "deletion"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#delete"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#delete"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "deletion",
+      "count": {
+        "min": 20
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "deletion",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "deletion",
+          "eq": 0
+        },
+        "patch_removed_branches": {
+          "baseline": "deletion",
+          "eq": 1
+        },
+        "patch_geometry_removed": {
+          "baseline": "deletion",
+          "eq": 1
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "deletion",
+          "max": -1
+        },
+        "graphics.resources": {
+          "baseline": "deletion",
+          "max": -1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#delete"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#delete"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "deletion",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "deletion",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "deletion",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "deletion",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "deletion",
+          "eq": 0
+        },
+        "patch_added_branches": {
+          "baseline": "deletion",
+          "eq": 1
+        },
+        "patch_geometry_added": {
+          "baseline": "deletion",
+          "eq": 1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#bad"
+      }
+    },
+    {
+      "type": "assert_attribute",
+      "target": {
+        "selector": "#bad"
+      },
+      "attribute": "data-check",
+      "equals": "true"
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "steady",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.gpu_bytes": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "graphics.resources": {
+          "baseline": "steady",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "steady",
+          "eq": 2
+        }
+      }
+    }
+  ]
+}

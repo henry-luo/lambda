@@ -157,6 +157,15 @@ native gate (`temp/glb-vrm/retained-material-focused.log`,
 that run; the later stable-source gate passes 185 viewer and 671 native tests
 (`temp/glb-vrm/scene3d-mtoon-final.log`).
 
+**Camera lens followed by material replacement, 2026-12-12.** The subsequent
+material edit rebuilt the projection because the fast camera path advanced
+the source epoch while the camera branch kept its prior generation. The
+resource patch accepts an equivalent visual fingerprint on branches without
+resource scopes or hidden definitions. The new package replay passes all
+17 events and 10 assertions. Camera scale and material coverage change pixels,
+retain the projection, and require zero patch geometry uploads. [Blender
+expansion replay](../test/scene3d/events/BlenderExpansionUpdatesCameraMaterialAndMirror.json)
+
 <a id="ri-316"></a>
 
 ### RI-316 — Retained skin-bind replay rebuilds the scene projection

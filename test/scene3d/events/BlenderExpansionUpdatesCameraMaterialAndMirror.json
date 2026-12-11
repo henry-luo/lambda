@@ -1,0 +1,153 @@
+{
+  "name": "BlenderExpansionUpdatesCameraMaterialAndMirror",
+  "viewport": {
+    "width": 480,
+    "height": 240
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "click",
+      "target": {
+        "selector": "#start"
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#preview",
+      "name": "initial"
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "name": "initial"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#zoom"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "initial",
+      "count": {
+        "min": 500
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "initial",
+          "eq": 0
+        },
+        "patch_geometry_uploads": {
+          "baseline": "initial",
+          "eq": 0
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#zoom"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "initial",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#mask"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "initial",
+      "count": {
+        "min": 500
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "initial",
+          "eq": 0
+        },
+        "patch_geometry_uploads": {
+          "baseline": "initial",
+          "eq": 0
+        },
+        "patch_material_edits": {
+          "baseline": "initial",
+          "eq": 1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#mask"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "initial",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#mirror"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "initial",
+      "count": {
+        "min": 500
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#mirror"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "initial",
+      "count": {
+        "eq": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  empty: true,
+  shared_mesh: [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true],
+  geometry_and_context: [true, true, true, true, true, true, true, true, true, true, true, true, true],
+  materials_and_hierarchy: [true, true, true, true, true, true, true, true],
+  edited_data: [true, true, true, true, true, true],
+  authored_polygons: [true, true, true, true, true, true, true]
+}

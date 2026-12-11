@@ -1,0 +1,105 @@
+{
+  "name": "BlenderSmoothingUpdatesRetainedNormals",
+  "viewport": {
+    "width": 320,
+    "height": 240
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "click",
+      "target": {
+        "selector": "#start"
+      }
+    },
+    {
+      "type": "snapshot_surface",
+      "source": "scene",
+      "target": "#preview",
+      "name": "before"
+    },
+    {
+      "type": "snapshot_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "name": "before"
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#shade"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "before",
+      "count": {
+        "min": 20
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "before",
+          "eq": 1
+        },
+        "patch_geometry_uploads": {
+          "baseline": "before",
+          "eq": 1
+        }
+      }
+    },
+    {
+      "type": "click",
+      "target": {
+        "selector": "#shade"
+      }
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#preview",
+      "reference": "before",
+      "count": {
+        "eq": 0
+      }
+    },
+    {
+      "type": "assert_render_stats",
+      "source": "scene",
+      "target": "#preview",
+      "fields": {
+        "projection_generation": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "shader_links": {
+          "baseline": "before",
+          "eq": 0
+        },
+        "patch_geometry_edits": {
+          "baseline": "before",
+          "eq": 2
+        },
+        "patch_geometry_uploads": {
+          "baseline": "before",
+          "eq": 2
+        }
+      }
+    }
+  ]
+}

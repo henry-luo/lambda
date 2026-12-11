@@ -70,6 +70,7 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 | `chart` | `lambda.chart.chart`, `lambda.chart.vega`, `lambda.chart.wordcloud` | Library | Declarative SVG charts, scientific analysis and native 3D figures | No command of its own; `lambda render` and `lambda view` display a script whose result is a chart |
 | `map` | `lambda.map` | Library, initial offline subset | Native `<geomap>` viewports with typed GeoJSON, camera interaction, feature queries and vector export | `lambda render` and `lambda view` display a script whose result is a map |
 | `scene` | `lambda.scene` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading and animation, GLSL shader materials and GPU simulations; see [§27](#27-scene--native-scenes) | `lambda view` / `render` on a script; `lambda demo dreamhome` |
+| `scene.blender` | `lambda.scene.blender` | Headless modeling and Radiant preview | Blender 4.5-style mesh and scene authoring, evaluated modifier stacks and GLB export. See [Blender scene authoring](#blender-scene-authoring) | `lambda run` on an authoring script |
 | `scene3d.runtime` | `lambda.scene.runtime` | Initial native coordinator | Live scene play/pause, bounded fixed stepping, authored-state seek/reset, time scale and runtime snapshots; see [runtime controls](#live-runtime-controls) | Event handlers in `lambda view` |
 | `scene3d.viewer` | `lambda.scene.viewer` | Native macOS profile | Retained pointer, keyboard and toolbar camera controls over a Scene3D DOM node (**D9.5.6**) | Lambda Scene3D demo views |
 | `scene3d.outdoor` | `lambda.scene.outdoor` | Native macOS profile | Fog, thin-foliage lighting, shared lit wind and physical ripple-water helpers; see [Outdoor Scene3D](Lambda_Scene3d_Outdoor.md) | `lambda view test/demo/scene3d/outdoors.ls` |
@@ -2800,6 +2801,51 @@ degrees. CSS determines the viewport size; `viewBox` and
 imported mesh while preserving its ability to receive shadows. Omitting the
 option leaves the meshes' existing flags unchanged. Asset loading constructs a
 scene value under S12.1.1v5; rendering crosses the D9.5.6v2 host boundary.
+
+### Blender scene authoring
+
+Import `lambda.scene.blender` to build an editable, headless scene with Lambda
+Script operations corresponding to Blender's data API. Sessions own mesh,
+object, collection and material IDs. Use `bpy.depsgraph(s)` to inspect
+evaluated geometry, `bpy.ray_cast(graph, origin, direction)` to find a surface
+in Blender world coordinates, and `bpy.encode_glb(s)` to export the model. Use
+`bpy.to_scene(s, camera)` to preview it in Radiant. For repeated edits, pass
+the prior snapshot to `bpy.scene_snapshot(graph, camera, prior)` and publish
+the result with `lambda.scene.blender.preview.update`. The supported settings
+and data types are listed in the
+[Blender compatibility profile](../vibe/Lambda_Pkg_Scene_Blender.md#implemented-authoring-surface).
+Meshes support two named corner UV layers. Use `mesh_uv_layer_new` and
+`mesh_uv_layer_set` to author them, then select a render layer or bind a
+Principled texture to a layer name through `material_set_image`.
+
+Blender’s editor UI and add-ons are outside the headless profile. Edit selected
+vertices and faces with `mesh_translate`, `mesh_reverse_faces` and
+`mesh_delete_faces`. Add a local-axis `'mirror'` or use angle selection and
+generated-face material slots on `'bevel'`. Use `modifier_apply` to bake the
+first stack entry when it is enabled. Set material coverage and Principled factors through
+`material_set_surface` and `material_set_principled`. Use `camera_new` and
+`camera_set` for centered perspective and orthographic cameras.
+
+Save this example as `bracket.ls` and run `lambda run bracket.ls`. It writes
+`bracket.glb` with a rectangular bore and a bevel on the exposed edges.
+`loop_slide:false` keeps the bevel width fixed across the planar contours
+recovered from the Boolean result.
+
+```lambda
+import bpy: lambda.scene.blender
+
+pn main() {
+    var s = bpy.new_session()^
+    let bracket = bpy.primitive_cube_add(s)^
+    bpy.object_set_transform(s, bracket, [0,0,0], [0,0,0], [2,1,0.5])^
+    let cutter = bpy.primitive_cube_add(s)^
+    bpy.object_set_transform(s, cutter, [0,0,0], [0,0,0], [0.5,0.4,2])^
+    bpy.object_set_visibility(s, cutter, true, true)^
+    bpy.modifier_new(s, bracket, 'boolean', {operand:cutter})^
+    bpy.modifier_new(s, bracket, 'bevel', {width:0.08, loop_slide:false})^
+    output(bpy.encode_glb(s)^, "bracket.glb")^
+}
+```
 
 ### Masked and reference-pose animation layers
 

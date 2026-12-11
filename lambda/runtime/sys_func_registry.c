@@ -1046,6 +1046,34 @@ SysFuncInfo sys_func_defs[] = {
      C_RET_ITEM, NULL, "fn_math_lstsq", FPTR(fn_math_lstsq), NULL, NULL, false, 0,
      false, &TYPE_ARRAY, true},
 
+    {SYSFUNC_MESH_BEVEL, "math_mesh_bevel", 3, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_bevel", FPTR(fn_math_mesh_bevel), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
+    {SYSFUNC_MESH_BOOLEAN, "math_mesh_boolean", 3, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_boolean", FPTR(fn_math_mesh_boolean), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
+    {SYSFUNC_MESH_TRIANGLE_EDGES, "math_mesh_triangle_edges", 2, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_triangle_edges", FPTR(fn_math_mesh_triangle_edges), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
+    {SYSFUNC_MESH_POLYGON_NORMALS, "math_mesh_polygon_normals", 1, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_polygon_normals", FPTR(fn_math_mesh_polygon_normals), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
+    {SYSFUNC_MESH_TRIANGLE_DRAW, "math_mesh_triangle_draw", 2, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_triangle_draw", FPTR(fn_math_mesh_triangle_draw), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
+    {SYSFUNC_MESH_TRIANGLE_RAY, "math_mesh_triangle_ray", 4, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_triangle_ray", FPTR(fn_math_mesh_triangle_ray), NULL, NULL, false, 0,
+     false, NULL, true},
+
+    {SYSFUNC_MESH_TESSELLATE, "math_mesh_tessellate", 3, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_mesh_tessellate", FPTR(fn_math_mesh_tessellate), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
     {SYSFUNC_ORIENT2D, "math_orient2d", 3, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_math_orient2d", FPTR(fn_math_orient2d), NULL, NULL, false, 0,
      false, &TYPE_INT, true},

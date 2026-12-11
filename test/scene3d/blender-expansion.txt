@@ -1,0 +1,14 @@
+<html
+  <head
+    <style
+      "html,body{margin:0}">>
+  <body
+    <div
+      <button id: "start",
+        "Build panel">
+      <button id: "zoom",
+        "Change camera scale">
+      <button id: "mask",
+        "Change material coverage">
+      <button id: "mirror",
+        "Mirror panel">>>>

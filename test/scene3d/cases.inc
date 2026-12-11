@@ -185,3 +185,7 @@
 {"ParticlesGpuTrailsRenderBoundedHistoryAndCopyAcrossReplay", "test/scene3d/particles-cpu.html", "test/scene3d/events/ParticlesGpuTrailsRenderBoundedHistoryAndCopyAcrossReplay.json", 23},
 {"ParticlesCpuSpawnCommandsCopyFutureBirthsAndResetTheirTransientState", "test/scene3d/particles-cpu.html", "test/scene3d/events/ParticlesCpuSpawnCommandsCopyFutureBirthsAndResetTheirTransientState.json", 20},
 {"ParticlesGpuSpawnCommandsCopyFutureBirthsAndResetTheirTransientState", "test/scene3d/particles-cpu.html", "test/scene3d/events/ParticlesGpuSpawnCommandsCopyFutureBirthsAndResetTheirTransientState.json", 20},
+{"BlenderBooleanPreviewRetainsScene", "test/scene3d/blender-preview.ls", "test/scene3d/events/BlenderBooleanPreviewRetainsScene.json", 48},
+{"BlenderSmoothingUpdatesRetainedNormals", "test/scene3d/blender-smoothing.ls", "test/scene3d/events/BlenderSmoothingUpdatesRetainedNormals.json", 9},
+{"BlenderUVUpdatesRetainedTexture", "test/scene3d/blender-uv.ls", "test/scene3d/events/BlenderUVUpdatesRetainedTexture.json", 17},
+{"BlenderExpansionUpdatesCameraMaterialAndMirror", "test/scene3d/blender-expansion.ls", "test/scene3d/events/BlenderExpansionUpdatesCameraMaterialAndMirror.json", 17},

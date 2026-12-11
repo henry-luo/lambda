@@ -80,6 +80,8 @@
     "lambda/dom",
     "lambda/dom/realm",
     "lambda/module/radiant",
+    "lambda/module/modeling",
+    "vendor/manifold/src",
     "test/hostobj_demo",
     "lambda/ts",
     "lambda/network",
@@ -132,11 +134,16 @@
     "lambda/runtime/http_module.cpp"
   ],
   "defines": [
+    "MANIFOLD_PAR=-1",
     "SQLITE_THREADSAFE=1",
     "SQLITE_OMIT_LOAD_EXTENSION",
     "LAMBDA_NODE_MODULES_DYNAMIC_ONLY=1"
   ],
   "file_rules": [
+    {
+      "files": ["vendor/manifold/src/**.cpp"],
+      "build_options": ["-Wno-unused-const-variable", "-Wno-unused-but-set-variable"]
+    },
     {
       "files": [
         "${input_root}/lambda/input/**",
@@ -159,7 +166,8 @@
     "lib/re2",
     "lib/font/woff2/include",
     "${input_root}/build/deps/thorvg/include",
-    "build/deps/connectivity/include"
+    "build/deps/connectivity/include",
+    "vendor/manifold/include"
   ],
   "libraries": [
     {
@@ -541,6 +549,8 @@
         "lambda/ts/*.cpp",
         "lambda/runtime/*.cpp",
         "lambda/runtime/mir/*.cpp",
+        "lambda/module/modeling/*.cpp",
+        "vendor/manifold/src/*.cpp",
         "lambda/runtime/gc/*.c",
         "lambda/runtime/grammar/*.cpp",
         "lambda/validator/*.cpp"
@@ -629,7 +639,14 @@
         "mbedx509",
         "mbedcrypto"
       ],
+      "file_rules": [
+        {
+          "files": ["vendor/manifold/src/**.cpp"],
+          "build_options": ["-Wno-unused-const-variable", "-Wno-unused-but-set-variable"]
+        }
+      ],
       "defines": [
+        "MANIFOLD_PAR=-1",
         "UTF8PROC_STATIC"
       ],
       "link": "static",
@@ -1193,6 +1210,8 @@
         "lib/font",
         "lib/font/woff2",
         "lambda/runtime/mir",
+        "lambda/module/modeling",
+        "vendor/manifold/src",
         "lambda/devtools"
       ],
       "source_files": [
@@ -1217,7 +1236,8 @@
         "lambda/mir",
         "lib/re2",
         "lib/font/woff2/include",
-        "${input_root}/build/deps/thorvg/include"
+        "${input_root}/build/deps/thorvg/include",
+        "vendor/manifold/include"
       ],
       "exclude_libraries": [
         "glfw"
@@ -1231,6 +1251,7 @@
         "Carbon"
       ],
       "defines": [
+        "MANIFOLD_PAR=-1",
         "LAMBDA_HEADLESS",
         "LAMBDA_NO_JS",
         "LAMBDA_NO_JUBE",
@@ -1440,7 +1461,8 @@
       "output": "lambda.exe",
       "compiler": "clang",
       "includes": [
-        "win-native-deps/include"
+        "win-native-deps/include",
+        "vendor/manifold/include"
       ],
       "exclude_source_files": [
         "lib/clock_compat.c",
