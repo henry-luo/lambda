@@ -1,4 +1,5 @@
 #include "transpiler.hpp"
+#include "ast.hpp"
 #include "ast_build.hpp"
 #include "lambda-number-types.hpp"
 
@@ -214,6 +215,43 @@ static bool static_const_item_from_node(const ConstMaterializeCtx* cx, AstNode* 
     return false;
 }
 
+bool lambda_is_literal_text_table(AstNode* node) {
+    if (!node || node->node_type != AST_NODE_ARRAY) return false;
+    for (AstNode* item = ((AstArrayNode*)node)->item; item; item = item->next) {
+        AstNode* leaf = ast_unwrap_primary_to_leaf(item);
+        if (!leaf || leaf->node_type != AST_NODE_PRIMARY ||
+                !leaf->type || leaf->type->type_id != LMD_TYPE_STRING || !leaf->type->is_literal) return false;
+    }
+    return true;
+}
+
+static void publish_const_container(Transpiler* tp, AstNode* node, Item value) {
+    if (!arraylist_append(tp->const_list, value.container)) return;
+    node->const_index = (uint32_t)(tp->const_list->length - 1);
+    node->const_kind = AST_CONST_POOLED;
+}
+
+void lambda_materialize_contains_tables(Transpiler* tp) {
+    if (!tp->ast_index.nodes || !tp->pool || !tp->const_list) return;
+    ConstMaterializeCtx cx = {tp->pool, tp->source};
+    for (AstNodeId id = 0; id < tp->ast_index.count; id++) {
+        AstNode* node = tp->ast_index.nodes[id];
+        if (!node || node->node_type != AST_NODE_CALL_EXPR) continue;
+        LambdaAstCallNode* call = (LambdaAstCallNode*)node;
+        AstNode* callee = ast_unwrap_primary_to_leaf(call->function);
+        if (!callee || callee->node_type != AST_NODE_SYS_FUNC ||
+                ((AstSysFuncNode*)callee)->fn_info->fn != SYSFUNC_CONTAINS ||
+                call->pipe_inject || ast_call_has_named_args(call)) continue;
+        AstNode* table = ast_unwrap_primary_to_leaf(call->argument);
+        if (!table || table->const_kind != AST_CONST_NONE || !lambda_is_literal_text_table(table)) continue;
+        // contains only reads this table. Both tiers can borrow the literal
+        // without constructing a fresh array for each call (D7.6.5, D5.1.1).
+        Item value = ItemNull;
+        if (static_const_item_from_node(&cx, table, &value))
+            publish_const_container(tp, table, value);
+    }
+}
+
 // RC15/RC-P5a: a const container is a value the source already determines, so
 // it is *materialized* into the unit's pool -- never evaluated. This runs as its
 // own pass, before const-fold, so the folder's input stays expressions only and
@@ -234,9 +272,7 @@ bool lambda_const_materialize_script(Transpiler* tp) {
         if (!static_const_item_from_node(&cx, node, &value)) continue;
         TypeId tid = get_type_id(value);
         if (tid != LMD_TYPE_ARRAY && tid != LMD_TYPE_MAP) continue;
-        if (!arraylist_append(tp->const_list, value.container)) continue;
-        node->const_index = (uint32_t)(tp->const_list->length - 1);
-        node->const_kind = AST_CONST_POOLED;
+        publish_const_container(tp, node, value);
     }
     return true;
 }

@@ -5881,6 +5881,13 @@ static MirValue call(MvpCompiler* c, LambdaAstCallNode* node, bool discard) {
     int i = 0;
     for (; i < mvp_call_argument_count(node); i++) {
         AstNode* arg = mvp_call_argument(node, i);
+        if (i == 0 && info->fn == SYSFUNC_CONTAINS) {
+            AstNode* leaf = ast_unwrap_primary_to_leaf(arg);
+            if (lambda_is_literal_text_table(leaf)) {
+                MirValue table = pooled_constant(c, leaf, c->module->tp->const_list);
+                if (table.reg) { arguments[i] = table; continue; }
+            }
+        }
         // D7.6.5: a function that only reads its arguments keeps no second
         // observer, so a binding passes as a borrow instead of being captured.
         MvpBinding* borrowed = info->reads_args ? mvp_local_binding(c->module, arg) : NULL;
@@ -6012,6 +6019,40 @@ static MirValue nullable_array_literal(MvpCompiler* c, AstArrayNode* node, Type*
     return value(c, joined, LMD_TYPE_ARRAY, VALUE_REP_ITEM, &TYPE_ARRAY, node);
 }
 
+static bool copy_literal_array(MvpCompiler* c, AstArrayNode* node, MIR_reg_t array,
+        TypeId element, int64_t count) {
+    int width = element == LMD_TYPE_BOOL ? 1 : 8;
+    size_t bytes = (size_t)count * width;
+    Pool* pool = c->module->tp->pool;
+    // A large literal needs one bulk copy into its fresh owner, instead of
+    // generating a native register and store for each scalar (D5.1.1).
+    char* payload = (char*)pool_alloc(pool, bytes);
+    if (!payload) return false;
+    char* cursor = payload;
+    for (AstNode* item = node->item; item; item = item->next, cursor += width) {
+        AstPrimaryNode* leaf = (AstPrimaryNode*)ast_unwrap_primary_to_leaf(item);
+        if (element == LMD_TYPE_BOOL) {
+            if (leaf->literal_value_kind != AST_PRIMARY_LITERAL_VALUE_BOOL) { pool_free(pool, payload); return false; }
+            *cursor = leaf->literal_value != 0;
+        } else if (element == LMD_TYPE_FLOAT) {
+            memcpy(cursor, &((TypeFloat*)leaf->type)->double_val, width);
+        } else if (leaf->literal_value_kind == AST_PRIMARY_LITERAL_VALUE_INT) {
+            memcpy(cursor, &leaf->literal_value, width);
+        } else if (leaf->type != &LIT_INT) {
+            void* constant = c->module->tp->const_list->data[((TypeConst*)leaf->type)->const_index];
+            memcpy(cursor, constant, width);
+        } else {
+            pool_free(pool, payload);
+            return false;
+        }
+    }
+    MIR_reg_t data = em_load_at(&c->em, array, LAMBDA_GC_OFF_LIST_ITEMS, MIR_T_P, "literal_data");
+    MIR_reg_t source = em_load_const(&c->em, em_add_const(&c->em, payload), MIR_T_P);
+    em_call_3(&c->em, "memcpy", MIR_T_P,
+        MIR_T_P, reg(c, data), MIR_T_P, reg(c, source), MIR_T_I64, imm(c, bytes), false);
+    return true;
+}
+
 static MirValue array_literal(MvpCompiler* c, AstArrayNode* node, Type* destination) {
     if (!destination) destination = mvp_contextual_contract(c->module, (AstNode*)node);
     MirValue nullable = nullable_array_literal(c, node, destination);
@@ -6059,6 +6100,8 @@ static MirValue array_literal(MvpCompiler* c, AstArrayNode* node, Type* destinat
         literal_members &= leaf && leaf->node_type == AST_NODE_PRIMARY &&
             !((AstPrimaryNode*)leaf)->expr && leaf->type && leaf->type->is_literal;
     }
+    if (count >= 16 && literal_members && copy_literal_array(c, node, array, tid, count))
+        return result;
     // literal scalar stores cannot collect or expose the fresh owner. Keep
     // one buffer address instead of reloading an aliasable header after each store.
     MIR_reg_t literal_data = literal_members ? em_load_at(&c->em, array,
@@ -6091,7 +6134,7 @@ static MIR_reg_t literal_field_key(MvpCompiler* c, AstNamedNode* named) {
 }
 
 static void stage_literal_fields(MvpCompiler* c, AstMapNode* node,
-        MirValue* staged, MIR_reg_t* keys) {
+        MirValue* staged, MIR_reg_t* keys, bool stage_static_keys) {
     int i = 0;
     // stage every expression before construction; precise register roots keep
     // earlier fields alive across recursive producers (D6.3, S7.7.1).
@@ -6099,11 +6142,8 @@ static void stage_literal_fields(MvpCompiler* c, AstMapNode* node,
         AstNamedNode* named = item->node_type == AST_NODE_KEY_EXPR ? (AstNamedNode*)item : NULL;
         // nominal updates also store a spread as its raw value expression;
         // that node has no AstNamedNode key/flags payload.
-        if (keys && named) {
-            if (!named->is_spread) {
-                keys[i] = literal_field_key(c, named);
-            }
-        }
+        if (keys && named && !named->is_spread && (stage_static_keys || named->key))
+            keys[i] = literal_field_key(c, named);
         AstNode* source = named ? named->as : item;
         MirValue member = expression(c, source);
         AstNode* producer = ast_unwrap_primary_to_leaf(source);
@@ -6134,12 +6174,13 @@ struct MvpLiteralFields {
     MIR_reg_t* keys;
 };
 
-static MvpLiteralFields prepare_literal_fields(MvpCompiler* c, AstMapNode* node, bool dynamic) {
+static MvpLiteralFields prepare_literal_fields(MvpCompiler* c, AstMapNode* node, bool dynamic,
+        bool stage_static_keys = true) {
     MvpLiteralFields fields = {};
     fields.count = ast_linked_node_count(node->item);
     fields.values = (MirValue*)mem_alloc(fields.count * sizeof(MirValue), MEM_CAT_TEMP);
     fields.keys = dynamic ? (MIR_reg_t*)mem_calloc(fields.count, sizeof(MIR_reg_t), MEM_CAT_TEMP) : NULL;
-    stage_literal_fields(c, node, fields.values, fields.keys);
+    stage_literal_fields(c, node, fields.values, fields.keys, stage_static_keys);
     return fields;
 }
 
@@ -6162,22 +6203,65 @@ static void fill_dynamic_literal_fields(MvpCompiler* c, AstMapNode* node,
     }
 }
 
+static MirValue copy_scalar_map_literal(MvpCompiler* c, AstMapNode* node) {
+    if (node->const_kind != AST_CONST_POOLED) return {};
+    for (AstNode* field = node->item; field; field = field->next) {
+        AstNode* value = ast_unwrap_primary_to_leaf(((AstNamedNode*)field)->as);
+        if (!value || value->node_type != AST_NODE_PRIMARY || !value->type ||
+                ast_type_may_be_container(value->type)) return {};
+    }
+    // The existing constant pass owns these scalar payloads. Detach a fresh
+    // map so native consumers can still use the literal's local layout (D5.1.2).
+    MirValue pooled = pooled_constant(c, node, c->module->tp->const_list);
+    MIR_reg_t result = em_call_1(&c->em, "cow_prepare_write", MIR_T_I64,
+        MIR_T_I64, reg(c, pooled.reg), true);
+    MIR_label_t accepted = label(c);
+    branch(c, MIR_BNE, accepted, reg(c, operation(c, MIR_URSH, reg(c, result), imm(c, 56))), imm(c, LMD_TYPE_ERROR));
+    stage_error(c, result); mark(c, accepted);
+    return value(c, result, LMD_TYPE_MAP, VALUE_REP_ITEM, node->type, node);
+}
+
 static MirValue map_literal(MvpCompiler* c, AstMapNode* node, TypeMap* destination) {
     // inferred field types describe layout, not admission: a homogeneous
     // array may retain its first literal's type (D4.3.1).
     if (destination == &TYPE_MAP || destination == &TYPE_OBJECT ||
             (destination && !destination->is_trusted_contract)) destination = NULL;
     if (!destination) destination = mvp_contextual_map_contract(c->module, (AstNode*)node);
+    bool batch_dynamic = node->has_computed_key && ast_linked_node_count(node->item) <= 64;
+    if (batch_dynamic) {
+        // A single builder call keeps spreads and their error checks out of
+        // the generated instruction stream while retaining field order.
+        MvpLiteralFields fields = prepare_literal_fields(c, node, true, false);
+        MIR_op_t* operands = LAMBDA_ALLOCA(2 * fields.count, MIR_op_t);
+        int length = 0;
+        for (int i = 0; i < fields.count; i++) {
+            if (fields.keys[i]) operands[length++] = reg(c, fields.keys[i]);
+            operands[length++] = reg(c, convert(c, fields.values[i], VALUE_REP_ITEM).reg);
+        }
+        MIR_var_t parameters[] = {{MIR_T_P, "fields", 0}, {MIR_T_I64, "argument_count", 0}};
+        MIR_op_t args[] = {imm(c, (intptr_t)node->item), imm(c, length)};
+        MIR_reg_t result = em_emit_vararg_call(&c->em, "map_literal_build", MIR_T_I64,
+            1, 2, parameters, args, length, operands);
+        dispose_literal_fields(fields);
+        MIR_label_t accepted = label(c);
+        branch(c, MIR_BNE, accepted, reg(c, operation(c, MIR_URSH, reg(c, result), imm(c, 56))), imm(c, LMD_TYPE_ERROR));
+        stage_error(c, result); mark(c, accepted);
+        return value(c, result, LMD_TYPE_MAP, VALUE_REP_ITEM, &TYPE_MAP, node);
+    }
+    if (!destination && c->em.compact_code) {
+        MirValue copied = copy_scalar_map_literal(c, node);
+        if (copied.reg) return copied;
+    }
     MvpLiteralFields fields = prepare_literal_fields(c, node, node->has_computed_key);
     int count = fields.count;
     MIR_op_t* members = (MIR_op_t*)mem_alloc(count * sizeof(MIR_op_t), MEM_CAT_TEMP);
     MirValue* staged = fields.values;
-    MIR_reg_t* keys = fields.keys;
-    if (keys) {
-        // NameKey validation and spread are shared with dynamic element attributes.
+    if (fields.keys) {
+        // Bound the argument roots of the batch builder. Larger literals
+        // retain the ordinary per-field calls.
         MIR_reg_t owner = em_call_0(&c->em, "map_literal_begin", MIR_T_I64, true);
         value(c, owner, LMD_TYPE_MAP, VALUE_REP_ITEM, &TYPE_MAP);
-        fill_dynamic_literal_fields(c, node, owner, staged, keys);
+        fill_dynamic_literal_fields(c, node, owner, staged, fields.keys);
         dispose_literal_fields(fields); mem_free(members);
         return value(c, owner, LMD_TYPE_MAP, VALUE_REP_ITEM, &TYPE_MAP, node);
     }

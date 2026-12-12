@@ -2,8 +2,9 @@
 import util: ~~.util
 import font_decl: ~~.elements.font_decl
 import floats: ~~.floats
+import meta: .adapter_metadata
 
-pub let OPTIONS = ["font", "labelfont", "textfont", "labelsep", "justification", "skip", "labelformat"]
+pub let OPTIONS = meta.CAPTION_OPTIONS
 let FONTS = {small: "font-size:90%;", footnotesize: "font-size:80%;",
     scriptsize: "font-size:70%;", normalsize: "font-size:100%;",
     large: "font-size:120%;", bf: "font-weight:bold;", it: "font-style:italic;",

@@ -2,7 +2,7 @@
 import reader: .reader
 import stream: .stream
 import expansion: .expansion
-import registry: lambda.doc.latex.packages.registry
+import catalog: lambda.doc.latex.packages.catalog
 let State = expansion.State;
 pub type Unavailable = {issue: string}
 
@@ -31,8 +31,8 @@ fn preload_format(st: State, given, budget) State^ {
 }
 
 fn kernel_options(given: map) map => {*:given, latex:true, source_name:"<lambda-kernel>",
-    adapters:if (given.adapters == null) registry.adapter_names() else given.adapters,
-    chaptered:if (given.chaptered == null) registry.chaptered_classes() else given.chaptered}
+    adapters:if (given.adapters == null) catalog.adapter_names() else given.adapters,
+    chaptered:if (given.chaptered == null) catalog.chaptered_classes() else given.chaptered}
 
 pub fn preload_kernel(kernel: string, options: any ! error = null, budget: int = 20000000,
         echo_kernel: bool = true) State^ {

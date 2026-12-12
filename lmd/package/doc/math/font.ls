@@ -17,33 +17,43 @@ pub fn command_variant(cmd) any^ => alphabet.command_variant(cmd)
 pub fn alphabet_alias(name) any^ => alphabet.alphabet_alias(name)
 pub fn poor_bold_alias(name) => name == "bm" or name == "hm"
 
-fn source_items(node) any^ {
-    let attrs = ["value", "name", "cmd", "text", "base", "sub", "sup", "numer", "denom",
-        "radicand", "index", "arg", "content", "body", "left", "right", "above", "below",
-        "label", "over", "under", "delim", "annotation", "upper", "lower", "target", "display", "script", "scriptscript",
-        "separator"];
+let SOURCE_ATTRS = {value:true, name:true, cmd:true, text:true, base:true,
+    sub:true, sup:true, numer:true, denom:true, radicand:true, index:true,
+    arg:true, content:true, body:true, left:true, right:true, above:true, below:true,
+    label:true, over:true, under:true, delim:true, annotation:true, upper:true,
+    lower:true, target:true, display:true, script:true, scriptscript:true, separator:true}
+
+fn source_items(node, layout_only: bool = false) any^ {
     if (node is element and contains(['annotation','annotation-xml'],name(node))) []
     else if (node is array) node
     // chemistry is measured as the math its notation becomes.
     else if (node is element and name(node) == 'chemistry') mhchem.items(node)
-    else if (node is element) [*[for (attr in attrs) node[attr]], *content(node)] else []
+    else if (node is element) {
+        // Layout only needs glyph membership. Public queries retain the order
+        // of SOURCE_ATTRS (S8.1.2v3).
+        let attrs = if (layout_only) [for (key, value at node where SOURCE_ATTRS[string(key)] == true) value]
+            else [for (key, value at SOURCE_ATTRS) node[string(key)]];
+        [*attrs, *content(node)]
+    } else []
 }
 
-fn collect(node) any^ {
+// Keep glyph text and style markers in one traversal of the formula.
+fn collect(node, styles: bool, layout_only: bool) any^ {
     if (node is string or node is symbol) {
         let text = string(node)
-        let command = if (slice(text, 0, 1) == "\\") slice(text, 1, len(text)) else text
-        text ++ (sym.lookup_symbol(text) or "") ++ (sym.get_accent(command) or "") ++
-            (if (command == "KaTeX") "KATEX" else "")
-    } else util.str_join([for (child in ((source_items(node)) ^ { [] })) collect(child)], "") ++
-            (if (name(node) == 'verbatim' and node.starred) "␣" else "")
-}
-
-fn collect_styles(node) any^ {
-    // Literal command spellings inside verbatim/text are not font declarations.
-    let style = if (node is element and name(node) == 'verbatim') "mono"
-        else if (node is element) command_variant(string(node.cmd or node.name or "")) else null;
-    [*if (style != null) [style] else [], *[for (child in ((source_items(node)) ^ { [] }), request in ((collect_styles(child)) ^ { [] })) request]]
+        let command = if (slice(text, 0, 1) == "\\") slice(text, 1, len(text)) else text;
+        [text ++ (sym.lookup_symbol(text) or "") ++ (sym.get_accent(command) or "") ++
+            (if (command == "KaTeX") "KATEX" else "")]
+    } else {
+        let verbatim = name(node) == 'verbatim'
+        // Literal command spellings are text. Verbatim uses the mono face.
+        let style = if (not styles) null else if (verbatim) "mono"
+            else if (node is element) command_variant(string(node.cmd or node.name or "")) else null;
+        [*if (style != null) [symbol(style)] else [],
+            *[for (child in ((source_items(node, layout_only)) ^ { [] }),
+                entry in ((collect(child, styles, layout_only)) ^ { [] })) entry],
+            *if (verbatim and node.starred) ["␣"] else []]
+    }
 }
 
 // Keep the CSS alias and style alongside measured geometry so SVG text selects the same face.
@@ -81,7 +91,7 @@ fn bundled_tex_glyphs() map | error {
 
 let TEX_GLYPHS = bundled_tex_glyphs()
 
-pub fn prepare(ast, options) map | error {
+pub fn prepare(ast, options, layout_only: bool = false) map | error {
     let core = options.notation == "mathml"
     let use_bundled = options.font_family == null and options.fonts == null
     let family = options.font_family or bundled.FAMILY
@@ -89,14 +99,21 @@ pub fn prepare(ast, options) map | error {
         else bundled.faces()^
     let variant_families = if (use_bundled) bundled.VARIANT_FAMILIES else {sans: "sans-serif", mono: "monospace"}
     // One batch owns all glyphs used by this formula; no mutable last-font state.
-    let source = collect(ast)
-    let closed_composites = if (use_bundled and not core) [for (ch in ((unique(split(source,""))) ^ { [] })
+    let collected = collect(ast, not core, layout_only)
+    let source = join([for (part in collected where part is string) part], "")
+    let source_chars = unique(split(source, ""))
+    let closed_composites = if (use_bundled and not core) [for (ch in ((source_chars) ^ { [] })
         where ((sym.closed_integral_base(ch) != null) ^ { false })) ch] else []
     let components = util.str_join([for (ch in closed_composites) sym.closed_integral_base(ch) ++ "◯"],"")
-    let chars = unique([*split(source ++ components ++ "()[]{}|‖⌈⌉⌊⌋⟨⟩√̂̃̄⃗̇̈⏞⏟←→↔⇀↽− /", ""),
-        *if (core) [for (ch in ((split(source,"")) ^ { [] })) alphabet.decode(ch).character] else []])
-    let styles = ["normal", "auto", "italic", "bold", "bolditalic", "script", "fraktur", "double", "sans", "sansitalic", "mono"]
-    let points = unique([for (ch in chars, style in styles) variant(ch, style)])
+    let chars = unique([*source_chars, *split(components ++ "()[]{}|‖⌈⌉⌊⌋⟨⟩√̂̃̄⃗̇̈⏞⏟←→↔⇀↽− /", ""),
+        *if (core) [for (ch in ((source_chars) ^ { [] })) alphabet.decode(ch).character] else []])
+    // Default math needs upright and auto alphabets. Add the styles requested
+    // by the AST rather than measuring unused variants for each formula (D10.2.3).
+    let requested = if (core) alphabet.MEASURED_STYLES
+        else unique(["italic", *[for (part in collected where part is symbol) string(part)]])
+    let point_styles = if (core or not layout_only) alphabet.MEASURED_STYLES
+        else ["normal", *requested]
+    let points = unique([for (ch in chars, point in alphabet.variant_points(ch, point_styles)^) point])
     let large_points = if (core) [] else [for (ch in sym.large_symbols() where ((contains(chars, ch)) ^ { false })) ord(ch)]
     let native = measure({font_family: family, font_size: UNITS}, points, faces, family)
     if (native == null) error("math: cannot read selected font: " ++ family)
@@ -105,7 +122,6 @@ pub fn prepare(ast, options) map | error {
     // Ordinary fonts put italic/bold letters in separate faces, not Unicode math alphabets.
     // Only request style faces used by this formula; each query owns its font resources.
     // bold symbols also need an upright bold face; Core requests its own styles.
-    let requested = if (core) styles else unique(["italic",*collect_styles(ast)])
     let needed_styles = if (contains(requested, "bolditalic")) unique([*requested, "bold"]) else requested
     let style_faces = if (native.has_math) [] else [for (style in needed_styles where style != "normal")
         (let weight = if (style == "bold" or style == "bolditalic") 700 else 400,

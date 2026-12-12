@@ -347,6 +347,7 @@ size_t jit_release_generated_ir(MIR_context_t ctx) {
     bool keep_ir = flag && flag[0] && strcmp(flag, "0") != 0;
     if (keep_ir || !ctx) return 0;
     size_t released = 0, bytes = 0;
+    bool report_bytes = !log_is_disabled() && log_level_enabled(log_default_category, LOG_LEVEL_INFO);
     for (MIR_module_t module = DLIST_HEAD(MIR_module_t, *MIR_get_module_list(ctx)); module != NULL;
         module = DLIST_NEXT(MIR_module_t, module)) {
         for (MIR_item_t item = DLIST_HEAD(MIR_item_t, module->items); item != NULL;
@@ -356,11 +357,13 @@ size_t jit_release_generated_ir(MIR_context_t ctx) {
             // lazy-gen wrapper still pending) — that IR must stay.
             if (item->u.func->machine_code == NULL) continue;
             if (DLIST_HEAD(MIR_insn_t, item->u.func->insns) == NULL) continue;  // already released
-            // account insn allocation sizes (header embeds ops[1]) before freeing
-            for (MIR_insn_t insn = DLIST_HEAD(MIR_insn_t, item->u.func->insns); insn != NULL;
-                insn = DLIST_NEXT(MIR_insn_t, insn)) {
-                size_t nops = insn->nops;
-                bytes += sizeof(struct MIR_insn) + (nops > 1 ? (nops - 1) * sizeof(MIR_op_t) : 0);
+            // Count instruction storage only when the release diagnostic is enabled.
+            if (report_bytes) {
+                for (MIR_insn_t insn = DLIST_HEAD(MIR_insn_t, item->u.func->insns); insn != NULL;
+                    insn = DLIST_NEXT(MIR_insn_t, insn)) {
+                    size_t nops = insn->nops;
+                    bytes += sizeof(struct MIR_insn) + (nops > 1 ? (nops - 1) * sizeof(MIR_op_t) : 0);
+                }
             }
             MIR_release_func_ir(ctx, item);
             released++;
@@ -369,7 +372,7 @@ size_t jit_release_generated_ir(MIR_context_t ctx) {
     // log_info compiles to ((void)0) at higher log levels, which leaves `bytes`
     // set-but-unused and fails the release build's -Werror.
     (void)bytes;
-    if (released) log_info("mir-release-ir: freed %zu KB of insns across %zu generated functions"
+    if (released && report_bytes) log_info("mir-release-ir: freed %zu KB of insns across %zu generated functions"
         " (reg tables freed additionally)", bytes / 1024, released);
     return released;
 }

@@ -795,13 +795,19 @@ TEST_P(SecurityRuntimeTest, TexKernelCannotBypassRevokedReadAuthority) {
 
 TEST_P(SecurityRuntimeTest, MathKernelCacheCannotBypassRevokedReadAuthority) {
     ASSERT_NE(admit_shipped_packages(), 0U);
-    seed("entry.ls", "parse(\"x\", 'math')^ is <math>\n");
+    // A local macro forces expansion and populates the kernel snapshot.
+    seed("entry.ls", "parse(\"\\\\def\\\\fixture{x}\\\\fixture\", 'math')^ is <math>\n");
     Input* trusted = load_file(); ASSERT_NE(trusted, nullptr);
     ASSERT_EQ(get_type_id(trusted->root), LMD_TYPE_BOOL); ASSERT_TRUE(trusted->root.bool_val);
     // A cached kernel cannot extend the authority used to obtain its bytes.
     ASSERT_TRUE(security_file_broker_restrict(broker, SECURITY_LOAD_SOURCE));
     expect_failed(load_file());
-    EXPECT_GE(atomic_load32(&capture.denied_reads), 1);
+    int denied = atomic_load32(&capture.denied_reads);
+    EXPECT_GE(denied, 1);
+    // The raw parser still requires the current kernel read grant.
+    seed("raw.ls", "parse(\"x\", 'math')^ is <math>\n");
+    expect_failed(load_file("raw.ls"));
+    EXPECT_GT(atomic_load32(&capture.denied_reads), denied);
 }
 
 TEST_P(SecurityRuntimeTest, PathMetadataAndExistsHaveIndependentAuthority) {

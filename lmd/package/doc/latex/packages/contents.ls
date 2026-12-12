@@ -8,16 +8,15 @@
 import util: ~~.util
 import macros: ~~.macros
 import font_decl: ~~.elements.font_decl
+import meta: .adapter_metadata
 
 // tocloft's entry names by heading level (analysis levels: part 0 … subparagraph 6)
 let ENTRY_NAMES = ["part", "chap", "sec", "subsec", "subsubsec", "para", "subpara"]
 pub fn entry_name(level) => if (level >= 0 and level < len(ENTRY_NAMES)) ENTRY_NAMES[level] else null
 
-pub let TOCLOFT_COMMANDS = ["cftsetindents", "cftsetpnumwidth", "cftsetrmarg", "cftpagenumbersoff",
-    "cftpagenumberson", "newlistof"]
+pub let TOCLOFT_COMMANDS = meta.TOCLOFT_COMMANDS
 // the options place titles and page styles
-pub let TOCLOFT_OPTIONS = ["titles", "subfigure", "subfig", "float", "memoir", "rmarg",
-    "tocloftpagestyle", "notoc", "notocbasic", "nolof", "nolot", "nofloats", "fixtitles"]
+pub let TOCLOFT_OPTIONS = meta.TOCLOFT_OPTIONS
 
 // a hook the document redefined, as source text, or null
 fn hook(info, name) any^ {
@@ -71,13 +70,8 @@ pub fn indents(el) any^ {
 
 // ---- minitoc ---------------------------------------------------------------------
 
-pub let MINITOC_COMMANDS = ["dominitoc", "minitoc", "dosecttoc", "secttoc", "doparttoc", "parttoc",
-    "faketableofcontents", "mtcaddchapter", "mtcaddsection", "mtcaddpart", "mtcsettitle", "adjustmtc",
-    "adjuststc", "adjustptc"]
-pub let MINITOC_OPTIONS = ["tight", "k-tight", "loose", "k-loose", "insection", "notoc", "notlof", "notlot",
-    "notoccc", "hints", "nohints", "undotted", "dotted", "delayprint", "listfiles", "nolistfiles",
-    "checkfiles", "nocheckfiles", "english", "vietnam", "french", "german", "spanish", "italian",
-    "russian", "greek"]
+pub let MINITOC_COMMANDS = meta.MINITOC_COMMANDS
+pub let MINITOC_OPTIONS = meta.MINITOC_OPTIONS
 
 // the mini contents a command prints: its heading level (part 0, chapter 1,
 // section 2), title macro and depth counter

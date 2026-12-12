@@ -7,24 +7,17 @@
 
 import util: ~~.util
 import font_decl: ~~.elements.font_decl
+import meta: .adapter_metadata
 
-pub let TITLESEC_COMMANDS = ["titleformat", "titlespacing", "titlelabel"]
+pub let TITLESEC_COMMANDS = meta.TITLESEC_COMMANDS
 // the font, alignment, size and spacing options; the others shape pages, which
 // continuous output does not have
-pub let TITLESEC_OPTIONS = ["rm", "sf", "tt", "md", "bf", "up", "it", "sl", "sc", "big", "medium",
-    "small", "tiny", "raggedleft", "center", "raggedright", "compact", "explicit", "pagestyles",
-    "clearempty", "toctitles", "newparttoc", "oldparttoc", "rigidchapters", "rubberchapters",
-    "bottomtitles", "nobottomtitles", "nobottomtitles*", "indentafter", "noindentafter", "calcwidth",
-    "nostruts", "aftersep", "largestsep", "loadonly"]
+pub let TITLESEC_OPTIONS = meta.TITLESEC_OPTIONS
 
 // sectsty's commands and the heading levels they style; chapter title and number
 // have their own
-pub let SECTSTY_FONTS = {partfont: ["part"], chapterfont: ["chapter"], sectionfont: ["section"],
-    subsectionfont: ["subsection"], subsubsectionfont: ["subsubsection"], paragraphfont: ["paragraph"],
-    subparagraphfont: ["subparagraph"], minisecfont: ["minisec"],
-    chaptertitlefont: ["chapter-title"], chapternumberfont: ["chapter-number"],
-    allsectionsfont: ["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"]}
-pub let SECTSTY_COMMANDS = [for (k, v at SECTSTY_FONTS) string(k)]
+pub let SECTSTY_FONTS = meta.SECTSTY_FONTS
+pub let SECTSTY_COMMANDS = meta.SECTSTY_COMMANDS
 
 // titlesec's size options: the LaTeX size of each level (big is the classes' own)
 let SIZES = {

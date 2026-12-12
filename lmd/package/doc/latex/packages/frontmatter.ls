@@ -7,13 +7,13 @@
 import util: ~~.util
 import macros: ~~.macros
 import font_decl: ~~.elements.font_decl
+import meta: .adapter_metadata
 
 // ---- titling ------------------------------------------------------------------------
 
 pub let TITLING_PARTS = ["title", "author", "date"]
-pub let TITLING_COMMANDS = ["pretitle", "posttitle", "preauthor", "postauthor", "predate", "postdate",
-    "thetitle", "theauthor", "thedate"]
-pub let TITLING_OPTIONS = ["titlepage", "notitlepage", "pagestyles", "placement"]
+pub let TITLING_COMMANDS = meta.TITLING_COMMANDS
+pub let TITLING_OPTIONS = meta.TITLING_OPTIONS
 
 // The style a part (title, author, date) gets from its \pre… and \post… code, read
 // as one declaration list since an environment opened in one closes in the other:
@@ -41,8 +41,8 @@ pub fn hook(info, slot) any^ {
 
 // ---- authblk ------------------------------------------------------------------------
 
-pub let AUTHBLK_COMMANDS = ["author", "affil"]
-pub let AUTHBLK_OPTIONS = ["auth-sc", "auth-sc-lg", "auth-lg", "affil-sl", "affil-it", "noblocks", "blocks"]
+pub let AUTHBLK_COMMANDS = meta.AUTHBLK_COMMANDS
+pub let AUTHBLK_OPTIONS = meta.AUTHBLK_OPTIONS
 
 fn source(info, name, fallback) any^ {
     let found = macros.last_macro(info.macros, name)

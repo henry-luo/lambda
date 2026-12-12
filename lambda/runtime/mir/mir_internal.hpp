@@ -92,6 +92,7 @@ enum MvpCandidateKind {
 static constexpr uint32_t MVP_INLINE_COST_LIMIT = 256;
 
 struct MvpFunction {
+    AstNodeId first_direct_call;  // 1-based node ID, zero ends the list
     AstFuncNode* ast;
     AstViewNode* view;
     AstEventHandler* handler;
@@ -247,6 +248,7 @@ struct MvpBinding {
     bool string_buffer_owned;
     bool method_field_written;
     bool stable_scalar_home;
+    bool rebound, projected_write, method_borrow, range_query_active;
     int8_t var_borrow_cache[2];  // zero unknown, positive borrowed, negative unborrowed
     MvpScalarAggregate* scalar_aggregate;
 };
@@ -272,6 +274,9 @@ struct LambdaMvpModule {
     ArrayList* imported_functions;
     MvpBinding* bindings;
     uint32_t binding_count;
+    AstNodeId* next_direct_call;
+    AstNodeId* borrow_calls;
+    uint32_t borrow_call_count;
     MvpFunction entry;
     MvpFunction* main;
     LambdaMvpStats stats;

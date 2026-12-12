@@ -17,7 +17,7 @@ pub fn render(ast, options) map | error {
         options.font_size - options.font_size != 0))
         error("math: font_size must be finite positive CSS pixels")
     else {
-    let profile = font.prepare(ast, options)^
+    let profile = font.prepare(ast, options, true)^
     let context = {profile: profile, style: if (options.display == true) "display" else "text",
         display_mode:options.display == true, variant: "auto", cramped: false, size: 1.0,
         pixels_per_em: options.font_size or 16.0,

@@ -1845,6 +1845,7 @@ static int lambda_validate_compiler_pass(void* opaque) {
         (AstScript*)pass->tp->ast_root, pass->functions);
     arraylist_free(pass->functions);
     pass->functions = NULL;
+    if (valid) lambda_materialize_contains_tables(pass->tp);
     return valid;
 }
 

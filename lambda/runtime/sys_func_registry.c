@@ -1995,6 +1995,7 @@ JitImport jit_runtime_imports[] = {
     {"map_literal_begin", FPTR(map_literal_begin)},
     {"map_literal_put", FPTR(map_literal_put)},
     {"map_literal_spread", FPTR(map_literal_spread)},
+    {"map_literal_build", FPTR(map_literal_build)},
     {"elmt", FPTR(elmt)},
     {"elmt_with_tl", FPTR(elmt_with_tl)},
     {"elmt_content_begin", FPTR(elmt_content_begin)},

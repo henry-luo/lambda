@@ -3221,6 +3221,12 @@ static Item interp_fill_map(InterpFrame* frame, TypeMap* type, const Item* value
     return built ? interp_ptr_item(map_fill_items(built, values, count)) : ItemError;
 }
 
+static Item interp_literal_key(InterpFrame* frame, AstNamedNode* field) {
+    if (field->key) return eval_expr(frame, field->key);
+    // The owning AST already retains the literal name (D5.1.1).
+    return (Item){.item = s2it(field->name ? field->name : heap_strcpy("", 0))};
+}
+
 // Same order as transpile_map's fallback path: every value is evaluated and
 // rooted first, then the map is allocated and filled. Allocating the map
 // before the values would keep a fresh container live across calls that can
@@ -3251,9 +3257,7 @@ static Item eval_map(InterpFrame* f, AstMapNode* node) {
                 continue;
             }
             Scratch key(f);
-            key.set(named->key ? eval_expr(f, named->key) : (Item){.item = s2it(
-                heap_strcpy(named->name ? named->name->chars : "",
-                    named->name ? named->name->len : 0))});
+            key.set(interp_literal_key(f, named));
             if (interp_frame_pending(f)) return ItemNull;
             Scratch value(f);
             value.set(named->as ? eval_expr(f, named->as) : ItemNull);
@@ -4547,9 +4551,7 @@ static Item eval_element(InterpFrame* f, AstElementNode* node) {
                 continue;
             }
             Scratch key(f);
-            key.set(named->key ? eval_expr(f, named->key) : (Item){.item = s2it(
-                heap_strcpy(named->name ? named->name->chars : "",
-                    named->name ? named->name->len : 0))});
+            key.set(interp_literal_key(f, named));
             if (interp_frame_pending(f)) return ItemNull;
             Scratch value(f);
             value.set(named->as ? eval_expr(f, named->as) : ItemNull);

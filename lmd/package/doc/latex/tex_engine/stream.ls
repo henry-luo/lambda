@@ -67,6 +67,13 @@ pub fn configure(stream: Stream, catcodes: map, endline: int) Stream => {*:strea
     levels: [for (level in stream.levels) if (level.reader == null) level
         else {*:level, reader: {*:level.reader, catcodes: catcodes, endline: endline}}]}
 
+pub fn set_entry(table: map, key, value) map {
+    // A single write detaches the snapshot without re-inserting its keys (S9.1.2).
+    var updated = table
+    updated[key] = value
+    return updated
+}
+
 fn trace_read(stream: Stream, token: EngineToken?) StreamStep^ {
     let trace = stream.trace;
     if (trace == null or trace.valid != true or token == null) {stream: stream, token: token}
@@ -78,8 +85,8 @@ fn trace_read(stream: Stream, token: EngineToken?) StreamStep^ {
         let slot = string(token.seq % 64);
         let next = {*:trace, low: if (token.seq < trace.low) token.seq else trace.low,
             high: if (token.seq > trace.high) token.seq else trace.high,
-            recent: {*:trace.recent, *:map([slot, {seq: token.seq, end: token.end}])},
-            captured: if (trace.capture) {*:trace.captured, *:map([string(token.seq), token])} else null};
+            recent: set_entry(trace.recent, slot, {seq: token.seq, end: token.end}),
+            captured: if (trace.capture) set_entry(trace.captured, string(token.seq), token) else null};
         {stream: {*:stream, trace: next}, token: token}
     }
 }
@@ -147,15 +154,21 @@ fn main_read_offset(stream: Stream, token: EngineToken?) int =>
     if (token != null and token.direct == true and token.file == stream.reader.file_id)
         (token.start or 0) else stream.last_main_offset
 
+fn next_root(stream: Stream) StreamStep^ {
+    let result = read_source(stream.reader)^^;
+    // Keep the admitted stream layout when advancing its reader (D4.2.5).
+    var updated = stream;
+    updated.root_eof = result == null;
+    if (result != null) {
+        updated.reader = result.reader
+        updated.last_main_offset = main_read_offset(stream, result.token)^
+    }
+    return trace_read(updated, result.token)^
+}
+
 pub fn next(stream: Stream) StreamStep^ {
     let depth = len(stream.levels);
-    if (depth == 0) {
-        let result = read_source(stream.reader)^^;
-        // preserve the root reader for source data, while recording that it is exhausted.
-        let updated = {*:stream, reader: if (result == null) stream.reader else result.reader,
-            root_eof: result == null, last_main_offset: main_read_offset(stream, result.token)};
-        trace_read(updated, result.token)^
-    } else {
+    if (depth == 0) next_root(stream)^ else {
         let top = stream.levels[depth - 1];
         if (top.reader != null) {
             let result = read_source(top.reader)^^;

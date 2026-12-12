@@ -6,13 +6,11 @@
 
 import util: ~~.util
 import color: ~~.elements.color
+import meta: .adapter_metadata
 
-pub let COMMANDS = ["setmainfont", "setsansfont", "setmonofont", "newfontfamily", "renewfontfamily",
-    "setfontfamily", "newfontface", "renewfontface", "fontspec", "addfontfeatures", "addfontfeature",
-    "defaultfontfeatures"]
-pub let PREAMBLE = ["setmainfont", "setsansfont", "setmonofont", "newfontfamily", "renewfontfamily",
-    "setfontfamily", "newfontface", "renewfontface", "defaultfontfeatures"]
-pub let OPTIONS = ["no-math", "no-config", "quiet", "silent", "math", "config"]
+pub let COMMANDS = meta.FONTSPEC_COMMANDS
+pub let PREAMBLE = meta.FONTSPEC_PREAMBLE
+pub let OPTIONS = meta.FONTSPEC_OPTIONS
 
 // the faces Lambda ships, under the names documents use for them
 let BUNDLED = ["Latin Modern Roman", "Latin Modern Sans", "Latin Modern Mono", "CMU Serif",
@@ -22,8 +20,8 @@ pub fn bundled(font) => contains(BUNDLED, font) or false
 
 // unicode-math: the math faces that look like the bundled Computer Modern math
 let BUNDLED_MATH = ["Latin Modern Math", "New Computer Modern Math", "NewCMMath-Regular", "latinmodern-math"]
-pub let MATH_COMMANDS = ["setmathfont", "setmathfontface", "unimathsetup", "setoperatorfont"]
-pub let MATH_PREAMBLE = MATH_COMMANDS
+pub let MATH_COMMANDS = meta.FONTSPEC_MATH_COMMANDS
+pub let MATH_PREAMBLE = meta.FONTSPEC_MATH_PREAMBLE
 
 // the family each setter replaces, and each family's generic fallback
 let ROLES = {setmainfont: "main", setsansfont: "sans", setmonofont: "mono", setmathfont: "math"}

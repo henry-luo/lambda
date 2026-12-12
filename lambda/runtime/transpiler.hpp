@@ -22,6 +22,7 @@ Item fn_chr(Item codepoint);
 // solver run. Keep this a power of two: runtime_map_contract_relation_cached
 // uses bounded hash probes rather than a linear full-table scan.
 #define LAMBDA_MAP_CONTRACT_CACHE_CAPACITY 256
+#define LAMBDA_MAP_SPREAD_CACHE_CAPACITY 64
 typedef struct LambdaMapContractCacheEntry {
     const TypeMap* candidate;
     const Type* expected;
@@ -49,6 +50,7 @@ typedef struct Heap {
     uint64_t object_environments_root;
     LambdaMapContractCacheEntry map_contract_cache[LAMBDA_MAP_CONTRACT_CACHE_CAPACITY];
     uint32_t map_contract_cache_next;
+    TypeMap* map_spread_shapes[LAMBDA_MAP_SPREAD_CACHE_CAPACITY]; // projections in this heap's shape tree
     struct hashmap* array_rep_cert_by_contract;
     struct hashmap* namespace_targets;  // absolute namespace URLs owned by pool
     // Identity of this heap incarnation, assigned once at heap_init from a
@@ -266,6 +268,8 @@ static inline bool lambda_import_is_js(const AstImportNode* import) {
 
 // Lambda execution and MIR module services
 bool lambda_const_materialize_script(Transpiler* tp);
+bool lambda_is_literal_text_table(AstNode* node);
+void lambda_materialize_contains_tables(Transpiler* tp);
 Input* run_script_mir(Runtime *runtime, const char* source, char* script_path,
                       bool run_main = false, Script** out_script = nullptr);
 // Load and initialize a file-backed package without synthesizing an import script.

@@ -1,29 +1,23 @@
-// Experimental digestion of a bounded set of expanded LaTeX tokens.
-// Unsupported structure is reported until the corresponding parser is ported.
+// Expanded LaTeX document digestion (D10.2.2v2).
 import utf8: lambda.io.utf8
 import tex_reader: .reader
 import rebuild: .reconstruct
+import math_digest: .math_digest
+
+pub let Digested = math_digest.Digested
+pub fn prepare_math_source(source: string) any^ => math_digest.prepare_math_source(source)
+pub fn raw_math(prepared: map) Digested^ => math_digest.raw_math(prepared)
+pub fn ascii_math(source: string) Digested^ => math_digest.ascii_math(source)
+pub fn math(expanded: map) Digested^ => math_digest.math(expanded)
 
 // Structural parsing keeps partial position and output when it reports an unsupported construct.
 type Parsed = {index: int, issue: string?, tokens?: map[], nodes?: array,
     items?: array, unsupported?: string?}
-pub type Digested = {ast: element?, issue: string?, unsupported?: string?, complete?: bool}
-type GroupScan = {issue: string?, end: int, index?: int, tokens?: map[], start_offset?: int,
-    end_offset?: int, file?: int?, direct?: bool}
 type OptionalScan = {issue: string?, end?: int, index?: int, present?: bool, tokens?: map[],
     start_offset?: int, end_offset?: int, file?: int?, direct?: bool, unsupported?: string?}
-fn control(token, name) => token != null and token.kind == "control" and token.value == name
-fn opening(token) => token != null and token.kind == "char" and token.cat == 1
-fn closing(token) => token != null and token.kind == "char" and token.cat == 2
 fn heading_command(name) => contains(["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"], name)
 fn block(token) any^ => token != null and token.kind == "control" and
     (contains(["begin", "end", "documentclass", "usepackage", "title", "author", "date", "maketitle", "tableofcontents"], token.value) or heading_command(token.value))
-fn unsupported(index, name) => {index: index, issue: "latex-digest-unsupported", unsupported: name}
-
-// Mapped tokens share the immutable bytes of the reconstructed output.
-fn mapped_bytes(value) any^ => if (value.output_bytes is binary) value.output_bytes
-    else binary(value.output_text)
-
 // These commands have native syntax or output shapes beyond generic arguments.
 fn special_command(name: string) bool => tex_reader.definition_command(name) or contains(["verb", "lstinline", "Verb", "mint", "mintinline",
     "directlua", "luaexec", "setlength", "underline", "quad", "qquad"], name) or
@@ -35,40 +29,11 @@ fn escaped_literal_control(token) any^ => token.kind == "control" and contains([
 // These arguments are stored code, so unmatched environment boundaries are literal.
 fn code_fragment_command(name) => contains(["pretitle", "posttitle", "preauthor", "postauthor", "predate", "postdate"], name)
 
-fn group_end(tokens: map[], index: int, depth: int) GroupScan^ {
-    // Group failures can propagate through inline parsing, which requires an index.
-    if (index >= len(tokens)) {end: index, index: index, issue: "latex-digest-unclosed-group"}
-    else {
-        let token = tokens[index];
-        let next = depth + if (opening(token)) 1 else if (closing(token)) -1 else 0;
-        if (next == 0) {end: index + 1, issue: null}
-        else group_end(tokens, index + 1, next)
-    }
-}
-
-fn read_group(tokens: map[], index: int) GroupScan^ {
-    if (index >= len(tokens) or not opening(tokens[index]))
-        {issue: "latex-digest-expected-group", end: index, index: index}
-    else {
-        let end = group_end(tokens, index + 1, 1)^;
-        // asciimath retains an unterminated braced argument through end of input.
-        if (end.issue != null and tokens[index].ascii_math == true)
-            {issue:null, end:len(tokens), tokens:slice(tokens,index + 1,len(tokens)),
-                start_offset:tokens[index].start, end_offset:tokens[len(tokens) - 1].end,
-                file:tokens[index].file, direct:false, recovered:true}
-        else if (end.issue != null) end
-        else {issue: null, end: end.end, tokens: slice(tokens, index + 1, end.end - 1),
-            start_offset: tokens[index].start, end_offset: tokens[end.end - 1].end,
-            file: tokens[index].file, direct: tokens[index].direct == true and tokens[end.end - 1].direct == true and
-                tokens[index].file == tokens[end.end - 1].file}
-    }
-}
-
 fn bracket_end(tokens: map[], index: int) OptionalScan^ {
     if (index >= len(tokens)) {issue: "latex-digest-unclosed-optional", end: index}
     else if (tokens[index].kind == "char" and tokens[index].value == "]") {issue: null, end: index + 1}
-    else if (tokens[index].kind != "char" or opening(tokens[index]) or closing(tokens[index]) or tokens[index].value == "[")
-        unsupported(index, "optional argument")
+    else if (tokens[index].kind != "char" or math_digest.opening(tokens[index]) or math_digest.closing(tokens[index]) or tokens[index].value == "[")
+        math_digest.unsupported(index, "optional argument")
     else bracket_end(tokens, index + 1)
 }
 
@@ -86,10 +51,6 @@ fn read_optional(tokens: map[], index: int) OptionalScan^ {
     }
 }
 
-fn plain_group(group) => not any([for (token in group.tokens) token.kind != "char" or token.cat == 1 or token.cat == 2])
-fn group_text(group) => join([for (token in group.tokens) token.value], "")
-fn append_text(items, text) => if (text == "") items else [*items, text]
-
 fn inline_element(name, offset, children) => <[name] source_offset: offset, *children>
 
 fn escaped_text_name(token) => if (token.kind != "char") null
@@ -101,7 +62,7 @@ fn escaped_text_name(token) => if (token.kind != "char") null
 fn escaped_text_command(token) any^ {
     let name = escaped_text_name(token);
     if (name == null or token.output_text == null or token.output_start == null or token.output_end == null) false
-    else utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^ == "\\" ++ name ++ "{}"
+    else utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^ == "\\" ++ name ++ "{}"
 }
 fn escaped_text_node(token) any^ {
     let name = escaped_text_name(token);
@@ -112,17 +73,6 @@ fn escaped_text_node(token) any^ {
     <[name] source_offset:start, argument_groups:[{kind:"required",raw:"",start:group_start,end:group_end}],<curly_group>>
 }
 
-// nested native groups scan raw inline bytes before the inline command parser.
-fn inline_group_safe(bytes, nested) any^ {
-    if (not nested) true else {
-        let curly = scan_group_bytes(bytes,0,1,false,false,123,125)^;
-        let bracket = scan_group_bytes(bytes,0,1,false,false,91,93)^;
-        let paren = scan_group_bytes(bytes,0,1,false,false,40,41)^;
-        all([for (scan in [curly,bracket,paren])
-            not scan.closed and scan.depth == 1 and not scan.comment and not scan.escaped])
-    }
-}
-
 // A complete group can balance delimiters across multiple verbatim commands.
 fn inline_group_verbatim_safe(tokens) any^ {
     if (len(tokens) == 0 or not any([for (token in tokens) token.raw_verb == true])) false
@@ -131,40 +81,14 @@ fn inline_group_verbatim_safe(tokens) any^ {
         let final = tokens[len(tokens) - 1];
         if (first.output_text == null or first.output_start == null or final.output_end == null or
             final.output_text != first.output_text or final.output_end < first.output_start) false
-        else inline_group_safe(slice(mapped_bytes(first)^, first.output_start, final.output_end)^, true)
-    }
-}
-
-fn inline_code_node(name, offset, starred, options, language, raw, body) =>
-    <[name] source_offset:offset, *:if(starred){starred:true}else{},
-        *:if(options==null){}else{options_raw:options}, *:if(language==null){}else{language:language},
-        raw_source:raw, *(if(body=="")[] else [body])>
-
-// native parses the reconstructed raw command, with its offset mapped to the source.
-fn verb_element(token, index, nested) any^ {
-    if (token.value != "verb" or token.output_text == null or token.output_start == null or token.output_end == null or
-            token.output_segments == null) unsupported(index, "verbatim source mapping")
-    else {
-        let bytes = slice(mapped_bytes(token)^,token.output_start,token.output_end);
-        let raw = utf8.decode(bytes) ^ {null};
-        let starred = len(bytes) > 5 and bytes[5] == 42;
-        let delimiter = if (starred) 6 else 5;
-        if (raw == null or not starts_with(raw,"\\verb") or len(bytes) < delimiter + 2 or
-                bytes[delimiter] != bytes[len(bytes) - 1]) unsupported(index, "verbatim source mapping")
-        else {
-            let safe = inline_group_safe(bytes,nested)^;
-            let body = utf8.decode(slice(bytes,delimiter + 1,len(bytes) - 1)) ^ {null};
-            let offset = rebuild.map_offset(token.output_segments,token.output_start)^;
-            if (body == null or not safe) unsupported(index, "verbatim group source mapping")
-            else {issue:null,node:inline_code_node("verb",offset,starred,null,null,raw,body)}
-        }
+        else math_digest.inline_group_safe(slice(math_digest.mapped_bytes(first)^, first.output_start, final.output_end)^, true)
     }
 }
 
 fn inline_raw_group(bytes, at, open_byte, close_byte) any^ {
     if (at >= len(bytes) or bytes[at] != open_byte) null
     else {
-        let scanned = scan_group_bytes(bytes,at + 1,1,false,false,open_byte,close_byte)^;
+        let scanned = math_digest.scan_group_bytes(bytes,at + 1,1,false,false,open_byte,close_byte)^;
         if (not scanned.closed) null
         else {end:scanned.offset,raw:utf8.decode(slice(bytes,at + 1,scanned.offset - 1)) ^ {null}}
     }
@@ -179,7 +103,7 @@ fn inline_delimiter_end(bytes, at, delimiter) any^ {
 fn raw_comment_tail_safe(token) any^ {
     if (token.output_text == null or token.output_end == null) false
     else {
-        let bytes = mapped_bytes(token)^;
+        let bytes = math_digest.mapped_bytes(token)^;
         let tail = utf8.decode(slice(bytes, token.output_end, len(bytes)))^;
         let newline = index_of(tail, "\n");
         let carriage = index_of(tail, "\r");
@@ -191,8 +115,8 @@ fn raw_comment_tail_safe(token) any^ {
 
 // the enclosing native environment scan also sees these raw command bytes.
 fn raw_command_safe(bytes, raw, nested, token) any^ {
-    let env_scan = scan_group_bytes(bytes,0,1,false,false,-1,-1)^;
-    raw != null and inline_group_safe(bytes,nested)^ and (not env_scan.comment or raw_comment_tail_safe(token)^) and
+    let env_scan = math_digest.scan_group_bytes(bytes,0,1,false,false,-1,-1)^;
+    raw != null and math_digest.inline_group_safe(bytes,nested)^ and (not env_scan.comment or raw_comment_tail_safe(token)^) and
         not env_scan.escaped and not contains(raw,"\\begin{") and not contains(raw,"\\end{") and
         not contains(raw,"\\verb")
 }
@@ -200,15 +124,15 @@ fn raw_command_safe(bytes, raw, nested, token) any^ {
 fn raw_group_element(token, index, nested) any^ {
     let name = token.raw_group_kind;
     if (name == null or token.value != name or token.output_text == null or token.output_start == null or
-            token.output_end == null or token.output_segments == null) unsupported(index,"raw group source mapping")
+            token.output_end == null or token.output_segments == null) math_digest.unsupported(index,"raw group source mapping")
     else {
-        let bytes = slice(mapped_bytes(token)^,token.output_start,token.output_end);
+        let bytes = slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end);
         let raw = utf8.decode(bytes) ^ {null};
         let prefix = "\\" ++ name;
         let prefix_end = len(binary(prefix)^);
         let first = list_first_nonspace(bytes,prefix_end)^;
         let group = inline_raw_group(bytes,first,123,125)^;
-        let output_bytes = mapped_bytes(token)^;
+        let output_bytes = math_digest.mapped_bytes(token)^;
         let next = list_first_nonspace(output_bytes,token.output_end)^;
         // native retains whitespace when the command has no following group.
         let no_group = group == null and first == len(bytes) and
@@ -216,7 +140,7 @@ fn raw_group_element(token, index, nested) any^ {
         if (raw == null or not starts_with(raw,prefix) or
                 (not no_group and (group == null or group.end != len(bytes) or group.raw == null)) or
                 not raw_command_safe(bytes,raw,nested,token)^)
-            unsupported(index,"raw group source mapping")
+            math_digest.unsupported(index,"raw group source mapping")
         else {
             let offset = rebuild.map_offset(token.output_segments,token.output_start)^;
             let tail = if (no_group) utf8.decode(slice(bytes,prefix_end,len(bytes)))^ else "";
@@ -230,22 +154,22 @@ fn source_raw_group(tokens, sources, index, nested) any^ {
     let token = tokens[index];
     let at = nonspace_index(tokens, index + 1)^;
     let next = if (at < len(tokens)) tokens[at] else null;
-    if (not opening(next) or token.direct != true or next.direct != true or token.file != next.file)
-        unsupported(index,"raw group source mapping")
+    if (not math_digest.opening(next) or token.direct != true or next.direct != true or token.file != next.file)
+        math_digest.unsupported(index,"raw group source mapping")
     else {
-        let group = read_group(tokens, at)^;
+        let group = math_digest.read_group(tokens, at)^;
         if (group.issue != null) group
         else {
             let gap = source_span({direct:true,file:token.file,start:token.end,end:next.start},sources)^;
             let raw = group_raw(group,sources)^;
             let full = source_span({direct:group.direct,file:group.file,start:group.start_offset,end:group.end_offset},sources)^;
             let command = source_span({direct:true,file:token.file,start:token.start,end:group.end_offset},sources)^;
-            let scanned = if (full == null) null else scan_group_bytes(binary(full)^,1,1,false,false,123,125)^;
+            let scanned = if (full == null) null else math_digest.scan_group_bytes(binary(full)^,1,1,false,false,123,125)^;
             if (gap == null or (trim(gap) ^ { null }) != "" or raw == null or command == null or
                 not raw_command_safe(binary(command)^,command,nested,token)^ or scanned == null or
                 not scanned.closed or scanned.offset != len(binary(full)^) or
                 any([for (part in group.tokens) part.direct != true or part.file != group.file]))
-                unsupported(index,"raw group source mapping")
+                math_digest.unsupported(index,"raw group source mapping")
             else {issue:null,index:group.end,node:<[token.value] source_offset:token.start, source:raw>}
         }
     }
@@ -255,9 +179,9 @@ fn source_raw_group(tokens, sources, index, nested) any^ {
 fn raw_inline_element(token, index, nested) any^ {
     let name = token.raw_inline_kind;
     if (name == null or token.value != name or token.output_text == null or token.output_start == null or
-            token.output_end == null or token.output_segments == null) unsupported(index,"raw inline source mapping")
+            token.output_end == null or token.output_segments == null) math_digest.unsupported(index,"raw inline source mapping")
     else {
-        let bytes = slice(mapped_bytes(token)^,token.output_start,token.output_end);
+        let bytes = slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end);
         let raw = utf8.decode(bytes) ^ {null};
         let prefix = "\\" ++ name;
         let prefix_end = len(binary(prefix)^);
@@ -277,10 +201,10 @@ fn raw_inline_element(token, index, nested) any^ {
         let safe = raw_command_safe(bytes,raw,nested,token)^;
         if(raw==null or not starts_with(raw,prefix) or end==null or end!=len(bytes) or body==null or not safe or
                 (option!=null and option.raw==null) or (language!=null and language.raw==null))
-            unsupported(index,"raw inline source mapping")
+            math_digest.unsupported(index,"raw inline source mapping")
         else {
             let offset = rebuild.map_offset(token.output_segments,token.output_start)^;
-            {issue:null,node:inline_code_node(name,offset,starred,if(option==null)null else option.raw,
+            {issue:null,node:math_digest.inline_code_node(name,offset,starred,if(option==null)null else option.raw,
                 if(language==null)null else language.raw,raw,body)}
         }
     }
@@ -300,7 +224,7 @@ fn source_span(token, sources) any^ {
 }
 
 fn group_raw(group, sources) any^ => if (group.output_text != null)
-    utf8.decode(slice(mapped_bytes(group)^,group.output_start + 1,group.output_end - 1))
+    utf8.decode(slice(math_digest.mapped_bytes(group)^,group.output_start + 1,group.output_end - 1))
     else source_span({direct: group.direct, file: group.file,
         start: group.start_offset + 1, end: group.end_offset - 1}, sources)
 
@@ -411,7 +335,7 @@ fn direct_paragraph_end(tokens, sources, index, file, end) any^ {
 fn restore_control_gap(tokens, sources, index) any^ {
     let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
     let anchor = tokens[index];
-    let mapped = if (next != null) output_between(anchor,next)^ else null;
+    let mapped = if (next != null) math_digest.output_between(anchor,next)^ else null;
     // echoed definitions retain source gaps even without a reconstruction map.
     let raw = if (mapped != null) mapped else if (next != null and anchor.direct == true and
             (next.direct == true or next.kind == "source-span") and anchor.file == next.file and
@@ -419,7 +343,7 @@ fn restore_control_gap(tokens, sources, index) any^ {
         source_span({direct:true,file:anchor.file,start:anchor.end,end:next.start},sources)^ else null;
     let parsed = if (raw == null or raw == "") null else source_gap_bytes(binary(raw)^)^;
     // a raw echo can end after its last token, retaining whitespace native parses.
-    if (control(next,"par") and paragraph_space(next,sources)^) {
+    if (math_digest.control(next,"par") and paragraph_space(next,sources)^) {
         let anchor = tokens[index];
         let end = if (anchor.direct == true and anchor.end != null and anchor.file != null)
             direct_paragraph_end(tokens,sources,index + 1,anchor.file,anchor.end)^ else index + 1;
@@ -436,7 +360,7 @@ fn restore_control_gap(tokens, sources, index) any^ {
         let output_end = if (joins_next) following.output_start else if (final_token != null) final_token.output_end else null;
         let mapped = if (source != null and anchor.output_end != null and output_end != null and
                 anchor.output_text != null and output_end >= anchor.output_end)
-            utf8.decode(slice(mapped_bytes(anchor)^,anchor.output_end,output_end))^ else source;
+            utf8.decode(slice(math_digest.mapped_bytes(anchor)^,anchor.output_end,output_end))^ else source;
         let checked = if (source == null) null else source_gap_bytes(binary(source)^)^;
         if (source == null or mapped != source or checked.valid != true) tokens
         else [*slice(tokens,0,index + 1),*paragraph_events(source)^,*slice(tokens,end,len(tokens))]
@@ -461,7 +385,7 @@ fn restore_declaration_gaps(tokens, sources, index, limit_value, out = []) any^ 
         let raw = if (can_gap) source_span({direct: true, file: token.file, start: token.end, end: next.start}, sources)^ else null;
         let gap = if (raw != null) source_gap_bytes(binary(raw)^)^ else null;
         let plain = gap != null and gap.valid and not gap.seen and raw != "";
-        if (plain and contains(raw, "\n\n")) unsupported(index, "declaration paragraph source gap")
+        if (plain and contains(raw, "\n\n")) math_digest.unsupported(index, "declaration paragraph source gap")
         else {
             let space = if (plain) {kind: "char", value: " ", cat: 10, direct: true,
                 file: token.file, start: token.end, end: next.start} else null;
@@ -477,7 +401,7 @@ fn whitespace(token, next, sources) any^ {
         next.start > token.end) source_span({direct: true, file: token.file, start: token.end, end: next.start}, sources)^ else null;
     let value = (if (raw == null or raw == "") token.value else raw) ++
         (if (gap != null and (trim(gap) ^ { null }) == "") gap else "");
-    let after = if (control(next, "par")) source_span(next, sources)^ else null;
+    let after = if (math_digest.control(next, "par")) source_span(next, sources)^ else null;
     // a blank line contributes the first newline to the preceding space token.
     if (after != null and (starts_with(after, "\n") or starts_with(after, "\r")) and ends_with(value, "\n"))
         slice(value, 0, len(value) - if (ends_with(value, "\r\n")) 2 else 1)
@@ -488,10 +412,10 @@ fn whitespace(token, next, sources) any^ {
 fn paragraph_space(token, sources) any^ {
     if (token == null or token.paragraph_normalized == true) false
     else if (token.kind == "char" and token.cat == 10) true
-    else if (control(token, "par")) {
+    else if (math_digest.control(token, "par")) {
         // reconstructed spelling distinguishes an expanded control word from a blank line.
         let raw = if (token.output_text != null and token.output_start != null and token.output_end != null)
-            utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^
+            utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^
             // the source fragment also spells a non-direct macro expansion.
             else (rebuild.source_fragment(token,sources)^).body;
         raw != "\\par"
@@ -513,17 +437,17 @@ fn paragraph_collect(tokens, sources, index, previous, raw = "") any^ {
         let body = if (token.normalize_source_gap == true) source_span(token,sources)^
             else if ((token.normalize_output_gap == true or (previous != null and previous.normalize_output_gap == true)) and
                     token.output_text != null and token.output_start != null and token.output_end != null)
-                utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^ else piece.body;
+                utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^ else piece.body;
         if (not paragraph_space(token,sources)^) {
-            if (piece.gap == null) unsupported(index,"paragraph source gap")
+            if (piece.gap == null) math_digest.unsupported(index,"paragraph source gap")
             else {
                 let checked = source_gap_bytes(binary(piece.gap)^)^;
                 if (checked.valid) {index:index, raw:raw ++ piece.gap, issue:null}
-                else unsupported(index,"paragraph source gap")
+                else math_digest.unsupported(index,"paragraph source gap")
             }
         }
         else {
-            if (piece.gap == null or body == null) unsupported(index,"paragraph source mapping")
+            if (piece.gap == null or body == null) math_digest.unsupported(index,"paragraph source mapping")
             else paragraph_collect(tokens,sources,index + 1,token,raw ++ piece.gap ++ body)
         }
     }
@@ -563,7 +487,7 @@ fn paragraph_run(tokens,sources,index) any^ {
     else {
         let events = paragraph_events(run.raw)^;
         {index:run.index,events:events,issue:null,fast:not contains(run.raw,"%") and
-            not any([for (event in events) control(event,"par")])}
+            not any([for (event in events) math_digest.control(event,"par")])}
     }
 }
 fn normalize_paragraph(tokens,index,run) any^ {
@@ -593,7 +517,7 @@ fn skipped_text_line_gap(tokens, sources, index) bool^ {
     let fragment = if (eligible) rebuild.source_fragment(token,sources,true,previous.file,previous.seq,previous.end)^ else null;
     let raw = if (fragment == null) null else fragment.gap;
     let checked = if (raw == null or raw == "") null else source_gap_bytes(binary(raw)^)^;
-    let mapped = if (checked == null) null else output_between(previous,token)^;
+    let mapped = if (checked == null) null else math_digest.output_between(previous,token)^;
     checked != null and checked.valid and not checked.seen and
         (contains(raw,"\n") or contains(raw,"\r")) and (mapped == null or mapped == raw)
 }
@@ -607,11 +531,11 @@ fn generated_par_next(tokens,index) any^ {
     else {
         let token = tokens[index];
         let raw = if (token.output_text != null and token.output_start != null and token.output_end != null)
-            utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^ else null;
-        let gap = output_between(tokens[index - 1],token)^;
+            utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^ else null;
+        let gap = math_digest.output_between(tokens[index - 1],token)^;
         let blank = if (raw == null or gap == null) false else
             all([for (c in split(raw ++ gap,"")^) contains([" ","\t","\n","\r"],c)]);
-        if (((token.kind == "char" and token.cat == 10) or control(token,"par")) and blank)
+        if (((token.kind == "char" and token.cat == 10) or math_digest.control(token,"par")) and blank)
             generated_par_next(tokens,index + 1)
         else index
     }
@@ -622,10 +546,10 @@ fn explicit_par_gap(tokens,sources,index) any^ {
     let token = tokens[index];
     let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
     let raw = if (token.output_text != null and token.output_start != null and token.output_end != null)
-        utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^ else source_span(token,sources)^;
+        utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^ else source_span(token,sources)^;
     let valid = raw == "\\par" and next != null and token.direct == true and token.seq != null;
     let piece = if (valid) rebuild.source_fragment(next,sources,true,token.file,token.seq,token.end)^ else null;
-    let gap = if (token.output_end != null) output_between(token,next)^ else if (piece == null) null else piece.gap;
+    let gap = if (token.output_end != null) math_digest.output_between(token,next)^ else if (piece == null) null else piece.gap;
     let chars = if (gap == null) [] else split(gap,"")^;
     let at = skip_par_blanks(chars)^;
     if (at >= len(chars) or chars[at] != "%") tokens
@@ -638,1266 +562,25 @@ fn explicit_par_gap(tokens,sources,index) any^ {
     }
 }
 
-fn dollar(token) => token != null and token.kind == "char" and token.cat == 3
-fn math_digit(token) any^ => token != null and token.kind == "char" and len(token.value) == 1 and
-    ord(token.value) >= 48 and ord(token.value) <= 57
-fn math_letter(token) any^ => token != null and token.kind == "char" and len(token.value) == 1 and
-    ((ord(token.value) >= 65 and ord(token.value) <= 90) or (ord(token.value) >= 97 and ord(token.value) <= 122))
-
-fn math_close(tokens, index, display, closing = null) any^ {
-    if (index >= len(tokens)) {issue: "latex-digest-unclosed-math", index: index}
-    else if (closing != null and control(tokens[index], closing)) {issue: null, index: index, end: index + 1}
-    else if (closing == null and dollar(tokens[index])) {
-        if (not display) {issue: null, index: index, end: index + 1}
-        else if (index + 1 < len(tokens) and dollar(tokens[index + 1])) {issue: null, index: index, end: index + 2}
-        else unsupported(index, "display math delimiter")
-    }
-    else math_close(tokens, index + 1, display, closing)
-}
-
-fn math_number(tokens, index, text = "") any^ {
-    if (index >= len(tokens) or not (math_digit(tokens[index]) or
-        (tokens[index].kind == "char" and tokens[index].value == "."))) {index: index, text: text}
-    else math_number(tokens, index + 1, text ++ tokens[index].value)
-}
-
-// native math adjacency follows reconstructed bytes when expansion crosses sources.
-fn math_adjacent(left, right) =>
-    if (left.output_text != null and right.output_text != null and left.output_end != null and right.output_start != null)
-        left.output_end == right.output_start
-    else left.direct == true and right.direct == true and left.file == right.file and left.end == right.start
-
-fn math_positioned(token) => token.direct == true or
-    (token.output_text != null and token.output_start != null and token.output_end != null)
-
-fn math_unicode(token) any^ => token != null and token.kind == "char" and
-    len(token.value) == 1 and ord(token.value) >= 128
-
-// Native math groups adjacent raw-marker or non-ASCII bytes into one atom.
-fn math_text_run(tokens, index, kind: string, text = "", previous = null) any^ {
-    if (index >= len(tokens)) {issue: null, index: index, text: text}
-    else {
-        let token = tokens[index];
-        let member = if (kind == "unicode") math_unicode(token)^ else if (kind == "word") math_letter(token) else
-            token.kind == "char" and (contains(["#", "!"], token.value) or math_digit(token));
-        let mapped = math_positioned(token) and (previous == null or math_positioned(previous));
-        if (not member) {issue: null, index: index, text: text}
-        else if (not mapped) unsupported(index, if (kind == "unicode") "math unicode source mapping" else "math raw text source mapping")
-        else if (previous != null and not math_adjacent(previous, token)) {issue: null, index: index, text: text}
-        else math_text_run(tokens, index + 1, kind, text ++ token.value, token)
-    }
-}
-fn math_raw_run(tokens, index) any^ => math_text_run(tokens, index, "raw")
-
-fn flush_math_strings(items, run) => if (len(run) == 0) items
-    else if (len(run) == 1) [*items, run[0]] else [*items, run]
-
-fn math_content(items, index = 0, out = [], run = []) any^ {
-    if (index >= len(items)) flush_math_strings(out, run)
-    else if (items[index] is string) math_content(items, index + 1, out, [*run, items[index]])
-    else math_content(items, index + 1, [*flush_math_strings(out, run), items[index]], [])
-}
-
-// Native math scans reconstructed bytes, including whitespace emitted with catcode 12 by readline.
-fn math_space(token) any^ => token.kind == "char" and (token.cat == 10 or
-    (token.value <= " " and contains([" ", "\t", "\r", "\n", chr(11), chr(12)], token.value)))
-fn math_nonspace(tokens, index) any^ => if (index < len(tokens) and math_space(tokens[index])^)
-    math_nonspace(tokens, index + 1) else index
-
-// Math options contain math lists, including controls and nested groups.
-fn math_optional(tokens, index) any^ {
-    if (index >= len(tokens) or tokens[index].kind != "char" or tokens[index].value != "[")
-        {issue:null,present:false,end:index}
-    else {*:read_generic_delimited(tokens,index,"[","]","latex-digest-unclosed-optional")^,present:true}
-}
-
-// match delimiter pairs only at the current brace and left/right nesting level.
-fn math_delimiter_boundary(tokens, index, nested = 0, braces = 0) any^ {
-    if (index >= len(tokens)) {index: index, kind: "end"}
-    else {
-        let token = tokens[index];
-        if (braces == 0 and control(token, "right") and nested == 0) {index: index, kind: "right"}
-        else if (braces == 0 and control(token, "middle") and nested == 0) {index: index, kind: "middle"}
-        else {
-            let next_braces = braces + if (opening(token)) 1 else if (closing(token)) -1 else 0;
-            // a braced left token recovers as an ordinary atom and does not open a pair.
-            let next_nested = if (braces != 0) nested
-                else if (control(token, "left") and not opening(tokens[math_nonspace(tokens, index + 1)^])) nested + 1
-                else if (control(token, "right")) nested - 1 else nested;
-            math_delimiter_boundary(tokens, index + 1, next_nested, next_braces)
-        }
-    }
-}
-fn math_delimiter_control(name) => contains(["{", "}", "|", "vert", "Vert",
-    "lvert", "rvert", "lVert", "rVert", "langle", "rangle", "lbrace", "rbrace", "lceil", "rceil",
-    "lfloor", "rfloor", "uparrow", "downarrow", "updownarrow", "Uparrow", "Downarrow", "Updownarrow",
-    "backslash", "arrowvert", "Arrowvert", "bracevert", "lmoustache", "rmoustache", "lgroup", "rgroup",
-    "lbrack", "rbrack", "lparen", "rparen"], name)
-
-fn math_has_delimiter(token) bool^ =>
-    (token.kind == "char" and contains(["(", ")", "[", "]", "{", "}", "|", "<", ">", "/", "."], token.value)) or
-    (token.kind == "control" and math_delimiter_control(token.value))
-
-fn math_delimiter_token(tokens, index, allow_braced = false) any^ {
-    let at = math_nonspace(tokens, index)^;
-    if (at >= len(tokens)) {issue: null, index: at, value: "."}
-    else if (allow_braced and opening(tokens[at])) {
-        let group = read_group(tokens, at)^;
-        if (group.issue != null) group
-        else if (len(group.tokens) == 0 and math_adjacent(tokens[at], tokens[group.end - 1]))
-            {issue: null, index: group.end, value: ""}
-        else {
-            let inner_at = math_nonspace(group.tokens, 0)^;
-            let comments = any([for (token in group.tokens) token.kind == "source-comment"]);
-            if (comments or inner_at + 1 != len(group.tokens) or
-                not math_adjacent(group.tokens[inner_at], tokens[group.end - 1])) unsupported(at, "braced math delimiter")
-            else {
-                let inner = math_delimiter_token(group.tokens, inner_at)^;
-                if (inner.issue != null) inner else {issue: null, index: group.end, value: inner.value}
-            }
-        }
-    }
-    else {
-        let token = tokens[at];
-        let char_ok = token.kind == "char" and not opening(token) and (allow_braced or not closing(token)) and
-            len(token.value) == 1 and ord(token.value) < 128;
-        if (char_ok) {issue: null, index: at + 1, value: token.value}
-        else if (token.kind == "control") {issue: null, index: at + 1, value: "\\" ++ token.value}
-        else unsupported(at, "math delimiter")
-    }
-}
-fn math_delimiter_body(tokens, index, items = []) any^ {
-    let boundary = math_delimiter_boundary(tokens, index)^;
-    let section = math_atoms(slice(tokens, index, boundary.index))^;
-    if (section.issue != null) section
-    else {
-        let combined = [*items, *section.items];
-        if (boundary.kind == "end") {issue: null, index: boundary.index, right: ".", items: combined}
-        else {
-            let at = math_nonspace(tokens, boundary.index + 1)^;
-            let has_delimiter = boundary.kind == "right" or (at < len(tokens) and math_has_delimiter(tokens[at])^);
-            let delimiter = if (has_delimiter) math_delimiter_token(tokens, at, true)^
-                else {issue:null, index:at};
-            if (delimiter.issue != null) delimiter
-            else if (boundary.kind == "right")
-                {issue: null, index: delimiter.index, right: delimiter.value, items: combined}
-            // an invalid middle delimiter leaves its following token in the math list.
-            else {
-                let middle = if (has_delimiter) <middle_delim delim:delimiter.value> else <middle_delim>;
-                math_delimiter_body(tokens, delimiter.index, [*combined, middle])
-            }
-        }
-    }
-}
-fn math_delimiter_group(tokens, index) any^ {
-    let at = math_nonspace(tokens, index + 1)^;
-    if (opening(tokens[at])) {
-        // keep the first atom of a braced left token, as the native recovery did.
-        let start = math_nonspace(tokens, at + 1)^;
-        let first = if (start < len(tokens)) math_primary(tokens, start)^ else {issue:null, index:start};
-        if (first.issue != null) first
-        else {
-            let end = first.index;
-            let after = if (end < len(tokens) and closing(tokens[end]) and
-                math_adjacent(tokens[end - 1], tokens[end])) end + 1 else end;
-            {issue:null, index:after, value:<_seq <ERROR "\\left"> first.value>}
-        }
-    }
-    else {
-        let left = math_delimiter_token(tokens, at)^;
-        if (left.issue != null) left
-        else {
-            let body = math_delimiter_body(tokens, left.index)^;
-            if (body.issue != null) body
-            else {issue: null, index: body.index,
-                value: <delimiter_group left: left.value, right: body.right, *math_content(body.items)^>}
-        }
-    }
-}
-
-// command arguments use the same atom and group rules as scripts.
-fn math_arguments(tokens, index, count, items = []) any^ {
-    if (count == 0) {issue: null, index: index, items: items}
-    else {
-        let arg = math_script_arg(tokens, index)^;
-        if (arg.issue != null) arg
-        else math_arguments(tokens, arg.index, count - 1, [*items, arg.value])
-    }
-}
-
-fn math_dimension_signs(tokens, index) any^ =>
-    if (index < len(tokens) and tokens[index].kind == "char" and contains(["+", "-"], tokens[index].value))
-        math_dimension_signs(tokens, math_nonspace(tokens,index + 1)^) else index
-fn math_dimension_digits(tokens, index) any^ =>
-    if (index < len(tokens) and (math_digit(tokens[index]) or
-        (tokens[index].kind == "char" and tokens[index].value == ".")))
-        math_dimension_digits(tokens,index + 1) else index
-fn math_dimension_tail(tokens, index) any^ =>
-    if (index < len(tokens) and not (tokens[index].kind == "char" and tokens[index].cat == 10))
-        math_dimension_tail(tokens,index + 1) else index
-
-fn math_dimension_argument(tokens, index) any^ {
-    let at = math_nonspace(tokens, index)^;
-    if (at >= len(tokens)) unsupported(at, "math dimension argument")
-    else if (opening(tokens[at])) {
-        let group = read_group(tokens, at)^;
-        if (group.issue != null) group
-        else {
-            let raw = output_between(tokens[at], tokens[group.end - 1])^;
-            if (raw == null) unsupported(at, "math dimension source mapping")
-            else {issue:null, index:group.end, value:raw}
-        }
-    }
-    else {
-        let numeric_start = math_dimension_signs(tokens,at)^;
-        let digits = math_dimension_digits(tokens,numeric_start)^;
-        let unit = if (digits > numeric_start) math_nonspace(tokens,digits)^ else digits;
-        let end = if (digits == numeric_start) math_dimension_tail(tokens,at)^
-            else if (unit + 1 < len(tokens) and math_letter(tokens[unit]) and math_letter(tokens[unit + 1])) unit + 2
-            else unit;
-        let first = tokens[at];
-        let final_token = if (end > at) tokens[end - 1] else null;
-        if (final_token == null or first.output_text == null or first.output_start == null or final_token.output_end == null)
-            unsupported(at, "math dimension source mapping")
-        else {issue:null, index:end,
-            value:utf8.decode(slice(mapped_bytes(first)^,first.output_start,final_token.output_end))^}
-    }
-}
-
-// generic math commands consume adjacent or space-separated groups as children.
-fn math_generic_arguments(tokens, index, items = [], raw_args = null) any^ {
-    let at = math_nonspace(tokens, index)^;
-    let done = {issue:null, index:at, items:items, raw_args:raw_args};
-    if (at >= len(tokens)) done
-    else if (opening(tokens[at])) {
-        let arg = math_script_arg(tokens, at)^;
-        if (arg.issue != null) arg
-        else {
-            // extension metadata retains the spelling between the braces, including whitespace.
-            let capture = raw_args != null and len(raw_args) < 2;
-            let raw = if (capture) output_between(tokens[at], tokens[arg.index - 1])^ else null;
-            if (capture and raw == null) unsupported(at, "math extension argument source mapping")
-            else math_generic_arguments(tokens, arg.index, [*items, arg.value],
-                if (capture) [*raw_args, raw] else raw_args)
-        }
-    }
-    else if (tokens[at].kind == "char" and tokens[at].value == "[") {
-        let arg = read_generic_delimited(tokens, at, "[", "]", "latex-digest-unclosed-optional")^;
-        // An unmatched bracket remains punctuation after the command.
-        if (arg.issue == "latex-digest-unclosed-optional") done
-        else if (arg.issue != null) arg
-        else {
-            let content = math_atoms(arg.tokens)^;
-            if (content.issue != null) content
-            else math_generic_arguments(tokens, arg.end, [*items, <brack_group *math_content(content.items)^>], raw_args)
-        }
-    }
-    else done
-}
-
-// Math digestion follows the native parser's standard lexical categories.
-fn math_source_reader(raw) => {*:tex_reader.reader(raw),
-    catcodes:{'{':1,'}':2,'$':3,'&':4,'#':6,'^':7,'_':8,'\t':10,'~':13}}
-
-// Raw TeX commands occupy one expansion token, but math digestion sees their emitted groups.
-fn math_raw_command(tokens, index) any^ {
-    let token = tokens[index];
-    if (token.output_text == null or token.output_start == null or token.output_end == null)
-        unsupported(index, "math raw command source mapping")
-    else {
-        let raw = utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^;
-        let reader = math_source_reader(raw);
-        let read = span_tokens(reader,0,len(binary(raw)^))^;
-        let positioned = [for (part in read) {*:part,output_text:raw,output_start:part.start,output_end:part.end}];
-        if (len(positioned) == 0 or not control(positioned[0],token.value))
-            unsupported(index, "math raw command source mapping")
-        else {
-            let inner = math_generic_arguments(positioned,1)^;
-            if (inner.issue != null) inner
-            else if (inner.index != len(positioned)) unsupported(index, "math raw command source mapping")
-            else {
-                let following = math_generic_arguments(tokens,index + 1)^;
-                if (following.issue != null) following
-                else {
-                    let items = [*inner.items, *following.items];
-                    {issue:null,index:following.index,value:<command name:token.value, *items>}
-                }
-            }
-        }
-    }
-}
-
-// Matrix separators delimit independent math lists; nested environments own
-// their own separators and a row break can carry a raw spacing argument.
-fn math_matrix_boundary(tokens, index, braces = 0, environments = 0) any^ {
-    if (index >= len(tokens)) {kind:"end", index:index}
-    else {
-        let token = tokens[index];
-        if (braces == 0 and token.kind == "control" and contains(["begin", "end"], token.value)) {
-            let at = math_nonspace(tokens,index + 1)^;
-            let group = read_group(tokens,at)^;
-            if (group.issue != null) group
-            else math_matrix_boundary(tokens,group.end,braces,environments + if (token.value == "begin") 1 else -1)
-        }
-        else if (braces == 0 and environments == 0 and token.kind == "char" and token.value == "&")
-            {kind:"column", index:index}
-        else if (braces == 0 and environments == 0 and token.kind == "control" and
-                (token.value == "\\" or token.value == "cr")) {kind:"row", index:index}
-        else math_matrix_boundary(tokens,index + 1,
-            braces + if (opening(token)) 1 else if (closing(token)) -1 else 0,environments)
-    }
-}
-fn math_matrix_items(tokens, index = 0, items = [], column = 0, text_columns = false) any^ {
-    let boundary = math_matrix_boundary(tokens,index)^;
-    if (boundary.issue != null) boundary
-    else {
-        let parts = slice(tokens,index,boundary.index);
-        let cell = if (text_columns and column > 0) math_text_cell(parts)^ else math_list(parts)^;
-        if (cell.issue != null) cell
-        else if (boundary.kind == "end") {issue:null,items:[*items,*cell.items]}
-        else if (boundary.kind == "column")
-            math_matrix_items(tokens,boundary.index + 1,[*items,*cell.items,'col_sep'],column + 1,text_columns)
-        else {
-            let at = math_nonspace(tokens,boundary.index + 1)^;
-            let opt = math_optional(tokens,at)^;
-            if (opt.issue == "latex-digest-unclosed-optional")
-                math_matrix_items(tokens,at,[*items,*cell.items,'row_sep'],0,text_columns)
-            else if (opt.issue != null) opt
-            else {
-                let separator = if (opt.present) <row_sep gap:group_text(opt)> else 'row_sep';
-                math_matrix_items(tokens,opt.end,[*items,*cell.items,separator],0,text_columns)
-            }
-        }
-    }
-}
-
-fn math_cd_boundary(tokens, index, depth = 0, direction = null) any^ {
-    if (index >= len(tokens)) index
-    else {
-        let token = tokens[index];
-        let matches = depth == 0 and token.kind == "char" and
-            (if (direction == null) token.value == "@" and index + 1 < len(tokens) else token.value == direction);
-        let row = direction == null and depth == 0 and control(token,"\\");
-        if (matches or row) index
-        else math_cd_boundary(tokens,index + 1,depth + if (opening(token)) 1 else if (closing(token)) -1 else 0,direction)
-    }
-}
-fn math_cd_label(tokens,index,direction) any^ {
-    let end = math_cd_boundary(tokens,index,0,direction)^;
-    let body = math_list(slice(tokens,index,end))^;
-    if (body.issue != null) body
-    else {issue:null,index:if (end < len(tokens)) end + 1 else end,
-        value:<group *math_content(body.items)^>}
-}
-fn math_cd_items(tokens,index = 0,items = [],vertical_cell = false) any^ {
-    let at = math_nonspace(tokens,index)^;
-    if (at >= len(tokens)) {issue:null,items:items}
-    else if (control(tokens[at],"\\")) math_cd_items(tokens,at + 1,[*items,'row_sep'],false)
-    else if (tokens[at].kind == "char" and tokens[at].value == "@" and at + 1 < len(tokens)) {
-        let direction = tokens[at + 1].value;
-        let vertical = contains(["A", "V", "|"],direction);
-        let labeled = contains(["<", ">", "A", "V"],direction);
-        let upper = if (labeled) math_cd_label(tokens,at + 2,direction)^ else {issue:null,index:at + 2};
-        let lower = if (upper.issue != null) upper else if (labeled) math_cd_label(tokens,upper.index,direction)^
-            else {issue:null,index:upper.index};
-        if (lower.issue != null) lower
-        else {
-            let final_token = tokens[lower.index - 1];
-            let first = tokens[at];
-            let raw = if (first.output_text == null or first.output_start == null or final_token.output_end == null) null
-                else utf8.decode(slice(mapped_bytes(first)^,first.output_start,final_token.output_end))^;
-            if (raw == null) unsupported(at,"CD arrow source mapping")
-            else {
-                let arrow = <cd_arrow direction:direction, *:if (labeled) {upper:upper.value,lower:lower.value} else {}, source:raw>;
-                let before = if (not vertical or vertical_cell) ['col_sep'] else [];
-                let second = if (vertical and vertical_cell) ['col_sep'] else [];
-                let after = if (vertical) [] else ['col_sep'];
-                math_cd_items(tokens,lower.index,[*items,*before,*second,arrow,*after],vertical)
-            }
-        }
-    }
-    else {
-        let end = math_cd_boundary(tokens,at)^;
-        let cell = math_list(slice(tokens,at,end))^;
-        if (cell.issue != null) cell else math_cd_items(tokens,end,[*items,*cell.items],vertical_cell)
-    }
-}
-
-// Text arguments retain nested groups and math switches instead of parsing all
-// of their contents as math atoms.
-fn math_text_items(tokens, index = 0, items = [], text = "") any^ {
-    if (index >= len(tokens)) {issue:null, items:append_text(items, text)}
-    else {
-        let token = tokens[index];
-        if (opening(token)) {
-            let group = math_text_argument(tokens, index)^;
-            if (group.issue != null) group
-            else math_text_items(tokens, group.index, [*append_text(items,text), group.value])
-        }
-        else if (dollar(token)) {
-            let close = math_close(tokens, index + 1, false)^;
-            // An unmatched dollar in text is literal, as in the native scanner.
-            if (close.issue == "latex-digest-unclosed-math") math_text_items(tokens, index + 1, items, text ++ "$")
-            else if (close.issue != null) close
-            else {
-                let body = math_atoms(slice(tokens, index + 1, close.index))^;
-                if (body.issue != null) body
-                else math_text_items(tokens, close.end,
-                    [*append_text(items,text), <embedded_math *math_content(body.items)^>])
-            }
-        }
-        else if (token.kind == "control") {
-            let accents = {["'"]:"acute", ["`"]:"grave", ["^"]:"hat", ["~"]:"tilde", ["="]:"bar",
-                ["."]:"dot", ['"']:"ddot", u:"breve", v:"check", H:"doubleacute", r:"mathring", c:"cedilla"};
-            let accent = accents[token.value];
-            if (accent != null) {
-                let arg = math_text_argument(tokens, index + 1)^;
-                if (arg.issue != null) arg
-                else math_text_items(tokens, arg.index,
-                    [*append_text(items,text), <accent cmd:accent, base:arg.value>])
-            }
-            else if (contains(["$", "%", "#", "&", "_", "{", "}", " ", ","], token.value))
-                math_text_items(tokens, index + 1, items, text ++ if (token.value == ",") " " else token.value)
-            else {
-                let command = math_command(tokens, index)^;
-                if (command.issue != null) command
-                else math_text_items(tokens, command.index, [*append_text(items,text), command.value])
-            }
-        }
-        else if ((token.kind == "active" or (token.ascii_math == true and token.kind == "char")) and
-            token.value == "~") math_text_items(tokens, index + 1, items, text ++ " ")
-        else if (token.kind == "char") math_text_items(tokens, index + 1, items, text ++ token.value)
-        else unsupported(index, "math text token")
-    }
-}
-
-// Keep the original bytes while decoding only literal TeX punctuation escapes.
-fn math_text_content(bytes, tokens, base, index = 0, cursor = 0, text = "") any^ {
-    if (index >= len(tokens)) text ++ utf8.decode(slice(bytes, cursor, len(bytes)))^
-    else {
-        let token = tokens[index];
-        let start = if (token.output_start == null) -1 else token.output_start - base;
-        let end = if (token.output_end == null) -1 else token.output_end - base;
-        let literal = token.kind == "control" and contains(["$", "%", "#", "&", "_", "{", "}"], token.value) and
-            start >= cursor and end <= len(bytes) and end > start and
-            utf8.decode(slice(bytes,start,end))^ == "\\" ++ token.value;
-        if (literal) math_text_content(bytes,tokens,base,index + 1,end,
-            text ++ utf8.decode(slice(bytes,cursor,start))^ ++ token.value)
-        else math_text_content(bytes,tokens,base,index + 1,cursor,text)
-    }
-}
-
-fn math_text_node(name, source, content, items, ascii: bool = false) any^ {
-    let nested = any([for (marker in ["\\", "$", "{", "~"]) contains(source, marker)]);
-    let raw = if (content != source) {content_raw:source} else {};
-    let body = if (nested) {body:<text_group *items>} else {};
-    // preserve the native attribute order for AsciiMath serialization.
-    let attrs = if (ascii) {*:body,*:raw,content:content} else {content:content,*:raw,*:body};
-    <text_command cmd:"\\" ++ name, *:attrs>
-}
-fn math_text_cell_end(tokens, end) any^ =>
-    if (end > 0 and tokens[end - 1].kind == "char" and tokens[end - 1].cat == 10)
-        math_text_cell_end(tokens,end - 1) else end
-fn math_text_cell(tokens) any^ {
-    let start = math_nonspace(tokens,0)^;
-    let end = math_text_cell_end(tokens,len(tokens))^;
-    if (start >= end) {issue:null,items:[]}
-    else {
-        let first = tokens[start]; let final_token = tokens[end - 1];
-        if (first.output_text == null or first.output_start == null or final_token.output_end == null)
-            unsupported(start,"math text cell source mapping")
-        else {
-            let source = utf8.decode(slice(mapped_bytes(first)^,first.output_start,final_token.output_end))^;
-            let parts = slice(tokens,start,end);
-            let body = math_text_items(parts)^;
-            if (body.issue != null) body
-            else {
-                let content = math_text_content(binary(source)^,parts,first.output_start)^;
-                {issue:null,items:[math_text_node("text",source,content,body.items,first.ascii_math == true)^]}
-            }
-        }
-    }
-}
-
-// the legacy math reader recovers raw braced arguments through the current list's end.
-fn math_ascii_raw_group(tokens, index) any^ {
-    let at = math_nonspace(tokens,index)^;
-    if (at >= len(tokens)) {issue:null,index:at,source:"",tokens:[],start:0}
-    else {
-        let first = tokens[at];
-        let grouped = if (opening(first)) read_group(tokens,at)^ else null;
-        if (grouped != null and grouped.issue != null) grouped
-        else {
-            let start = first.output_start + 1;
-            let end = if (grouped == null or grouped.recovered == true)
-                tokens[len(tokens) - 1].output_end else tokens[grouped.end - 1].output_start;
-            if (first.output_text == null or start == null or end == null or end < start)
-                unsupported(at,"math raw group source mapping")
-            else {
-                let source = utf8.decode(slice(mapped_bytes(first)^,start,end))^;
-                let inner = if (grouped != null) grouped.tokens else {
-                    let anchor={output_text:first.output_text,output_bytes:first.output_bytes,
-                        output_segments:first.output_segments};
-                    [for (part in math_relex_output(source,anchor,start,true,true,true)^) {*:part,ascii_math:true}]
-                };
-                {issue:null,index:if(grouped == null) len(tokens) else grouped.end,
-                    source:source,tokens:inner,start:start}
-            }
-        }
-    }
-}
-
-fn math_ascii_text_command(tokens, index, name) any^ {
-    let raw = math_ascii_raw_group(tokens,index)^;
-    if (raw.issue != null) raw
-    else {
-        let body = math_text_items(raw.tokens)^;
-        if (body.issue != null) body
-        else {
-            let content = math_text_content(binary(raw.source)^,raw.tokens,raw.start)^;
-            {issue:null,index:raw.index,value:math_text_node(name,raw.source,content,body.items,true)^}
-        }
-    }
-}
-
-fn math_text_argument(tokens, index) any^ {
-    let at = math_nonspace(tokens, index)^;
-    if (at >= len(tokens) and len(tokens) > 0 and tokens[0].ascii_math == true)
-        {issue:null,index:at,value:<raw_math_text value:"">}
-    else if (at >= len(tokens)) unsupported(at, "math text argument")
-    else if (opening(tokens[at])) {
-        let group = read_group(tokens, at)^;
-        if (group.issue == "latex-digest-unclosed-group" or group.recovered == true) {
-            // Native math preserves the remaining text of an unfinished argument.
-            let first = tokens[at];
-            let final_token = tokens[len(tokens) - 1];
-            let inner = slice(tokens, at + 1, len(tokens));
-            let source = if (first.output_text == null or first.output_end == null or final_token.output_end == null)
-                null else utf8.decode(slice(mapped_bytes(first)^,first.output_end,final_token.output_end))^;
-            let body = math_text_items(inner)^;
-            if (body.issue != null) body
-            else if (source == null) unsupported(at, "math text source mapping")
-            else {issue:null, index:len(tokens), source:source, items:body.items,
-                content:math_text_content(binary(source)^,inner,first.output_end)^,
-                value:<text_group source:source, *body.items>}
-        }
-        else if (group.issue != null) group
-        else {
-            let source = output_between(tokens[at], tokens[group.end - 1])^;
-            let body = math_text_items(group.tokens)^;
-            if (body.issue != null) body
-            else if (source == null) unsupported(at, "math text source mapping")
-            else {issue:null, index:group.end, source:source, items:body.items,
-                content:math_text_content(binary(source)^, group.tokens, tokens[at].output_end)^,
-                value:<text_group source:source, *body.items>}
-        }
-    }
-    else if (tokens[at].kind == "control") math_command(tokens, at)
-    else {issue:null, index:at + 1, value:<raw_math_text value:tokens[at].value>}
-}
-
-// adjacent escaped punctuation is represented as one native math atom.
-fn math_escaped_run(tokens, index, previous, text) any^ {
-    if (index >= len(tokens)) {issue: null, index: index, text: text}
-    else {
-        let token = tokens[index];
-        let member = token.kind == "control" and contains(["{", "}", "[", "]", "(", ")", "$", "%", "#", "&"], token.value);
-        let mapped = math_positioned(token) and math_positioned(previous);
-        if (not member) {issue: null, index: index, text: text}
-        else if (not mapped) unsupported(index, "math escaped symbol source mapping")
-        else if (not math_adjacent(previous, token)) {issue: null, index: index, text: text}
-        else math_escaped_run(tokens, index + 1, token, text ++ token.value)
-    }
-}
-
-// Both document and standalone math recognize these environment names.
-fn common_math_environment(name) any^ {
-    let base=tex_reader.math_environment_base(name)^;
-    tex_reader.math_environment_name(name)^ and not contains(["equation","eqnarray","align","multline"],base) and
-        (not ends_with(name,"*") or not contains(["array","aligned","split","IEEEeqnarray","smallmatrix"],base))
-}
-fn standalone_math_environment(name) any^ => common_math_environment(name)^ or contains([
-    "Bmatrix", "Bmatrix*", "rcases", "dcases", "alignedat", "align", "align*", "gathered",
-    "equation", "equation*", "subarray", "CD", "psmallmatrix", "psmallmatrix*",
-    "bsmallmatrix", "bsmallmatrix*", "Bsmallmatrix", "Bsmallmatrix*", "vsmallmatrix", "vsmallmatrix*",
-    "Vsmallmatrix", "Vsmallmatrix*", "drcases", "dcases*", "rcases*", "drcases*",
-    "multlined", "lgathered", "rgathered"], name)
-
-// Environment bodies reuse math_atoms so nested groups and scripts keep their AST shapes.
-fn math_environment(tokens, index) any^ {
-    let at = math_nonspace(tokens, index + 1)^;
-    if (at >= len(tokens) or not opening(tokens[at])) {issue:null, index:at, value:null}
-    else {
-        let name_group = read_group(tokens, at)^;
-        if (name_group.issue != null or not plain_group(name_group)) unsupported(at, "math environment name")
-        else {
-            let env = group_text(name_group);
-            if (not standalone_math_environment(env)^)
-                {issue:null, index:name_group.end, value:<ignored_begin name:env>}
-            else {
-                let header_at = math_nonspace(tokens, name_group.end)^;
-                let pairs = contains(["alignedat", "alignat", "alignat*"], env);
-                let columns = contains(["array", "subarray"], env);
-                let aligned = (ends_with(env, "*") or false) and (contains(env, "matrix") or false);
-                let arg = if ((pairs or columns) and header_at < len(tokens) and opening(tokens[header_at]))
-                    read_group(tokens, header_at)^ else null;
-                let opt = if (aligned and arg == null) math_optional(tokens, header_at)^ else null;
-                if ((arg != null and arg.issue != null) or (opt != null and opt.issue != null))
-                    unsupported(header_at, "math environment header")
-                else {
-                    let begin = if (arg != null) arg.end else if (opt != null and opt.present) opt.end else header_at;
-                    let finish = math_environment_end(tokens, begin, env, 0, false)^;
-                    if (finish.issue != null) finish
-                    else {
-                        let text_columns = len(env) > 6 and ends_with(env,"cases*");
-                        let body_tokens = slice(tokens, begin, finish.index);
-                        let body = if (env == "CD") math_cd_items(body_tokens)^
-                            else math_matrix_items(body_tokens,0,[],0,text_columns)^;
-                        if (body.issue != null) body
-                        else {
-                            let attrs = if (arg != null and pairs) {pairs:group_text(arg)}
-                                else if (arg != null and columns) {columns:group_text(arg)}
-                                else if (opt != null and opt.present) {alignment:group_text(opt)}
-                                else {};
-                            {issue:null, index:finish.end,
-                                value:<environment name:env, *:attrs, body:<env_body *math_content(body.items)^>>}
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn math_infix_command(name) => contains(["over", "atop", "above", "choose", "brace", "brack"], name)
-// these native special forms must not be mistaken for generic tex commands.
-fn math_unported_special(name) => math_infix_command(name) or
-    name == "middle"
-
-fn math_skip_output(tokens, index, end) any^ =>
-    if (index < len(tokens) and tokens[index].output_start < end)
-        math_skip_output(tokens,index + 1,end) else index
-
-// asciimath keeps an unterminated verbatim argument as a literal text span.
-fn math_ascii_verbatim(tokens, index) any^ {
-    let token = tokens[index];
-    let bytes = mapped_bytes(token)^;
-    let end = tokens[len(tokens) - 1].output_end;
-    let start = token.output_end;
-    let starred = start < end and bytes[start] == 42;
-    let delimiter_at = start + if (starred) 1 else 0;
-    let delimiter = if (delimiter_at < end) utf8.decode(slice(bytes,delimiter_at,delimiter_at + 1))^ else chr(0);
-    let content_at = if (delimiter_at < end) delimiter_at + 1 else end;
-    let remaining = utf8.decode(slice(bytes,content_at,end))^;
-    let closing = if (delimiter_at < end) index_of(remaining,delimiter) else null;
-    let value = if (closing == null) remaining else slice(remaining,0,closing) or "";
-    let after = if (closing == null) end else content_at + len(binary(value)^) + 1;
-    {issue:null,index:math_skip_output(tokens,index + 1,after)^,
-        value:<verbatim value:value,starred:starred,delimiter:delimiter>}
-}
-
-fn math_command(tokens, index) any^ {
-    let name = tokens[index].value;
-    if (tokens[index].raw_group_kind != null) math_raw_command(tokens,index)
-    else if (name == " " or name == "\t" or name == "\n") {issue:null, index:index + 1, value:" "}
-    else if (contains(["{", "}", "[", "]", "(", ")", "$", "%", "#", "&", "_"], name)) {
-        let token = tokens[index];
-        let parsed = if (not math_positioned(token)) unsupported(index, "math escaped symbol source mapping")
-            else if (name == "_") {issue: null, index: index + 1, text: name}
-            else math_escaped_run(tokens, index + 1, token, name)^;
-        if (parsed.issue != null) parsed
-        else {issue: null, index: parsed.index, value: <escaped_symbol value: parsed.text>}
-    }
-    else if (name == "\\" or name == "cr")
-        {issue: null, index: index + 1, value: 'row_sep'}
-    else if (contains([",", ":", ";", "!", "quad", "qquad"], name))
-        {issue: null, index: index + 1, value: <space_command value:"\\" ++ name>}
-    else if (contains(["hspace", "vspace", "hskip", "vskip", "kern", "mkern"], name)) {
-        let at = math_nonspace(tokens,index + 1)^;
-        let dimension = if (at >= len(tokens)) {issue:null,index:at,value:null}
-            else math_dimension_argument(tokens,at)^;
-        if (dimension.issue != null) dimension
-        else {issue:null,index:dimension.index,value:<space_command cmd:"\\" ++ name,
-            *:if (dimension.value == null) {} else {value:dimension.value}>}
-    }
-    else if (name == "limits" or name == "nolimits")
-        {issue: null, index: index + 1, value: symbol(name)}
-    else if (name == "begin") math_environment(tokens, index)
-    else if (name == "end") {issue:null, index:index + 1, value:<malformed_end>}
-    else if (contains(["nonumber", "notag", "nobreak", "allowbreak", "newline"], name))
-        {issue:null,index:index + 1,value:<layout_control cmd:"\\" ++ name>}
-    else if (name == "hline" or name == "hdashline")
-        {issue:null,index:index + 1,value:<array_rule cmd:"\\" ++ name>}
-    else if (name == "Set" or name == "Braket") {
-        let body = math_script_arg(tokens,index + 1)^;
-        if (body.issue != null) body
-        else {issue:null,index:body.index,value:<delimiter_group
-            left:if (name == "Set") "\\{" else "\\langle",
-            right:if (name == "Set") "\\}" else "\\rangle", body:body.value>}
-    }
-    else if (name == "verb") {
-        let parsed = verb_element(tokens[index], index, false)^;
-        if (parsed.issue != null and tokens[index].ascii_math == true) math_ascii_verbatim(tokens,index)^
-        else if (parsed.issue != null) parsed
-        else {
-            let raw = binary(parsed.node.raw_source)^;
-            let starred = parsed.node.starred == true;
-            let delimiter = if (starred) 6 else 5;
-            let value = utf8.decode(slice(raw, delimiter + 1, len(raw) - 1))^;
-            let separator = utf8.decode(slice(raw, delimiter, delimiter + 1))^;
-            {issue:null, index:index + 1, value:<verbatim value:value, starred:starred, delimiter:separator>}
-        }
-    }
-    else if (name == "tag") {
-        let star = index + 1 < len(tokens) and tokens[index + 1].kind == "char" and
-            tokens[index + 1].value == "*" and math_adjacent(tokens[index], tokens[index + 1]);
-        let arg = math_text_argument(tokens, index + if (star) 2 else 1)^;
-        if (arg.issue != null) arg
-        else {issue:null, index:arg.index, value:<equation_tag starred:star, body:arg.value>}
-    }
-    else if (name == "ce" or name == "pu") {
-        let source = if (tokens[index].ascii_math == true) {
-            let raw = math_ascii_raw_group(tokens,index + 1)^;
-            {*:raw,value:raw.source}
-        } else math_dimension_argument(tokens,index + 1)^;
-        if (source.issue != null) source
-        else {issue:null,index:source.index,value:<chemistry cmd:"\\" ++ name,source:source.value>}
-    }
-    else if (tex_reader.math_text_command(name)) {
-        let arg = if (tokens[index].ascii_math == true)
-            math_ascii_text_command(tokens,index + 1,name)^ else math_text_argument(tokens, index + 1)^;
-        if (arg.issue != null) arg
-        else if (tokens[index].ascii_math == true) arg
-        else if (arg.source == null) unsupported(index, "math text command argument")
-        else {
-            {issue:null, index:arg.index, value:math_text_node(name,arg.source,arg.content,arg.items)^}
-        }
-    }
-    else if (contains(["rm", "it", "bf", "sf", "tt", "cal"], name))
-        {issue:null, index:index + 1, value:<font_switch cmd:"\\" ++ name>}
-    else if (name == "raisebox" or name == "reflectbox") {
-        let offset = if (name == "raisebox" and tokens[index].ascii_math == true) {
-            let at = math_nonspace(tokens,index + 1)^;
-            let dimension = if (at >= len(tokens)) {issue:null,index:at,value:null}
-                else math_dimension_argument(tokens,at)^;
-            {*:dimension,source:dimension.value}
-        } else if (name == "raisebox") math_text_argument(tokens, index + 1)^
-            else {issue:null, index:index + 1};
-        if (offset.issue != null) offset
-        else if (name == "raisebox" and offset.source == null and tokens[index].ascii_math != true)
-            unsupported(index, "raisebox dimension")
-        else {
-            let first = if (name == "raisebox") math_optional(tokens, math_nonspace(tokens, offset.index)^)^
-                else {issue:null, present:false, end:offset.index};
-            let second = if (first.issue == null and first.present)
-                math_optional(tokens, math_nonspace(tokens, first.end)^)^ else {issue:null, present:false, end:offset.index};
-            let body = if (first.issue != null) first else if (second.issue != null) second
-                else math_text_argument(tokens, second.end)^;
-            if (body.issue != null) body
-            else {issue:null, index:body.index, value:<box_transform cmd:"\\" ++ name,
-                *:if (name == "raisebox") {raise:offset.source} else {},
-                *:if (first.present) {height:group_text(first)} else {},
-                *:if (second.present) {depth:group_text(second)} else {}, body:body.value>}
-        }
-    }
-    else if (contains(["mathreflectbox", "cancel", "bcancel", "xcancel", "cancelto", "sout", "pmb", "phase",
-            "angl", "anglk", "angln", "anglr"], name)) {
-        let label = if (name == "cancelto") math_script_arg(tokens,index + 1)^
-            else {issue:null,index:index + 1};
-        let angle_suffix = len(name) == 5 and starts_with(name,"angl");
-        let body = if (label.issue != null) label else if (angle_suffix)
-            {issue:null,index:label.index,value:slice(name,4,5)} else math_script_arg(tokens,label.index)^;
-        if (body.issue != null) body
-        else {issue:null,index:body.index,value:<box_transform cmd:if (angle_suffix) "\\angl" else "\\" ++ name,
-            *:if (name == "cancelto") {value:label.value} else {},body:body.value>}
-    }
-    else if (contains(["phantom", "hphantom", "vphantom", "smash"], name)) {
-        let at = math_nonspace(tokens, index + 1)^;
-        let opt = if (name == "smash") math_optional(tokens, at)^ else {issue:null, present:false, end:at};
-        if (opt.issue != null) opt
-        else {
-            let arg = math_script_arg(tokens, opt.end)^;
-            if (arg.issue != null) arg
-            else {issue:null, index:arg.index, value:<phantom_command cmd:"\\" ++ name,
-                *:if (opt.present) {options:<brack_group group_text(opt)>} else {}, content:arg.value>}
-        }
-    }
-    else if (contains(["bbox", "boxed", "fbox", "llap", "rlap", "clap", "mathllap", "mathrlap", "mathclap"], name)) {
-        let at = math_nonspace(tokens,index + 1)^;
-        let opt = if (name == "bbox") math_optional(tokens,at)^ else {issue:null,present:false,end:at};
-        let at_content = math_nonspace(tokens,opt.end)^;
-        let content = if (opt.issue != null) opt else if (at_content >= len(tokens))
-            {issue:null,index:at_content,value:null} else math_script_arg(tokens,at_content)^;
-        if (content.issue != null) content
-        else {issue:null,index:content.index,value:<box_command cmd:"\\" ++ name,
-            *:if (opt.present) {options:<brack_group group_text(opt)>,options_raw:group_text(opt)} else {},
-            *:if (content.value == null) {} else {content:content.value}>}
-    }
-    else if (contains(["color", "textcolor", "colorbox"], name)) {
-        let opt = math_optional(tokens,math_nonspace(tokens,index + 1)^)^;
-        let at = if (opt.issue == null) math_nonspace(tokens,opt.end)^ else index;
-        let raw = if (opt.issue != null) opt else if (at < len(tokens) and opening(tokens[at]))
-            math_dimension_argument(tokens,at)^ else {issue:null,value:null};
-        let color = if (raw.issue != null) raw else math_script_arg(tokens,at)^;
-        let body = if (color.issue != null) color else if (name == "color") {issue:null,index:color.index}
-            else if (name == "colorbox") math_text_argument(tokens,color.index)^
-            else math_script_arg(tokens,color.index)^;
-        if (body.issue != null) body
-        else {
-            let attrs = {cmd:"\\" ++ name, color:color.value,
-                *:if (raw.value != null) {color_raw:raw.value} else {},
-                *:if (opt.present) {options:<brack_group group_text(opt)>} else {},
-                *:if (name == "color") {} else {content:body.value}};
-            {issue:null,index:body.index,value:if (name == "color") <color_switch *:attrs> else <color_command *:attrs>}
-        }
-    }
-    else if (name == "fcolorbox") {
-        let border = if (tokens[index].ascii_math == true) {
-            let raw = math_ascii_raw_group(tokens,index + 1)^; {*:raw,value:raw.source}
-        } else math_dimension_argument(tokens,index + 1)^;
-        let background = if (border.issue != null) border else if (tokens[index].ascii_math == true) {
-            let raw = math_ascii_raw_group(tokens,border.index)^; {*:raw,value:raw.source}
-        } else math_dimension_argument(tokens,border.index)^;
-        let body = if (background.issue != null) background else math_text_argument(tokens,background.index)^;
-        if (body.issue != null) body
-        else {issue:null,index:body.index,value:<color_command cmd:"\\fcolorbox",
-            border_color:border.value,color_raw:background.value,content:body.value>}
-    }
-    // stackrel uses the same native AST command as overset.
-    else if (contains(["overset", "underset", "stackrel"], name)) {
-        let args = math_arguments(tokens, index + 1, 2)^;
-        if (args.issue != null) args
-        else {issue: null, index: args.index, value: <overunder_command
-            cmd: if (name == "stackrel") "\\overset" else "\\" ++ name,
-            annotation: args.items[0], base: args.items[1]>}
-    }
-    else if (name == "substack") {
-        let at = math_nonspace(tokens,index + 1)^;
-        let group = if (tokens[index].ascii_math == true) math_ascii_raw_group(tokens,at)^
-            else read_group(tokens,at)^;
-        if (group.issue != null) group
-        else {
-            let body = math_matrix_items(group.tokens)^;
-            if (body.issue != null) body
-            else {issue:null,index:if(group.index == null) group.end else group.index,
-                value:<environment name:"subarray",columns:"c",body:<env_body *math_content(body.items)^>>}
-        }
-    }
-    else if (contains(["frac", "dfrac", "tfrac", "cfrac", "binom", "dbinom", "tbinom"], name)) {
-        let at = math_nonspace(tokens,index + 1)^;
-        let opt = if (name == "cfrac") math_optional(tokens,at)^ else {issue:null, present:false, end:at};
-        let args = if (opt.issue != null) opt else math_arguments(tokens, opt.end, 2)^;
-        if (args.issue != null) args
-        else {
-            // Both forms share the renderer's numerator and denominator contract.
-            let value = if (contains(["binom", "dbinom", "tbinom"], name))
-                <binomial cmd:"\\" ++ name, numer:args.items[0], denom:args.items[1]>
-                else <fraction cmd:"\\" ++ name, *:if (opt.present) {options:<brack_group group_text(opt)>} else {},
-                    numer:args.items[0], denom:args.items[1]>;
-            {issue:null, index:args.index, value:value}
-        }
-    }
-    else if (name == "nicefrac" or name == "sfrac") {
-        let options = math_optional(tokens,math_nonspace(tokens,index + 1)^)^;
-        let numer = if (options.issue != null) options else math_script_arg(tokens,options.end)^;
-        let separator = if (numer.issue != null) numer else math_optional(tokens,math_nonspace(tokens,numer.index)^)^;
-        let sep = if (separator.issue != null or not separator.present) separator else math_atoms(separator.tokens)^;
-        let denom = if (sep.issue != null) sep else math_script_arg(tokens,separator.end)^;
-        if (denom.issue != null) denom
-        else {issue:null,index:denom.index,value:<fraction cmd:"\\" ++ name,numer:numer.value,denom:denom.value,
-            *:if (separator.present) {separator:<brack_group *math_content(sep.items)^>} else {}>}
-    }
-    else if (name == "genfrac") {
-        let left = math_delimiter_token(tokens, index + 1, true)^;
-        let right = if (left.issue != null) left else math_delimiter_token(tokens, left.index, true)^;
-        let thickness = if (right.issue != null) right else math_dimension_argument(tokens, right.index)^;
-        let style = if (thickness.issue != null) thickness else math_dimension_argument(tokens, thickness.index)^;
-        let args = if (style.issue != null) style else math_arguments(tokens, style.index, 2)^;
-        if (args.issue != null) args
-        else {issue:null, index:args.index, value:<genfrac left_delim:left.value, right_delim:right.value,
-            thickness:thickness.value, style:style.value, numer:args.items[0], denom:args.items[1]>}
-    }
-    else if (name == "includegraphics") {
-        let at = math_nonspace(tokens,index + 1)^;
-        let opt = if (at < len(tokens) and tokens[at].kind == "char" and tokens[at].value == "[")
-            {*:read_generic_delimited(tokens,at,"[","]","latex-digest-unclosed-optional")^, present:true}
-            else {issue:null, present:false, end:at};
-        let next = if (opt.issue == null) math_nonspace(tokens,opt.end)^ else at;
-        if (opt.issue != null) opt
-        else if (next >= len(tokens) or not opening(tokens[next])) unsupported(index,"includegraphics source")
-        else {
-            let path = math_dimension_argument(tokens,next)^;
-            let options = if (opt.present) output_between(tokens[at],tokens[opt.end - 1])^ else null;
-            if (path.issue != null) path
-            else if (opt.present and options == null) unsupported(index,"includegraphics options source mapping")
-            else {issue:null, index:path.index, value:<image_command cmd:"\\includegraphics", src:path.value,
-                *:if (opt.present) {options:options} else {}>}
-        }
-    }
-    else if (contains(["xrightarrow", "xleftarrow", "xleftrightarrow", "xRightarrow", "xLeftarrow",
-        "xLeftrightarrow", "xhookrightarrow", "xhookleftarrow", "xtwoheadrightarrow", "xtwoheadleftarrow",
-        "xmapsto", "xrightleftharpoons", "xleftrightharpoons", "xrightleftarrows", "xrightequilibrium", "xleftequilibrium"], name)) {
-        let opt = math_optional(tokens, math_nonspace(tokens,index + 1)^)^;
-        let lower = if (opt.issue != null or not opt.present) opt else math_atoms(opt.tokens)^;
-        let upper = if (lower.issue != null) lower else math_script_arg(tokens, opt.end)^;
-        if (upper.issue != null) upper
-        else {issue:null, index:upper.index, value:<extended_arrow cmd:"\\" ++ name, upper:upper.value,
-            *:if (opt.present) {lower:<brack_group *math_content(lower.items)^>} else {}>}
-    }
-    else if (contains(["bmod", "pmod", "mod", "pod"], name)) {
-        let body = if (name == "bmod") {issue:null, index:index + 1} else math_script_arg(tokens, index + 1)^;
-        if (body.issue != null) body
-        else {issue:null, index:body.index, value:<mod_command cmd:"\\" ++ name,
-            *:if (name == "bmod") {} else {body:body.value}>}
-    }
-    else if (contains(["tiny", "sixptsize", "scriptsize", "footnotesize", "small", "normalsize",
-        "large", "Large", "LARGE", "huge", "Huge"], name))
-        {issue:null, index:index + 1, value:<size_command cmd:"\\" ++ name>}
-    else if (contains(["big", "bigl", "bigr", "bigm", "Big", "Bigl", "Bigr", "Bigm",
-        "bigg", "biggl", "biggr", "biggm", "Bigg", "Biggl", "Biggr", "Biggm"], name)) {
-        let at = math_nonspace(tokens,index + 1)^;
-        let next = if (at < len(tokens)) tokens[at] else null;
-        let has_delimiter = next != null and math_has_delimiter(next)^;
-        let delimiter = if (has_delimiter) math_delimiter_token(tokens,at,true)^
-            else {issue:null,index:at};
-        if (delimiter.issue != null) delimiter
-        else {issue:null,index:delimiter.index,value:<sized_delimiter size:"\\" ++ name,
-            *:if (has_delimiter) {delim:delimiter.value} else {}>}
-    }
-    // Native math digestion treats the vcenter body as a script argument.
-    else if (name == "vcenter") {
-        let body = math_script_arg(tokens, index + 1)^;
-        if (body.issue != null) body
-        else {issue: null, index: body.index, value: <box_transform cmd: "\\vcenter", body: body.value>}
-    }
-    // atom class commands retain their body and spacing class in the math AST.
-    else if (contains(["mathord", "mathop", "mathbin", "mathrel", "mathopen", "mathclose", "mathpunct", "mathinner"], name)) {
-        let body = math_script_arg(tokens, index + 1)^;
-        if (body.issue != null) body
-        else {
-            let node = if (name == "mathop") <mathop body: body.value>
-                else <math_atom cmd: "\\" ++ name, atom: "m" ++ slice(name, 4, len(name)), body: body.value>;
-            {issue: null, index: body.index, value: node}
-        }
-    }
-    else if (name == "mathchoice") {
-        let args = math_arguments(tokens, index + 1, 4)^;
-        if (args.issue != null) args
-        else {issue: null, index: args.index, value: <mathchoice display: args.items[0], text: args.items[1],
-            script: args.items[2], scriptscript: args.items[3]>}
-    }
-    else if (name == "left") math_delimiter_group(tokens, index)
-    else if (name == "right") {
-        let delimiter = math_delimiter_token(tokens, index + 1, true)^;
-        if (delimiter.issue != null) delimiter
-        else {issue:null, index:delimiter.index, value:<malformed_right delim:delimiter.value>}
-    }
-    // style declarations change following math without consuming an argument.
-    else if (contains(["displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle"], name))
-        {issue: null, index: index + 1, value: <style_command cmd: "\\" ++ name>}
-    else if (name == "operatorname") {
-        let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
-        let star = next != null and next.kind == "char" and next.value == "*";
-        let adjacent = star and math_adjacent(tokens[index], next);
-        if (star and not adjacent) unsupported(index, "operatorname star source mapping")
-        else {
-            let arg = math_script_arg(tokens, index + if (star) 2 else 1)^;
-            if (arg.issue != null) arg
-            else {issue: null, index: arg.index,
-                value: <style_command cmd: "\\operatorname", *:if (star) {limits: true} else {}, arg: arg.value>}
-        }
-    }
-    else if (contains(["mathrm", "mathbf", "boldsymbol", "mathit", "mathsf", "mathsfit",
-        "mathtt", "mathcal", "mathbb", "mathfrak", "mathscr", "mathnormal"], name)) {
-        let arg = math_script_arg(tokens, index + 1)^;
-        if (arg.issue != null) arg
-        else {issue: null, index: arg.index, value: <style_command cmd: "\\" ++ name, arg: arg.value>}
-    }
-    else if (contains(["hat", "bar", "vec", "dot", "ddot", "dddot", "ddddot", "tilde", "acute", "breve", "check", "grave",
-        "widehat", "widetilde", "widecheck", "overline", "underline", "underbar", "overbrace", "underbrace", "overbracket",
-        "underbracket", "overrightarrow", "Overrightarrow", "underrightarrow", "overleftarrow", "underleftarrow",
-        "overleftrightarrow", "underleftrightarrow", "overleftharpoon", "overrightharpoon", "overgroup", "undergroup",
-        "overlinesegment", "underlinesegment", "utilde", "mathring"], name)) {
-        let at = math_nonspace(tokens, index + 1)^;
-        if (at >= len(tokens)) {issue: null, index: at, value: <accent cmd: "\\" ++ name>}
-        else {
-            let base = math_script_arg(tokens, at)^;
-            if (base.issue != null) base
-            else {issue: null, index: base.index, value: <accent cmd: "\\" ++ name, base: base.value>}
-        }
-    }
-    else if (name == "ne" or name == "neq")
-        {issue: null, index: index + 1, value: <not_overlay target: "=">}
-    else if (name == "not") {
-        let at = math_nonspace(tokens,index + 1)^;
-        // a targetless negation uses the native generic command shape.
-        if (at >= len(tokens)) {issue:null, index:at, value:<command name:name>}
-        else if (at + 1 < len(tokens) and opening(tokens[at]) and closing(tokens[at + 1]) and
-                math_adjacent(tokens[at],tokens[at + 1]))
-            {issue:null,index:at + 2,value:<not_empty>}
-        else {
-            let target = math_script_arg(tokens,at)^;
-            if (target.issue != null) target
-            else {issue:null,index:target.index,value:<not_overlay target:target.value>}
-        }
-    }
-    else if (name == "sqrt") {
-        let at = math_nonspace(tokens, index + 1)^;
-        let opt = math_optional(tokens, at)^;
-        if (opt.issue != null) opt
-        else {
-            let degree = if (opt.present) math_atoms(opt.tokens)^ else {issue: null, items: []};
-            if (degree.issue != null) degree
-            else {
-                let body = math_script_arg(tokens, opt.end)^;
-                if (body.issue != null) body
-                else {
-                    let idx = <brack_group *math_content(degree.items)^>;
-                    let value = if (opt.present) <radical index: idx, radicand: body.value>
-                        else <radical radicand: body.value>;
-                    {issue: null, index: body.index, value: value}
-                }
-            }
-        }
-    }
-    else if (contains(["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
-        "iota", "kappa", "lambda", "mu", "nu", "xi", "omicron", "pi", "rho", "sigma", "tau",
-        "upsilon", "phi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi",
-        "Pi", "Sigma", "Upsilon", "Phi", "Psi", "Omega", "infty", "partial", "nabla", "cdot",
-        "times", "div", "pm", "mp", "leq", "geq", "approx", "equiv", "in", "propto", "subset", "supset",
-        "notin", "forall", "exists", "to", "mapsto", "rightarrow", "leftarrow", "leftrightarrow",
-        "circ", "ast", "star", "bullet", "oplus", "otimes", "odot", "oslash", "wedge", "vee", "cap", "cup",
-        "sqcap", "sqcup", "triangleleft", "triangleright", "wr", "bigcirc", "diamond", "bigtriangleup",
-        "bigtriangledown", "boxplus", "boxminus", "boxtimes", "boxdot", "square", "blacksquare", "parallel",
-        "perp", "angle", "triangle", "cong", "sim", "simeq", "prec", "succ", "preceq", "succeq", "ll", "gg",
-        "asymp", "bowtie", "models", "vdash", "dashv", "top", "bot", "neg", "lnot"], name))
-        {issue: null, index: index + 1, value: <symbol_command name: name>}
-    else if (contains(["sum", "prod", "coprod", "int", "iint", "iiint", "oint", "intop", "oiint", "oiiint", "lim", "sin", "cos", "tan", "log", "ln", "exp",
-        "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh",
-        "sech", "csch", "coth", "lg", "max", "min", "arg", "det", "gcd", "lcm", "deg", "dim", "ker", "hom",
-        "limsup", "liminf", "sup", "inf"], name))
-        {issue: null, index: index + 1, value: <command name: name>}
-    else if (math_unported_special(name) and not (tokens[index].ascii_math == true and
-            (math_infix_command(name) or name == "middle"))) unsupported(index, "math command " ++ name)
-    // Native math preserves unknown commands and their adjacent argument groups.
-    else {
-        let preserve_raw = contains(["class", "cssId", "htmlData"], name);
-        let args = math_generic_arguments(tokens, index + 1, [], if (preserve_raw) [] else null)^;
-        if (args.issue != null) args
-        else {issue:null, index:args.index, value:<command name:name,
-            *:if (len(args.raw_args) > 0) {arg0_raw:args.raw_args[0]} else {},
-            *:if (len(args.raw_args) > 1) {arg1_raw:args.raw_args[1]} else {}, *args.items>}
-    }
-}
-
-// the native math scanner shares punctuation rules between atoms and script arguments.
-fn math_punctuation(tokens, index) any^ {
-    let token = if (index < len(tokens)) tokens[index] else null;
-    if (token == null or token.kind != "char" or len(token.value) != 1 or ord(token.value) >= 128)
-        unsupported(index, "math punctuation")
-    else {
-        let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
-        let adjacent = next != null and next.kind == "char" and math_adjacent(token,next);
-        let pair = if (adjacent) token.value ++ next.value else "";
-        let joined = contains(["<=", ">=", "!=", "->", ";;"], pair);
-        let value = if (token.value == "&") 'col_sep' else if (pair == ";;") 'row_sep'
-            else if (contains(["<=", ">=", "!=", "->"], pair)) <relation value:pair>
-            else if (contains(["<", ">", "="], token.value)) <relation value:token.value>
-            else if (contains(["+", "-", "*", "/"], token.value)) <operator value:token.value>
-            else <punctuation value:token.value>;
-        {issue:null, index:index + if (joined) 2 else 1, value:value}
-    }
-}
-
-fn math_script_arg(tokens, index) any^ {
-    let at = math_nonspace(tokens, index)^;
-    if (at >= len(tokens)) unsupported(at, "math script argument")
-    else if (opening(tokens[at])) {
-        let group = read_group(tokens, at)^;
-        if (group.issue != null) group
-        else {
-            let contents = math_list(group.tokens)^;
-            if (contents.issue != null) contents
-            else {issue: null, index: group.end, value: <group *math_content(contents.items)^>}
-        }
-    }
-    else if (tokens[at].ascii_math == true and tokens[at].kind == "char" and tokens[at].value == "(") {
-        let group = read_generic_delimited(tokens,at,"(",")","asciimath-unclosed-script")^;
-        if (group.issue != null) {issue:null,index:at,value:null}
-        else {
-            let contents = math_list(group.tokens)^;
-            if (contents.issue != null) contents
-            else {issue:null,index:group.end,value:<group *math_content(contents.items)^>}
-        }
-    }
-    // asciimath scripts consume a complete primary, unlike tex's single token.
-    else if (tokens[at].ascii_math == true) math_primary(tokens,at)
-    else if (math_letter(tokens[at]) or math_digit(tokens[at]))
-        {issue: null, index: at + 1, value: tokens[at].value}
-    // One unbraced argument is one code point, even when its UTF-8 encoding spans bytes.
-    else if (math_unicode(tokens[at])^)
-        if (math_positioned(tokens[at])) {issue:null, index:at + 1, value:<unicode_text value:tokens[at].value>}
-        else unsupported(at, "math unicode source mapping")
-    else if (tokens[at].kind == "control") math_command(tokens, at)
-    else if (tokens[at].kind == "char" and len(tokens[at].value) == 1 and ord(tokens[at].value) < 128)
-        math_punctuation(tokens, at)
-    else unsupported(at, "math script argument")
-}
-
-// Consecutive primes form one superscript group before a following ^ argument.
-fn math_primes(tokens, index, items = []) any^ {
-    if (index >= len(tokens) or tokens[index].kind != "char" or tokens[index].value != "'" or
-        (len(items) > 0 and not math_adjacent(tokens[index - 1], tokens[index])))
-        {index:index, items:items}
-    else math_primes(tokens, index + 1, [*items, <symbol_command name:"prime">])
-}
-
-fn math_scripts(tokens, index, base, sub = null, sup = null, modifier = null) any^ {
-    let at = math_nonspace(tokens, index)^;
-    let token = if (at < len(tokens)) tokens[at] else null;
-    if (token != null and token.kind == "control" and contains(["limits", "nolimits"], token.value))
-        math_scripts(tokens, at + 1, base, sub, sup, token.value)
-    else if (token != null and token.kind == "char" and token.value == "'") {
-        let primes = math_primes(tokens, at)^;
-        let upper = <group *(if (sup == null) primes.items else [sup, *primes.items])>;
-        math_scripts(tokens, primes.index, base, sub, upper, modifier)
-    }
-    else if (token != null and token.kind == "char" and (token.cat == 7 or token.cat == 8)) {
-        let superscript = token.cat == 7;
-        let arg = math_script_arg(tokens, at + 1)^;
-        if (arg.issue != null) arg
-        else {
-            // native accumulates superscripts and replaces an earlier subscript.
-            let upper = if (superscript and sup != null) <group *[sup, arg.value]> else arg.value;
-            math_scripts(tokens, arg.index, base, if (superscript) sub else arg.value,
-                if (superscript) upper else sup, modifier)
-        }
-    }
-    else {
-        let extra = if (modifier == null) {} else {modifier:modifier};
-        let value = if (sub != null and sup != null) <subsup base: base, sub: sub, sup: sup, *:extra>
-            else if (sub != null) <subsup base: base, sub: sub, *:extra>
-            else if (sup != null) <subsup base: base, sup: sup, *:extra> else base;
-        {issue: null, index: at, value: value}
-    }
-}
-
-// read the primary separately so braced left-delimiter recovery can reuse it.
-fn math_primary(tokens, index) any^ {
-    let token = tokens[index];
-    if (opening(token)) math_script_arg(tokens, index)^
-    else if (token.kind == "char" and contains(["#", "!"], token.value)) {
-        let raw = math_raw_run(tokens, index)^;
-        if (raw.issue != null) raw
-        else {issue:null, index:raw.index, value:<raw_math_text value:raw.text>}
-    }
-    // native math treats a decimal prefix and an ellipsis differently from a period.
-    else if (token.kind == "char" and token.value == ".") {
-        let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
-        let third = if (index + 2 < len(tokens)) tokens[index + 2] else null;
-        let joined = next != null and math_adjacent(token, next);
-        let dots = joined and next.kind == "char" and next.value == "." and third != null and
-            third.kind == "char" and third.value == "." and math_adjacent(next, third);
-        let decimal_prefix = joined and math_digit(next);
-        let numeric = if (decimal_prefix) math_number(tokens, index)^ else null;
-        let value = if (decimal_prefix) numeric.text else if (dots) <raw_math_text value: "..."> else <punctuation value: ".">;
-        let after = if (decimal_prefix) numeric.index else index + if (dots) 3 else 1;
-        {issue:null, index:after, value:value}
-    }
-    else if (math_unicode(token)^) {
-        let run = math_text_run(tokens, index, "unicode")^;
-        if (run.issue != null) run
-        else {issue:null, index:run.index, value:<unicode_text value:run.text>}
-    }
-    else if (math_digit(token)) {
-        let numeric = math_number(tokens, index)^;
-        {issue:null, index:numeric.index, value:numeric.text}
-    }
-    else if (math_letter(token) and token.ascii_math == true) {
-        let run = math_text_run(tokens,index,"word")^;
-        if (run.issue != null) run else {issue:null,index:run.index,value:run.text}
-    }
-    else if (math_letter(token)) {issue:null, index:index + 1, value:token.value}
-    else if (token.kind == "control") math_command(tokens, index)^
-    else if (token.kind == "char" and len(token.value) == 1 and ord(token.value) < 128)
-        math_punctuation(tokens,index)^
-    else unsupported(index, "math atom")
-}
-
-fn math_atoms(tokens, index = 0, items = []) any^ {
-    let at = math_nonspace(tokens,index)^;
-    if (at >= len(tokens)) {items:items, issue:null}
-    else {
-        let atom = math_primary(tokens,at)^;
-        if (atom.issue != null) atom
-        else if (atom.value == null and tokens[at].ascii_math == true)
-            math_atoms(tokens,if (atom.index < len(tokens)) atom.index + 1 else atom.index,items)
-        else {
-            let scripted = math_scripts(tokens,atom.index,atom.value)^;
-            if (scripted.issue != null) scripted else math_atoms(tokens,scripted.index,[*items,scripted.value])
-        }
-    }
-}
-
-// TeX's infix fraction consumes the enclosing math list, not only the next atom.
-fn math_infix_index(tokens, index = 0, depth = 0) any^ {
-    if (index >= len(tokens)) null
-    else {
-        let token = tokens[index];
-        if (depth == 0 and token.kind == "control" and math_infix_command(token.value)) index
-        else math_infix_index(tokens,index + 1,depth + if (opening(token)) 1 else if (closing(token)) -1 else 0)
-    }
-}
-
 // The lexer normalizes source whitespace to one space token; retain the
 // original line endings when validating reconstructed math bytes.
 fn math_reconstructed_literal(token) any^ {
     if (token.cat != 10) reconstructed_literal(token)
     else {
-        let raw = utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^;
+        let raw = utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^;
         len(raw) > 0 and all([for (c in split(raw, "")^) contains([" ","\t","\r","\n",chr(11),chr(12)],c)])
     }
 }
-fn math_list(tokens) any^ {
-    // tex infix fractions have no special meaning in asciimath math lists.
-    let at = if (len(tokens) > 0 and tokens[0].ascii_math == true) null else math_infix_index(tokens)^;
-    if (at == null) math_atoms(tokens)
-    else {
-        let name = tokens[at].value;
-        let thickness = if (name == "above") math_dimension_argument(tokens,at + 1)^
-            else {issue:null, index:at + 1};
-        let numer = if (thickness.issue != null) thickness else math_atoms(slice(tokens,0,at))^;
-        let denom = if (numer.issue != null) numer else math_atoms(slice(tokens,thickness.index,len(tokens)))^;
-        if (denom.issue != null) denom
-        else {issue:null, items:[<infix_frac cmd:"\\" ++ name,
-            numer:<group *math_content(numer.items)^>,
-            *:if (name == "above") {thickness:thickness.value} else {},
-            denom:<group *math_content(denom.items)^>>]}
-    }
-}
-
 // Definition echoes are one expansion token but the native math parser reads their bytes.
 fn math_span_tokens(token) any^ {
     if (token.kind != "source-span") [token]
     else {
-        let reader = math_source_reader(token.value);
-        let parts = span_tokens(reader, 0, len(binary(token.value)^))^;
+        let reader = math_digest.math_source_reader(token.value);
+        let parts = math_digest.span_tokens(reader, 0, len(binary(token.value)^))^;
         [for (part in parts) {*:part, output_text:token.output_text, output_bytes:token.output_bytes,
             output_start:token.output_start + part.start, output_end:token.output_start + part.end,
             output_segments:token.output_segments}]
     }
-}
-
-// Native math reads standard categories from the verified serialized bytes.
-fn math_relex_output(source, anchor, offset, native_at = false, verbatim = true, ascii = false) any^ {
-    let original=math_source_reader(source);
-    let cats=if(native_at or ascii) {*:original.catcodes,'@':11} else original.catcodes;
-    // asciimath reads literal characters instead of TeX active/invalid and ^^ categories.
-    let reader=if(ascii) {*:original,catcodes:{*:cats,'~':12,[chr(127)]:12},preserve_source:true}
-        else if(native_at) {*:original,catcodes:cats} else original;
-    let parts=span_tokens(reader,0,len(binary(source)^),[],verbatim,true)^;
-    [for(part in parts) {*:part,output_text:anchor.output_text,output_bytes:anchor.output_bytes,
-        output_start:offset + part.start,output_end:offset + part.end,output_segments:anchor.output_segments}]
 }
 
 // Every mapped token and intervening gap must match the reconstructed output.
@@ -1905,18 +588,18 @@ fn math_reconstructed_tokens(tokens, first, end) bool^ => first >= end or
     all([for(i in first to end - 1)
         tokens[i].output_start != null and tokens[i].output_end != null and
         (if(tokens[i].kind == "source-span")
-            utf8.decode(slice(mapped_bytes(tokens[i])^,tokens[i].output_start,tokens[i].output_end))^ == tokens[i].value
+            utf8.decode(slice(math_digest.mapped_bytes(tokens[i])^,tokens[i].output_start,tokens[i].output_end))^ == tokens[i].value
          else reconstructed_token(tokens[i])^) and
         (tokens[i].kind != "char" or tokens[i].cat != 10 or math_reconstructed_literal(tokens[i])^) and
         (i == first or (tokens[i - 1].output_end != null and tokens[i].output_start >= tokens[i - 1].output_end and
-            output_gap_text(output_between(tokens[i - 1],tokens[i])^)^ != null))])
+            output_gap_text(math_digest.output_between(tokens[i - 1],tokens[i])^)^ != null))])
 
 fn math_element(tokens, sources, index) any^ {
-    let named = control(tokens[index], "(") or control(tokens[index], "[");
-    let display = if (named) control(tokens[index], "[") else index + 1 < len(tokens) and dollar(tokens[index + 1]);
+    let named = math_digest.control(tokens[index], "(") or math_digest.control(tokens[index], "[");
+    let display = if (named) math_digest.control(tokens[index], "[") else index + 1 < len(tokens) and math_digest.dollar(tokens[index + 1]);
     let first = if (display and not named) index + 2 else index + 1;
     let closing = if (not named) null else if (display) "]" else ")";
-    let close = math_close(tokens, first, display, closing)^;
+    let close = math_digest.math_close(tokens, first, display, closing)^;
     if (close.issue != null) close
     else {
         let start = tokens[first - 1];
@@ -1930,44 +613,27 @@ fn math_element(tokens, sources, index) any^ {
                 tokens[i].file == tokens[i - 1].file and tokens[i].seq != tokens[i - 1].seq + 1]));
         // Lexical categories are restored when the verified output is re-read as math.
         let reconstructed = mapped and math_reconstructed_tokens(tokens,index,close.end)^;
-        if ((not direct and not mapped) or (mapped and not reconstructed)) unsupported(index, "math source mapping")
+        if ((not direct and not mapped) or (mapped and not reconstructed)) math_digest.unsupported(index, "math source mapping")
         else {
-            let source = if (mapped) output_between(start,finish)^ else
+            let source = if (mapped) math_digest.output_between(start,finish)^ else
                 source_span({direct: true, file: start.file, start: start.end, end: finish.start}, sources)^;
             let offset = if (mapped and source != null) rebuild.map_offset(start.output_segments,start.output_end)^ else start.end;
             // Text arguments need serialized positions even when the enclosing
             // formula otherwise uses direct source spans.
             let math_output = if(mapped) null else rebuild.reconstruct({output:body, sources:sources, main_file:start.file}, true)^;
-            let marked = if(math_output != null and math_output.issue == null) mark_output_tokens(body, math_output, false)^ else body;
-            let math_tokens = if(mapped and source != null) math_relex_output(source,start,start.output_end)^
+            let marked = if(math_output != null and math_output.issue == null) math_digest.mark_output_tokens(body, math_output, false)^ else body;
+            let math_tokens = if(mapped and source != null) math_digest.math_relex_output(source,start,start.output_end)^
                 else [for (token in marked, part in math_span_tokens(token)^) part];
-            let atoms = math_list(math_tokens)^;
-            if (source == null) unsupported(index, "math source mapping")
+            let atoms = math_digest.math_list(math_tokens)^;
+            if (source == null) math_digest.unsupported(index, "math source mapping")
             else if (atoms.issue != null) atoms
             else {
-                let ast = <math *math_content(atoms.items)^>;
+                let ast = <math *math_digest.math_content(atoms.items)^>;
                 let node = if (display) <display_math source_offset: offset, source: source, ast: ast>
                     else <inline_math source_offset: offset, source: source, ast: ast>;
                 {issue: null, index: close.end, node: node}
             }
         }
-    }
-}
-
-fn span_tokens(input, offset, limit, tokens = [], verbatim = false, math_lex = false) any^ {
-    let read = tex_reader.next(input)^;
-    if (read == null or read.token.start >= limit) tokens
-    else {
-        // Native math ignores blank lines; only an explicit backslash spells a par command.
-        let bytes=if(math_lex and control(read.token,"par")) binary(input.source)^ else null;
-        let implicit_par=bytes != null and (read.token.start >= len(bytes) or bytes[read.token.start] != 92);
-        // A verbatim token owns its delimiter and body, including math metacharacters.
-        let raw=if(verbatim and control(read.token,"verb"))
-            tex_reader.verb_line(read.reader) ^tex_reader.CaptureError {null} else null;
-        let part=if(raw == null) read.token else {*:read.token,end:raw.end,raw_verb:true};
-        span_tokens(if(raw == null) read.reader else raw.reader,offset,limit,
-            if(implicit_par) tokens else [*tokens,{*:part,start:part.start + offset,end:part.end + offset}],
-            verbatim,math_lex)
     }
 }
 
@@ -1981,13 +647,13 @@ fn inline_definition_partial(cmd, starred, groups, children, end_offset, trailin
 }
 
 fn definition_target(tokens, sources, index) any^ {
-    if (index >= len(tokens)) unsupported(index, "definition target")
-    else if (opening(tokens[index])) {
-        let group = read_group(tokens, index)^;
+    if (index >= len(tokens)) math_digest.unsupported(index, "definition target")
+    else if (math_digest.opening(tokens[index])) {
+        let group = math_digest.read_group(tokens, index)^;
         if (group.issue != null) group
         else {
             let raw = group_raw(group, sources)^;
-            if (raw == null) unsupported(index, "definition target source")
+            if (raw == null) math_digest.unsupported(index, "definition target source")
             else {issue: null, end: group.end, value: raw,
                 descriptor: {kind: "required", raw: raw, start: group.start_offset, end: group.end_offset}}
         }
@@ -1995,32 +661,32 @@ fn definition_target(tokens, sources, index) any^ {
     else if (tokens[index].kind == "control") {
         let target = tokens[index];
         let raw = source_span(target, sources)^;
-        if (raw == null) unsupported(index, "definition target source")
+        if (raw == null) math_digest.unsupported(index, "definition target source")
         else {issue: null, end: index + 1, value: raw,
             descriptor: {kind: "required", raw: raw, start: target.start, end: target.end}}
     }
-    else unsupported(index, "definition target")
+    else math_digest.unsupported(index, "definition target")
 }
 
 fn definition_option(tokens, sources, index) any^ {
     let present = index < len(tokens) and tokens[index].kind == "char" and tokens[index].value == "[";
-    let opt = if (present) read_generic_delimited(tokens, index, "[", "]", "latex-digest-unclosed-optional")^
+    let opt = if (present) math_digest.read_generic_delimited(tokens, index, "[", "]", "latex-digest-unclosed-optional")^
         else {issue: null, present: false, end: index};
     if (opt.issue != null or not present) opt
     else {
         let raw = group_raw(opt, sources)^;
         // Inline parsing reconstructs skipped comment gaps while retaining raw option bytes.
         let parsed = inline_group(opt, sources)^;
-        if (raw == null) unsupported(index, "definition option source")
+        if (raw == null) math_digest.unsupported(index, "definition option source")
         else if (parsed.issue != null) parsed
-        else if (parsed.index != len(parsed.tokens)) unsupported(index, "definition option")
+        else if (parsed.index != len(parsed.tokens)) math_digest.unsupported(index, "definition option")
         else {*:opt, present: true, value: <brack_group *parsed.items>, descriptor: {kind: "optional", raw: raw,
             start: opt.start_offset, end: opt.end_offset}}
     }
 }
 
 fn definition_space_end(tokens, index) any^ => if (index < len(tokens) and
-    ((tokens[index].kind == "char" and tokens[index].cat == 10) or control(tokens[index],"par")))
+    ((tokens[index].kind == "char" and tokens[index].cat == 10) or math_digest.control(tokens[index],"par")))
     definition_space_end(tokens,index + 1) else index
 
 // Native skips a comment and following whitespace when another argument follows.
@@ -2028,7 +694,7 @@ fn definition_comment_join(tokens, sources, index, previous_end, file) any^ {
     let at = definition_space_end(tokens,index)^;
     let next = if (at < len(tokens)) tokens[at] else null;
     let eligible = next != null and next.direct == true and next.file == file and next.start >= previous_end and
-        (opening(next) or (next.kind == "char" and next.value == "["));
+        (math_digest.opening(next) or (next.kind == "char" and next.value == "["));
     let gap = if (eligible) source_span({direct:true,file:file,start:previous_end,end:next.start},sources)^ else null;
     if (comment_gap(gap)^) at else index
 }
@@ -2048,9 +714,9 @@ fn definition_prefixes(tokens, sources, index = 0, items = []) any^ {
 }
 
 fn definition_body_start(tokens, index) any^ {
-    if (index >= len(tokens)) unsupported(index, "definition body")
-    else if (opening(tokens[index])) {issue: null, index: index}
-    else if (tokens[index].kind != "char" or closing(tokens[index])) unsupported(index, "definition parameter text")
+    if (index >= len(tokens)) math_digest.unsupported(index, "definition body")
+    else if (math_digest.opening(tokens[index])) {issue: null, index: index}
+    else if (tokens[index].kind != "char" or math_digest.closing(tokens[index])) math_digest.unsupported(index, "definition parameter text")
     else definition_body_start(tokens, index + 1)
 }
 
@@ -2063,9 +729,9 @@ fn definition_head(target, first, second) => {
 // paragraph breaks inside groups belong to the nested inline parse.
 fn definition_outer_paragraph(tokens, index) any^ {
     if (index >= len(tokens)) -1
-    else if (control(tokens[index],"par") or closing(tokens[index])) index
-    else if (opening(tokens[index])) {
-        let group = group_end(tokens,index + 1,1)^;
+    else if (math_digest.control(tokens[index],"par") or math_digest.closing(tokens[index])) index
+    else if (math_digest.opening(tokens[index])) {
+        let group = math_digest.group_end(tokens,index + 1,1)^;
         if (group.issue != null) index else definition_outer_paragraph(tokens,group.end)^
     }
     else definition_outer_paragraph(tokens,index + 1)
@@ -2081,10 +747,10 @@ fn definition_partial(tokens, sources, cmd, starred, groups, children, index, te
     let boundary = definition_outer_paragraph(tokens,index)^;
     let start = if (boundary < 0) -1 else definition_paragraph_start(tokens,index,boundary)^;
     let prefix = if (start < 0) tokens else slice(tokens,0,start);
-    let tail = if (boundary >= 0 and not control(tokens[boundary],"par"))
-        unsupported(boundary, "definition paragraph source mapping") else inline(prefix, sources, index, text, [], false)^;
+    let tail = if (boundary >= 0 and not math_digest.control(tokens[boundary],"par"))
+        math_digest.unsupported(boundary, "definition paragraph source mapping") else inline(prefix, sources, index, text, [], false)^;
     if (tail.issue != null) tail
-    else if (tail.index != len(tail.tokens)) unsupported(index, "definition source remainder")
+    else if (tail.index != len(tail.tokens)) math_digest.unsupported(index, "definition source remainder")
     else {
         let attrs = {source_offset: cmd.start, *:if (starred) {starred: true} else {}, argument_groups: groups};
         {issue: null, nodes: [definition_node(cmd.value, attrs, children), *tail.items],
@@ -2113,7 +779,7 @@ fn definition_native_tokens(tokens, sources, index = 0, out = []) any^ {
                     direct:true,seq:token.seq,normalize_source_gap:true} else null;
             if (not all([for(c in suffix) native_word_suffix_char(c)^]) or
                     token.end != token.start + 1 + len(chars) or (raw_gap != "" and restored == null))
-                unsupported(index,"definition command source mapping")
+                math_digest.unsupported(index,"definition command source mapping")
             else {
                 let head={*:token,value:join(slice(chars,0,cut), ""),end:end};
                 let rest=[for(i,c in suffix) {*:token,kind:"char",value:c,cat:12,start:end + i,end:end + i + 1}];
@@ -2126,7 +792,7 @@ fn definition_native_tokens(tokens, sources, index = 0, out = []) any^ {
                 len(chars) > 0 and word == len(chars)) {
             let end=native_join_end(tokens,sources,index + 1,token.end,token.file)^;
             let name=token.value ++ join([for(t in slice(tokens,index + 1,end)) t.value], "")^;
-            if (len(name) >= 95) unsupported(index,"definition command source mapping")
+            if (len(name) >= 95) math_digest.unsupported(index,"definition command source mapping")
             else {
                 let joined=if(end == index + 1) token else {*:token,value:name,end:tokens[end - 1].end,seq:tokens[end - 1].seq};
                 definition_native_tokens(tokens,sources,end,[*out,joined])
@@ -2140,7 +806,7 @@ fn definition_span(span, sources, allow_tail = false, mapped_end = null) any^ {
     {
         // echoed definitions are parsed from raw bytes by the native digester.
         let input = {*:tex_reader.reader(span.value, span.file), catcodes: span.catcodes, preserve_source:true};
-        let read_tokens = span_tokens(input, span.start, len(binary(span.value)^))^;
+        let read_tokens = math_digest.span_tokens(input, span.start, len(binary(span.value)^))^;
         let marked = [for (token in read_tokens) {*:token, definition_catcodes: span.catcodes}];
         let normalized = definition_native_tokens(marked,sources)^;
         let tokens = if(normalized.issue == null) normalized.tokens else marked;
@@ -2154,10 +820,10 @@ fn definition_span(span, sources, allow_tail = false, mapped_end = null) any^ {
                 "RenewDocumentEnvironment", "ProvideDocumentEnvironment", "DeclareDocumentEnvironment"], cmd.value)) {
             let parsed = inline(tokens, sources, 0, "", [], false)^;
             if (parsed.issue != null) parsed
-            else if (parsed.index != len(parsed.tokens)) unsupported(parsed.index, "document command definition")
+            else if (parsed.index != len(parsed.tokens)) math_digest.unsupported(parsed.index, "document command definition")
             else {issue: null, nodes: parsed.items}
         }
-        else if (not supported) unsupported(0, "definition command")
+        else if (not supported) math_digest.unsupported(0, "definition command")
         else {
             let primitive = contains(["def", "gdef", "edef", "xdef"], cmd.value);
             let environment = cmd.value == "newenvironment" or cmd.value == "renewenvironment";
@@ -2181,7 +847,7 @@ fn definition_span(span, sources, allow_tail = false, mapped_end = null) any^ {
                     else if(first.present)first.descriptor.end else target.descriptor.end,span.file)^;
             let body_at = if (second.issue != null) second else if (primitive) definition_body_start(tokens, second.end)^
                 else {issue: null, index: after_second};
-            let body = if (body_at.issue != null) body_at else read_group(tokens, body_at.index)^;
+            let body = if (body_at.issue != null) body_at else math_digest.read_group(tokens, body_at.index)^;
             if (environment and ((command_gap != null and command_gap != "" and (trim(command_gap) ^ { null }) == "") or
                     (next != null and next.kind == "char" and next.cat == 10))) {
                 let partial = if (allow_tail) inline_definition_partial(cmd,starred,[],[],cmd.end,command_gap or "") else
@@ -2212,19 +878,19 @@ fn definition_span(span, sources, allow_tail = false, mapped_end = null) any^ {
             else if (body.issue != null) body
             else {
                 let ending_at = if (environment) definition_comment_join(tokens,sources,body.end,body.end_offset,span.file)^ else body.end;
-                let ending = if (environment) read_group(tokens, ending_at)^ else {issue: null, end: body.end};
+                let ending = if (environment) math_digest.read_group(tokens, ending_at)^ else {issue: null, end: body.end};
                 if (environment and ending_at == body.end and body.end < len(tokens) and tokens[body.end].kind == "char" and tokens[body.end].cat == 10) {
                     let raw = group_raw(body, sources)^;
                     let head = definition_head(target, first, second);
                     let groups = [*head.groups, {kind: "required", raw: raw, start: body.start_offset, end: body.end_offset}];
                     let children = [*head.children, <curly_group raw>];
-                    let partial = if (raw == null) unsupported(body.end, "definition body source")
+                    let partial = if (raw == null) math_digest.unsupported(body.end, "definition body source")
                         else if (allow_tail) inline_definition_partial(cmd,starred,groups,children,body.end_offset) else
                         definition_partial(tokens, sources, cmd, starred, groups, children, body.end)^;
                     if (partial.issue != null) partial else {*:partial, nodes: [*prefix.items, *partial.nodes]}
                 }
                 else if (ending.issue != null) ending
-                else if (ending.end != len(tokens) and not allow_tail) unsupported(ending.end, "definition trailing tokens")
+                else if (ending.end != len(tokens) and not allow_tail) math_digest.unsupported(ending.end, "definition trailing tokens")
                 else {
                     let raw = group_raw(body, sources)^;
                     let delimited = primitive and body_at.index > second.end;
@@ -2233,9 +899,9 @@ fn definition_span(span, sources, allow_tail = false, mapped_end = null) any^ {
                     let end_raw = if (environment) group_raw(ending, sources)^ else "";
                     let parsed = if (environment) {issue: null, index: len(body.tokens), items: [raw]}
                         else inline_group(body, sources)^;
-                    if (raw == null or end_raw == null or parameters == null) unsupported(body.end, "definition body source")
+                    if (raw == null or end_raw == null or parameters == null) math_digest.unsupported(body.end, "definition body source")
                     else if (parsed.issue != null) parsed
-                    else if (parsed.index != len(if (parsed.tokens == null) body.tokens else parsed.tokens)) unsupported(body.end, "definition body")
+                    else if (parsed.index != len(if (parsed.tokens == null) body.tokens else parsed.tokens)) math_digest.unsupported(body.end, "definition body")
                     else {
                         let group = <curly_group *parsed.items>;
                         let end_group = <curly_group end_raw>;
@@ -2259,35 +925,6 @@ fn definition_span(span, sources, allow_tail = false, mapped_end = null) any^ {
     }
 }
 
-// generic delimited groups can contain nested delimiters, groups and commands.
-fn generic_delimited_end(tokens, index, opener, closer, issue, depth = 1) any^ {
-    // callers propagate scan failures through the positional parser result.
-    if (index >= len(tokens)) {issue: issue, index: index, end: index}
-    else {
-        let token = tokens[index];
-        let next = if (token.kind == "char" and token.value == opener) depth + 1
-            else if (token.kind == "char" and token.value == closer) depth - 1 else depth;
-        if (next == 0) {issue: null, end: index + 1}
-        else generic_delimited_end(tokens, index + 1, opener, closer, issue, next)
-    }
-}
-
-fn read_generic_delimited(tokens, index, opener, closer, issue) any^ {
-    let end = generic_delimited_end(tokens, index + 1, opener, closer, issue)^;
-    if (end.issue != null) end
-    else {
-        let inner = slice(tokens, index + 1, end.end - 1);
-        let first = tokens[index]; let final_token = tokens[end.end - 1];
-        let marked = opener == "(" and first.output_start != null and final_token.output_end != null and
-            all([for (token in inner) token.output_start != null and token.output_end != null]);
-        {issue: null, end: end.end, tokens: inner,
-            start_offset: first.start, end_offset: final_token.end,
-            file: first.file, direct: first.direct == true and final_token.direct == true and first.file == final_token.file,
-            *:if (marked) {output_text:first.output_text, output_bytes:first.output_bytes, output_segments:first.output_segments,
-                output_start:first.output_start, output_end:final_token.output_end} else {}}
-    }
-}
-
 // direct tokens from an included file still need mapping into the main source.
 fn expanded_source_group(group, main_file = null) => group.issue == null and
     (group.direct != true or (main_file != null and group.file != main_file) or
@@ -2298,16 +935,16 @@ fn expanded_paren_after_command(tokens,index,main_file) any^ {
     else {
         let token = tokens[index];
         if (token.kind == "char" and token.value == "*") expanded_paren_after_command(tokens,index + 1,main_file)
-        else if (opening(token)) {
-            let group = group_end(tokens,index + 1,1)^;
+        else if (math_digest.opening(token)) {
+            let group = math_digest.group_end(tokens,index + 1,1)^;
             group.issue == null and expanded_paren_after_command(tokens,group.end,main_file)^
         }
         else if (token.kind == "char" and token.value == "[") {
-            let group = read_generic_delimited(tokens,index,"[","]","unclosed")^;
+            let group = math_digest.read_generic_delimited(tokens,index,"[","]","unclosed")^;
             group.issue == null and expanded_paren_after_command(tokens,group.end,main_file)^
         }
         else if (token.kind == "char" and token.value == "(") {
-            let group = read_generic_delimited(tokens,index,"(",")","unclosed")^;
+            let group = math_digest.read_generic_delimited(tokens,index,"(",")","unclosed")^;
             group.issue == null and (expanded_source_group(group,main_file) or expanded_paren_after_command(tokens,group.end,main_file)^)
         }
         else false
@@ -2322,7 +959,7 @@ fn paren_command_scan(tokens, main_file, index = 0) any^ {
 
 fn list_probe_space(tokens, index) any^ =>
     if (index < len(tokens) and ((tokens[index].kind == "char" and (tokens[index].cat == 10 or
-            contains([chr(11),chr(12)],tokens[index].value))) or control(tokens[index],"par")))
+            contains([chr(11),chr(12)],tokens[index].value))) or math_digest.control(tokens[index],"par")))
         list_probe_space(tokens,index + 1) else index
 
 fn list_environment(name) => contains(["itemize", "enumerate", "description"],name)
@@ -2335,9 +972,9 @@ fn expanded_argument_sources(tokens, index, file, sources) any^ {
     else {
         let token = tokens[index];
         if (token.kind == "char" and token.value == "*") expanded_argument_sources(tokens,index + 1,file,sources)
-        else if (opening(token) or (token.kind == "char" and token.value == "[")) {
-            let group = if (opening(token)) read_group(tokens,index)^
-                else read_generic_delimited(tokens,index,"[","]","unclosed")^;
+        else if (math_digest.opening(token) or (token.kind == "char" and token.value == "[")) {
+            let group = if (math_digest.opening(token)) math_digest.read_group(tokens,index)^
+                else math_digest.read_generic_delimited(tokens,index,"[","]","unclosed")^;
             // a macro may disappear entirely, leaving no generated interior token.
             let consumed = group.issue == null and any([for (i in (index + 1 to group.end - 1)^)
                 tokens[i - 1].seq != null and tokens[i].seq != null and tokens[i].file == tokens[i - 1].file and
@@ -2350,11 +987,11 @@ fn expanded_argument_sources(tokens, index, file, sources) any^ {
 }
 
 fn list_option_needs_mapping(tokens, main_file, index) any^ {
-    let name = read_group(tokens,index + 1)^;
+    let name = math_digest.read_group(tokens,index + 1)^;
     let at = if (name.issue == null) list_probe_space(tokens,name.end)^ else len(tokens);
-    let candidate = name.issue == null and plain_group(name) and list_environment(group_text(name)) and at < len(tokens) and
+    let candidate = name.issue == null and math_digest.plain_group(name) and list_environment(math_digest.group_text(name)) and at < len(tokens) and
         tokens[at].kind == "char" and tokens[at].value == "[";
-    let option = if (candidate) read_generic_delimited(tokens,at,"[","]","unclosed")^ else null;
+    let option = if (candidate) math_digest.read_generic_delimited(tokens,at,"[","]","unclosed")^ else null;
     candidate and expanded_source_group(option,main_file)
 }
 
@@ -2370,11 +1007,11 @@ fn math_source_normalized(token, sources) any^ {
 
 // expansion may insert math tokens or consume a macro without leaving tokens.
 fn expanded_math(tokens, index, main_file, sources) any^ {
-    let named = control(tokens[index], "(") or control(tokens[index], "[");
-    let display = if (named) control(tokens[index], "[") else index + 1 < len(tokens) and dollar(tokens[index + 1]);
+    let named = math_digest.control(tokens[index], "(") or math_digest.control(tokens[index], "[");
+    let display = if (named) math_digest.control(tokens[index], "[") else index + 1 < len(tokens) and math_digest.dollar(tokens[index + 1]);
     let first = index + if (display and not named) 2 else 1;
     let closing = if (not named) null else if (display) "]" else ")";
-    let end = math_close(tokens, first, display, closing)^;
+    let end = math_digest.math_close(tokens, first, display, closing)^;
     if (end.issue != null) {needed:false, end:index + 1}
     else {end:end.end, needed:any([for (i in (index to end.end - 1)^)
         tokens[i].direct != true or tokens[i].file != main_file or math_source_normalized(tokens[i],sources)^ or
@@ -2391,7 +1028,7 @@ fn inline_star_needs_mapping(token, next) => next != null and
 fn inline_star_group_needs_mapping(tokens,sources,index) any^ {
     let first = index + 2;
     let group = list_space_index(tokens,sources,first)^;
-    group > first and group < len(tokens) and opening(tokens[group])
+    group > first and group < len(tokens) and math_digest.opening(tokens[group])
 }
 
 fn definition_group_index(tokens, index) any^ {
@@ -2399,7 +1036,7 @@ fn definition_group_index(tokens, index) any^ {
     else {
         let at = nonspace_index(tokens,index + 1)^;
         let next = if (at < len(tokens)) tokens[at] else null;
-        if (next != null and (opening(next) or (next.kind == "char" and contains(["[", "("], next.value)))) at else -1
+        if (next != null and (math_digest.opening(next) or (next.kind == "char" and contains(["[", "("], next.value)))) at else -1
     }
 }
 
@@ -2418,8 +1055,8 @@ fn needs_output_mapping(tokens, sources, main_file, constructor_mode, index = 0,
         // Replayed controls need gaps from emitted bytes, not their original box span.
         else if (token.kind == "control" and token.box_replayed == true) true
         else if (definition_group_index(tokens,index)^ >= 0) true
-        else if (control(token,"par") and token.direct != true) true
-        else if (dollar(token) or control(token,"(") or control(token,"[")) {
+        else if (math_digest.control(token,"par") and token.direct != true) true
+        else if (math_digest.dollar(token) or math_digest.control(token,"(") or math_digest.control(token,"[")) {
             let math = expanded_math(tokens,index,main_file,sources)^;
             if (math.needed) true
             else needs_output_mapping(tokens,sources,main_file,constructor_mode,math.end,paren,generated,checked_paren)
@@ -2436,20 +1073,20 @@ fn needs_output_mapping(tokens, sources, main_file, constructor_mode, index = 0,
                     (token.value == "@" and index + 1 < len(tokens) and native_name_letter(tokens[index + 1])^))) true
         else if (paren and generated and not checked_paren and paren_command_scan(tokens,main_file)^) true
         // Generated environment delimiters need byte adjacency, not source offsets.
-        else if ((control(token,"begin") or control(token,"end")) and
+        else if ((math_digest.control(token,"begin") or math_digest.control(token,"end")) and
             (token.direct != true or token.file != main_file)) true
-        else if (control(token,"begin") and list_option_needs_mapping(tokens,main_file,index)^) true
-        else if (control(token,"begin") and math_environment_needs_mapping(tokens,sources,main_file,index)^) true
+        else if (math_digest.control(token,"begin") and list_option_needs_mapping(tokens,main_file,index)^) true
+        else if (math_digest.control(token,"begin") and math_environment_needs_mapping(tokens,sources,main_file,index)^) true
         else needs_output_mapping(tokens,sources,main_file,constructor_mode,index + 1,paren,generated,checked_paren or (paren and generated))
     }
 }
 
 // Expanded bodies and consumed comments need reconstructed math positions.
 fn math_environment_needs_mapping(tokens, sources, main_file, index) any^ {
-    let group=read_group(tokens,index + 1)^;
-    if(group.issue != null or not plain_group(group) or not tex_reader.math_environment_name(group_text(group))^) false
+    let group=math_digest.read_group(tokens,index + 1)^;
+    if(group.issue != null or not math_digest.plain_group(group) or not tex_reader.math_environment_name(math_digest.group_text(group))^) false
     else {
-        let finish=math_environment_end(tokens,group.end,group_text(group))^;
+        let finish=math_digest.math_environment_end(tokens,group.end,math_digest.group_text(group))^;
         let raw=if(finish.issue != null or tokens[index].direct != true or group.direct != true or
             group.file != tokens[index].file or group.end_offset == null or tokens[finish.index].direct != true or tokens[index].file != tokens[finish.index].file) null
             else source_span({direct:true,file:tokens[index].file,start:group.end_offset,end:tokens[finish.index].start},sources)^;
@@ -2458,74 +1095,6 @@ fn math_environment_needs_mapping(tokens, sources, main_file, index) any^ {
             (i > group.end and tokens[i].seq != null and tokens[i - 1].seq != null and
                 tokens[i].file == tokens[i - 1].file and tokens[i].seq != tokens[i - 1].seq + 1)]))
     }
-}
-
-// a raw echo retains byte positions when every token belongs to that same span.
-fn echo_positions_known(tokens, span) any^ {
-    let echo = tokens[span.index].echo_span;
-    if (echo == null or echo.file == null or echo.start == null or echo.end == null or
-            tokens[span.index].reconstruct_text != null or tokens[span.index].echo_count != span.count or
-            span.end - span.start != echo.end - echo.start) false
-    else all([for (i in span.index to span.index + span.count - 1)
-        tokens[i].direct == true and tokens[i].file == echo.file and tokens[i].start != null and tokens[i].end != null and
-        tokens[i].start >= echo.start and
-        tokens[i].end >= tokens[i].start and tokens[i].end <= echo.end and
-        (i == span.index or tokens[i - 1].end <= tokens[i].start)])
-}
-
-fn marked_output(token,built,constructor_mode,start=null,end=null) => {*:token,
-    *:if(start==null){} else {output_start:start}, *:if(end==null){} else {output_end:end},
-    output_text:built.text,output_bytes:built.output_bytes,output_segments:built.segments,output_constructor_mode:constructor_mode}
-fn emitted_spelling(token) => if (token.kind == "control") "\\" ++ token.value
-    else if (token.kind == "char") token.value else null
-
-// Align tokens with serialized bytes, allowing a printed control-word separator.
-fn synthetic_positions(tokens,span,bytes,index,at,positions=[]) any^ {
-    if (index >= span.index + span.count) if (at == len(bytes)) positions else null
-    else {
-        let token=tokens[index]; let spelling=emitted_spelling(token);
-        let part=if (spelling == null) null else binary(spelling)^;
-        let previous=if (index > span.index) tokens[index - 1] else null;
-        let direct=part != null and at + len(part) <= len(bytes) and slice(bytes,at,at + len(part)) == part;
-        let separated=not direct and previous != null and previous.kind == "control" and at < len(bytes) and bytes[at] == 32;
-        let start=at + if (separated) 1 else 0; let end=start + if (part == null) 0 else len(part);
-        if (part == null or end > len(bytes) or slice(bytes,start,end) != part) null
-        else synthetic_positions(tokens,span,bytes,index + 1,end,[*positions,{start:start,end:end}])
-    }
-}
-fn mark_output_span(tokens,built,constructor_mode,span) any^ {
-    if ((span.source_run == true)^) {
-        return [for (i in 0 to span.count - 1)
-            marked_output(tokens[span.index + i],built,constructor_mode,span.start + i,span.start + i + 1)]
-    }
-    return mark_generated_span(tokens,built,constructor_mode,span)
-}
-
-fn mark_generated_span(tokens,built,constructor_mode,span) any^ {
-    let first=tokens[span.index]; let bytes=if (first.reconstruct_text == null) null else binary(first.reconstruct_text)^;
-    let positions=if (bytes == null or first.reconstruct_count != span.count or len(bytes) != span.end - span.start)
-        null else synthetic_positions(tokens,span,bytes,span.index,0)^;
-    if (span.count == 1) {
-        let marked = marked_output(first,built,constructor_mode,span.start,span.end);
-        let spelling = emitted_spelling(first);
-        // Generated commands enter the native parser only after their spelling is verified.
-        let verified = first.emission_mapping == true and first.direct != true and first.emit_origin != null and spelling != null and
-            slice(built.output_bytes,span.start,span.end) == binary(spelling)^;
-        [if (verified) {*:marked,output_synthetic_verified:true} else marked]
-    }
-    else if (echo_positions_known(tokens,span)^) [for (i in span.index to span.index + span.count - 1)
-        marked_output(tokens[i],built,constructor_mode,span.start + tokens[i].start - first.echo_span.start,
-            span.start + tokens[i].end - first.echo_span.start)]
-    else if (positions != null) [for (i in span.index to span.index + span.count - 1)
-        {*:marked_output(tokens[i],built,constructor_mode,span.start + positions[i - span.index].start,
-            span.start + positions[i - span.index].end),output_synthetic_verified:true}]
-    else [marked_output(first,built,constructor_mode,span.start),
-        *slice(tokens,span.index + 1,span.index + span.count - 1),
-        marked_output(tokens[span.index + span.count - 1],built,constructor_mode,null,span.end)]
-}
-fn mark_output_tokens(tokens,built,constructor_mode) any^ {
-    let cached = {*:built, output_bytes:binary(built.text)^};
-    [for (span in built.token_spans) *mark_output_span(tokens,cached,constructor_mode,span)^]
 }
 
 // parenthesized command groups are recognized only before another group or for coordinates.
@@ -2542,7 +1111,7 @@ fn coordinate(group, sources) any^ {
 fn nonspace_index(tokens, index) any^ => if (index < len(tokens) and tokens[index].kind == "char" and tokens[index].cat == 10)
     nonspace_index(tokens, index + 1) else index
 fn paren_argument(tokens, sources, index) any^ {
-    let group = read_generic_delimited(tokens, index, "(", ")", "latex-digest-unclosed-paren")^;
+    let group = math_digest.read_generic_delimited(tokens, index, "(", ")", "latex-digest-unclosed-paren")^;
     if (group.issue != null) false
     else {
         let after = nonspace_index(tokens, group.end)^;
@@ -2550,12 +1119,12 @@ fn paren_argument(tokens, sources, index) any^ {
         let ending = tokens[group.end - 1];
         let gap = if (group.output_text != null and next != null and next.output_start != null and
                 next.output_start >= group.output_end)
-            utf8.decode(slice(mapped_bytes(group)^,group.output_end,next.output_start))^
+            utf8.decode(slice(math_digest.mapped_bytes(group)^,group.output_end,next.output_start))^
             else if (next != null and ending.direct == true and next.direct == true and
                 ending.file == next.file and next.start >= ending.end)
             source_span({direct: true, file: ending.file, start: ending.end, end: next.start}, sources)^ else null;
         let followed = gap != null and (trim(gap) ^ { null }) == "" and
-            (opening(next) or (next != null and next.kind == "char" and next.value == "["));
+            (math_digest.opening(next) or (next != null and next.kind == "char" and next.value == "["));
         followed or coordinate(group, sources)^
     }
 }
@@ -2598,31 +1167,31 @@ fn argument_end_offset(tokens, arg) any^ {
 fn reconstructed_literal(token) any^ {
     if (token.kind != "char" or token.output_text == null or token.output_start == null or token.output_end == null)
         false
-    else utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^ == token.value
+    else utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^ == token.value
 }
 
 fn reconstructed_token(token) any^ {
     if (token.output_text == null or token.output_start == null or token.output_end == null) false
     // Verbatim emissions include their complete, independently validated raw span.
-    else if (token.raw_verb == true) verb_element(token,0,false)^.issue == null
+    else if (token.raw_verb == true) math_digest.verb_element(token,0,false)^.issue == null
     else if (token.kind == "char") {
-        let raw = utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^;
+        let raw = utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^;
         // Ordinary ampersands are escaped in reconstructed table-cell text.
         let escaped = contains(["_", "#", "%", "$", "&", "{", "}"],token.value) and raw == "\\" ++ token.value and
-            not opening(token) and not closing(token) and token.cat != 3 and token.cat != 4;
+            not math_digest.opening(token) and not math_digest.closing(token) and token.cat != 3 and token.cat != 4;
         token.cat == 10 or escaped or (reconstructed_literal(token)^ and
             token.value != "\\" and token.value != "%" and
             (token.value != "{" or token.cat == 1) and (token.value != "}" or token.cat == 2) and
             (token.value != "$" or token.cat == 3))
     }
     else if (token.kind == "control") {
-        let raw = utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^;
+        let raw = utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^;
         // paragraph tokens can carry reconstructed line endings instead of a control word.
         raw == "\\" ++ token.value or (token.value == "par" and
             (contains(raw,"\r") or contains(raw,"\n")) and
             all([for (c in split(raw, "")^) contains([" ","\t","\r","\n"],c)]))
     }
-    else if (token.kind == "active") utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^ == token.value
+    else if (token.kind == "active") utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^ == token.value
     else false
 }
 
@@ -2687,12 +1256,6 @@ fn native_escaped_word(token) any^ {
     }
 }
 
-fn output_between(left, right) any^ {
-    if (left.output_text == null or left.output_end == null or right == null or right.output_start == null or
-            right.output_start < left.output_end) null
-    else utf8.decode(slice(mapped_bytes(left)^,left.output_end,right.output_start))
-}
-
 fn output_gap_text(gap) any^ {
     if (gap == null) null
     else {
@@ -2703,7 +1266,7 @@ fn output_gap_text(gap) any^ {
 
 // A parsed group skips its closing token, so restore the following emitted gap.
 fn restore_group_output_gap(tokens, index) any^ {
-    let gap = if (index > 0 and index < len(tokens)) output_between(tokens[index - 1],tokens[index])^ else null;
+    let gap = if (index > 0 and index < len(tokens)) math_digest.output_between(tokens[index - 1],tokens[index])^ else null;
     let checked = if (gap == null or gap == "") null else source_gap_bytes(binary(gap)^)^;
     if (checked == null or not checked.valid) tokens
     else [*slice(tokens,0,index),*paragraph_events(gap)^,*slice(tokens,index,len(tokens))]
@@ -2730,7 +1293,7 @@ fn chardef_argument_raw(tokens, sources, bytes, at, end, index = 0, result = "")
             let next_source = if (next != null and next.chardef_emission == true) next.chardef_origin else next;
             let origin = token.chardef_origin;
             // A paragraph token can include a preceding line ending; verify its complete source gap.
-            let paragraph = next != null and control(next,"par");
+            let paragraph = next != null and math_digest.control(next,"par");
             let after = if (paragraph and index + 2 < len(tokens)) tokens[index + 2] else null;
             let after_source = if (after != null and after.chardef_emission == true) after.chardef_origin else after;
             let paragraph_raw = if (raw != null and after_source != null and after_source.direct == true and
@@ -2761,13 +1324,13 @@ fn generic_arguments(tokens, sources, index, previous_end, source_file, groups =
         let after = if (at < len(tokens)) tokens[at] else null;
         let comment_join = at > index and after != null and previous_output_end != null and
             after.output_start != null and after.output_text != null and after.output_start >= previous_output_end and
-            (opening(after) or (after.kind == "char" and (after.value == "[" or
+            (math_digest.opening(after) or (after.kind == "char" and (after.value == "[" or
                 (allow_paren and after.value == "(" and paren_argument(tokens,sources,at)^)))) and
-            comment_gap(utf8.decode(slice(mapped_bytes(after)^,previous_output_end,after.output_start))^)^;
-        let required = opening(token);
+            comment_gap(utf8.decode(slice(math_digest.mapped_bytes(after)^,previous_output_end,after.output_start))^)^;
+        let required = math_digest.opening(token);
         let optional = token.kind == "char" and token.value == "[";
         let paren_candidate = allow_paren and token.kind == "char" and token.value == "(";
-        let probe = if (paren_candidate) read_generic_delimited(tokens, index, "(", ")", "latex-digest-unclosed-paren")^ else null;
+        let probe = if (paren_candidate) math_digest.read_generic_delimited(tokens, index, "(", ")", "latex-digest-unclosed-paren")^ else null;
         let uncertain = paren_candidate and (token.direct != true or token.file != source_file or expanded_source_group(probe));
         // reconstructed spans qualify expanded coordinate text and its byte boundaries.
         let mapped = uncertain and probe.issue == null and probe.output_text != null and
@@ -2778,46 +1341,46 @@ fn generic_arguments(tokens, sources, index, previous_end, source_file, groups =
         let unmatched = uncertain and probe.issue != null and reconstructed_literal(token)^ and
             token.output_text != null and token.output_start != null and
             not tex_reader.raw_group_end(token.output_text,
-                len(utf8.decode(slice(mapped_bytes(token)^,0,token.output_start))^) + 1, "(", ")").closed;
+                len(utf8.decode(slice(math_digest.mapped_bytes(token)^,0,token.output_start))^) + 1, "(", ")").closed;
         let paren = paren_candidate and (not uncertain or mapped) and paren_argument(tokens, sources, index)^;
         if (comment_join) generic_arguments(tokens,sources,at,previous_end,source_file,groups,items,allow_paren,
             stop_on_gap,literal_end,previous_output_end,map_source,required_mode)
-        else if (uncertain and not mapped and not unmatched) unsupported(index, "parenthesized command source mapping")
+        else if (uncertain and not mapped and not unmatched) math_digest.unsupported(index, "parenthesized command source mapping")
         else if (not required and not optional and not paren)
             {issue: null, index: index, groups: groups, items: items}
         else if (map_source and (previous_output_end == null or token.output_start == null or token.output_start < previous_output_end))
-            unsupported(index, "command argument source gap")
+            math_digest.unsupported(index, "command argument source gap")
         else if (map_source and token.output_start > previous_output_end and not comment_gap(
-                utf8.decode(slice(mapped_bytes(token)^,previous_output_end,token.output_start))^)^)
+                utf8.decode(slice(math_digest.mapped_bytes(token)^,previous_output_end,token.output_start))^)^)
             if (stop_on_gap) {issue: null, index: index, groups: groups, items: items}
-            else unsupported(index, "command argument source gap")
+            else math_digest.unsupported(index, "command argument source gap")
         else if (not map_source and not mapped and (token.direct != true or token.file != source_file or token.start < previous_end))
-            unsupported(index, "command argument source gap")
+            math_digest.unsupported(index, "command argument source gap")
         else if (not map_source and not mapped and token.start > previous_end and not comment_gap(source_span({direct: true, file: source_file,
                 start: previous_end, end: token.start}, sources)^)^)
             if (stop_on_gap) {issue: null, index: index, groups: groups, items: items}
-            else unsupported(index, "command argument source gap")
+            else math_digest.unsupported(index, "command argument source gap")
         else {
-            let arg = if (required) read_group(tokens, index)^ else if (optional) read_generic_delimited(tokens, index, "[", "]", "latex-digest-unclosed-optional")^ else read_generic_delimited(tokens, index, "(", ")", "latex-digest-unclosed-paren")^;
+            let arg = if (required) math_digest.read_group(tokens, index)^ else if (optional) math_digest.read_generic_delimited(tokens, index, "[", "]", "latex-digest-unclosed-optional")^ else math_digest.read_generic_delimited(tokens, index, "(", ")", "latex-digest-unclosed-paren")^;
             if (arg.issue != null) arg
             else {
                 let final_token = tokens[arg.end - 1];
                 let output_raw = if (map_source and token.output_start != null and final_token.output_end != null and
                         token.output_text != null and final_token.output_end > token.output_start)
-                    utf8.decode(slice(mapped_bytes(token)^,token.output_start + 1,final_token.output_end - 1))^ else null;
+                    utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start + 1,final_token.output_end - 1))^ else null;
                 let has_chardef = any([for (t in (arg.tokens)^) t.chardef_emission == true]);
                 let raw = if (has_chardef and token.output_text != null and token.output_start != null and final_token.output_end != null)
-                    chardef_argument_raw([*(arg.tokens)^,final_token],sources,mapped_bytes(token)^,token.output_start + 1,final_token.output_end - 1)^
+                    chardef_argument_raw([*(arg.tokens)^,final_token],sources,math_digest.mapped_bytes(token)^,token.output_start + 1,final_token.output_end - 1)^
                     else if (has_chardef) null else if (map_source) output_raw else group_raw(arg, sources)^;
                 let parsed = if (required and required_mode == "raw")
                     {issue:null, index:len(arg.tokens), tokens:arg.tokens, items:[]} else inline_group({*:arg, *:if(map_source) {output_open:token,output_close:final_token} else {}}, sources)^;
-                if (has_chardef and raw == null) unsupported(index, "character definition argument source mapping")
-                else if (raw == null) unsupported(index, "command argument source")
+                if (has_chardef and raw == null) math_digest.unsupported(index, "character definition argument source mapping")
+                else if (raw == null) math_digest.unsupported(index, "command argument source")
                 else if (map_source and (not reconstructed_literal(token)^ or not reconstructed_literal(final_token)^ or
                         not all([for (t in (arg.tokens)^) reconstructed_token(t)^])))
-                    unsupported(index, "command argument source mapping")
+                    math_digest.unsupported(index, "command argument source mapping")
                 else if (parsed.issue != null) parsed
-                else if (parsed.index != len(parsed.tokens)) unsupported(index, "command argument")
+                else if (parsed.index != len(parsed.tokens)) math_digest.unsupported(index, "command argument")
                 else {
                     let mapped_start = if (map_source) rebuild.map_offset(token.output_segments,token.output_start)^
                         else if (mapped) rebuild.map_offset(arg.output_segments,arg.output_start)^ else arg.start_offset;
@@ -2852,7 +1415,7 @@ fn generic_command_node(tokens, sources, index) any^ {
     let star = next_token != null and next_token.kind == "char" and next_token.value == "*";
     let mapped = star and (if (mapped_command) reconstructed_literal(next_token)^
         else next_token.direct == true and token.file == next_token.file);
-    let star_gap = if (mapped_command and star) output_between(token,next_token)^ else "";
+    let star_gap = if (mapped_command and star) math_digest.output_between(token,next_token)^ else "";
     let starred = mapped and (if (mapped_command) star_gap == "" else token.end == next_token.start);
     let tag = if (token.value == "newtheorem" and starred) "newtheorem*" else token.value;
     let at = index + if (starred) 2 else 1;
@@ -2861,22 +1424,22 @@ fn generic_command_node(tokens, sources, index) any^ {
     // A direct command can still precede a separator synthesized during expansion.
     let mapped_gap = mapped_command or (token.output_constructor_mode == true and next != null and
         reconstructed_token(anchor)^ and next.output_start != null and anchor.output_end != null);
-    let gap = if (mapped_gap and next != null) output_between(anchor,next)^
+    let gap = if (mapped_gap and next != null) math_digest.output_between(anchor,next)^
         else if (next != null and anchor.direct == true and next.direct == true and
             anchor.file == next.file and next.start > anchor.end)
         source_span({direct: true, file: anchor.file, start: anchor.end, end: next.start}, sources)^ else "";
-    let spaced_group = next != null and (opening(next) or
+    let spaced_group = next != null and (math_digest.opening(next) or
         (next.kind == "char" and (next.value == "[" or next.value == "("))) and gap != "";
     let joined = if (spaced_group) comment_gap(gap)^ else false;
-    if (mapped_command and next != null and gap == null) unsupported(index, "command source mapping")
-    else if (star and (not mapped or star_gap == null)) unsupported(index, "command star source mapping")
+    if (mapped_command and next != null and gap == null) math_digest.unsupported(index, "command source mapping")
+    else if (star and (not mapped or star_gap == null)) math_digest.unsupported(index, "command star source mapping")
     else if (spaced_group and not joined and (gap == null or (trim(gap) ^ { null }) != ""))
-        unsupported(index, "command argument source gap")
+        math_digest.unsupported(index, "command argument source gap")
     else if (spaced_group and not joined) {
         let attrs = {source_offset: offset, *:if (starred) {starred: true} else {}, argument_groups: []};
         {index:at, node:<[tag] *:attrs>, tail:gap, issue:null}
     }
-    else if (at < len(tokens) and (opening(tokens[at]) or
+    else if (at < len(tokens) and (math_digest.opening(tokens[at]) or
             (tokens[at].kind == "char" and (tokens[at].value == "[" or tokens[at].value == "(")))) {
         let args = generic_arguments(tokens, sources, at, anchor.end, token.file, [], [], true, false, false,
             anchor.output_end, mapped_command, if (code_fragment_command(token.value)) "raw" else "")^;
@@ -2884,10 +1447,10 @@ fn generic_command_node(tokens, sources, index) any^ {
         else {
             let following = if (args.index < len(tokens)) tokens[args.index] else null;
             let tail_gap = if (mapped_command and following != null)
-                output_gap_text(output_between(tokens[args.index - 1],following)^)^ else "";
+                output_gap_text(math_digest.output_between(tokens[args.index - 1],following)^)^ else "";
             let attrs = {source_offset: offset, *:if (starred) {starred: true} else {}, argument_groups: args.groups};
             let content = pack_arguments(args.items)^;
-            if (tail_gap == null) unsupported(index, "command argument source mapping")
+            if (tail_gap == null) math_digest.unsupported(index, "command argument source mapping")
             else {index:args.index, node:<[tag] *:attrs, *content>, tail:tail_gap, issue:null}
         }
     }
@@ -2896,7 +1459,7 @@ fn generic_command_node(tokens, sources, index) any^ {
         let text_gap = if (paragraph_space(next,sources)^) "" else if (mapped_gap) output_gap_text(gap)^
             else if (starred) "" else control_gap(tokens, sources, index)^.text;
         let attrs = {source_offset: offset, *:if (starred) {starred: true} else {}, argument_groups: []};
-        if (text_gap == null) unsupported(index, "command source gap")
+        if (text_gap == null) math_digest.unsupported(index, "command source gap")
         else {index:at, node:<[tag] *:attrs>, tail:text_gap, issue:null}
     }
 }
@@ -2933,7 +1496,7 @@ fn accent_comment(tokens, sources, index, offset) any^ {
     let direct = offset != null and token.direct == true and token.read_offset == null and
         token.output_start == null and next != null and next.direct == true and next.output_start == null and
         token.file == next.file and next.start >= token.end and prior.seq != null and next.seq == prior.seq + 1;
-    if (not direct or next.start == token.end or control(next,"par") or paragraph_space(next,sources)^) null
+    if (not direct or next.start == token.end or math_digest.control(next,"par") or paragraph_space(next,sources)^) null
     else {
         let gap = source_span({direct:true,file:token.file,start:token.end,end:next.start},sources)^;
         let bytes = if (gap == null) binary("")^ else binary(gap)^;
@@ -2957,9 +1520,9 @@ fn accent_node(tokens, sources, index) any^ {
         else if (token.read_offset != null) token.read_offset
         else if (token.direct == true) token.start else null;
     let comment = accent_comment(tokens,sources,index,offset)^;
-    if (offset == null) unsupported(index, "accent source mapping")
+    if (offset == null) math_digest.unsupported(index, "accent source mapping")
     else if (comment != null) comment
-    else if (not accent_gap_safe(tokens, sources, index)^) unsupported(index, "accent source gap")
+    else if (not accent_gap_safe(tokens, sources, index)^) math_digest.unsupported(index, "accent source gap")
     else {
         let arg = accent_argument(tokens, sources, index + 1)^;
         if (arg.issue != null) arg
@@ -2969,23 +1532,23 @@ fn accent_node(tokens, sources, index) any^ {
 }
 
 fn accent_argument(tokens, sources, index) any^ {
-    if (index >= len(tokens)) unsupported(index, "accent argument")
+    if (index >= len(tokens)) math_digest.unsupported(index, "accent argument")
     else if (tokens[index].kind == "char" and tokens[index].cat == 10)
         accent_argument(tokens, sources, index + 1)
-    else if (opening(tokens[index])) {
-        let group = read_group(tokens, index)^;
+    else if (math_digest.opening(tokens[index])) {
+        let group = math_digest.read_group(tokens, index)^;
         if (group.issue != null) group
         else if (any([for (t in group.tokens) t.emit_origin != null and t.kind == "char" and t.cat == 12 and
             contains(["\\", "{", "}", "$", "&", "#", "^", "_", "%", "~"], t.value)]))
-            unsupported(index, "accent emitted syntax")
+            math_digest.unsupported(index, "accent emitted syntax")
         else {
             let children = inline_group(group, sources)^;
             if (children.issue != null) children
-            else if (children.index != len(children.tokens)) unsupported(index, "accent group")
+            else if (children.index != len(children.tokens)) math_digest.unsupported(index, "accent group")
             else {index: group.end, items: [<curly_group *children.items>], issue: null}
         }
     }
-    else if (tokens[index].kind == "char" and not closing(tokens[index]))
+    else if (tokens[index].kind == "char" and not math_digest.closing(tokens[index]))
         {index: index + 1, items: [tokens[index].value], issue: null}
     else if (tokens[index].kind == "control" and accent_name(tokens[index].value)) {
         let nested = accent_node(tokens, sources, index)^;
@@ -3006,7 +1569,7 @@ fn accent_argument(tokens, sources, index) any^ {
         let mapped = token.output_start != null;
         let verified = not mapped or (reconstructed_token(token)^ and token.output_end != null and
             native_join_end(tokens,sources,index + 1,token.output_end)^ == end);
-        if (len(word) >= 95 or not verified) unsupported(index,"accent command lexical source mapping")
+        if (len(word) >= 95 or not verified) math_digest.unsupported(index,"accent command lexical source mapping")
         else {
             let joined = {*:token,value:word,end:tokens[end - 1].end,seq:tokens[end - 1].seq,
                 *:if (token.output_start != null) {output_end:tokens[end - 1].output_end} else {}};
@@ -3019,10 +1582,10 @@ fn accent_argument(tokens, sources, index) any^ {
         let token = tokens[index];
         let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
         let gap = if (next == null or next.paragraph_normalized == true) "" else if (token.output_end != null and next.output_start != null)
-            output_between(token,next)^ else if (token.direct == true and next.direct == true and
+            math_digest.output_between(token,next)^ else if (token.direct == true and next.direct == true and
                 token.file == next.file and next.start >= token.end)
             source_span({direct:true, file:token.file, start:token.end, end:next.start},sources)^ else null;
-        let grouped = next != null and (opening(next) or (next.kind == "char" and
+        let grouped = next != null and (math_digest.opening(next) or (next.kind == "char" and
             contains(["[", "("], next.value)));
         let star = next != null and next.kind == "char" and next.value == "*";
         // Direct adjacent arguments use the same scanner as ordinary inline commands.
@@ -3041,7 +1604,7 @@ fn accent_argument(tokens, sources, index) any^ {
         let safe_gap = gap != null and all([for (b in gap_bytes) contains([9, 10, 13, 32], b)]) and
             len([for (b in gap_bytes where b == 10 or b == 13) b]) <= 1 and
             not ((contains(gap,"\n") or contains(gap,"\r")) and
-                (control(next,"par") or paragraph_space(next,sources)^));
+                (math_digest.control(next,"par") or paragraph_space(next,sources)^));
         // the generic parser already preserves the adjacent star and its argument spans.
         let direct_star = star and token.direct == true and token.read_offset == null and
             token.output_start == null and next.direct == true and token.file == next.file and token.end == next.start;
@@ -3050,17 +1613,17 @@ fn accent_argument(tokens, sources, index) any^ {
             // specialized inline commands must retain their own native node shape.
             let parsed = if (command.issue == null) inline(slice(tokens,index,command.index), sources, 0, "", [], false)^ else null;
             if (command.issue != null or parsed.issue != null or len(parsed.items) != 1 or parsed.items[0] != command.node)
-                unsupported(index,"accent argument")
+                math_digest.unsupported(index,"accent argument")
             else {index:command.index, items:[command.node], tail:command.tail, issue:null}
         }
         else if (star or not safe_gap or (grouped and (not direct_group or args.issue != null or tail != "")) or
                 block(token)^ or (special_command(token.value) and not escaped_literal_control(token)^))
-            unsupported(index, "accent argument")
+            math_digest.unsupported(index, "accent argument")
         // Inside an accent, native parsing treats an explicit \par as a command.
-        else if (control(token,"par") and token.direct == true and token.read_offset == null and
+        else if (math_digest.control(token,"par") and token.direct == true and token.read_offset == null and
                 token.output_start == null and source_span(token,sources)^ == "\\par") {
             let command = generic_command_node(tokens,sources,index)^;
-            if (command.issue != null or command.index != end) unsupported(index,"accent argument")
+            if (command.issue != null or command.index != end) math_digest.unsupported(index,"accent argument")
             else {index:command.index, items:[command.node], tail:command.tail, issue:null}
         }
         else {
@@ -3070,11 +1633,11 @@ fn accent_argument(tokens, sources, index) any^ {
             // Inline-only symbols such as \par do not have the native accent shape.
             let matches = if (item is element) string(name(item)) == token.value
                 else if (item is string) escaped_literal_control(token)^ and item == token.value else false;
-            if (parsed.issue != null or not matches) unsupported(index, "accent argument")
+            if (parsed.issue != null or not matches) math_digest.unsupported(index, "accent argument")
             else {index:end, items:parsed.items, tail:gap, issue:null}
         }
     }
-    else unsupported(index, "accent argument")
+    else math_digest.unsupported(index, "accent argument")
 }
 
 fn rule_span_needs_reparse(token, sources) any^ {
@@ -3088,7 +1651,7 @@ fn generated_rule_arg(group, origin) any^ {
     let tokens = group.tokens;
     let same_origin = all([for (token in tokens) token.emit_origin == origin]);
     if (not same_origin) {issue: "latex-digest-unsupported", unsupported: "rule argument source"}
-    else if (len(tokens) == 1 and control(tokens[0], "linewidth"))
+    else if (len(tokens) == 1 and math_digest.control(tokens[0], "linewidth"))
         {issue: null, raw: "\\linewidth", items: [<linewidth source_offset: origin, argument_groups: []>]}
     else if (all([for (token in tokens) token.kind == "char" and token.cat == 12])) {
         let text = join([for (token in tokens) token.value], "");
@@ -3098,10 +1661,10 @@ fn generated_rule_arg(group, origin) any^ {
 }
 fn generated_rule(tokens, index) any^ {
     let origin = tokens[index].emit_origin;
-    let first = read_group(tokens, index + 1)^;
+    let first = math_digest.read_group(tokens, index + 1)^;
     if (first.issue != null) first
     else {
-        let second = read_group(tokens, first.end)^;
+        let second = math_digest.read_group(tokens, first.end)^;
         if (second.issue != null) second
         else {
             let width = generated_rule_arg(first, origin)^;
@@ -3123,7 +1686,7 @@ fn generated_rule(tokens, index) any^ {
                 let groups = [{kind: "required", raw: width.raw, start: origin, end: origin},
                     {kind: "required", raw: height.raw, start: origin, end: final_end}];
                 let content = pack_arguments([*width.items, *height.items])^;
-                if (not valid) unsupported(index,"box rule source mapping")
+                if (not valid) math_digest.unsupported(index,"box rule source mapping")
                 else {issue: null, index: second.end, node: <rule source_offset: origin, argument_groups: groups, *content>}
             }
         }
@@ -3142,7 +1705,7 @@ fn box_span_needs_reparse(tokens, sources, index, group) any^ {
 }
 fn generated_mbox(tokens, sources, index) any^ {
     let origin = tokens[index].emit_origin;
-    let group = read_group(tokens, index + 1)^;
+    let group = math_digest.read_group(tokens, index + 1)^;
     if (group.issue != null) group
     else {
         let opening = tokens[index + 1];
@@ -3158,7 +1721,7 @@ fn generated_mbox(tokens, sources, index) any^ {
         let raw = if (safe) source_span({direct: true, file: opening.emit_file,
             start: origin + 1, end: closing.emit_origin}, sources)^ else null;
         let text = join([for (t in group.tokens) t.value], "");
-        if (not safe or raw == null or raw != text) unsupported(index, "box source mapping")
+        if (not safe or raw == null or raw != text) math_digest.unsupported(index, "box source mapping")
         else {
             let groups = [{kind: "required", raw: raw, start: origin, end: next.start}];
             let children = if (text == "") [<curly_group>] else [text];
@@ -3222,15 +1785,15 @@ fn inline_definition(tokens, sources, index) any^ {
     let last_token = if (len(rest) > 0) rest[len(rest) - 1] else null;
     let raw = if (safe and last_token != null) source_span({direct: true, file: token.file,
         start: token.start, end: last_token.end}, sources)^ else null;
-    if (raw == null) unsupported(index, "inline definition source mapping")
+    if (raw == null) math_digest.unsupported(index, "inline definition source mapping")
     else {
         let foreign = token.read_offset != null;
         let emitted_raw = if (foreign and token.output_start != null and last_token.output_end != null and
                 token.output_text != null and token.output_segments != null)
-            utf8.decode(slice(mapped_bytes(token)^,token.output_start,last_token.output_end))^ else null;
+            utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,last_token.output_end))^ else null;
         let span = {value: raw, start: token.start, file: token.file, catcodes: token.definition_catcodes};
         let reader = {*:tex_reader.reader(raw, token.file), catcodes: token.definition_catcodes};
-        let reread = span_tokens(reader, token.start, len(binary(raw)^))^;
+        let reread = math_digest.span_tokens(reader, token.start, len(binary(raw)^))^;
         // The enclosing definition already uses native document-name boundaries.
         let normalized = definition_native_tokens(reread,sources)^;
         let normalized_rest = definition_native_tokens(rest,sources)^;
@@ -3238,16 +1801,16 @@ fn inline_definition(tokens, sources, index) any^ {
             same_definition_tokens(normalized_rest.tokens,normalized.tokens)^;
         // native LaTeX scans source command names independently of TeX catcodes.
         let native_reader = native_definition_reader(raw, token.file);
-        let native_tokens = span_tokens(native_reader, token.start, len(binary(raw)^))^;
+        let native_tokens = math_digest.span_tokens(native_reader, token.start, len(binary(raw)^))^;
         let native_same = normalized_rest.issue == null and same_definition_tokens(normalized_rest.tokens,native_tokens,true)^;
         let parsed = if (same and native_same and (not foreign or emitted_raw == raw)) definition_span(span, sources, true)^ else
-            unsupported(index, "inline definition token mapping");
+            math_digest.unsupported(index, "inline definition token mapping");
         if (parsed.issue != null) parsed
-        else if (parsed.end_offset == null) unsupported(index, "inline definition source mapping")
+        else if (parsed.end_offset == null) math_digest.unsupported(index, "inline definition source mapping")
         else {
             let at=inline_definition_end(tokens,index,parsed.end_offset)^;
             let next=if(at < len(tokens)) tokens[at] else null;
-            let group=next != null and (opening(next) or (next.kind == "char" and contains(["[", "("],next.value)));
+            let group=next != null and (math_digest.opening(next) or (next.kind == "char" and contains(["[", "("],next.value)));
             let gap=if(group and next.direct == true and next.file == token.file and next.start >= parsed.end_offset)
                 source_span({direct:true,file:token.file,start:parsed.end_offset,end:next.start},sources)^ else null;
             let joinable=group and gap != null and (gap == "" or comment_gap(gap)^) and parsed.delimited != true;
@@ -3279,30 +1842,30 @@ fn definition_contiguous_end(tokens, index, file, offset, seq) any^ {
 fn definition_continuation(tokens, sources, index) any^ {
     let span = tokens[index];
     let end = definition_contiguous_end(tokens,index + 1,span.file,span.end,span.last_seq)^;
-    if (end == index + 1 or span.read_offset != null) unsupported(index, "definition continuation source mapping")
+    if (end == index + 1 or span.read_offset != null) math_digest.unsupported(index, "definition continuation source mapping")
     else {
         let final_token = tokens[end - 1];
         let raw = source_span({direct:true,file:span.file,start:span.start,end:final_token.end},sources)^;
         let tail = source_span({direct:true,file:span.file,start:span.end,end:final_token.end},sources)^;
-        if (raw == null or tail == null) unsupported(index, "definition continuation source mapping")
+        if (raw == null or tail == null) math_digest.unsupported(index, "definition continuation source mapping")
         else {
             let reader = {*:tex_reader.reader(tail,span.file),catcodes:span.catcodes};
-            let reread = span_tokens(reader,span.end,len(binary(tail)^))^;
+            let reread = math_digest.span_tokens(reader,span.end,len(binary(tail)^))^;
             let native = native_definition_reader(tail,span.file);
-            let native_tokens = span_tokens(native,span.end,len(binary(tail)^))^;
+            let native_tokens = math_digest.span_tokens(native,span.end,len(binary(tail)^))^;
             let original = slice(tokens,index + 1,end);
             if (not same_definition_tokens(original,reread)^ or not same_definition_tokens(original,native_tokens,true)^)
-                unsupported(index, "definition continuation token mapping")
+                math_digest.unsupported(index, "definition continuation token mapping")
             else {
                 let parsed = definition_span({value:raw,start:span.start,file:span.file,catcodes:span.catcodes},sources,true)^;
                 if (parsed.issue != null) parsed
                 else if (parsed.end_offset == null or parsed.end_offset <= span.end)
-                    unsupported(index, "definition continuation source mapping")
+                    math_digest.unsupported(index, "definition continuation source mapping")
                 else {
                     let at = inline_definition_end(tokens,index + 1,parsed.end_offset)^;
                     // never consume a token whose source extends past the parsed definition.
                     if (at <= index + 1 or tokens[at - 1].end != parsed.end_offset)
-                        unsupported(index, "definition continuation token boundary")
+                        math_digest.unsupported(index, "definition continuation token boundary")
                     else {
                         let node = if (len(parsed.nodes) == 0) null else parsed.nodes[len(parsed.nodes) - 1];
                         let args = if (parsed.delimited != true and node is element and
@@ -3343,11 +1906,11 @@ fn raw_comment_open(source, index, limit_value) any^ {
 fn raw_environment_node(token, index) any^ {
     let name = token.raw_environment;
     let raw = if (token.output_text == null or token.output_start == null or token.output_end == null or
-        token.output_segments == null) null else utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))^;
+        token.output_segments == null) null else utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))^;
     let header = "\\begin{" ++ name ++ "}";
     let close = "\\end{" ++ name ++ "}";
     let supported = raw != null and token.value == "begin" and starts_with(raw,header) and ends_with(raw,close);
-    if (not supported) unsupported(index,"raw environment source mapping")
+    if (not supported) math_digest.unsupported(index,"raw environment source mapping")
     else {
         let close_at = len(raw) - len(close);
         let escaped = rebuild.slash_count(raw,close_at)^ % 2 != 0;
@@ -3365,7 +1928,7 @@ fn raw_environment_node(token, index) any^ {
         let required = name == "filecontents" or name == "filecontents*";
         let body_at = if (has_group and group.closed) group.end else if (name == "tikzpicture") spaced else at;
         if (escaped or unsafe_tikz or (required and not has_group) or (has_group and not group.closed) or body_at > close_at)
-            unsupported(index,"raw environment source mapping")
+            math_digest.unsupported(index,"raw environment source mapping")
         else {
             let body = slice(raw,body_at,close_at)^;
             let option = if (has_group) slice(raw,spaced + 1,group.end - 1)^ else null;
@@ -3386,11 +1949,11 @@ fn raw_environment_node(token, index) any^ {
 fn setlength_argument_end(tokens, index) any^ {
     let target_at = nonspace_index(tokens,index + 1)^;
     let target = if (target_at >= len(tokens)) null else tokens[target_at];
-    let group = if (opening(target)) read_group(tokens,target_at)^ else null;
+    let group = if (math_digest.opening(target)) math_digest.read_group(tokens,target_at)^ else null;
     let after = if (group != null and group.issue == null) group.end
         else if (target != null and target.kind == "control") target_at + 1 else target_at;
     let value_at = nonspace_index(tokens,after)^;
-    let value = if (value_at < len(tokens) and opening(tokens[value_at])) read_group(tokens,value_at)^ else null;
+    let value = if (value_at < len(tokens) and math_digest.opening(tokens[value_at])) math_digest.read_group(tokens,value_at)^ else null;
     if (value != null and value.issue == null) value.end else index
 }
 
@@ -3419,7 +1982,7 @@ fn setlength_mapped_span(tokens, index) any^ {
         tokens[i].output_start != null and tokens[i].output_end != null and reconstructed_token(tokens[i])^ and
         (i == index or tokens[i].output_start >= tokens[i - 1].output_end)]));
     if (not valid) null else {
-        let raw = utf8.decode(slice(mapped_bytes(first)^,first.output_start,tokens[end - 1].output_end)) ^ {null};
+        let raw = utf8.decode(slice(math_digest.mapped_bytes(first)^,first.output_start,tokens[end - 1].output_end)) ^ {null};
         if (coalesced and raw != first.reconstruct_text) null else {end:end,raw:raw}
     }
 }
@@ -3441,7 +2004,7 @@ fn setlength_node(tokens, sources, index) any^ {
     let captured = if (direct != null) direct else setlength_mapped_span(tokens,index)^;
     let end = if (captured == null) index else captured.end;
     let raw = if (captured == null) null else captured.raw;
-    if (raw == null or not starts_with(raw,"\\setlength")) unsupported(index,"setlength source mapping")
+    if (raw == null or not starts_with(raw,"\\setlength")) math_digest.unsupported(index,"setlength source mapping")
     else {
         let target_at = raw_header_space(raw,len("\\setlength"))^;
         let target_char = tex_reader.text_span(raw,target_at,target_at + 1)^;
@@ -3460,7 +2023,7 @@ fn setlength_node(tokens, sources, index) any^ {
         let ascii_name = target_char != "\\" or (target_raw != null and
             all([for (b in binary(target_raw)^) b < 128]) and len(target_raw) < 96);
         if (name == null or not ascii_name or value_group == null or not value_group.closed or value_group.end != len(raw))
-            unsupported(index,"setlength source mapping")
+            math_digest.unsupported(index,"setlength source mapping")
         else {
             let value = slice(raw,value_at + 1,value_group.end - 1)^;
             let offset = if (token.output_start == null) token.start else rebuild.map_offset(token.output_segments,token.output_start)^;
@@ -3491,9 +2054,9 @@ fn inline_group(group, sources) any^ {
     let last_at = if (not safe or final_token == null) end else final_token.end;
     let bounded = safe and begin <= first_at and first_at <= last_at and last_at <= end;
     let mapped = group.output_open != null and group.output_close != null;
-    let leading = if (mapped) output_between(group.output_open,if(first == null) group.output_close else first)^
+    let leading = if (mapped) math_digest.output_between(group.output_open,if(first == null) group.output_close else first)^
         else if (bounded) source_span({direct:true,file:group.file,start:begin,end:first_at},sources)^ else null;
-    let output_trailing = if (mapped and final_token != null) output_between(final_token,group.output_close)^
+    let output_trailing = if (mapped and final_token != null) math_digest.output_between(final_token,group.output_close)^
         else if (mapped) "" else if (bounded) source_span({direct:true,file:group.file,start:last_at,end:end},sources)^ else null;
     let close = group.output_close;
     let source_tail = if (mapped and output_trailing == "" and original_final != null and
@@ -3507,19 +2070,19 @@ fn inline_group(group, sources) any^ {
     let suffix = if (not mapped and trailing_check != null and trailing_check.valid) paragraph_events(trailing)^ else [];
     let result=if (mapped and (leading_check == null or trailing_check == null or
             not leading_check.valid or not trailing_check.valid))
-        unsupported(0,"command group edge source mapping")
+        math_digest.unsupported(0,"command group edge source mapping")
         else inline([*prefix,*tokens,*suffix],sources,0,"",[],false)^;
     if (mapped and trailing_check != null and trailing_check.valid and result.issue == null) {
         let count=len(result.items); let tail=if(count > 0) result.items[count - 1] else null;
         let items=if(tail is string and trailing_check.text != "")
             [*slice(result.items,0,count - 1),tail ++ trailing_check.text]
-            else append_text(result.items,trailing_check.text);
+            else math_digest.append_text(result.items,trailing_check.text);
         {*:result,items:items}
     } else result
 }
 
 fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true, table_mode = false) Parsed^ {
-    if (index >= len(tokens)) {index: index, items: append_text(items, text), tokens: tokens, issue: null}
+    if (index >= len(tokens)) {index: index, items: math_digest.append_text(items, text), tokens: tokens, issue: null}
     else {
         let token = tokens[index];
         let pending_comment = if (not paragraph_space(token,sources)^) comment_between_text(tokens,sources,index)^ else null;
@@ -3543,19 +2106,19 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
         }
         else if (token.kind == "paragraph-comment")
             inline(tokens,sources,index + 1,text,items,stop_blocks,table_mode)
-        else if (stop_blocks and (control(token, "par") or block(token)))
-            {index: index, items: append_text(items, text), tokens: tokens, issue: null}
-        else if (control(token, "par"))
-            inline(tokens, sources, index + 1, "", [*append_text(items, text), 'parbreak'], stop_blocks, table_mode)
+        else if (stop_blocks and (math_digest.control(token, "par") or block(token)))
+            {index: index, items: math_digest.append_text(items, text), tokens: tokens, issue: null}
+        else if (math_digest.control(token, "par"))
+            inline(tokens, sources, index + 1, "", [*math_digest.append_text(items, text), 'parbreak'], stop_blocks, table_mode)
         else if (token.raw_environment != null) {
             let raw = raw_environment_node(token,index)^;
             if (raw.issue != null) raw
-            else inline(tokens,sources,raw.index,"",[*append_text(items,text),raw.node],stop_blocks,table_mode)
+            else inline(tokens,sources,raw.index,"",[*math_digest.append_text(items,text),raw.node],stop_blocks,table_mode)
         }
-        else if (not stop_blocks and control(token, "begin")) {
+        else if (not stop_blocks and math_digest.control(token, "begin")) {
             let gap = environment_command_gap(tokens, sources, index)^;
             if (gap == null or (gap != "" and (trim(gap) ^ { null }) != ""))
-                unsupported(index, "environment command source gap")
+                math_digest.unsupported(index, "environment command source gap")
             else if (gap != "") {
                 // native parsing leaves a separated name group in the inline stream.
                 let rest = restore_control_gap(tokens, sources, index)^;
@@ -3564,11 +2127,11 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             else {
                 let env = parse_environment(tokens, sources, index, "inline")^;
                 if (env.issue != null) env
-                else inline(env.tokens, sources, env.index, "", [*append_text(items, text), env.node], stop_blocks, table_mode)
+                else inline(env.tokens, sources, env.index, "", [*math_digest.append_text(items, text), env.node], stop_blocks, table_mode)
             }
         }
         // native inline parsing consumes the end command but leaves its argument.
-        else if (control(token, "end")) {
+        else if (math_digest.control(token, "end")) {
             let gap = control_gap(tokens, sources, index)^;
             inline(tokens, sources, index + 1, text ++ gap.text, items, stop_blocks, table_mode)
         }
@@ -3586,7 +2149,7 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             let following = if (group_index < 0) null else tokens[group_index];
             let can_map = following != null and token.output_end != null and following.output_start != null and
                 following.output_text != null and following.output_start >= token.output_end;
-            let gap = if (can_map) utf8.decode(slice(mapped_bytes(following)^,token.output_end,following.output_start))^ else null;
+            let gap = if (can_map) utf8.decode(slice(math_digest.mapped_bytes(following)^,token.output_end,following.output_start))^ else null;
             // Prefix expansion can consume source inside a following definition argument.
             let joined_group = gap != null and (gap == "" or comment_gap(gap)^);
             let definition = definition_span(token, sources, false, mapped_end)^;
@@ -3594,110 +2157,110 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
                 let continued = definition_continuation(tokens,sources,index)^;
                 // definition helpers can fail before assigning a token index.
                 if (continued.issue != null) {*:definition,index:index}
-                else inline(tokens,sources,continued.index,"",[*append_text(items,text),*continued.nodes],stop_blocks,table_mode)
+                else inline(tokens,sources,continued.index,"",[*math_digest.append_text(items,text),*continued.nodes],stop_blocks,table_mode)
             }
             // The echoed span can contain a later paragraph that belongs to the outer block parser.
             else if (definition.rest_tokens != null) {
                 let rest = [for (part in definition.rest_tokens) {*:part,
                     *:if (token.seq == null or part.seq == null) {} else {seq:token.seq + part.seq - 1}}];
                 inline([*slice(tokens,0,index),*rest,*slice(tokens,index + 1,len(tokens))],
-                    sources,index,"",[*append_text(items,text),*definition.nodes],stop_blocks,table_mode)
+                    sources,index,"",[*math_digest.append_text(items,text),*definition.nodes],stop_blocks,table_mode)
             }
-            else if (group_index >= 0 and not can_map) unsupported(index, "definition following group source mapping")
+            else if (group_index >= 0 and not can_map) math_digest.unsupported(index, "definition following group source mapping")
             // delimited primitive definitions end at their parameter text in the native parser.
             else if (joined_group and definition.delimited == true)
-                inline(tokens,sources,index + 1,"",[*append_text(items,text),*definition.nodes],stop_blocks,table_mode)
+                inline(tokens,sources,index + 1,"",[*math_digest.append_text(items,text),*definition.nodes],stop_blocks,table_mode)
             else if (joined_group) {
                 let node = if (len(definition.nodes) == 0) null else definition.nodes[len(definition.nodes) - 1];
                 let valid = definition.end_offset != null and node is element and tex_reader.definition_command(string(name(node)));
                 let args = if (not valid or token.output_end == null or token.output_segments == null)
-                    unsupported(index, "definition following group source mapping")
+                    math_digest.unsupported(index, "definition following group source mapping")
                     else generic_arguments(tokens,sources,group_index,token.end,token.file,[],[],true,true,false,
                         token.output_end,true,if (contains(["newenvironment", "renewenvironment"], string(name(node)))) "raw" else "group")^;
                 if (args.issue != null) args
                 else if (len(args.groups) == 0)
                     // native skips a comment gap even when a following parenthesis is not an argument.
                     inline(tokens,sources,if (comment_gap(gap)^) group_index else index + 1,"",
-                        [*append_text(items,text),*definition.nodes],stop_blocks,table_mode)
+                        [*math_digest.append_text(items,text),*definition.nodes],stop_blocks,table_mode)
                 else {
                     let merged = merge_definition_nodes(definition.nodes,args)^;
-                    inline(tokens,sources,args.index,"",[*append_text(items,text),*merged],stop_blocks,table_mode)
+                    inline(tokens,sources,args.index,"",[*math_digest.append_text(items,text),*merged],stop_blocks,table_mode)
                 }
             }
-            else inline(tokens, sources, index + 1, "", [*append_text(items, text), *definition.nodes], stop_blocks, table_mode)
+            else inline(tokens, sources, index + 1, "", [*math_digest.append_text(items, text), *definition.nodes], stop_blocks, table_mode)
         }
-        else if (dollar(token) or control(token, "(") or control(token, "[")) {
+        else if (math_digest.dollar(token) or math_digest.control(token, "(") or math_digest.control(token, "[")) {
             let math = math_element(tokens, sources, index)^;
             if (math.issue != null) math
-            else inline(tokens, sources, math.index, "", [*append_text(items, text), math.node], stop_blocks, table_mode)
+            else inline(tokens, sources, math.index, "", [*math_digest.append_text(items, text), math.node], stop_blocks, table_mode)
         }
-        else if (opening(token)) {
-            let group = read_group(tokens, index)^;
+        else if (math_digest.opening(token)) {
+            let group = math_digest.read_group(tokens, index)^;
             if (group.issue != null) group
             else if (token.box_open == true and box_span_needs_reparse(tokens, sources, index, group)^)
-                unsupported(index, "box source gap")
+                math_digest.unsupported(index, "box source gap")
             else {
                 let children = inline_group(group, sources)^;
                 if (children.issue != null) children
-                else if (children.index != len(children.tokens)) unsupported(index, "group")
-                else inline(restore_group_output_gap(tokens,group.end)^, sources, group.end, "", [*append_text(items, text),
+                else if (children.index != len(children.tokens)) math_digest.unsupported(index, "group")
+                else inline(restore_group_output_gap(tokens,group.end)^, sources, group.end, "", [*math_digest.append_text(items, text),
                     <curly_group *children.items>], stop_blocks, table_mode)
             }
         }
         else if (token.kind == "active" and contains(["\\", "{", "}", "$", "&", "#", "^", "_", "%"], token.value))
-            unsupported(index, "active syntax character")
+            math_digest.unsupported(index, "active syntax character")
         else if (token.kind == "active")
             inline(tokens, sources, index + 1, text ++ token.value, items, stop_blocks, table_mode)
         // Only TeX alignment-category tokens separate cells at this nesting level.
         else if (table_mode and token.kind == "char" and token.cat == 4 and token.value == "&")
-            inline(tokens, sources, index + 1, "", [*append_text(items, text), 'alignment_tab'], stop_blocks, table_mode)
+            inline(tokens, sources, index + 1, "", [*math_digest.append_text(items, text), 'alignment_tab'], stop_blocks, table_mode)
         // Native constructor arguments retain directly read character-definition names.
         else if (not stop_blocks and token.chardef_emission == true) {
             let origin = token.chardef_origin;
             let raw = chardef_source(token,sources)^;
-            if (raw == null) unsupported(index, "character definition argument source mapping")
+            if (raw == null) math_digest.unsupported(index, "character definition argument source mapping")
             else inline([*slice(tokens,0,index),origin,*slice(tokens,index + 1,len(tokens))],sources,
                 index,text,items,stop_blocks,table_mode)
         }
         else if (escaped_text_command(token)^) {
             let node = escaped_text_node(token)^;
-            inline(tokens,sources,index + 1,"",[*append_text(items,text),node],stop_blocks,table_mode)
+            inline(tokens,sources,index + 1,"",[*math_digest.append_text(items,text),node],stop_blocks,table_mode)
         }
-        else if (token.kind == "char" and not opening(token) and not closing(token) and token.cat != 3) {
+        else if (token.kind == "char" and not math_digest.opening(token) and not math_digest.closing(token) and token.cat != 3) {
             let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
             let gap = if (token.cat != 10 and token.output_constructor_mode == true and next != null and
-                    token.output_end != null and next.output_start != null) output_between(token,next)^ else "";
+                    token.output_end != null and next.output_start != null) math_digest.output_between(token,next)^ else "";
             // reconstruct source spaces discarded by the TeX reader in constructor arguments.
             let after = if (gap == " ") " " else "";
             inline(tokens, sources, index + 1, text ++ (if (token.cat == 10)
                 whitespace(token, next, sources)^ else token.value ++ after), items, stop_blocks, table_mode)
         }
-        else if (control(token, "item")) {
+        else if (math_digest.control(token, "item")) {
             let opt = read_optional(tokens, index + 1)^;
             let offset = if (token.read_offset != null) token.read_offset else token.start;
             if (opt.issue != null) opt
             else if (opt.present) {
-                let label = <brack_group group_text(opt)>;
-                inline(restore_group_output_gap(tokens,opt.end)^, sources, opt.end, "", [*append_text(items, text),
+                let label = <brack_group math_digest.group_text(opt)>;
+                inline(restore_group_output_gap(tokens,opt.end)^, sources, opt.end, "", [*math_digest.append_text(items, text),
                     <item source_offset: offset, label>], stop_blocks, table_mode)
             }
             else {
                 // A generated following word needs the serializer's control-word separator.
                 let gap = spacing_word_gap(tokens, sources, index)^;
-                if (gap == null) unsupported(index, "item source gap")
+                if (gap == null) math_digest.unsupported(index, "item source gap")
                 else inline(tokens, sources, index + 1, gap,
-                    [*append_text(items, text), <item source_offset: offset>], stop_blocks, table_mode)
+                    [*math_digest.append_text(items, text), <item source_offset: offset>], stop_blocks, table_mode)
             }
         }
         // Native recognizes section commands inside constructor arguments too.
         else if (not stop_blocks and token.kind == "control" and heading_command(token.value)) {
             let parsed = parse_heading(tokens,sources,index)^;
             if (parsed.issue != null) parsed
-            else inline(parsed.tokens,sources,parsed.index,"",[*append_text(items,text),parsed.node],stop_blocks,table_mode)
+            else inline(parsed.tokens,sources,parsed.index,"",[*math_digest.append_text(items,text),parsed.node],stop_blocks,table_mode)
         }
         else if (token.kind == "control" and token.direct != true and token.read_offset == null and
             inline_format_command(token.value))
-            unsupported(index, "inline command source mapping")
+            math_digest.unsupported(index, "inline command source mapping")
         else if (token.kind == "control" and inline_format_command(token.value)) {
             // native parsing keeps a formatting node even without a following group.
             let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
@@ -3705,12 +2268,12 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             let generated = star and (inline_star_needs_mapping(token,next) or inline_star_group_needs_mapping(tokens,sources,index)^);
             let mapped = star and (if (generated) reconstructed_token(token)^ and reconstructed_literal(next)^
                 else token.direct == true and next.direct == true and token.file == next.file);
-            let gap_before_star = if (generated and star) output_between(token,next)^ else "";
+            let gap_before_star = if (generated and star) math_digest.output_between(token,next)^ else "";
             let starred = mapped and (if (generated) gap_before_star == "" else token.end == next.start);
             let after_star = index + if (starred) 2 else 1;
             let group_at = if (starred) list_space_index(tokens,sources,after_star)^ else after_star;
-            let between = if (group_at > after_star and group_at < len(tokens) and opening(tokens[group_at]))
-                if (tokens[after_star - 1].output_end != null) output_between(tokens[after_star - 1],tokens[group_at])^
+            let between = if (group_at > after_star and group_at < len(tokens) and math_digest.opening(tokens[group_at]))
+                if (tokens[after_star - 1].output_end != null) math_digest.output_between(tokens[after_star - 1],tokens[group_at])^
                 else if (tokens[after_star - 1].direct == true and tokens[group_at].direct == true and
                         tokens[after_star - 1].file == tokens[group_at].file)
                     source_span({direct:true,file:tokens[group_at].file,start:tokens[after_star - 1].end,end:tokens[group_at].start},sources)^
@@ -3719,34 +2282,34 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             // native skips only literal whitespace between a star and a group.
             let at = if (between != null and all([for (b in binary(between)^) ascii_space(b)])) group_at else after_star;
             let gap = format_control_gap(tokens, sources, at - 1)^;
-            if (star and (not mapped or gap_before_star == null)) unsupported(index, "inline command star source mapping")
-            else if (starred and group_at > after_star and group_at < len(tokens) and opening(tokens[group_at]) and between == null)
-                unsupported(index, "inline command argument source mapping")
-            else if (at >= len(tokens) or not opening(tokens[at]) or (gap.valid and gap.seen)) {
+            if (star and (not mapped or gap_before_star == null)) math_digest.unsupported(index, "inline command star source mapping")
+            else if (starred and group_at > after_star and group_at < len(tokens) and math_digest.opening(tokens[group_at]) and between == null)
+                math_digest.unsupported(index, "inline command argument source mapping")
+            else if (at >= len(tokens) or not math_digest.opening(tokens[at]) or (gap.valid and gap.seen)) {
                 let node = inline_element(token.value, if (token.read_offset != null)
                     token.read_offset else token.start, []);
                 let text_gap = if (gap.valid) gap.text else spacing_word_gap(tokens, sources, at - 1)^;
                 inline(tokens, sources, at, text_gap,
-                    [*append_text(items, text), node], stop_blocks, table_mode)
+                    [*math_digest.append_text(items, text), node], stop_blocks, table_mode)
             }
             else {
-                let arg = read_group(tokens, at)^;
+                let arg = math_digest.read_group(tokens, at)^;
                 if (arg.issue != null) arg
                 else {
                     let children = inline_group(arg, sources)^;
                     if (children.issue != null) children
-                    else if (children.index != len(children.tokens)) unsupported(index, "inline group")
+                    else if (children.index != len(children.tokens)) math_digest.unsupported(index, "inline group")
                     else {
                         let node = inline_element(token.value, if (token.read_offset != null)
                             token.read_offset else token.start, children.items);
-                        inline(restore_group_output_gap(tokens,arg.end)^, sources, arg.end, "", [*append_text(items, text), node], stop_blocks, table_mode)
+                        inline(restore_group_output_gap(tokens,arg.end)^, sources, arg.end, "", [*math_digest.append_text(items, text), node], stop_blocks, table_mode)
                     }
                 }
             }
         }
         else if (token.kind == "control" and token.value == " ") {
             let gap = source_control_gap(tokens, sources, index)^;
-            if (gap == null) unsupported(index, "control-space source gap")
+            if (gap == null) math_digest.unsupported(index, "control-space source gap")
             else inline(tokens, sources, index + 1, text ++ " " ++ gap, items, stop_blocks, table_mode)
         }
         else if (escaped_literal_control(token)^)
@@ -3757,74 +2320,74 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
             let value = if (token.value == "\\") 'row_sep' else if (token.value == "quad") 'quad'
                 else if (token.value == "qquad") 'qquad' else if (token.value == ",") ','
                 else if (token.value == ";") ';' else if (token.value == ":") ':' else '!';
-            if (gap == null) unsupported(index, "spacing command source gap")
-            else inline(tokens, sources, index + 1, gap, [*append_text(items, text), value], stop_blocks, table_mode)
+            if (gap == null) math_digest.unsupported(index, "spacing command source gap")
+            else inline(tokens, sources, index + 1, gap, [*math_digest.append_text(items, text), value], stop_blocks, table_mode)
         }
         else if (token.tabbing_command == true) {
             let node = <[token.value] source_offset:mapped_source_offset(token)^, argument_groups:[]>;
-            inline(tokens, sources, index + 1, "", [*append_text(items, text), node], stop_blocks, table_mode)
+            inline(tokens, sources, index + 1, "", [*math_digest.append_text(items, text), node], stop_blocks, table_mode)
         }
         else if (token.kind == "control" and accent_name(token.value)) {
             let accent = accent_node(tokens, sources, index)^;
             if (accent.issue != null) accent
             else inline(if (accent.tokens == null) tokens else accent.tokens, sources,
-                accent.index, accent.tail, [*append_text(items, text), accent.node], stop_blocks, table_mode)
+                accent.index, accent.tail, [*math_digest.append_text(items, text), accent.node], stop_blocks, table_mode)
         }
         else if (token.kind == "control" and contains(["hrule", "vrule"], token.value) and token.echo_span != null and
             rule_span_needs_reparse(token, sources)^)
-            unsupported(index, "rule comment source gap")
-        else if (control(token, "rule") and token.emit_origin != null) {
+            math_digest.unsupported(index, "rule comment source gap")
+        else if (math_digest.control(token, "rule") and token.emit_origin != null) {
             let rule = generated_rule(tokens, index)^;
             if (rule.issue != null) rule
-            else inline(tokens, sources, rule.index, "", [*append_text(items, text), rule.node], stop_blocks, table_mode)
+            else inline(tokens, sources, rule.index, "", [*math_digest.append_text(items, text), rule.node], stop_blocks, table_mode)
         }
-        else if (control(token, "mbox") and token.emit_origin != null) {
+        else if (math_digest.control(token, "mbox") and token.emit_origin != null) {
             let box = generated_mbox(tokens, sources, index)^;
             if (box.issue != null) box
-            else inline(tokens, sources, box.index, "", [*append_text(items, text), box.node], stop_blocks, table_mode)
+            else inline(tokens, sources, box.index, "", [*math_digest.append_text(items, text), box.node], stop_blocks, table_mode)
         }
         else if (token.kind == "control" and token.definition_catcodes != null and
                 tex_reader.definition_command(token.value)) {
             let definition = inline_definition(tokens, sources, index)^;
             if (definition.issue != null) definition
-            else inline(tokens, sources, definition.index, "", [*append_text(items, text), *definition.nodes], stop_blocks, table_mode)
+            else inline(tokens, sources, definition.index, "", [*math_digest.append_text(items, text), *definition.nodes], stop_blocks, table_mode)
         }
         else if (token.raw_verb == true) {
-            let verb = verb_element(token,index,not stop_blocks and token.group_scan_safe != true)^;
+            let verb = math_digest.verb_element(token,index,not stop_blocks and token.group_scan_safe != true)^;
             if (verb.issue != null) verb
-            else inline(tokens,sources,index + 1,"",[*append_text(items,text),verb.node],stop_blocks,table_mode)
+            else inline(tokens,sources,index + 1,"",[*math_digest.append_text(items,text),verb.node],stop_blocks,table_mode)
         }
         else if (token.raw_inline_kind != null) {
             let raw = raw_inline_element(token,index,not stop_blocks)^;
             if (raw.issue != null) raw
-            else inline(tokens,sources,index + 1,"",[*append_text(items,text),raw.node],stop_blocks,table_mode)
+            else inline(tokens,sources,index + 1,"",[*math_digest.append_text(items,text),raw.node],stop_blocks,table_mode)
         }
         else if (token.raw_group_kind != null) {
             let raw = raw_group_element(token,index,not stop_blocks)^;
             let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
             // reconstructed gaps include separators and comment-following whitespace.
             let gap = if (next == null or paragraph_space(next,sources)^) ""
-                else output_gap_text(output_between(token,next)^)^;
+                else output_gap_text(math_digest.output_between(token,next)^)^;
             if (raw.issue != null) raw
-            else if (gap == null) unsupported(index,"raw group source gap")
-            else inline(tokens,sources,index + 1,raw.tail ++ gap,[*append_text(items,text),raw.node],stop_blocks,table_mode)
+            else if (gap == null) math_digest.unsupported(index,"raw group source gap")
+            else inline(tokens,sources,index + 1,raw.tail ++ gap,[*math_digest.append_text(items,text),raw.node],stop_blocks,table_mode)
         }
         else if (token.kind == "control" and contains(["directlua", "luaexec"], token.value)) {
             let raw = source_raw_group(tokens, sources, index, not stop_blocks)^;
             if (raw.issue != null) raw
-            else inline(tokens, sources, raw.index, "", [*append_text(items, text), raw.node], stop_blocks, table_mode)
+            else inline(tokens, sources, raw.index, "", [*math_digest.append_text(items, text), raw.node], stop_blocks, table_mode)
         }
         // the native scanner can split UTF-8 inside a control symbol (LI-064).
         else if (token.kind == "control" and token.output_constructor_mode == true and token.output_start != null and
                 any([for (b in binary(token.value)^) b >= 128]))
-            unsupported(index, "native command unicode source mapping")
+            math_digest.unsupported(index, "native command unicode source mapping")
         // TeX can emit a control symbol followed by letters as one native word.
-        else if (control(token,"@") and token.output_constructor_mode == true and token.output_start != null and
+        else if (math_digest.control(token,"@") and token.output_constructor_mode == true and token.output_start != null and
                 token.output_end != null and index + 1 < len(tokens) and native_name_letter(tokens[index + 1])^ and
                 tokens[index + 1].output_start == token.output_end) {
             let end = native_join_end(tokens,sources,index + 1,token.output_end)^;
             let word = "@" ++ join([for (t in slice(tokens,index + 1,end)) t.value], "");
-            if (len(word) >= 95) unsupported(index, "native command lexical source mapping")
+            if (len(word) >= 95) math_digest.unsupported(index, "native command lexical source mapping")
             else {
                 let joined = {*:token, value:word, direct:false, read_offset:rebuild.map_offset(token.output_segments,token.output_start)^,
                     read_file:if(token.read_file != null) token.read_file else token.file, output_end:tokens[end - 1].output_end};
@@ -3834,11 +2397,11 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
         else if (native_split_word(token)^ != null or native_escaped_word(token)^) {
             let split_word = native_split_word(token)^;
             let next = if (index + 1 < len(tokens)) tokens[index + 1] else null;
-            let gap = if (next == null) "" else output_between(token,next)^;
+            let gap = if (next == null) "" else math_digest.output_between(token,next)^;
             let checked = if (gap == null) null else source_gap_bytes(binary(gap)^)^;
             // The serializer preserves comments and whitespace after the original token.
             if (checked == null or not checked.valid or (split_word == null and gap != "" and gap != " "))
-                unsupported(index, "native command source gap")
+                math_digest.unsupported(index, "native command source gap")
             else if (split_word == null)
                 inline(tokens, sources, index + 1, text ++ token.value ++ gap, items, stop_blocks, table_mode)
             else {
@@ -3854,28 +2417,28 @@ fn inline(tokens, sources, index = 0, text = "", items = [], stop_blocks = true,
         // do not treat a longer TeX control token as one native command.
         else if (token.kind == "control" and token.output_constructor_mode == true and token.output_start != null and
                 len(token.value) > 1 and (len(token.value) >= 95 or native_word_end(split(token.value, "")^) != len(token.value)))
-            unsupported(index, "native command lexical source mapping")
-        else if (control(token,"setlength")) {
+            math_digest.unsupported(index, "native command lexical source mapping")
+        else if (math_digest.control(token,"setlength")) {
             let parsed = setlength_node(tokens,sources,index)^;
             if (parsed.issue != null) parsed
-            else inline(tokens,sources,parsed.index,"",[*append_text(items,text),parsed.node],stop_blocks,table_mode)
+            else inline(tokens,sources,parsed.index,"",[*math_digest.append_text(items,text),parsed.node],stop_blocks,table_mode)
         }
         else if (token.kind == "control" and special_command(token.value))
-            unsupported(index, token.value)
+            math_digest.unsupported(index, token.value)
         // ordinary expansion may discard argument tokens needed by the native parser.
         else if (token.kind == "control" and (token.direct != true or token.read_offset != null) and
                 (token.output_constructor_mode != true or not reconstructed_token(token)^ or
                     (token.read_offset == null and (token.emit_origin == null or token.output_synthetic_verified != true)) or
                     (token.read_offset != null and (token.read_file == null or
                         (token.direct == true and token.file == token.read_file)))))
-            unsupported(index, "command source mapping")
+            math_digest.unsupported(index, "command source mapping")
         else if (token.kind == "control") {
             let command = generic_command_node(tokens,sources,index)^;
             if (command.issue != null) command
             else inline(tokens,sources,command.index,command.tail,
-                [*append_text(items,text),command.node],stop_blocks,table_mode)
+                [*math_digest.append_text(items,text),command.node],stop_blocks,table_mode)
         }
-        else unsupported(index, "token")
+        else math_digest.unsupported(index, "token")
     }
 }
 
@@ -3891,7 +2454,7 @@ fn mapped_source_offset(token) any^ => if ((token.read_offset != null or token.d
     else if (token.read_offset != null) token.read_offset else token.start
 
 // Native digestion assigns special headers, math or raw bodies to these environments.
-fn special_environment(name) any^ => tex_reader.raw_environment_name(name)^ or common_math_environment(name)^ or contains([
+fn special_environment(name) any^ => tex_reader.raw_environment_name(name)^ or math_digest.common_math_environment(name)^ or contains([
     "eqnarray", "eqnarray*", "aligned*", "multline", "multline*", "split*",
     "IEEEeqnarray*", "array*", "smallmatrix*"], name)
 
@@ -3906,34 +2469,24 @@ fn environment_command_gap(tokens, sources, index) any^ {
     else source_span({direct: true, file: token.file, start: token.end, end: next.start}, sources)
 }
 
-// Generated environment names are admitted only when their emitted bytes match the token sequence.
-fn reconstructed_environment(tokens, index, arg) any^ {
-    let first = tokens[index];
-    let final_token = tokens[arg.end - 1];
-    if (first.output_text == null or first.output_start == null or final_token.output_end == null or
-        final_token.output_text != first.output_text or final_token.output_end < first.output_start) false
-    else utf8.decode(slice(mapped_bytes(first)^, first.output_start, final_token.output_end))^ ==
-        "\\" ++ first.value ++ "{" ++ group_text(arg) ++ "}"
-}
-
 // Subfigure headers retain their raw argument groups rather than becoming body text.
 fn environment_header_group(tokens, sources, index, previous_end, file, optional) any^ {
     let at = nonspace_index(tokens, index)^;
     let token = if (at < len(tokens)) tokens[at] else null;
     let present = if (optional) token != null and token.kind == "char" and token.value == "["
-        else opening(token);
+        else math_digest.opening(token);
     if (not present) {issue:null, index:index, end:previous_end, groups:[], tokens:null}
     else {
         let gap = if (token.direct == true and token.file == file and token.start >= previous_end)
             source_span({direct:true, file:file, start:previous_end, end:token.start}, sources)^ else null;
-        let group = if (optional) read_generic_delimited(tokens, at, "[", "]", "latex-digest-unclosed-optional")^
-            else read_group(tokens, at)^;
+        let group = if (optional) math_digest.read_generic_delimited(tokens, at, "[", "]", "latex-digest-unclosed-optional")^
+            else math_digest.read_group(tokens, at)^;
         if (group.issue != null) group
         else {
             let raw = group_raw(group, sources)^;
             if (gap == null or (trim(gap) ^ { null }) != "" or raw == null or
                 any([for (part in group.tokens) part.direct != true or part.file != file]))
-                unsupported(at, "environment header source mapping")
+                math_digest.unsupported(at, "environment header source mapping")
             else {issue:null, index:group.end, end:group.end_offset, tokens:group.tokens,
                 groups:[{kind:if (optional) "optional" else "required", raw:raw,
                     start:mapped_source_offset(token)^, end:argument_end_offset(tokens, group)^}]}
@@ -3977,19 +2530,19 @@ fn table_columns_environment(name) bool => contains(["tabular", "array", "longta
 // Table width and column groups are consumed only when adjacent to the preceding group.
 fn table_header_group(tokens, sources, index, previous_end, file, previous) any^ {
     let next = if (index < len(tokens)) tokens[index] else null;
-    if (not opening(next)) {issue:null, index:index, end:previous_end, raw:null}
+    if (not math_digest.opening(next)) {issue:null, index:index, end:previous_end, raw:null}
     else if (next.direct != true or previous.direct != true or next.file != previous.file) {
         // Only admit a generated group when every emitted byte is verified and adjacent.
         let mapped = previous.output_text != null and previous.output_end != null and next.output_start != null and
             next.output_text == previous.output_text;
-        if (not mapped) unsupported(index, "table header source mapping")
+        if (not mapped) math_digest.unsupported(index, "table header source mapping")
         else if (next.output_start != previous.output_end) {issue:null, index:index, end:previous_end, raw:null}
         else {
-            let group = read_group(tokens, index)^;
+            let group = math_digest.read_group(tokens, index)^;
             if (group.issue != null) group
             else {
                 let final_token = tokens[group.end - 1];
-                let bytes = mapped_bytes(next)^;
+                let bytes = math_digest.mapped_bytes(next)^;
                 let valid = next.value == "{" and final_token.value == "}" and
                     all([for (i in (index to group.end - 1)^) {
                         let part = tokens[i];
@@ -4000,21 +2553,21 @@ fn table_header_group(tokens, sources, index, previous_end, file, previous) any^
                             part.output_start != null and part.output_end != null and prior.output_end == part.output_start and
                             slice(bytes, part.output_start, part.output_end)^ == binary(part.value)^
                     }]);
-                if (not valid) unsupported(index, "table columns source mapping")
+                if (not valid) math_digest.unsupported(index, "table columns source mapping")
                 else {issue:null, index:group.end, end:group.end_offset,
                     raw:utf8.decode(slice(bytes, next.output_start + 1, final_token.output_end - 1)^)^}
             }
         }
     }
-    else if (next.direct != true or next.file != file) unsupported(index, "table header source mapping")
+    else if (next.direct != true or next.file != file) math_digest.unsupported(index, "table header source mapping")
     else if (next.start != previous_end) {issue:null, index:index, end:previous_end, raw:null}
     else {
-        let group = read_group(tokens, index)^;
+        let group = math_digest.read_group(tokens, index)^;
         if (group.issue != null) group
         else {
             let raw = group_raw(group, sources)^;
             if (raw == null or any([for (part in group.tokens) part.direct != true or part.file != file]))
-                unsupported(index, "table columns source mapping")
+                math_digest.unsupported(index, "table columns source mapping")
             else {issue:null, index:group.end, end:group.end_offset, raw:raw}
         }
     }
@@ -4028,7 +2581,7 @@ fn table_header(name, tokens, sources, arg) any^ {
         next.file == arg.file and next.start == arg.end_offset;
     let header_syntax = next != null and name == "table" and next.kind == "char" and next.value == "[";
     if (header_syntax and (next.direct != true or next.file != arg.file))
-        unsupported(at, "table header source mapping")
+        math_digest.unsupported(at, "table header source mapping")
     else if (name == "table" and adjacent and next.kind == "char" and next.value == "[") {
         let option = read_optional(tokens, at)^;
         if (option.issue != null) option
@@ -4037,9 +2590,9 @@ fn table_header(name, tokens, sources, arg) any^ {
             let content = inline(option.tokens, sources, 0, "", [], false)^;
             if (raw == null or contains(raw, "%") or
                 any([for (token in option.tokens) token.direct != true or token.file != option.file]))
-                unsupported(at, "table placement source mapping")
+                math_digest.unsupported(at, "table placement source mapping")
             else if (content.issue != null) content
-            else if (content.index != len(content.tokens)) unsupported(at, "table placement")
+            else if (content.index != len(content.tokens)) math_digest.unsupported(at, "table placement")
             else {issue: null, index: option.end, attrs: {placement: <brack_group *content.items>}}
         }
     }
@@ -4061,7 +2614,7 @@ fn table_header(name, tokens, sources, arg) any^ {
 // the native scanner sees emitted bytes, not the original token's category code.
 fn list_emission(token, sources) any^ {
     if (token.output_start != null and token.output_end != null and token.output_text != null)
-        utf8.decode(slice(mapped_bytes(token)^,token.output_start,token.output_end))
+        utf8.decode(slice(math_digest.mapped_bytes(token)^,token.output_start,token.output_end))
     else if (token.echo_span != null or token.reconstruct_text != null or token.kind == "source-span") null
     else rebuild.source_fragment(token,sources).body
 }
@@ -4087,42 +2640,27 @@ fn list_space_index(tokens, sources, index) any^ {
     }
 }
 
-// comments and escapes can span token boundaries in the emitted source.
-fn scan_group_bytes(bytes, index, depth, comment, escaped, open_byte = 91, close_byte = 93) any^ {
-    if (index >= len(bytes)) {closed:false,offset:index,depth:depth,comment:comment,escaped:escaped}
-    else {
-        let byte = bytes[index];
-        if (comment) scan_group_bytes(bytes,index + 1,depth,byte != 10 and byte != 13,false,open_byte,close_byte)
-        else if (escaped) scan_group_bytes(bytes,index + 1,depth,false,false,open_byte,close_byte)
-        else if (byte == 92) scan_group_bytes(bytes,index + 1,depth,false,true,open_byte,close_byte)
-        else if (byte == 37) scan_group_bytes(bytes,index + 1,depth,true,false,open_byte,close_byte)
-        else if (byte == open_byte) scan_group_bytes(bytes,index + 1,depth + 1,false,false,open_byte,close_byte)
-        else if (byte == close_byte and depth == 1) {closed:true,offset:index + 1,depth:0,comment:false,escaped:false}
-        else scan_group_bytes(bytes,index + 1,depth - if (byte == close_byte) 1 else 0,false,false,open_byte,close_byte)
-    }
-}
-
 fn list_option_end(tokens, sources, index, depth = 1, comment = false, escaped = false) any^ {
     if (index >= len(tokens)) {issue: "latex-digest-unclosed-optional", end: index}
     else {
         let previous = tokens[index - 1];
         let current = tokens[index];
-        let gap = if (previous.output_end != null and current.output_start != null) output_between(previous,current)^
+        let gap = if (previous.output_end != null and current.output_start != null) math_digest.output_between(previous,current)^
             else if (previous.direct == true and current.direct == true and previous.file == current.file and
                     previous.seq != null and current.seq == previous.seq + 1 and current.start >= previous.end)
                 source_span({direct:true,file:previous.file,start:previous.end,end:current.start},sources)^ else null;
         let spelling = list_emission(current,sources)^;
-        if (gap == null or spelling == null) unsupported(index,"environment option source mapping")
+        if (gap == null or spelling == null) math_digest.unsupported(index,"environment option source mapping")
         else {
-            let gap_scan = scan_group_bytes(binary(gap)^,0,depth,comment,escaped)^;
+            let gap_scan = math_digest.scan_group_bytes(binary(gap)^,0,depth,comment,escaped)^;
             let bytes = binary(spelling)^;
             let scan = if (gap_scan.closed) gap_scan else
-                scan_group_bytes(bytes,0,gap_scan.depth,gap_scan.comment,gap_scan.escaped)^;
-            if (gap_scan.closed) unsupported(index,"environment option token boundary")
+                math_digest.scan_group_bytes(bytes,0,gap_scan.depth,gap_scan.comment,gap_scan.escaped)^;
+            if (gap_scan.closed) math_digest.unsupported(index,"environment option token boundary")
             else if (scan.closed and scan.offset != len(bytes)) {
                 // Split a verified control word so the bracket closes the option at its actual byte.
                 let split = native_split_word(current)^;
-                if (split == null) unsupported(index,"environment option token boundary")
+                if (split == null) math_digest.unsupported(index,"environment option token boundary")
                 else list_option_end([*slice(tokens,0,index),*split,*slice(tokens,index + 1,len(tokens))],
                     sources,index,depth,comment,escaped)
             }
@@ -4153,15 +2691,15 @@ fn list_header(tokens, sources, arg) any^ {
     let initial_bytes = if (initial == null) null else binary(initial)^;
     let first = if (initial_bytes == null) 0 else list_first_nonspace(initial_bytes)^;
     if (initial == null or (spelling != "[" and first < len(initial_bytes) and initial_bytes[first] == 91))
-        unsupported(at,"environment option source mapping")
+        math_digest.unsupported(at,"environment option source mapping")
     else if (spelling != "[")
         {issue: null, index: arg.end, attrs: {}}
     else {
         let ending = tokens[arg.end - 1];
-        let gap = if (ending.output_end != null and next.output_start != null) output_between(ending,next)^
+        let gap = if (ending.output_end != null and next.output_start != null) math_digest.output_between(ending,next)^
             else if (ending.direct == true and next.direct == true and ending.file == next.file and next.start >= ending.end)
                 source_span({direct:true,file:ending.file,start:ending.end,end:next.start},sources)^ else null;
-        if (gap == null) unsupported(at, "environment option source gap")
+        if (gap == null) math_digest.unsupported(at, "environment option source gap")
         else if (list_first_nonspace(binary(gap)^)^ != len(binary(gap)^)) {issue: null, index: arg.end, attrs: {}}
         else {
             let option = list_option_end(tokens,sources,at + 1)^;
@@ -4170,32 +2708,14 @@ fn list_header(tokens, sources, arg) any^ {
                 let final_token = option.tokens[option.end - 1];
                 let mapped = next.output_start != null and next.output_end != null and final_token.output_start != null and
                     final_token.output_end != null;
-                let raw = if (mapped) utf8.decode(slice(mapped_bytes(next)^,next.output_start + 1,final_token.output_end - 1))^
+                let raw = if (mapped) utf8.decode(slice(math_digest.mapped_bytes(next)^,next.output_start + 1,final_token.output_end - 1))^
                     else source_span({direct:next.direct,file:next.file,start:next.start + 1,end:final_token.end - 1},sources)^;
                 if (raw == null or (not mapped and not list_direct_option(option.tokens,sources,at,option.end,next.file)^))
-                    unsupported(at, "environment option source mapping")
+                    math_digest.unsupported(at, "environment option source mapping")
                 else {issue: null, index: option.end, tokens:option.tokens, attrs: {options_raw: raw}}
             }
         }
     }
-}
-
-// math environment delimiters can nest without closing the outer environment.
-fn math_environment_end(tokens, index, name, depth = 0, strict = true) any^ {
-    if (index >= len(tokens)) unsupported(index, "unclosed math environment")
-    else if (control(tokens[index], "begin") or control(tokens[index], "end")) {
-        let group = read_group(tokens, index + 1)^;
-        if (group.issue != null or not plain_group(group)) unsupported(index, "math environment delimiter")
-        // Reconstructed delimiters are valid when their complete spelling is preserved.
-        else if (strict and (tokens[index].direct != true or group.direct != true or tokens[index].file != group.file or
-            tokens[index].end != group.start_offset) and not reconstructed_environment(tokens,index,group)^)
-            unsupported(index, "math environment delimiter source mapping")
-        else if (control(tokens[index], "begin")) math_environment_end(tokens, group.end, name, depth + 1, strict)
-        else if (depth > 0) math_environment_end(tokens, group.end, name, depth - 1, strict)
-        else if (group_text(group) == name) {issue: null, index: index, end: group.end}
-        else unsupported(index, "math environment end")
-    }
-    else math_environment_end(tokens, index + 1, name, depth, strict)
 }
 
 // Only commands at the top level of tabbing use its tab-stop meanings.
@@ -4203,24 +2723,24 @@ fn tabbing_commands(tokens, index, end, groups = 0, environments = 0, found = []
     if (index >= end) found
     else {
         let token = tokens[index];
-        if (control(token,"begin") or control(token,"end")) {
-            let name = read_group(tokens, index + 1)^;
+        if (math_digest.control(token,"begin") or math_digest.control(token,"end")) {
+            let name = math_digest.read_group(tokens, index + 1)^;
             if (name.issue != null) found
             else tabbing_commands(tokens, name.end, end, groups,
-                environments + if (control(token,"begin")) 1 else -1, found)
+                environments + if (math_digest.control(token,"begin")) 1 else -1, found)
         }
         else {
             let marked = groups == 0 and environments == 0 and token.kind == "control" and
                 contains(["=", "'", "`"], token.value);
             tabbing_commands(tokens, index + 1, end,
-                groups + if (opening(token)) 1 else if (closing(token)) -1 else 0, environments,
+                groups + if (math_digest.opening(token)) 1 else if (math_digest.closing(token)) -1 else 0, environments,
                 if (marked) [*found, index] else found)
         }
     }
 }
 
 fn tabbing_stream(tokens, index) any^ {
-    let ending = math_environment_end(tokens, index, "tabbing", 0, false)^;
+    let ending = math_digest.math_environment_end(tokens, index, "tabbing", 0, false)^;
     if (ending.issue != null) ending
     else {
         let marked = tabbing_commands(tokens, index, ending.index)^;
@@ -4236,12 +2756,12 @@ fn math_trim_end(bytes, begin, at) any^ =>
 
 fn parse_math_environment(tokens, sources, index, arg) any^ {
     let token = tokens[index];
-    let name = group_text(arg);
+    let name = math_digest.group_text(arg);
     // Array columns belong to the header, before its math source.
     let header=table_header(name,tokens,sources,arg)^;
     if (header.issue != null) header
     else {
-        let finish = math_environment_end(tokens, header.index, name)^;
+        let finish = math_digest.math_environment_end(tokens, header.index, name)^;
         if (finish.issue != null) finish
         else {
             let anchor=tokens[header.index - 1];
@@ -4251,28 +2771,28 @@ fn parse_math_environment(tokens, sources, index, arg) any^ {
                 end_token.file == token.file and
                 any([for (part in body) part.direct != true or part.file != token.file]) == false;
             let raw = if (mapped) source_span({direct:true,file:token.file,start:anchor.end,end:end_token.start},sources)^ else null;
-            let mapped_source=if(raw == null or contains(raw,"%")) output_between(anchor,end_token)^ else null;
+            let mapped_source=if(raw == null or contains(raw,"%")) math_digest.output_between(anchor,end_token)^ else null;
             let boundary_ok=if(mapped_source == null) false else if(len(body)==0) output_gap_text(mapped_source)^ != null
-                else output_gap_text(output_between(anchor,body[0])^)^ != null and
-                    output_gap_text(output_between(body[len(body)-1],end_token)^)^ != null;
+                else output_gap_text(math_digest.output_between(anchor,body[0])^)^ != null and
+                    output_gap_text(math_digest.output_between(body[len(body)-1],end_token)^)^ != null;
             let verified=(raw == null or contains(raw,"%")) and boundary_ok and
                 math_reconstructed_tokens(tokens,header.index,finish.index)^;
             let reconstructed = if (raw == null or contains(raw, "%")) null else
                 rebuild.reconstruct({output:body,sources:sources,main_file:token.file},true)^;
             if ((reconstructed == null or reconstructed.issue != null) and not verified)
-                unsupported(index, "math environment source mapping")
+                math_digest.unsupported(index, "math environment source mapping")
             else {
                 let text=if(verified) mapped_source else reconstructed.text;
                 let bytes = binary(text)^;
                 let begin = math_trim_begin(bytes)^;
                 let end = math_trim_end(bytes, begin, len(bytes))^;
                 let source = utf8.decode(slice(bytes, begin, end))^;
-                let math_tokens = if(verified) math_relex_output(text,anchor,anchor.output_end)^
-                    else mark_output_tokens(body, reconstructed, false)^;
-                let atoms = math_matrix_items(math_tokens)^;
+                let math_tokens = if(verified) math_digest.math_relex_output(text,anchor,anchor.output_end)^
+                    else math_digest.mark_output_tokens(body, reconstructed, false)^;
+                let atoms = math_digest.math_matrix_items(math_tokens)^;
                 if (atoms.issue != null) atoms
                 else {issue:null,index:finish.end,tokens:tokens,node:environment_node(name,
-                    mapped_source_offset(token)^,[],{*:header.attrs,source:source,ast:<math *math_content(atoms.items)^>})}
+                    mapped_source_offset(token)^,[],{*:header.attrs,source:source,ast:<math *math_digest.math_content(atoms.items)^>})}
             }
         }
     }
@@ -4281,16 +2801,16 @@ fn parse_math_environment(tokens, sources, index, arg) any^ {
 // an environment has the same structure in a paragraph or a nested argument.
 fn parse_environment(tokens, sources, index, environment) any^ {
     let token = tokens[index];
-    let arg = read_group(tokens, index + 1)^;
+    let arg = math_digest.read_group(tokens, index + 1)^;
     if (arg.issue != null) arg
-    else if (not plain_group(arg) or
-        ((token.direct != true or arg.direct != true) and not reconstructed_environment(tokens, index, arg)^) or
-        (group_text(arg) == "document" and environment != null)) unsupported(index, "environment")
-    else if (tex_reader.math_environment_name(group_text(arg))^)
+    else if (not math_digest.plain_group(arg) or
+        ((token.direct != true or arg.direct != true) and not math_digest.reconstructed_environment(tokens, index, arg)^) or
+        (math_digest.group_text(arg) == "document" and environment != null)) math_digest.unsupported(index, "environment")
+    else if (tex_reader.math_environment_name(math_digest.group_text(arg))^)
         parse_math_environment(tokens, sources, index, arg)
-    else if (special_environment(group_text(arg))^) unsupported(index, "environment")
+    else if (special_environment(math_digest.group_text(arg))^) math_digest.unsupported(index, "environment")
     else {
-        let name = group_text(arg);
+        let name = math_digest.group_text(arg);
         let header = if (contains(["subfigure", "subtable"], name)) subfigure_header(tokens, sources, arg)^
             else if (contains(["multicols", "multicols*"], name)) multicols_header(tokens, sources, arg)^
             else if (list_environment(name) or name == "tcolorbox") list_header(tokens, sources, arg)^
@@ -4322,8 +2842,8 @@ fn parse_heading(tokens, sources, index) any^ {
         tokens[candidate].value == "[") candidate else start;
     let opt = read_optional(tokens, optional_at)^;
     let title_at = if (opt.issue == null) nonspace_index(tokens, opt.end)^ else opt.end;
-    let has_title = title_at != null and title_at < len(tokens) and opening(tokens[title_at]);
-    let arg = if (opt.issue != null) opt else if (has_title) read_group(tokens, title_at)^
+    let has_title = title_at != null and title_at < len(tokens) and math_digest.opening(tokens[title_at]);
+    let arg = if (opt.issue != null) opt else if (has_title) math_digest.read_group(tokens, title_at)^
         else {issue:null, end:opt.end};
     if (opt.issue != null) opt
     else if (arg.issue != null) arg
@@ -4331,9 +2851,9 @@ fn parse_heading(tokens, sources, index) any^ {
         // Native leaves the following text untouched when no title group is present.
         let children = if (has_title) inline_group(arg, sources)^ else null;
         if (children != null and children.issue != null) children
-        else if (children != null and children.index != len(children.tokens)) unsupported(index, "heading title")
+        else if (children != null and children.index != len(children.tokens)) math_digest.unsupported(index, "heading title")
         else {
-            let toc = if (opt.present) <brack_group group_text(opt)> else null;
+            let toc = if (opt.present) <brack_group math_digest.group_text(opt)> else null;
             let attrs = {source_offset: mapped_source_offset(token)^, *:if (starred) {starred: true} else {},
                 *:if (toc != null) {toc: toc} else {},
                 *:if (children != null) {title:<curly_group *children.items>} else {}};
@@ -4346,10 +2866,10 @@ fn parse_heading(tokens, sources, index) any^ {
 
 fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
     if (index >= len(tokens)) if (environment == null) {index: index, nodes: nodes, tokens: tokens, issue: null}
-        else unsupported(index, "unclosed environment")
+        else math_digest.unsupported(index, "unclosed environment")
     else {
         let token = tokens[index];
-        let env_gap = if (control(token, "begin") or control(token, "end"))
+        let env_gap = if (math_digest.control(token, "begin") or math_digest.control(token, "end"))
             environment_command_gap(tokens, sources, index)^ else "";
         if (token.raw_environment != null) {
             let raw = raw_environment_node(token,index)^;
@@ -4369,14 +2889,14 @@ fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
                 blocks(normalized,sources,index,nodes,environment)
             }
         }
-        else if (control(token, "par")) {
+        else if (math_digest.control(token, "par")) {
             let after = if (token.paragraph_normalized == true) tokens else explicit_par_gap(tokens,sources,index)^;
             let next = if (token.direct != true and token.output_end != null) generated_par_next(after,index + 1)^ else index + 1;
             blocks(after, sources, next, nodes, environment)
         }
-        else if (env_gap == null) unsupported(index, "environment command source gap")
+        else if (env_gap == null) math_digest.unsupported(index, "environment command source gap")
         else if (env_gap != "") {
-            if ((trim(env_gap) ^ { null }) != "") unsupported(index, "environment command source gap")
+            if ((trim(env_gap) ^ { null }) != "") math_digest.unsupported(index, "environment command source gap")
             else {
                 let rest = restore_control_gap(tokens, sources, index)^;
                 let para = inline(rest, sources, index + 1, "", [], true, table_columns_environment(environment))^;
@@ -4384,15 +2904,15 @@ fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
                 else blocks(para.tokens, sources, para.index, [*nodes, <paragraph *para.items>], environment)
             }
         }
-        else if (control(token, "end")) {
-            let arg = read_group(tokens, index + 1)^;
+        else if (math_digest.control(token, "end")) {
+            let arg = math_digest.read_group(tokens, index + 1)^;
             if (arg.issue != null) arg
-            else if (environment != null and plain_group(arg) and group_text(arg) == environment and
-                ((token.direct == true and arg.direct == true) or reconstructed_environment(tokens, index, arg)^))
+            else if (environment != null and math_digest.plain_group(arg) and math_digest.group_text(arg) == environment and
+                ((token.direct == true and arg.direct == true) or math_digest.reconstructed_environment(tokens, index, arg)^))
                 {index: arg.end, nodes: nodes, tokens: tokens, issue: null}
-            else unsupported(index, "environment end")
+            else math_digest.unsupported(index, "environment end")
         }
-        else if (control(token, "begin")) {
+        else if (math_digest.control(token, "begin")) {
             let env = parse_environment(tokens, sources, index, environment)^;
             if (env.issue != null) env
             else blocks(env.tokens, sources, env.index, [*nodes, env.node], environment)
@@ -4403,9 +2923,9 @@ fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
             else blocks(parsed.tokens,sources,parsed.index,[*nodes,parsed.node],environment)
         }
         else if (token.kind == "control" and (token.value == "maketitle" or token.value == "tableofcontents")) {
-            if (index + 1 < len(tokens) and (opening(tokens[index + 1]) or
+            if (index + 1 < len(tokens) and (math_digest.opening(tokens[index + 1]) or
                 (tokens[index + 1].kind == "char" and tokens[index + 1].value == "[")))
-                unsupported(index, "declaration arguments")
+                math_digest.unsupported(index, "declaration arguments")
             else {
                 let rest = restore_control_gap(tokens, sources, index)^;
                 blocks(rest, sources, index + 1, [*nodes, declaration(token.value, token.start, [], [])], environment)
@@ -4428,8 +2948,8 @@ fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
                 let at = index + if (starred) 2 else 1;
                 let after = if (starred) next.end else token.end;
                 let anchor = if (starred) next else token;
-                let args = if (needs_mapped and not generated) unsupported(index, "declaration source mapping")
-                    else if (star and not mapped) unsupported(index, "declaration star source mapping")
+                let args = if (needs_mapped and not generated) math_digest.unsupported(index, "declaration source mapping")
+                    else if (star and not mapped) math_digest.unsupported(index, "declaration star source mapping")
                     else generic_arguments(restored.tokens, sources, at, after, token.file, [], [], true, true, true,
                         anchor.output_end, generated)^;
                 if (args.issue != null) args
@@ -4445,7 +2965,7 @@ fn blocks(tokens, sources, index = 0, nodes = [], environment = null) Parsed^ {
             let para = inline(tokens, sources, index, "", [], true, table_columns_environment(environment))^;
             if (para.issue != null) para
             // A split source span can emit nodes while leaving its replacement at the same index.
-            else if (para.index == index and len(para.items) == 0) unsupported(index, "empty paragraph")
+            else if (para.index == index and len(para.items) == 0) math_digest.unsupported(index, "empty paragraph")
             else blocks(para.tokens, sources, para.index, [*nodes, <paragraph *para.items>], environment)
         }
     }
@@ -4458,66 +2978,13 @@ fn trailing_event_nodes(events, index = 0, text = "", started = false, nodes = [
     if (index >= len(events)) [*nodes, *(if (started) [<paragraph text>] else [])]
     else {
         let event = events[index];
-        if (control(event,"par")) trailing_event_nodes(events,index + 1,"",false,
+        if (math_digest.control(event,"par")) trailing_event_nodes(events,index + 1,"",false,
             [*nodes, *(if (started) [<paragraph text>] else [])])
         else if (event.kind == "paragraph-comment") trailing_event_nodes(events,index + 1,text,true,nodes)
         else trailing_event_nodes(events,index + 1,text ++ event.value,true,nodes)
     }
 }
 fn trailing_nodes(text) any^ => trailing_event_nodes(paragraph_events(text)^)
-
-// Definitions and explicit file inputs require expansion before math digestion.
-pub fn prepare_math_source(source: string) any^ {
-    let anchor={output_text:source,output_bytes:binary(source)^,output_segments:[]};
-    let scanned=math_relex_output(source,anchor,0,true,false)^;
-    let requires=any([for(token in scanned) token.kind == "control" and contains([
-        "def","gdef","edef","xdef","let","newcommand","renewcommand","providecommand",
-        "DeclareRobustCommand","NewDocumentCommand","RenewDocumentCommand","ProvideDocumentCommand",
-        "DeclareDocumentCommand","input","include"],token.value)]);
-    let verbatim=not requires and any([for(token in scanned) control(token,"verb")]);
-    {tokens:if(verbatim) math_relex_output(source,anchor,0,true,true)^ else scanned,requires_expansion:requires}
-}
-
-// Ordinary standalone formulas reach the shared math digester as source bytes.
-pub fn raw_math(prepared: map) Digested^ {
-    let atoms=math_list(prepared.tokens)^;
-    if(atoms.issue != null) {ast:null,issue:atoms.issue,unsupported:atoms.unsupported}
-    else {ast:<math *math_content(atoms.items)^>,issue:null}
-}
-
-// asciimath uses the same math digester with notation-specific token behavior.
-pub fn ascii_math(source: string) Digested^ {
-    let bytes = binary(source)^;
-    // reject malformed bytes before the code-point reader can discard them.
-    if (not utf8.is_valid(bytes)^) {ast:null,issue:"asciimath-invalid-utf8"}
-    else {
-        let anchor={output_text:source,output_bytes:bytes,output_segments:[]};
-        let tokens=math_relex_output(source,anchor,0,true,true,true)^;
-        // a trailing escape has no following token; the tex reader otherwise invents an endline.
-        let final = if (len(tokens) == 0) null else tokens[len(tokens) - 1];
-        let dangling = final != null and final.kind == "control" and final.value == "\r" and
-            final.output_start + 1 == len(anchor.output_bytes) and anchor.output_bytes[final.output_start] == 92;
-        let end = len(tokens) - if (dangling) 1 else 0;
-        raw_math({tokens:[for (token in slice(tokens,0,end)^) {*:token,ascii_math:true}]})^
-    }
-}
-
-// Reconstruct emitted positions before parsing standalone math: macro output
-// can join tokens from different source spans into one native math atom.
-pub fn math(expanded: map) Digested^ {
-    let built = rebuild.reconstruct(expanded, true)^;
-    if (built.issue != null) {ast:null, issue:built.issue}
-    else {
-        let tokens = mark_output_tokens(expanded.output, built, expanded.constructor_argument_mode)^;
-        let atoms = math_list(tokens)^;
-        if (atoms.issue != null) {ast:null, issue:atoms.issue, unsupported:atoms.unsupported}
-        else {
-            let content = math_content(atoms.items)^;
-            let diagnostic = if (len(expanded.diagnostic_records) > 0) expanded.diagnostic_records[0].message else null;
-            {ast:if (diagnostic == null) <math *content> else <math error:diagnostic, *content>, issue:null}
-        }
-    }
-}
 
 // Qualify reconstructed tokens before using their positions in document digestion.
 fn verified_expl3_mapping(expanded: map) any^ {
@@ -4527,7 +2994,7 @@ fn verified_expl3_mapping(expanded: map) any^ {
         let built=rebuild.reconstruct(expanded,true)^;
         if (built.issue != null) null
         else {
-            let tokens=mark_output_tokens(output,built,true)^;
+            let tokens=math_digest.mark_output_tokens(output,built,true)^;
             if (len(tokens) == len(output) and
                     all([for(token in tokens) token.kind == "source-span" or reconstructed_token(token)^]))
                 built else null
@@ -4653,7 +3120,7 @@ pub fn digest(expanded: map) Digested^ {
         let mapped = if (verified != null) verified
             else if (needs_output_mapping(expanded.output,sources,expanded.main_file,expanded.constructor_argument_mode)^)
                 rebuild.reconstruct_for_digest(expanded)^ else null;
-        let tokens = if (mapped == null or mapped.issue != null) expanded.output else mark_output_tokens(expanded.output,mapped,expanded.constructor_argument_mode)^;
+        let tokens = if (mapped == null or mapped.issue != null) expanded.output else math_digest.mark_output_tokens(expanded.output,mapped,expanded.constructor_argument_mode)^;
         let parsed = blocks(tokens, sources)^;
         if (parsed.issue != null) {ast: null, issue: parsed.issue, unsupported: parsed.unsupported}
         else {

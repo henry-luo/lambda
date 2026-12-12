@@ -218,6 +218,27 @@ static Item input_parse_error_item(const char* function_name, Input* input,
 
 static Item parse_tex_script(Item source, Item options, const char* format, const char* base, bool captured_member = false);
 
+static const char* const tex_math_digest_package = "lambda.doc.latex.tex_engine.math_digest";
+
+static const char* tex_script_parser_package(const char* format) {
+    if (!strcmp(format, "math-ascii")) return tex_math_digest_package;
+    if (!strcmp(format, "math")) return "lambda.doc.latex.tex_engine.math_host";
+    return "lambda.doc.latex.tex_engine.facade";
+}
+
+static Item tex_read_math_reply(Item result, const char* format) {
+    if (get_type_id(result) != LMD_TYPE_MAP)
+        return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script %s engine failed", format);
+    MapReader reply(result.map);
+    Item issue = reply.get("issue").item();
+    if (get_type_id(issue) == LMD_TYPE_NULL) return reply.get("ast").item();
+    Item detail = reply.get("unsupported").item();
+    return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script %s engine: %s%s%s", format,
+        is_text_type_id(get_type_id(issue)) ? issue.get_chars() : "unsupported input",
+        is_text_type_id(get_type_id(detail)) ? ": " : "",
+        is_text_type_id(get_type_id(detail)) ? detail.get_chars() : "");
+}
+
 // Script results must be GC-owned until they are adopted into the destination Input.
 struct ScriptInputAllocationScope {
     InputAllocationContext* saved;
@@ -235,7 +256,7 @@ static bool read_script_input(void* owner, Input* input, const char* type,
     if (!fragment && !tikz && !ascii_math && (strcmp(type, "graph") || !flavor)) return false;
     if (ascii_math && !length) { *output = ItemNull; return true; }
     const char* package = "lambda.graph.parser.dot";
-    if (ascii_math) package = "lambda.doc.latex.tex_engine.digest";
+    if (ascii_math) package = tex_script_parser_package(math_format);
     else if (tikz) package = "lambda.doc.tikz.parser";
     else if (fragment || !strcmp(flavor, "structurizr") || !strcmp(flavor, "c4"))
         package = "lambda.graph.parser.structurizr";
@@ -372,8 +393,7 @@ Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd
     if (result && deferred && !result->parse_failed) {
         EvalContext* eval = runtime_get_eval_context(&runtime);
         // Native callers need the same runtime-owned parser as input() and parse().
-        const char* package = !strcmp(deferred, "math-ascii")
-            ? "lambda.doc.latex.tex_engine.digest" : "lambda.doc.latex.tex_engine.facade";
+        const char* package = tex_script_parser_package(deferred);
         Input* initialized = run_lambda_package_module(&runtime, package);
         bool ready = initialized && !item_is_error(initialized->root) && eval_context_matches(eval);
         if (initialized) pool_destroy(initialized->pool);
@@ -7488,27 +7508,19 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
     }
     // The math input contract represents an empty source as null.
     bool ascii_math = !strcmp(format, "math-ascii");
-    if ((!strcmp(format, "math") || ascii_math) && !text.get().get_len()) return ItemNull;
+    bool math = !strcmp(format, "math");
+    if ((math || ascii_math) && !text.get().get_len()) return ItemNull;
     // math and TeX input cannot accept a literal NUL, including in file-loaded text.
     if (memchr(text.get().get_chars(), 0, text.get().get_len()))
         return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Input format does not accept a literal NUL byte");
-    const char* package = "lambda.doc.latex.tex_engine.facade";
+    const char* package = tex_script_parser_package(format);
+    const char* host = "lambda.doc.latex.tex_engine.host";
     Runtime* runtime = context ? context->runtime : nullptr;
     if (ascii_math) {
         // asciimath shares the Script math digester without loading a TeX kernel.
         Item args[] = {text.get()};
-        result.set(interp_call_package_export(runtime, "lambda.doc.latex.tex_engine.digest",
-            "ascii_math", args, 1));
-        if (get_type_id(result.get()) != LMD_TYPE_MAP)
-            return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script AsciiMath engine failed");
-        MapReader reply(result.get().map);
-        Item issue = reply.get("issue").item();
-        if (get_type_id(issue) == LMD_TYPE_NULL) return reply.get("ast").item();
-        Item detail = reply.get("unsupported").item();
-        return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script AsciiMath engine: %s%s%s",
-            is_text_type_id(get_type_id(issue)) ? issue.get_chars() : "unsupported input",
-            is_text_type_id(get_type_id(detail)) ? ": " : "",
-            is_text_type_id(get_type_id(detail)) ? detail.get_chars() : "");
+        result.set(interp_call_package_export(runtime, package, "ascii_math", args, 1));
+        return tex_read_math_reply(result.get(), "AsciiMath");
     }
     if (base_path.value) {
         String* name = heap_strcpy(base_path.value, strlen(base_path.value));
@@ -7529,20 +7541,28 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
         if (!kernel) return ItemError;
         kernel_item.set((Item){.item = s2it(kernel)});
     }
+    if (math) {
+        // D11.2.1: check the kernel read even on the raw path. A raw formula
+        // never consumes the bytes and therefore needs no expansion snapshot.
+        Item source_arg = text.get();
+        result.set(interp_call_package_export(runtime, tex_math_digest_package,
+            "try_raw_math", &source_arg, 1));
+        if (get_type_id(result.get()) != LMD_TYPE_NULL)
+            return tex_read_math_reply(result.get(), format);
+    }
     Item initial[] = {settings.get(), base_item.get(), kernel_item.get(), (Item){.item = b2it(captured_member)},
-        (Item){.item = b2it(strcmp(format, "math") != 0)}};
-    settings.set(interp_call_package_export(runtime, package, "host_options", initial, 5));
+        (Item){.item = b2it(!math)}};
+    settings.set(interp_call_package_export(runtime, host, "host_options", initial, 5));
     if (get_type_id(settings.get()) != LMD_TYPE_MAP) return ItemError;
 
     // The facade compares kernel settings independently of the document's captures and path.
-    bool math = !strcmp(format, "math");
     TexKernelCache* cache = tex_kernel_cache();
     TexKernelProfile profile = math ? TEX_KERNEL_MATH : !strcmp(format, "tex") ? TEX_KERNEL_TEX : TEX_KERNEL_LATEX;
     TexKernelCacheEntry* cache_entry = cache ? &cache->entries[profile] : nullptr;
     if (cache_entry) {
         Item args[] = {settings.get(), (Item){.item = b2it(math)},
             cache_entry->rooted ? cache_entry->preload : ItemNull};
-        preload.set(interp_call_package_export(runtime, package, "host_kernel_preload", args, 3));
+        preload.set(interp_call_package_export(runtime, host, "host_kernel_preload", args, 3));
         if (get_type_id(preload.get()) == LMD_TYPE_MAP)
             tex_kernel_cache_store(cache, cache_entry, preload.get());
         else preload.set(ItemNull);
@@ -7554,7 +7574,10 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
         for (;;) {
             bool reused = get_type_id(preload.get()) == LMD_TYPE_MAP;
             Item args[] = {text.get(), settings.get(), format_item.get(), preload.get(), checkpoint.get()};
-            result.set(interp_call_package_export(runtime, package, "host_parse", args, 5));
+            if (math) {
+                Item expanded_args[] = {text.get(), settings.get(), preload.get(), checkpoint.get()};
+                result.set(interp_call_package_export(runtime, package, "host_expand_parse", expanded_args, 4));
+            } else result.set(interp_call_package_export(runtime, package, "host_parse", args, 5));
             if (get_type_id(result.get()) != LMD_TYPE_MAP)
                 return runtime_error_itemf(ERR_PARSE_ERROR, "parse: Script %s engine failed", format);
             Item issue = MapReader(result.get().map).get("issue").item();
@@ -7564,7 +7587,7 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
             // a different kernel must run the document from its initial state.
             checkpoint.set(ItemNull);
             Item prior = preload.get();
-            preload.set(interp_call_package_export(runtime, package, "host_expl3_preload", &prior, 1));
+            preload.set(interp_call_package_export(runtime, host, "host_expl3_preload", &prior, 1));
             if (get_type_id(preload.get()) != LMD_TYPE_MAP) return ItemError;
             if (cache_entry && cache_entry->rooted && cache_entry->preload.item == prior.item)
                 tex_kernel_cache_store(cache, cache_entry, preload.get());
@@ -7606,7 +7629,7 @@ static Item parse_tex_script(Item source, Item options, const char* format, cons
             if (item_is_error(data.get())) return ItemError;
         } else data.set(ItemNull);
         Item captured_args[] = {settings.get(), scope.get(), name.get(), data.get(), (Item){.item = b2it(no_base)}};
-        settings.set(interp_call_package_export(runtime, package, "host_capture", captured_args, 5));
+        settings.set(interp_call_package_export(runtime, host, "host_capture", captured_args, 5));
         if (get_type_id(settings.get()) != LMD_TYPE_MAP) return ItemError;
     }
 }
@@ -15653,7 +15676,8 @@ static TypeMap* map_contract_layout(TypeMap* source, TypeMap* contract) {
     return target;
 }
 
-static bool map_relayout_to_contract(Map* map, TypeMap* contract) {
+static bool map_relayout_to_contract(Map* map, TypeMap* contract,
+        const Item* admitted_prefix = NULL) {
     RootFrame roots(1);
     Rooted<Container*> rooted_map(roots, (Container*)map);
     TypeMap* target = map_contract_layout((TypeMap*)map->type, contract);
@@ -15663,13 +15687,20 @@ static bool map_relayout_to_contract(Map* map, TypeMap* contract) {
     // the allocation may have collected, moving the map's old buffer
     map = (Map*)rooted_map.get();
     TypeMap* current = (TypeMap*)map->type;
+    int position = 0;
     FOR_EACH_MAP_FIELD(target, field) {
         if (!field->name || field->byte_offset < 0) continue;
-        ShapeEntry* source = map_find_shape_entry(current, field->name->str,
-            field->name->length);
-        if (!source) return false;
-        // neither the read nor the store allocates, so the old buffer stays put
-        Item value = map_shape_field_to_item(map->data, source);
+        Item value;
+        if (admitted_prefix && position < contract->length) {
+            value = admitted_prefix[position];
+        } else {
+            ShapeEntry* source = map_find_shape_entry(current, field->name->str,
+                field->name->length);
+            if (!source) return false;
+            // neither the read nor the store allocates, so the old buffer stays put
+            value = map_shape_field_to_item(map->data, source);
+        }
+        position++;
         void* slot = (char*)new_data + field->byte_offset;
         if (!map_shape_store_value(slot, field, value)) return false;
     }
@@ -15677,6 +15708,47 @@ static bool map_relayout_to_contract(Map* map, TypeMap* contract) {
         new_data, target->byte_size);
     map->type = target;
     return true;
+}
+
+static bool map_has_plain_layout(const TypeMap* shape) {
+    if (!shape || shape->nominal || shape->is_nominal || shape->js_meta ||
+            shape->has_spread || shape->slot_count || shape->is_shared_constructor_shape) return false;
+    FOR_EACH_MAP_FIELD(shape, field) {
+        if (!field->name || !field->name->str || !field->type || field->byte_offset < 0 || field->flags ||
+                field->accessor || field->key_kind != NAME_KEY_STRING || field->ns) return false;
+    }
+    return true;
+}
+
+// Admit a complete plain prefix and move the packed record only once (D4.2.5).
+// Optional omissions and exotic fields still use the general admission walk.
+static bool map_admit_plain_prefix(Rooted<Item>& candidate, TypeMap* expected,
+        RuntimeTypeEnv* env, bool* admitted) {
+    Map* map = candidate.get().map;
+    TypeMap* source = (TypeMap*)map->type;
+    if (!expected->is_trusted_contract || map->map_kind != MAP_KIND_PLAIN ||
+            map->has_ctor_reserved || binary_schema_from_type((Type*)expected) ||
+            runtime_contract_uses_binder((Type*)expected) || !source || (Type*)source == &TYPE_MAP ||
+            source->length < expected->length ||
+            !map_has_plain_layout(expected) || !map_has_plain_layout(source)) return true;
+    RootSpan values((size_t)expected->length);
+    if (expected->length && !values.valid()) return false;
+    int position = 0;
+    FOR_EACH_MAP_FIELD(expected, field) {
+        ShapeEntry* current = map_find_shape_entry(source, field->name->str, field->name->length);
+        if (!current) return field->is_optional;
+        values.items()[position++] = _map_read_field(current, candidate.get().map->data);
+    }
+    position = 0;
+    FOR_EACH_MAP_FIELD(expected, field) {
+        if (cow_profile_enabled()) g_cow_profile.map_admit_fields_visited++;
+        Item converted = ItemNull;
+        if (!runtime_type_admit_value_env(values.items()[position], field->type, env, &converted))
+            return false;
+        values.items()[position++] = converted;
+    }
+    *admitted = map_relayout_to_contract(candidate.get().map, expected, values.items());
+    return *admitted;
 }
 
 static bool runtime_type_admit_map_env(Item value, Type* expected, RuntimeTypeEnv* env,
@@ -15706,6 +15778,13 @@ static bool runtime_type_admit_map_env(Item value, Type* expected, RuntimeTypeEn
     }
 
     TypeMap* expected_map = (TypeMap*)expected;
+    bool admitted_prefix = false;
+    if (!map_admit_plain_prefix(rooted_candidate, expected_map, env, &admitted_prefix))
+        return false;
+    if (admitted_prefix) {
+        *converted = rooted_candidate.get();
+        return true;
+    }
     // Plain record membership is fully established by the field admissions.
     // A second schema walk can reject admitted error data in an any field.
     bool fields_proven = !type_nominal_record(expected) && !binary_schema_from_type(expected) &&
@@ -17029,6 +17108,61 @@ static bool map_literal_capture_field(Item owner, Item key, Item value) {
     return !item_is_error(value) && !item_is_error(map_literal_put(owner, key, value));
 }
 
+static bool map_literal_copy_prefix(Rooted<Item>& owner, Rooted<Item>& source, TypeMap* shape) {
+    // A first spread has no collisions. Build the same untyped transition
+    // path as insertion, then allocate and populate its data once (D3.4.3).
+    if (!shape || (Type*)shape == &TYPE_MAP || shape->length < 4 || shape->length > 128 ||
+            get_type_id(owner.get()) != LMD_TYPE_MAP || owner.get().map->type != &EmptyMap ||
+            source.get().map->map_kind != MAP_KIND_PLAIN || source.get().map->has_ctor_reserved ||
+            !map_has_plain_layout(shape)) return false;
+    Input* tree = runtime_shape_tree();
+    if (!tree) return false;
+    RootSpan values((size_t)shape->length);
+    if (!values.valid()) return false;
+    uintptr_t shape_slot = ((uintptr_t)shape >> 4) % LAMBDA_MAP_SPREAD_CACHE_CAPACITY;
+    TypeMap** cached = context->heap ? &context->heap->map_spread_shapes[shape_slot] : NULL;
+    TypeMap* target = cached ? *cached : NULL;
+    ShapeEntry* expected = target && target->length == shape->length ? target->shape : NULL;
+    int position = 0;
+    FOR_EACH_MAP_FIELD(shape, field) {
+        Item value = _map_field_value(shape, source.get().map->data, field);
+        if (item_is_error(value)) return false;
+        values.items()[position++] = value;
+        // The cache only proposes a shape. Check each actual tag and name;
+        // optional fields and hash collisions can change the projection.
+        if (expected && expected->type->type_id == get_type_id(value) &&
+                (expected->name == field->name ||
+                    (expected->name->length == field->name->length &&
+                        !memcmp(expected->name->str, field->name->str, field->name->length)))) {
+            expected = typemap_next_field(target, expected);
+        } else {
+            target = NULL;
+            expected = NULL;
+        }
+    }
+    if (!target) {
+        position = 0;
+        FOR_EACH_MAP_FIELD(shape, field) {
+            target = type_tree_add_map_field_chars(tree, target, field->name->str,
+                field->name->length, get_type_id(values.items()[position++]), NULL);
+            if (!target) return false;
+        }
+        if (cached) *cached = target;
+    }
+    void* data = container_rebuild_data_alloc(owner.get().container, target->byte_size);
+    if (!data) return false;
+    position = 0;
+    FOR_EACH_MAP_FIELD(target, field) {
+        Item value = values.items()[position++];
+        cow_capture_value(value);
+        if (!map_field_store((char*)data + field->byte_offset, value, get_type_id(value))) return false;
+    }
+    Map* map = owner.get().map;
+    container_rebuild_data_install((Container*)map, &map->data, &map->data_cap, data, target->byte_size);
+    map->type = target;
+    return true;
+}
+
 Item map_literal_spread(Item owner, Item source) {
     TypeId source_type = get_type_id(source);
     if (source_type != LMD_TYPE_MAP && source_type != LMD_TYPE_VMAP &&
@@ -17044,6 +17178,7 @@ Item map_literal_spread(Item owner, Item source) {
     Rooted<Item> rooted_value(roots, ItemNull);
     if (source_type == LMD_TYPE_MAP) {
         TypeMap* shape = (TypeMap*)source.map->type;
+        if (map_literal_copy_prefix(rooted_owner, rooted_source, shape)) return rooted_owner.get();
         if (shape && shape->is_transition_shared_shape && !shape->js_meta && !shape->has_spread) {
             // each shared shape field already identifies its packed slot and
             // unique name. Skip building and looking up a temporary key list.
@@ -17085,4 +17220,32 @@ Item map_literal_spread(Item owner, Item source) {
     }
     symbol_key_list_free(keys);
     return rooted_owner.get();
+}
+
+Item map_literal_build(const AstNode* fields, int64_t argument_count, ...) {
+    if (argument_count <= 0) return ItemError;
+    // Capture the evaluated keys and values before constructing the map. The
+    // caller's AST supplies static keys and identifies spread entries (D6.3.3).
+    RootSpan args((size_t)argument_count);
+    if (!args.valid()) return ItemError;
+    va_list packet;
+    va_start(packet, argument_count);
+    for (int64_t i = 0; i < argument_count; i++)
+        args.words()[i] = va_arg(packet, uint64_t);
+    va_end(packet);
+    RootFrame roots(1);
+    Rooted<Item> owner(roots, map_literal_begin());
+    if (item_is_error(owner.get())) return owner.get();
+    int64_t index = 0;
+    for (const AstNode* field = fields; field; field = field->next) {
+        const AstNamedNode* named = (const AstNamedNode*)field;
+        if (named->is_spread) {
+            owner.set(map_literal_spread(owner.get(), args.items()[index++]));
+        } else {
+            Item key = named->key ? args.items()[index++] : (Item){.item = s2it(named->name)};
+            owner.set(map_literal_put(owner.get(), key, args.items()[index++]));
+        }
+        if (item_is_error(owner.get())) return owner.get();
+    }
+    return owner.get();
 }

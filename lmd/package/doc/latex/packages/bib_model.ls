@@ -1,10 +1,9 @@
 // Source-order citation requests, reference scopes, labels and print selections.
 import util: ~~.util
 import style: .bib_style
+import meta: .adapter_metadata
 
-pub let CITATIONS = ["cite", "parencite", "textcite", "autocite", "footcite",
-    "citeauthor", "citetitle", "citeyear", "fullcite", "cites", "parencites",
-    "textcites", "autocites", "citet", "citep"]
+pub let CITATIONS = meta.BIB_CITATIONS
 
 pub fn is_citation(tag) => any([for (name in CITATIONS) name == tag])
 

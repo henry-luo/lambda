@@ -1747,6 +1747,7 @@ extern "C" {
     Item map_literal_begin(void);
     Item map_literal_put(Item owner, Item key, Item value);
     Item map_literal_spread(Item owner, Item source);
+    Item map_literal_build(const struct AstNode* fields, int64_t argument_count, ...);
     Element* elmt_literal_begin(struct TypeElmt* type);
     Item elmt_dynamic_begin(Item tag);
     // one COW-kind policy for runtime capture and direct MIR (D5.4.1).

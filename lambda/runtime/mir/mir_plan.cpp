@@ -626,19 +626,61 @@ LambdaAstFieldNode* mvp_string_index(LambdaMvpModule* m, AstNode* node, int dept
         (dynamic_key || mvp_value_contract(m, index->field, depth + 1)->type_id == LMD_TYPE_INT) ? index : NULL;
 }
 
+// Gather immutable write and call edges once for the planner's per-binding
+// storage proofs and per-function incoming ranges (D8.2.4).
+static bool index_binding_effects(LambdaMvpModule* m) {
+    AstIndex* index = &m->tp->ast_index;
+    if (!index->count) return true;
+    m->next_direct_call = (AstNodeId*)mem_alloc(index->count * sizeof(AstNodeId), MEM_CAT_TEMP);
+    m->borrow_calls = (AstNodeId*)mem_alloc(index->count * sizeof(AstNodeId), MEM_CAT_TEMP);
+    if (!m->next_direct_call || !m->borrow_calls) return false;
+    for (AstNodeId i = index->count; i-- > 0;) {
+        AstNode* node = index->nodes[i];
+        if (node->node_type == AST_NODE_ASSIGN_STAM) {
+            MvpBinding* binding = mvp_binding(m, ((AstAssignStamNode*)node)->target_entry);
+            if (binding) binding->rebound = true;
+        } else if (node->node_type == AST_NODE_INDEX_ASSIGN_STAM || node->node_type == AST_NODE_MEMBER_ASSIGN_STAM) {
+            MvpBinding* binding = mvp_place_root(m, ((AstAssignStamNode*)node)->object);
+            if (binding) binding->projected_write = true;
+        } else if (node->node_type == AST_NODE_CALL_EXPR) {
+            LambdaAstCallNode* call = (LambdaAstCallNode*)node;
+            AstFuncNode* function = ast_direct_call_function(call);
+            MvpFunction* target = mvp_function(m, function);
+            if (target && target->ast == function && target->id < m->function_count &&
+                    target == &m->functions[target->id]) {
+                m->next_direct_call[i] = target->first_direct_call;
+                target->first_direct_call = i + 1;
+            }
+            if (call->is_proc_method) {
+                ast_visit_body_writes(node, [m](NameEntry* entry) {
+                    MvpBinding* binding = mvp_binding(m, entry);
+                    if (binding) binding->method_borrow = true;
+                    return false;
+                }, true, node->next);
+            }
+            AstNode* callee = ast_unwrap_primary_to_leaf(call->function);
+            SysFuncInfo* sys = callee && callee->node_type == AST_NODE_SYS_FUNC
+                ? ((AstSysFuncNode*)callee)->fn_info : NULL;
+            bool borrows = sys && (sys->var_mask || sys->fn == SYSPROC_VMAP_SET ||
+                sys->fn == SYSPROC_PUSH || sys->fn == SYSPROC_SPLICE);
+            for (AstNamedNode* param = function ? function->param : NULL; param && !borrows;
+                    param = (AstNamedNode*)param->next)
+                borrows = lambda_type_param(param->type)->is_var_param;
+            if (borrows) m->borrow_calls[m->borrow_call_count++] = i;
+        }
+    }
+    return true;
+}
+
 static bool binding_var_borrow_scan(LambdaMvpModule* m, MvpBinding* binding,
         Type* preserved, bool open_only) {
+    if (binding->method_borrow) return true;
     AstIndex* index = &m->tp->ast_index;
-    for (AstNodeId i = 0; i < index->count; i++) {
-        if (index->nodes[i]->node_type != AST_NODE_CALL_EXPR) continue;
-        LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[i];
+    for (uint32_t i = m->borrow_call_count; i > 0; i--) {
+        LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[m->borrow_calls[i - 1]];
         AstFuncNode* function = ast_direct_call_function(call);
         AstNamedNode* param = function ? function->param : NULL;
         AstNode* callee = ast_unwrap_primary_to_leaf(call->function);
-        // a procedure method has an implicit mutable receiver. Reuse the
-        // shared write audit before retaining an initializer's element domain.
-        if (call->is_proc_method && ast_body_may_write_entry((AstNode*)call,
-                binding->entry, true, call->next)) return true;
         if (preserved && callee && callee->node_type == AST_NODE_SYS_FUNC) {
             SysFunc fn = ((AstSysFuncNode*)callee)->fn_info->fn;
             // erased setters can replace an inferred element domain; no
@@ -712,15 +754,7 @@ bool mvp_consuming_array_join(LambdaMvpModule* m, MvpBinding* binding, AstNode* 
 }
 
 static bool binding_reassigned(LambdaMvpModule* m, MvpBinding* binding, bool elements, bool whole = true) {
-    AstIndex* index = &m->tp->ast_index;
-    for (AstNodeId i = 0; i < index->count; i++) {
-        AstNode* node = index->nodes[i];
-        if (whole && node->node_type == AST_NODE_ASSIGN_STAM && ((AstAssignStamNode*)node)->target_entry == binding->entry) return true;
-        // nested writes replace the COW spine and can revoke its record proof.
-        if (elements && (node->node_type == AST_NODE_INDEX_ASSIGN_STAM || node->node_type == AST_NODE_MEMBER_ASSIGN_STAM) &&
-                mvp_place_root(m, ((AstAssignStamNode*)node)->object) == binding) return true;
-    }
-    return false;
+    return (whole && binding->rebound) || (elements && binding->projected_write);
 }
 
 static bool binding_scalar_home_stable(LambdaMvpModule* m, MvpBinding* binding) {
@@ -1694,7 +1728,8 @@ MvpIntRange mvp_int_range(LambdaMvpModule* m, AstNode* node, int depth) {
             // initializers and closed incoming calls can be queried directly.
             if (definition->node_type == AST_NODE_VARIABLE_DECLARATOR && !b->entry->is_mutable)
                 range = mvp_int_range(m, ((LambdaAstDeclaratorNode*)definition)->init, depth + 1);
-            else if (definition->node_type == AST_NODE_PARAM && b->owner < m->function_count &&
+            else if (definition->node_type == AST_NODE_PARAM && !b->range_query_active &&
+                    b->owner < m->function_count &&
                     !m->functions[b->owner].boxed_entry && !binding_reassigned(m, b, false) &&
                     !binding_var_borrow(m, b)) {
                 MvpFunction* function = &m->functions[b->owner];
@@ -1702,9 +1737,13 @@ MvpIntRange mvp_int_range(LambdaMvpModule* m, AstNode* node, int depth) {
                 for (AstNamedNode* p = function->ast->param; p && p->entry != b->entry;
                         p = (AstNamedNode*)p->next) position++;
                 MvpIntRange incoming = {};
+                // A speculative parameter query cannot establish its own
+                // interval. The explicit induction pass seeds self edges.
+                b->range_query_active = true;
                 if (parameter_incoming_range(m, function, position, false, &incoming, depth + 1) &&
                         incoming.finite && parameter_incoming_range(m, function, position, true, &incoming, depth + 1))
                     range = incoming;
+                b->range_query_active = false;
             }
         }
         if (!range.finite) return range;
@@ -2554,11 +2593,10 @@ static bool parameter_incoming_range(LambdaMvpModule* m, MvpFunction* function,
         int position, bool self_edges, MvpIntRange* range, int depth) {
     if (depth > 32) return false;
     AstIndex* index = &m->tp->ast_index;
-    for (AstNodeId n = 0; n < index->count; n++) {
-        if (index->nodes[n]->node_type != AST_NODE_CALL_EXPR ||
-                (mvp_node_owner(m, n) == function->id) != self_edges) continue;
+    for (AstNodeId link = function->first_direct_call; link; link = m->next_direct_call[link - 1]) {
+        AstNodeId n = link - 1;
+        if ((mvp_node_owner(m, n) == function->id) != self_edges) continue;
         LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[n];
-        if (ast_direct_call_function(call) != function->ast) continue;
         AstNode* argument = mvp_call_argument(call, position);
         MvpIntRange incoming = mvp_int_range(m, argument, depth + 1);
         if (!incoming.finite) return false;
@@ -2663,10 +2701,8 @@ static void plan_float_parameters(LambdaMvpModule* m) {
         for (uint32_t u = 0; u < count; u++) if (index->nodes[uses[u]]->node_type == AST_NODE_ASSIGN_STAM) known = false;
         int position = 0;
         for (AstNamedNode* p = f->ast->param; p && p->entry != b->entry; p = (AstNamedNode*)p->next) position++;
-        for (AstNodeId i = 0; i < index->count && known; i++) {
-            if (index->nodes[i]->node_type != AST_NODE_CALL_EXPR) continue;
-            LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[i];
-            if (ast_direct_call_function(call) != f->ast) continue;
+        for (AstNodeId link = f->first_direct_call; link && known; link = m->next_direct_call[link - 1]) {
+            LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[link - 1];
             AstNode* a = mvp_call_argument(call, position);
             a = ast_unwrap_primary_to_leaf(a);
             if (!a || a->node_type != AST_NODE_PRIMARY || !a->type ||
@@ -3071,15 +3107,14 @@ static MvpIntRange array_element_range(LambdaMvpModule* m, MvpBinding* binding, 
     if (mvp_binding_node(binding)->node_type == AST_NODE_PARAM) {
         AstNamedNode* parameter = (AstNamedNode*)mvp_binding_node(binding);
         if (!mvp_parameter_borrowable(m, parameter) || binding->owner >= m->function_count) return {};
-        AstFuncNode* function = m->functions[binding->owner].ast;
+        MvpFunction* target = &m->functions[binding->owner];
+        AstFuncNode* function = target->ast;
         int position = 0;
         for (AstNamedNode* p = function->param; p && p != parameter; p = (AstNamedNode*)p->next) position++;
         MvpIntRange result = {}; bool seen = false;
         AstIndex* index = &m->tp->ast_index;
-        for (AstNodeId i = 0; i < index->count; i++) {
-            if (index->nodes[i]->node_type != AST_NODE_CALL_EXPR) continue;
-            LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[i];
-            if (ast_direct_call_function(call) != function) continue;
+        for (AstNodeId link = target->first_direct_call; link; link = m->next_direct_call[link - 1]) {
+            LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[link - 1];
             AstNode* actual = mvp_call_argument(call, position);
             MvpIntRange incoming = array_element_range(m, mvp_local_binding(m, actual), depth + 1);
             if (!incoming.finite) return {};
@@ -3856,6 +3891,8 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
     for (uint32_t i = 0; i < index->function_count; i++)
         m->functions[i].parent = mvp_node_owner(m,
             ast_index_find(index, ast_index_parent(index, m->functions[i].ast)));
+    if (!index_binding_effects(m))
+        return mvp_reject(m, NULL, "compiler allocation failed");
     m->entry.name = "main";
     m->entry.id = AST_FUNCTION_ID_INVALID;
     plan_return(&m->entry, &TYPE_ANY, true);
@@ -4818,6 +4855,8 @@ void lambda_mvp_destroy(LambdaMvpModule* m) {
     if (m->imported_functions) arraylist_free(m->imported_functions);
     if (m->property_keys) arraylist_free(m->property_keys);
     mem_free(m->bindings);
+    mem_free(m->next_direct_call);
+    mem_free(m->borrow_calls);
     if (m->imports) hashmap_free(m->imports);
     mem_free(m);
 }

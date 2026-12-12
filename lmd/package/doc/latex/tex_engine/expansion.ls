@@ -130,16 +130,15 @@ fn append_delimiter(delimiters, token) any^ {
     [*slice(delimiters, 0, tail), [*delimiters[tail], token]]
 }
 
-fn set_definition(definitions, name, value) => {*:definitions, *:map([name, value])}
-
 // Global definitions must also replace each saved group value.
 fn assign_global_meanings(st: State, values: map) State =>
     if (len(values)==0) st else {*:st,definitions:{*:st.definitions,*:values},groups:[for (scope in st.groups)
         {*:scope,definitions:{*:scope.definitions,*:values}}]}
 
 fn assign_meaning(st: State, name, value, global) State^ =>
-    if (global) assign_global_meanings(st, map([name,value]))
-    else {*:st,definitions:set_definition(st.definitions,name,value)}
+    {*:st, definitions:stream.set_entry(st.definitions, name, value),
+        groups:if (global) [for (scope in st.groups)
+            {*:scope, definitions:stream.set_entry(scope.definitions, name, value)}] else st.groups}
 
 // native keeps the scanned signature when input ends before the body.
 fn unfinished_signature(input, count, prefix, delimiters, diagnostics) =>
@@ -849,7 +848,7 @@ fn csname(st: State, budget) State^ {
             let k = key(token);
             {*:scanned.state, input: stream.push(scanned.state.input, [token]),
                 definitions: if (meaning(scanned.state, token).kind == "undefined")
-                    set_definition(scanned.state.definitions, k, {kind: "primitive", name: "relax"})
+                    stream.set_entry(scanned.state.definitions, k, {kind: "primitive", name: "relax"})
                     else scanned.state.definitions}
         }
     }
