@@ -159,10 +159,6 @@ static const ModuleNamespaceOps js_namespace_ops = {
     js_function_get_ptr,
 };
 
-void module_registry_init_for_runtime(Runtime* runtime) {
-    (void)module_registry_ensure(runtime);
-}
-
 void module_registry_cleanup_for_runtime(Runtime* runtime) {
     Runtime* owner = runtime ? runtime : module_registry_active_runtime();
     ModuleRegistry* registry = module_registry_for_runtime(owner);
@@ -208,24 +204,6 @@ ModuleDescriptor* module_registry_first_for_runtime(Runtime* runtime) {
 
 ModuleDescriptor* module_registry_next(ModuleDescriptor* module) {
     return module ? module->next : NULL;
-}
-
-void module_registry_init(void) {
-    Runtime* runtime = module_registry_active_runtime();
-    if (!runtime) {
-        log_error("module_registry: init requested without an active Runtime");
-        return;
-    }
-    module_registry_init_for_runtime(runtime);
-}
-
-void module_registry_cleanup(void) {
-    Runtime* runtime = module_registry_active_runtime();
-    if (!runtime) {
-        log_error("module_registry: cleanup requested without an active Runtime");
-        return;
-    }
-    module_registry_cleanup_for_runtime(runtime);
 }
 
 void module_register_with_namespace_ops_for_runtime(
@@ -280,26 +258,10 @@ void module_register_with_namespace_ops_for_runtime(
     log_info("module_registry: registered '%s' (lang=%s)", desc->path, lang);
 }
 
-void module_register_with_namespace_ops(const char* path, const char* lang,
-                                        Item namespace_obj, void* mir_ctx,
-                                        const ModuleNamespaceOps* namespace_ops) {
-    module_register_with_namespace_ops_for_runtime(
-        module_registry_active_runtime(), path, lang, namespace_obj, mir_ctx, namespace_ops);
-}
-
-void module_register(const char* path, const char* lang, Item namespace_obj, void* mir_ctx) {
-    module_register_for_runtime(
-        module_registry_active_runtime(), path, lang, namespace_obj, mir_ctx);
-}
-
 void module_register_for_runtime(Runtime* runtime, const char* path, const char* lang,
                                  Item namespace_obj, void* mir_ctx) {
     module_register_with_namespace_ops_for_runtime(
         runtime, path, lang, namespace_obj, mir_ctx, &js_namespace_ops);
-}
-
-ModuleDescriptor* module_get(const char* path) {
-    return module_get_for_runtime(module_registry_active_runtime(), path);
 }
 
 void module_descriptor_set_cjs_module(ModuleDescriptor* desc, Item module) {
@@ -321,11 +283,6 @@ ModuleDescriptor* module_get_for_runtime(Runtime* runtime, const char* path) {
     found = RegistryMap::get(registry->map, lookup);
     mem_free(key_path);
     return found ? found->desc : NULL;
-}
-
-bool module_is_loaded(const char* path) {
-    ModuleDescriptor* desc = module_get(path);
-    return desc && desc->initialized;
 }
 
 ModuleDescriptor* module_register_loading_with_namespace_ops_for_runtime(
@@ -375,21 +332,6 @@ ModuleDescriptor* module_register_loading_with_namespace_ops_for_runtime(
     registry->last = desc;
     log_info("module_registry: marked '%s' as loading (lang=%s)", desc->path, lang);
     return desc;
-}
-
-ModuleDescriptor* module_register_loading_with_namespace_ops(
-        const char* path, const char* lang, const ModuleNamespaceOps* namespace_ops) {
-    return module_register_loading_with_namespace_ops_for_runtime(
-        module_registry_active_runtime(), path, lang, namespace_ops);
-}
-
-ModuleDescriptor* module_register_loading(const char* path, const char* lang) {
-    return module_register_loading_with_namespace_ops(path, lang, &js_namespace_ops);
-}
-
-bool module_is_loading(const char* path) {
-    ModuleDescriptor* desc = module_get(path);
-    return desc && desc->loading && !desc->initialized;
 }
 
 // =============================================================================
@@ -668,24 +610,6 @@ void* module_namespace_function_ptr(const ModuleDescriptor* module, Item functio
 // =============================================================================
 // Naming convention helpers (Phase 4)
 // =============================================================================
-
-const char* module_to_mir_name(const char* raw_name, char* buf, int buf_size) {
-    if (!raw_name || buf_size < 2) return "";
-    buf[0] = '_';
-    int i = 0;
-    while (raw_name[i] && i + 1 < buf_size - 1) {
-        buf[i + 1] = raw_name[i];
-        i++;
-    }
-    buf[i + 1] = '\0';
-    return buf;
-}
-
-const char* module_from_mir_name(const char* unified_name) {
-    if (!unified_name) return "";
-    if (unified_name[0] == '_') return unified_name + 1;
-    return unified_name;
-}
 
 bool module_name_collides_with_sys(const char* name, int name_len) {
     if (!name || name_len <= 0) return false;

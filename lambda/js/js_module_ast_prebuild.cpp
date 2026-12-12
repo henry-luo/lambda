@@ -123,9 +123,3 @@ bool js_module_ast_prebuild_imports(const char* filename, const char* source,
         MODULE_AST_LANGUAGE_JAVASCRIPT, filename, source, source_length,
         &stats);
 }
-
-bool js_module_ast_prebuild_await_import(const char* path) {
-    if (!path || !input_script_cache_ast_enabled(
-            input_manager_global_script_cache())) return false;
-    return module_ast_prebuild_await_import(js_ast_prebuild_profile(), path);
-}

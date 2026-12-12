@@ -314,21 +314,6 @@ CountConstraint get_count_constraint(TypeUnary* type_unary);
 CountConstraint get_container_count_constraint(TypeUnary* type_unary);
 
 /**
- * Check if a type is optional (TypeUnary with OPERATOR_OPTIONAL)
- *
- * @param type The type to check (may be wrapped in TypeType)
- * @return true if the type is optional
- */
-inline bool is_type_optional(Type* type) {
-    Type* unwrapped = unwrap_type(type);
-    if (unwrapped && unwrapped->kind == TYPE_KIND_UNARY) {
-        TypeUnary* unary = (TypeUnary*)unwrapped;
-        return unary->op == OPERATOR_OPTIONAL;
-    }
-    return false;
-}
-
-/**
  * S11.1.6v2: a run of zero is `null`, so every occurrence type whose minimum is
  * zero admits a null value — `T?` spells it, and `T*` and `T{0,m}` mean it.
  * The array family is not a run: `int[]` never admits null. This is about a
@@ -355,11 +340,6 @@ bool should_stop_for_timeout(SchemaValidator* validator);
  * Check if validation should stop due to max errors reached
  */
 bool should_stop_for_max_errors(ValidationResult* result, int max_errors);
-
-/**
- * Initialize validation session (for timeout tracking)
- */
-void init_validation_session(SchemaValidator* validator);
 
 // ==================== Error Helper Functions ====================
 

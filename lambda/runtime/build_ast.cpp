@@ -557,10 +557,6 @@ static void init_sys_func_maps() {
 #endif
 }
 
-void ensure_sys_func_maps_initialized() {
-    init_sys_func_maps();
-}
-
 extern "C" const SysFuncInfo* find_dynamic_sys_func_info(const char* c_func_name) {
     if (!c_func_name) return NULL;
     init_sys_func_maps();
@@ -4434,31 +4430,6 @@ static bool static_bind_argument(Type** env, bool* written, TypeBinder* binder,
     Type* joined = static_binder_join(env[binder->slot], candidate);
     if (!joined) return false;
     env[binder->slot] = joined;
-    return true;
-}
-
-bool lambda_ast_collect_static_binder_env(LambdaAstCallNode* call,
-        Type** env_out, uint16_t env_count) {
-    TypeFunc* func_type = call && call->function
-        ? lambda_type_func_signature(call->function->type) : NULL;
-    if (!env_out || !func_type) return false;
-    if (!func_type->binder_count || func_type->binder_count > env_count ||
-            func_type->binder_count > LAMBDA_MAX_FUNCTION_ARGS) {
-        return false;
-    }
-    bool written[LAMBDA_MAX_FUNCTION_ARGS] = {};
-    TypeParam* param = func_type->param;
-    AstNode* argument = call->argument;
-    for (; param && argument; param = param->next, argument = argument->next) {
-        TypeBinder* binder = param->binder ? param->binder :
-            static_contract_binder_site(parameter_boundary_type(param));
-        if (!binder) continue;
-        bool nested = !param->binder && parameter_boundary_type(param) != (Type*)binder;
-        if (!static_bind_argument(env_out, written, binder, argument, true, NULL, nested)) return false;
-    }
-    for (uint16_t i = 0; i < func_type->binder_count; i++) {
-        if (!written[i] || !env_out[i]) return false;
-    }
     return true;
 }
 

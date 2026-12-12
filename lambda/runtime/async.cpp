@@ -139,78 +139,6 @@ extern "C" void runtime_job_queue_clear(RuntimeJobQueue* queue) {
     queue->pending_count = 0;
 }
 
-extern "C" void runtime_callback_slots_init(RuntimeCallbackSlots* slots,
-        Context* owner, const char* name) {
-    if (!slots) return;
-    root_vector_init(&slots->values, owner, name);
-}
-
-extern "C" bool runtime_callback_slots_add(RuntimeCallbackSlots* slots,
-        Item callback, int64_t* out_slot) {
-    if (!slots || !out_slot) return false;
-    *out_slot = -1;
-    RootFrame roots(1);
-    Rooted<Item> callback_root(roots, callback);
-    int64_t slot = root_vector_count(&slots->values);
-    if (!root_vector_push(&slots->values, callback_root.get())) return false;
-    *out_slot = slot;
-    return true;
-}
-
-extern "C" Item runtime_callback_slots_take(RuntimeCallbackSlots* slots,
-        int64_t slot) {
-    if (!slots || slot < 0) return ItemNull;
-    Item* value = root_vector_at(&slots->values, slot);
-    Item callback = value ? *value : ItemNull;
-    if (value) *value = ItemNull;
-    // Tail shrinking retains stable indices for every completion still held
-    // by libuv while releasing historical callback storage promptly.
-    for (;;) {
-        int64_t count = root_vector_count(&slots->values);
-        if (count <= 0) break;
-        Item* last = root_vector_at(&slots->values, count - 1);
-        if (!last || last->item != ItemNull.item) break;
-        root_vector_pop(&slots->values);
-    }
-    return callback;
-}
-
-extern "C" void runtime_callback_slots_destroy(RuntimeCallbackSlots* slots) {
-    if (!slots) return;
-    root_vector_destroy(&slots->values);
-}
-
-extern "C" bool runtime_value_slots_init(RuntimeValueSlots* slots,
-        Context* owner, const char* name, int count) {
-    if (!slots || count < 0) return false;
-    root_vector_init(&slots->values, owner, name);
-    for (int i = 0; i < count; i++) {
-        // Fixed native fields historically use the all-zero Item as their
-        // absent sentinel; preserve that contract across the shared carrier.
-        if (!root_vector_push(&slots->values, (Item){0})) {
-            root_vector_destroy(&slots->values);
-            return false;
-        }
-    }
-    return true;
-}
-
-extern "C" Item runtime_value_slots_get(RuntimeValueSlots* slots, int slot) {
-    Item* value = slots && slot >= 0 ? root_vector_at(&slots->values, slot) : NULL;
-    return value ? *value : (Item){0};
-}
-
-extern "C" void runtime_value_slots_set(RuntimeValueSlots* slots, int slot,
-        Item value) {
-    Item* target = slots && slot >= 0 ? root_vector_at(&slots->values, slot) : NULL;
-    if (target) *target = value;
-}
-
-extern "C" void runtime_value_slots_destroy(RuntimeValueSlots* slots) {
-    if (!slots) return;
-    root_vector_destroy(&slots->values);
-}
-
 enum {
     RUNTIME_RESOURCE_INDEX_BITS = 16,
     RUNTIME_RESOURCE_INDEX_MASK = (1u << RUNTIME_RESOURCE_INDEX_BITS) - 1u,
@@ -360,12 +288,6 @@ extern "C" Item runtime_resource_table_root_value(RuntimeResourceTable* table,
     return value ? *value : ItemNull;
 }
 
-extern "C" void* runtime_resource_table_user_data(RuntimeResourceTable* table,
-        uint32_t id) {
-    const RuntimeResourceEntry* entry = runtime_resource_table_entry(table, id);
-    return entry ? entry->close_user : NULL;
-}
-
 extern "C" void* runtime_resource_table_user_data_owned(
         RuntimeResourceTable* table, void* lifecycle_owner, uint32_t id) {
     const RuntimeResourceEntry* entry = runtime_resource_table_entry_owned(table,
@@ -402,12 +324,6 @@ extern "C" void runtime_resource_table_remove_owned(RuntimeResourceTable* table,
     RuntimeResourceSlot* slot = runtime_resource_table_slot(table, id);
     if (!slot || !slot->entry || slot->entry->lifecycle_owner != lifecycle_owner) return;
     runtime_resource_table_release_entry(table, slot, true);
-}
-
-extern "C" void runtime_resource_table_forget(RuntimeResourceTable* table,
-        uint32_t id) {
-    RuntimeResourceSlot* slot = runtime_resource_table_slot(table, id);
-    runtime_resource_table_release_entry(table, slot, false);
 }
 
 extern "C" void runtime_resource_table_forget_owned(RuntimeResourceTable* table,
@@ -549,15 +465,6 @@ extern "C" uint32_t runtime_resource_table_add_root_span_owned(
     return entry->id;
 }
 
-extern "C" uint32_t runtime_resource_table_add_root_span(
-        RuntimeResourceTable* table, const Item* root_values, int root_count,
-        const RuntimeResourceDescriptor* descriptor,
-        RuntimeResourceCloseCallback close_callback, void* close_user,
-        bool is_handle) {
-    return runtime_resource_table_add_root_span_owned(table, NULL, root_values,
-        root_count, descriptor, close_callback, close_user, is_handle);
-}
-
 extern "C" uint32_t runtime_resource_table_add(RuntimeResourceTable* table,
         Item value, const RuntimeResourceDescriptor* descriptor,
         RuntimeResourceCloseCallback close_callback, void* close_user,
@@ -596,28 +503,4 @@ extern "C" uint32_t runtime_resource_table_add_native_owned(RuntimeResourceTable
     slot->entry = entry;
     table->active_count++;
     return entry->id;
-}
-
-extern "C" void runtime_resource_table_close_group(RuntimeResourceTable* table,
-        RuntimeResourceGroup group) {
-    if (!table || group == RUNTIME_RESOURCE_GROUP_NONE || !table->slots) return;
-    for (int i = 0; i < table->slots->length; i++) {
-        RuntimeResourceSlot* slot = (RuntimeResourceSlot*)table->slots->data[i];
-        RuntimeResourceEntry* entry = slot ? slot->entry : NULL;
-        if (!entry || !entry->descriptor || entry->descriptor->group != group) continue;
-        runtime_resource_table_release_entry(table, slot, true);
-    }
-}
-
-extern "C" void runtime_resource_table_close_group_owned(
-        RuntimeResourceTable* table, void* lifecycle_owner,
-        RuntimeResourceGroup group) {
-    if (!table || group == RUNTIME_RESOURCE_GROUP_NONE || !table->slots) return;
-    for (int i = 0; i < table->slots->length; i++) {
-        RuntimeResourceSlot* slot = (RuntimeResourceSlot*)table->slots->data[i];
-        RuntimeResourceEntry* entry = slot ? slot->entry : NULL;
-        if (!entry || entry->lifecycle_owner != lifecycle_owner ||
-                !entry->descriptor || entry->descriptor->group != group) continue;
-        runtime_resource_table_release_entry(table, slot, true);
-    }
 }

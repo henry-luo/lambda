@@ -149,10 +149,6 @@ bool io_rdb_rows_append(IoRdbRows* rows, const RdbValue* values, int count) {
     return true;
 }
 
-int io_rdb_rows_count(const IoRdbRows* rows) {
-    return rows ? arraylist_length(rows->entries) : 0;
-}
-
 RdbSpoolStatus io_rdb_rows_spool(const IoRdbRows* rows, RdbSpool* spool) {
     if (!rows || !spool) return RDB_SPOOL_INVALID;
     int count = arraylist_length(rows->entries);

@@ -271,7 +271,7 @@ make resolve TEST=baseline_803_basic_margin
 | `tidy-printf` | Convert `printf`/`fprintf(stderr)` to `log_debug()` using Clang AST. Usage: `make tidy-printf FILE='pattern' [DRY_RUN=1] [BACKUP=1]`. |
 | `check` | Basic code checks (TODO/FIXME finder). |
 | `format` | Format source code with `clang-format`. |
-| `lint` | Run `cppcheck` linter on source files. |
+| `lint` | Run the repository lint checks. Use `--rule` in `ARGS` to select a check. |
 | `generate-compile-db` | Generate `compile_commands.json` manually for clang-tidy. |
 
 ### Examples
@@ -279,7 +279,7 @@ make resolve TEST=baseline_803_basic_margin
 ```bash
 make tidy-printf FILE='lambda/lambda-eval.cpp' DRY_RUN=1  # preview changes
 make tidy-printf FILE='lambda/*.cpp' BACKUP=1              # with backups
-make lint                                                   # run cppcheck
+make lint ARGS='--rule ^unused-function$$'                   # scan for dead native functions
 make format                                                 # auto-format code
 ```
 

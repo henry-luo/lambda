@@ -71,26 +71,4 @@ public:
     }
 };
 
-template<TypeId Tag>
-class MaybeItemOf {
-    Item raw_;
-    bool has_;
-
-public:
-    MaybeItemOf() : raw_(ItemNull), has_(false) {}
-    explicit MaybeItemOf(Item raw) : raw_(raw), has_(true) {}
-
-    explicit operator bool() const { return has_; }
-    ItemOf<Tag> value() const {
-        assert(has_);
-        return ItemOf<Tag>(raw_);
-    }
-};
-
-template<TypeId Tag>
-MaybeItemOf<Tag> item_as(Item raw) {
-    if (get_type_id(raw) != Tag) return MaybeItemOf<Tag>();
-    return MaybeItemOf<Tag>(raw);
-}
-
 } // namespace lam

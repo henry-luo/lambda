@@ -72,7 +72,6 @@
 
 extern __thread EvalContext* context;
 extern "C" void cow_profile_note_mutable_value(void);
-extern "C" void cow_profile_note_map_admit_clone(void);
 extern "C" void cow_profile_note_map_admit_bytes(uint64_t bytes);
 
 static Item publish_recovery_fault_item(Context* runtime_context,
@@ -12468,10 +12467,6 @@ static uint64_t cow_one_level_copy_bytes(Item value) {
 
 void cow_profile_note_mutable_value(void) {
     if (cow_profile_enabled()) g_cow_profile.mutable_value_calls++;
-}
-
-void cow_profile_note_map_admit_clone(void) {
-    if (cow_profile_enabled()) g_cow_profile.map_admit_deep_clone_calls++;
 }
 
 void cow_profile_note_map_admit_bytes(uint64_t bytes) {

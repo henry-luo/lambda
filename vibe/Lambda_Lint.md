@@ -1103,6 +1103,23 @@ one: `unusedFunction`. Replicate that and cppcheck becomes deletable.
 
 ### 8.3 The hybrid unused-function check
 
+The current implementation uses ast-grep declaration and definition ranges.
+It looks for references in the native source, tests, registration catalogs,
+and configured sibling checkouts under D9.1.1v4 and D9.1.3v2. Comments do not
+count as references. Native lookup strings, static callbacks and platform
+branches count. The scan reads the LambdaJS builtin catalog under D8.4.2 and
+honors host and linker exports under D9.4.6. It follows references to
+same-file static helpers from live callers. Recursion alone does not keep a
+function live.
+
+`make lint ARGS='--rule ^unused-function$$'` runs the check. Findings are
+review candidates. The scan matches names conservatively across overloads
+and cannot resolve every macro-generated name. Place
+`// UNUSED_FUNCTION_OK: reason` on the definition line for an implicit
+consumer the check cannot see.
+
+The original proposal follows.
+
 Whole-program dead-function detection has the same shape problem as
 Phase 3's clang-tidy pass — *every* file has to be looked at to prove
 nothing calls a given function. The naive solution (libclang AST walker

@@ -1211,7 +1211,6 @@ extern "C" {
     // type (the per-type fn_sum/min/max paths only handled INT/INT64/FLOAT).  op
     // codes match ReduceOp.  Contiguous arrays use the vectorized kernel.
     enum { ARRAY_RED_SUM = 0, ARRAY_RED_PROD = 1, ARRAY_RED_MIN = 2, ARRAY_RED_MAX = 3, ARRAY_RED_AVG = 4 };
-    double array_num_reduce_double(ArrayNum* arr, int op);
 
     // vector system functions (math module)
     Item fn_math_prod(Item a);

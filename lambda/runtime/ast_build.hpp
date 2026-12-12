@@ -227,11 +227,6 @@ void lambda_ast_resolve_type_early(Transpiler* tp, AstNode* definition);
 bool lambda_ast_validate_call_arguments(Transpiler* tp, LambdaAstCallNode* call,
     SourceSpan diagnostic_span, int arg_count, AstNode* injected = NULL);
 
-// Collects the invocation-local contracts selected by a statically typed call
-// to a binder-carrying function.  MIR uses this semantic result to form an
-// exact raw-variant key; validation remains responsible for diagnostics.
-bool lambda_ast_collect_static_binder_env(LambdaAstCallNode* call,
-        Type** env_out, uint16_t env_count);
 // Resolve an outer binder site/reference against an invocation's type selection.
 Type* lambda_ast_resolve_binder_contract(Type* type, Type** env, int depth = 0);
 

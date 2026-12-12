@@ -140,28 +140,6 @@ static inline uintptr_t lambda_stack_pointer(void) {
 }
 
 /**
- * Get current stack usage in bytes.
- * Useful for debugging and profiling.
- *
- * @return Number of bytes of stack currently in use
- */
-static inline size_t lambda_stack_usage(void) {
-    uintptr_t sp = lambda_stack_pointer();
-    if (_lambda_stack_base == 0) return 0;
-    return (size_t)(_lambda_stack_base - sp);
-}
-
-/**
- * Get total stack size in bytes.
- *
- * @return Total stack size available
- */
-static inline size_t lambda_stack_size(void) {
-    if (_lambda_stack_base == 0 || _lambda_stack_limit == 0) return 0;
-    return (size_t)(_lambda_stack_base - _lambda_stack_limit + LAMBDA_STACK_SAFETY_MARGIN);
-}
-
-/**
  * Check if stack protection is enabled (initialized).
  * @return true if stack protection is active
  */

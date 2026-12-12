@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# Verify that the lexical gate reports a dead external definition without
-# misclassifying a live external definition from the same translation unit.
-
-set -uo pipefail
+set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 CHECKER="$ROOT/utils/lint/dead-code/run_unused_function.sh"
-FIXTURE="$ROOT/utils/lint/dead-code/fixtures/external_functions.cpp"
+FIXTURES="$ROOT/utils/lint/dead-code/fixtures"
 
-if ! OUTPUT=$("$CHECKER" "$FIXTURE"); then
-  echo "unused-fn fixture: checker failed" >&2
+ACTUAL=$("$CHECKER" "$FIXTURES" | jq -sr 'map(.text) | sort | .[]')
+EXPECTED=$(cat <<'NAMES'
+dead_dependency_fixture
+dead_external_fixture
+dead_pointer_fixture
+dead_qualified_fixture
+dead_recursive_fixture
+dead_suppression_neighbor_fixture
+NAMES
+)
+if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+  diff -u <(printf '%s\n' "$EXPECTED") <(printf '%s\n' "$ACTUAL") >&2
   exit 1
 fi
 
-if ! printf '%s\n' "$OUTPUT" | jq -e 'select(.text == "dead_external_fixture")' >/dev/null; then
-  echo "unused-fn fixture: dead external function was not reported" >&2
-  exit 1
-fi
-
-if printf '%s\n' "$OUTPUT" | jq -e 'select(.text == "live_external_fixture")' >/dev/null; then
-  echo "unused-fn fixture: live external function was reported" >&2
+if "$CHECKER" "$FIXTURES/function_catalog.def" >/dev/null 2>&1; then
+  echo "unused-fn fixture: empty definition inventory must fail" >&2
   exit 1
 fi

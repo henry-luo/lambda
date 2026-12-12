@@ -34,12 +34,6 @@ Path* lambda_context_windows_unc_path(Pool* pool, const char* source);
 void lambda_context_capture_directories(void);
 
 /**
- * Lazily initialize sysinfo data for the current evaluation context.
- * Path resolution also initializes it on first use.
- */
-void sysinfo_init(void);
-
-/**
  * Set command line arguments for sys.proc.self.argv access.
  * Should be called early in main() before any sys path resolution.
  *
@@ -47,16 +41,6 @@ void sysinfo_init(void);
  * @param argv Argument vector from main()
  */
 void sysinfo_set_argv(int argc, char** argv);
-
-/**
- * Get the stored command line argument count.
- */
-int sysinfo_get_argc(void);
-
-/**
- * Get the stored command line argument vector.
- */
-char** sysinfo_get_argv(void);
 
 /**
  * Release the current EvalContext's sysinfo Input before its heap pool ends.
@@ -85,12 +69,6 @@ void sysinfo_shutdown(void);
  *   sys.temp         → String (temp directory)
  */
 Item sysinfo_resolve_path(Path* path);
-
-/**
- * Invalidate all cached sysinfo data.
- * Forces fresh data on next access.
- */
-void sysinfo_invalidate_cache(void);
 
 #ifdef __cplusplus
 }

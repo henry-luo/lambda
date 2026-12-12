@@ -23,9 +23,7 @@ typedef struct {
 } RdbModBuf;
 
 void rdb_mod_buf_append(RdbModBuf* b, const char* s, size_t n);
-void rdb_mod_buf_puts(RdbModBuf* b, const char* s);
 void rdb_mod_buf_printf(RdbModBuf* b, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
-void rdb_mod_buf_free(RdbModBuf* b);
 
 char* rdb_mod_strdup(const char* s);
 

@@ -465,13 +465,6 @@ LambdaError* lambda_fault_record_error(LambdaFaultRecord* record) {
 // Error Enrichment
 // ============================================================================
 
-void err_set_location(LambdaError* error, const char* file, uint32_t line, uint32_t col) {
-    if (!error) return;
-    error->location.file = file;
-    error->location.line = line;
-    error->location.column = col;
-}
-
 void err_add_help(LambdaError* error, const char* help) {
     if (!error || !help) return;
     if (error->help) mem_free(error->help);
@@ -481,15 +474,6 @@ void err_add_help(LambdaError* error, const char* help) {
 void err_set_cause(LambdaError* error, LambdaError* cause) {
     if (!error) return;
     error->cause = cause;
-}
-
-void err_set_stack_trace(LambdaError* error, StackFrame* trace) {
-    if (!error) return;
-    if (error->raw_stack_trace) {
-        err_free_raw_stack_trace(error->raw_stack_trace);
-        error->raw_stack_trace = NULL;
-    }
-    error->stack_trace = trace;
 }
 
 // ============================================================================
@@ -1077,29 +1061,6 @@ void err_print_warning(LambdaError* error) {
     char* formatted = err_format_with_context_labeled(error, 3, "warning");
     fprintf(stderr, "%s", formatted);
     mem_free(formatted);
-}
-
-void err_print_stack_trace(StackFrame* trace) {
-#ifndef LAMBDA_NO_CONSOLE_DUMP
-    if (!trace) return;
-    
-    fprintf(stderr, "Stack trace:\n");
-    int depth = 0;
-    while (trace) {
-        const char* name = trace->function_name ? trace->function_name : "<unknown>";
-        if (trace->is_native) {
-            fprintf(stderr, "  %d: at %s [native]", depth, name);
-        } else {
-            fprintf(stderr, "  %d: at %s", depth, name);
-        }
-        if (trace->location.file) {
-            fprintf(stderr, " (%s:%u)", trace->location.file, trace->location.line);
-        }
-        fprintf(stderr, "\n");
-        trace = trace->next;
-        depth++;
-    }
-#endif
 }
 
 // ============================================================================

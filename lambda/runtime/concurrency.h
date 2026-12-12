@@ -53,7 +53,6 @@ bool lambda_scheduler_join_document_tasks(LambdaScheduler* scheduler);
 // ignores a token whose scheduler is gone.
 uint64_t lambda_scheduler_weak_enter(void);
 void lambda_scheduler_weak_leave(uint64_t token);
-LambdaTask* lambda_scheduler_current(LambdaScheduler* scheduler);
 
 // A task runs `entry(arg)` on its own activation; it is runnable at once.
 LambdaTask* lambda_task_create(LambdaScheduler* scheduler, ActivationEntry entry,
@@ -73,7 +72,6 @@ bool lambda_task_set_cleanup_masked(LambdaTask* task, bool masked);
 
 LambdaSendStatus lambda_task_send(LambdaTask* sender, LambdaTask* target, Item message);
 bool lambda_task_mailbox_receive(LambdaTask* task, Item* out);
-int lambda_task_mailbox_count(const LambdaTask* task);
 int lambda_task_mailbox_capacity(const LambdaTask* task);
 uint64_t lambda_task_last_send_sequence(const LambdaTask* task);
 uint64_t lambda_task_completion_sequence(const LambdaTask* task);

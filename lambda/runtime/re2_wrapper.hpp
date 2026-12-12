@@ -62,29 +62,12 @@ TypePattern* compile_literal_type_pattern(Pool* pool, Type* type, bool is_symbol
  * @param str String to match
  * @return true if entire string matches pattern
  */
-bool pattern_full_match(TypePattern* pattern, String* str);
 bool pattern_full_match_chars(TypePattern* pattern, const char* chars, size_t len);
 
 // Match anchored at byte offset `pos` of `text[0, len)`; on success `*end` is
 // the byte offset just past the match (which may equal `pos`).
 bool pattern_match_prefix_at(TypePattern* pattern, const char* text, size_t len,
     size_t pos, size_t* end);
-
-/**
- * Check if a string contains a match for the pattern.
- *
- * @param pattern Compiled pattern
- * @param str String to search
- * @return true if string contains a match
- */
-bool pattern_partial_match(TypePattern* pattern, String* str);
-
-/**
- * Destroy a compiled pattern and free its resources.
- *
- * @param pattern Pattern to destroy
- */
-void pattern_destroy(TypePattern* pattern);
 
 /**
  * Get or create the unanchored RE2 regex for partial matching operations.
@@ -123,7 +106,6 @@ TypeMap* runtime_result_shape(const char* const* names, const TypeId* types, int
  * @param str String to search
  * @return List of match maps (empty list if no matches)
  */
-List* pattern_find_all(TypePattern* pattern, const char* str, size_t len);
 List* pattern_find_all_options(TypePattern* pattern, const char* str, size_t len,
                                int64_t limit, bool ignore_case);
 int64_t pattern_find_count_options(TypePattern* pattern, const char* str, size_t len,
@@ -194,19 +176,3 @@ bool pattern_is_char_set(AstNode* node);
 // each byte of which passes `byte_ok` (NULL accepts any). A grammar token made
 // of word-character literals gets the literal word boundary (GM4.2).
 bool pattern_is_literal_set(AstNode* node, bool (*byte_ok)(char));
-
-// -----------------------------------------------------------------------
-// One-shot RE2 helpers — the C+-convention-friendly entry point for
-// callers (rb_runtime, py_stdlib, etc.) that need an ad-hoc compiled
-// RE2 without going through TypePattern. The wrapper internalizes the
-// `new`/`delete` so call sites stay free of C++ allocation.
-// -----------------------------------------------------------------------
-
-// Compile a regex from raw chars. Caller owns the returned pointer and
-// must release it via re2_release(). Returns nullptr on compile failure
-// (the wrapper already drops the half-built RE2; the caller does not
-// need to delete on failure).
-re2::RE2* re2_compile(const char* pattern, size_t pattern_len);
-
-// Release a re2::RE2* obtained from re2_compile(). NULL-tolerant.
-void re2_release(re2::RE2* re);

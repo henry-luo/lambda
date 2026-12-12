@@ -73,17 +73,8 @@ typedef struct ModuleDescriptor {
     void (*source_record_destroy)(void*);
 } ModuleDescriptor;
 
-// Initialize the registry owned by one Runtime.  Module namespace Items are
-// rooted for this runtime only; they must never be shared across runtimes.
-void module_registry_init_for_runtime(Runtime* runtime);
-
 // Release the registry owned by one Runtime before its heap is destroyed.
 void module_registry_cleanup_for_runtime(Runtime* runtime);
-
-// Compatibility lifecycle hooks resolve the Runtime from the active
-// EvalContext.  New host code should use the explicit Runtime variants.
-void module_registry_init(void);
-void module_registry_cleanup(void);
 
 // Ordered descriptor traversal is used by JS top-level-await scheduling. The
 // registry owns the list, so language runtimes do not maintain a second cache.
@@ -91,38 +82,24 @@ ModuleDescriptor* module_registry_first_for_runtime(Runtime* runtime);
 ModuleDescriptor* module_registry_next(ModuleDescriptor* module);
 
 // Register a compiled + executed module
-void module_register(const char* path, const char* lang, Item namespace_obj, void* mir_ctx);
 void module_register_for_runtime(Runtime* runtime, const char* path, const char* lang,
                                  Item namespace_obj, void* mir_ctx);
-void module_register_with_namespace_ops(const char* path, const char* lang,
-                                        Item namespace_obj, void* mir_ctx,
-                                        const ModuleNamespaceOps* namespace_ops);
 
 void module_register_with_namespace_ops_for_runtime(
     Runtime* runtime, const char* path, const char* lang, Item namespace_obj,
     void* mir_ctx, const ModuleNamespaceOps* namespace_ops);
 
 // Look up a module by resolved path. Returns NULL if not found.
-ModuleDescriptor* module_get(const char* path);
 ModuleDescriptor* module_get_for_runtime(Runtime* runtime, const char* path);
 // Stores the CommonJS module object on an existing descriptor and roots it.
 void module_descriptor_set_cjs_module(ModuleDescriptor* desc, Item module);
 
-// Check if a module is already loaded
-bool module_is_loaded(const char* path);
-
 // Mark a module as currently loading (for circular import detection).
 // Creates a partial entry with loading=true, initialized=false, empty namespace.
 // Returns the descriptor so the caller can set namespace_obj after execution.
-ModuleDescriptor* module_register_loading(const char* path, const char* lang);
-ModuleDescriptor* module_register_loading_with_namespace_ops(
-    const char* path, const char* lang, const ModuleNamespaceOps* namespace_ops);
 ModuleDescriptor* module_register_loading_with_namespace_ops_for_runtime(
     Runtime* runtime, const char* path, const char* lang,
     const ModuleNamespaceOps* namespace_ops);
-
-// Check if a module is currently being loaded (circular import in progress)
-bool module_is_loading(const char* path);
 
 // Build a namespace Item (map) from a compiled Lambda module's public API.
 // Walks the AST for pub functions and variables, wrapping compiled function
@@ -148,14 +125,6 @@ void* module_namespace_function_ptr(const ModuleDescriptor* module, Item functio
 //                   system funcs  → name          (e.g., len, type)
 // Namespace keys:   raw user name without _ prefix (e.g., "add")
 // The _ prefix is applied by write_fn_name at the MIR level.
-
-// Convert raw export name to MIR-style unified name: "add" → "_add".
-// Writes into caller-provided buf. Returns buf.
-const char* module_to_mir_name(const char* raw_name, char* buf, int buf_size);
-
-// Convert MIR-style name to raw export name: "_add" → "add".
-// Returns pointer into unified_name (no allocation).
-const char* module_from_mir_name(const char* unified_name);
 
 // Check if a raw export name collides with a system function.
 // Returns true if the name is reserved (e.g., "len", "type", "map").

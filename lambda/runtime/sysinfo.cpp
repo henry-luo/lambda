@@ -150,31 +150,8 @@ extern "C" void sysinfo_set_argv(int argc, char** argv) {
     g_argv = argv;
 }
 
-extern "C" int sysinfo_get_argc(void) { return g_argc; }
-extern "C" char** sysinfo_get_argv(void) { return g_argv; }
-
-extern "C" void sysinfo_init(void) {
-    sysinfo_cache(true);
-}
-
 extern "C" void sysinfo_shutdown(void) {
     if (context) context_capsule_drop(context, CONTEXT_CAPSULE_SYSINFO);
-}
-
-extern "C" void sysinfo_invalidate_cache(void) {
-    SysinfoCache* cache = sysinfo_cache(false);
-    if (cache) {
-        cache->os_info = ItemNull;
-        cache->cpu_info = ItemNull;
-        cache->memory_info = ItemNull;
-        cache->proc_info = ItemNull;
-        cache->lambda_info = ItemNull;
-        cache->os_time = 0;
-        cache->cpu_time = 0;
-        cache->memory_time = 0;
-        cache->proc_time = 0;
-        cache->lambda_time = 0;
-    }
 }
 
 // ============================================================================

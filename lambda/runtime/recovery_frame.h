@@ -131,9 +131,6 @@ void lambda_recovery_publish_fault(Context* context,
 LambdaRecoveryFrame* lambda_recovery_frame_begin_for(Context* context,
                                                       uint32_t capabilities);
 bool lambda_recovery_frame_end(LambdaRecoveryFrame* frame);
-// Release the heap-owned frames of a chain whose native stack is abandoned
-// without running (an activation destroyed while parked).
-void lambda_recovery_frame_discard_chain(LambdaRecoveryFrame* top);
 // translate stack-resident records through a parked native image; heap-owned
 // frames retain their original addresses and are released normally.
 void lambda_recovery_frame_discard_image_chain(LambdaRecoveryFrame* top,

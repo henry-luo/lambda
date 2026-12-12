@@ -25,7 +25,7 @@
 #include <stdint.h>
 #include <string>
 
-// runtime functions needed for pattern_find_all, pattern_split
+// runtime functions needed for pattern_find_all_options and pattern_split
 // Only available in main executable, not in shared library (lambda-input-full-cpp)
 #ifndef SIMPLE_SCHEMA_PARSER
 extern "C" {
@@ -1065,16 +1065,6 @@ TypePattern* compile_literal_type_pattern(Pool* pool, Type* type, bool is_symbol
     return pattern;
 }
 
-// Match string against pattern (full match)
-bool pattern_full_match(TypePattern* pattern, String* str) {
-    if (!pattern || !pattern->re2 || !str) {
-        return false;
-    }
-
-    re2::StringPiece input(str->chars, str->len);
-    return re2::RE2::FullMatch(input, *pattern->re2);
-}
-
 bool pattern_full_match_chars(TypePattern* pattern, const char* chars, size_t len) {
     if (!pattern || !pattern->re2 || !chars) {
         return false;
@@ -1098,40 +1088,6 @@ bool pattern_match_prefix_at(TypePattern* pattern, const char* text, size_t len,
     // an empty match may carry no data pointer; it ends where it began
     if (end) *end = match.data() ? (size_t)(match.data() - text) + match.size() : pos;
     return true;
-}
-
-// Match string against pattern (partial match)
-bool pattern_partial_match(TypePattern* pattern, String* str) {
-    if (!pattern || !pattern->re2 || !str) {
-        return false;
-    }
-
-    re2::StringPiece input(str->chars, str->len);
-    return re2::RE2::PartialMatch(input, *pattern->re2);
-}
-
-// Destroy a compiled pattern
-void pattern_destroy(TypePattern* pattern) {
-    if (pattern && pattern->re2) {
-        lam::re2_glue_release(pattern->re2);
-        pattern->re2 = nullptr;
-    }
-    if (pattern && pattern->re2_unanchored) {
-        lam::re2_glue_release(pattern->re2_unanchored);
-        pattern->re2_unanchored = nullptr;
-    }
-}
-
-// One-shot RE2 helpers — see re2_wrapper.hpp. These are the C+-convention
-// boundary: rb_runtime/py_stdlib/etc. call these instead of `new re2::RE2`
-// so the new/delete stays inside the wrapper.
-re2::RE2* re2_compile(const char* pattern, size_t pattern_len) {
-    re2::RE2::Options opts = lam::re2_glue_default_options();
-    return lam::re2_glue_compile(pattern, pattern_len, opts, nullptr);
-}
-
-void re2_release(re2::RE2* re) {
-    lam::re2_glue_release(re);
 }
 
 static String* pattern_regex_source(TypePattern* pattern) {
@@ -1405,11 +1361,6 @@ List* pattern_find_all_options(TypePattern* pattern, const char* str, size_t len
     }
 
     return rooted_result.get();
-}
-
-// Find all non-overlapping matches of pattern in string
-List* pattern_find_all(TypePattern* pattern, const char* str, size_t len) {
-    return pattern_find_all_options(pattern, str, len, 0, false);
 }
 
 String* pattern_replace_all_options(TypePattern* pattern, const char* str, size_t str_len,

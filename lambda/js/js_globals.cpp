@@ -3330,14 +3330,6 @@ extern "C" Item js_process_exit(Item code_item) {
     exit(code);
 }
 
-extern "C" Item js_process_set_exitCode(Item code_item) {
-    if (!js_active_runtime_state) return make_js_undefined();
-    TypeId type = get_type_id(code_item);
-    if (type == LMD_TYPE_INT) js_process_exit_code_value = (int)it2i(code_item);
-    else if (type == LMD_TYPE_FLOAT) js_process_exit_code_value = (int)it2d(code_item);
-    return make_js_undefined();
-}
-
 extern "C" int js_process_current_exit_code(void) {
     if (!js_active_runtime_state) return 0;
     int code = js_process_exit_code_value;

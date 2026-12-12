@@ -80,7 +80,6 @@ extern __thread EvalContext* context;
 extern __thread Context* input_context;
 extern unsigned int g_js_mir_optimize_level;
 extern Item transpile_js_module_to_mir(Runtime* runtime, const char* js_source, const char* filename);
-extern void js_cleanup_active_compile(void);
 extern void js_abandon_active_compile_after_signal(void);
 
 // Crash guard for JS JIT execution (catches SIGSEGV/SIGBUS in compiled code)

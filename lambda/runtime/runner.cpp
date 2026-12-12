@@ -696,7 +696,6 @@ char* read_text_file(const char *filename);
 void write_text_file(const char *filename, const char *content);
 void ensure_jit_imports_initialized(void);
 }
-void ensure_sys_func_maps_initialized(void);
 void check_memory_leak();
 void print_heap_entries();
 

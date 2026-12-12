@@ -172,16 +172,6 @@ Item physics_character_value(const PhysicsScene& scene, const PhysicsCharacterSt
     record.put("contacts",contacts.value.get());record.put("geometry_tests",physics_integer(state.geometry_tests));
     record.put("triangle_tests",physics_integer(state.triangle_tests));return record.value.get();
 }
-Item physics_move_value(const PhysicsScene& scene,PhysicsWorld* world,Item request) {
-    RootFrame roots(1);Rooted<Item> source(roots,request);PhysicsCharacterMove move;
-    if(!physics_character_read(scene,ItemReader(source.get().to_const()),&move))return physics_error("physics: invalid character movement request");
-    PhysicsCharacterState moved={};PhysicsError error={};
-    if(!physics_character_move(world,&move,&moved,&error))return physics_error(error.message);
-    // query and target commit share one host operation; an async caller cannot apply a stale sampled target.
-    PhysicsCommand command={};command.kind=PHYSICS_TARGET;command.body=move.body;command.pose=moved.pose;
-    if(!physics_apply(world,&command,1,&error))return physics_error(error.message);
-    return physics_character_value(scene,moved);
-}
 Item physics_queries_value(const PhysicsScene& scene,PhysicsWorld* world,Item input) {
     RootFrame roots(1);Rooted<Item> source(roots,input);ItemReader list(source.get().to_const());
     if(!list.isArray()||list.asArray().length()>65536)return physics_error("physics: queries must be a bounded array");

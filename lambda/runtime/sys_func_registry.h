@@ -163,10 +163,6 @@ static inline TypeId sysfunc_text_split_element_type_for_args(const SysFuncInfo*
 }
 
 // source-only callers retain the conservative result of the open overload.
-static inline TypeId sysfunc_text_split_element_type(const SysFuncInfo* info,
-        TypeId source) {
-    return sysfunc_text_split_element_type_for_args(info, source, LMD_TYPE_ANY);
-}
 
 // Variadic rows currently use the universal Item ABI. A fixed row's descriptor
 // length is its declared arity, so no second arity source can drift from it.

@@ -145,10 +145,6 @@ static void js_cleanup_active_compile_state(JsCompileRecoveryState* state) {
     }
 }
 
-void js_cleanup_active_compile(void) {
-    js_cleanup_active_compile_state(js_compile_recovery_state_current());
-}
-
 void js_abandon_active_compile_after_signal(void) {
     // parser/source owners are independent of the formal compiler's retained units.
     js_cleanup_active_compile_state(js_compile_recovery_state_current());

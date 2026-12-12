@@ -32,14 +32,6 @@ bool should_stop_for_max_errors(ValidationResult* result, int max_errors) {
     return result && result->error_count >= max_errors;
 }
 
-void init_validation_session(SchemaValidator* validator) {
-#ifndef LAMBDA_NO_AMBIENT_PROVIDERS
-    if (validator->get_options()->timeout_ms > 0) {
-        validator->set_validation_start_time(clock());
-    }
-#endif
-}
-
 // ==================== Error Helper Functions ====================
 
 void add_type_mismatch_error(

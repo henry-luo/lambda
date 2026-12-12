@@ -15,7 +15,6 @@
 #include <assert.h>
 
 String* format_validation_path(PathSegment* path, Pool* pool);
-String* format_type_name(void* type, Pool* pool);
 
 static void stringbuf_append_string(StringBuf* sb, String* str) {
     if (str) {
@@ -24,13 +23,6 @@ static void stringbuf_append_string(StringBuf* sb, String* str) {
 }
 
 // Note: Utility functions moved to avoid duplicates
-List* suggest_similar_names(const char* name, List* available_names, Pool* pool) {
-    // Return NULL for now - suggestions not implemented
-    (void)name;
-    (void)available_names;
-    (void)pool;
-    return nullptr;
-}
 
 List* suggest_corrections(ValidationError* error, Pool* pool) {
     return generate_error_suggestions(error, pool);
@@ -299,38 +291,6 @@ String* format_validation_path(PathSegment* path, Pool* pool) {
     print_validation_path(path, sb);
 
     return stringbuf_to_string(sb);
-}
-
-// Format type name
-String* format_type_name(void* type, Pool* pool) {
-    // Simple type name formatting - just return "unknown" for now
-    return string_from_strview(strview_from_cstr("unknown"), pool);
-}
-
-void print_validation_result(ValidationResult* result) {
-#ifndef LAMBDA_NO_CONSOLE_DUMP
-    if (!result) {
-        log_debug("NULL validation result");
-        return;
-    }
-
-    log_debug("Validation Result:");
-    log_debug("  Valid: %s", result->valid ? "true" : "false");
-    log_debug("  Errors: %d", result->error_count);
-    log_debug("  Warnings: %d", result->warning_count);
-
-    if (result->error_count > 0) {
-        log_debug("  Error details:");
-        ValidationError* error = result->errors;
-        int i = 1;
-        while (error) {
-            log_debug("    %d. [%s] %s", i++,
-                   get_error_code_name(error->code),
-                   error->message ? error->message->chars : "No message");
-            error = error->next;
-        }
-    }
-#endif
 }
 
 void print_validation_path(PathSegment* path, StringBuf* sb) {

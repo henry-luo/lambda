@@ -277,21 +277,6 @@ int SchemaValidator::load_schema(const char* source, const char* root_type,
 }
 
 // ==================== Type Extraction ====================
-Type* extract_type_from_ast_node(AstNode* node) {
-    if (!node) return nullptr;
-
-    // For Phase 1, handle basic type extraction
-    // This will be expanded in later phases
-    switch (node->node_type) {
-        case AST_NODE_TYPE_STAM: {
-            // Type statement node - extract the type definition
-            AstNamedNode* type_node = (AstNamedNode*)node;
-            return type_node->type;
-        }
-        default:
-            return nullptr;
-    }
-}
 
 Type* SchemaValidator::find_type(const char* type_name) {
     if (!type_name) return nullptr;

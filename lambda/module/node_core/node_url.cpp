@@ -1544,13 +1544,6 @@ extern "C" Item js_usp_keys(void) { return node_url_search_params_iterator_new(0
 extern "C" Item js_usp_values(void) { return node_url_search_params_iterator_new(1); }
 extern "C" Item js_usp_entries(void) { return node_url_search_params_iterator_new(2); }
 
-// size getter
-extern "C" Item js_usp_size(void) {
-    Item self = js_get_this();
-    Item entries = js_get_key_default(self, make_string_item("__entries__"));
-    return (Item){.item = i2it((int)js_array_length(entries))};
-}
-
 // new URLSearchParams([init])
 extern "C" Item js_url_search_params_new(Item init) {
     if (!node_url_ensure_host()) return ItemNull;

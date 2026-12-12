@@ -100,7 +100,6 @@ const char* lambda_fault_reason_name(LambdaFaultReason reason);
 LambdaError* lambda_fault_record_error(LambdaFaultRecord* record);
 
 // Error enrichment
-void err_set_location(LambdaError* error, const char* file, uint32_t line, uint32_t col);
 void err_add_help(LambdaError* error, const char* help);
 void err_set_cause(LambdaError* error, LambdaError* cause);
 
@@ -110,7 +109,6 @@ StackFrame* err_materialize_raw_stack_trace(RawStackTrace* raw_trace);
 void err_free_raw_stack_trace(RawStackTrace* raw_trace);
 void err_ensure_stack_trace(LambdaError* error);
 StackFrame* err_capture_stack_trace(void* debug_info_list, int max_frames);
-void err_set_stack_trace(LambdaError* error, StackFrame* trace);
 
 // Source context extraction
 void err_extract_context(LambdaError* error, const char* source, int context_lines);
@@ -128,7 +126,6 @@ void err_print(LambdaError* error);
 char* err_format_with_context_labeled(LambdaError* error, int context_lines,
     const char* severity_label);
 void err_print_warning(LambdaError* error);
-void err_print_stack_trace(StackFrame* trace);
 
 // Error cleanup
 void err_free(LambdaError* error);

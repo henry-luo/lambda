@@ -1,6 +1,6 @@
 #include "validator_internal.hpp"
 #include "lambda/core/mark_reader.hpp"  // MarkReader API for type-safe traversal
-#include "../runtime/re2_wrapper.hpp"  // for pattern_full_match
+#include "../runtime/re2_wrapper.hpp"
 #include "../runtime/binary_schema.hpp"
 #include "lambda/core/lambda-decimal.hpp"  // for decimal literal comparison
 
@@ -24,9 +24,6 @@ static ValidationResult* validate_schema_record(SchemaValidator* validator, Cons
     if (!valid) add_constraint_error(result, validator, "value is not a live instance of the binary schema");
     return result;
 }
-
-// Note: Helper functions (should_stop_for_timeout, should_stop_for_max_errors,
-// init_validation_session) are now in validate_helpers.cpp
 
 ValidationResult* validate_against_pattern_type(SchemaValidator* validator, ConstItem item, TypePattern* pattern) {
     log_debug("[VALIDATOR] Validating pattern: is_symbol=%d, item type=%d", pattern->is_symbol, item.type_id());
@@ -61,7 +58,6 @@ ValidationResult* validate_against_pattern_type(SchemaValidator* validator, Cons
         len = s ? s->len : 0;
     }
 
-    // Use existing pattern_full_match from re2_wrapper
     if (chars && pattern_full_match_chars(pattern, chars, len)) {
         result->valid = true;
     } else {

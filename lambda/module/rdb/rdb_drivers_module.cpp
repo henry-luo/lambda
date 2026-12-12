@@ -29,10 +29,6 @@ void rdb_mod_buf_append(RdbModBuf* b, const char* s, size_t n) {
     b->data[b->len] = '\0';
 }
 
-void rdb_mod_buf_puts(RdbModBuf* b, const char* s) {
-    rdb_mod_buf_append(b, s, strlen(s));
-}
-
 void rdb_mod_buf_printf(RdbModBuf* b, const char* fmt, ...) {
     char small[512];
     va_list args;
@@ -50,11 +46,6 @@ void rdb_mod_buf_printf(RdbModBuf* b, const char* fmt, ...) {
     va_end(args);
     rdb_mod_buf_append(b, big, (size_t)n);
     free(big);
-}
-
-void rdb_mod_buf_free(RdbModBuf* b) {
-    free(b->data);
-    memset(b, 0, sizeof(*b));
 }
 
 char* rdb_mod_strdup(const char* s) {

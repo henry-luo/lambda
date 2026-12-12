@@ -202,10 +202,6 @@ LambdaRecoveryFrame* lambda_recovery_frame_begin_for(Context* runtime_context,
     return frame;
 }
 
-void lambda_recovery_frame_discard_chain(LambdaRecoveryFrame* top) {
-    lambda_recovery_frame_discard_image_chain(top, NULL, 0, 0);
-}
-
 void lambda_recovery_frame_discard_image_chain(LambdaRecoveryFrame* top,
         const void* image, uintptr_t native_low, size_t native_bytes) {
     while (top) {

@@ -1181,10 +1181,6 @@ extern "C" void lambda_scheduler_weak_leave(uint64_t token) {
     scheduler->weak_count--;
 }
 
-extern "C" LambdaTask* lambda_scheduler_current(LambdaScheduler* scheduler) {
-    return scheduler ? scheduler->current : NULL;
-}
-
 extern "C" Item lambda_task_handle(LambdaTask* task) {
     return task ? task->handle : ItemNull;
 }
@@ -1253,10 +1249,6 @@ extern "C" bool lambda_task_mailbox_receive(LambdaTask* task, Item* out) {
     mailbox->head = (mailbox->head + 1) % mailbox->capacity;
     mailbox->count--;
     return true;
-}
-
-extern "C" int lambda_task_mailbox_count(const LambdaTask* task) {
-    return task ? task->mailbox.count : 0;
 }
 
 extern "C" int lambda_task_mailbox_capacity(const LambdaTask* task) {

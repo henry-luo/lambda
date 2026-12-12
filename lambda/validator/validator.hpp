@@ -227,9 +227,7 @@ public:
     void set_current_depth(int depth) { current_depth = depth; }
     HashMap* get_visited_nodes() const { return visited_nodes; }
     HashMap* get_type_definitions() const { return type_definitions; }
-    ValidationOptions& get_options_ref() { return options; }
     clock_t get_validation_start_time() const { return validation_start_time; }
-    void set_validation_start_time(clock_t time) { validation_start_time = time; }
 };
 
 // ==================== Core API (C Wrapper Functions for C Compatibility) ====================
@@ -336,11 +334,6 @@ Type* schema_validator_resolve_type_reference(SchemaValidator* validator, const 
 
 // ==================== Internal Validation Functions ====================
 // These internal functions handle validation logic for specific type categories
-
-/**
- * Extract Type* from AST node
- */
-Type* extract_type_from_ast_node(AstNode* node);
 
 // ==================== Internal Validation Functions ====================
 
@@ -487,11 +480,6 @@ String* format_validation_path(PathSegment* path, Pool* pool);
 void print_validation_path(PathSegment* path, StringBuf* output);
 
 /**
- * Format type name
- */
-String* format_type_name(void* type, Pool* pool);
-
-/**
  * Free validation result
  */
 void validation_result_destroy(ValidationResult* result);
@@ -526,5 +514,3 @@ bool is_item_compatible_with_type(ConstItem item, Type* type);
  * Get string representation of Type*
  */
 const char* type_to_string(Type* type);
-
-void print_validation_result(ValidationResult* result);

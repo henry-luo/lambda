@@ -201,12 +201,11 @@ if [[ -n "$TIDY_RAW" ]]; then
   RAW=$([[ -n "$RAW" ]] && printf '%s\n%s\n' "$RAW" "$TIDY_RAW" || printf '%s\n' "$TIDY_RAW")
 fi
 
-# ---------- hybrid backend: unused-function check (Phase 4) ----------
-# Stages 1+2 (ast-grep lexical analysis) — measured ~4 s on this codebase,
-# so runs in both the fast `make lint` and `make lint-full`.
+# ---------- hybrid backend: unused-function check ----------
 UNUSED_RAW=""
 UNUSED_SCRIPT="$ROOT/utils/lint/dead-code/run_unused_function.sh"
-if (( ! STRUCTURAL_ONLY )) && [[ -x "$UNUSED_SCRIPT" ]]; then
+if (( ! STRUCTURAL_ONLY )) && [[ -x "$UNUSED_SCRIPT" ]] &&
+   { [[ -z "$RULE_FILTER" ]] || jq -en --arg filter "$RULE_FILTER" '"unused-function" | test($filter)' >/dev/null; }; then
   if ! bash "$ROOT/utils/lint/dead-code/test_unused_function.sh"; then
     echo "lint: unused-function fixture failed" >&2
     exit 1
@@ -214,9 +213,6 @@ if (( ! STRUCTURAL_ONLY )) && [[ -x "$UNUSED_SCRIPT" ]]; then
   if ! UNUSED_RAW=$("$UNUSED_SCRIPT"); then
     echo "lint: unused-function backend failed" >&2
     exit 1
-  fi
-  if [[ -n "$RULE_FILTER" && -n "$UNUSED_RAW" ]]; then
-    UNUSED_RAW=$(printf '%s\n' "$UNUSED_RAW" | jq -c "select(.ruleId | test(\"$RULE_FILTER\"))" 2>/dev/null || true)
   fi
 fi
 

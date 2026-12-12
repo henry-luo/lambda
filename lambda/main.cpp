@@ -1104,7 +1104,6 @@ extern "C" {
     // create_string function is declared in lib/string.h
     void js_process_emit_exit(int code);
     int js_process_current_exit_code(void);
-    Item js_process_set_exitCode(Item code_item);
     void js_promise_set_unhandled_rejections_mode(int64_t strict_mode);
     void js_set_stack_size_kb(int64_t kb);
 }
