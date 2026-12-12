@@ -21,7 +21,7 @@ let mirror=s.picture("mirror",64,32,[s.group([red])],{mipmaps:true,background:"#
  contains(message([<environment id:"room",s.group([s.picture("mirror",8,8,[])])>]),"cannot sit inside"),
  contains(message([s.picture("mirror",64,64,[s.group([s.camera({id:"inner"})])])]),"groups and drawables only"),
  contains(message([s.picture("mirror",64,64,[s.light('point')])]),"invalid scene child"),
- contains(message([for (i in 0 to 4) s.picture("p"++string(i),8,8,[])]),"at most four pictures"),
+ contains(message([for (i in 0 to 8) s.picture("p"++string(i),8,8,[])]),"at most eight pictures"),
  contains(message([s.picture("mirror",0,64,[])]),"integer width and height"),
  contains(message([s.picture("mirror",64,64.5,[])]),"integer width and height"),
  contains(message([s.picture("mirror",4097,64,[])]),"integer width and height"),

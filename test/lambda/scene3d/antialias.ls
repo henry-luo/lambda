@@ -8,6 +8,6 @@ fn stage(children, options={}) element^ => s.scene([camera,*children],{camera:"c
  s.validate(stage([],{antialias:true})) ^ { ^.message },
  contains(message(stage([],{antialias:"no"})),"antialias must be a boolean"),
  s.validate(stage([s.picture("mirror",8,8,[],{'depth-buffer':false})])) ^ { ^.message },
- contains(message(stage([s.picture("mirror",8,8,[],{'depth-buffer':0})])),"depth-buffer flag"),
+ contains(message(stage([s.picture("mirror",8,8,[],{'depth-buffer':0})])),"depth-buffer or after-view flag"),
  contains(message(stage([s.picture("mirror",8,8,[],{mipmaps:1})])),"mipmaps flag or background")
 ]

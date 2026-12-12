@@ -30,7 +30,7 @@ let mirror = s.picture("mirror", 16, 16, [s.group([<mesh s.plane([1.0, 1.0, 1.0]
         stage("covered-single", false, [ball(), post.chain([post.shader(BLACK)])]);
         stage("covered-multi", true, [ball(), post.chain([post.shader(BLACK)])]);
         stage("depth", false, [ball(), post.chain([post.shader(DEPTH, {}, {'depth-input': true})])]);
-        stage("mirror", false, [mirror, <mesh s.plane([1.0, 1.0, 1.0]); s.shader_material(SCREEN, READ, {mirror: "mirror"})>]);
+        stage("pictured", false, [mirror, <mesh s.plane([1.0, 1.0, 1.0]); s.shader_material(SCREEN, READ, {mirror: "mirror"})>]);
         // refused: a one-sample scene's depth is not multisampled
         stage("mismatched", false, [ball(), post.chain([post.shader(MULTISAMPLED, {}, {'depth-input': true})])])
     >

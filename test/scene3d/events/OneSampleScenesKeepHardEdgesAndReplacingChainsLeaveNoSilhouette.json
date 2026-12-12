@@ -242,14 +242,14 @@
     {
       "type": "scene",
       "op": "snapshot",
-      "target": "#mirror",
+      "target": "#pictured",
       "width": 64,
       "height": 64
     },
     {
       "type": "assert_surface",
       "source": "scene",
-      "target": "#mirror",
+      "target": "#pictured",
       "width": 64,
       "height": 64,
       "pixels": [

@@ -2726,8 +2726,9 @@ parts; generation is pure (**S12.1.1v3**), without biological effects.
 See [PG17](../vibe/Lambda_Design_Procart.md#14-p12--articulated-character-recipes-pg17).
 
 Reusable native-audio helpers follow **D9.5.6–D11.3.1**:
-`lambda.audio.pcm.wav(samples,rate=24000)^` is a procedural mono 16-bit WAV encoder
-(8–96 kHz, clipped samples, original Soundflow quantization).
+`lambda.audio.pcm.wav(samples,rate=24000,right=null)^` is a procedural 16-bit WAV encoder
+(8–96 kHz, clipped samples, original Soundflow quantization), mono unless
+`right`, a channel as long as `samples`, makes it stereo.
 `lambda.audio.voices.start(owner,voices,bytes,gain=1,limit=14)` reaps ended handles,
 bounds overlap to 1–32 voices and returns `{voices,failed,opened,closed}`;
 `close(owner,voices)` releases them. Applications own cue scheduling, caches and
@@ -4689,7 +4690,10 @@ at: with `'max-pixel-ratio': 1.0` a full-window scene on a 2× display renders
 one pixel per CSS pixel, and the GPU upsamples the frame before the page
 composites it. Multisampled HDR targets cost about 92 bytes per rendered pixel,
 so the cap keeps large viewports inside the graphics budget and cuts fill
-cost; it is unlimited by default. Native light units retain Lambert's historical
+cost; it is unlimited by default. `antialias: false` renders the scene with
+one sample instead of 4× MSAA (about 32 bytes per rendered pixel), for a
+scene that antialiases in its postprocessing chain, such as with `fxaa`. Its
+depth input is then a `sampler2D` ([SH17](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). Native light units retain Lambert's historical
 brightness. glTF punctual lights divide intensity by π on import and
 multiply by π on export (SP1 in the [PBR record](../vibe/impl/Radiant_Scene3d_PBR_Shadows.md#10-decisions-for-the-user)).
 There are at most eight directional/point/spot lights, plus ambient and one
@@ -4823,6 +4827,15 @@ the atlas `scene_environment` and `scene_environment_active`. In an environment
 capture, or without an environment, the flag is 0 and the helper returns black
 ([SH11](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
 
+Set `'depth-input': true` on a material drawn in an after-view picture (below)
+to read the view's finished depth: the shader declares `scene_depth`
+(`sampler2DMS`, or `sampler2D` in a scene with `antialias: false`) and
+`vec2 scene_depth_size`, the view's raster in pixels. In a picture as large as
+the raster, `texelFetch(scene_depth, ivec2(gl_FragCoord.xy), 0)` reads the
+depth behind the fragment, so content such as drifting particles can hide
+behind the scene's surfaces. Such a material anywhere else is refused
+([SH18](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+
 `simulation(id, width, height, variables, uniforms?, options?)` keeps `width × height` RGBA float records per `variable(name, shader, initial?)`. Each step runs every variable's fragment `shader` body, which reads all variables' previous records through samplers named after them (plus `resolution`, `delta` and `step_time`, the time the step reaches: one frame may take several steps, which share its uniforms; [SH14](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)) and writes `fragment_color`. When one computation yields several variables, give the simulation a `shader` option instead and pass `null` as each variable's shader: one pass then writes every variable as `next_<name>` ([SH12](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). Simulation uniforms may also name a texture (static data such as rest records) or `"<simulation>.<variable>"` of any other simulation of the scene ([SH13](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)); pictures are drawn after simulations step, so a simulation cannot sample one. A scene holds at most eight simulations, and their steps run in time order, ties to the one declared first: two simulations with one timestep that sample each other alternate step by step, each reading the other as of its own step ([SH15](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). The simulation advances in fixed `timestep` steps (default 1/60 s) toward its numeric `time` uniform, usually driven by a track; time going backwards restarts it from `initial` (zeros when omitted). Its state survives re-renders that change only uniform values.
 
 ```lambda
@@ -4844,7 +4857,9 @@ s.validate(s.scene([
 
 The [Butterflies demo](../test/demo/scene3d/butterflies/README.md) builds a 4,096-butterfly swarm and flexible wings this way.
 
-`picture(id, width, height, children, options?)` draws its groups and drawables each frame into a `width × height` texture. Width and height are integers from 1 to 4096, and the ID has no dots. The picture is drawn after the shadow maps and before the view, with the view's camera and lights and without culling. Its content appears only in the picture, so its vertex shaders may place it anywhere, for example a mirror ball's view of its surroundings. A shader material or postprocessing shader samples it by naming the picture's ID as a `sampler2D` uniform; the picture's own content cannot. `mipmaps: true` keeps a mip chain for `textureLod` reads. `background` (default `transparent`) is the clear colour. The texture holds linear RGBA16F values, so alpha holds whatever the content writes. A scene holds at most four pictures, none inside an environment, LOD or another picture ([SH8](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+`picture(id, width, height, children, options?)` draws its groups and drawables each frame into a `width × height` texture. Width and height are integers from 1 to 4096, and the ID has no dots. The picture is drawn after the shadow maps and before the view, with the view's camera and lights and without culling. Its content appears only in the picture, so its vertex shaders may place it anywhere, for example a mirror ball's view of its surroundings. A shader material or postprocessing shader samples it by naming the picture's ID as a `sampler2D` uniform; the picture's own content cannot. `mipmaps: true` keeps a mip chain for `textureLod` reads. `background` (default `transparent`) is the clear colour. `'depth-buffer': false` leaves out the picture's depth buffer, so its draws never depth-test (for additive content). The texture holds linear RGBA16F values, so alpha holds whatever the content writes. A scene holds at most eight pictures, none inside an environment, LOD or another picture ([SH8](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)).
+
+With `null` width and height, `'resolution-scale': s` (in (0, 1]) sizes the picture to that share of the view's raster, at least one texel, and it follows the raster when the scene resizes; a picture takes one size or the other. `'after-view': true` draws the picture after the view's opaque, transmissive and linear transparent draws and before the postprocessing chain, so a postprocessing shader reads it in the same frame and its content may read the view's depth (`'depth-input'` above). Content drawn before an after-view picture (the view, or an earlier picture) that samples it reads the previous frame's ([SH18](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). Kelp's marine snow draws this way: specks in their own raster-sized picture, hidden behind the forest by their depth input and added after the water.
 
 ### Environments and shadows
 
@@ -4919,7 +4934,7 @@ more scene inputs:
 
 | Option | Host inputs |
 |---|---|
-| `'depth-input': true` | `scene_depth` (`sampler2DMS`, read with `texelFetch`), `scene_depth_size`, and the camera: `scene_projection` (lens), `scene_inv_projection`, `scene_view` (world to view), `scene_camera_world` and `scene_camera_position`. |
+| `'depth-input': true` | `scene_depth` (`sampler2DMS`, or `sampler2D` in a scene with `antialias: false`; read with `texelFetch(scene_depth, pixel, 0)`), `scene_depth_size`, and the camera: `scene_projection` (lens), `scene_inv_projection`, `scene_view` (world to view), `scene_camera_world` and `scene_camera_position`. |
 | `'shadow-input': true` | The first single-cascade directional shadow: `scene_shadow_map`, `scene_shadow_matrix`, `scene_shadow_params`, `scene_shadow_size` and `scene_shadow_active`. `'cascaded'` reads the first cascaded directional light, with the cascade names shader materials use (SH10). |
 | `'half-target': 'a'` or `'b'` | The pass writes a retained half-size RGBA16F target instead of the chain color; it keeps the shader's alpha. |
 | `'half-a-input'`, `'half-b-input'` | `scene_half_a` / `scene_half_b`, written by an earlier effect in the chain. |

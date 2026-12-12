@@ -44,9 +44,12 @@ pub fn shader_material(vertex, fragment, uniforms = {}, options = {}) element =>
 pub fn simulation(id, width, height, variables, uniforms = {time: 0.0}, options = {}) element =>
     <simulation id: id, width: width, height: height, uniforms: uniforms, *: options, *variables>
 // SH8: a `width` × `height` texture that `children` (groups and drawables) are drawn into each frame, with the
-// view's camera and lights, before the view; materials and effects sample it by naming its ID as a uniform
+// view's camera and lights, before the view; materials and effects sample it by naming its ID as a uniform.
+// SH18: a null `width` and `height` leave the size to the options' `resolution-scale`, and `'after-view': true`
+// draws it after the view, where its content may read the view's depth, for the postprocessing chain
 pub fn picture(id, width, height, children, options = {}) element =>
-    <picture id: id, width: width, height: height, *: options, *children>
+    if (width == null and height == null) <picture id: id, *: options, *children>
+    else <picture id: id, width: width, height: height, *: options, *children>
 // one simulated quantity: RGBA records, `width` × `height` of them, computed by a fragment shader body
 // (null under a joint simulation shader)
 pub fn variable(name, shader, initial = null) element =>

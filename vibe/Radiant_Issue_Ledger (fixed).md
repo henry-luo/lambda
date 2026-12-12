@@ -14,6 +14,90 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-325"></a>
+
+### RI-325 — Instanced shader meshes without matrices run on the CPU on macOS
+
+**Fixed on 2026-12-11.** **Owner:** Radiant Scene3D and GL core
+(`scene3d_mesh_vertices()` in `radiant/radiant/scene3d/scene3d.cpp`,
+`native_gl_vertices()` and `native_gl_draw()` in `radiant/radiant/gl_core.cpp`;
+no `S#`/`D#` ruling covers vertex arrays). It blocked a live frame rate for
+Homer's Kelp.
+
+A mesh with `instance-count` (SH3) and no instance matrices bound one identity
+matrix as the instance columns, stepped once over all its instances with a
+vertex attribute divisor of N. A divisor above 1 is valid GL, but macOS GL
+(over Metal) then runs the whole draw through its CPU vertex path: the main
+thread sits in `glDrawElementsInstanced`, in JIT-compiled code outside any
+module. Kelp's six fish draws (1,314 fish, near meshes of 2,668 vertices) took
+73 ms of CPU per 1280 × 800 frame, and the frame 76 ms instead of 39 ms. The
+cost did not depend on the shader: with every fish moved out of the clip
+volume, or with a vertex shader that only writes constants, it stayed the
+same. Identity instance matrices (divisor 1) removed it. The original page
+draws the same fish in 0.7 ms.
+
+Fix: an attribute without a buffer is now constant: `native_gl_vertices()`
+leaves its array disabled and `native_gl_draw()` sets its value before each
+draw. A mesh without instance matrices reads the identity as four constant
+columns, so the one-matrix identity buffer and the divisor are gone. Verified
+with the debug engine: in Kelp's water harness, 80 frames with the fish now
+add 0.25 s of CPU instead of 5.8 s. The fish frame differs from the old one
+only at 268 silhouette pixels (GPU instead of CPU vertex arithmetic). All
+195 Scene3D view fixtures pass.
+
+<a id="ri-324"></a>
+
+### RI-324 — Postprocessing leaves bright silhouette samples under a darkening chain
+
+**Fixed on 2026-12-10** with the SH17 engine change. **Owner:** Radiant
+Scene3D (`scene3d_output_fragment` in `radiant/radiant/scene3d/scene3d.cpp`;
+no `S#`/`D#` ruling covers the output stage). It blocked Homer's Kelp water.
+
+Effects run on the resolved HDR image. The output stage then carries the
+chain's change back to every coverage sample, so that tone mapping still
+applies per sample: each sample became `max(sample + processed − resolved, 0)`.
+That is exact for a brightening effect (bloom). A chain that removes most of
+the light clamps the dark samples of a silhouette pixel at zero, while its
+bright sample keeps most of its light. The pixel's mean is then far brighter
+than the chain's result. Kelp's water composite attenuates the forest by
+distance, and 4,662 distant-blade silhouette pixels of a 1280 × 800 frame
+kept their unattenuated colour (fireflies). A probe chain that writes black
+still showed 94 silhouette pixels of a white sphere under 4× MSAA.
+
+Fix: a brightening change (per channel) is still added to every sample, and
+a darkening change scales each sample by `processed / resolved`. Both keep
+the pixel's mean equal to the chain's result, and no sample turns negative.
+Verified with the debug engine: `OneSampleScenesKeepHardEdgesAndReplacingChainsLeaveNoSilhouette`
+(`test/scene3d/target-options.ls`) counts no silhouette pixel under a black
+chain, multisampled or not, and all 194 Scene3D view fixtures still pass.
+
+<a id="ri-323"></a>
+
+### RI-323 — One-sample drawing buffers hold two samples on macOS
+
+**Fixed on 2026-12-10** with the SH17 engine change. **Owner:** Radiant GL
+core (`native_gl_target()` in `radiant/radiant/gl_core.cpp`; no `S#`/`D#`
+ruling covers sample counts; the GPU budget is recorded in
+[Radiant_Design_WebGL.md](radiant/Radiant_Design_WebGL.md) §13).
+
+`native_gl_target()` always made multisample storage
+(`glTexImage2DMultisample`, `glRenderbufferStorageMultisample`), also for one
+sample. macOS GL keeps two samples for a one-sample request: `GL_SAMPLES` on
+the framebuffer reads 2. WebGL canvases with `antialias: false` and
+Scene3D's post display targets were therefore 2× multisampled, the GPU budget
+charged them for one sample, and a one-sample resolve still blended every
+silhouette. With Kelp's `antialias: false` scene, a chain that writes black
+left 58 silhouette pixels of a sphere, and the water composite darkened
+half-covered pixels as if the blade covered all of them.
+
+Fix: one sample is stored as plain `GL_TEXTURE_2D` color and depth textures
+and non-multisample renderbuffers, and the multisample binding kinds bind
+such a slot as `GL_TEXTURE_2D`. A one-sample scene's depth input is therefore
+a `sampler2D` (SH17). The framebuffer's stored sample count is read back and
+charged, in case a driver keeps more samples than asked. Verified by the same
+fixture (no partially covered pixel in a one-sample scene, and a `sampler2D`
+depth read that survives context loss) and the 194 Scene3D view fixtures.
+
 <a id="ri-322"></a>
 
 ### RI-322 — Scene3D service failures leave no log line

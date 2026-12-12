@@ -1,0 +1,229 @@
+{
+  "name": "AfterViewPicturesReadTheViewDepthAndFollowTheRaster",
+  "viewport": {
+    "width": 80,
+    "height": 640
+  },
+  "input_turn_ms": 0,
+  "event_interval_ms": 0,
+  "events": [
+    {
+      "type": "log",
+      "message": "after-view pictures (SH18): depth-input content hides behind the view's geometry"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#single",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#single",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          12,
+          32,
+          0,
+          255,
+          0,
+          255,
+          0
+        ],
+        [
+          52,
+          32,
+          0,
+          0,
+          255,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#multi",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#multi",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          12,
+          32,
+          0,
+          255,
+          0,
+          255,
+          0
+        ],
+        [
+          52,
+          32,
+          0,
+          0,
+          255,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "scene",
+      "target": "#single",
+      "op": "lose_context"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#single",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#single",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          12,
+          32,
+          0,
+          255,
+          0,
+          255,
+          0
+        ],
+        [
+          52,
+          32,
+          0,
+          0,
+          255,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "log",
+      "message": "a resolution-scale picture is that share of the raster"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#scaled",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#scaled",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          32,
+          32,
+          0,
+          255,
+          0,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "log",
+      "message": "forward transparent draws follow an after-view picture without a chain"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#unchained",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "type": "assert_surface",
+      "source": "scene",
+      "target": "#unchained",
+      "width": 64,
+      "height": 64,
+      "pixels": [
+        [
+          32,
+          32,
+          255,
+          255,
+          0,
+          255,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          0,
+          0,
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "log",
+      "message": "refused: depth input outside after-view pictures, a mismatched depth sampler, a doubly sized picture"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#outside",
+      "width": 64,
+      "height": 64,
+      "success": false,
+      "diagnostic": "shader depth input requires after-view picture content"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#early",
+      "width": 64,
+      "height": 64,
+      "success": false,
+      "diagnostic": "shader depth input requires after-view picture content"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#mismatched",
+      "width": 64,
+      "height": 64,
+      "success": false,
+      "diagnostic": "shader depth input scene_depth has an invalid type"
+    },
+    {
+      "type": "scene",
+      "op": "snapshot",
+      "target": "#sized-twice",
+      "width": 64,
+      "height": 64,
+      "success": false,
+      "diagnostic": "picture requires a unique ID without dots and integer width and height from 1 to 4096, or a resolution-scale in (0, 1]"
+    }
+  ]
+}

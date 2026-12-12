@@ -20,6 +20,18 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-325"></a>
+
+- [RI-325 — Instanced shader meshes without matrices run on the CPU on macOS](<Radiant_Issue_Ledger (fixed).md#ri-325>).
+
+<a id="ri-324"></a>
+
+- [RI-324 — Postprocessing leaves bright silhouette samples under a darkening chain](<Radiant_Issue_Ledger (fixed).md#ri-324>).
+
+<a id="ri-323"></a>
+
+- [RI-323 — One-sample drawing buffers hold two samples on macOS](<Radiant_Issue_Ledger (fixed).md#ri-323>).
+
 <a id="ri-322"></a>
 
 - [RI-322 — Scene3D service failures leave no log line](<Radiant_Issue_Ledger (fixed).md#ri-322>).

@@ -123,7 +123,7 @@ fn check_shader(n, by_id) bool^ {
         raise fail("outdoor factors require a built-in material")
     let checked_sources = if (not text(n.vertex) or not text(n.fragment)) raise fail("shader material requires vertex and fragment sources")
     let checked_state = if ((n.side != null and not contains(['front', 'back', 'double'], n.side)) or
-        any([for (key in ["transparent", "alpha-to-coverage", "clock-input", "shadow-caster", "skin-input", "environment-input", "depth-write", "double-sided-pass"] where n[key] != null) not (n[key] is bool)]) or
+        any([for (key in ["transparent", "alpha-to-coverage", "clock-input", "shadow-caster", "skin-input", "environment-input", "depth-input", "depth-write", "double-sided-pass"] where n[key] != null) not (n[key] is bool)]) or
         not shadow_input(n["shadow-input"]) or len(content(n)) != 0)
         raise fail("invalid shader material side, transparency or children")
     let checked_double_pass = if (n["double-sided-pass"] == true and (n.transparent != true or n.side != 'double'))
@@ -144,6 +144,9 @@ fn check_shader(n, by_id) bool^ {
         raise fail("shader environment input uniforms are host-owned")
     let checked_clock = if (n["clock-input"] == true and any([for (k, v in u) string(k) == "scene_clock"]))
         raise fail("shader clock input is host-owned")
+    // SH18: an after-view picture's content reads the view's depth under the effects' names
+    let checked_depth = if (n["depth-input"] == true and any([for (k, v in u) contains(["scene_depth", "scene_depth_size"], string(k))]))
+        raise fail("shader depth input uniforms are host-owned")
     let checked_shadow_pass = if (n["shadow-caster"] == true and any([for (k, v in u) string(k) == "scene_shadow_pass"]))
         raise fail("shader shadow caster uniforms are host-owned")
     let skin_names = ["scene_skin_palette", "scene_skin_active", "scene_skin_indices", "scene_skin_weights", "scene_skin_matrix", "scene_skin_bone"]
@@ -155,19 +158,26 @@ fn check_shader(n, by_id) bool^ {
 // SH8: what a picture draws: groups and drawables all the way down (a drawable keeps its own parts)
 fn picture_content(n) bool^ => all([for (c in ((content(n)) ^ { [] }))
     if (name(c) == 'group') picture_content(c)^ else (contains(DRAWABLES, name(c)) ^ { false })])
+// SH8: an integer texel count from 1 to 4096
+fn texels(v) bool^ => numeric(v)^ and v >= 1 and v <= 4096 and floor(v) == v
+// SH18: a share of the view's raster in (0, 1]
+fn raster_share(v) bool^ => numeric(v)^ and v > 0 and v <= 1
 // SH8: a picture, drawn each frame into a texture that materials and effects sample by its ID
 fn check_picture(n, all_nodes, by_id) bool^ {
-    let w = n.width, h = n.height
     let inside = nodes(n)^
-    let checked_count = if (len([for (c in all_nodes where ((name(c) == 'picture') ^ { false })) c]) > 4)
-        raise fail("a scene holds at most four pictures")
-    let checked_shape = if (not text(n.id) or contains(string(n.id), ".") or not numeric(w) or not numeric(h) or
-        w < 1 or h < 1 or w > 4096 or h > 4096 or floor(w) != w or floor(h) != h)
-        raise fail("picture requires a unique ID without dots and integer width and height from 1 to 4096")
-    // SH17: 'depth-buffer':false leaves the picture's target without depth
+    let checked_count = if (len([for (c in all_nodes where ((name(c) == 'picture') ^ { false })) c]) > 8)
+        raise fail("a scene holds at most eight pictures")
+    // a fixed width and height, or (SH18) a `resolution-scale` of the view's raster
+    let scaled = n["resolution-scale"] != null
+    let checked_shape = if (not text(n.id) or contains(string(n.id), ".") or
+        (if (scaled) (not raster_share(n["resolution-scale"])^ or n.width != null or n.height != null)
+         else (not texels(n.width)^ or not texels(n.height)^)))
+        raise fail("picture requires a unique ID without dots and integer width and height from 1 to 4096, or a resolution-scale in (0, 1]")
+    // SH17: 'depth-buffer':false leaves the picture's target without depth; SH18: 'after-view' draws it after the view
     let checked_options = if ((n.mipmaps != null and not (n.mipmaps is bool)) or
-        (n["depth-buffer"] != null and not (n["depth-buffer"] is bool)) or (n.background != null and not color(n.background)))
-        raise fail("invalid picture mipmaps flag or background, or depth-buffer flag")
+        (n["depth-buffer"] != null and not (n["depth-buffer"] is bool)) or (n["after-view"] != null and not (n["after-view"] is bool)) or
+        (n.background != null and not color(n.background)))
+        raise fail("invalid picture mipmaps flag or background, or depth-buffer or after-view flag")
     let checked_nested = if (any([for (c in ((slice(inside, 1, len(inside))) ^ { [] })) name(c) == 'picture']))
         raise fail("pictures cannot sit inside environments, LODs or pictures")
     let checked_content = if (not picture_content(n)^) raise fail("pictures hold groups and drawables only")
@@ -175,6 +185,19 @@ fn check_picture(n, all_nodes, by_id) bool^ {
     let materials = [for (c in inside where ((contains(DRAWABLES, name(c))) ^ { false })) mesh_material(c, by_id)^]
     if (any([for (m in materials where m.type == 'shader') any([for (k, v in uniform_map(m)^) text(v) and string(v) == string(n.id)])]))
         raise fail("a picture's content cannot sample its own picture") else true
+}
+// SH18: the drawables a depth-input shader material draws, which only an after-view picture may hold
+// (pictures never nest, so counting them is enough)
+fn depth_material(c, by_id) bool^ {
+    let m = mesh_material(c, by_id)^
+    m.type == 'shader' and m["depth-input"] == true
+}
+fn depth_drawn(items, by_id) int^ =>
+    sum([0, *[for (c in items where ((contains(DRAWABLES, name(c))) ^ { false })) if (depth_material(c, by_id)^) 1 else 0]])
+fn check_depth_inputs(all_nodes, by_id) bool^ {
+    let after = [for (c in all_nodes where ((name(c) == 'picture' and c["after-view"] == true) ^ { false })) c]
+    if (depth_drawn(all_nodes, by_id)^ != sum([0, *[for (pic in after) depth_drawn(nodes(pic)^, by_id)^]]))
+        raise fail("shader depth input requires after-view picture content") else true
 }
 // SH5: a GPU simulation of one to four variables, stepped toward its numeric `time` uniform; each variable
 // has its own shader, or (SH12) the simulation's one `shader` writes `next_<name>` for every variable.
@@ -820,6 +843,7 @@ pub fn validate(scene) bool^ {
     let cameras = [for (n in all_nodes where ((name(n) == 'camera') ^ { false })) n]
     let checked_camera = if (scene.camera != null) definition(by_id, scene.camera, 'camera')^
         else if (len(cameras) == 0) raise fail("active camera is missing") else cameras[0]
+    let checked_depth_inputs = check_depth_inputs(all_nodes, by_id)^
     true
 }
 pub fn normalize(scene) element^ {
