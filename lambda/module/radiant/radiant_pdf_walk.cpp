@@ -511,6 +511,21 @@ void pdf_walk_marker_resource(RasterRenderContext* raster, void* source) {
 }
 void pdf_walk_marker(RenderContext* base, ViewSpan* view, float x, float y, FontBox* font, Color color) {
     PdfWalkContext* ctx = (PdfWalkContext*)base;
+    PaintImageBox image = {};
+    if (!ctx->effect.active && render_marker_image_box(ctx->ui_context, view, x, y, font, &image) &&
+            image.image->format != IMAGE_FORMAT_SVG) {
+        // use the same sampled image callback as a replaced inline image at fractional coordinates.
+        ctx->frame.image_box = &image;
+        ctx->frame.image_view = lam::view_as_block(view->parent_view());
+        ctx->frame.ui = ctx->ui_context.get();
+        pdf_walk_dispatch(ctx, "image");
+        ctx->frame.image_view = nullptr;
+        ctx->frame.image_box = nullptr;
+        PdfPaintBatch batch(ctx, image.image_rect);
+        render_paint_image_box(batch.paint, &image);
+        batch.finish(false);
+        return;
+    }
     RenderContext source = *base;
     source.block.x = x; source.block.y = y;
     source.block.clip = {0, 0, ctx->frame.page_width, ctx->frame.page_height};

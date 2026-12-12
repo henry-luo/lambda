@@ -14,6 +14,166 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-051"></a>
+
+### RI-051 — Six PDF/export qualification failures
+
+**Fixed on 2026-12-12.** All six historical failures reproduced on the control
+host. The repaired export and fixture checks follow D9.1.1v4, D9.1.3v2 and
+D9.5.6v2.
+
+- Inside URL markers use the same PDF image sampling and fitted geometry as
+  replaced images. RTL line clamp retains its terminal ellipsis through bidi
+  paint, including the HTML default isolate-override on `bdo`.
+- The background shorthand check rasterizes the embedded SVG image and checks
+  its painted pixels. The grid check expects 12.5 CSS px for
+  `calc(10px + 2.5px)`.
+- PDF import on macOS resolves named Type1C glyph outlines. The PDF package
+  evaluates exponential spot-color tints and draws Form text in the Form's
+  paint order, under its clip and opacity. The four Ghent ReadMes Poppler
+  differences are 10.468%, 8.112%, 11.343% and 13.431%, all under their
+  existing limits.
+- The PDF archive verification now exercises defined rejection for the
+  malformed archive and LaTeX fixtures. The independent reader and Lambda
+  both reject them, and the check verifies destination integrity. See LR12-50.
+
+The same replay found two existing roundtrip errors. Empty effect scopes no
+longer emit empty PDF transparency forms. A PDF glyph fallback to U+0000
+emits U+FFFD at the SVG text boundary, preserving the glyph position.
+
+**Qualification.** The complete PDF/export run passed 472 of 473 cases,
+including all six RI-051 cases. `DialogAndPopoverStateSelectorsRestyle`
+still fails as recorded in [LI-094](Lib_Input_Issue_Ledger.md#li-094).
+Its original and repaired exports are byte identical. The paged-media suite
+passed 505 of 505 and the PDF package suite passed 98 of 98. The reduced
+Radiant baseline reported 8,271 passes, 295 partials, 20 skips and zero
+unexpected failures. The original and isolated PDF reference files all have
+the same SHA-256. Logs and receipts are under `temp/radiant-pdf-svg-paged/`.
+Named Type1C glyph extraction is qualified on macOS. The other platforms
+retain the previous font fallback.
+
+**2026-11-12 qualification history.** Native qualification follows D9.1.1v4
+and D9.1.3v2. LR12-50 tracks the Lambda-owned archive fixture.
+
+The original 472-case PDF/export inventory completes with 466 passes and six
+failures: inside image marker raster parity, background shorthand SVG resource
+text, grid font-unit SVG geometry, RTL two-line clamp raster parity, four Ghent
+ReadMes import baseline rows, and the archive sentinel rejected by the independent
+reference reader. Each exact failure message reproduces with pagination source
+from `340ad59` and otherwise identical current objects, headers and flags. The
+four WebGL cases pass with normal macOS graphics access after their first sandbox
+run stalled creating its hidden context. All 472 case names are accounted for;
+the interrupted raw run is preserved rather than rewritten as passing XML.
+
+Reproduction and evidence in Lambda-opus: `temp/paged-p7-integration/pdf.log`,
+`pdf-gpu.xml`, `pdf-control.xml`, `pdf-summary.json`, `receipt.json` and
+`control/receipt.json`. Both original and isolated-copy PDF baseline hashes are
+unchanged. Current native core controls under Radiant's `temp/paged-p7-final/`
+pass separately. This blocked full P7 PDF/export qualification. The native float and width
+increments passed their separate controls.
+
+Continuation evidence: Lambda-opus `temp/paged-advanced-integration/pdf.xml`
+reruns 90 affected PDF/FO/native cases including these six failure controls:
+84 pass and the six exact failure-message profiles still match `pdf-control.xml`.
+Both baseline copies remain unchanged. Radiant
+`temp/paged-advanced-final/report.json` passes ten independent export controls.
+This subset does not replace the earlier 472-case inventory.
+
+Reservation/nested-row continuation: Lambda-opus
+`temp/paged-reservations-integration-final/pdf.xml` remains 84/90 with exactly the
+previous six failure messages and unchanged baseline copies. Radiant
+`temp/paged-reservations-final/report.json` passes sixteen independent exported
+controls. The six failures persisted and the protected references retained their
+recorded hashes.
+
+<a id="ri-241"></a>
+
+### RI-241 — Automatic SVG export clips diagrams to the initial viewport
+
+**Fixed on 2026-12-12.** The continuous SVG exporter used the root
+viewport scrollport for both extent measurement and drawing. It now opens
+that clip along automatically sized scrollable axes while retaining the
+layout viewport for media and percentage resolution. Authored hidden/clip
+overflow and nested clips still constrain paint. This follows the export
+boundary in D9.5.6v2. The original D2 example expands from a 1250 x 850 to
+a 1250 x 1031 viewBox and includes its final node. An independent SVG raster
+regression checks the automatic extent, nested overflow and fixed viewport.
+
+**Originally observed:** 2026-11-25. **Owner:** Radiant continuous export
+(D9.1.3v2, D9.5.6v2).
+
+Run `./lambda.exe render test/lambda/graph/upstream/d2/flow.d2 -o temp/graph-flow.svg`
+using Lambda `9d907361f3` with the upstream graph fixes. The output SVG viewBox is
+1250 × 850 CSS px and contains a clip at the initial 1200 × 800 viewport.
+The graph starts at y = 20 and its measured height is 940.8 px.
+The final nodes and their links fall past the clip. Automatic export should
+include the graph's visible extent. The reference test supplies explicit
+dimensions that fit its fixtures, so this issue does not block that test.
+The extent and root clip behavior in continuous export need owner-side tracing.
+
+<a id="ri-050"></a>
+
+### RI-050 — Reservation/nested-row pagination increment increases composition cost
+
+**Resolved in the 2026-12-12 release comparison.** D5.5.1 and
+D9.1.3v2 apply to the geometry and the owner archive. The current pagination
+object at Radiant `ada7170` was compared with reconstructed pre-reservation
+source from `ead8d2a` in the same optimized archive. The port changed the
+old source only for current headers and added a trap for the absent
+adaptive-track entry point. Comparing all 292 archive members found only
+`layout_paged.cpp.o` different. Four alternating runs of seven samples per
+host, with two warmups per run, measured 0.957 to 0.940 ms/page on the
+21-page workload and 0.777 to 0.742 ms/page on the 300-page workload.
+Each workload's published geometry and glyph digest was identical across
+all 56 samples. The prior slowdown did not reproduce. The commands, samples,
+sources and archive comparison are in `temp/radiant-pdf-svg-paged/`.
+
+**Original performance finding:** 2026-11-12. Native
+ownership: **D9.1.1v4 / D9.1.3v2**. The cause within `layout_paged.cpp` is
+**unconfirmed**; no timing workaround or workload change was made.
+
+On unchanged optimized 21/300-page ordinary-flow workloads, four alternating
+before/after pairs (28 samples per host/workload after two warmups per run) show
+about 6% more composition time. A control rebuild replaces only
+`layout_paged.cpp` with source from `ead8d2a`; every other current archive object,
+benchmark client and link input is held constant. The archive symbol index
+necessarily changes with its replaced object. Exact published geometry/glyph
+FNV digests agree in every sample.
+
+Median ms/page: 21 pages 0.901476 before / 0.955524 after (1.05995 ratio);
+300 pages 0.781150 / 0.827102 (1.05883). Parsing, export, hashing and edition
+retirement are excluded. A separate archived-host comparison also observed
+about 5%; the held-object control is the stronger attribution evidence.
+
+Reproduce from Radiant: run each of
+`temp/paged-reservations-causal-control/{before,after}` with
+`temp/paged-reservations-final/composition-{21,300}.html` and sample count `7`,
+alternating order. `temp/paged-reservations-causal-control/` holds the original
+source, compiler/link arguments, object/archive checks, executables, raw samples,
+`receipt.json` and `report.json`. Current correctness is separately qualified by
+82 focused cases, 1,010 native passes, 4,481 layout passes and sixteen exact
+export controls. This blocks a current performance no-regression claim, not the
+verified reservation/row behavior. The lost historical P7 archive waiver does
+not waive this new measured difference.
+
+**Partial repair, 2026-11-22.** Release profiles found that ordinary lines
+queried fragment ancestry even when they had no width override. The line
+start now checks for the override first. Consecutive width queries reuse the
+last matching record's array index, and an open inline run keeps the
+admission result for the rest of that run (**D5.5.1 / D9.1.3v2**).
+
+Four alternating release batches of seven samples per host put the current
+repair at 0.741 and 0.592 ms/page for 21 and 300 pages, down from 0.756 and
+0.618 ms/page before this repair. Both workloads retain their exact page and
+glyph digests. The reconstructed pre-reservation control is at 0.726 and
+0.618 ms/page in that batch, with greater variance on the 300-page workload.
+The 21-page cost still exceeds the old control by about 2%. The older source
+needed mechanical field-access updates for today's headers. An adaptive-track
+entry point absent from the old source aborts if called by either control.
+All 126 owner fragmentation tests pass. See
+`temp/radiant-ordinary-fixes/composition-admission-summary.json` and
+`final-paged.log` in the same directory.
+
 <a id="ri-325"></a>
 
 ### RI-325 — Instanced shader meshes without matrices run on the CPU on macOS

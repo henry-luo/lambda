@@ -5,8 +5,8 @@
 //   - DeviceRGB  (rg, RG)      — three values 0..1
 //   - DeviceCMYK (k, K)        — four values 0..1, naive conversion to sRGB
 //
-// Higher-level color spaces (cs/CS/sc/SC/SCN/scn, ICCBased, Indexed,
-// Pattern, Separation, DeviceN) are deferred to a later phase.
+// Named color spaces resolve through the page resources. Separation supports
+// single-input exponential tint functions with a device alternate space.
 //
 // Every function here is `fn` and returns a fresh string ("rgb(r,g,b)").
 // Black is the PDF default for both fill and stroke.
@@ -249,6 +249,44 @@ fn _icc_color(cs, nums) any^ {
     else { BLACK }
 }
 
+fn _clip_between(value, ends, offset) float^ {
+    let lo = util.num(ends[offset])
+    let hi = util.num(ends[offset + 1])
+    if (value < lo) lo else if (value > hi) hi else value
+}
+
+fn _separation_color(pdf, page, cs, tint) any^ {
+    let fallback = gray(1.0 - tint)
+    if (not (cs is array) or len(cs) < 4) { fallback }
+    else {
+        let alternate = _space_type(_resolve_space(pdf, page, cs[2]))
+        let count = if (alternate == "DeviceGray" or alternate == "G") 1
+            else if (alternate == "DeviceRGB" or alternate == "RGB") 3
+            else if (alternate == "DeviceCMYK" or alternate == "CMYK") 4 else 0
+        let fn_dict = resolve.deref(pdf, cs[3])
+        if (count == 0 or not (fn_dict is map) or fn_dict.FunctionType != 2 or
+            not (fn_dict.Domain is array) or len(fn_dict.Domain) != 2 or
+            not (fn_dict.N is int or fn_dict.N is float)) { fallback }
+        else {
+            let c0 = fn_dict.C0 or [0]
+            let c1 = fn_dict.C1 or [1]
+            if (not (c0 is array and c1 is array) or len(c0) != count or len(c1) != count) { fallback }
+            else {
+                // type 2 maps the clamped tint through exponential interpolation.
+                let x = _clip_between(tint, fn_dict.Domain, 0)^
+                let factor = math.pow(x, util.num(fn_dict.N))
+                let limits = fn_dict.Range
+                let values = [for (i in (0 to (count - 1))^) (
+                    let start = util.num(c0[i]),
+                    let value = start + factor * (util.num(c1[i]) - start),
+                    if (limits is array and len(limits) == count * 2) _clip_between(value, limits, i * 2)^
+                    else value)]
+                _from_component_count(values, count)
+            }
+        }
+    }
+}
+
 pub fn from_ops_in_space(pdf, page, active_space, ops) any^ {
     let nums = _numeric_ops(ops)
     let cs = _resolve_space(pdf, page, active_space)
@@ -275,9 +313,10 @@ pub fn from_ops_in_space(pdf, page, active_space, ops) any^ {
     else if (t == "Lab") {
         _lab_color(nums)
     }
-    else if (t == "Separation" or t == "DeviceN") {
-        // Tint transforms are not interpreted yet; match the C++ view's
-        // simple grayscale tint fallback.
+    else if (t == "Separation") {
+        if (len(nums) >= 1) { _separation_color(pdf, page, cs, util.num(nums[0])) } else { BLACK }
+    }
+    else if (t == "DeviceN") {
         if (len(nums) >= 1) { gray(1.0 - util.num(nums[0])) } else { BLACK }
     }
     else if (t == "Pattern") {

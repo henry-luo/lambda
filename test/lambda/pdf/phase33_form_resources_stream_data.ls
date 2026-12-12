@@ -23,12 +23,16 @@ pn main() {
     let page = {
         dict: { Resources: { XObject: { Fm0: ref(70) } } }
     }
-    let ops = [{ op: "Do", operands: [name("Fm0")] }]
+    let ops = [{ op: "Do", operands: [name("Fm0")] },
+        {op: "re", operands: [0, 0, 100, 100]}, {op: "f", operands: []}]
     let r = interp.render_page(doc, page, ops, 100.0)
     let xml = format(r.texts[0], 'xml')
+    let form_paint = format(r.paths[0], 'xml')
+    let following_paint = format(r.paths[1], 'xml')
     print({
         text_count: len(r.texts),
         path_count: len(r.paths),
+        form_paints_at_do: has(form_paint, "InForm") and not has(following_paint, "InForm"),
         used_stream_data: has(xml, "InForm"),
         used_form_matrix: has(xml, "x=\"35\"") and has(xml, "y=\"54\""),
         used_form_font: has(xml, "Courier") and has(xml, "font-weight=\"bold\"")

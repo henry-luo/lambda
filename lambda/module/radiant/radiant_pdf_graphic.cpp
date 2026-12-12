@@ -178,6 +178,8 @@ bool pdf_vector_resource(const PaintList* paint, UiContext* ui, Rooted<Item>& pa
             commands.set({.array = array_plain()});
             if (!pdf_vector_resource(paint, ui, commands, error, text_resources, &matrix, clips.get().array,
                     false, index + 1, stop)) return false;
+            // lifting a modal can leave an effect scope with zero paint commands.
+            if (commands.get().array->length == 0) { index = stop; continue; }
             entry.set(vmap_new());
             radiant_rooted_obj_set(entry, "group", commands.get());
             radiant_rooted_obj_set(entry, "opacity", push_d(group.opacity));

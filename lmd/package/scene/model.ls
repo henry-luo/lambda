@@ -210,8 +210,12 @@ fn check_simulation(n, by_id) bool^ {
     let checked_storage = if ((large or n.scratch == true) and (n.manual != true or n["active-rows"] == true or n["scatter-vertex"] != null))
         raise fail("field-grid and scratch require a manual full-grid simulation")
     let checked_shape = if (not text(n.id) or contains(string(n.id), ".") or not numeric(w) or not numeric(h) or w < 1 or h < 1 or
-        floor(w) != w or floor(h) != h or (if (large) w > 4096 or h > 4096 else w*h > 262144) or not numeric(step) or step <= 0 or step > 1)
+        floor(w) != w or floor(h) != h or (large and (w > 4096 or h > 4096)) or not numeric(step) or step <= 0 or step > 1)
         raise fail("invalid simulation ID, texture dimensions or timestep")
+    // record grids have an area budget, while field grids are limited per axis.
+    let max_records = 262144
+    let checked_records = if (not large and w * h > max_records)
+        raise fail("simulation requires at most " ++ string(max_records) ++ " width × height records")
     let joint = n.shader != null
     let checked_joint = if (joint and not text(n.shader)) raise fail("a simulation shader requires GLSL text")
     let variables = content(n)

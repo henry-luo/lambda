@@ -110,7 +110,7 @@ fn _render_page_parts(pdf, page, page_index, opts, image_source = null) {
     let label_kids = _label_children(if (geometry.transformed) viewport else media, page_index, opts)
 
     // the same page matrix moves painted content and the HTML selection layer.
-    let content = [for (p in flip_group) p, for (t in texts) t]
+    let content = [for (p in flip_group) p, for (t in texts where t.'data-pdf-form-painted' != "true") t]
     let children = if (geometry.transformed) {
         [svg.page_background(viewport, bg),
          svg.group(util.fmt_matrix(geometry.matrix), content),

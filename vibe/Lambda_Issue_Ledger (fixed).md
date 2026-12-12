@@ -16,6 +16,32 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+## PDF roundtrip discovery includes an archive sentinel — 2026-11-12
+
+<a id="lr12-50"></a>
+
+**Fixed 2026-12-12.** The PDF harness registers explicit malformed-input
+controls through a sibling `.pdf.reject` diagnostic file (D9.1.1v4 /
+D9.1.3v2). Both the archive sentinel and existing LaTeX fixture run through
+independent reader rejection and exporter rejection. Each case checks a
+missing destination and then preservation of an existing destination. The
+archive download fixture and PDF reference bytes retain their hashes.
+
+**Original failure.** `PdfOutputRoundtrip.LoadAndWriteAllPages` recursively admits
+`test/lambda/archive/site/docs/tide-table.pdf`, but that file is an intentional
+archive/media test sentinel, not a renderable PDF. Its generator
+`test/lambda/archive/site/make_media.py:218` writes the literal comment
+`fixture: a file, not rendered` and filler bytes. The independent reference
+reader returns zero pages before Lambda rendering begins. Preserve this archive
+fixture and the rejection coverage for actual malformed PDF input; the discovery
+contract needs an owner-side distinction between render corpora and test doubles.
+Ownership: **D9.1.1v4 / D9.1.3v2**. This does not block native fragmentation,
+but it blocks a fully passing PDF/P7 aggregate. The same failure reproduces with
+the original `340ad59` pagination object, with all other objects and flags held
+constant. Evidence: `temp/paged-p7-integration/pdf.log`, `pdf-control.xml`,
+`pdf-summary.json` and `control/receipt.json`. No fixture, baseline or tolerance
+was changed for qualification.
+
 ## Scene inner-paint writes skip scene mutation coverage
 
 **Fixed 2026-12-02.** Lambda's DOM-to-Radiant adapter (D9.1.1v4 / D9.1.3v2)

@@ -111,7 +111,12 @@ static bool g_update_baseline = false;
 struct PdfFileInfo {
     char path[PATH_MAX];
     char base[256];
+    bool reject_malformed;
 };
+
+static void pdf_rejection_expectation_path(const char* fixture, char* path, size_t capacity) {
+    snprintf(path, capacity, "%s.reject", fixture);
+}
 
 struct BaselineEntry {
     char test_id[512];
@@ -761,6 +766,12 @@ struct PdfFixtureList {
                 PdfFileInfo file = {};
                 memcpy(file.path, child, strlen(child) + 1);
                 basename_without_pdf(entry->d_name, file.base, sizeof(file.base));
+                if (recursive) {
+                    // corpus fixtures can explicitly declare rejection without discarding unexpected failures.
+                    char expectation[PATH_MAX + sizeof(".reject")];
+                    pdf_rejection_expectation_path(child, expectation, sizeof(expectation));
+                    file.reject_malformed = file_exists(expectation);
+                }
                 ok = files.push_back(file);
             }
         }
@@ -3033,6 +3044,40 @@ TEST(RenderOutputParity, SvgImagesRetainMissingAndFractionalAxesInDefaultGridAnd
         expect_preview_pixel(image, 55, centers[i], 255, 255, 255);
     }
     expect_preview_pixel(image, 10, 410, 255, 255, 255); image_free(image.pixels);
+}
+
+TEST(RenderOutputParity, AutoSvgExtentIncludesRootScrollContentAndPreservesNestedClip) {
+    ASSERT_TRUE(ensure_dir("temp/render_output_parity"));
+    ASSERT_TRUE(command_exists("rsvg-convert"));
+    const char* html_path = "temp/render_output_parity/auto_svg_extent.html";
+    const char* svg_path = "temp/render_output_parity/auto_svg_extent.svg";
+    const char* png_path = "temp/render_output_parity/auto_svg_extent.png";
+    const char* html =
+        "<!doctype html><style>html,body{margin:0;background:white}"
+        ".spacer{height:810px}.red{width:20px;height:100px;background:red}"
+        ".clip{width:10px;height:20px;overflow:hidden}"
+        ".blue{width:20px;height:80px;background:blue}"
+        "</style><div class=spacer></div><div class=red></div>"
+        "<div class=clip><div class=blue></div></div>";
+    ASSERT_TRUE(render_html_fixture(html_path, svg_path, html, "--viewport-width 100"));
+    ASSERT_TRUE(rasterize_fixture_svg(svg_path, png_path));
+    ImageData automatic = {};
+    ASSERT_TRUE(load_png_rgba(png_path, &automatic));
+    EXPECT_EQ(automatic.height, 980);
+    if (automatic.height > 940) {
+        expect_preview_pixel(automatic, 5, 850, 255, 0, 0);
+        expect_preview_pixel(automatic, 5, 920, 0, 0, 255);
+        expect_preview_pixel(automatic, 5, 940, 255, 255, 255);
+    }
+    image_free(automatic.pixels);
+
+    ASSERT_TRUE(render_document_fixture(html_path, svg_path, "--viewport-width 100 --viewport-height 800"));
+    ASSERT_TRUE(rasterize_fixture_svg(svg_path, png_path));
+    ImageData fixed = {};
+    ASSERT_TRUE(load_png_rgba(png_path, &fixed));
+    EXPECT_EQ(fixed.height, 850);
+    if (fixed.height > 820) expect_preview_pixel(fixed, 5, 820, 255, 255, 255);
+    image_free(fixed.pixels);
 }
 
 TEST(RenderOutputParity, PagedPreviewFilesArrangeGridsAndApplyDensityOnce) {
@@ -6745,8 +6790,20 @@ TEST(RenderOutputParity, BackgroundShorthandUrlPaintsImage) {
         "no-repeat;background-size:8px 8px;image-rendering:crisp-edges}"
         "</style><div id='box'></div>";
     ASSERT_TRUE(render_html_fixture(html_path, svg_path, html));
-    EXPECT_TRUE(file_contains_text(svg_path,
-        "background_shorthand_source.png"));
+    EXPECT_TRUE(file_contains_text(svg_path, "<image"));
+    EXPECT_TRUE(file_contains_text(svg_path, "href=\"data:image/png;base64,"));
+    if (command_exists("rsvg-convert")) {
+        const char* svg_png = "temp/render_output_parity/background_shorthand_url_svg.png";
+        ASSERT_TRUE(rasterize_fixture_svg(svg_path, svg_png));
+        ImageData svg = {};
+        ASSERT_TRUE(load_png_rgba(svg_png, &svg));
+        ASSERT_GE(svg.width, 8);
+        ASSERT_GE(svg.height, 8);
+        expect_preview_pixel(svg, 1, 1, 255, 0, 0);
+        expect_preview_pixel(svg, 6, 1, 0, 0, 255);
+        expect_preview_pixel(svg, 1, 6, 0, 255, 0);
+        image_free(svg.pixels);
+    }
     ASSERT_TRUE(render_html_fixture(html_path, png_path, html));
     ImageData image = {};
     ASSERT_TRUE(load_png_rgba(png_path, &image));
@@ -6904,11 +6961,11 @@ TEST(RenderOutputParity, GridTracksResolveFontUnitsAndLengthCalc) {
         "<div id='grid'><div></div><div></div><div></div><div></div></div>";
     ASSERT_TRUE(render_html_fixture(html_path, svg_path, calc_html));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "x=\"0.00\" y=\"0.00\" width=\"13.00\" height=\"20.00\" fill=\"rgb(255,0,0)\""));
+        "x=\"0.00\" y=\"0.00\" width=\"12.50\" height=\"20.00\" fill=\"rgb(255,0,0)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "x=\"13.00\" y=\"0.00\" width=\"20.00\" height=\"20.00\" fill=\"rgb(0,0,255)\""));
+        "x=\"12.50\" y=\"0.00\" width=\"20.00\" height=\"20.00\" fill=\"rgb(0,0,255)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "x=\"0.00\" y=\"20.00\" width=\"13.00\" height=\"20.00\" fill=\"rgb(255,165,0)\""));
+        "x=\"0.00\" y=\"20.00\" width=\"12.50\" height=\"20.00\" fill=\"rgb(255,165,0)\""));
 }
 
 TEST(RenderOutputParity, GridTrackMathMatchesLiteralSizesAcrossOutputs) {
@@ -12456,7 +12513,8 @@ public:
         unlink(output);
         ASSERT_FALSE(file_exists(output));
         const char* options = "--paged --block-remote-resources";
-        if (!strcmp(fixture.path, "test/lambda/latex/fixtures/invalid.pdf")) {
+        if (fixture.reject_malformed) {
+            EXPECT_EQ(pdf_page_count(fixture.path), 0);
             EXPECT_FALSE(render_document_fixture_single(fixture.path, output, options, true));
             EXPECT_FALSE(file_exists(output));
             const char sentinel[] = "existing output must survive rejected PDF input";
@@ -12466,7 +12524,14 @@ public:
             EXPECT_TRUE(file_contains_text(output, sentinel));
             char diagnostic[PATH_MAX + 8];
             snprintf(diagnostic, sizeof(diagnostic), "%s.err", output);
-            EXPECT_TRUE(file_contains_text(diagnostic, "input: parser failed for format 'pdf'"));
+            char expectation[PATH_MAX + sizeof(".reject")];
+            pdf_rejection_expectation_path(fixture.path, expectation, sizeof(expectation));
+            char* message = nullptr;
+            ASSERT_TRUE(file_read_all_limit(expectation, MEM_CAT_TEMP, 256, &message, nullptr));
+            lam::Temp<char> expected(message);
+            message[strcspn(message, "\r\n")] = '\0';
+            ASSERT_NE(message[0], '\0');
+            EXPECT_TRUE(file_contains_text(diagnostic, message)) << diagnostic;
             return;
         }
         int pages = pdf_page_count(fixture.path);
@@ -12499,7 +12564,7 @@ static void register_pdf_roundtrip_tests() {
         PdfFileInfo file = fixtures.files[i];
         char name[PATH_MAX + 64];
         snprintf(name, sizeof(name), "%s/%03zu_%s",
-            !strcmp(file.path, "test/lambda/latex/fixtures/invalid.pdf") ? "RejectMalformed" : "LoadAndWriteAllPages",
+            file.reject_malformed ? "RejectMalformed" : "LoadAndWriteAllPages",
             i, file.path + 5);
         for (char* c = strchr(name, '/') + 1; *c; c++)
             if (!isalnum((unsigned char)*c)) *c = '_';

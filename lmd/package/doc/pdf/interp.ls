@@ -965,12 +965,19 @@ fn _step_do(ctx, operands, i, pdf, page, fonts, page_h, clip_prefix) any^ {
         let sub = _run_ops_with_state(pdf, form_page, form_ops, form_ctm, form_fonts, page_h, sub_prefix, child_st)
         let parts = _partition_defs(sub.paths, 0, len(sub.paths), [], [])
         let paths1 = _append_all(ctx.paths, parts.defs)
-        let paths2 = if (len(parts.draws) > 0) {
-            let grouped = _form_group(parts.draws, group_opacity, _form_bounds_attr(fc))
+        // paint Form text at Do under the caller's clips. Keep the original text for selection.
+        let sub_texts = sub.texts^
+        let form_text = [for (t in sub_texts where t.'data-pdf-form-painted' != "true") t]
+        let draws = if (len(form_text) == 0) parts.draws
+            else parts.draws ++ [svg.group(coords.y_flip_transform(page_h), form_text)]
+        let paths2 = if (len(draws) > 0) {
+            let grouped = _form_group(draws, group_opacity, _form_bounds_attr(fc))
             paths1 ++ _wrap_emit_with_ctm([grouped], util.IDENTITY, ctx.active_clip_ids)
         }
         else { paths1 }
-           _ctx(ctx.st, ctx.stack, _append_all(ctx.texts, sub.texts), paths2,
+        let selectable = [for (t in sub_texts where ((name(t) == 'text') ^ { false }))
+            <text *:map(t), 'data-pdf-form-painted': "true", *content(t)>]
+           _ctx(ctx.st, ctx.stack, _append_all(ctx.texts, selectable), paths2,
                ctx.pending_clip_d, ctx.pending_clip_rule, ctx.has_pending_clip,
                ctx.active_clip_ids, ctx.fill_pattern_name, ctx.fill_pattern_id,
                ctx.has_fill_pattern, ctx.fill_pattern_emitted, ctx.def_ctr,

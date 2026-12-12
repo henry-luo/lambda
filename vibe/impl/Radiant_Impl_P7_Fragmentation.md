@@ -5,13 +5,24 @@ vertical principal-flow fragmentation are implemented on macOS, 2026-11-12.
 All 126 focused cases pass with AddressSanitizer, required cast lint passes, and
 all 33 independent preview/PDF/Poppler controls pass on debug and optimized hosts.
 Owner aggregate and frozen Lambda integration checks are complete for these
-finite cores. Broader P7 remains partial; RI-050 and the known integration
-failures remain open.
+finite cores. Broader P7 remains partial. The 2026-12-12 release comparison
+closed RI-050 for the two recorded ordinary-flow composition workloads.
 **Authority:** D9.1.1v4 / D9.1.3v2 (native ownership), D5.5.1 / D5.1.4
 (published editions and retained resource lifetimes). Page layout follows
 `../../../Lambda-opus/vibe/radiant/Radiant_Layout_Paged_Media.md` §1.3 and §3.2;
 `../../../Lambda-opus/vibe/impl/Radiant_Impl_Paged_Integration.md` §7 retains the
 historical P7 measurements. No formal language/design ruling changed.
+
+## 2026-12-12 composition qualification
+
+Four alternating release batches of seven samples per host compared Radiant
+`ada7170` with the pre-reservation `ead8d2a` pagination source adapted to
+the current headers. The two archives differed only in the pagination object
+(D9.1.3v2). Median composition time was 0.940 vs 0.957 ms/page at 21 pages
+and 0.742 vs 0.777 ms/page at 300 pages. Geometry and glyph digests matched
+in every sample (D5.5.1). The commands and archive checks are in
+`temp/radiant-pdf-svg-paged/`. See the
+[RI-050 resolution](<../Radiant_Issue_Ledger (fixed).md#ri-050>).
 
 ## Active continuation milestone
 
@@ -392,15 +403,14 @@ otherwise identical linked objects/flags. The original raw run was preserved.
 3. Column-attached/multi-sequence deferred-float scheduling and named-page width
    transitions through percentage-containing or independent formatting contexts.
    Backward reservation convergence remains bounded by the caller's pass budget.
-4. Owner-side root-cause resolution of RI-052/RI-051, the measured RI-050
-   composition slowdown, and Lambda-owned LR12-50, then wider P7 qualification.
-   Keep their reference/assertion evidence intact until the owning cause is repaired.
+4. Qualify wider P7 export profiles beyond the current suite. The six original
+   RI-051 failures and Lambda-owned LR12-50 fixture discovery are resolved.
+   The issue ledgers track RI-052 and LI-094 separately.
 5. Platform qualification beyond this macOS host. Fresh release receipts do not
    replace the lost historical archive or establish its old targets.
 
 The current finite continuation milestone is qualified on macOS. Resume from the
 remaining profiles above; do not repeat completed gates unless the source changes.
-Keep the earlier RI-050 regression, known integration failures and wider platform
-gates open until their own causes and evidence are resolved. Preserve known red
-integration profiles. Keep performance, historical and platform claims separate
-from focused native delivery.
+Wider platform gates and the remaining integration failures require their own
+qualification. The published timing comparison applies to the specified two
+workloads on macOS.

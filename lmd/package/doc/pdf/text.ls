@@ -182,13 +182,15 @@ fn _move(st, tx, ty) any^ {
 // Emission
 // ============================================================
 
-fn _emit_text(st, ctm, page_h, content, run_advance) any^ {
-    if (content == "" or content == null) { null }
+fn _emit_text(st, ctm, page_h, source_text, run_advance) any^ {
+    if (source_text == "" or source_text == null) { null }
     else if (st.render_mode == 3) {
         // mode 3: invisible text — do not emit a paint, but keep state.
         null
     }
     else {
+        // PDF glyph codes can fall back to U+0000, which SVG/XML cannot serialize.
+        let content = replace(source_text, chr(0), chr(65533))
         let fi = st.font_info
         let family = if (fi) fi.family else "sans-serif"
         let weight = if (fi) fi.weight else "normal"

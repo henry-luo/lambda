@@ -604,19 +604,7 @@ and text-control state transitions. Reproduction and capture are in
 
 <a id="ri-241"></a>
 
-### RI-241 — Automatic SVG export clips diagrams to the initial viewport
-
-**Status:** Open, observed 2026-11-25. **Owner:** Radiant continuous export
-(D9.1.3v2, D9.5.6v2).
-
-Run `./lambda.exe render test/lambda/graph/upstream/d2/flow.d2 -o temp/graph-flow.svg`
-using Lambda `9d907361f3` with the upstream graph fixes. The output SVG viewBox is
-1250 × 850 CSS px and contains a clip at the initial 1200 × 800 viewport.
-The graph starts at y = 20 and its measured height is 940.8 px.
-The final nodes and their links fall past the clip. Automatic export should
-include the graph's visible extent. The reference test supplies explicit
-dimensions that fit its fixtures, so this issue does not block that test.
-The extent and root clip behavior in continuous export need owner-side tracing.
+- [RI-241 — Automatic SVG export clips diagrams to the initial viewport](<Radiant_Issue_Ledger (fixed).md#ri-241>).
 
 <a id="ri-239"></a>
 
@@ -1476,91 +1464,11 @@ change was needed (**CSS 2.1 §17.5.3**; ownership **D9.1.3v2**).
 
 <a id="ri-051"></a>
 
-### RI-051 — Current full PDF/export qualification retains six unchanged failures
-
-**Status:** open, qualification limitation, 2026-11-12. Ownership of native
-qualification: **D9.1.1v4 / D9.1.3v2**; underlying causes are **unconfirmed**
-except the Lambda-owned archive sentinel recorded as LR12-50.
-
-The current 472-case PDF/export inventory completes with 466 passes and six
-failures: inside image marker raster parity, background shorthand SVG resource
-text, grid font-unit SVG geometry, RTL two-line clamp raster parity, four Ghent
-ReadMes import baseline rows, and the archive sentinel rejected by the independent
-reference reader. Each exact failure message reproduces with pagination source
-from `340ad59` and otherwise identical current objects, headers and flags. The
-four WebGL cases pass with normal macOS graphics access after their first sandbox
-run stalled creating its hidden context. All 472 case names are accounted for;
-the interrupted raw run is preserved rather than rewritten as passing XML.
-
-Reproduction and evidence in Lambda-opus: `temp/paged-p7-integration/pdf.log`,
-`pdf-gpu.xml`, `pdf-control.xml`, `pdf-summary.json`, `receipt.json` and
-`control/receipt.json`. Both original and isolated-copy PDF baseline hashes are
-unchanged. Current native core controls under Radiant's `temp/paged-p7-final/`
-pass separately. This blocks full P7 PDF/export closure, not the delivered native
-float/width increments. Do not reset references or change tolerances to close it.
-
-Continuation evidence: Lambda-opus `temp/paged-advanced-integration/pdf.xml`
-reruns 90 affected PDF/FO/native cases including these six failure controls:
-84 pass and the six exact failure-message profiles still match `pdf-control.xml`.
-Both baseline copies remain unchanged. Radiant
-`temp/paged-advanced-final/report.json` passes ten independent export controls.
-This subset does not replace the earlier 472-case inventory.
-
-Reservation/nested-row continuation: Lambda-opus
-`temp/paged-reservations-integration-final/pdf.xml` remains 84/90 with exactly the
-previous six failure messages and unchanged baseline copies. Radiant
-`temp/paged-reservations-final/report.json` passes sixteen independent exported
-controls. RI-051 remains open; no protected references were changed.
+- [RI-051 — Six PDF/export qualification failures](<Radiant_Issue_Ledger (fixed).md#ri-051>).
 
 <a id="ri-050"></a>
 
-### RI-050 — Reservation/nested-row pagination increment increases composition cost
-
-**Status:** open, performance qualification limitation, 2026-11-12. Native
-ownership: **D9.1.1v4 / D9.1.3v2**. The cause within `layout_paged.cpp` is
-**unconfirmed**; no timing workaround or workload change was made.
-
-On unchanged optimized 21/300-page ordinary-flow workloads, four alternating
-before/after pairs (28 samples per host/workload after two warmups per run) show
-about 6% more composition time. A control rebuild replaces only
-`layout_paged.cpp` with source from `ead8d2a`; every other current archive object,
-benchmark client and link input is held constant. The archive symbol index
-necessarily changes with its replaced object. Exact published geometry/glyph
-FNV digests agree in every sample.
-
-Median ms/page: 21 pages 0.901476 before / 0.955524 after (1.05995 ratio);
-300 pages 0.781150 / 0.827102 (1.05883). Parsing, export, hashing and edition
-retirement are excluded. A separate archived-host comparison also observed
-about 5%; the held-object control is the stronger attribution evidence.
-
-Reproduce from Radiant: run each of
-`temp/paged-reservations-causal-control/{before,after}` with
-`temp/paged-reservations-final/composition-{21,300}.html` and sample count `7`,
-alternating order. `temp/paged-reservations-causal-control/` holds the original
-source, compiler/link arguments, object/archive checks, executables, raw samples,
-`receipt.json` and `report.json`. Current correctness is separately qualified by
-82 focused cases, 1,010 native passes, 4,481 layout passes and sixteen exact
-export controls. This blocks a current performance no-regression claim, not the
-verified reservation/row behavior. The lost historical P7 archive waiver does
-not waive this new measured difference.
-
-**Partial repair, 2026-11-22.** Release profiles found that ordinary lines
-queried fragment ancestry even when they had no width override. The line
-start now checks for the override first. Consecutive width queries reuse the
-last matching record's array index, and an open inline run keeps the
-admission result for the rest of that run (**D5.5.1 / D9.1.3v2**).
-
-Four alternating release batches of seven samples per host put the current
-repair at 0.741 and 0.592 ms/page for 21 and 300 pages, down from 0.756 and
-0.618 ms/page before this repair. Both workloads retain their exact page and
-glyph digests. The reconstructed pre-reservation control is at 0.726 and
-0.618 ms/page in that batch, with greater variance on the 300-page workload.
-The 21-page cost still exceeds the old control by about 2%. The older source
-needed mechanical field-access updates for today's headers. An adaptive-track
-entry point absent from the old source aborts if called by either control.
-All 126 owner fragmentation tests pass. See
-`temp/radiant-ordinary-fixes/composition-admission-summary.json` and
-`final-paged.log` in the same directory.
+- [RI-050 — Reservation/nested-row pagination increment increases composition cost](<Radiant_Issue_Ledger (fixed).md#ri-050>).
 
 <a id="ri-048"></a>
 
