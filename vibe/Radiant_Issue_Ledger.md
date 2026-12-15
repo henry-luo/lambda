@@ -20,6 +20,10 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-326"></a>
+
+- [RI-326 — Scene3D retains local texture pixels across scene changes](<Radiant_Issue_Ledger (fixed).md#ri-326>).
+
 <a id="ri-325"></a>
 
 - [RI-325 — Instanced shader meshes without matrices run on the CPU on macOS](<Radiant_Issue_Ledger (fixed).md#ri-325>).

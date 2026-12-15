@@ -174,6 +174,46 @@ All 126 owner fragmentation tests pass. See
 `temp/radiant-ordinary-fixes/composition-admission-summary.json` and
 `final-paged.log` in the same directory.
 
+<a id="ri-326"></a>
+
+### RI-326 — Scene3D retains local texture pixels across scene changes
+
+**Fixed on 2026-12-16.** Radiant owns Scene3D texture acquisition in
+`radiant/radiant/scene3d/scene3d.cpp` (D9.1.1v4, D9.1.3v2). The issue
+blocked switching to Planted Tank in Homer Marine. It no longer blocks
+the tested routes.
+
+In the Homer checkout, use a fresh save directory and the normal process
+memory limits. The regression visits Hero, Aquaria and Tropical Reef, then
+Planted Tank twice with a visit to Nano Reef in between.
+
+```sh
+mkdir -p marine/temp
+HOMER_MARINE_DIR="$(mktemp -d "$PWD/marine/temp/planted.XXXXXX")" \
+  LAMBDA_ROOT="$PWD/../Lambda-opus" LAMBDA_HEADLESS_GLFW_WINDOW=1 \
+  LAMBDA_AUDIO_OUTPUT=offline MEMTRACK_MODE=STATS LAMBDA_MEMORY_STATS=1 \
+  ./homer_marine.sh --headless --event-file "$PWD/marine/tests/planted-switch.json"
+```
+
+The viewer should paint each tank and release the decoded local pixels once
+the GPU owns its textures. Instead, the window image cache held pixels from
+previous scenes. At 2400 × 1000 the image allocator refused a later decode
+with `limit_exceeded`, followed by texture acquisition errors and exit 1.
+The affected image varied with the visit order. The limit was on tracked
+process memory (D5.2.2), independent of the scene GPU budget.
+
+`Scene3dBuild` now owns the local and inline image cache for an upload
+batch. The base and authored mip levels stay together until upload finishes.
+At high memory pressure the next texture releases completed uploads first.
+The build destructor cleans up on success and failure. HTTP resources keep
+the document's live request handling.
+
+Focused checks with tracking enabled passed 16/16 in the Marine replay and
+32/32 in Aquaria's `all-scenes-wide.json`. A separate eight-switch debug
+replay failed before the fix at a tracked peak of 882 MiB. With build-owned
+decodes it passed at 617 MiB on the same workload. No limits, texture
+dimensions or effects changed. The full Radiant baseline was not run.
+
 <a id="ri-325"></a>
 
 ### RI-325 — Instanced shader meshes without matrices run on the CPU on macOS
