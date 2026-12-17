@@ -7359,7 +7359,7 @@ Item fn_parse3(Item str_item, Item grammar_item, Item rule_item) {
     return fn_parse_grammar(str_item, grammar_item.type, rule_item);
 }
 
-static Item copy_parsed_value(Item value);
+Item copy_parsed_value(Item value);
 
 class ScopedValueParse {
     Pool* pool_;
@@ -12262,7 +12262,7 @@ static Item clone_mutable_item(Item value, MutableCloneContext* clone_ctx) {
     }
 }
 
-static Item copy_parsed_value(Item value) {
+Item copy_parsed_value(Item value) {
     MutableCloneContext clone_ctx = mutable_clone_context_new();
     if (!clone_ctx.visited) return ItemError;
     clone_ctx.owned_parse = true;

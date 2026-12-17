@@ -66,7 +66,7 @@ extern "C" Item js_get_key_default(Item object, Item key);
 #endif
 
 static __thread LambdaCompilerTiming g_last_lambda_compiler_timing;
-static int g_compiler_timing_enabled = -1;
+static thread_local int g_compiler_timing_enabled = -1;
 
 // The compiler report samples this before execution. A fresh CLI process
 // makes ru_maxrss a peak through compilation, including MIR's own allocator.
@@ -1652,7 +1652,7 @@ static bool interp_force_jit_script(Script* script, Runtime* runtime,bool preser
     if(preserve_live_slab)log_debug("interp: resident native exports file=%s",
         script->reference ? script->reference : "<unknown>");
     else {
-        interp_run_stats()->scripts_fallback++;
+        __atomic_fetch_add(&interp_run_stats()->scripts_fallback, 1, __ATOMIC_RELAXED);
         log_debug("interp: demoted dependency file=%s to MIR fallback",
             script->reference ? script->reference : "<unknown>");
     }
@@ -1704,7 +1704,7 @@ static bool lambda_prepare_ast_interpreter(Transpiler* tp) {
 static bool interp_reject_forced_fallback(Transpiler* tp, const char* path) {
     if (lambda_tier_selected() != LAMBDA_TIER_INTERP) return false;
     // explicit T0 is an execution constraint, including cached import templates
-    interp_run_stats()->scripts_excluded++;
+    __atomic_fetch_add(&interp_run_stats()->scripts_excluded, 1, __ATOMIC_RELAXED);
     const char* kind = interp_node_kind_name(tp->interp_reject_kind);
     log_error("interp: unsupported file=%s reason=node:%s",
         path ? path : "<unknown>", kind);
@@ -2025,7 +2025,7 @@ void transpile_script(Transpiler *tp, Script* script, const char* script_path) {
             if (own_timing_enabled) lambda_own_timing_leave(&own_timing);
             return;
         }
-        interp_run_stats()->scripts_fallback++;
+        __atomic_fetch_add(&interp_run_stats()->scripts_fallback, 1, __ATOMIC_RELAXED);
         log_debug("interp: fallback file=%s reason=node:%s",
             script_path, interp_node_kind_name(tp->interp_reject_kind));
 #ifndef LAMBDA_NO_MIR
@@ -3095,7 +3095,21 @@ void runner_setup_context(Runner* runner) {
         arraylist_free(runtime_type_list(runner->runtime));
     }
     runtime_set_type_list(runner->runtime, next_type_list);
-    ctx->pool = runner->script->pool;
+    // Cached script shells borrow the same AST pool. Runtime setup writes
+    // mutable data (notably the validator and its hash tables). Concurrent
+    // workers must never allocate that data in the shared script arena.
+    if (runner->runtime->thread_worker || runner->script->cache_template) {
+        if (!ctx->ast_pool)
+            ctx->ast_pool = mem_pool_create(NULL, MEM_ROLE_AST, "runtime.ast");
+        if (!ctx->ast_pool) {
+            log_error("runtime-context: failed to allocate private AST pool");
+            runner->context = NULL;
+            return;
+        }
+        ctx->pool = ctx->ast_pool;
+    } else {
+        ctx->pool = runner->script->pool;
+    }
     ctx->type_list = next_type_list;
 
     ctx->type_info = type_info;
@@ -3353,8 +3367,9 @@ Input* execute_script_and_create_output(Runner* runner, bool run_main) {
 extern "C" void dom_set_runtime_cleanup_hook(void (*fn)(Runtime*));
 extern "C" void jube_register_builtin_modules(void);
 
-void runtime_init(Runtime* runtime) {
+static void runtime_init_impl(Runtime* runtime, bool worker) {
     memset(runtime, 0, sizeof(Runtime));
+    runtime->thread_worker = worker;
     runtime->scripts = arraylist_new(16);
     runtime->loaded_script_index = RuntimeLoadedScriptIndex::create(64);
     runtime->max_errors = 10;  // default error threshold
@@ -3377,6 +3392,8 @@ void runtime_init(Runtime* runtime) {
     }
 #endif
 
+    // The parent already installed the process-wide providers.
+    if (worker) return;
     // The CLI creates a short-lived selector Runtime before some language
     // subcommands create their execution Runtime. Keep the registry lazy so
     // that selector never owns a module-registry allocation it cannot use;
@@ -3391,6 +3408,9 @@ void runtime_init(Runtime* runtime) {
 #endif
     dom_set_runtime_cleanup_hook(runtime_cleanup);  // wire DOM-layer cleanup hook
 }
+
+void runtime_init(Runtime* runtime) { runtime_init_impl(runtime, false); }
+void runtime_init_worker(Runtime* runtime) { runtime_init_impl(runtime, true); }
 
 void runtime_set_ui_result_input(Runtime* runtime, Input* input) {
     if (!runtime) return;
@@ -3898,7 +3918,7 @@ void runtime_reset_heap(Runtime* runtime) {
         if (runtime->js_runtime_used) {
             js_event_loop_shutdown();
     #ifndef LAMBDA_NO_TASKS
-        if (!lambda_uv_is_host_owned()) lambda_uv_cleanup();
+        if (!runtime->thread_worker && !lambda_uv_is_host_owned()) lambda_uv_cleanup();
 #endif
             runtime->js_runtime_used = false;
         }
@@ -3910,7 +3930,7 @@ void runtime_reset_heap(Runtime* runtime) {
 
         // Batch heap replacement invalidates module-owned callback Items just
         // as final runtime teardown does; release those roots before the GC.
-        jube_notify_heap_cleanup(runtime_heap(runtime));
+        if (!runtime->thread_worker) jube_notify_heap_cleanup(runtime_heap(runtime));
         // Module bindings and ICs are context-owned slabs.  Drop their precise
         // root registrations and bulk-clear them while the old heap is still
         // current; the next module instantiation re-registers once.
@@ -4013,18 +4033,19 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
     // The Radiant host owns the shared libuv loop across document and script
     // runtimes; retiring either one must leave other realms' handles live.
     // Dump profiling data if enabled (before freeing anything)
-    profile_dump_to_file();
+    if (!runtime->thread_worker) {
+        profile_dump_to_file();
 #ifndef LAMBDA_NO_JS
-    js_opt_trace_dump();
+        js_opt_trace_dump();
 #endif
-
-    js_canvas_cleanup();
+        js_canvas_cleanup();
+    }
     module_registry_cleanup_for_runtime(runtime);
     TemplateRegistry* template_registry = runtime->eval_context
         ? runtime->eval_context->template_registry : NULL;
     if (runtime->eval_context) runtime->eval_context->template_registry = NULL;
     template_registry_destroy(template_registry);
-    js_fetch_reset();
+    if (!runtime->thread_worker) js_fetch_reset();
 
     bool event_loop_cleaned = false;
 
@@ -4042,11 +4063,11 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
 
         if (js_runtime_state_for(cleanup_context)) js_event_loop_shutdown();
 #ifndef LAMBDA_NO_TASKS
-        if (!lambda_uv_is_host_owned()) lambda_uv_cleanup();
+        if (!runtime->thread_worker && !lambda_uv_is_host_owned()) lambda_uv_cleanup();
 #endif
         event_loop_cleaned = true;
 
-        dom_shutdown();
+        if (!runtime->thread_worker) dom_shutdown();
         if (runtime->dom_doc) {
             // A refused document close leaves native owners live; stop before freeing their heap.
             if (!lambda_document_cleanup(runtime->dom_doc))
@@ -4067,12 +4088,14 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
         // Jube module globals and interface records are process-global, but
         // their namespace, prototype, and method roots belong to this heap.
         // Reset both before this Runtime is retired.
-        jube_modules_runtime_reset();
-        jube_interface_runtime_reset();
+        if (!runtime->thread_worker) {
+            jube_modules_runtime_reset();
+            jube_interface_runtime_reset();
+        }
 
         // Jube modules may cache heap-owned callbacks across repeated page
         // interactions; release those roots before this heap disappears.
-        jube_notify_heap_cleanup(runtime_heap(runtime));
+        if (!runtime->thread_worker) jube_notify_heap_cleanup(runtime_heap(runtime));
 
         print_heap_entries();
         check_memory_leak();
@@ -4117,7 +4140,7 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
     } else {
         // A scheduler or native owner can exist before the first heap is created.
         if (cleanup_owner) runtime_release_tasks_and_resources(runtime, cleanup_owner);
-        dom_shutdown();
+        if (!runtime->thread_worker) dom_shutdown();
         if (runtime->dom_doc) {
             if (!lambda_document_cleanup(runtime->dom_doc))
                 return RUNTIME_CLEANUP_INCOMPLETE;
@@ -4131,7 +4154,7 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
             js_event_loop_shutdown();
         }
 #ifndef LAMBDA_NO_TASKS
-        if (!lambda_uv_is_host_owned()) lambda_uv_cleanup();
+        if (!runtime->thread_worker && !lambda_uv_is_host_owned()) lambda_uv_cleanup();
 #endif
     }
     if (runtime->eval_context) {
@@ -4147,10 +4170,12 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
         // core capsules are evaluator-owned, independently of the optional JS capsule.
         context_capsule_destroy_all(retiring_context);
         if (!eval_context_shutdown(retiring_context)) return RUNTIME_CLEANUP_INCOMPLETE;
+        if (retiring_context->ast_pool) pool_destroy(retiring_context->ast_pool);
         mem_free(runtime->eval_context);
         runtime->eval_context = NULL;
     }
-    lambda_stack_cleanup();
+    if (runtime->thread_worker) lambda_stack_detach_thread();
+    else lambda_stack_cleanup();
 #ifndef LAMBDA_NO_RESOURCE_CACHE
 #endif
     runtime_free_all_scripts(runtime);

@@ -3829,7 +3829,10 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
         char name[64];
         snprintf(name, sizeof(name), "mvp_%u_%s", i, f->ast->name ? f->ast->name->chars : "fn");
         f->name = name_pool_create_name(m->tp->name_pool, name)->chars;
-        if (satellite_entry || signature->is_public || mvp_function_expression(f->ast) || f->ast->is_that_predicate || f->method_owner) {
+        // A private procedure escaping through start needs the same stable
+        // entry name when the worker resolves it in its own module (S13.1.3v2).
+        if ((f->boxed_entry && f->ast->node_type == AST_NODE_PROC) ||
+                satellite_entry || signature->is_public || mvp_function_expression(f->ast) || f->ast->is_that_predicate || f->method_owner) {
             StrBuf* exported = strbuf_new_cap(64);
             write_fn_name_ex(exported, f->ast, NULL, "_b");
             f->name = name_pool_create_name(m->tp->name_pool, exported->str)->chars;
@@ -4249,8 +4252,8 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
             break;
         case AST_NODE_START: {
             AstStartNode* start = (AstStartNode*)node;
-            if (!start->call || start->mode != START_MODE_TASK)
-                return mvp_reject(m, node, "task launch requires the implemented shared-context mode");
+            if (!start->call || start->mode == START_MODE_PROCESS)
+                return mvp_reject(m, node, "process workers are not implemented");
             break;
         }
         case AST_NODE_CRUD_STAM: break;

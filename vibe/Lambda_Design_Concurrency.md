@@ -509,6 +509,18 @@ v3 keeps v2's compilation strategy (may-await closure → resumable state machin
 
 ### 10.6 The multicore roadmap: worker isolates, Stage A (fn, fork-join), then Stage B (pn tasks, M:N)
 
+**Implementation status, 2026-12-17.** The first S13.1.3v2 thread worker
+runs a named module procedure in a private Runtime on a dedicated OS thread.
+A task record in the launching scheduler owns its join. A libuv async signal
+schedules completion on that scheduler. Each direction uses a bounded queue
+of detached data snapshots, and the receiver reconstructs values in its own
+heap (D6.3.3). No GC roots cross heaps. A direct handle argument gives the
+worker a send-only address. The procedure's own handle supports the ordinary
+wait, select, cancellation and scope rules. See `doc/Lambda_Concurrency.md`
+for the data subset. General closure transfer, mutable host services,
+process workers and K32 graph sharing remain open. In particular O-D and the
+aliasing audit still gate sharing of pointer-bearing immutable values.
+
 *[K15v2, 2026-10-05: **Stage B is withdrawn as a road.** M:N of parked tasks over a thread pool would migrate native stacks (activations), the bill §10.5 warned about; worker isolates (K31) and Stage A deliver multicore without it. K7 and K31 stand.]*
 
 **Committed goal (user): real multi-core utilization, including for pure `fn`s — internal, never user-visible.**

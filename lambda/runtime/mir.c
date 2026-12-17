@@ -41,7 +41,7 @@ bool lambda_mir_interp_requested(void) {
 
 static struct hashmap* func_map = NULL;
 static uv_once_t func_map_once = UV_ONCE_INIT;
-static int g_lambda_lazy_mir = -1;
+static __thread int g_lambda_lazy_mir = -1;
 
 int lambda_mir_lazy_enabled(void) {
     if (g_lambda_lazy_mir < 0) {
@@ -201,16 +201,29 @@ bool jit_import_get_metadata(const char* name, JitImportMetadata* metadata) {
     return true;
 }
 
+static void free_dynamic_import(void* item) {
+    mem_free((void*)((JitImport*)item)->name);
+}
+
 void register_dynamic_import(const char *name, void *addr) {
     if (!dynamic_import_map) {
-        dynamic_import_map = func_obj_new(64);
+        dynamic_import_map = func_obj_new_with_free(64, free_dynamic_import);
     }
     log_debug("register dynamic import: %s -> %p", name, addr);
     // Dynamically linked generated functions can allocate and re-enter user
     // code, so they must never inherit a NO_GC classification by default.
-    JitImport entry = {(char*)name, (fn_ptr)addr,
+    JitImport entry = {mem_strdup(name, MEM_CAT_EVAL), (fn_ptr)addr,
         {JIT_EFFECT_MAY_GC, JIT_REENTRY_YES, JIT_VALUE_UNKNOWN, 0}};
-    hashmap_set(dynamic_import_map, &entry);
+    if (!entry.name) return;
+    const void* previous = hashmap_set(dynamic_import_map, &entry);
+    if (previous) free_dynamic_import((void*)previous);
+    else if (hashmap_oom(dynamic_import_map)) free_dynamic_import(&entry);
+}
+
+// A short-lived worker cannot reuse its TLS table after it exits.
+void release_thread_dynamic_imports(void) {
+    if (dynamic_import_map) hashmap_free(dynamic_import_map);
+    dynamic_import_map = NULL;
 }
 
 void clear_dynamic_imports(void) {

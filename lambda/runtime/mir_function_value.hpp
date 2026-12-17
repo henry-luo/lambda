@@ -407,6 +407,11 @@ static inline MIR_reg_t em_start_task(MirEmitter* em, AstStartNode* start,
         check_arguments(em->call_owner, arguments);
     } else arguments = em_call_0(em, "list", MIR_T_P, true);
     if (em->root_call_value) em->root_call_value(em->call_owner, arguments, JIT_VALUE_RAW_GC_POINTER);
+    if (start->mode == START_MODE_THREAD)
+        return em_call_3(em, "lambda_task_start_thread", MIR_T_I64,
+            MIR_T_I64, MIR_new_reg_op(em->ctx, function.reg),
+            MIR_T_P, MIR_new_reg_op(em->ctx, arguments),
+            MIR_T_I64, MIR_new_int_op(em->ctx, (start->escapes ? 1 : 0) | (start->document_owner ? 2 : 0)), true);
     if (start->document_owner)
         return em_call_2(em, "lambda_task_start_document", MIR_T_I64,
             MIR_T_I64, MIR_new_reg_op(em->ctx, function.reg),

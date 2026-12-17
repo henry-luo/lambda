@@ -97,6 +97,7 @@ void lambda_concurrency_set_promise_bridge(LambdaPromiseIsFn is_promise,
     LambdaPromiseWaitFn wait_promise, LambdaHandleToPromiseFn handle_to_promise);
 
 Item lambda_task_start_function(Item function, List* args);
+Item lambda_task_start_thread(Item function, List* args, int64_t flags);
 Item lambda_task_start_function_scoped(Item function, List* args, bool escapes);
 // S13.3.1v2 `start(..., {owner: 'document'})`: the UI layer installs the probe
 // naming the running document, and releases a document's tasks when it is

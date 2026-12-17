@@ -57,6 +57,37 @@ pn main() {
 
 `sleep(ms)` parks the current task on the shared timer queue. Every operation that can fail — `wait`, `sleep`, `send`, `receive`, `select` — returns `T^`, so the caller engages the error with `^` or one of the other forms in [Timeouts and Cancellation](#timeouts-and-cancellation).
 
+### Thread workers
+
+Use `mode: 'thread'` for independent CPU work. A named module procedure starts
+on its own OS thread. It has a private runtime, heap, scheduler and event loop.
+The caller can keep working immediately, then `wait` for the result.
+
+```lambda
+pn scale(samples, factor) { return samples * factor }
+
+pn main() {
+    let a = start(scale, [[1.25, 2.5], 2], {mode: 'thread'})^
+    let b = start(scale, [[3, 5], 4], {mode: 'thread'})^
+    return [wait(a)^, wait(b)^]
+}
+```
+
+The worker initializes the defining module and its imports independently.
+Keep that module small and pass inputs explicitly. Use a top-level `pn`
+without lexical captures. It can call ordinary `fn`s. Auto mode JIT-compiles
+the worker module. Explicit interpreter mode stays interpreted.
+
+Arguments, messages and results are copied. Supported data includes scalar
+numbers, booleans, null, strings, symbols, binary values, dates, arrays,
+numeric buffers and plain maps. Closures, host objects, virtual collections
+and nested handles are outside this data subset. A task handle passed as a
+direct argument, for example `self()`, gives the worker a send-only reply
+address. Keep the original worker handle for `wait`, `select` and `cancel`.
+Cancellation is cooperative. Scope exit joins the native thread before
+releasing its resources. Worker failures reach `wait` as errors. A native
+fault can still terminate the process (S13.1.3v2–S13.1.5).
+
 ## Colorless Calls
 
 A procedure that suspends is called like any other: each task runs on a stack of its own, so a park pauses the task where it is, however deep in its calls, and nothing at the call site changes (S13.1.2v2). This holds in the interpreter and in compiled code alike. A direct call through several ordinary `pn` frames can suspend without any annotation:
@@ -360,7 +391,7 @@ See [Lambda_Modules.md](Lambda_Modules.md) for importing JavaScript modules and 
 
 | Function | Result | Behavior |
 |----------|--------|----------|
-| `start(target, args = [], options = {})` | handle | Start a child procedure without blocking. `target` is a `pn`, `args` an array. `options.mode` is `'task'` (default); `'thread'` and `'process'` are compile error E501, *not implemented yet*. `options.owner: 'document'` (S13.3.1v2) makes the running document the owner; outside a document it is error 312. |
+| `start(target, args = [], options = {})` | handle | Start a child procedure without blocking. `target` is a `pn`, `args` an array. `options.mode` accepts `'task'` (default) and `'thread'`. `'process'` still reports E501. `options.owner: 'document'` (S13.3.1v2) makes the running document the owner; outside a document it is error 312. |
 | `wait(handle)` | `T^` | Park until the task finishes; yield its value or its error. |
 | `wait(handle, timeout: ms)` | `T^` | As above, but give up after `ms` with error 310; the task keeps running. |
 | `select(h1, h2, …, timeout: ms)` | `handle^E` | Park until one handle completes and yield it. |
@@ -381,7 +412,8 @@ Error codes: 310 *task wait timed out*, 319 *task cancelled*, 320 *task mailbox 
 | Feature | Status |
 |---|---|
 | Tasks, mailboxes, `select`, timeouts, cancellation, structured scope | Implemented (S13.1–S13.3) |
-| Isolated workers: `mode: 'thread'` and `mode: 'process'` | Not yet implemented — compile error E501 (S13.1.3v2) |
+| `mode: 'thread'` | Named procedures and copied data, with task handles and bounded messaging (S13.1.3v2) |
+| `mode: 'process'` | Compile error E501 |
 | Pairwise, bit-reproducible numeric reductions | Not yet implemented (S13.4.1) |
 | Parallel stream pipelines | Not yet implemented; streams themselves are pending (S13.4.2, S14.3) |
 | Value-producing handler over a procedure call | Should be a compile error (S7.6.7v4); currently compiles and yields `null` |

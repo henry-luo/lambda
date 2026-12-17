@@ -65,7 +65,10 @@ static LambdaTier g_lambda_tier = LAMBDA_TIER_AUTO;
 
 static InterpState* interp_current_state(void);
 
-LambdaTier lambda_tier_selected(void) { return g_lambda_tier; }
+// An isolate can compile its own entry module without changing the host tier.
+static thread_local bool worker_jit;
+void interp_worker_jit(bool enable) { worker_jit = enable; }
+LambdaTier lambda_tier_selected(void) { return worker_jit ? LAMBDA_TIER_JIT : g_lambda_tier; }
 void lambda_tier_set(LambdaTier tier) {
 #ifdef LAMBDA_NO_MIR
     if (tier != LAMBDA_TIER_INTERP) {
@@ -4638,9 +4641,8 @@ static Item eval_element(InterpFrame* f, AstElementNode* node) {
 static Item eval_start(InterpFrame* f, AstStartNode* start_node) {
     LambdaAstCallNode* call = start_node ? start_node->call : NULL;
     if (!call) return ItemNull;
-    if (start_node->mode != START_MODE_TASK) {
-        // Worker modes require a separate isolate launcher; never degrade an
-        // accepted thread/process request into a same-context task.
+    if (start_node->mode == START_MODE_PROCESS) {
+        // Process isolation still requires its own launcher.
         log_error("concurrency start: unsupported launch mode %d", (int)start_node->mode);
         return ItemNull;
     }
@@ -4657,6 +4659,10 @@ static Item eval_start(InterpFrame* f, AstStartNode* start_node) {
         args.set((Item){.item = (uint64_t)(uintptr_t)items});
     } else {
         args.set(interp_ptr_item(list()));
+    }
+    if (start_node->mode == START_MODE_THREAD) {
+        return lambda_task_start_thread(function.get(), (List*)(uintptr_t)args.get().item,
+            (start_node->escapes ? 1 : 0) | (start_node->document_owner ? 2 : 0));
     }
     if (start_node->document_owner) {
         // S13.3.1v2: the running document owns it; no scope registers it
@@ -7978,8 +7984,8 @@ Item interp_run_on_large_stack(EvalContext* eval, InterpLargeStackCall call,
 }
 #endif
 
-Item interp_call_module_export(Runtime* runtime, Script* module,
-        const char* export_name, const Item* args, int argc) {
+static Item module_callable(Runtime* runtime, Script* module, const char* export_name,
+        int argc, bool allow_private) {
     if (!runtime || !module || !module->ast_root || !export_name || argc < 0 ||
             argc > LAMBDA_MAX_FUNCTION_ARGS) {
         log_error("document-transform: invalid module export invocation");
@@ -8004,7 +8010,7 @@ Item interp_call_module_export(Runtime* runtime, Script* module,
                 node->node_type == AST_NODE_PROC) {
             AstFuncNode* function = (AstFuncNode*)node;
             TypeFunc* signature = (TypeFunc*)function->type;
-            if (signature && signature->is_public && function->name &&
+            if (signature && (allow_private || signature->is_public) && function->name &&
                     strcmp(function->name->chars, export_name) == 0) {
                 export_function = function;
                 // Cached AST clones rebind this scope, not AstFuncNode::entry.
@@ -8050,7 +8056,7 @@ Item interp_call_module_export(Runtime* runtime, Script* module,
         Rooted<Item> callable(roots, ItemError);
 #endif
         if (get_type_id(callable.get()) != LMD_TYPE_FUNC) return ItemError;
-        return interp_call_runtime_function(runtime, callable.get().function, args, argc);
+        return callable.get();
     }
     RuntimeModuleStateScope module_state(eval_context);
     if (!module_state.activate(module->module_state_id)) {
@@ -8065,6 +8071,18 @@ Item interp_call_module_export(Runtime* runtime, Script* module,
         log_error("document-transform: export '%s' is not callable", export_name);
         return ItemError;
     }
+    return callable.get();
+}
+
+Item interp_worker_procedure(Runtime* runtime, Script* module, const char* name, int argc) {
+    return module_callable(runtime, module, name, argc, true);
+}
+
+Item interp_call_module_export(Runtime* runtime, Script* module,
+        const char* export_name, const Item* args, int argc) {
+    RootFrame roots(1);
+    Rooted<Item> callable(roots, module_callable(runtime, module, export_name, argc, false));
+    if (get_type_id(callable.get()) != LMD_TYPE_FUNC) return ItemError;
     return interp_call_runtime_function(runtime, callable.get().function, args, argc);
 }
 
@@ -9281,8 +9299,10 @@ static Item interp_run_nodes(Runner* runner, bool run_main,
         url_destroy(runner->context->cwd);
         runner->context->cwd = NULL;
     }
-    g_interp_stats.scripts_executed++;
-    g_interp_stats.nodes_evaluated += st.node_count;
+    // Main modules may themselves run on a large-stack helper thread.
+    // Preserve process totals while independent workers finish concurrently.
+    __atomic_fetch_add(&g_interp_stats.scripts_executed, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&g_interp_stats.nodes_evaluated, st.node_count, __ATOMIC_RELAXED);
     log_debug("interp: executed script='%s' nodes=%llu depth_used=%u",
         script->reference ? script->reference : "<none>",
         (unsigned long long)st.node_count, st.depth_limit - st.depth);

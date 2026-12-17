@@ -626,7 +626,7 @@ static void register_module_pub_fns(AstImportNode* imp, Script* dependency) {
                 if (fn_ptr) {
                     StrBuf* reg_name = strbuf_new_cap(64);
                     write_fn_name_for_script_ex(reg_name, fn_node, dependency, "_b");
-                    register_dynamic_import(raw_strdup(reg_name->str), fn_ptr); // RAWALLOC_OK: MIR manages param name lifetime
+                    register_dynamic_import(reg_name->str, fn_ptr);
                     log_debug("mir: registered import wrapper fn: %s -> %p", reg_name->str, fn_ptr);
                     strbuf_free(reg_name);
                 }
@@ -656,7 +656,7 @@ static void register_module_pub_fns(AstImportNode* imp, Script* dependency) {
                         bss_item = find_import(dependency->jit_context, local_key->str);
                     }
                     if (bss_item && bss_item->addr) {
-                        register_dynamic_import(raw_strdup(import_key->str), bss_item->addr); // RAWALLOC_OK: MIR manages param name lifetime
+                        register_dynamic_import(import_key->str, bss_item->addr);
                         log_debug("mir: registered import var BSS: %s -> %p", import_key->str, bss_item->addr);
                     }
                     strbuf_free(import_key);
@@ -685,7 +685,7 @@ static void register_module_pub_fns(AstImportNode* imp, Script* dependency) {
         if (fn_ptr) {
             StrBuf* reg_name = strbuf_new_cap(64);
             write_fn_name_for_script_ex(reg_name, layer->predicate_fn, dependency, "_b");
-            register_dynamic_import(raw_strdup(reg_name->str), fn_ptr); // RAWALLOC_OK: MIR manages param name lifetime
+            register_dynamic_import(reg_name->str, fn_ptr);
             strbuf_free(reg_name);
         }
         strbuf_free(local_name);
@@ -730,7 +730,7 @@ static void register_cross_lang_pub_fns(Runtime* runtime, AstImportNode* imp) {
                         // Register with module-prefixed name (e.g., "m2._add_1000000")
                         StrBuf* reg_name = strbuf_new_cap(64);
                         write_fn_name(reg_name, fn_node, imp);
-                        register_dynamic_import(raw_strdup(reg_name->str), fn_ptr); // RAWALLOC_OK: MIR manages param name lifetime
+                        register_dynamic_import(reg_name->str, fn_ptr);
                         strbuf_free(reg_name);
                     } else {
                         log_error("mir: cross-lang fn '%s' has null ptr", name_buf);

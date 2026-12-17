@@ -3450,7 +3450,7 @@ TEST_F(NegativeScriptTest, SemanticError_StartRejectsMutableCapture) {
 
 TEST_F(NegativeScriptTest, SemanticError_StartRejectsUnsupportedMode) {
     ExpectErrorMessage("test/lambda/negative/semantic/start_unsupported_mode.ls",
-        "`start` mode 'thread' is not implemented yet; use 'task'");
+        "`start` mode 'process' is not implemented yet; use 'task'");
 }
 
 // S13.3.1v2: the only owner a start site can name is the running document.

@@ -3382,7 +3382,7 @@ Status of `*`-marked rulings as of 2026-08-24. Conformance plans:
 | S12.4.1v3, S12.4.2–S12.4.3 | Resource model R1–R5 designed, not implemented. |
 | S12.4.4v4 | Scoped SQLite transactions, return admission and statement autocommit ruled 2026-11-03; not implemented. Document `open` early-exit parity is also incomplete. See `vibe/impl/Lambda_Impl_RDB_Write.md`. |
 | S12.4.1v3, S14.3.1v3 (archive input) | Implemented 2026-10-08: ZIP32/ZIP64 input captures immutable bytes and the validated index; member decompression, CRC checking, and parsing occur only on content access. Filesystem Velmt/VArray views retain Input-owned snapshots, parse/error caches, and shared nested budgets. Phase 2 ZIP output is also implemented. Phase 3 native 7z/tar/RAR/RAR5 input is implemented (2026-10-15), with 29/29 native archive regressions and 24/24 new tier/forced-GC goldens verified. Working record: `vibe/Lambda_IO_Zip.md`; verification: `vibe/impl/Lambda_Impl_IO_Zip.md`. |
-| S13.1.3v2 | Task mode and the ordinary `start(target, args, options)` call surface are implemented (2026-08-19). Thread/process modes are recognized and rejected as not implemented; process remains first, thread gated on the isolate-state audit and open item O-D. |
+| S13.1.3v2 | Task mode and the ordinary `start(target, args, options)` call surface are implemented (2026-08-19). Thread mode supports named module procedures, copied data and direct reply addresses (2026-12-17). Process mode remains E501. O-D still gates shared graphs. |
 | S13.4.1, S13.4.2 | Pairwise reductions decided, not implemented (sequenced before concurrency work); stream parallelism pending with streams. |
 | S14.2, S14.3 | Group-by and joins (S14.1) are implemented; verbs, `over(...)`, DataFrame, and the whole stream/plan system are pending (phases P3–P8). |
 | S15.3 | `compile()`, closed environments, and `quote` unimplemented; C9 grammar worklist open (general expression children). |
@@ -3493,7 +3493,7 @@ findings B1–B13 cited as `[B#]`, and from the `OI-#` ledger in
   the symbol/path model are undesigned. [OB10]
 
 **Concurrency**
-- **SO20** O-D: cross-isolate lifetime for shared graph Items (promote-on-share recommended) — must precede thread-mode workers.
+- **SO20** O-D covers cross-isolate lifetime for shared graph Items (promote-on-share recommended). Thread workers currently copy data between heaps. Sharing graph Items still requires this ruling.
 - **SO21** `select` surface syntax; a first-class static `handle` type.
 - **SO22** Deferred opt-ins: blocking send, true selective receive, `unordered` streams, CPU-bound cancellation safepoints, Kahan accuracy modes, `sync` JS export annotation.
 

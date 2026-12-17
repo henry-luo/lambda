@@ -46,8 +46,11 @@ bool eval_context_bind_security_directory(EvalContext* owner, const char* direct
     if (binding && context_capsule_extension_install(owner, security_capsule_owner, 3, binding, &ops)) return true;
     mem_free(binding); return false;
 }
+const char* eval_context_security_directory(EvalContext* owner) {
+    return (const char*)context_capsule_extension(owner, security_capsule_owner, 3);
+}
 Url* eval_context_current_directory(EvalContext* owner) {
-    const char* directory = (const char*)context_capsule_extension(owner, security_capsule_owner, 3);
+    const char* directory = eval_context_security_directory(owner);
     return directory ? url_parse_path_or_url(directory, nullptr) : get_current_dir();
 }
 

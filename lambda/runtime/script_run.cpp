@@ -162,7 +162,7 @@ Input* run_script_mir(Runtime *runtime, const char* source, char* script_path,
         if (!runner.context) return nullptr;
         Item result;
 #ifndef _WIN32
-        result = interp_script_needs_large_stack(runner.script)
+        result = !runtime->thread_worker && interp_script_needs_large_stack(runner.script)
             ? interp_run_with_worker_stack(&runner, run_main)
             : interp_run_script(&runner, run_main);
 #else

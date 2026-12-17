@@ -174,6 +174,7 @@ struct Runtime {
     EvalContext* eval_context;
     bool js_runtime_used;
     bool no_task_drain;
+    bool thread_worker; // never retire the host's process-wide resources
     uint32_t document_retirement_pins;
     uint32_t native_borrows;
     bool cleanup_in_progress;
@@ -254,6 +255,7 @@ void* find_data(MIR_context_t ctx, const char *data_name);
 void jit_cleanup_mode(MIR_context_t ctx, int generator_initialized);
 void register_dynamic_import(const char *name, void *addr);
 void clear_dynamic_imports(void);
+void release_thread_dynamic_imports(void);
 // Module-state instantiation from mir.c. It runs before execution and owns
 // the one-time slab allocation/root publication for a sealed module.
 bool prepare_context_module_state(void* mir_ctx, void* consts, void* type_list);
@@ -354,6 +356,8 @@ Input* execute_script_and_create_output(Runner* runner, bool run_main);
 // Rewrites sys:// paths inside a script result to their resolved form.
 void resolve_sys_paths_recursive(Item item);
 void runtime_init(Runtime* runtime);
+void runtime_init_worker(Runtime* runtime);
+Item copy_parsed_value(Item value);
 void runtime_set_ui_result_input(Runtime* runtime, Input* input);
 // A runtime that outlives the documents it builds (a window's loader runtime)
 // binds a document's result Input only while it works on that document; null

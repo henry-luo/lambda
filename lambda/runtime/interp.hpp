@@ -387,6 +387,8 @@ Item interp_run_repl_fragment(Runner* runner, const InterpReplFragmentRun* run);
 // NULL when every one is planned for the interpreter.
 Script* interp_repl_fragment_unsupported_import(AstNode* fragment);
 
+void interp_worker_jit(bool enable);
+Item interp_worker_procedure(Runtime* runtime, Script* module, const char* name, int argc);
 // Calls an initialized public module function from a native document loader.
 // The module's own slab and T0 dispatch state remain authoritative; a module
 // compiled by MIR Direct is entered through its boxed `_b` export (D9.3.2).

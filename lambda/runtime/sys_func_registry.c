@@ -3784,6 +3784,7 @@ JitImport jit_runtime_imports[] = {
     {"lambda_task_scope_leave", FPTR(lambda_task_scope_leave)},
     {"lambda_task_scope_unwind", FPTR(lambda_task_scope_unwind)},
     {"lambda_task_start_function", FPTR(lambda_task_start_function)},
+    {"lambda_task_start_thread", FPTR(lambda_task_start_thread)},
     {"lambda_task_start_function_scoped", FPTR(lambda_task_start_function_scoped)},
     {"lambda_task_start_document", FPTR(lambda_task_start_document)},
 

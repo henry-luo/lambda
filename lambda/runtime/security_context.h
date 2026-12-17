@@ -18,6 +18,7 @@ const SecurityIOClient* eval_context_security_io(EvalContext* owner);
 // Trusted lexical metadata, not a grant. Capture before native confinement;
 // install once after binding, before source execution. Context owns a copy.
 bool eval_context_bind_security_directory(EvalContext* owner, const char* directory);
+const char* eval_context_security_directory(EvalContext* owner);
 // Caller owns the URL. Explicit host metadata never requires ambient getcwd.
 Url* eval_context_current_directory(EvalContext* owner);
 // Runtime C adapters query the active owner; the core path layer never sees TLS.

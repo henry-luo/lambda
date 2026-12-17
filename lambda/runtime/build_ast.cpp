@@ -4273,8 +4273,8 @@ static bool parse_start_options_span(Transpiler* tp, AstNode* options,
         }
     }
 
-    if (valid && *mode != START_MODE_TASK) {
-        const char* value = *mode == START_MODE_THREAD ? "thread" : "process";
+    if (valid && *mode == START_MODE_PROCESS) {
+        const char* value = "process";
         record_semantic_error_span(tp, span, ERR_NOT_IMPLEMENTED,
             "`start` mode '%s' is not implemented yet; use 'task'", value);
         valid = false;

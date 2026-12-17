@@ -1,5 +1,5 @@
 pn child() { null }
 
 pn main() {
-    start(child, [], {mode: 'thread'})
+    start(child, [], {mode: 'process'})
 }
