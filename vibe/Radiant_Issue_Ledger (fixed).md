@@ -14,6 +14,35 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-327"></a>
+
+### RI-327 — Mixed button content can shift above its hit box
+
+**Fixed on 2026-12-17.** Radiant owns native layout and hit testing under
+D9.1.3v2. **Blocks:** no current app work, since Flora2 uses flex layout for
+the picker rows.
+
+A flow button with a wrapped title followed by a block-level `small` painted
+the title above the button. In Flora2, that put the title over the preceding
+row's click target. `layout_center_button_text` measured only the block
+children and then moved the inline title along with them. The button now
+centers its complete in-flow content using the layout advance.
+
+`DynamicLayoutTest.ButtonCentersWrappedTextAndBlockChildTogether` reproduced
+a 24 px alignment error before the fix, and verifies text geometry and hit
+testing afterwards with automatic and minimum heights. All 154 tests in the
+native dynamic layout binary, the 16 existing button alignment assertions,
+and the Radiant layout cast lint passed. The original HTML renders its
+titles 10 px inside each button with the fix, compared with 14 px above
+each button before the fix.
+
+The broader baseline reported 3,851 static and 630 JavaScript layout passes
+with six static skips. The sole static mismatch, `dom_view_role_nested`,
+reproduced with the original host at the same 44.4% element match. The
+native aggregate still hits the duplicate-symbol link failure in
+[RI-300](Radiant_Issue_Ledger.md#ri-300). Evidence is in
+`radiant/temp/button-layout/`.
+
 <a id="ri-051"></a>
 
 ### RI-051 — Six PDF/export qualification failures

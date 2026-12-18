@@ -20,6 +20,10 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-327"></a>
+
+- [RI-327 — Mixed button content can shift above its hit box](<Radiant_Issue_Ledger (fixed).md#ri-327>).
+
 <a id="ri-326"></a>
 
 - [RI-326 — Scene3D retains local texture pixels across scene changes](<Radiant_Issue_Ledger (fixed).md#ri-326>).
