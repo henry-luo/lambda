@@ -6279,3 +6279,52 @@ earlier component evidence are archived outside the retiring worktree under
 `temp/scene3d-merge-20261103-7168800e8/{checks,reports,runners,evidence}`.
 No physical microphone or permission dialog was accessed. The broader Scene3D
 goal remains unfinished at the component boundaries recorded above.
+
+## 2026-12-23 · Expanded Scene3D audio capacity
+
+This update supersedes the earlier M7 live capacity figures. The existing
+Lambda scene adapter remains the scripting boundary under **D9.5.6v2**.
+
+| Resource | Earlier live limit | Updated live limit |
+| --- | ---: | ---: |
+| Clip assets per scene | 16 | 4,096 |
+| Sources per scene | 32 | 256 |
+| Buses per scene, including master | 16 | 64 |
+| Pending or retiring events per scene | 64 | 4,096 |
+| Shared mixer voices | 96 | 256 |
+
+Scene initialization raises the document reader and reservation ceiling to
+8,704. A full bank, an armed source per voice and a full queue of prepared
+starts use 8,448 slots. Other document readers, streams and offline jobs
+compete for this capacity and the retained PCM budget. The default is
+512 MiB, adjustable by the native host. Documents without Scene3D start
+with 128 readers and a 96-voice submix limit. Offline plans retain 32
+sources and 64 events. Live requests retain the 32-command atomic batch
+and 256-entry completion history.
+
+Under **D5.5.2 / D6.3.3**, the control thread grows the clip table, prepares
+readers and retires displaced samples. Shared PCM is charged once until
+its last accounted reader is released. The callback takes the earliest
+sample deadline from a bounded heap, breaking ties by event ID. Held scene
+events reenter the heap when the clock permits. Native producers can feed
+48 kHz stereo float rings and schedule their first sample on a document
+frame through a bus. Audible starts retain **D11.3.1** activation checks.
+The script adapter still takes encoded clip bytes. See the
+[native producer contract](../../radiant/README.md#native-pcm-producer).
+
+**Verification** used the debug build with offline audio. The 60 native
+audio tests, 36 document audio and capture tests, eight UI audio fixtures
+(222 assertions), physics/audio fixture (9 assertions) and native archive
+closure passed. The Lambda script in `make test-scene3d-audio-capacity LAMBDA_ROOT=..`
+passed 12 assertions at all four scene limits together, including overflow
+rejection, 8,448 readers before cancellation and 4,351 after cancellation
+and one asset drop. The script used short clips. Throughput of repeated
+full snapshots, hardware latency and sustained release performance on a
+normal PC remain unqualified.
+
+The broader native gate hit [RI-300](../Radiant_Issue_Ledger.md#ri-300).
+After supplying the missing executable link dependencies in
+[RI-328](../Radiant_Issue_Ledger.md#ri-328), layout comparison passed 3,851
+static cases and 630 script cases, with six skips and the recorded
+`dom_view_role_nested` mismatch at 44.4% element agreement. No references
+or tolerances changed.

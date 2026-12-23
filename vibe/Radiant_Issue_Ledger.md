@@ -20,6 +20,22 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-328"></a>
+
+### RI-328 — Standalone host link omits the connectivity libraries
+
+**Open, 2026-12-23.** Radiant executable build under D9.1.1v4 and D9.1.3v2.
+With Lambda `7e13765e6` and Radiant based on `2278090` on macOS arm64,
+`make PROFILE=debug LAMBDA_ROOT=.. test-layout-baseline` fails at the
+`radiant.exe` link with unresolved `rtcCreatePeerConnection` and other RTC
+calls from `liblambda-rt-cpp.a(io_connectivity.o)`. The standalone host
+should link with the configured runtime. Supplying the existing
+`libdatachannel.a`, `libjuice.a` and `libusrsctp.a` from
+`../build/deps/connectivity/lib` to the executable link for this run
+allowed both layout suites to execute. The default standalone build remains
+affected. This does not block the Lambda host, native archive or audio tests.
+See `radiant/temp/expand-baseline.log` and `radiant/temp/expand-layout.log`.
+
 <a id="ri-327"></a>
 
 - [RI-327 — Mixed button content can shift above its hit box](<Radiant_Issue_Ledger (fixed).md#ri-327>).
