@@ -670,6 +670,12 @@ JS event loop and other runtime consumers still call the legacy global API.
 Lambda must migrate its context-owned consumers and qualify its concurrency
 gate before LI-027 can close. D7.5.1 governs scheduler ownership.
 
+**2026-12-23 (D7.5.1, D7.5.2).** Lambda now uses the instance provider for
+independent native schedulers, including workers. The combined chart/PDF
+concurrency reproduction finishes through teardown. Six provider tests pass.
+JS and document host integration remains open.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
 <a id="li-022"></a>
 
 ### LI-022 — Online document captures hit TLS/connect failures despite intermittent curl success

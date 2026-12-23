@@ -680,6 +680,7 @@ static AstElementNode* make_element_pattern(Lexer* lx, StrView tag) {
         sizeof(AstElementNode), LSF_TP_ELEMENT);
     TypeElmt* type = (TypeElmt*)alloc_type(lx->tp->pool, LMD_TYPE_ELEMENT, sizeof(TypeElmt));
     String* pooled = name_pool_create_strview(lx->tp->name_pool, tag);
+    type->kind = TYPE_KIND_CONTAINER_PATTERN;
     type->name = {pooled->chars, pooled->len};
     node->type = type;
     return node;
@@ -1343,6 +1344,7 @@ void resolve_type_name(Transpiler* tp, LambdaAstIdentNode* ident) {
 
 void resolve_array_type(Transpiler* tp, AstArrayNode* ast_node) {
     TypeArray* type = (TypeArray*)alloc_type(tp->pool, LMD_TYPE_ARRAY, sizeof(TypeArray));
+    type->kind = TYPE_KIND_CONTAINER_PATTERN;
     int count = 0;
     for (AstNode* item = ast_node->item; item; item = item->next) {
         resolve_type_pattern(tp, item);
@@ -1698,6 +1700,7 @@ void resolve_type_pattern(Transpiler* tp, AstNode* node) {
     case LSF_TP_MAP: {
         AstMapNode* ast_node = (AstMapNode*)node;
         TypeMap* type = (TypeMap*)alloc_type(tp->pool, LMD_TYPE_MAP, sizeof(TypeMap));
+        type->kind = TYPE_KIND_CONTAINER_PATTERN;
         resolve_field_shape(tp, ast_node->item, &type->shape, &type->length,
             &type->byte_size);
         ast_node->type = register_wrapped(tp, (Type*)type, &type->type_index);
@@ -1721,6 +1724,7 @@ void resolve_type_pattern(Transpiler* tp, AstNode* node) {
     case LSF_TP_CONTENT: {
         AstListNode* content = (AstListNode*)node;
         TypeList* content_type = (TypeList*)alloc_type(tp->pool, LMD_TYPE_ARRAY, sizeof(TypeList));
+        content_type->kind = TYPE_KIND_CONTAINER_PATTERN;
         content->type = (Type*)content_type;
         content->list_type = content_type;
         int count = 0;

@@ -146,7 +146,7 @@ TEST(DomDocumentOwnership, LoaderRuntimeSurvivesActiveCleanupAndRetries) {
     ASSERT_TRUE(eval_context_transfer_thread(owner));
     ASSERT_FALSE(item_is_error(js_interp_execute_source(runtime, "null;", 5,
         "loader-runtime-owner.js", nullptr)));
-    LambdaScheduler* scheduler = lambda_scheduler_create(3);
+    LambdaScheduler* scheduler = lambda_scheduler_create_hosted(3);
     ASSERT_NE(scheduler, nullptr);
     runtime_set_scheduler(runtime, scheduler);
     {
@@ -295,7 +295,7 @@ static Runtime* cssom_guarded_loader(LambdaScheduler** out_scheduler, void* othe
     if (with_heap && (item_is_error(js_interp_execute_source(loader, "null;", 5,
             "guarded-export-loader.js", nullptr)) || !runtime_heap(loader))) return nullptr;
     LambdaScheduler* scheduler = runtime_scheduler(loader);
-    if (!scheduler) scheduler = lambda_scheduler_create(3);
+    if (!scheduler) scheduler = lambda_scheduler_create_hosted(3);
     if (!scheduler) return nullptr;
     runtime_set_scheduler(loader, scheduler);
     if (!lambda_document_retirement_guard_begin(scheduler, other_document)) return nullptr;

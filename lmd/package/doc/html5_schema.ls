@@ -674,3 +674,6 @@ type HTML5Rules = {
         figcaption: 'flow_content'
     }
 }
+
+// the validator selects this declaration ahead of helper types.
+type Document = HTMLDocument

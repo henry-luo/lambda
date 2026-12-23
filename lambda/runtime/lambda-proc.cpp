@@ -7,6 +7,7 @@
 #include "lib/memtrack.h"
 #include "lib/mem_factory.h"
 #include "lib/file.h"
+#include "lib/url.h"
 #include "lib/shell.h"
 #include "lib/str.h"
 #include "lib/time_util.h"
@@ -811,6 +812,7 @@ static Item fetch_error(LambdaErrorCode code, const char* what, const char* deta
 
 // The result map, or the error the transfer produced.
 static Item fetch_result(FetchJob* job) {
+    UrlDiagnostic diagnostic = url_diagnostic(job->url);
     if (job->local_path) {
         if (job->local_error) {
             LambdaErrorCode code = job->local_error == ENOENT ? ERR_FILE_NOT_FOUND
@@ -822,7 +824,7 @@ static Item fetch_result(FetchJob* job) {
     } else if (!job->response) {
         LambdaErrorCode code = job->failure.curl_code == CURLE_OPERATION_TIMEDOUT
             ? ERR_NETWORK_TIMEOUT : (job->failure.over_limit ? ERR_IO_ERROR : ERR_NETWORK_ERROR);
-        return fetch_error(code, job->url, job->failure.message);
+        return fetch_error(code, diagnostic.text, job->failure.message);
     }
     if (job->part_path) {
         // the body is complete: give it its final name
@@ -840,12 +842,12 @@ static Item fetch_result(FetchJob* job) {
     Rooted<Item> url(roots, ItemNull), body(roots, ItemNull);
     Rooted<Map*> headers(roots, (Map*)NULL), result(roots, (Map*)NULL);
     String* url_string = heap_strcpy(final_url ? final_url : "", final_url ? (int64_t)strlen(final_url) : 0);
-    if (!url_string) return fetch_error(ERR_OUT_OF_MEMORY, job->url, NULL);
+    if (!url_string) return fetch_error(ERR_OUT_OF_MEMORY, diagnostic.text, NULL);
     url.set((Item){.item = s2it(url_string)});
     if (!job->part_path) {
         if (fetch_content_is_text(content_type, data, (size_t)size)) {
             String* text = heap_strcpy(data ? data : "", size);
-            if (!text) return fetch_error(ERR_OUT_OF_MEMORY, job->url, NULL);
+            if (!text) return fetch_error(ERR_OUT_OF_MEMORY, diagnostic.text, NULL);
             body.set((Item){.item = s2it(text)});
         } else if (size > 0) {
             // S2.2.2v2: an empty byte body is absent, represented by null
@@ -862,12 +864,12 @@ static Item fetch_result(FetchJob* job) {
     headers.set(job->local_path
         ? fetch_headers_map(local_lines, local_line_count, "content-type", content_type ? content_type : "application/octet-stream")
         : fetch_headers_map(job->response->response_headers, job->response->response_header_count, NULL, NULL));
-    if (!headers.get()) return fetch_error(ERR_OUT_OF_MEMORY, job->url, "headers");
+    if (!headers.get()) return fetch_error(ERR_OUT_OF_MEMORY, diagnostic.text, "headers");
     static const char* names[] = {"status", "ok", "url", "headers", "body", "bytes"};
     static const TypeId types[] = {LMD_TYPE_INT, LMD_TYPE_BOOL, LMD_TYPE_STRING, LMD_TYPE_MAP,
         LMD_TYPE_ANY, LMD_TYPE_INT};
     result.set(map_alloc_for_type(runtime_result_shape(names, types, 6), 0));
-    if (!result.get()) return fetch_error(ERR_OUT_OF_MEMORY, job->url, NULL);
+    if (!result.get()) return fetch_error(ERR_OUT_OF_MEMORY, diagnostic.text, NULL);
     Item values[] = {(Item){.item = i2it((int64_t)status)}, (Item){.item = b2it(status >= 200 && status < 300)},
         url.get(), (Item){.map = headers.get()}, body.get(), (Item){.item = i2it(size)}};
     map_fill_items(result.get(), values, 6);

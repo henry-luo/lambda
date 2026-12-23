@@ -156,6 +156,7 @@ bool lambda_boundary_preserves_error(Type* expected);
 // S5.5.2: `==` on type values, which compares normalized forms (literals by
 // value, `|` and `&` as sets of arms), and the hash that agrees with it (S5.6.2).
 bool lambda_type_repr_equal(Type* left, Type* right);
+ShapeEntry* lambda_find_matching_shape_field(TypeMap* shape, ShapeEntry* needle);
 uint64_t lambda_type_repr_hash(Type* type, uint64_t seed0, uint64_t seed1);
 // S11.1.7: the result of `left op right` for the type operators when it
 // reduces -- `&TYPE_NONE` when a literal operand (a scalar, a range, or a

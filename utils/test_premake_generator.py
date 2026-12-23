@@ -699,6 +699,21 @@ def expect_release_full_lto(module) -> None:
                 fail(f'{system}/{compiler} {profile} must compile and link with {flag}')
 
 
+def expect_split_host_sanitizer_options(module) -> None:
+    generator = linux_validation_generator(module)
+    generator.use_linux_config = False
+    generator.use_macos_config = True
+    generator.generate_complex_libraries()
+    projects = '\n'.join(generator.premake_content).split('\nproject "')
+    host = next(project for project in projects if project.startswith('lambda-exe"'))
+    asan = host.split('filter "configurations:debug_asan"', 1)[1].split('filter {}', 1)[0]
+    if 'buildoptions { "-fsanitize=address" }' not in asan or \
+            'linkoptions { "-fsanitize=address" }' not in asan:
+        fail('split macOS host must compile and link with ASan in debug_asan')
+    if host.count('"-fsanitize=address"') != 2:
+        fail('the split host enabled ASan outside debug_asan')
+
+
 def expect_rtc_tls_closure(module) -> None:
     forbidden = {'sync-ssl', 'openssl-crypto', 'ssl', 'crypto', 'ngtcp2_crypto_ossl'}
     for platform in ('mac', 'linux', 'windows'):
@@ -736,6 +751,7 @@ def main() -> int:
     expect_radiant_property_ownership(module)
     expect_radiant_media_platform_selection(module)
     expect_release_full_lto(module)
+    expect_split_host_sanitizer_options(module)
     expect_rtc_tls_closure(module)
     expect_module_only_libraries(module)
     expect_host_export_list(module)

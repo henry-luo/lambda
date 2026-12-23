@@ -1149,10 +1149,13 @@ static void publish_var_binding(MvpCompiler* c, MvpBinding* binding) {
 }
 
 static MIR_reg_t capture_item(MvpCompiler* c, MIR_reg_t item, Type* contract) {
-    // the shared NO_GC capture has the same idempotent COW header update.
-    if (c->em.compact_code) return em_call_1(&c->em,
-        cow_import("cow_capture_value", "cow_capture_value_profiled"),
-        MIR_T_I64, MIR_T_I64, reg(c, item), true);
+    // capture returns its argument. Keep its register so scalar-home liveness
+    // sees later uses of the same payload in compact code (D6.2.3).
+    if (c->em.compact_code) {
+        em_call_1(&c->em, cow_import("cow_capture_value", "cow_capture_value_profiled"),
+            MIR_T_I64, MIR_T_I64, reg(c, item), true);
+        return item;
+    }
     // capture only marks container headers and returns the original Item.
     // Tagged scalars need no call; wide reads acquire their homes separately.
     MIR_label_t done = label(c);
@@ -7370,7 +7373,7 @@ static MirValue function_value(MvpCompiler* c, MvpFunction* function, AstNode* n
     MIR_reg_t object = em_function_value(&c->em, address, function->abi.param_count,
         function->ast->name ? function->ast->name->chars : NULL, function->ast->type,
         lambda_type_func_is_proc(function->ast->type), true, LAMBDA_MIR_PUBLIC_RETURN_ITEM_COMPANION,
-        false, environment, ast_function_capture_count(function->ast));
+        environment, ast_function_capture_count(function->ast));
     if (function->js_export_owner) {
         // S5.5.1v2: importer-local adapters retain the export's definition site.
         // JS import cones are execution-owned and never cache a MIR image.
@@ -7606,8 +7609,8 @@ static MirValue expression(MvpCompiler* c, AstNode* node, bool discard, bool tai
     case AST_NODE_SYS_FUNC: {
         SysFuncInfo* info = ((AstSysFuncNode*)node)->fn_info;
         if (!info || !info->func_ptr) return null_value(c);
-        MIR_reg_t object = em_function_value(&c->em, constant(c, (intptr_t)info->func_ptr),
-            info->arg_count, info->name, node->type, lambda_type_func_is_proc(node->type), false, 0, true);
+        MIR_reg_t object = em_call_2(&c->em, "lambda_system_function_ref", MIR_T_P,
+            MIR_T_P, imm(c, (intptr_t)info), MIR_T_P, imm(c, (intptr_t)node->type), true);
         return value(c, object, LMD_TYPE_FUNC, VALUE_REP_RAW_GC_POINTER, &TYPE_FUNC, node);
     }
     case AST_NODE_FUNC: case AST_NODE_FUNC_EXPR: case AST_NODE_PROC: {

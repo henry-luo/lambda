@@ -345,7 +345,13 @@ static void free_transpiler_error_list(ArrayList* errors) {
     arraylist_free(errors);
 }
 
-static void free_transpiler_diagnostics(Transpiler* tp) {
+bool init_transpiler_diagnostics(Transpiler* tp) {
+    tp->max_errors = tp->runtime->max_errors > 0 ? tp->runtime->max_errors : 10;
+    tp->errors = arraylist_new(8);
+    return tp->errors != NULL;
+}
+
+void free_transpiler_diagnostics(Transpiler* tp) {
     if (!tp) return;
     free_transpiler_error_list(tp->errors);
     free_transpiler_error_list(tp->warnings);
@@ -2495,8 +2501,7 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
     transpiler.script_owner = new_script;
     transpiler.runtime = runtime;
     transpiler.error_count = 0;
-    transpiler.max_errors = runtime->max_errors > 0 ? runtime->max_errors : 10;  // use runtime setting or default 10
-    transpiler.errors = arraylist_new(8);  // initialize error list for structured errors
+    init_transpiler_diagnostics(&transpiler);
     // relaxed mode (--static-warning): semantic type errors report as
     // warnings and compilation proceeds (SI3v2/TI6 per-surface policy)
     transpiler.static_warning = runtime->static_warning;
@@ -2868,9 +2873,7 @@ static ReplEntryStatus repl_entry_build(InterpReplSession* session,
     tp.script_owner = script;
     tp.runtime = session->runner.runtime;
     tp.current_scope = root->global_vars;
-    tp.max_errors = session->runner.runtime->max_errors > 0
-        ? session->runner.runtime->max_errors : 10;
-    tp.errors = arraylist_new(4);
+    if (!init_transpiler_diagnostics(&tp)) return repl_entry_reject(txn);
 
     AstScript* parsed_root = NULL;
     LambdaParseError parse_error = {};
@@ -2880,14 +2883,14 @@ static ReplEntryStatus repl_entry_build(InterpReplSession* session,
     if (parse_status == LAMBDA_PARSE_INCOMPLETE) {
         // The C parser is the completeness authority (D8.3.6): the driver
         // keeps collecting lines, and nothing of this probe is retained.
-        free_transpiler_error_list(tp.errors);
+        free_transpiler_diagnostics(&tp);
         repl_entry_rollback(txn);
         return REPL_ENTRY_INCOMPLETE;
     }
     if (parse_status != LAMBDA_PARSE_OK || !parsed_root) {
         record_direct_parse_diagnostics(&tp, "<repl>", &parse_error);
         repl_report_transpiler_errors(tp.errors);
-        free_transpiler_error_list(tp.errors);
+        free_transpiler_diagnostics(&tp);
         log_error("interp-repl: direct parser rejected completed input");
         return repl_entry_reject(txn);
     }
@@ -2898,10 +2901,10 @@ static ReplEntryStatus repl_entry_build(InterpReplSession* session,
     AstNode* fragment = parsed_root->child;
     if (!finalized || tp.error_count != 0 || !fragment) {
         repl_report_transpiler_errors(tp.errors);
-        free_transpiler_error_list(tp.errors);
+        free_transpiler_diagnostics(&tp);
         return repl_entry_reject(txn);
     }
-    free_transpiler_error_list(tp.errors);
+    free_transpiler_diagnostics(&tp);
     // Direct parsing is intentionally fragment-local for REPL latency. Rebase
     // every retained AST span before the fragment sees the append-only source.
     lambda_ast_shift_source_spans(fragment, (uint32_t)prefix_length);
@@ -3181,7 +3184,12 @@ void runner_setup_context(Runner* runner) {
     if (rt && runtime_scheduler(rt)) {
         ctx->scheduler = runtime_scheduler(rt);
     } else {
-        ctx->scheduler = lambda_scheduler_create(LAMBDA_MAILBOX_DEFAULT_CAPACITY);
+        ctx->scheduler = rt->thread_worker ? lambda_scheduler_create(LAMBDA_MAILBOX_DEFAULT_CAPACITY)
+            : lambda_scheduler_create_hosted(LAMBDA_MAILBOX_DEFAULT_CAPACITY);
+        if (!ctx->scheduler) {
+            runner->context = NULL;
+            return;
+        }
         if (rt) runtime_set_scheduler(rt, ctx->scheduler);
     }
 #endif

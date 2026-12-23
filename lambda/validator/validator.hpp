@@ -195,7 +195,8 @@ public:
     void destroy();
 
     // Schema management
-    int load_schema(const char* source, const char* root_type, const char* source_path = nullptr);
+    int load_schema(const char* source, const char* root_type,
+        const char* source_path = nullptr, const char** selected_root = nullptr);
 
     // Validation methods
     ValidationResult* validate(ConstItem item, const char* type_name);

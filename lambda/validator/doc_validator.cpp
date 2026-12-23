@@ -174,7 +174,7 @@ void SchemaValidator::destroy() {
 // The direct parser records aliases as declarators, while named patterns use
 // AstNamedNode. Keep the registry aligned with those canonical AST layouts.
 static int validator_register_type_declaration(SchemaValidator* validator,
-        AstNode* declaration) {
+        AstNode* declaration, const char** registered_name) {
     String* name = nullptr;
     Type* declared_type = nullptr;
 
@@ -215,6 +215,7 @@ static int validator_register_type_declaration(SchemaValidator* validator,
     entry.definition = definition;
     entry.name_key = definition->name;
     TypeRegistryMap::set(validator->get_type_definitions(), entry);
+    *registered_name = name->chars;
 
     log_debug("validator: registered type %.*s (type_id=%d)",
         (int)definition->name.length, definition->name.str,
@@ -223,10 +224,9 @@ static int validator_register_type_declaration(SchemaValidator* validator,
 }
 
 int SchemaValidator::load_schema(const char* source, const char* root_type,
-        const char* source_path) {
-    if (!source || !root_type) return -1;
-
-    log_info("Loading schema with root type: %s", root_type);
+        const char* source_path, const char** selected_root) {
+    if (selected_root) *selected_root = nullptr;
+    if (!source || (!root_type && !selected_root)) return -1;
 
     // Build AST using transpiler
     AstNode* ast = transpiler_build_ast(this->transpiler, source, source_path);
@@ -248,6 +248,8 @@ int SchemaValidator::load_schema(const char* source, const char* root_type,
             child = content->item;
         }
 
+        const char* last_type = nullptr;
+        const char* preferred_root = root_type;
         while (child) {
             if (child->node_type == AST_NODE_TYPE_STAM ||
                     child->node_type == AST_NODE_PUB_STAM) {
@@ -256,8 +258,12 @@ int SchemaValidator::load_schema(const char* source, const char* root_type,
                 AstNode* declare_node = type_stam->declare;
                 while (declare_node) {
                     int registered = validator_register_type_declaration(this,
-                        declare_node);
+                        declare_node, &last_type);
                     if (registered < 0) return -1;
+                    // Only a declaration in this schema can supply its default root.
+                    if (registered > 0 && !root_type && strcmp(last_type, "Document") == 0) {
+                        preferred_root = last_type;
+                    }
                     if (registered == 0 && child->node_type == AST_NODE_TYPE_STAM) {
                         log_warn("validator: skipping unexpected type declaration (node=%d)",
                             declare_node->node_type);
@@ -268,6 +274,13 @@ int SchemaValidator::load_schema(const char* source, const char* root_type,
             child = child->next;
         }
 
+        if (selected_root) {
+            *selected_root = preferred_root ? preferred_root : last_type;
+            if (!*selected_root) {
+                log_error("validator: schema declares no root type");
+                return -1;
+            }
+        }
         log_info("Registered schema type definitions");
         return 0;
     }

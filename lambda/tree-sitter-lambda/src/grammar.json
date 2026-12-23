@@ -13488,10 +13488,6 @@
               {
                 "type": "SYMBOL",
                 "name": "relative_name"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "symbol"
               }
             ]
           }

@@ -6,9 +6,10 @@
 # section 7 audit rulings. Run: ./test/ts_s16_conformance.sh
 # S16 + §7 conformance harness. Each case: expected(A=accept,R=reject) :: source
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-G="$ROOT/lambda/tree-sitter-lambda"
-WORK="$ROOT/temp/tsx"
-mkdir -p "$WORK"
+mkdir -p "$ROOT/temp" || exit 1
+# keep each run's generated cases independent of the reference harness.
+WORK="$(mktemp -d "$ROOT/temp/c-s16.XXXXXXXX")" || exit 1
+trap 'rm -rf -- "$WORK"' EXIT
 pass=0; fail=0
 run() {
   local exp="$1" name="$2" src="$3"
@@ -279,6 +280,8 @@ run R "backslash relative import"          'import \\a\n'
 run A "parent-relative import"             'import ~~.a\n1\n'
 run A "two parent steps"                   'import ~~.~~.a.b\n1\n'
 run A "aliased parent-relative import"     'import m: ~~.a\n1\n'
+run A "quoted namespace with alias"        "import n: 'urn:lambda:test'\n1\n"
+run R "quoted import without alias"        "import './a.ls'\n1\n"
 run R "rooted import is reserved"          'import /.a\n'
 run R "parent step after the . root"       'import .~~.a\n'
 run R "parent step after a name"           'import ~~.a.~~.b\n'

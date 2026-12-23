@@ -1531,7 +1531,7 @@ protected:
         ASSERT_TRUE(eval_context_init(&eval));
         err_set_heap_allocator(heap_calloc);
         gc_set_root_visitor(concurrency_test_gc, activation_gc_visit_roots);
-        scheduler = lambda_scheduler_create(3);
+        scheduler = lambda_scheduler_create_hosted(3);
         ASSERT_NE(scheduler, nullptr);
         eval.scheduler = scheduler;
     }
@@ -1737,7 +1737,7 @@ TEST_F(LambdaConcurrencyRuntime, ShutdownJoinsInterruptAndWorkerBeforeRelease) {
         uv_sem_destroy(&probe.started);
         uv_sem_destroy(&probe.interrupted);
         if (phase == 0) {
-            scheduler = lambda_scheduler_create(3);
+            scheduler = lambda_scheduler_create_hosted(3);
             ASSERT_NE(scheduler, nullptr);
             eval.scheduler = scheduler;
         }
@@ -2069,7 +2069,7 @@ TEST(LambdaDocumentTasks, RuntimeShutdownJoinsDocumentCleanupBeforeResourceClose
         };
         ASSERT_NE(runtime_resource_table_add_native_owned(table, NULL, &marker,
             runtime_document_resource_closed, &resource), 0u);
-        LambdaScheduler* scheduler = lambda_scheduler_create(4);
+        LambdaScheduler* scheduler = lambda_scheduler_create_hosted(4);
         ASSERT_NE(scheduler, nullptr);
         runtime_set_scheduler(&runtime, scheduler);
         RuntimeDocumentJoinProbe probes[2] = {};
@@ -2496,7 +2496,7 @@ TEST(LambdaDocumentTasks, MaskedCleanupExportRetainsRuntimeUntilRetry) {
                     "runtime-cleanup-export.js", NULL))) _Exit(3);
             LambdaScheduler* scheduler = runtime_scheduler(runtime);
             if (!scheduler) {
-                scheduler = lambda_scheduler_create(3);
+                scheduler = lambda_scheduler_create_hosted(3);
                 runtime_set_scheduler(runtime, scheduler);
             }
             if (!scheduler) _Exit(4);
@@ -2678,7 +2678,7 @@ static void exercise_stalled_window_document(bool distinct_loader, bool retry_ru
             "stalled-window-document.js", NULL))) _Exit(3);
     LambdaScheduler* scheduler = runtime_scheduler(loader);
     if (!scheduler) {
-        scheduler = lambda_scheduler_create(3);
+        scheduler = lambda_scheduler_create_hosted(3);
         runtime_set_scheduler(loader, scheduler);
     }
     Pool* pool = pool_create();
@@ -2748,7 +2748,7 @@ static void exercise_stalled_window_document(bool distinct_loader, bool retry_ru
         if (!eval_context_transfer_thread(script_owner)) _Exit(22);
         LambdaScheduler* script_scheduler = runtime_scheduler(script);
         if (!script_scheduler) {
-            script_scheduler = lambda_scheduler_create(3);
+            script_scheduler = lambda_scheduler_create_hosted(3);
             runtime_set_scheduler(script, script_scheduler);
         }
         RootFrame roots(2);
@@ -3244,7 +3244,7 @@ static void document_join_restores_owner(bool guarded) {
     }
     EvalContext* owner = runtime_get_eval_context(&runtimes[0]);
     ASSERT_TRUE(js_runtime_context_enter_turn(&runtimes[0], owner));
-    LambdaScheduler* scheduler = lambda_scheduler_create(3);
+    LambdaScheduler* scheduler = lambda_scheduler_create_hosted(3);
     ASSERT_NE(scheduler, nullptr);
     runtime_set_scheduler(&runtimes[0], scheduler);
     DocumentSwitchProbe probe = {};
@@ -3503,7 +3503,7 @@ TEST_F(LambdaConcurrencyRuntime, WeakRegistrationsCountUntilTheyLeave) {
 
     uint64_t stale = lambda_scheduler_weak_enter();
     lambda_scheduler_destroy(scheduler);
-    scheduler = lambda_scheduler_create(3);
+    scheduler = lambda_scheduler_create_hosted(3);
     ASSERT_NE(scheduler, nullptr);
     uint64_t fresh = lambda_scheduler_weak_enter();
     lambda_scheduler_weak_leave(stale);

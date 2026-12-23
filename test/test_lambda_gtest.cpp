@@ -665,6 +665,8 @@ static const TierParityFixture kTune27TierParity[] = {
     {"test/lambda/proc/ledger_nested_borrow_arguments.ls", "test/lambda/proc/ledger_nested_borrow_arguments.txt", NULL},
     // S1.6/S9.1.3v4: these formerly diverged only on explicit T0 or eager JIT.
     {"test/mir/lambda/mvp_call_ownership.ls", "test/mir/lambda/mvp_call_ownership.txt"},
+    {"test/lambda/builtin_function_values.ls", "test/lambda/builtin_function_values.txt"},
+    {"test/lambda/scene3d/midtown.ls", "test/lambda/scene3d/midtown.txt"},
     {"test/lambda/js_array_props_tail_bridge.ls", "test/lambda/js_array_props_tail_bridge.txt"},
     {"test/lambda/last_defect_receiver.ls", "test/lambda/last_defect_receiver.txt"},
     {"test/lambda/ledger_optional_fields.ls", "test/lambda/ledger_optional_fields.txt"},

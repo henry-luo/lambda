@@ -470,7 +470,7 @@ static Item browser_socket_construct(Item callee, Item* args, int argc, Item new
     const char* origin = document && document->url ? url_get_origin(document->url) : "null";
     s->origin = js_name_item(origin ? origin : "null");
     if (!context->scheduler) {
-        context->scheduler = lambda_scheduler_create(LAMBDA_MAILBOX_DEFAULT_CAPACITY);
+        context->scheduler = lambda_scheduler_create_hosted(LAMBDA_MAILBOX_DEFAULT_CAPACITY);
         runtime_set_scheduler(context->runtime, context->scheduler);
     }
     if (document && !dom_document_add_resource(document, s, browser_socket_retire, context, browser_socket_retire_runtime)) return ItemError;

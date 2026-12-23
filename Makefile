@@ -77,7 +77,7 @@ RADIANT_TEST_CONFIG ?= debug_native
 PDF_TEST_CONFIG ?= debug_native
 # Derive builds from the execution selection so newly added suites cannot run
 # stale binaries. The concurrency and Node preliminary suites stay excluded.
-LAMBDA_BASELINE_SELECTION = --target=lambda --category=baseline --lambda-owned --exclude-test=test_node_prelim_gtest --exclude-test=test_lambda_concurrency_gtest
+LAMBDA_BASELINE_SELECTION = --target=lambda,validator --category=baseline --lambda-owned --exclude-test=test_node_prelim_gtest --exclude-test=test_lambda_concurrency_gtest
 LAMBDA_BASELINE_TEST_PROJECTS = $(shell node test/test_run.js $(LAMBDA_BASELINE_SELECTION) --list-build-targets)
 LAMBDA_FULL_EXTRA_TESTS = test_js_c_parser_gtest,test_js_regex_router_poc_gtest,test_js_coerce_gtest,test_js_mir_emission_gtest,test_js_script_gtest,test_js_opt_gtest,test_js_bt_regex_gtest,test_js_mvp_lmd_gtest,test_js_test262_prelim_gtest,test_lambda_std_gtest
 LAMBDA_FULL_EXTRA_SELECTION = --target=lambda --lambda-owned --include-test=$(LAMBDA_FULL_EXTRA_TESTS)

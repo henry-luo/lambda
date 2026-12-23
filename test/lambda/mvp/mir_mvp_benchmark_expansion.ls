@@ -310,7 +310,10 @@ pn main() {
     let appended_path: array = append_path([], appended_counter)^
     update_counter(appended_counter, 1)^
     print("path-append: " ++ appended_path[0].value ++ " " ++ appended_counter.value ++ " " ++ len(append_path([1, 2], 3)) ++ " " ++ append_path([], "x")[0] ++ "\n")
-    print("accumulate: " ++ accumulate_paths() ++ " " ++ make_branch(3).left.right.left.leaf ++ " " ++ (type(make_branch(0)) == BranchLeaf) ++ "\n")
+    // Reflection reports the map kind; the pattern checks the branch's structure (S2.1.2, S5.5.2).
+    let leaf = make_branch(0)^
+    print("accumulate: " ++ accumulate_paths() ++ " " ++ make_branch(3).left.right.left.leaf ++ " " ++
+        (type(leaf) == map and leaf is BranchLeaf) ++ "\n")
     let shape_probe: ShapeProbe = {mvp_guarded_count: 9}
     print("candidate-member: " ++ candidate_member(shape_probe) ++ " " ++ candidate_member({mvp_guarded_count: "other"}) ++ " " ++ (candidate_member({different: 1}) == null) ++ " " ++ (candidate_member(failed_text("candidate")) ^ { ^.message }) ++ "\n")
     var optional_counter_slot: Counter = {value: 1}

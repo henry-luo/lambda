@@ -786,41 +786,22 @@ int emit_ast_dump_file(const char* script_path) {
 
     Transpiler tp;
     emit_init_direct_transpiler(&tp, &parse, script_path);
-    struct IndexCleanup {
-        AstIndex* index;
-        ~IndexCleanup() { ast_index_destroy(index); }
-    } index_cleanup = {&tp.ast_index};
     tp.directory = import_directory;
     tp.runtime = &runtime;
 
-    if (!emit_build_direct_ast(&tp, source, parse.source_length)) {
+    bool built = init_transpiler_diagnostics(&tp) &&
+        emit_build_direct_ast(&tp, source, parse.source_length);
+    bool valid = built && tp.error_count == 0;
+    if (!built) {
         fprintf(stderr, "Error: Failed to build AST for '%s'\n", script_path);
-        arraylist_free(tp.const_list);
-        mem_free(import_directory);
-        runtime_cleanup(&runtime);
-        emit_release_decimal_constants(&tp);
-        emit_release_direct_parse(&parse);
-        mem_free(source);
-        return 1;
-    }
-
-    if (tp.error_count > 0) {
+    } else if (!valid) {
         fprintf(stderr, "Error: %d errors building AST for '%s'\n", tp.error_count, script_path);
-        arraylist_free(tp.const_list);
-        mem_free(import_directory);
-        runtime_cleanup(&runtime);
-        emit_release_decimal_constants(&tp);
-        emit_release_direct_parse(&parse);
-        mem_free(source);
-        return 1;
-    }
-
-    // the language is a string child (a bare word would read back as a symbol)
-    printf("<ast-dump \"lambda\"\n");
-    emit_lambda_dump_node(source, tp.ast_root, 1);
-    // ANY-census block [Type_Infer TI3]: the machine-readable form of the
-    // compile-time report, so census fixtures can assert per-reason counts.
-    {
+    } else {
+        // the language is a string child (a bare word would read back as a symbol)
+        printf("<ast-dump \"lambda\"\n");
+        emit_lambda_dump_node(source, tp.ast_root, 1);
+        // ANY-census block [Type_Infer TI3]: the machine-readable form of the
+        // compile-time report, so census fixtures can assert per-reason counts.
         int any_total = 0;
         for (int r = 0; r < ANY_REASON_COUNT; r++) any_total += tp.any_census[r];
         printf("\n  <any_census <total %d>", any_total);
@@ -828,15 +809,17 @@ int emit_ast_dump_file(const char* script_path) {
             if (!tp.any_census[r]) continue;
             printf(" <%s %d>", any_reason_name((AnyReason)r), tp.any_census[r]);
         }
-        printf(">\n");
+        printf(">\n>\n");
     }
-    printf(">\n");
 
+    // a failed build can own diagnostics whose allocations outlive the pool.
+    free_transpiler_diagnostics(&tp);
+    ast_index_destroy(&tp.ast_index);
     arraylist_free(tp.const_list);
     mem_free(import_directory);
     runtime_cleanup(&runtime);
     emit_release_decimal_constants(&tp);
     emit_release_direct_parse(&parse);
     mem_free(source);
-    return 0;
+    return valid ? 0 : 1;
 }

@@ -36,6 +36,8 @@ typedef enum LambdaSendStatus {
 } LambdaSendStatus;
 
 LambdaScheduler* lambda_scheduler_create(int mailbox_capacity);
+// JS and document hosts explicitly lend the reactor they already pump.
+LambdaScheduler* lambda_scheduler_create_hosted(int mailbox_capacity);
 void lambda_scheduler_destroy(LambdaScheduler* scheduler);
 int lambda_scheduler_run_one(LambdaScheduler* scheduler);
 int lambda_scheduler_run_ready(LambdaScheduler* scheduler);

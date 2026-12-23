@@ -1687,7 +1687,7 @@ module.exports = grammar({
     ),
     absolute_name: $ => seq($._module_segment, repeat(seq('.', $._module_segment))),
     import_module: $ => choice(
-      field('module', choice($.absolute_name, $.relative_name, $.symbol)),
+      field('module', choice($.absolute_name, $.relative_name)),
       seq(field('alias', $.identifier), ':',
         field('module', choice($.absolute_name, $.relative_name, $.symbol))),
     ),

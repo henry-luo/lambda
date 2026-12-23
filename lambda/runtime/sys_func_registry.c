@@ -1791,7 +1791,7 @@ extern uint64_t lambda_module_name_id_at(void* module_state, uint32_t index);
 extern Item fn_member_by_id(Item item, NameId name_id);
 extern uint64_t lambda_array_primitive_index(Item owner, int64_t index, int64_t elem_type);
 extern void lambda_set_field_f64(struct ShapeEntry* field, void* slot, double number);
-extern Function* to_sys_fn_named(fn_ptr ptr, int arity, const char* name);
+extern Function* lambda_system_function_ref(const SysFuncInfo* info, Type* signature);
 
 // Property-kernel declarations live in C++ headers with the exact ABI typedefs;
 // keep these C-registry prototypes local so the C import table does not create
@@ -3813,7 +3813,7 @@ JitImport jit_runtime_imports[] = {
     {"lambda_function_mark_lambda_boxed_procedure", FPTR(lambda_function_mark_lambda_boxed_procedure)},
     {"lambda_function_mark_mir_public_return_shape", FPTR(lambda_function_mark_mir_public_return_shape)},
     {"lambda_function_set_type", FPTR(lambda_function_set_type)},
-    {"to_sys_fn_named", FPTR(to_sys_fn_named)},
+    {"lambda_system_function_ref", FPTR(lambda_system_function_ref)},
 
     // ========================================================================
     // Template state store (reactive UI Phase 2)
