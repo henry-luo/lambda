@@ -14,6 +14,7 @@
 #include "lib/strbuf.h"
 #include "lib/mem.h"
 #include "lib/memtrack.h"
+#include "lib/ownership.hpp"
 
 #include <string.h>
 
@@ -248,32 +249,27 @@ Document* doc_context_install(Path* path, const char* location, size_t length,
     if (!state) return NULL;
     Document* doc = doc_context_lookup(location, length);
     if (!doc) {
-        doc = (Document*)mem_calloc(1, sizeof(Document), MEM_CAT_EVAL);
-        if (!doc) return NULL;
-        char* owned = (char*)mem_calloc(1, length + 1, MEM_CAT_EVAL);
-        if (!owned) { mem_free(doc); return NULL; }
-        memcpy(owned, location, length);
+        lam::Temp<Document> pending((Document*)mem_calloc(1, sizeof(Document), MEM_CAT_EVAL));
+        if (!pending) return NULL;
+        auto owned = lam::temp_array_zero<char>(length + 1, MEM_CAT_EVAL);
+        if (!owned) return NULL;
+        memcpy(owned.get(), location, length);
+        doc = pending.get();
         doc->location = NULL;
         doc->head = ItemNull;
         doc->deferred_target = ItemNull;
-        DocLocationEntry entry = {owned, length, doc};
-        // The head is the context's own reference to the document. A `temp.`
-        // head is GC-heap data with no other owner, so without this root a
-        // collection between two forces of one location would free it under
-        // the table. Registered once per document, for the document's life.
-        if (!heap_register_gc_root_for(state->owner, &doc->head.item)) {
-            mem_free(owned); mem_free(doc); return NULL;
-        }
-        if (!heap_register_gc_root_for(state->owner, &doc->deferred_target.item)) {
-            heap_unregister_gc_root_for(state->owner, &doc->head.item);
-            mem_free(owned); mem_free(doc); return NULL;
-        }
+        DocLocationEntry entry = {owned.get(), length, doc};
+        // the context owns these roots for the document's life (D6.3.3).
+        PendingPersistentRoot head_root(state->owner, &doc->head.item);
+        if (!head_root.valid()) return NULL;
+        PendingPersistentRoot target_root(state->owner, &doc->deferred_target.item);
+        if (!target_root.valid()) return NULL;
         hashmap_set(state->locations, &entry);
-        if (hashmap_oom(state->locations)) {
-            heap_unregister_gc_root_for(state->owner, &doc->head.item);
-            heap_unregister_gc_root_for(state->owner, &doc->deferred_target.item);
-            mem_free(owned); mem_free(doc); return NULL;
-        }
+        if (hashmap_oom(state->locations)) return NULL;
+        head_root.commit();
+        target_root.commit();
+        owned.release();
+        pending.release();
     }
     doc->path = path;
     doc->head = head;

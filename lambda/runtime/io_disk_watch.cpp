@@ -34,6 +34,7 @@ struct WatchNode {
 };
 struct DirectoryWatch {
     Item handle;
+    uv_loop_t* loop;
     FileAnchor* anchor;
     ArrayList *nodes, *paths;
     uv_timer_t* timer;
@@ -234,7 +235,7 @@ bool add_tree(DirectoryWatch* s, const char*, int) {
     if (!node->root) { free_node(node); return false; }
     node->root_length = strlen(node->root);
     node->queue = dispatch_queue_create("lambda.disk.watch",DISPATCH_QUEUE_SERIAL);
-    if (!node->queue || uv_async_init(lambda_uv_loop(),&node->event,[](uv_async_t* handle) {
+    if (!node->queue || uv_async_init(s->loop,&node->event,[](uv_async_t* handle) {
         DirectoryWatch* owner = ((WatchNode*)handle->data)->owner;
         if (has_hints(owner)) wake_waiter(owner);
     }) != 0) {
@@ -284,7 +285,7 @@ bool add_node(DirectoryWatch* s, const char* relative) {
     WatchNode* node = (WatchNode*)mem_calloc(1,sizeof(WatchNode),MEM_CAT_EVAL);
     if (!node) { mem_free(path); return false; }
     node->relative = mem_strdup(relative,MEM_CAT_EVAL);
-    if (!node->relative || uv_fs_event_init(lambda_uv_loop(),&node->event) != 0) {
+    if (!node->relative || uv_fs_event_init(s->loop,&node->event) != 0) {
         free_node(node); mem_free(path); return false;
     }
     unsigned flags = 0;
@@ -326,7 +327,8 @@ extern "C" Item pn_io_disk_watch(Item root) {
     Item error = ItemNull;
     if (!io_fs_allow_unbrokered("io.disk.watch",&error)) return error;
     LambdaTask* task = lambda_task_running();
-    if (!task || (!lambda_uv_loop() && lambda_uv_init() != 0))
+    uv_loop_t* loop = lambda_task_uv_loop(task);
+    if (!loop)
         return io_fs_error(ERR_INVALID_STATE,"io.disk.watch: running procedure required");
     StrBuf* path = lambda_get_local_path_from_item(root);
     FileAnchorOptions options = {0,io_resource_file_guard,task,nullptr,nullptr};
@@ -338,7 +340,8 @@ extern "C" Item pn_io_disk_watch(Item root) {
 #if defined(__APPLE__)
     if (uv_mutex_init(&s->hints_lock) != 0) { file_anchor_close(anchor); mem_free(s); return ItemError; }
 #endif
-    s->handle = ItemNull; s->anchor = anchor;
+    // rescans and timeouts stay on the same evaluator as the initial watch.
+    s->handle = ItemNull; s->anchor = anchor; s->loop = loop;
     s->nodes = arraylist_new(8); s->paths = arraylist_new(16);
     if (!s->nodes || !s->paths) {
         free_watch(s); return ItemError;
@@ -346,7 +349,7 @@ extern "C" Item pn_io_disk_watch(Item root) {
     if (!lambda_task_on_complete(task,owner_done,s,release)) { free_watch(s); return ItemError; }
     if (!add_tree(s,"",0)) { invalidate(s); return io_fs_error(ERR_IO_ERROR,"io.disk.watch: cannot monitor subtree"); }
     s->timer = (uv_timer_t*)mem_calloc(1,sizeof(uv_timer_t),MEM_CAT_EVAL);
-    if (!s->timer || uv_timer_init(lambda_uv_loop(),s->timer) != 0) {
+    if (!s->timer || uv_timer_init(s->loop,s->timer) != 0) {
         mem_free(s->timer); s->timer = nullptr; invalidate(s); return ItemError;
     }
     s->timer->data = s; s->references++;

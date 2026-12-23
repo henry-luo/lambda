@@ -3,10 +3,12 @@
 #include "context_capsule.h"
 #include "heap_api.h"
 #include "lambda-error.h"
+#include "lambda-root-frame.hpp"
 #include "lib/hashmap.h"
 #include "lib/hashmap_helpers.h"
 #include "lib/strbuf.h"
 #include "lib/memtrack.h"
+#include "lib/ownership.hpp"
 #include "lib/url.h"
 #include "lib/path_str.h"
 #include "lambda/io/target.h"
@@ -176,20 +178,25 @@ bool lambda_security_path_cache_store(Path* path, const SecurityAuthorityStamp* 
     if (hashmap_count(cache->entries) >= SECURITY_IO_DIRECTORY_LIMIT) {
         strbuf_free(key); set_runtime_error(ERR_IO_ERROR, "path snapshot cache entry limit exceeded"); return false;
     }
-    SecurityPathEntry entry = {mem_strdup(key->str, MEM_CAT_EVAL), key->length,
-        (uint64_t*)mem_alloc(sizeof(uint64_t), MEM_CAT_EVAL)};
-    strbuf_free(key);
-    bool registered = false;
-    if (entry.root && entry.key) {
-        *entry.root = value;
-        registered = heap_register_gc_root_for(cache->owner, entry.root);
-        if (registered) {
-            hashmap_set(cache->entries, &entry);
-            if (!hashmap_oom(cache->entries)) return true;
+    {
+        lam::Temp<char> owned_key(mem_strdup(key->str, MEM_CAT_EVAL));
+        lam::Temp<uint64_t> owned_slot((uint64_t*)mem_alloc(sizeof(uint64_t), MEM_CAT_EVAL));
+        SecurityPathEntry entry = {owned_key.get(), key->length, owned_slot.get()};
+        strbuf_free(key);
+        if (owned_key && owned_slot) {
+            *owned_slot = value;
+            PendingPersistentRoot root(cache->owner, owned_slot.get());
+            if (root.valid()) {
+                hashmap_set(cache->entries, &entry);
+                if (!hashmap_oom(cache->entries)) {
+                    root.commit();
+                    owned_key.release();
+                    owned_slot.release();
+                    return true;
+                }
+            }
         }
     }
-    if (registered) heap_unregister_gc_root_for(cache->owner, entry.root);
-    mem_free(entry.root); mem_free(entry.key);
     set_runtime_error(ERR_OUT_OF_MEMORY, "path snapshot root allocation failed");
     return false;
 }

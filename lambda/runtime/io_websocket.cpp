@@ -932,7 +932,9 @@ Item io_websocket_close_start(Item handle, Item code, Item reason) {
     s->closing = true;
     // bound the handshake even when another task is already receiving.
     s->close_timer = (uv_timer_t*)mem_calloc(1, sizeof(uv_timer_t), MEM_CAT_NETWORK);
-    if (!s->close_timer || uv_timer_init(lambda_uv_loop(), s->close_timer) != 0) {
+    // the close deadline must run on the socket poller's reactor.
+    uv_loop_t* loop = lambda_socket_waiter_uv_loop(s->waiter);
+    if (!s->close_timer || !loop || uv_timer_init(loop, s->close_timer) != 0) {
         mem_free(s->close_timer); s->close_timer = NULL; ws_invalidate(s); return ItemError;
     }
     s->close_timer->data = s;

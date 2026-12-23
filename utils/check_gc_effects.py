@@ -45,6 +45,9 @@ VERIFIED_EXTERNAL_LEAVES = {
     # These compiler intrinsics only inspect the current native stack.
     "_AddressOfReturnAddress",
     "__builtin_frame_address",
+    # Checked view offsets use compiler overflow operations on scalar values.
+    "__builtin_add_overflow",
+    "__builtin_mul_overflow",
     # The site census uses only statically lock-free widths (asserted in the
     # runtime), so these lower to instructions and cannot call Lambda GC.
     "__atomic_compare_exchange_n",

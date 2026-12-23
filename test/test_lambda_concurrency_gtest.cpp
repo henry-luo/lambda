@@ -670,8 +670,8 @@ TEST(LambdaScriptCache, ReusesMvpImagesAcrossCompilerSpellings) {
         // entered under a fresh EvalContext (D4.1.4).
         {"fn choose(T: type, value: T) T => value;\n"
          "fn selected(value: number as T) type => T;\n"
-         "let a = choose(int, 40)^; let b = choose(float, 2.5)^;\n"
-         "let integral = selected(3)^; let fractional = selected(3.5)^;\n"
+         "let a = choose(int, 40); let b = choose(float, 2.5);\n"
+         "let integral = selected(3); let fractional = selected(3.5);\n"
          "if (a == 40 and b == 2.5 and integral == int and fractional == float) 42 else 0",
          "<lambda-cache-binder-isolation>"}
     };
@@ -946,11 +946,11 @@ TEST(LambdaScriptCache, MvpNativeEditHandlersWriteTheModel) {
 TEST(LambdaScriptCache, MvpNativeHandlersJoinScopedChildren) {
     const char* source =
         "let initial = temp('mvp_event_join', {count:0})^;\n"
-        "pn child() { sleep(1)^; put temp.'mvp_event_join'#count = 1 }\n"
+        "pn child() { sleep(1)^; put \\.temp.'mvp_event_join'#count = 1 }\n"
         "view <mvp_event_join> { ~ }\n"
         "on join(event) {\n"
         "  if (true) { start(child) }\n"
-        "  return temp.'mvp_event_join'#count\n"
+        "  return \\.temp.'mvp_event_join'#count\n"
         "}\n"
         "<mvp_event_join>\n";
     LambdaTestNativeCompiler compiler(LAMBDA_TIER_JIT);
@@ -3429,6 +3429,48 @@ TEST_F(LambdaConcurrencyRuntime, SchedulerRunsRunnableTasksInFifoOrder) {
     EXPECT_EQ(order[1], 2);
     EXPECT_EQ(order[2], 3);
     EXPECT_EQ(lambda_scheduler_live_count(scheduler), 0);
+}
+
+static thread_local RecordFrame* hosted_pending_microtask;
+
+TEST_F(LambdaConcurrencyRuntime, NativeWakeWaitsForMicrotaskCheckpoint) {
+    int order[2] = {}, count = 0;
+    RecordFrame frame = {2, order, &count, ItemNull, NULL, ItemNull};
+    struct Producer {
+        uv_async_t handle;
+        bool initialized;
+        ~Producer() {
+            lambda_uv_set_microtask_drain(NULL);
+            hosted_pending_microtask = NULL;
+            if (initialized) {
+                uv_close((uv_handle_t*)&handle, NULL);
+                lambda_uv_run_loop(handle.loop, UV_RUN_NOWAIT);
+            }
+        }
+    } producer = {};
+    // Both async callbacks run in one native turn, with the producer first.
+    lambda_scheduler_destroy(scheduler);
+    scheduler = eval.scheduler = NULL;
+    ASSERT_EQ(uv_async_init(lambda_uv_loop(), &producer.handle, [](uv_async_t* handle) {
+        hosted_pending_microtask = (RecordFrame*)handle->data;
+    }), 0);
+    producer.initialized = true;
+    producer.handle.data = &frame;
+    uv_unref((uv_handle_t*)&producer.handle);
+    scheduler = eval.scheduler = lambda_scheduler_create_hosted(3);
+    ASSERT_NE(scheduler, nullptr);
+    lambda_uv_set_microtask_drain([] {
+        if (!hosted_pending_microtask) return;
+        RecordFrame* frame = hosted_pending_microtask;
+        frame->order[(*frame->order_count)++] = 1;
+        hosted_pending_microtask = NULL;
+    });
+    ASSERT_EQ(uv_async_send(&producer.handle), 0);
+    ASSERT_NE(lambda_task_create(scheduler, record_and_complete, frame_arg(&frame)), nullptr);
+    lambda_uv_run_loop(lambda_uv_loop(), UV_RUN_NOWAIT);
+    ASSERT_EQ(count, 2);
+    EXPECT_EQ(order[0], 1);
+    EXPECT_EQ(order[1], 2);
 }
 
 TEST_F(LambdaConcurrencyRuntime, SharedLoopWakeRetainsTasksUntilTheirOwnerIsCurrent) {
