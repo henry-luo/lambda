@@ -15,6 +15,22 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-152"></a>
+
+- [LI-152 — The flex-flow shorthand has no cascade components](<Lib_Input_Issue_Ledger (fixed).md#li-152>).
+
+<a id="li-151"></a>
+
+- [LI-151 — JSON-LD data blocks lose their script text in the DOM](<Lib_Input_Issue_Ledger (fixed).md#li-151>).
+
+<a id="li-150"></a>
+
+- [LI-150 — Shadow styles miss elements assigned through nested slots](<Lib_Input_Issue_Ledger (fixed).md#li-150>).
+
+<a id="li-149"></a>
+
+- [LI-149 — Shared stylesheet downloads miss additional links](<Lib_Input_Issue_Ledger (fixed).md#li-149>).
+
 <a id="li-148"></a>
 
 - [LI-148 — glTF scene import rejects avatars with more than two morph targets](<Lib_Input_Issue_Ledger (fixed).md#li-148>).

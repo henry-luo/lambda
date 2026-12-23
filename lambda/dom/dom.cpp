@@ -46,6 +46,8 @@
 #include "lambda/io/mark_editor.hpp"
 #include "lambda/core/mark_reader.hpp"
 #include "lambda/format/html-defs.h"
+#include "lambda/input/input.hpp"
+#include "lambda/input/input-parsers.h"
 #include "../module/radiant/radiant_input_value.hpp"
 #include "../module/radiant/radiant_dom_bridge.hpp"
 #include "radiant/select_options.hpp"
@@ -345,9 +347,12 @@ static Html5Parser* dom_create_fragment_parser(DomDocument* doc,
         return nullptr;
     }
     Input* input = scratch ? scratch : doc->input;
-    return html5_fragment_parser_create(scratch ? scratch->pool : doc->document_pool,
+    Html5Parser* parser = html5_fragment_parser_create(scratch ? scratch->pool : doc->document_pool,
         input->arena, input, context ? context->tag_name() : nullptr,
         context && dom_element_is_svg(context));
+    // A temporary plain Input still feeds DOM insertion APIs.
+    if (parser) parser->decode_json_ld = false;
+    return parser;
 }
 
 static bool dom_replace_inner_html(DomElement* elem, StrView markup,
@@ -885,7 +890,8 @@ DomAttributeOldValue::DomAttributeOldValue(const char* value)
 DomAttributeOldValue::DomAttributeOldValue(StrView value) {
     // synthetic attribute storage can release these bytes on replacement.
     value_ = value.str ? mem_dup_n(value.str, value.length, MEM_CAT_DOM) : nullptr;
-    length_ = value_ ? value.length : 0;
+    // preserve absent versus unavailable old state when reporting mutations.
+    length_ = value.str && !value_ ? SIZE_MAX : value.length;
 }
 
 DomAttributeOldValue::DomAttributeOldValue(DomElement* element, const char* name)
@@ -1681,6 +1687,7 @@ extern "C" void dom_batch_reset() {
     js_document_fonts_value = (Item){.item = ITEM_NULL};
     dom_web_animation_wrappers = ItemNull;
     dom_web_animation_private_name = ItemNull;
+    js_runtime_state.dom.shadow_root_private_name = nullptr;
     js_runtime_state.dom.web_animation_sequence = 0;
     js_runtime_state.dom.media_play_requests = ItemNull;
     js_runtime_state.dom.media_poll_function = ItemNull;
@@ -1712,6 +1719,7 @@ extern "C" void dom_shutdown() {
     reset_foreign_document_cache();
     dom_web_animation_wrappers = ItemNull;
     dom_web_animation_private_name = ItemNull;
+    js_runtime_state.dom.shadow_root_private_name = nullptr;
     js_runtime_state.dom.web_animation_sequence = 0;
     js_runtime_state.dom.media_play_requests = ItemNull;
     js_runtime_state.dom.media_poll_function = ItemNull;
@@ -1783,14 +1791,8 @@ static AttachedExpandoRoot* attached_expando_find(DomNode* node) {
 static bool expando_node_is_attached(DomNode* node) {
     if (!node) return false;
     DomDocument* doc = dom_node_ancestor_document(node);
-    if (!doc || !doc->root) return false;
-    // A descendant can retain a parent inside a detached subtree; only a
-    // complete ancestry chain to the document root makes native ownership a
-    // valid reason to keep its expando map globally rooted.
-    for (DomNode* current = node; current; current = current->parent) {
-        if (current == (DomNode*)doc->root) return true;
-    }
-    return false;
+    // Hosts connect their shadow trees to the document without a source parent.
+    return doc && dom_shadow_including_contains(doc->root, node);
 }
 
 static void attached_expando_root_add(DomNode* node, Item map,
@@ -1892,11 +1894,12 @@ extern "C" void dom_expando_attachment_changed(
     } else {
         attached_expando_root_remove(root);
     }
-    if (root->is_element()) {
-        for (DomNode* child = root->as_element()->first_child;
-             child; child = child->next_sibling) {
+    if (DomElement* element = root->as_element()) {
+        for (DomNode* child = element->first_child; child; child = child->next_sibling) {
             dom_expando_attachment_changed(nullptr, child, attached);
         }
+        if (DomElement* shadow = element->shadow_root_element())
+            dom_expando_attachment_changed(nullptr, shadow, attached);
     }
 }
 
@@ -2087,9 +2090,8 @@ extern "C" bool dom_set_event_handler_function(void* dom_elem,
 // ------------------------------------------------------------------
 // HTML form-control IDL helpers (Phase 4 click activation).
 // `checked` and `disabled` are boolean IDL attributes that must be
-// returned as real booleans (assert_true requires `=== true`). Live
-// checkedness is owned by StateStore when a document DocState exists;
-// the expando fallback only serves detached/no-state DOM use.
+// returned as real booleans (assert_true requires `=== true`). The native
+// input owns checkedness before attachment and through layout rebuilds.
 // `disabled` is reflected directly to/from the `disabled` content
 // attribute.
 // ------------------------------------------------------------------
@@ -2154,36 +2156,15 @@ static DocState* _state_for_element(DomElement* elem) {
     return js_active_runtime_state ? dom_current_state() : nullptr;
 }
 
-// Read the live "checkedness" state. Initialised lazily from the
-// `checked` content attribute (HTML's defaultChecked) on first read.
 static bool _get_checkedness(DomElement* elem) {
-    DocState* state = _state_for_element(elem);
-    if (state) return form_control_get_checked(state, (View*)elem);
-
-    if (!js_active_runtime_state) return elem->has_attribute("checked");
-
-    Item exp = expando_get_map((DomNode*)elem);
-    if (exp.item != ITEM_NULL) {
-        Item v = dom_realm_get_name(exp, "__checked");
-        if (v.item != ITEM_NULL && !is_js_undefined(v)) return js_is_truthy(v);
-    }
-    // not initialised yet — derive from content attribute.
-    return elem->has_attribute("checked");
+    return elem && elem->input_checkedness();
 }
 
 static void _set_checkedness(DomElement* elem, bool v) {
     DocState* state = _state_for_element(elem);
-    if (state) {
-        form_control_set_checked(state, (View*)elem, v);
-        // JS checkedness changes the live form state without passing through
-        // native click dispatch, so explicitly refresh dependent :checked CSS.
-        dom_engine_sync_pseudo_state((View*)elem, PSEUDO_STATE_CHECKED, v);
-        return;
-    }
-
-    Item exp = expando_get_or_create_map((DomNode*)elem);
-    if (exp.item == ITEM_NULL) return;
-    dom_realm_set_name(exp, "__checked", (Item){.item = b2it(v)});
+    form_control_set_checked(state, (View*)elem, v);
+    // JS writes bypass native click dispatch, including its :checked invalidation.
+    if (state) dom_engine_sync_pseudo_state((View*)elem, PSEUDO_STATE_CHECKED, v);
 }
 
 static bool dom_get_indeterminate(DomElement* element) {
@@ -4103,16 +4084,25 @@ static Element* dom_parser_xml_document_element(Input* input) {
 JS_FORWARD_STATIC_ITEM(dom_parser_error_document, (void),
     js_create_foreign_xml_doc, ("parsererror"))
 
-static Item dom_parser_parse_xml(const char* source) {
+static Item dom_parser_parse_xml(const char* source, bool response = false) {
     Input* parent_input = _js_current_document ? _js_current_document->input : nullptr;
     if (!parent_input || !parent_input->pool) return ItemNull;
 
     Input* xml_input = Input::create(parent_input->pool, nullptr, parent_input);
     if (!xml_input) return ItemNull;
-    parse_xml(xml_input, source ? source : "");
+    XmlParseOptions options = {};
+    options.require_well_formed = response;
+    options.require_namespaces = response;
+    options.preserve_whitespace = response;
+    options.allow_inert_doctype = response;
+    parse_xml_with_options(xml_input, source, response ? &options : nullptr);
 
     Element* xml_root = dom_parser_xml_document_element(xml_input);
-    if (!xml_root) return dom_parser_error_document();
+    if (!xml_root) {
+        input_release_document_resources(xml_input);
+        // XHR reports invalid XML as null. DOMParser returns a parsererror document.
+        return response ? ItemNull : dom_parser_error_document();
+    }
 
     DomDocument* xml_document = dom_document_create(xml_input);
     if (!xml_document) return ItemNull;
@@ -4120,7 +4110,7 @@ static Item dom_parser_parse_xml(const char* source) {
     DomElement* dom_root = build_dom_tree_from_element(xml_root, xml_document, nullptr);
     if (!dom_root) {
         free_document(xml_document);
-        return dom_parser_error_document();
+        return response ? ItemNull : dom_parser_error_document();
     }
     xml_document->root = lam::up(dom_root);
     return wrap_foreign_doc(xml_document);
@@ -4150,6 +4140,10 @@ static Item dom_parse_html_document(const char* source, bool declarative) {
     document->root = lam::up(root);
     dom_set_fragment_script_state(root, DomFragmentScriptMode::inert);
     return wrap_foreign_doc(document);
+}
+
+Item dom_parse_response_document(const char* source, bool xml) {
+    return xml ? dom_parser_parse_xml(source, true) : dom_parse_html_document(source, false);
 }
 
 extern "C" Item dom_parser_parse_from_string(Item source_item, Item type_item) {
@@ -4225,6 +4219,20 @@ extern "C" Item dom_iframe_get_content_document(DomElement* iframe) {
     return wrap_foreign_doc_owned(e->doc, false);
 }
 JS_FORWARD_ITEM(dom_iframe_get_content_window, (DomElement* iframe), dom_iframe_get_content_document, (iframe))
+
+Item dom_window_top() {
+    DomDocument* document = _js_main_document;
+    DomDocument* top = document;
+    while (dom_document_embedding_element(top)) top = top->embedding_document;
+    if (top == document) return js_get_global_this();
+
+    // The existing foreign window wrapper exposes the document. Only a shared
+    // tuple origin can use it, and it never carries the ancestor's JS heap.
+    const char* origin = url_get_origin(document->url);
+    const char* top_origin = url_get_origin(top->url);
+    if (!origin || !top_origin || !strcmp(origin, "null") || strcmp(origin, top_origin)) return ItemNull;
+    return wrap_foreign_doc_owned(top, false);
+}
 
 static void dom_collect_frame_windows(DomElement* elem, Item frames) {
     if (!elem) return;
@@ -9486,6 +9494,7 @@ static void _reset_form_control(DomElement* elem) {
             // checked := defaultChecked (presence of "checked" content attr)
             bool default_checked = elem->has_attribute("checked");
             _set_checkedness(elem, default_checked);
+            elem->clear_input_checkedness();
             // Clear dirty checkedness flag.
             dom_expando_flag_set(elem, "__chkDirty", (Item){.item = ITEM_NULL});
             return;
@@ -14762,6 +14771,10 @@ static DomNode* dom_clone_node_into_document(DomNode* node,
     DomElement* clone = dom_element_create(destination, elem->tag_name(), _clean_elem.element);
     if (!clone) return nullptr;
     dom_clone_content_attributes(elem, clone);
+    if (elem->has_input_checkedness()) {
+        clone->set_input_checkedness(elem->input_checkedness());
+        clone->set_checked_dirty(elem->checked_dirty());
+    }
     // Script clones keep the preparation result and have no parser owner.
     if (elem->rare_ext && elem->rare_ext->script_already_started) {
         if (DomStyleRareExt* state = clone->ensure_rare_ext()) state->script_already_started = true;
@@ -16552,6 +16565,29 @@ extern "C" Item dom_core_insert_adjacent_text(Item n, Item where, Item text) {
 // both doors apply the same guard rather than each door applying its own.
 // ---------------------------------------------------------------------------
 
+static Item dom_shadow_root_wrapper(DomElement* host, DomElement* shadow) {
+    if (!dom_ensure_roots()) return ItemError;
+    NameRef& name = js_runtime_state.dom.shadow_root_private_name;
+    if (!name) name = name_pool_create_unique_private(context->name_pool, {"#ShadowRoot", 11});
+    if (!name) return ItemError;
+    Item key = {.item = s2it(name)};
+    Item retained = ItemNull;
+    if (expando_get_property(host, key, &retained) && dom_unwrap_element(retained) == shadow)
+        return retained;
+
+    RootFrame roots(2);
+    Rooted<Item> wrapper(roots, dom_wrap_element(shadow));
+    Rooted<Item> state(roots, expando_get_or_create_map(host));
+    if (wrapper.get().item == ITEM_NULL || state.get().item == ITEM_NULL) return ItemError;
+    // The native host owns the attached root. Keep its wrapper reachable from
+    // the host's traced state so WeakMap keys survive wrapper-cache collection.
+    Item stored = expando_map_has_key(state.get(), key)
+        ? js_private_property_set(state.get(), key, wrapper.get(), 1)
+        : js_private_field_define(state.get(), key, wrapper.get());
+    JS_RETURN_IF_ERROR(stored);
+    return wrapper.get();
+}
+
 // The fragment owns the shadow DOM without changing its source parentage.
 extern "C" Item dom_core_attach_shadow(Item n, Item init) {
     RootFrame roots(3);
@@ -16591,7 +16627,8 @@ extern "C" Item dom_core_attach_shadow(Item n, Item init) {
         if (!state || !state->declarative || state->closed != closed)
             return dom_raise_exception("NotSupportedError", "Element already has a shadow root");
         // hydration retains root identity and options while removing its parsed children.
-        option.set(dom_wrap_element(existing));
+        option.set(dom_shadow_root_wrapper(elem, existing));
+        JS_RETURN_IF_ERROR(option.get());
         state->declarative = false;
         if (!dom_replace_inner_html(existing, strview_init("", 0), true)) return ItemError;
         return option.get();
@@ -16603,7 +16640,7 @@ extern "C" Item dom_core_attach_shadow(Item n, Item init) {
 
     // Attaching even an empty shadow root replaces the rendered light children.
     dom_mutation_notify(DOM_JS_MUTATION_STYLE, elem, elem->parent);
-    return dom_wrap_element(frag);
+    return dom_shadow_root_wrapper(elem, frag);
 }
 
 Item dom_read_shadow_property(Item receiver, DomShadowProperty property) {
@@ -16612,7 +16649,8 @@ Item dom_read_shadow_property(Item receiver, DomShadowProperty property) {
     if (property == DomShadowProperty::root) {
         if (!element || !dom_is_element(receiver)) return dom_raise_type_error("Element receiver required");
         DomElement* shadow = element->shadow_root_element();
-        return shadow && !shadow->is_closed_shadow_root() ? dom_wrap_element(shadow) : ItemNull;
+        return shadow && !shadow->is_closed_shadow_root()
+            ? dom_shadow_root_wrapper(element, shadow) : ItemNull;
     }
     if (property == DomShadowProperty::assigned_element_slot || property == DomShadowProperty::assigned_text_slot) {
         bool text_receiver = property == DomShadowProperty::assigned_text_slot;

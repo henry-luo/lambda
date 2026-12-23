@@ -18,6 +18,7 @@ const source = `<!doctype html><private-control id="existing"></private-control>
   };
   class Control extends mixin(HTMLElement) { constructor() { super(...arguments); } }
   const existing = document.getElementById('existing');
+  const publicKeysBefore = Reflect.ownKeys(existing);
   const result = {};
   try {
     customElements.define('private-control', Control);
@@ -34,7 +35,11 @@ const source = `<!doctype html><private-control id="existing"></private-control>
     result.brand = [existing.branded(existing), existing.branded(fresh), existing.branded({})];
     result.errors = [errorName(() => fresh.readWriteOnly()), errorName(() => fresh.writeReadOnly()),
       errorName(() => fresh.read.call({}))];
-    result.hidden = Object.getOwnPropertyNames(existing).length === 0;
+    // Legacy native members can already be visible. Installing private
+    // fields and accessors must add no public own keys of either key type.
+    const keysAfter = Reflect.ownKeys(existing);
+    result.hidden = keysAfter.length === publicKeysBefore.length &&
+      keysAfter.every((key, index) => key === publicKeysBefore[index]);
   } catch (error) { result.error = [error.name, error.message]; }
   console.log('NATIVE_PRIVATE_ACCESSOR', JSON.stringify(result));
 </script>`;

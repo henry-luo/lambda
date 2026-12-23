@@ -850,6 +850,133 @@ high review resolves; localized card and text differences remain.
 
 ## 13. Web Platform: DOM, CSSOM, Events & Fetch (JS13)
 
+<a id="js13-l109"></a>
+
+### JS13-L109 — Late stylesheet transitions start at the capture boundary — **FIXED**
+
+**2026-12-23.** The virtual-frame loop waited for JavaScript requests but
+left late stylesheet transfers in the document resource manager until
+export. The reduced navigation stylesheet completed at about 187 ms after
+load in Chromium and at 1,018 ms in Lambda. The previous Lambda snapshot
+painted white where Chromium painted the revealed element.
+
+The frame loop polls the document resource manager within its existing
+finite I/O slices. The pending stylesheet can publish before the next timer
+frame, and its transition can finish on the ordinary clock. The exact
+release passes 98 focused checks with the detached-link correction in
+RI-335. Both standard Dribbble Pro captures show the restored navigation
+(**D6.4.1 / D8.4.4 / D10.1.7**).
+[Regression](../../test/online/render_css_resource_discovery.test.cjs) ·
+[Round 245 captures](../../test/online/comparison/repairs.html#round-245).
+
+<a id="js13-l108"></a>
+
+### JS13-L108 — The NodeIterator registry falls outside the DOM root range — **FIXED**
+
+**2026-12-23.** The ShadowRoot private-name slot added in JS13-L107 moved
+the NodeIterator registry past the end of the traced DOM Item range.
+Collection could discard the registry while a live iterator still needed
+its cursor. The native fault in Readymag resolves to the registry walk in
+`dom_pre_remove`. The private name now uses the runtime’s name-pool handle,
+and the iterator registry returns to the precisely traced range
+(**D6.3.3 / D6.3.4 / D6.3.5**).
+
+The existing NodeIterator collection fixture failed before the repair.
+All 13 focused checks pass afterward, and the 10 iterator and shadow checks
+pass with forced collection every 32 allocations. Readymag completes its
+native capture. The remaining composition difference still meets the high
+mismatch threshold under **D10.1.7**.
+[NodeIterator regression](../../test/online/render_node_iterator.test.cjs).
+
+<a id="js13-l107"></a>
+
+### JS13-L107 — Native custom elements lose private slots and shadow-root identity — **FIXED**
+
+**2026-12-23.** A derived custom element could install a private accessor
+through the plain-map path even though its HTMLElement-backed wrapper
+stores private fields in a traced expando. The shared private-member
+lookup now finds that owner during class initialization and access. The
+host also retains its attached ShadowRoot wrapper through its traced
+private fields. This preserves WeakMap lookup across collection in
+Monarch’s template renderer (**D6.3.3 / D8.4.4 / D9.5.6v2**).
+
+The regressions cover private getter and setter dispatch on an upgraded
+element, connected and detached shadow hosts, declarative roots, and
+template reuse across forced collection. Monarch’s geometry also requires
+**LI-150 / RI-333**. Both standard pairs restore the full hero under
+**D10.1.7**.
+[Accessor regression](../../test/online/render_custom_element_private_accessors.test.cjs) ·
+[Wrapper regression](../../test/online/render_custom_element_template.test.cjs) ·
+[Round 243 captures](../../test/online/comparison/repairs.html#round-243).
+
+<a id="js13-l106"></a>
+
+### JS13-L106 — Window messages ignore the receiver and target origin — **FIXED for self-messaging**
+
+**2026-12-22.** The host method sent messages to the current Window even
+when called with a Document wrapper or addressed to another origin.
+The operation validates its Window receiver, parses both forms of the
+target-origin argument and checks the addressed origin when it delivers
+the queued event (**D6.4.1 / D8.4.4 / D9.5.6v2**).
+
+The focused test checks cloning, sender fields, mismatched and opaque
+origins, invalid syntax and receiver errors. Nine messaging and frame
+checks pass. Cookiebot now follows its unavailable-child error path on
+Typelane and Maple. Both pages qualify under **D10.1.7**. Cross-origin
+frame execution remains covered by **JS13-L75**.
+[HTML Window messaging](https://html.spec.whatwg.org/multipage/web-messaging.html#window-post-message-steps) ·
+[Regression](../../test/online/render_window_message.test.cjs) ·
+[Round 242 captures](../../test/online/comparison/repairs.html#round-242).
+
+<a id="js13-l105"></a>
+
+### JS13-L105 — Crypto.randomUUID is missing in secure browser contexts — **FIXED**
+
+**2026-12-22.** Attentive’s consent runtime calls `crypto.randomUUID()`
+before building its panel. The browser method now uses the same operating
+system entropy provider and version 4 UUID formatter as Lambda’s
+`uuid()`. The receiver and secure-context checks apply to the owning
+document realm (**D6.4.1 / D8.4.4 / D9.5.6v2**).
+
+Local checks verify a canonical version 4 result, the Crypto receiver check
+and secure-context exposure. Attentive’s ordinary frames also require the
+stylesheet and stacking repairs to show the panel (**LI-149 / RI-332**).
+[Web Crypto §10.1.2](https://w3c.github.io/webcrypto/#Crypto-method-randomUUID) ·
+[Regression](../../test/online/render_web_crypto.test.cjs) ·
+[Round 241 captures](../../test/online/comparison/repairs.html#round-241).
+
+<a id="js13-l104"></a>
+
+### JS13-L104 — XHR does not expose the parsed document — **FIXED for UTF-8 bodies**
+
+**2026-12-22.** Eclipse Help builds its contents tree from `responseXML`.
+The XHR getter now selects XML from the final MIME type or the MIME override
+and retains that override across `open()`. Explicit document mode also admits
+HTML with inert scripts. The existing DOM parser builds one document per
+request, and traced state holds it for both response accessors. Reopening,
+aborting and network failure clear that state (**D6.3.3 / D8.4.4 / D9.5.6v2**).
+[XMLHttpRequest Standard](https://xhr.spec.whatwg.org/#the-responsexml-getter).
+
+Eight cases cover MIME selection, malformed XML, cached identity, request
+reuse, text mode and inert HTML. The prior release fails all eight.
+[Regression](../../test/online/render_xhr_response_xml.test.cjs).
+
+<a id="js13-l103"></a>
+
+### JS13-L103 — Embedded Window.top resolves to its own Window — **FIXED for same-origin ancestry**
+
+**2026-12-22.** Eclipse Help's banner and article redirect when their initial
+scripts see `self === top`. The embedded document now receives its ancestry
+before those scripts run. The getter takes the existing foreign-document
+wrapper for the same-origin top and retains the child realm's ownership.
+The wrapper exposes the top document and same-origin DOM operations. General
+WindowProxy behavior remains open (**D6.4.1 / D9.5.4 / D9.5.6v2**).
+[HTML Standard](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-top).
+
+The reduced frame observes the top document's title in its initial script.
+The live banner and article render after this change.
+[Regression](../../test/online/render_frameset.test.cjs).
+
 <a id="js13-l102"></a>
 
 ### JS13-L102 — `Element.hasAttributeNS()` is absent — **FIXED**
@@ -1692,6 +1819,12 @@ script-load callback pass reductions, including a 450KB configuration script.
 No synthetic handshake, forced consent state or longer capture window is used.
 Evidence: `temp/online-visual-round210/{cookie-probe.log,script-gate-probe.log,
 probe/,browser-state/,cookiebot.js}`.
+
+**2026-12-22.** JS13-L106 prevents the provisional child wrapper from
+dispatching into the caller’s Window. Cookiebot’s error handler continues
+to its own panel on Typelane and Maple. Both standard pairs per page
+qualify (**D10.1.7**). The cross-origin browsing context and storage
+handshake remain open. [Round 242 captures](../../test/online/comparison/repairs.html#round-242).
 
 <a id="js13-l74"></a>
 

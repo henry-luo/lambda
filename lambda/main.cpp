@@ -4660,7 +4660,8 @@ static int lambda_main_impl(int argc, char *argv[]) {
                 LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
             };
             exit_code = view_lambda_document_transform_with_events(filename, &file_transform,
-                nullptr, 0, event_file, headless, font_dirs, font_dir_count, event_log, state_dump, launch.fullscreen, launch.microphone);
+                nullptr, 0, event_file, headless, font_dirs, font_dir_count, event_log,
+                state_dump, launch.fullscreen, launch.microphone, /*wraps_source_document=*/true);
         } else if (full_window_document || is_docx_file || is_graph_file ||
                     eps_source_expected(filename, nullptr, 0) || (ext && (strcmp(ext, ".pdf") == 0 ||
                     strcmp(ext, ".md") == 0 || strcmp(ext, ".markdown") == 0 ||

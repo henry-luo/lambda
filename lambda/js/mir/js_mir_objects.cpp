@@ -586,6 +586,25 @@ extern "C" Item mvp_lmd_define_accessor(Item owner, Item name, Item function, in
     return cell && js_map_store_accessor(mvp_lmd_property_map(object.get(), true), key.get().get_string(), cell,
         (uint8_t)(attributes >> 8), context->pool) ? object.get() : mvp_lmd_fail(LMD_MVP_MEMORY, 0);
 }
+Map* mvp_lmd_private_slot_map(Item object) {
+    if (is_virtual_container_type_id(get_type_id(object)) && js_host_object_type(object)) {
+        // Private fields on native instances live in the traced expando.
+        Item storage = virtual_container_from_item(object)->expando;
+        return get_type_id(storage) == LMD_TYPE_MAP ? storage.map : nullptr;
+    }
+    if (mvp_lmd_is_proxy(object)) object = js_proxy_private_slots(object, false, nullptr, true);
+    return mvp_lmd_property_map(object, true);
+}
+
+static Item mvp_lmd_private_accessor_call(Item owner, ShapeEntry* field, Item value, int64_t operation) {
+    JsAccessorCell* pair = js_shape_entry_accessor_pair(field);
+    Item callable = operation == LMD_PRIVATE_SET ? pair->setter : pair->getter;
+    // The absence of either accessor half throws independently of caller strictness.
+    if (callable.item == ITEM_NULL || callable.item == ITEM_JS_UNDEFINED) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
+    return mvp_lmd_accessor_call(owner, field, value,
+        operation == LMD_PRIVATE_SET ? LMD_PROP_SET | LMD_PROP_STRICT : LMD_PROP_GET);
+}
+
 extern "C" Item mvp_lmd_private_element(Item owner, Item key, Item input, int64_t operation) {
     if (operation == LMD_PRIVATE_NAME) {
         String* spelling = key.get_string();
@@ -606,6 +625,12 @@ extern "C" Item mvp_lmd_private_element(Item owner, Item key, Item input, int64_
         if (item_is_error(present)) return present;
         if (operation == LMD_PRIVATE_HAS) return present;
         if (add == (present.item == ITEM_TRUE)) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
+        if (!add) {
+            Map* slots = mvp_lmd_private_slot_map(object.get());
+            ShapeEntry* field = slots ? own_field(slots, name.get().get_string()) : nullptr;
+            if (field && (field->flags & JSPD_IS_ACCESSOR))
+                return mvp_lmd_private_accessor_call(object.get(), field, value.get(), operation);
+        }
         if (operation == LMD_PRIVATE_GET) return js_get_key_default(object.get(), name.get());
         if (operation == LMD_PRIVATE_SET)
             return js_private_property_set(object.get(), name.get(), value.get(), 1);
@@ -629,14 +654,8 @@ extern "C" Item mvp_lmd_private_element(Item owner, Item key, Item input, int64_
     if (add ? field != NULL : field == NULL) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
     if (!map) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
     if (!map->type) map->type = type_tree_map_root(runtime_shape_tree());
-    if (field && (field->flags & JSPD_IS_ACCESSOR)) {
-        JsAccessorCell* pair = js_shape_entry_accessor_pair(field);
-        Item callable = operation == LMD_PRIVATE_SET ? pair->setter : pair->getter;
-        // private accessors throw for either missing half, even in sloppy callers.
-        if (callable.item == ITEM_NULL || callable.item == ITEM_JS_UNDEFINED) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
-        return mvp_lmd_accessor_call(object.get(), field, value.get(),
-            operation == LMD_PRIVATE_SET ? LMD_PROP_SET | LMD_PROP_STRICT : LMD_PROP_GET);
-    }
+    if (field && (field->flags & JSPD_IS_ACCESSOR))
+        return mvp_lmd_private_accessor_call(object.get(), field, value.get(), operation);
     if (operation == LMD_PRIVATE_GET) return map_shape_field_to_item(map->data, field);
     if (field && (field->flags & JSPD_NON_WRITABLE)) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
     if (!map_shape_set_resolved(map, name.get().get_string(), field, value.get(), false)) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);

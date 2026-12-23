@@ -47,6 +47,7 @@
 #include "radiant/scroll_observer.hpp"
 #include "radiant/scroll_request.hpp"
 #include "radiant/layout_host.hpp"
+#include "../../runtime/lambda-stack.h"
 #include "radiant/pdf_export_host.hpp"
 #include "radiant/export_runtime_host.hpp"
 #include "pdf_export_adapter.hpp"
@@ -6120,6 +6121,12 @@ static float lambda_radiant_geometry_fallback_dimension(DomElement* element, boo
     return dom_svg_geometry_fallback_dimension(element, width_axis);
 }
 
+static bool lambda_radiant_stack_has_space(size_t bytes) {
+    uintptr_t limit = lambda_stack_recoverable_limit();
+    uintptr_t position = lambda_stack_pointer();
+    return position > limit && position - limit >= bytes;
+}
+
 static const RadiantLayoutHostOps lambda_radiant_layout_host_ops = {
     ScriptRunnerHostLayoutScope::suspend_watchdog_for_layout,
     script_runner_resume_js_watchdog,
@@ -6129,6 +6136,7 @@ static const RadiantLayoutHostOps lambda_radiant_layout_host_ops = {
     lambda_radiant_defer_iframe_load,
     lambda_radiant_iframe_load_complete,
     lambda_radiant_geometry_fallback_dimension,
+    lambda_radiant_stack_has_space,
 };
 
 static const RadiantResourceObserverOps lambda_radiant_resource_observer_ops = {

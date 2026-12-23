@@ -3,7 +3,7 @@
   "description": "D7.3.3/S10.6.1: exact string entry guards select one fused concat; an erased sequence/error miss keeps its boxed join tree.",
   "checks": [
     {
-      "in_func": "mvp_#_assemble",
+      "in_func": "_assemble_b_#",
       "in_range": {
         "from": "func\t",
         "to": "call\t{{p}}, fn_join,"
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "in_func": "mvp_#_assemble",
+      "in_func": "_assemble_b_#",
       "expect": [
         "call\t{{p}}, fn_join,"
       ],

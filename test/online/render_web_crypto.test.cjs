@@ -21,6 +21,18 @@ async function verify(label, checks) {
     assert.deepEqual(rgb(image, 10, 10), [0, 255, 0], log);
 }
 
+test('Web Crypto generates independently formatted version 4 UUIDs', async () => {
+    await verify('random-uuid', `
+        const randomUUID = crypto.randomUUID;
+        check(randomUUID.name === 'randomUUID' && randomUUID.length === 0, 'method signature');
+        const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+        const results = Array.from({length: 16}, () => randomUUID.call(crypto));
+        check(results.every(id => pattern.test(id)), 'UUID version, variant and formatting');
+        check(new Set(results).size === results.length, 'independent identifiers');
+        rejects(() => randomUUID.call(Crypto.prototype), TypeError, 'TypeError');
+    `);
+});
+
 test('Web Crypto fills the supplied integer view, including the maximum request', async () => {
     await verify('integer-views', `
         const random = window.crypto;

@@ -6,6 +6,78 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-152"></a>
+
+### LI-152 — The flex-flow shorthand has no cascade components
+
+**Fixed 2026-12-23.** The CSS property table now registers `flex-direction`
+and `flex-wrap` as components of `flex-flow`. Each component competes
+in the existing cascade at the shorthand's source position. Shared value
+projection validates the grammar and supplies the initial value for an
+omitted component. Radiant layout and CSSOM use the same winner
+(**D5.5.1 / D9.1.3v2**, **RI-334**).
+
+The regression covers media rules, reverse source order, importance, layer
+rollback, inherited and substituted values, and setting or removing
+individual components in CSSOM. The old release places the responsive
+fixture's second item at (60, 0). The repaired release places it at (0, 20)
+and passes all 158 selected flex checks.
+[Regression](../test/online/render_flex_flow.test.cjs).
+
+<a id="li-151"></a>
+
+### LI-151 — JSON-LD data blocks lose their script text in the DOM
+
+**Fixed 2026-12-23.** HTML5 document and fragment parsing now preserve
+JSON-LD script data as authored text when building a live DOM. The structured
+HTML input path decodes JSON-LD to Lambda values for consumers such as
+Readability. The parser owns that distinction under **D9.1.3v2**, and the DOM
+retains the resulting text occurrence under **D5.5.3**.
+
+React reported an empty script element during Frame.io hydration. The reduced
+fixture reproduces the empty element in a loaded document, `DOMParser`, and
+`innerHTML`. It now checks one text child with matching `textContent`, `.text`,
+and character data on each path. All 60 focused checks and the structured
+input golden pass.
+[DOM regression](../test/online/render_html_scripts.test.cjs) ·
+[Input golden](../test/lambda/input_jsonld.txt).
+
+<a id="li-150"></a>
+
+### LI-150 — Shadow styles miss elements assigned through nested slots
+
+**Fixed 2026-12-23.** The cascade now applies each assigned slot’s shadow
+styles to the projected element. Selector prefixes and combinators match
+the source slot. The argument to `::slotted()` matches the projected
+element and a trailing generated pseudo-element styles that element’s
+pseudo. The cascade gives outer contexts priority for normal declarations
+and inner contexts priority for important declarations
+(**D9.1.1v4 / D9.1.3v2**).
+
+The regression checks direct and forwarded assignment, ordering against
+document and inner styles, generated content and live slot changes. The
+real Mux player now receives its slotted media sizing rules
+(**RI-333 / JS13-L107**, **D10.1.7**).
+[CSS Shadow §3.2.4](https://drafts.csswg.org/css-shadow-1/#slotted-pseudo) ·
+[Regression](../test/online/render_shadow_host.test.cjs).
+
+<a id="li-149"></a>
+
+### LI-149 — Shared stylesheet downloads miss additional links
+
+**Fixed 2026-12-22.** A stylesheet URL may have both an existing document
+link and a second link in a newly connected shadow tree. The resource
+manager previously kept only the first requesting element. It now shares
+the transfer and delivers it to each live link. Radiant associates each
+sheet with its requesting link and cascade scope before firing that link’s
+load event (**D5.5.1 / D9.1.3v2 / D9.5.6v2**).
+
+The focused regression clones an already loaded link into a shadow tree
+and observes one transfer, distinct sheet owners, a load event and
+scoped paint. All 43 resource-discovery checks pass.
+[Regression](../test/online/render_css_resource_discovery.test.cjs) ·
+[Round 241 captures](../test/online/comparison/repairs.html#round-241).
+
 <a id="li-140"></a>
 
 ### LI-140 — Native DOM fixture lifetime and epoch assertions fail

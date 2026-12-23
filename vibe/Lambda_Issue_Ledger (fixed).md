@@ -16,6 +16,26 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+<a id="lr09-35"></a>
+
+## LR09-35 — Disk watch can miss the first creation in the Lambda baseline
+
+**Fixed 2026-12-23.** On macOS, `uv_fs_event_start` queues registration on a
+separate thread. The stream starts at the current event ID when the queued
+registration runs, leaving a gap after `disk.watch` returns. The watch now
+starts a per-root FSEvents stream before publishing its handle. Bounded
+relative path hints wake the scheduler on its own loop. Coverage loss requests
+anchored reconciliation, and closing a watch drains native callbacks before
+closing the async handle (S13.3.1v2, D9.3.4, D11.1.2).
+[libuv 1.51.0 source](https://github.com/libuv/libuv/blob/v1.51.0/src/unix/fsevents.c).
+
+The original host missed the first creation in 4 of 48 independent runs of
+`proc_sync_disk_watch`, matching the failure reported in two 2026-11-18
+macOS baseline runs. The fixed host passed 64 Auto, 12 JIT, and 12 interpreter
+runs of the same fixture. The overlapping-watch probe passed all 32 runs with
+exact child paths before and after closing a second watch. See
+`temp/lambda-mir-disk-watch/`.
+
 ## PDF roundtrip discovery includes an archive sentinel — 2026-11-12
 
 <a id="lr12-50"></a>

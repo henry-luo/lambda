@@ -51,3 +51,46 @@ test('template parts expose the registered prototype when upgraded', async () =>
         direct:[true, 'initial', 2],
     });
 });
+
+test('a host keeps the identity of its shadow root across collection', async () => {
+    const html = `<!doctype html><div id="connected"></div><div id="declared">
+        <template shadowrootmode="open"><slot></slot></template></div><script>
+        const cache = new WeakMap();
+        const connected = document.getElementById('connected');
+        const declared = document.getElementById('declared');
+        const detached = document.createElement('div');
+        const namesBefore = Reflect.ownKeys(connected);
+        function renderPart(root) {
+            if (cache.has(root)) return;
+            cache.set(root, 'connected');
+            root.append(document.createElement('span'));
+        }
+        function remember() {
+            connected.attachShadow({mode: 'open'});
+            detached.attachShadow({mode: 'open'});
+            renderPart(connected.shadowRoot);
+            cache.set(declared.shadowRoot, 'declared');
+            cache.set(detached.shadowRoot, 'detached');
+        }
+        remember();
+        for (let i = 0; i < 200; ++i) {
+            const allocation = {value: ['temporary', i]};
+            if (allocation.value[1] !== i) throw new Error('wrong allocation');
+        }
+        renderPart(connected.shadowRoot);
+        const namesAfter = Reflect.ownKeys(connected);
+        console.log('SHADOW_ROOT_IDENTITY', JSON.stringify({
+            connected: cache.get(connected.shadowRoot) === 'connected',
+            declared: cache.get(declared.shadowRoot) === 'declared',
+            detached: cache.get(detached.shadowRoot) === 'detached',
+            parts: connected.shadowRoot.children.length,
+            publicKeys: namesBefore.length === namesAfter.length &&
+                namesBefore.every((key, index) => key === namesAfter[index])
+        }));
+    </script>`;
+    const {log} = await render('owned-shadow-root', html,
+        {...process.env, LAMBDA_GC_FORCE_EVERY: '31'});
+    assert.deepEqual(loggedResult(log, 'SHADOW_ROOT_IDENTITY'), {
+        connected: true, declared: true, detached: true, parts: 1, publicKeys: true,
+    });
+});

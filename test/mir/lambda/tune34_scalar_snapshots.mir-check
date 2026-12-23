@@ -9,7 +9,7 @@
       ]
     },
     {
-      "in_func": "mvp_#_recursive_select",
+      "in_func": "_recursive_select_b_#",
       "expect": [
         "call\t{{p}}, index_assign_cow,",
         "mov\tu8:4({{r}}), {{r}}"

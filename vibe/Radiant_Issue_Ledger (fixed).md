@@ -14,6 +14,190 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-337"></a>
+
+### RI-337 — Direct file views reject their source preview frame as recursive
+
+**Fixed 2026-12-23.** The bundled file viewer presents a wrapper whose
+base URL identifies the source file. Its PSD and DocBook preview frames
+load that source through the native document route. The RI-200 ancestor
+check treated the wrapper as an earlier load of the source, leaving the
+preview frames empty. The host records the wrapper's role on its document
+state. The frame loader still checks URLs of native ancestor documents
+for recursion (**D5.5.1 / D6.4.1 / D9.3.4 / D9.5.6v2**).
+
+Both direct views pass their original assertions, including PSD layer
+pixels, DocBook headings and the styled table. The file-tree DocBook
+preview also passes. All five frameset checks pass, including a same-URL
+request with a different fragment.
+[Viewer tests](../test/test_radiant_view_gtest.cpp) ·
+[Frame tests](../test/online/render_frameset.test.cjs).
+
+<a id="ri-336"></a>
+
+### RI-336 — Intrinsic line counts omit shaped text advances
+
+**Fixed 2026-12-23.** Teachable’s transformed flex promotion strip reserved
+71.09 px for text that occupied one 24.71 px line. The intrinsic height
+query counted lines using isolated glyph advances. The width query and
+final flow used shaped text, including ligatures and kerning. Both
+intrinsic queries now use the shared text segment measurer to pack lines
+(**D9.1.3v2**, CSS Text 3 §5 and §6).
+
+The reduced fixture uses Computer Modern and a 20 px line height. The
+transformed strip was 46 px high with a single 20 px line. It now measures
+26 px, matching the plain strip and its 6 px padding. The narrow control
+retains both lines. Teachable’s strip drops to 46.38 px in the site fixture,
+matching Chromium’s 46.38 px to two decimal places. Both ordinary live
+pairs score 4.60% mean difference. The consent notice still covers part of
+the product preview in Radiant (**D10.1.7**).
+[Regression](../test/online/render_intrinsic_motion_baseline.test.cjs) ·
+[Round 246 captures](../test/online/comparison/repairs.html#round-246).
+
+<a id="ri-335"></a>
+
+### RI-335 — Detached link elements keep applying their style rules
+
+**Fixed 2026-12-23.** A late link's already loaded stylesheet remained
+active after a script removed its containing subtree. The cascade and CSSOM
+now share the link owner's connection state. Removing a loaded owner
+invalidates declarations outside the removed subtree. Reattaching the owner
+restores the sheet to its position in document order. Retained sheet data
+stays owned by the document pool (**D5.5.1 / D5.5.3 / D9.1.3v2**).
+
+The loopback control tests connection, removal, reinsertion, the document
+sheet list, and computed style. It reproduces the stale declaration on the
+preceding release. The 98 focused checks pass with JS13-L109, and both
+ordinary Dribbble Pro frames restore the navigation and carousel
+(**D10.1.7**).
+[Regression](../test/online/render_css_resource_discovery.test.cjs) ·
+[Round 245 captures](../test/online/comparison/repairs.html#round-245).
+
+<a id="ri-334"></a>
+
+### RI-334 — Flex layout reapplies the shorthand after the winning longhand
+
+**Fixed 2026-12-23.** The responsive rule on Dribbble Pro sets
+`flex-direction: column`. Radiant wrote that value and then applied the
+base rule's `flex-flow: row` by property traversal order. The carousel
+began offscreen. Layout and intrinsic queries now read the two
+component winners from the shared cascade (**LI-152**, **D9.1.3v2**).
+
+The repaired release centers the carousel at the same x and y coordinates
+as Chromium. Both diagnostics show reduced mean difference, at 5.34% and
+4.51%. The navigation stylesheet timing is a separate issue under
+**D10.1.7**.
+[Regression](../test/online/render_flex_flow.test.cjs).
+
+<a id="ri-333"></a>
+
+### RI-333 — Positioned slots lose their box and percentage basis
+
+**Fixed 2026-12-23.** A shadow slot with authored `display: flex` and
+absolute positioning reported that style but laid out its children in the
+parent’s normal flow. Radiant preserves the slot box in layout and paint
+and includes its assigned or fallback children in that box. The percentage
+height lookup follows the rendered tree so a nested shadow fragment can
+resolve size against its host (**D9.1.3v2 / D9.5.6v2**).
+
+The regression measures a direct slot, a forwarded slot whose host uses
+`height: 100%`, and fallback content. It also checks the painted slot and
+its centered child. The final release passes 125 focused checks. Both
+ordinary Monarch pairs score 0.91% after the related LambdaJS and selector
+fixes (**D10.1.7**).
+[HTML slot display](https://html.spec.whatwg.org/multipage/rendering.html#the-css-user-agent-style-sheet-and-presentational-hints) ·
+[Regression](../test/online/render_shadow_positioned.test.cjs) ·
+[Round 243 captures](../test/online/comparison/repairs.html#round-243).
+
+<a id="ri-332"></a>
+
+### RI-332 — A boxless host traps its descendants in the wrong paint order
+
+**Fixed 2026-12-22.** A `display: contents` host with relative positioning
+and a lower stack level caused a fixed shadow descendant to paint behind
+a sibling. Stacking classification now requires a principal box. The
+boxless host remains in the tree for traversal and inherited style
+(**D9.1.3v2 / D9.5.6v2**).
+
+The reduced fixture verifies the panel’s pixel and hit order. A host that
+generates a box still owns its child’s stack order. The 34 focused stacking
+and shadow checks pass. Both ordinary Attentive captures show the restored
+panel. [CSS Display §2.5](https://drafts.csswg.org/css-display-3/#box-generation) ·
+[Regression](../test/online/render_stacking_overflow.test.cjs) ·
+[Round 241 captures](../test/online/comparison/repairs.html#round-241).
+
+<a id="ri-331"></a>
+
+### RI-331 — Detached inputs lose their live checked state
+
+**Fixed 2026-12-22.** A detached checkbox with a `checked` attribute can
+receive `input.checked = false` before it has a layout view. The prior
+selector matched the attribute, and form initialization could reapply it
+after insertion. The input node now owns live checkedness through insertion,
+cloning and relayout. The IDL property, `:checked` and form rendering read
+that state (**D5.5.1 / D5.5.3 / D9.1.3v2**).
+
+The focused detached-input fixture fails on the prior release and verifies
+the live property, selector and painted state after attachment on the new
+release. Round 240 shows the corrected visible switch states on both
+Northstar pages. Later lines of the dialog explanation remain clipped.
+An inert `DOMParser` document keeps the same checkedness without a
+presentation state-store transition. This fixes the debug assertion on
+pre-layout assignments in the Clojure, Moment.js and Netflix fixtures.
+[HTML checkedness](https://html.spec.whatwg.org/multipage/input.html#concept-input-checked-dirty) ·
+[Focused regression](../test/online/render_html_controls.test.cjs) ·
+[Before and after captures](../test/online/comparison/repairs.html#round-240).
+
+<a id="ri-330"></a>
+
+### RI-330 — Layout restarts transitions for unchanged percentage insets
+
+**Fixed 2026-12-22.** Positioned layout materializes `top: 50%` into a used
+pixel offset. The old transition baseline read that mutable slot as the
+computed endpoint. A later style resolution could start a transition even
+when the computed inset stayed at 50%. The transition stores the computed
+pixel and percentage terms and hands those terms back to the positioned
+solver (**D5.5.1 / D9.1.3v2 / D10.1.7**).
+
+The focused fixture keeps an unchanged `top: 50%` at 400 px and samples a
+transition from 40 px to 50% at its expected 220 px midpoint. It fails on
+the previous release. Both Northstar dialogs are now centered at the
+standard frame. The document root also resolves the animated terms against
+the initial containing block. The root regression exercises both relative
+and absolute positioning with mixed pixel and percentage values.
+[Focused regression](../test/online/render_intrinsic_motion_baseline.test.cjs) ·
+[Round 240 captures](../test/online/comparison/repairs.html#round-240).
+
+<a id="ri-329"></a>
+
+### RI-329 — Embedded scripts lose image resources during initial load
+
+**Fixed on 2026-12-22.** Eclipse Help's contents script inserts images from
+an XHR callback. The synchronous frame loader had not supplied the resource
+host when that callback ran. It now supplies the same host used for image
+delivery after publication, with a distinct runtime for the frame
+(**D6.4.1 / D9.1.3v2 / D9.5.6v2**).
+
+The detached-image replay also exposed a cache ordering error. Admission
+could return a ready file after the decoder's first lookup. Image loading
+now admits the resource before decoding and sends a concurrent completion
+through the existing pending-image path. The regression warms the shared
+disk cache in a top-level document and loads the detached image from a
+child script. [Regression](../test/online/render_frameset.test.cjs).
+
+<a id="ri-328"></a>
+
+### RI-328 — System color keywords fall through to opaque black
+
+**Fixed on 2026-12-22 for the canvas, field and button palette.** CSS parsing
+already identified system keywords. The generic color converter had no
+values for them, so Eclipse Help's `ButtonFace` toolbar painted black. Text,
+background and border resolution now use the palette selected by
+`color-scheme`. Tested computed-style reads use the same palette. The
+light and dark control checks paint and CSSOM (**D5.5.3 / D9.1.3v2**).
+[CSS Color 4](https://www.w3.org/TR/css-color-4/#css-system-colors) ·
+[Regression](../test/online/render_system_colors.test.cjs).
+
 <a id="ri-327"></a>
 
 ### RI-327 — Mixed button content can shift above its hit box

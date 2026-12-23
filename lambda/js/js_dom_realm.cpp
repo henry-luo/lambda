@@ -970,6 +970,11 @@ static Item _window_document_getter(Item, Item receiver, Item*, int, uint64_t*) 
     return js_get_document_object_value();
 }
 
+static Item _window_top_getter(Item, Item receiver, Item*, int, uint64_t*) {
+    if (!_window_receiver(receiver)) return js_throw_type_error("Illegal Window.top receiver");
+    return dom_window_top();
+}
+
 static Item _window_location_getter(Item, Item receiver, Item*, int, uint64_t*) {
     if (!_window_receiver(receiver))
         return js_throw_type_error("Illegal Window.location receiver");
@@ -1631,6 +1636,10 @@ extern "C" void dom_install_collection_globals(void) {
         getter.set(js_new_native_payload_function(_window_self_getter, 0, 0));
         js_set_function_name(getter.get(), js_name_item("get window"));
         js_install_native_accessor(global_root.get(), js_name_item("window"),
+            getter.get(), ItemNull, JSPD_NON_CONFIGURABLE);
+        getter.set(js_new_native_payload_function(_window_top_getter, 0, 0));
+        js_set_function_name(getter.get(), js_name_item("get top"));
+        js_install_native_accessor(global_root.get(), js_name_item("top"),
             getter.get(), ItemNull, JSPD_NON_CONFIGURABLE);
         // libraries capture this unforgeable getter and invoke it on their Window.
         getter.set(js_new_native_payload_function(_window_document_getter, 0, 0));

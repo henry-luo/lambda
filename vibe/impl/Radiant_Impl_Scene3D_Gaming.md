@@ -6324,7 +6324,7 @@ normal PC remain unqualified.
 
 The broader native gate hit [RI-300](../Radiant_Issue_Ledger.md#ri-300).
 After supplying the missing executable link dependencies in
-[RI-328](../Radiant_Issue_Ledger.md#ri-328), layout comparison passed 3,851
+[RI-338](../Radiant_Issue_Ledger.md#ri-338), layout comparison passed 3,851
 static cases and 630 script cases, with six skips and the recorded
 `dom_view_role_nested` mismatch at 44.4% element agreement. No references
 or tolerances changed.

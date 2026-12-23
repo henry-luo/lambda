@@ -366,6 +366,7 @@ static inline bool mvp_lmd_is_object(Item value) {
         is_virtual_container_type_id(type);
 }
 Map* mvp_lmd_property_map(Item object, bool writing = false, bool numeric_attributes = false);
+Map* mvp_lmd_private_slot_map(Item object);
 Item mvp_lmd_array_own_item(Array* array, int64_t index);
 Item mvp_lmd_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver);
 extern "C" Item mvp_lmd_array_index_property(Item owner, int64_t index, Item value, int64_t operation);

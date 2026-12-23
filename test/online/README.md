@@ -4793,3 +4793,129 @@ Studio and both Lattice pages still reach the ordinary 150-second native
 deadline. Their prior report frames and poor ratings stay in place
 (**D10.1.7**). The inventory is **40 poor, zero miserable and 1,027 close**.
 [Evidence](comparison/repairs.html#round-238).
+
+Round 239 restores Eclipse Help's banner, search, contents tree and article.
+Radiant sizes and loads legacy framesets, admits distinct nested documents
+within the host stack budget, delivers frame images during initial scripts
+and resolves the CSS system palette. LambdaJS resolves same-origin `top`
+before child scripts and parses `XMLHttpRequest.responseXML` for the contents
+tree (**RI-200 / RI-328 / RI-329 / JS13-L103 / JS13-L104**).
+
+The clean release reproduces the blank frame at 6.88% mean difference.
+Both final pairs at 1200 × 800 and 1000 ms post-load score 1.03% mean
+difference and 1.84% changed area (**D10.1.7**). Small toolbar icons and
+styling still differ. The report moves Eclipse Help to close, bringing the
+total to **39 poor, zero miserable and 1,028 close** across 1,067 pages.
+
+An offline rebuild from the local snapshots compares 1,039 pairs. It
+reports 31 poor before this round and 30 after. Both replays flag the same
+28 historical pairs with mismatched animation origins, including nine
+rated poor in the saved report.
+
+All 52 focused checks and six forced-collection checks pass. The 17 recorded
+layout categories retain 5,610 passes and 294 partials. Static layout retains
+3,851 passes, the prior `dom_view_role_nested` mismatch and six skips. The
+DOM goldens retain 97 passes and the two failures reproduced on the clean
+release, `DocumentExitCodeAfterContextRestoreDoesNotInternWithNullContext`
+and `dom_media_playback`.
+[Before and after captures](comparison/repairs.html#round-239).
+
+Round 240 restores Northstar About and home. Both pages share a 6,044,673-byte
+vendor script that exceeded the legacy 5 MiB per-script limit. The default
+browser AST profile admits large external scripts within the document source
+budget and checks tracked memory during compilation (**D8.4.4 / D9.5.6v2**).
+Radiant keeps computed percentage insets distinct from resolved offsets and
+keeps live checkbox state on the input through insertion and relayout
+(**RI-330 / RI-331**, **D5.5.1 / D5.5.3 / D9.1.3v2**).
+
+Two ordinary pairs per page show the navigation, underlying page content,
+and centered consent dialog with the expected switch states and actions.
+The dialog is taller in Radiant, and only the first line of its explanatory
+paragraph is visible. About drops from **75.11% to 6.20%** mean difference
+and home from **74.30% to 6.26%** (**D10.1.7**). The saved report has
+**37 poor, zero miserable and 1,030 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-240).
+
+Round 241 restores Attentive’s consent panel. Its runtime uses
+`crypto.randomUUID()` in a secure context. The panel’s cloned stylesheet
+links attach to the shadow tree, and its fixed box stacks above the hero
+through the boxless host (**JS13-L105 / LI-149 / RI-332**, **D8.4.4 /
+D9.1.3v2 / D9.5.6v2**).
+
+Both ordinary pairs show the navigation, hero, consent copy and three
+controls. The taller Radiant panel overlaps part of the hero heading.
+Mean difference moves from **17.10% to 11.88% and 11.95%** across the
+two captures (**D10.1.7**). The saved report has **36 poor, zero miserable,
+and 1,031 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-241).
+
+Round 242 restores the Cookiebot panels on Typelane and Maple.
+`Window.postMessage()` checks the receiver and compares the target origin
+at delivery. Cookiebot’s call through a provisional document wrapper
+now fails its receiver check, and the SDK shows its own panel
+(**JS13-L75 / JS13-L106**, **D8.4.4 / D9.5.6v2**).
+
+Typelane’s two standard captures each score **0.62%**, down from **44.19%**.
+Maple’s score falls from **26.69%** to **11.32% and 11.61%**. Maple’s consent
+logo remains stretched, and the hero video frame and headline artwork differ.
+The saved report has **34 poor, zero miserable, and 1,033 close** across
+1,067 pages (**D10.1.7**).
+[Before and after captures](comparison/repairs.html#round-242).
+
+Round 243 restores Monarch’s hero. Native private accessors and stable
+ShadowRoot wrapper identity let the player create and reuse one template.
+The cascade styles media projected through nested slots, and layout keeps
+the positioned poster slot at the sized media host’s geometry
+(**JS13-L107 / LI-150 / RI-333**, **D6.3.3 / D8.4.4 / D9.1.3v2**).
+
+Both ordinary pairs score **0.91%** mean difference and **1.03%**
+changed area, down from the saved **44.82%** mean difference. Navigation,
+the full-height hero and all consent controls render. A short line of
+secondary copy and the consent link’s focus ring differ. The report has
+**33 poor, zero miserable, and 1,034 close** across 1,067 pages
+(**D10.1.7**). The exact release passes 125 focused checks.
+[Before and after captures](comparison/repairs.html#round-243).
+
+Round 244 captures Mailchimp’s personalization dialog and consent controls.
+The combined release completes the two ordinary attempts in **147.3 and
+120.8 seconds**. The goal-start release reaches the existing 150-second
+deadline on the current page. Mean difference is **1.21% and 1.90%**, down
+from the historical **50.39%**. The current offer and background media
+differ from the earlier reference. The dialog headline underline and the
+media frame differ between engines.
+
+The saved report has **32 poor, zero miserable, and 1,035 close** across
+1,067 pages (**D10.1.7**).
+[Before and after captures](comparison/repairs.html#round-244).
+
+Round 245 restores Dribbble Pro’s navigation and responsive carousel.
+`flex-flow` and its longhands share cascade order, and completed
+stylesheets reach the page during the selected capture interval
+(**LI-152 / RI-334 / RI-335 / JS13-L109**, **D9.1.3v2 / D10.1.7**).
+The ordinary pairs score **4.91% and 4.24%**, down from **17.53%**.
+The intro and video phases and search field typography differ.
+
+All 98 focused checks pass. The recorded layout replay reports 5,610
+passed and 294 partial comparisons with zero failures. The saved
+report has **31 poor, zero miserable, and 1,036 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-245).
+
+Round 246 aligns Teachable’s promotion strip, navigation and hero. The
+intrinsic line count uses the same shaped text advances as the width query,
+removing a 24.71 px height error in the promotion strip (**RI-336**).
+Mean difference falls from **17.30% to 4.60%** in both ordinary pairs,
+with **8.33%** changed area. An ordinary capture of the current page on
+the preceding release scores **15.66%**, with the navigation starting at
+y=71 in Radiant and y=46 in Chromium. Both fixed pairs start at y=46.
+Both main actions are visible. Radiant’s cookie notice still covers the
+lower-left part of the product preview. The final release repeats the
+layout at **5.18% and 4.60%** after the inset and checkedness follow-ups.
+
+The saved report reaches **30 poor, zero miserable, and 1,037 close**
+across 1,067 pages (**D10.1.7**), down from 39 poor at the start of the
+goal. The recorded layout replay has 5,610 passes, 294 partial
+comparisons and zero failures. The offline snapshot replay reproduces
+the saved grades and metrics for all 1,042 eligible pairs. It flags 25
+historical pairs for mixed capture origins, including six rated poor
+in the saved report.
+[Before and after captures](comparison/repairs.html#round-246).

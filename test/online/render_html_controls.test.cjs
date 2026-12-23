@@ -1723,6 +1723,46 @@ test('form labels resolve the first eligible control and keep a live NodeList', 
         .filter(line => /Label check failed|exception/.test(line)).join('\n'));
 });
 
+test('dirty checkedness stays live through insertion, cloning, and relayout', async () => {
+    const {image, log} = await render('detached-checkedness', `<!doctype html>
+        <style>
+            body { margin:0 }
+            input { position:absolute; opacity:0 }
+            input + label { display:block; width:30px; height:30px; background:lime }
+            input:checked + label { background:red }
+        </style>
+        <div id="holder"></div>
+        <script>
+            const holder = document.getElementById('holder');
+            const content = document.createElement('div');
+            content.innerHTML = '<input type="checkbox" checked><label> </label>';
+            const input = content.querySelector('input');
+            const label = content.querySelector('label');
+            function check(value, message) { if (!value) throw new Error(message); }
+            const inert = new DOMParser().parseFromString(content.innerHTML, 'text/html').querySelector('input');
+            inert.checked = false;
+            check(!inert.checked && inert.defaultChecked && !inert.matches(':checked'), 'inert document state');
+            input.checked = false;
+            check(!input.checked && input.defaultChecked && !input.matches(':checked'), 'detached state');
+            const clone = input.cloneNode();
+            check(!clone.checked && clone.defaultChecked && !clone.matches(':checked'), 'clone state');
+            holder.appendChild(content);
+            check(getComputedStyle(label).backgroundColor === 'rgb(0, 255, 0)', 'first cascade');
+            input.removeAttribute('checked');
+            input.setAttribute('checked', '');
+            check(!input.checked && input.defaultChecked, 'attribute edits preserve dirty state');
+            content.remove();
+            holder.appendChild(content);
+            check(!input.checked && !input.matches(':checked'), 'reinserted state');
+            setTimeout(() => {
+                check(getComputedStyle(label).backgroundColor === 'rgb(0, 255, 0)', 'settled cascade');
+                console.log('CHECKED_STATE_PASS');
+            });
+        </script>`, {...process.env, LAMBDA_POST_LOAD_SETTLE_MS: '1000'});
+    assert.ok(log.includes('CHECKED_STATE_PASS'), log.split('\n').filter(line => /exception|CHECKED_STATE/.test(line)).join('\n'));
+    assert.deepEqual(rgb(image, 15, 15), [0, 255, 0]);
+});
+
 test('label activation forwards an uncanceled click and preserves device metadata', async () => {
     const {image, log} = await render('form-label-click', `<!doctype html>
         <div id="result" style="width:20px;height:20px;background:red"></div>
