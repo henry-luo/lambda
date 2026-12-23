@@ -324,6 +324,8 @@ struct JsDomState : RootVector {
     Item custom_element_construction = {};
     Item custom_element_reactions = {};
     Item node_iterators = {};
+    // The runtime's name pool owns this key outside the traced Item range.
+    NameRef shadow_root_private_name = nullptr;
     uint64_t web_animation_sequence = 0;
     bool media_poll_running = false;
     bool design_mode = false;

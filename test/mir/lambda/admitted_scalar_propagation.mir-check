@@ -10,7 +10,7 @@
       ]
     },
     {
-      "in_func": "mvp_#_accumulate",
+      "in_func": "_accumulate_b_#",
       "expect": [
         "func\ti64, p:runtime"
       ],

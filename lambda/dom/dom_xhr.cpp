@@ -9,6 +9,7 @@
 
 #include "dom_xhr.h"
 #include "dom.h"
+#include "dom_realm_hooks.h"
 #include "realm/dom_realm.h"
 #include "../js/js_event_loop.h"
 #include "../js/js_runtime.h"
@@ -140,13 +141,14 @@ static void xhr_clear_response(XhrState* xhr) {
 enum XhrProperty {
     XHR_READY_STATE, XHR_STATUS, XHR_STATUS_TEXT, XHR_RESPONSE_TEXT, XHR_RESPONSE,
     XHR_RESPONSE_TYPE, XHR_WITH_CREDENTIALS, XHR_TIMEOUT, XHR_RESPONSE_URL, XHR_UPLOAD,
-    XHR_PROPERTY_COUNT
+    XHR_RESPONSE_XML, XHR_PROPERTY_COUNT
 };
 
 static const struct { const char* name; bool writable; } xhr_properties[] = {
     {"readyState", false}, {"status", false}, {"statusText", false},
     {"responseText", false}, {"response", false}, {"responseType", true},
-    {"withCredentials", true}, {"timeout", true}, {"responseURL", false}, {"upload", false}
+    {"withCredentials", true}, {"timeout", true}, {"responseURL", false}, {"upload", false},
+    {"responseXML", false}
 };
 
 static int xhr_property_index(const char* name) {
@@ -203,6 +205,12 @@ static void xhr_set_int(Item obj, const char* key, int value) {
     xhr_set_value(obj, key, v);
 }
 
+static void xhr_reset_body_fields(XhrState* xhr) {
+    xhr_set_str(xhr->js_object, "responseText", "");
+    xhr_set_str(xhr->js_object, "response", "");
+    xhr_set_value(xhr->js_object, "responseXML", make_js_undef());
+}
+
 static Item xhr_get_prop(Item obj, const char* key) {
     if (xhr_property_index(key) >= 0) {
         RootFrame roots(1);
@@ -243,6 +251,31 @@ static Item xhr_state_exception(const char* name, const char* message) {
     return js_throw_value(error.get());
 }
 
+static Item xhr_parse_document_response(XhrState* xhr, bool allow_html) {
+    if (!xhr->status || !xhr->response_text || !xhr->response_size ||
+            memchr(xhr->response_text, 0, xhr->response_size)) return ItemNull;
+    const char* mime = xhr->override_mime_type;
+    RootFrame roots(2);
+    Rooted<Item> headers(roots, ItemNull), content_type(roots, ItemNull);
+    if (!mime) {
+        headers.set(xhr_response_headers(xhr));
+        JS_RETURN_IF_ERROR(headers.get());
+        if (headers.get().item != ITEM_NULL) {
+            content_type.set(js_headers_response_value(headers.get(), js_name_item("content-type")));
+            JS_RETURN_IF_ERROR(content_type.get());
+        }
+        mime = get_type_id(content_type.get()) == LMD_TYPE_STRING ? fn_to_cstr(content_type.get()) : "text/xml";
+    }
+    if (!mime) return ItemNull;
+    size_t length = strcspn(mime, ";");
+    str_trim(&mime, &length);
+    bool xml = str_ieq_const(mime, length, "text/xml") ||
+        str_ieq_const(mime, length, "application/xml") ||
+        (length > 4 && memchr(mime, '/', length - 4) && str_ieq_const(mime + length - 4, 4, "+xml"));
+    if (!xml && !(allow_html && str_ieq_const(mime, length, "text/html"))) return ItemNull;
+    return dom_parse_response_document(xhr->response_text, xml);
+}
+
 static Item xhr_property_getter(Item callee, Item receiver, Item* /*args*/,
         int /*argc*/, uint64_t* /*result_home*/) {
     RootFrame roots(3);
@@ -256,6 +289,20 @@ static Item xhr_property_getter(Item callee, Item receiver, Item* /*args*/,
     if (slot == XHR_STATUS) return (Item){.item = i2it((int64_t)xhr->status)};
     if (slot == XHR_STATUS_TEXT) return js_name_item(xhr->status_text ? xhr->status_text : "");
     const char* type = fn_to_cstr(response_type.get());
+    bool document = type && !strcmp(type, "document");
+    if (slot == XHR_RESPONSE_XML || (slot == XHR_RESPONSE && document)) {
+        if (type && *type && !document)
+            return xhr_state_exception("InvalidStateError", "responseXML requires a document responseType");
+        if (xhr->ready_state != 4) return ItemNull;
+        // Both accessors share one realm-owned document for this response.
+        response_type.set(dom_realm_get_cstr(fields.get(), "responseXML"));
+        if (get_type_id(response_type.get()) == LMD_TYPE_UNDEFINED) {
+            response_type.set(xhr_parse_document_response(xhr, document));
+            JS_RETURN_IF_ERROR(response_type.get());
+            JS_RETURN_IF_ERROR(dom_realm_set_cstr(fields.get(), "responseXML", response_type.get()));
+        }
+        return response_type.get();
+    }
     if (slot == XHR_RESPONSE_TEXT && type && *type && strcmp(type, "text"))
         return xhr_state_exception("InvalidStateError", "responseText requires a text responseType");
     if (slot == XHR_RESPONSE && type && *type && strcmp(type, "text") && xhr->ready_state != 4)
@@ -533,8 +580,7 @@ static void xhr_complete_network_error(XhrState* xhr) {
     xhr_set_int(xhr->js_object, "readyState", 4);
     xhr_set_int(xhr->js_object, "status", 0);
     xhr_set_str(xhr->js_object, "statusText", "");
-    xhr_set_str(xhr->js_object, "responseText", "");
-    xhr_set_str(xhr->js_object, "response", "");
+    xhr_reset_body_fields(xhr);
     xhr_fire_readystatechange(xhr);
 
     Item onerror = xhr_get_prop(xhr->js_object, "onerror");
@@ -714,8 +760,7 @@ extern "C" Item js_xhr_new(void) {
     xhr_set_int(object.get(), "readyState", 0);
     xhr_set_int(object.get(), "status", 0);
     xhr_set_str(object.get(), "statusText", "");
-    xhr_set_str(object.get(), "responseText", "");
-    xhr_set_str(object.get(), "response", "");
+    xhr_reset_body_fields(xhr);
     xhr_set_str(object.get(), "responseType", "");
     xhr_set_int(object.get(), "timeout", 0);
     xhr_set_value(object.get(), "withCredentials", (Item){.item = ITEM_FALSE});
@@ -788,10 +833,6 @@ extern "C" Item js_xhr_open(Item method_arg, Item url_arg, Item async_arg) {
         mem_free(xhr->request_body);
         xhr->request_body = nullptr;
     }
-    if (xhr->override_mime_type) {
-        mem_free(xhr->override_mime_type);
-        xhr->override_mime_type = nullptr;
-    }
     for (int i = 0; i < xhr->req_header_count; i++) {
         if (xhr->req_headers[i].name) mem_free(xhr->req_headers[i].name);
         if (xhr->req_headers[i].value) mem_free(xhr->req_headers[i].value);
@@ -813,8 +854,7 @@ extern "C" Item js_xhr_open(Item method_arg, Item url_arg, Item async_arg) {
     xhr->response_size = 0;
 
     xhr->ready_state = 1; // OPENED
-    xhr_set_str(xhr->js_object, "responseText", "");
-    xhr_set_str(xhr->js_object, "response", "");
+    xhr_reset_body_fields(xhr);
     xhr_fire_readystatechange(xhr);
 
     log_debug("xhr: open(%s, %s -> %s)", method, url, xhr->url ? xhr->url : "");
@@ -849,13 +889,17 @@ extern "C" Item js_xhr_set_request_header(Item name_arg, Item value_arg) {
 }
 
 extern "C" Item js_xhr_override_mime_type(Item mime_arg) {
+    RootFrame roots(1);
+    Rooted<Item> text(roots, js_to_string(mime_arg));
+    JS_RETURN_IF_ERROR(text.get());
     XhrState* xhr = xhr_state_from_this();
-    if (!xhr) return make_js_undef();
-    const char* mime = fn_to_cstr(mime_arg);
+    if (!xhr) return js_throw_type_error("Illegal XMLHttpRequest receiver");
+    if (xhr->ready_state >= 3)
+        return xhr_state_exception("InvalidStateError", "overrideMimeType cannot change while loading or done");
+    const char* mime = fn_to_cstr(text.get());
     if (!mime) return make_js_undef();
     if (xhr->override_mime_type) mem_free(xhr->override_mime_type);
-    // Responses are decoded into responseText, but retaining the override is
-    // required because callers may set it between open() and send().
+    // The MIME override belongs to the XHR across calls to open().
     xhr->override_mime_type = mem_strdup(mime, MEM_CAT_JS_RUNTIME);
     return make_js_undef();
 }
@@ -996,13 +1040,13 @@ extern "C" Item js_xhr_abort(void) {
 
     xhr->send_pending = false;
     xhr->request_token++;
+    xhr_clear_response(xhr);
     xhr->ready_state = 4;
     xhr->status = 0;
     xhr_store_response_headers(xhr, ItemNull);
     xhr_set_int(xhr->js_object, "readyState", 4);
     xhr_set_int(xhr->js_object, "status", 0);
-    xhr_set_str(xhr->js_object, "responseText", "");
-    xhr_set_str(xhr->js_object, "response", "");
+    xhr_reset_body_fields(xhr);
     xhr_fire_readystatechange(xhr);
 
     Item onabort = xhr_get_prop(xhr->js_object, "onabort");

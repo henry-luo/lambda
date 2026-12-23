@@ -13,6 +13,7 @@
 #include "../dom/dom_engine.h"
 #include "../dom/dom_observers.h"
 #include "lambda/input/css/dom_element.hpp"
+#include "lambda/network/network_resource_manager.h"
 #include "js_runtime.h"
 #include "js_runtime_state.hpp"
 #include "js_interp.hpp"
@@ -1967,9 +1968,20 @@ static bool event_loop_has_pending_requests(void) {
     return false;
 }
 
+static bool snapshot_stylesheet_work_pending(void) {
+    DomDocument* document = (DomDocument*)dom_get_document();
+    NetworkResourceManager* manager = document ? document->resource_manager : nullptr;
+    if (!manager) return false;
+    // style transfers use the document resource manager, outside the runtime request table.
+    // poll completion even when the worker has already marked its bytes ready.
+    bool pending = !resource_manager_are_render_blocking_resources_loaded(manager);
+    resource_manager_flush_layout_updates(manager);
+    return pending;
+}
+
 static int virtual_clock_wait_native_until(uint64_t deadline_ns) {
     int progress = 0;
-    while (event_loop_has_pending_requests()) {
+    while (snapshot_stylesheet_work_pending() || event_loop_has_pending_requests()) {
         uint64_t now_ns = uv_hrtime();
         if (now_ns >= deadline_ns) break;
         int remaining_ms = (int)((deadline_ns - now_ns + 999999ULL) / 1000000ULL);

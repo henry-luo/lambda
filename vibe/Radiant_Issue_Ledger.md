@@ -20,6 +20,46 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-337"></a>
+
+- [RI-337 — Direct file views reject their source preview frame as recursive](<Radiant_Issue_Ledger (fixed).md#ri-337>).
+
+<a id="ri-336"></a>
+
+- [RI-336 — Intrinsic line counts omit shaped text advances](<Radiant_Issue_Ledger (fixed).md#ri-336>).
+
+<a id="ri-335"></a>
+
+- [RI-335 — Detached link elements keep applying their style rules](<Radiant_Issue_Ledger (fixed).md#ri-335>).
+
+<a id="ri-334"></a>
+
+- [RI-334 — Flex layout reapplies the shorthand after the winning longhand](<Radiant_Issue_Ledger (fixed).md#ri-334>).
+
+<a id="ri-333"></a>
+
+- [RI-333 — Positioned slots lose their box and percentage basis](<Radiant_Issue_Ledger (fixed).md#ri-333>).
+
+<a id="ri-332"></a>
+
+- [RI-332 — A boxless host traps its descendants in the wrong paint order](<Radiant_Issue_Ledger (fixed).md#ri-332>).
+
+<a id="ri-331"></a>
+
+- [RI-331 — Detached inputs lose their live checked state](<Radiant_Issue_Ledger (fixed).md#ri-331>).
+
+<a id="ri-330"></a>
+
+- [RI-330 — Layout restarts transitions for unchanged percentage insets](<Radiant_Issue_Ledger (fixed).md#ri-330>).
+
+<a id="ri-329"></a>
+
+- [RI-329 — Embedded scripts lose image resources during initial load](<Radiant_Issue_Ledger (fixed).md#ri-329>).
+
+<a id="ri-328"></a>
+
+- [RI-328 — System color keywords fall through to opaque black](<Radiant_Issue_Ledger (fixed).md#ri-328>).
+
 <a id="ri-327"></a>
 
 - [RI-327 — Mixed button content can shift above its hit box](<Radiant_Issue_Ledger (fixed).md#ri-327>).
@@ -795,7 +835,7 @@ source path and remains open under **D9.1.1v4**.
 
 <a id="ri-200"></a>
 
-### RI-200 — Legacy frameset documents have no frame embedding/layout path — **FEATURE GAP**
+### RI-200 — Legacy frameset documents have no frame embedding/layout path — **PARTIAL**
 
 **2026-11-22.** Native document rendering belongs to Radiant under
 **D9.1.1v4 / D9.1.3v2 / D9.5.6v2**. Eclipse Help is a real HTML4 frameset:
@@ -805,14 +845,19 @@ the retained native capture is blank. The source is preserved at
 temp/online-visual-round2/documents/eclipse_help.html and the current triage
 contact is temp/online-visual-round165/triage-contact.png.
 
-The existing frameset branch in layout_block.cpp supplies viewport dimensions
-only. The native layout/render code has no frame-child embedding path; its
-iframe support does not provide frameset track sizing or load frame sources.
-This is a legacy HTML feature gap, not evidence that an ordinary CSS box
-collapsed. A complete implementation needs nested row/column track layout,
-frame document ownership and embedding, and is deferred under the online
-review's instruction to avoid major new features. Eclipse remains high;
-no synthetic pane, document rewrite or visual clearance is introduced.
+The original frameset branch supplied viewport dimensions alone, so it never
+laid out or loaded its child frames.
+
+**2026-12-22.** Framesets now allocate rows and columns, place nested sets
+and load each pane through the existing same-origin embedded-document path.
+Distinct descendant documents can load while the host has native stack room.
+A URL that repeats an ancestor, including with a different fragment, stops
+at the recursion check (**D5.5.3 / D6.4.1 / D9.1.3v2**). The local grid
+matches Chromium at the pane boundaries, and the separate six-document
+and recursive-URL controls verify admission. Legacy draggable borders and
+named frame navigation remain open.
+[HTML Standard](https://html.spec.whatwg.org/multipage/rendering.html#frames-and-framesets) ·
+[Regression](../test/online/render_frameset.test.cjs).
 
 <a id="ri-199"></a>
 

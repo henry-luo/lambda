@@ -202,6 +202,9 @@ bool js_transpiler_parse_c(JsTranspiler* tp, const char* source, size_t length,
 bool js_transpiler_parse_c_module_requests(JsTranspiler* tp, const char* source,
         size_t length);
 
+// Larger browser AST compilations check the process memory budget while parsing.
+constexpr size_t JS_BROWSER_EXTERNAL_SCRIPT_BUDGET_BYTES = 5u * 1024u * 1024u;
+
 // Error handling functions
 void js_error(JsTranspiler* tp, SourceSpan span, const char* format, ...);
 void js_syntax_error(JsTranspiler* tp, SourceSpan span, const char* message);

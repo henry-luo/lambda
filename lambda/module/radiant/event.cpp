@@ -6537,8 +6537,35 @@ extern "C" void dom_engine_publish_metadata_change(DomDocument* doc) {
     layout_publish_document_geometry(static_cast<UiContext*>(doc->js.host_ui_context), doc, false);
 }
 
+static bool dom_js_document_never_focused(DomDocument* doc) {
+    DocState* state = doc->state;
+    if (!state || state->focus || doc->js.has_shadow_roots) return false;
+    // Focus history retains the conservative path across blur or removal.
+    // Check explicit state-store writes as well as the focus controller.
+    size_t index = 0;
+    void* item = nullptr;
+    while (state->view_state_map && hashmap_iter(state->view_state_map, &index, &item)) {
+        auto* entry = (ViewStateEntry*)item;
+        if (entry->state && entry->state->flags.focused) return false;
+    }
+    return true;
+}
+
+static bool dom_js_selector_requires_focus(CssSelector* selector) {
+    if (!selector) return false;
+    for (size_t c = 0; c < selector->compound_selector_count; c++) {
+        CssCompoundSelector* compound = selector->compound_selectors[c];
+        for (size_t i = 0; compound && i < compound->simple_selector_count; i++) {
+            CssSimpleSelector* simple = compound->simple_selectors[i];
+            if (simple && simple->type == CSS_SELECTOR_PSEUDO_FOCUS) return true;
+        }
+    }
+    return false;
+}
+
 static bool dom_js_selector_can_match_mutated_element(CssSelector* selector,
-                                                       DomElement* target) {
+        DomElement* target, bool focus_unavailable) {
+    if (focus_unavailable && dom_js_selector_requires_focus(selector)) return false;
     if (!selector || !target || selector->compound_selector_count == 0) return true;
     CssCompoundSelector* rightmost =
         selector->compound_selectors[selector->compound_selector_count - 1];
@@ -6554,22 +6581,22 @@ static bool dom_js_selector_can_match_mutated_element(CssSelector* selector,
 }
 
 static bool dom_js_selector_has_relational_mutation_target_dependency(
-        CssSelector* selector, DomElement* target);
+        CssSelector* selector, DomElement* target, bool focus_unavailable);
 
 static bool dom_js_simple_selector_has_relational_mutation_target_dependency(
-        CssSimpleSelector* simple, DomElement* target) {
+        CssSimpleSelector* simple, DomElement* target, bool focus_unavailable = false) {
     if (!simple) return false;
     if (simple->type == CSS_SELECTOR_PSEUDO_HAS) {
         for (size_t i = 0; i < simple->function_selector_count; i++) {
             if (dom_js_selector_can_match_mutated_element(
-                    simple->function_selectors[i], target)) {
+                    simple->function_selectors[i], target, focus_unavailable)) {
                 return true;
             }
         }
     }
     for (size_t i = 0; i < simple->function_selector_count; i++) {
         if (dom_js_selector_has_relational_mutation_target_dependency(
-                simple->function_selectors[i], target)) {
+                simple->function_selectors[i], target, focus_unavailable)) {
             return true;
         }
     }
@@ -6577,14 +6604,14 @@ static bool dom_js_simple_selector_has_relational_mutation_target_dependency(
 }
 
 static bool dom_js_selector_has_relational_mutation_target_dependency(
-        CssSelector* selector, DomElement* target) {
+        CssSelector* selector, DomElement* target, bool focus_unavailable) {
     if (!selector) return false;
     for (size_t i = 0; i < selector->compound_selector_count; i++) {
         CssCompoundSelector* compound = selector->compound_selectors[i];
         if (!compound) continue;
         for (size_t s = 0; s < compound->simple_selector_count; s++) {
             if (dom_js_simple_selector_has_relational_mutation_target_dependency(
-                    compound->simple_selectors[s], target)) {
+                    compound->simple_selectors[s], target, focus_unavailable)) {
                 return true;
             }
         }
@@ -6592,19 +6619,25 @@ static bool dom_js_selector_has_relational_mutation_target_dependency(
     return false;
 }
 
-static bool dom_js_selector_has_target_dependency(CssSelector* selector, void* context) {
-    return dom_js_selector_has_relational_mutation_target_dependency(selector, (DomElement*)context);
-}
+struct DomJsRelationalMutationTarget {
+    DomElement* element;
+    bool focus_unavailable;
+};
 
 static bool dom_js_rule_has_relational_mutation_target_dependency(CssRule* rule, void* context) {
-    return radiant_css_rule_selector_has_match(rule, dom_js_selector_has_target_dependency, context);
+    return radiant_css_rule_selector_has_match(rule, [](CssSelector* selector, void* data) {
+        auto* query = (DomJsRelationalMutationTarget*)data;
+        return dom_js_selector_has_relational_mutation_target_dependency(
+            selector, query->element, query->focus_unavailable);
+    }, context);
 }
 
 static bool dom_js_document_has_relational_mutation_target_dependency(
         DomDocument* doc, DomElement* target) {
     if (!doc || !target || !doc->stylesheets || doc->stylesheet_count <= 0) return true;
+    DomJsRelationalMutationTarget query = {target, dom_js_document_never_focused(doc)};
     return radiant_css_document_rule_tree_has_match(doc,
-        dom_js_rule_has_relational_mutation_target_dependency, target);
+        dom_js_rule_has_relational_mutation_target_dependency, &query);
 }
 
 struct DomJsChildListDependency {
@@ -6612,7 +6645,14 @@ struct DomJsChildListDependency {
     DomNode* changed_subtree;
     SelectorMatcher matcher;
     bool include_structural;
+    bool focus_unavailable;
+    bool parent_history_unknown;
 };
+
+static CssCompoundSelector* dom_js_standalone_compound(CssSelector* selector) {
+    return selector && selector->leading_combinator == CSS_COMBINATOR_NONE &&
+        selector->compound_selector_count == 1 ? selector->compound_selectors[0] : nullptr;
+}
 
 static bool dom_js_simple_selector_is_static(CssSimpleSelector* simple) {
     if (!simple) return false;
@@ -6623,10 +6663,8 @@ static bool dom_js_simple_selector_is_static(CssSimpleSelector* simple) {
     if ((simple->type != CSS_SELECTOR_PSEUDO_IS && simple->type != CSS_SELECTOR_PSEUDO_WHERE &&
          simple->type != CSS_SELECTOR_PSEUDO_NOT) || !simple->function_selector_count) return false;
     for (size_t f = 0; f < simple->function_selector_count; f++) {
-        CssSelector* selector = simple->function_selectors[f];
-        if (!selector || selector->leading_combinator != CSS_COMBINATOR_NONE ||
-            selector->compound_selector_count != 1 || !selector->compound_selectors[0]) return false;
-        CssCompoundSelector* compound = selector->compound_selectors[0];
+        CssCompoundSelector* compound = dom_js_standalone_compound(simple->function_selectors[f]);
+        if (!compound) return false;
         for (size_t s = 0; s < compound->simple_selector_count; s++) {
             if (!dom_js_simple_selector_is_static(compound->simple_selectors[s])) return false;
         }
@@ -6639,8 +6677,18 @@ static bool dom_js_compound_can_match_anchor(CssCompoundSelector* compound,
     for (size_t i = 0; i < compound->simple_selector_count; i++) {
         CssSimpleSelector* simple = compound->simple_selectors[i];
         if (!simple) continue;
-        if (dom_js_simple_selector_is_static(simple) &&
-            !selector_matcher_matches_simple(matcher, simple, element)) return false;
+        if (dom_js_simple_selector_is_static(simple)) {
+            if (!selector_matcher_matches_simple(matcher, simple, element)) return false;
+        } else if (simple->type == CSS_SELECTOR_PSEUDO_IS || simple->type == CSS_SELECTOR_PSEUDO_WHERE) {
+            // a positional test can change without making a different type or
+            // attribute match a positive functional branch.
+            bool possible = false;
+            for (size_t f = 0; f < simple->function_selector_count && !possible; f++) {
+                CssCompoundSelector* branch = dom_js_standalone_compound(simple->function_selectors[f]);
+                possible = !branch || dom_js_compound_can_match_anchor(branch, element, matcher);
+            }
+            if (!possible && simple->function_selector_count) return false;
+        }
     }
     return true;
 }
@@ -6656,8 +6704,31 @@ static bool dom_js_subtree_selector_misses(DomNode* node, void* context) {
         query->compound, node->as_element(), query->matcher);
 }
 
+static bool dom_js_simple_has_local_structural_witness(CssSimpleSelector* simple, bool* positional) {
+    if (!simple) return false;
+    if (dom_js_simple_selector_is_static(simple)) return true;
+    if (simple->function_selector_count) {
+        if (simple->type != CSS_SELECTOR_PSEUDO_IS && simple->type != CSS_SELECTOR_PSEUDO_WHERE &&
+            simple->type != CSS_SELECTOR_PSEUDO_NOT) return false;
+        for (size_t f = 0; f < simple->function_selector_count; f++) {
+            CssCompoundSelector* branch = dom_js_standalone_compound(simple->function_selectors[f]);
+            if (!branch) return false;
+            for (size_t i = 0; i < branch->simple_selector_count; i++) {
+                if (!dom_js_simple_has_local_structural_witness(branch->simple_selectors[i], positional))
+                    return false;
+            }
+        }
+        return true;
+    }
+    DomJsStructuralTarget target = dom_js_structural_target(simple->type);
+    if (target != DOM_JS_STRUCTURAL_TARGET_SELF && target != DOM_JS_STRUCTURAL_TARGET_CHILD) return false;
+    *positional = true;
+    return true;
+}
+
 static bool dom_js_has_argument_can_match_subtree(CssSelector* argument,
         DomJsChildListDependency* dependency) {
+    if (dependency->focus_unavailable && dom_js_selector_requires_focus(argument)) return false;
     if (!dependency->changed_subtree || !argument || !argument->compound_selector_count ||
         dom_js_selector_has_combinator_dependency(argument, CSS_COMBINATOR_NEXT_SIBLING)) return true;
     bool positional = false;
@@ -6665,16 +6736,11 @@ static bool dom_js_has_argument_can_match_subtree(CssSelector* argument,
         CssCompoundSelector* compound = argument->compound_selectors[c];
         if (!compound) return true;
         for (size_t i = 0; i < compound->simple_selector_count; i++) {
-            CssSimpleSelector* simple = compound->simple_selectors[i];
-            if (!simple) return true;
-            if (dom_js_simple_selector_is_static(simple)) continue;
-            if (simple->function_selector_count) return true;
-            DomJsStructuralTarget target = dom_js_structural_target(simple->type);
-            // focus/relational/functional state can change outside this child-list closure.
-            if (target != DOM_JS_STRUCTURAL_TARGET_SELF && target != DOM_JS_STRUCTURAL_TARGET_CHILD) return true;
-            positional = true;
+            if (!dom_js_simple_has_local_structural_witness(compound->simple_selectors[i], &positional))
+                return true;
         }
     }
+    if (positional && dependency->parent_history_unknown) return true;
     for (size_t c = 0; c < argument->compound_selector_count; c++) {
         DomJsSubtreeSelectorMatch query = {argument->compound_selectors[c], &dependency->matcher};
         if (!view_geometry_walk_dom_tree(dependency->changed_subtree,
@@ -6823,17 +6889,21 @@ static bool dom_js_document_has_child_list_dependency(DomDocument* doc, DomNode*
     DomJsChildListDependency dependency = {};
     dependency.parent = parent;
     dependency.changed_subtree = changed_subtree;
-    // detached setup before insertion cannot hide an earlier connected witness.
-    // connected edits, removals and later writes retain the history guard;
-    // proven local attributes cannot change a relational witness.
+    // an attribute edit only obscures prior matches within its own candidate
+    // region. Positional selectors also inspect witnesses outside the moved subtree.
     for (int i = 0; dependency.changed_subtree && i < doc->js.mutation_record_count; i++) {
         const DomJsMutationRecord& record = doc->js.mutation_records[i];
         if (record.kind == DOM_JS_MUTATION_ATTRIBUTE &&
             record.attribute != DOM_JS_MUTATION_ATTRIBUTE_LOCAL &&
-            (!insertion_sequence || record.was_connected || record.sequence >= insertion_sequence))
-            dependency.changed_subtree = nullptr;
+            (!insertion_sequence || record.was_connected || record.sequence >= insertion_sequence)) {
+            if (!record.target || view_geometry_dom_is_descendant(record.target, dependency.changed_subtree))
+                dependency.changed_subtree = nullptr;
+            if (!record.target || view_geometry_dom_is_descendant(record.target, parent))
+                dependency.parent_history_unknown = true;
+        }
     }
     dependency.include_structural = include_structural;
+    dependency.focus_unavailable = dom_js_document_never_focused(doc);
     selector_matcher_init(&dependency.matcher, doc->document_pool);
     return radiant_css_document_rule_tree_has_match(doc, dom_js_rule_has_child_list_dependency, &dependency);
 }
@@ -6851,6 +6921,17 @@ static bool dom_js_document_has_structural_css_dependency(DomDocument* doc) {
 
 static bool document_has_pseudo_state_rules(DomDocument* doc,
                                             uint32_t pseudo_state);
+
+static bool dom_js_subtree_has_stylesheet_owner(DomDocument* doc, DomNode* root) {
+    if (!root || !doc->js.inline_stylesheet_mutation_count) return false;
+    // moving the containing subtree changes the link's rules across the document.
+    for (int i = 0; i < doc->stylesheet_count; i++) {
+        CssStylesheet* sheet = doc->stylesheets[i];
+        if (sheet && sheet->owner_element && dom_shadow_including_contains(root, sheet->owner_element))
+            return true;
+    }
+    return false;
+}
 
 static bool dom_js_mutation_can_incremental(DomDocument* doc,
                                             bool require_layout_state,
@@ -6911,8 +6992,11 @@ static bool dom_js_mutation_can_incremental(DomDocument* doc,
             if (reason) *reason = "popover-state";
             return false;
         }
+        const bool child_list_changed = record->kind == DOM_JS_MUTATION_CHILD_INSERT ||
+            record->kind == DOM_JS_MUTATION_CHILD_REMOVE;
         if (dom_js_node_is_stylesheet_related(record->target) ||
-            dom_js_node_is_stylesheet_related(record->parent)) {
+            dom_js_node_is_stylesheet_related(record->parent) ||
+            (child_list_changed && dom_js_subtree_has_stylesheet_owner(doc, record->target))) {
             if (reason) *reason = "stylesheet-mutation";
             return false;
         }
@@ -6927,8 +7011,7 @@ static bool dom_js_mutation_can_incremental(DomDocument* doc,
                 return false;
             }
         }
-        if ((record->kind == DOM_JS_MUTATION_CHILD_INSERT ||
-             record->kind == DOM_JS_MUTATION_CHILD_REMOVE)) {
+        if (child_list_changed) {
             if (!checked_broad_structural_css) {
                 has_broad_structural_css =
                     dom_js_document_has_broad_structural_css_dependency(doc);
@@ -7655,25 +7738,48 @@ static bool dom_js_inline_write_keeps_boxless(const DomJsMutationRecord* record)
         !dom_js_paint_requires_motion_sample(element, record->presentation_property);
 }
 
+static DomElement* dom_js_hidden_metadata_owner(const DomJsMutationRecord* record) {
+    for (DomNode* node = record->parent; node; node = dom_source_parent(node)) {
+        DomElement* element = node->as_element();
+        if (dom_element_is_html_tag(element, MARKUP_NAME_HEAD) &&
+            element->view_type == RDT_VIEW_NONE &&
+            resolve_display_value(element).outer == CSS_VALUE_NONE) return element;
+    }
+    return nullptr;
+}
+
 static bool post_html_handler_nonrendering_only_commit(UiContext* ui, DomDocument* doc, int mutations) {
     DocState* state = (DocState*)doc->state;
     if (!doc->view_tree || !doc->view_tree->root || doc->js.mutation_record_count <= 0 ||
         doc->js.mutation_record_overflow || doc->js.inline_stylesheet_mutation_count ||
         doc->js.reflow_pending_before_batch || (state && state->reflow_scheduler.pending)) return false;
     bool boxless_inline = false;
+    DomElement* metadata_owner = nullptr;
     for (int i = 0; i < doc->js.mutation_record_count; i++) {
         DomJsMutationRecord* record = &doc->js.mutation_records[i];
         if (record->kind == DOM_JS_MUTATION_UNKNOWN) return false;
         if (!dom_js_record_has_connected_endpoint(doc, record)) continue;
         // inline records already exclude selector dependencies from the style
         // attribute. A target that still has display:none supplies no boxes.
-        if (!dom_js_inline_write_keeps_boxless(record)) return false;
-        boxless_inline = true;
+        if (dom_js_inline_write_keeps_boxless(record)) {
+            boxless_inline = true;
+            continue;
+        }
+        DomElement* owner = dom_js_hidden_metadata_owner(record);
+        if (!owner || (metadata_owner && owner != metadata_owner)) return false;
+        metadata_owner = owner;
+    }
+    if (metadata_owner) {
+        // loading metadata and observer delivery has already been handled.
+        // settle selector dependencies before reusing the body geometry.
+        if (!radiant_apply_load_mutation_cascade(doc, nullptr) ||
+            resolve_display_value(metadata_owner).outer != CSS_VALUE_NONE) return false;
     }
     // detached and boxless edits retain their node state and observer records.
     doc_state_clear_reflow(state);
     dom_js_record_reconcile(doc, DOM_RECONCILE_INCREMENTAL,
-                            boxless_inline ? "boxless-inline" : "detached-only",
+                            metadata_owner ? "hidden-metadata" :
+                                boxless_inline ? "boxless-inline" : "detached-only",
                             mutations, doc->js.mutation_record_count, 0,
                             "none", "none", "retained", 0);
     layout_publish_document_geometry(ui, doc);
@@ -12664,7 +12770,9 @@ static bool navigation_async_commit(AsyncScriptNavigation* job) {
         if (same_target) {
             DocumentJsHostConfig host_config = document_js_host_config_inherit(uicon, source);
             document_apply_js_host_config(loaded, &host_config);
-            same_target = complete_deferred_html_scripts(loaded);
+            // Attach ancestry on the host thread after validating the target.
+            same_target = dom_document_set_embedding(loaded, source, iframe) &&
+                complete_deferred_html_scripts(loaded);
         }
         if (same_target && navigation_async_follow_redirect(job, iframe)) {
             navigated = true;
@@ -13407,7 +13515,7 @@ static bool reconcile_embedded_templates(View* view, void* data) {
 
 static bool reconcile_pending_template_tree(UiContext* ui, DomDocument* doc, unsigned depth) {
     RadiantFrameQueue* queue = frame_queue_for_document(doc, false);
-    if (!queue || !queue->template_reconcile_pending || depth > MAX_IFRAME_DEPTH) return false;
+    if (!queue || !queue->template_reconcile_pending || depth > MAX_EMBEDDED_DOCUMENT_DEPTH) return false;
     bool changed = false;
     {
         EventDocumentScope scope(ui, doc);

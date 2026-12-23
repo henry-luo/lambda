@@ -177,6 +177,30 @@ before(async () => {
                 </script></body>`);
             return;
         }
+        if (url.pathname === '/shadow-link.css') {
+            response.writeHead(200, {'Content-Type': 'text/css'});
+            response.end('.probe { width:80px; height:30px; background:lime }');
+            return;
+        }
+        if (url.pathname === '/shadow-link-page') {
+            response.writeHead(200, {'Content-Type': 'text/html'});
+            response.end(`<!doctype html><style>body{margin:0}</style>
+                <link id="original" rel="stylesheet" href="/shadow-link.css?run=${run}">
+                <div class="probe"></div><div id="host"></div><script>
+                const original = document.getElementById('original');
+                const shadow = document.getElementById('host').attachShadow({mode:'open'});
+                const clone = original.cloneNode();
+                const probe = document.createElement('div');
+                probe.className = 'probe';
+                clone.addEventListener('load', () => console.log('SHADOW_LINK', JSON.stringify({
+                    scoped: shadow.styleSheets.length, document: document.styleSheets.length,
+                    ownSheet: clone.sheet !== null && original.sheet !== clone.sheet,
+                    active: getComputedStyle(probe).backgroundColor === 'rgb(0, 255, 0)'
+                })));
+                shadow.append(clone, probe);
+                </script>`);
+            return;
+        }
         if (url.pathname === '/event.css') {
             response.writeHead(run === 'error' ? 404 : 200, {'Content-Type': 'text/css'});
             response.end(run === 'empty' ? '' : run === 'chain-second'
@@ -228,7 +252,8 @@ before(async () => {
                         const link = main.querySelector('link');
                         link.addEventListener('load', event => {
                             const visibility = getComputedStyle(main.querySelector('.revealed')).visibility;
-                            console.log('LATE_CSS_LINK', JSON.stringify({target: event.target === link, sheet: !!link.sheet, visibility}));
+                            console.log('LATE_CSS_LINK', JSON.stringify({target: event.target === link,
+                                sheet: !!link.sheet, visibility}));
                         });
                         const removed = document.createElement('div');
                         removed.innerHTML = '<link rel="stylesheet" href="/late-detached.css?run=${run}">';
@@ -243,9 +268,36 @@ before(async () => {
             </script>`);
             return;
         }
+        if (url.pathname === '/link-attachment-page') {
+            response.writeHead(200, {'Content-Type': 'text/html'});
+            response.end(`<!doctype html><style>body{margin:0}.revealed{width:80px;height:80px;background:red}</style>
+                <div class="revealed"></div><div id="wrapper"></div><script>
+                const wrapper = document.getElementById('wrapper');
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = '/late-sheet.css?run=${run}';
+                link.addEventListener('load', function () {
+                    const box = document.querySelector('.revealed');
+                    const state = () => [document.styleSheets.length, Boolean(link.sheet),
+                        getComputedStyle(box).backgroundColor];
+                    const attached = state();
+                    wrapper.remove();
+                    const detached = state();
+                    document.body.appendChild(wrapper);
+                    console.log('LINK_ATTACHMENT', JSON.stringify({attached, detached, reattached: state()}));
+                }, {once: true});
+                wrapper.appendChild(link);
+                </script>`);
+            return;
+        }
         if (url.pathname === '/late-sheet.css') {
             response.writeHead(200, {'Content-Type': 'text/css'});
-            response.end('.revealed{width:80px;height:80px;background:lime;visibility:visible !important;opacity:1 !important}');
+            const revealed = '.revealed{width:80px;height:80px;background:lime;visibility:visible !important;opacity:1 !important';
+            if (run === 'late-sheet-motion') {
+                setTimeout(() => response.end(revealed + ';transition: opacity 0.4s ease-in-out 0.1s}'), 80);
+            } else {
+                response.end(revealed + '}');
+            }
             return;
         }
         if (url.pathname === '/late-transient.css') {
@@ -318,6 +370,7 @@ for (const run of ['early-image', 'early-picture']) {
             loads: 1, complete: true, width: 80, current: true,
         }, 'early bytes retain element completion before window.load');
         assert.deepEqual(rgb(image, 40, 40), [0, 255, 0]);
+        assert.deepEqual(rgb(image, 40, 120), [0, 255, 0], 'snapshot paints the visible lazy image');
     });
 }
 
@@ -415,12 +468,36 @@ for (const run of ['before', 'after', 'empty', 'error', 'chain']) {
     });
 }
 
+test('a cloned stylesheet link gets a scoped sheet and its own load event', async () => {
+    const run = 'shadow-link';
+    const {image, log} = await renderHttpFixture(run, '/shadow-link-page', ['--settle-ms=1000']);
+    assert.deepEqual(loggedResult(log, 'SHADOW_LINK'), {scoped:1, document:2, ownSheet:true, active:true});
+    assert.equal(requests.filter(row => row.run === run && row.path === '/shadow-link.css').length, 1);
+    assert.deepEqual(rgb(image, 40, 45), [0, 255, 0]);
+});
+
 test('stylesheet links inserted after window load publish before snapshot export', async () => {
     const run = 'late-sheet';
     const {image, log} = await renderHttpFixture(run, '/late-sheet-page', ['--settle-ms=1000']);
     const selected = requests.filter(row => row.run === run && row.path.endsWith('.css'));
     assert.deepEqual(selected.map(row => row.path).sort(), ['/late-sheet.css', '/late-transient.css']);
     assert.deepEqual(loggedResult(log, 'LATE_CSS_LINK'), {target: true, sheet: true, visibility: 'visible'});
+    assert.deepEqual(rgb(image, 40, 40), [0, 255, 0]);
+});
+
+test('a stylesheet completing during settlement can finish a transition before export', async () => {
+    const {image, log} = await renderHttpFixture('late-sheet-motion', '/late-sheet-page', ['--settle-ms=1000']);
+    assert.deepEqual(loggedResult(log, 'LATE_CSS_LINK'), {target: true, sheet: true, visibility: 'visible'});
+    assert.deepEqual(rgb(image, 40, 40), [0, 255, 0]);
+});
+
+test('removing a loaded link subtree stops its rules and reinsertion restores them', async () => {
+    const {image, log} = await renderHttpFixture('link-attachment', '/link-attachment-page');
+    assert.deepEqual(loggedResult(log, 'LINK_ATTACHMENT'), {
+        attached: [2, true, 'rgb(0, 255, 0)'],
+        detached: [1, false, 'rgb(255, 0, 0)'],
+        reattached: [2, true, 'rgb(0, 255, 0)']
+    });
     assert.deepEqual(rgb(image, 40, 40), [0, 255, 0]);
 });
 

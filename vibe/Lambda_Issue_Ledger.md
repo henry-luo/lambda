@@ -17,6 +17,18 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="boxed-worker-mir-selectors"></a>
+
+## MIR emission selectors missed boxed worker procedure entries — 2026-12-23
+
+Fixed. The thread-worker change in `58465d31f` gives private boxed procedures
+stable `_name_b_<source ID>` entry symbols so isolated workers can resolve
+them in their own module (S13.1.3v2, D7.2.2). Seven MIR sidecars still selected
+the retired `mvp_<function ID>_<name>` spelling for those bodies. They now
+select the emitted symbols. The tail-recursion fixture also identifies the
+actual boxed self-callee by name. All 595 MIR emission tests passed on the same
+host after the selector corrections. See `temp/lambda-mir-disk-watch/mir-all.log`.
+
 ## Runtime-only CLI profile omits the WOFF2 include path — 2026-12-03
 
 **Fixed.** The CLI profile replaced the shared include list while still
@@ -631,16 +643,7 @@ tracks the separate fragment insertion regression.
 <a id="lr09-35"></a>
 ## LR09-35 — Disk watch can miss the first creation in the Lambda baseline
 
-**Status:** OPEN, 2026-11-18. Two unrestricted macOS Lambda baseline runs
-reported `proc_sync_disk_watch` as `[false, true, ...]`: the newly registered
-watch missed the first creation, while the remaining nine checks passed. Three
-isolated unrestricted reruns passed. The installed libuv is 1.51.0: its macOS
-watch initialization queues a separate-thread reschedule and returns, while
-the later stream starts at the current event ID. That creates a plausible
-registration window for the observed missed first change; the exact schedule
-still needs a focused reproduction. [libuv 1.51.0 source](https://github.com/libuv/libuv/blob/v1.51.0/src/unix/fsevents.c).
-Do not change the golden or suppress the failure. This affects task-owned
-native I/O under S13.3.1v2 and D9.3.4.
+Fixed and archived. See the [macOS watch registration fix](<Lambda_Issue_Ledger (fixed).md#lr09-35>).
 
 <a id="lr07-73"></a>
 ## LR07-73 — Windows UNC context directories are projected as local paths
@@ -3607,6 +3610,16 @@ Source sizes, current document and native capture are retained under
 
 <a id="online-northstar-source-admission"></a>
 
+**2026-12-22 resolution.** The default browser AST profile admits external
+source within the existing 20 MiB document allowance. Sources over the
+legacy 5 MiB threshold also check tracked process memory at parser and
+binding checkpoints. Explicit per-source configuration and the legacy
+static profile keep their existing admission limits (**D8.4.4 / D9.1.3v2 /
+D9.5.6v2**). The generated large-script regression fails with the legacy
+default and passes on the release with the browser AST admission path.
+Both Northstar pages clear major review after RI-330 and RI-331 restore
+the consent controls (**D10.1.7**). See [Round 240](../test/online/comparison/repairs.html#round-240).
+
 **2026-11-28 recheck.** Both current documents point to
 `vendor-5a236b3c01c7f31efa58.js`, which decodes to **6,044,673 bytes**. The
 configured per-source limit is **5,242,880 bytes**. Both standard Chromium
@@ -3616,11 +3629,8 @@ blank viewport on About and home, at **75.11%** and **74.30%** mean error
 still applies. Current documents, the bundle and both pairs are under
 `temp/online-visual-goal-6026/northstar-recheck/`.
 
-**Status:** OPEN profile/capability limit; a new layout regression is excluded
-by identical-source controls. Lambda script-runner ownership follows
-**D9.1.1v4 / D9.1.3v2**; **D10.1.7** capture clocks are unchanged. No formal
-ruling is changed. This blocks current Northstar content parity under the
-selected profile, but does not block the independent RI-073 sizing repair.
+The identical-source controls below isolated the historical admission limit
+from the earlier RI-073 sizing repair (**D9.1.1v4 / D9.1.3v2 / D10.1.7**).
 
 Both Northstar 637 (`/about_us`, now redirecting to `/about`) and 638 (home)
 previously rendered content. Round24's preserved log admits

@@ -6501,7 +6501,11 @@ TEST_F(AnimationTickTest, TypedLengthsResolvePerElementAndRefreshAfterRelayout) 
         ASSERT_NE(instances[index], nullptr);
         EXPECT_FLOAT_EQ(blocks[index].given_width, index == 0 ? 50.0f : 80.0f);
         EXPECT_FLOAT_EQ(boundaries[index].padding.top, 40.0f);
-        EXPECT_FLOAT_EQ(positions[index].top, 20.0f);
+        // the animation publishes inset terms for the positioned solver.
+        const RadiantInsetSide top = radiant_inset_side(&positions[index], CSS_BOX_SIDE_TOP);
+        EXPECT_TRUE(*top.has);
+        EXPECT_FLOAT_EQ(*top.percent, 20.0f);
+        EXPECT_FLOAT_EQ(top.resolve(parent.content_height), 20.0f);
     }
     css_animation_tick(instances[0], .5f);
     EXPECT_FLOAT_EQ(blocks[0].given_width, 50.0f);

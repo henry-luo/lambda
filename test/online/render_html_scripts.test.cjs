@@ -1,8 +1,29 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {renderFixtures, rgb} = require('./render_fixture.cjs');
+const {renderFixtures, rgb, loggedResult} = require('./render_fixture.cjs');
 
 const render = renderFixtures('html-scripts');
+
+test('JSON-LD data blocks retain their authored text in document and fragment DOMs', async () => {
+    const data = '{ "headline": "A < B &amp; C",  "score": 1e0 }';
+    const block = `<script type="application/ld+json">${data}</script>`;
+    const {log} = await render('json-ld-raw-text', `<!doctype html><body>
+        ${block}
+        <script>
+            const source = '<script type="application/ld+json">' + ${JSON.stringify(data)} + '<' + '/script>';
+            const parsed = new DOMParser().parseFromString(source, 'text/html');
+            const fragmentHost = document.createElement('div');
+            fragmentHost.innerHTML = source;
+            const scripts = [document.body.firstElementChild, parsed.querySelector('script'),
+                             fragmentHost.firstElementChild];
+            const values = scripts.map(node => [node.textContent, node.text, node.childNodes.length,
+                node.firstChild && node.firstChild.nodeType, node.firstChild && node.firstChild.data]);
+            console.log('SCRIPT_DATA_TEXT ' + JSON.stringify({values}));
+        </script>`);
+    assert.deepEqual(loggedResult(log, 'SCRIPT_DATA_TEXT'), {
+        values: Array.from({length: 3}, () => [data, data, 1, 3, data]),
+    });
+});
 
 test('inserted classic scripts run synchronously with their own currentScript', async () => {
     const {image, log} = await render('dynamic-inline', `<!doctype html>

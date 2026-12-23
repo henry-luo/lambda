@@ -46,6 +46,8 @@
 #include "lambda/core/name_pool.hpp"
 #include "../runtime/heap_api.h"
 #include "../runtime/transpiler.hpp"
+#include "../runtime/sys_crypto.hpp"
+#include "lambda/input/css/dom_element.hpp"
 #include "../jube/jube_registry.h"
 #include "../jube/jube_interface.h"
 #include "../module/radiant/radiant_dom_bridge.hpp"
@@ -59,6 +61,7 @@
 #include "lib/str.h"
 #include "lib/time_util.h"
 #include "lib/utf.h"
+#include "lib/uv_loop.h"
 #include <assert.h>
 #include <limits.h>
 #include "../dom/dom.h"
@@ -13306,32 +13309,83 @@ extern "C" void js_set_window_event_global_value(Item value) {
     js_window_event_value = value;
 }
 
+static Item js_window_message_origin() {
+    DomDocument* document = js_runtime_state.dom.main_document;
+    const char* origin = document && document->url ? url_get_origin(document->url) : nullptr;
+    return js_make_string(origin ? origin : "null");
+}
+
+static Item js_window_message_target_origin(Item requested, Item sender_origin) {
+    if (get_type_id(requested) == LMD_TYPE_UNDEFINED) return sender_origin;
+    RootFrame roots(2);
+    Rooted<Item> sender(roots, sender_origin);
+    Rooted<Item> text(roots, js_to_string(requested));
+    JS_RETURN_IF_ERROR(text.get());
+    String* address = it2s(text.get());
+    if (address->len == 1 && address->chars[0] == '/') return sender.get();
+    if (address->len == 1 && address->chars[0] == '*') return make_js_undefined();
+
+    Url* url = memchr(address->chars, 0, address->len) ? nullptr : url_parse(address->chars);
+    if (!url || !url_is_valid(url)) {
+        if (url) url_destroy(url);
+        return js_throw_value(js_domexception_new(js_name_item("Invalid postMessage target origin"),
+            js_name_item("SyntaxError")));
+    }
+    const char* origin = url_get_origin(url);
+    // Opaque URL origins never compare equal to an explicitly addressed origin.
+    Item result = origin && strcmp(origin, "null") ? js_make_string(origin) : ItemNull;
+    url_destroy(url);
+    return result;
+}
+
 static Item js_window_post_message_dispatch(Item env_item) {
     JS_ENV_OR_UNDEFINED(env, env_item);
-    return dom_dispatch_event(js_get_global_this(), env[0]);
+    RootFrame roots(3);
+    Rooted<Item> event(roots, env[0]), target(roots, env[1]);
+    Rooted<Item> origin(roots, js_window_message_origin());
+    if (get_type_id(target.get()) == LMD_TYPE_UNDEFINED || (target.get().item != ITEM_NULL &&
+            it2b(js_strict_equal(target.get(), origin.get())))) {
+        return dom_dispatch_event(js_get_global_this(), event.get());
+    }
+    return make_js_undefined();
 }
 
 static Item js_window_post_message(Item message, Item target_origin,
         Item transfer_or_options) {
-    RootFrame roots(7);
+    Item receiver = js_get_this();
+    // A foreign Document wrapper is not a Window. Calling its inherited
+    // method must never redirect a message back to the caller's Window.
+    if (receiver.item != ITEM_NULL && get_type_id(receiver) != LMD_TYPE_UNDEFINED &&
+            !js_is_global_this_object_value(receiver)) {
+        return js_throw_type_error("Illegal Window receiver");
+    }
+    RootFrame roots(9);
     Rooted<Item> message_root(roots, message);
     Rooted<Item> transfer_root(roots, transfer_or_options);
+    Rooted<Item> target_root(roots, target_origin);
+    Rooted<Item> options_root(roots, ItemNull);
     Rooted<Item> global_root(roots, js_get_global_this());
-    Rooted<Item> origin_root(roots, dom_location_get_property(js_name_item("origin")));
+    Rooted<Item> origin_root(roots, js_window_message_origin());
     Rooted<Item> cloned(roots, ItemNull), event_root(roots, ItemNull);
     Rooted<Item> callback_root(roots, ItemNull);
-    if (js_is_object_value(target_origin)) {
-        transfer_root.set(js_get_key_cstr(target_origin, "transfer"));
+    if (js_is_object_value(target_root.get())) {
+        options_root.set(target_root.get());
+        target_root.set(js_get_key_cstr(options_root.get(), "targetOrigin"));
+        JS_RETURN_IF_ERROR(target_root.get());
+        transfer_root.set(js_get_key_cstr(options_root.get(), "transfer"));
         JS_RETURN_IF_ERROR(transfer_root.get());
+    } else if (target_root.get().item == ITEM_NULL) {
+        target_root.set(make_js_undefined());
     }
+    target_root.set(js_window_message_target_origin(target_root.get(), origin_root.get()));
+    JS_RETURN_IF_ERROR(target_root.get());
     cloned.set(structured_clone_transfer_impl(message_root.get(), transfer_root.get(), 0));
     JS_RETURN_IF_ERROR(cloned.get());
     event_root.set(js_create_message_event("message", cloned.get(), global_root.get(), origin_root.get()));
     JS_RETURN_IF_ERROR(event_root.get());
-    // The single browsing context still queues same-window messages after the
-    // current task, matching the observable postMessage ordering contract.
+    // Check the addressed origin when the scheduled message is delivered.
     callback_root.set(js_new_native_closure(js_window_post_message_dispatch, 0,
-        js_alloc_env1(event_root.get()), 1));
+        js_alloc_env2(event_root.get(), target_root.get()), 2));
     js_setTimeout(callback_root.get(), (Item){.item = i2it(0)});
     return make_js_undefined();
 }
@@ -13779,6 +13833,55 @@ static Item js_crypto_get_random_values(Item view) {
     return array.get();
 }
 
+static bool js_crypto_trustworthy_document(DomDocument* document) {
+    const Url* url = document->url;
+    if (!url || !url->is_valid || document->scripting_disabled) return false;
+    if (url->scheme == URL_SCHEME_HTTPS || url->scheme == URL_SCHEME_FILE) return true;
+    if (url->scheme != URL_SCHEME_HTTP) return false;
+    const char* host = url_get_hostname(url);
+    if (!host) return false;
+    if (str_icmp_cstr(host, "localhost") == 0) return true;
+    struct in_addr address;
+    if (uv_inet_pton(AF_INET, host, &address) == 0) {
+        const auto* bytes = reinterpret_cast<const uint8_t*>(&address);
+        return bytes[0] == 127;
+    }
+    // Brackets delimit the IPv6 host in a URL, but aren't part of the address.
+    const size_t length = strlen(host);
+    char ipv6[46];
+    if (length < 2 || length - 2 >= sizeof(ipv6) || host[0] != '[' || host[length - 1] != ']') return false;
+    memcpy(ipv6, host + 1, length - 2);
+    ipv6[length - 2] = '\0';
+    const uint8_t loopback[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    struct in6_addr address6;
+    return uv_inet_pton(AF_INET6, ipv6, &address6) == 0 &&
+        memcmp(&address6, loopback, sizeof(loopback)) == 0;
+}
+
+static bool js_crypto_secure_context() {
+    // Standalone JS has no document. Window realms include every embedding
+    // document in the decision, using document URLs rather than mutable bases.
+    auto* realm_document = js_active_runtime_state ? js_runtime_state.dom.main_document : nullptr;
+    for (auto* document = realm_document; document;
+         document = document->embedding_document) {
+        if (!js_crypto_trustworthy_document(document) || document->retired_frame_owner) return false;
+        if (document->embedding_document && !dom_document_embedding_element(document)) return false;
+    }
+    return true;
+}
+
+static Item js_crypto_random_uuid() {
+    if (!js_object_has_class(js_get_this(), JS_CLASS_CRYPTO) || !js_crypto_secure_context())
+        return js_throw_type_error("Illegal Crypto receiver or context");
+    char text[UUID_STR_LEN];
+    if (!crypto_random_uuid(text)) {
+        JS_ASSIGN_OR_RETURN(error, js_domexception_new(js_name_item("randomUUID could not produce random bytes"),
+            js_name_item("OperationError")));
+        return js_throw_value(error);
+    }
+    return js_make_string(text);
+}
+
 static Item js_install_crypto(Item global) {
     RootFrame roots(6);
     Rooted<Item> target(roots, global), constructor(roots, js_install_native_constructor(target.get(),
@@ -13791,6 +13894,11 @@ static Item js_install_crypto(Item global) {
     Rooted<Item> method(roots, js_install_native_method(prototype.get(), "getRandomValues", js_crypto_get_random_values));
     JS_RETURN_IF_ERROR(method.get());
     js_set_function_name(method.get(), js_name_item("getRandomValues"));
+    if (js_crypto_secure_context()) {
+        method.set(js_install_native_method(prototype.get(), "randomUUID", js_crypto_random_uuid));
+        JS_RETURN_IF_ERROR(method.get());
+        js_set_function_name(method.get(), js_name_item("randomUUID"));
+    }
     Rooted<Item> tag(roots, js_well_known_symbol_key(4));
     js_set_key_default(prototype.get(), tag.get(), js_name_item("Crypto"));
     js_mark_non_enumerable(prototype.get(), tag.get());

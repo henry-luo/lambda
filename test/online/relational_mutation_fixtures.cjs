@@ -1,6 +1,7 @@
 const relationalMutationCases = ['unrelated', 'attributes', 'witness', 'positions', 'subtree', 'empty', 'siblings',
-    'typed-is', 'typed-where-not', 'internal-siblings', 'leading-siblings', 'leading-wrapped', 'computed-size',
-    'prepared-unrelated', 'prepared-witness', 'unrelated-class', 'unrelated-class-list',
+    'typed-is', 'typed-where-not', 'typed-positional-is', 'internal-siblings', 'leading-siblings', 'leading-wrapped', 'computed-size',
+    'prepared-unrelated', 'prepared-witness', 'unrelated-class', 'unrelated-class-list', 'unrelated-class-with-shadow',
+    'unrelated-class-initial', 'class-presence-witness',
     'class-witness', 'class-attribute-witness', 'quirks-class-witness', 'synthetic-class-witness',
     'token-class-witness', 'unrelated-leading-siblings', 'unrelated-leading-wrapped',
     'unrelated-leading-style', 'leading-general'];
@@ -14,6 +15,7 @@ function exerciseRelationalMutation(kind) {
         paint.getBoundingClientRect();
     }
     try {
+        if (kind === 'unrelated-class-with-shadow') gate.attachShadow({mode:'open'}).innerHTML = '<slot></slot>';
         blue(kind === 'positions' || kind === 'siblings', 'initial match');
         console.log('RELATIONAL_MUTATION_READY');
         if (kind.startsWith('unrelated-class') || kind.endsWith('class-witness') || kind === 'class-attribute-witness') {
@@ -42,7 +44,8 @@ function exerciseRelationalMutation(kind) {
                 check(records.length === 1 && records[0].oldValue === before, 'old class value survives replacement');
                 // a stable connected write must also preserve a following subtree insertion proof.
                 if (unrelated) measure.appendChild(document.createElement('i'));
-                blue(!unrelated && value !== 'other' && (kind !== 'token-class-witness' || value === 'marker'),
+                blue(!unrelated && (kind === 'class-presence-witness' ||
+                    (value !== 'other' && (kind !== 'token-class-witness' || value === 'marker'))),
                     'class membership changes only actual witnesses');
             }
         } else if (kind.startsWith('prepared-')) {
@@ -145,7 +148,9 @@ function exerciseRelationalMutation(kind) {
 }
 
 function relationalMutationHtml(kind) {
-    const argument = kind === 'quirks-class-witness' ? ':is([class~="MARKER" i])' :
+    const argument = kind === 'class-presence-witness' ? '#measure[class]' :
+        kind === 'typed-positional-is' ? ':is(select[aria-hidden=true]:last-child)' :
+        kind === 'quirks-class-witness' ? ':is([class~="MARKER" i])' :
         kind === 'class-attribute-witness' ? ':where([class~="marker"])' :
         kind.startsWith('prepared-') || kind.includes('class') ? '.marker' : kind === 'attributes' || kind === 'witness' ? '[data-flag="active"]' : kind === 'siblings' ? '.before + .after' :
         '.gate > .marker:' + (kind === 'empty' ? 'empty' : 'first-child');
@@ -166,7 +171,8 @@ function relationalMutationHtml(kind) {
         primaryRule + (kind === 'unrelated-leading-style' ? '.decorative:before{content:attr(data-note)}' : '') +
         '#measure{position:absolute;top:100px;width:70px;visibility:hidden}#measure:empty{width:90px;padding:6px;border:2px solid blue}' +
         'ul,ol,.lead{padding:0;margin:0;width:80px}' + siblingRule + '</style>' +
-        '<div id="probe"></div><div id="paint"></div><div class="richtext"><div id="measure" class="stable">measurement</div>' +
+        '<div id="probe"></div><div id="paint"></div><div class="richtext"><div id="measure"' +
+        (kind === 'unrelated-class-initial' || kind === 'class-presence-witness' ? '' : ' class="stable"') + '>measurement</div>' +
         '<div id="lead" class="lead"></div><section id="gate" class="gate">' + children + '</section></div>' +
         '<script>(' + exerciseRelationalMutation.toString() + ')(' + JSON.stringify(kind) + ');</script>';
 }

@@ -7,6 +7,10 @@
 #include "lib/uv_loop.h"
 #include "lib/utf.h"
 #include <string.h>
+#if defined(__APPLE__)
+#include <CoreServices/CoreServices.h>
+#include <dispatch/dispatch.h>
+#endif
 
 extern "C" void heap_register_gc_root(uint64_t* slot);
 extern "C" void heap_unregister_gc_root(uint64_t* slot);
@@ -14,12 +18,19 @@ extern "C" void heap_unregister_gc_root(uint64_t* slot);
 namespace {
 char watch_brand;
 constexpr int WATCH_PATHS = 256;
-constexpr int WATCH_DIRECTORIES = 10000;
 struct DirectoryWatch;
 struct WatchNode {
-    uv_fs_event_t event;
     DirectoryWatch* owner;
+#if defined(__APPLE__)
+    uv_async_t event;
+    dispatch_queue_t queue;
+    FSEventStreamRef stream;
+    char* root;
+    size_t root_length;
+#else
+    uv_fs_event_t event;
     char* relative;
+#endif
 };
 struct DirectoryWatch {
     Item handle;
@@ -30,6 +41,20 @@ struct DirectoryWatch {
     unsigned references, active;
     int failure;
     bool closed, released, rooted, rescan, refresh;
+#if defined(__APPLE__)
+    uv_mutex_t hints_lock;
+#endif
+};
+class WatchHintsLock {
+#if defined(__APPLE__)
+    uv_mutex_t* mutex;
+public:
+    explicit WatchHintsLock(DirectoryWatch* s) : mutex(&s->hints_lock) { uv_mutex_lock(mutex); }
+    ~WatchHintsLock() { uv_mutex_unlock(mutex); }
+#else
+public:
+    explicit WatchHintsLock(DirectoryWatch*) {}
+#endif
 };
 DirectoryWatch* of(Item item) {
     return get_type_id(item) == LMD_TYPE_VMAP && item.vmap && item.vmap->host_type == &watch_brand
@@ -40,26 +65,59 @@ void clear_paths(DirectoryWatch* s) {
     s->paths->length = 0;
 }
 void free_watch(DirectoryWatch* s) {
-    clear_paths(s);
+    if (s->paths) clear_paths(s);
     arraylist_free(s->paths); arraylist_free(s->nodes);
+#if defined(__APPLE__)
+    uv_mutex_destroy(&s->hints_lock);
+#endif
     file_anchor_close(s->anchor); mem_free(s);
 }
 void maybe_free(DirectoryWatch* s) {
     // uv_close callbacks can outlive the task that owned the native monitor.
     if (s->released && !s->references && !s->active) free_watch(s);
 }
+void free_node(WatchNode* node) {
+#if defined(__APPLE__)
+    if (node->queue) dispatch_release(node->queue);
+    mem_free(node->root);
+#else
+    mem_free(node->relative);
+#endif
+    mem_free(node);
+}
 void node_closed(uv_handle_t* handle) {
     WatchNode* node = (WatchNode*)handle->data;
     DirectoryWatch* owner = node->owner;
-    mem_free(node->relative); mem_free(node); owner->references--; maybe_free(owner);
+    free_node(node); owner->references--; maybe_free(owner);
+}
+bool track_node(DirectoryWatch* s, WatchNode* node) {
+    node->owner = s;
+    node->event.data = node;
+    s->references++;
+    if (arraylist_append(s->nodes,node)) return true;
+    uv_close((uv_handle_t*)&node->event,node_closed);
+    return false;
 }
 void close_nodes(DirectoryWatch* s) {
     for (int i = 0; i < s->nodes->length; ++i) {
         WatchNode* node = (WatchNode*)s->nodes->data[i];
+#if defined(__APPLE__)
+        if (node->stream) {
+            FSEventStreamStop(node->stream);
+            FSEventStreamInvalidate(node->stream);
+            // finish any producer already delivering a batch before closing its wake handle.
+            dispatch_sync_f(node->queue,nullptr,[](void*) {});
+            FSEventStreamRelease(node->stream);
+        }
+#else
         uv_fs_event_stop(&node->event);
+#endif
         uv_close((uv_handle_t*)&node->event,node_closed);
     }
     s->nodes->length = 0;
+}
+void wake_waiter(DirectoryWatch* s) {
+    if (s->waiter && lambda_task_state(s->waiter) == LAMBDA_TASK_PARKED) lambda_task_resume(s->waiter);
 }
 void invalidate(DirectoryWatch* s) {
     if (s->closed) return;
@@ -76,7 +134,7 @@ void invalidate(DirectoryWatch* s) {
         });
         s->timer = nullptr;
     }
-    if (s->waiter && lambda_task_state(s->waiter) == LAMBDA_TASK_PARKED) lambda_task_resume(s->waiter);
+    wake_waiter(s);
 }
 void owner_done(LambdaTask*, Item, void*) {}
 void release(void* data) {
@@ -85,6 +143,10 @@ void release(void* data) {
 }
 VMapVtable carrier = {io_resource_get,io_resource_set,io_resource_count,io_resource_keys,
     io_resource_at,io_resource_at,io_resource_destroy,io_resource_trace};
+bool has_hints(DirectoryWatch* s) {
+    WatchHintsLock lock(s);
+    return s->rescan || s->paths->length != 0;
+}
 bool relative_path(const char* path) {
     if (!*path || strlen(path) > 4096 || !utf8_valid(path, strlen(path))) return false;
     const char* part = path;
@@ -98,47 +160,120 @@ bool relative_path(const char* path) {
         }
     }
 }
+void require_rescan(DirectoryWatch* s) {
+    s->rescan = true;
+    clear_paths(s);
+}
+void add_hint(DirectoryWatch* s, const char* path) {
+    if (!path || !relative_path(path)) { require_rescan(s); return; }
+    for (int i = 0; i < s->paths->length; ++i) {
+        if (!strcmp((char*)s->paths->data[i],path)) return;
+    }
+    if (s->paths->length >= WATCH_PATHS) { require_rescan(s); return; }
+    char* copy = mem_strdup(path,MEM_CAT_EVAL);
+    if (!copy || !arraylist_append(s->paths,copy)) { mem_free(copy); require_rescan(s); }
+}
+#if defined(__APPLE__)
+void fsevents_changed(ConstFSEventStreamRef, void* data, size_t count, void* paths,
+        const FSEventStreamEventFlags flags[], const FSEventStreamEventId[]) {
+    WatchNode* node = (WatchNode*)data;
+    DirectoryWatch* s = node->owner;
+    // the dispatch queue publishes only native hints. Task state belongs to the uv loop.
+    WatchHintsLock lock(s);
+    const char* const* names = (const char* const*)paths;
+    constexpr FSEventStreamEventFlags rescan_flags = kFSEventStreamEventFlagMustScanSubDirs |
+        kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped |
+        kFSEventStreamEventFlagEventIdsWrapped | kFSEventStreamEventFlagRootChanged |
+        kFSEventStreamEventFlagMount | kFSEventStreamEventFlagUnmount;
+    for (size_t i = 0; i < count && !s->rescan; ++i) {
+        if (flags[i] & rescan_flags) { require_rescan(s); break; }
+        if (flags[i] & kFSEventStreamEventFlagHistoryDone) continue;
+        const char* path = names[i];
+        if (strncmp(path,node->root,node->root_length)) continue;
+        const char* relative = path + node->root_length;
+        if (node->root_length > 1) {
+            if (*relative != '/') continue;
+            relative++;
+        }
+        // normal metadata updates to the watched root have no child path.
+        if (*relative) add_hint(s,relative);
+    }
+    if (s->rescan || s->paths->length) uv_async_send(&node->event);
+}
+
+bool start_fsevents(WatchNode* node) {
+    CFStringRef root = CFStringCreateWithFileSystemRepresentation(nullptr,node->root);
+    if (!root) return false;
+    const void* roots[] = {root};
+    CFArrayRef paths = CFArrayCreate(nullptr,roots,1,&kCFTypeArrayCallBacks);
+    CFRelease(root);
+    if (!paths) return false;
+    FSEventStreamContext context = {0,node,nullptr,nullptr,nullptr};
+    constexpr FSEventStreamCreateFlags flags = kFSEventStreamCreateFlagFileEvents |
+        kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot;
+    FSEventStreamRef stream = FSEventStreamCreate(nullptr,fsevents_changed,&context,paths,
+        kFSEventStreamEventIdSinceNow,0.05,flags);
+    CFRelease(paths);
+    if (!stream) return false;
+    FSEventStreamSetDispatchQueue(stream,node->queue);
+    // libuv queues stream registration on another thread, so a write after
+    // watch() can precede subscription. Start this root's stream before returning.
+    if (!FSEventStreamStart(stream)) {
+        FSEventStreamInvalidate(stream);
+        FSEventStreamRelease(stream);
+        return false;
+    }
+    node->stream = stream;
+    return true;
+}
+
+bool add_tree(DirectoryWatch* s, const char*, int) {
+    WatchNode* node = (WatchNode*)mem_calloc(1,sizeof(WatchNode),MEM_CAT_EVAL);
+    if (!node) return false;
+    node->root = file_anchor_path(s->anchor);
+    if (!node->root) { free_node(node); return false; }
+    node->root_length = strlen(node->root);
+    node->queue = dispatch_queue_create("lambda.disk.watch",DISPATCH_QUEUE_SERIAL);
+    if (!node->queue || uv_async_init(lambda_uv_loop(),&node->event,[](uv_async_t* handle) {
+        DirectoryWatch* owner = ((WatchNode*)handle->data)->owner;
+        if (has_hints(owner)) wake_waiter(owner);
+    }) != 0) {
+        free_node(node);
+        return false;
+    }
+    return track_node(s,node) && start_fsevents(node) && file_anchor_validate(s->anchor);
+}
+#else
+constexpr int WATCH_DIRECTORIES = 10000;
+
 void changed(uv_fs_event_t* event, const char* filename, int events, int status) {
     WatchNode* node = (WatchNode*)event->data;
     DirectoryWatch* s = node->owner;
     if (s->closed) return;
-#if !defined(__APPLE__) && !defined(_WIN32)
+#if !defined(_WIN32)
     // Linux watches each directory; rebuild coverage before requesting a recovery scan.
     if (events & UV_RENAME) { s->refresh = true; s->rescan = true; }
 #else
     (void)events;
 #endif
     if (status < 0) s->failure = status;
-    if (status < 0 || !filename) s->rescan = true;
-    else if (!s->rescan) {
+    if (status < 0 || !filename || s->rescan) require_rescan(s);
+    else {
         StrBuf* path = strbuf_new();
-        if (!path) {
-            s->rescan = true;
-            clear_paths(s);
-            if (s->waiter && lambda_task_state(s->waiter) == LAMBDA_TASK_PARKED) lambda_task_resume(s->waiter);
-            return;
-        }
-        if (*node->relative) { strbuf_append_str(path,node->relative); strbuf_append_char(path,'/'); }
-        strbuf_append_str(path,filename);
+        if (path) {
+            if (*node->relative) { strbuf_append_str(path,node->relative); strbuf_append_char(path,'/'); }
+            strbuf_append_str(path,filename);
 #if defined(_WIN32)
-        // libuv reports Windows separators; script hints use portable relative paths.
-        for (char* p = path->str; *p; ++p) if (*p == '\\') *p = '/';
+            // libuv reports Windows separators; script hints use portable relative paths.
+            for (char* p = path->str; *p; ++p) if (*p == '\\') *p = '/';
 #endif
-        if (!relative_path(path->str)) s->rescan = true;
-        bool duplicate = false;
-        for (int i = 0; i < s->paths->length; ++i)
-            if (!strcmp((char*)s->paths->data[i],path->str)) { duplicate = true; break; }
-        if (!duplicate && !s->rescan) {
-            if (s->paths->length >= WATCH_PATHS) s->rescan = true;
-            else {
-                char* copy = mem_strdup(path->str,MEM_CAT_EVAL);
-                if (!copy || !arraylist_append(s->paths,copy)) { mem_free(copy); s->rescan = true; }
-            }
+            add_hint(s,path->str);
+            strbuf_free(path);
+        } else {
+            require_rescan(s);
         }
-        strbuf_free(path);
     }
-    if (s->rescan) clear_paths(s);
-    if (s->waiter && lambda_task_state(s->waiter) == LAMBDA_TASK_PARKED) lambda_task_resume(s->waiter);
+    wake_waiter(s);
 }
 bool add_node(DirectoryWatch* s, const char* relative) {
     if (s->nodes->length >= WATCH_DIRECTORIES) return false;
@@ -148,25 +283,19 @@ bool add_node(DirectoryWatch* s, const char* relative) {
     if (!path) return false;
     WatchNode* node = (WatchNode*)mem_calloc(1,sizeof(WatchNode),MEM_CAT_EVAL);
     if (!node) { mem_free(path); return false; }
-    node->owner = s; node->relative = mem_strdup(relative,MEM_CAT_EVAL);
+    node->relative = mem_strdup(relative,MEM_CAT_EVAL);
     if (!node->relative || uv_fs_event_init(lambda_uv_loop(),&node->event) != 0) {
-        mem_free(node->relative); mem_free(node); mem_free(path); return false;
+        free_node(node); mem_free(path); return false;
     }
-    node->event.data = node;
-    s->references++;
-    bool appended = arraylist_append(s->nodes,node);
     unsigned flags = 0;
-#if defined(__APPLE__) || defined(_WIN32)
+#if defined(_WIN32)
     flags = UV_FS_EVENT_RECURSIVE;
 #endif
-    int status = appended ? uv_fs_event_start(&node->event,changed,path,flags) : UV_ENOMEM;
+    int status = track_node(s,node) ? uv_fs_event_start(&node->event,changed,path,flags) : UV_ENOMEM;
     mem_free(path);
-    if (!appended) {
-        uv_close((uv_handle_t*)&node->event,node_closed);
-    }
     return status == 0 && file_anchor_validate(s->anchor);
 }
-#if !defined(__APPLE__) && !defined(_WIN32)
+#if !defined(_WIN32)
 struct Walk { DirectoryWatch* owner; const char* prefix; int depth; };
 bool add_tree(DirectoryWatch*, const char*, int);
 bool visit_directory(void* data, const char* name, const FileRevision* revision) {
@@ -190,6 +319,7 @@ bool add_tree(DirectoryWatch* s, const char* relative, int depth) {
 #else
 bool add_tree(DirectoryWatch* s, const char* relative, int) { return add_node(s,relative); }
 #endif
+#endif
 }
 
 extern "C" Item pn_io_disk_watch(Item root) {
@@ -205,12 +335,13 @@ extern "C" Item pn_io_disk_watch(Item root) {
     if (!anchor) return io_fs_error(ERR_IO_ERROR,"io.disk.watch: cannot acquire root");
     DirectoryWatch* s = (DirectoryWatch*)mem_calloc(1,sizeof(DirectoryWatch),MEM_CAT_EVAL);
     if (!s) { file_anchor_close(anchor); return ItemError; }
+#if defined(__APPLE__)
+    if (uv_mutex_init(&s->hints_lock) != 0) { file_anchor_close(anchor); mem_free(s); return ItemError; }
+#endif
     s->handle = ItemNull; s->anchor = anchor;
     s->nodes = arraylist_new(8); s->paths = arraylist_new(16);
     if (!s->nodes || !s->paths) {
-        if (s->paths) clear_paths(s);
-        arraylist_free(s->paths); arraylist_free(s->nodes);
-        file_anchor_close(anchor); mem_free(s); return ItemError;
+        free_watch(s); return ItemError;
     }
     if (!lambda_task_on_complete(task,owner_done,s,release)) { free_watch(s); return ItemError; }
     if (!add_tree(s,"",0)) { invalidate(s); return io_fs_error(ERR_IO_ERROR,"io.disk.watch: cannot monitor subtree"); }
@@ -233,11 +364,11 @@ extern "C" Item pn_io_disk_changes(Item handle, Item timeout) {
     if (!task) return io_fs_error(ERR_INVALID_STATE,"io.disk.changes: running procedure required");
     s->active++;
     Item resumed = ItemNull;
-    if (!s->rescan && !s->paths->length && it2i(timeout) > 0) {
+    if (it2i(timeout) > 0 && !has_hints(s)) {
         s->waiter = task;
         int status = uv_timer_start(s->timer,[](uv_timer_t* timer) {
             DirectoryWatch* s = (DirectoryWatch*)timer->data;
-            if (s->waiter && lambda_task_state(s->waiter) == LAMBDA_TASK_PARKED) lambda_task_resume(s->waiter);
+            wake_waiter(s);
         },(uint64_t)it2i(timeout),0);
         if (status < 0) {
             s->waiter = nullptr; s->active--;
@@ -260,7 +391,9 @@ extern "C" Item pn_io_disk_changes(Item handle, Item timeout) {
         close_nodes(s); s->refresh = false;
         if (!add_tree(s,"",0)) { s->active--; invalidate(s); return io_fs_error(ERR_IO_ERROR,"io.disk.changes: subtree coverage lost"); }
     }
-    if (!file_anchor_validate(s->anchor)) s->rescan = true;
+    bool root_valid = file_anchor_validate(s->anchor);
+    WatchHintsLock lock(s);
+    if (!root_valid) require_rescan(s);
     RootFrame roots(3);
     Rooted<Array*> paths(roots,array_plain()); Rooted<Item> path(roots,ItemNull);
     if (!paths.get()) { s->active--; return ItemError; }

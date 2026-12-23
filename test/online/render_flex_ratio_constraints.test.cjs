@@ -61,3 +61,37 @@ test('flex containers keep the height transferred from their preferred aspect ra
     assert.ok(nested[1] > 20 && nested[1] < 150, 'the nested title wraps inside the container');
     assert.equal(nested[2], (150 - nested[1]) / 2);
 });
+
+test('automatic flex bases transfer cross-axis limits through an image’s natural ratio', async () => {
+    const image = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22200%22%3E%3Crect width=%22400%22 height=%22200%22 fill=%22lime%22/%3E%3C/svg%3E';
+    const source = `<!doctype html><style>
+        body { margin: 0 }
+        .row { display: flex; width: 200px; align-items: center }
+        .row img { max-height: 20px; max-width: 100% }
+        .column { display: flex; flex-direction: column; height: 100px; align-items: center }
+        .column img { max-width: 50px }
+        #natural { aspect-ratio: auto 1 }
+        #specified { width: 90px }
+        </style>
+        <div class="row"><img id="auto" src="${image}"></div>
+        <div class="row"><img id="natural" src="${image}"></div>
+        <div class="row"><img id="specified" src="${image}"></div>
+        <div class="column"><img id="column" src="${image}"></div>
+        <script>
+        window.addEventListener('load', () => {
+            const result = {};
+            for (const image of document.querySelectorAll('img')) {
+                const rect = image.getBoundingClientRect();
+                result[image.id] = [rect.width, rect.height];
+            }
+            console.log('FLEX_IMAGE_LIMIT', JSON.stringify(result));
+        });
+        </script>`;
+    const {log} = await render('natural-replaced-ratio', source);
+    assert.deepEqual(loggedResult(log, 'FLEX_IMAGE_LIMIT'), {
+        auto: [40, 20],
+        natural: [40, 20],
+        specified: [90, 20],
+        column: [50, 25],
+    });
+});
