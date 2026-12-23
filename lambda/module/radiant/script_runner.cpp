@@ -2344,9 +2344,11 @@ static void dynamic_script_schedule(DynamicScriptTasks* state) {
 static Item dynamic_script_dispatch(Item token) {
     DynamicScriptTasks* state = nullptr;
     if (!dynamic_script_callback_task(token, &state)) return ItemNull;
-    state->scheduled = false;
     JsScriptTask* task = dynamic_script_next_ready(state);
-    if (!task) return ItemNull;
+    if (!task) {
+        state->scheduled = false;
+        return ItemNull;
+    }
     void* entries[] = {task};
     ArrayList queue = {};
     queue.data = entries;
@@ -2354,7 +2356,8 @@ static Item dynamic_script_dispatch(Item token) {
     Runtime* runtime = context->runtime;
     auto* preamble = (JsPreambleState*)(state->document->js.preparing_script_preamble
         ? state->document->js.preparing_script_preamble : state->document->js.preamble_state);
-    // one source per task preserves checkpoints and lets ready async sources overtake ordered ones.
+    // keep the dispatch reserved while evaluation can pump another source's
+    // completion. The currently running task remains owned until it returns.
     execute_script_task_queue(runtime, &queue, preamble, "dynamic script", nullptr,
         &state->accepted_source_bytes);
     if (script_task_diagnostics_enabled()) {
@@ -2365,6 +2368,7 @@ static Item dynamic_script_dispatch(Item token) {
     state->tasks->data[task->document_order] = nullptr;
     state->pending--;
     script_task_free(task);
+    state->scheduled = false;
     if (!item_is_error(js_execution_interrupt_status())) dynamic_script_schedule(state);
     return ItemNull;
 }

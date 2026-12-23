@@ -509,11 +509,6 @@ static Item js_canvas_draw_failed(void) {
     return js_throw_range_error("Canvas backing surface is unavailable");
 }
 
-static void js_canvas_note_paint(void* canvas_element) {
-    dom_notify_mutation(DOM_JS_MUTATION_STYLE_REPAINT,
-                        canvas_element, canvas_element);
-}
-
 extern "C" void js_canvas_ctx_set_font(Item ctx_obj, Item font_val);
 static void js_canvas_apply_native_state(Item context, Item fill_gradient, Item stroke_gradient);
 
@@ -873,7 +868,6 @@ static Item js_canvas_context_paint_path(Item receiver, bool stroke) {
     const DomCanvasEngineOps* operations = dom_canvas_engine_ops();
     if (!dom_provider_call(operations, stroke ? &DomCanvasEngineOps::stroke : &DomCanvasEngineOps::fill,
             element, gradient.get())) return js_canvas_draw_failed();
-    js_canvas_note_paint(element);
     return make_js_undefined();
 }
 
@@ -920,7 +914,6 @@ static Item js_canvas_context_rect(Item callee, Item this_value,
         : dom_provider_call(dom_canvas_engine_ops(), stroke ? &DomCanvasEngineOps::stroke_rect : &DomCanvasEngineOps::fill_rect,
             element, values[0], values[1], values[2], values[3], gradient.get());
     if (!drawn) return js_canvas_draw_failed();
-    js_canvas_note_paint(element);
     return make_js_undefined();
 }
 
@@ -947,7 +940,6 @@ static Item js_canvas_context_draw_image(Item callee, Item this_value,
     if (!js_canvas_numbers_are_finite(values, count)) return make_js_undefined();
     if (!dom_provider_call(dom_canvas_engine_ops(), &DomCanvasEngineOps::draw_image,
             element, image, values, (size_t)count)) return js_canvas_draw_failed();
-    js_canvas_note_paint(element);
     return make_js_undefined();
 }
 
@@ -1007,7 +999,6 @@ static Item js_canvas_context_fill_text(Item callee, Item this_value,
                                   text->len, values[0], values[1], max_width, gradient.get())) {
         return js_canvas_draw_failed();
     }
-    js_canvas_note_paint(element);
     return make_js_undefined();
 }
 

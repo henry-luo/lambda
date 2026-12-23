@@ -5918,7 +5918,7 @@ static void dom_js_mutation_reset_records(DomDocument* doc) {
 static bool dom_js_document_has_structural_css_dependency(DomDocument* doc);
 static bool dom_js_document_has_broad_structural_css_dependency(DomDocument* doc);
 static bool dom_js_document_has_child_list_dependency(DomDocument* doc, DomNode* parent,
-    bool include_structural = false, DomNode* changed_subtree = nullptr,
+    bool local_only, DomNode* changed_subtree = nullptr,
     uint32_t insertion_sequence = 0);
 
 struct FrameCommitProfile {
@@ -6070,7 +6070,7 @@ static DomElement* dom_js_record_cascade_root(DomDocument* doc,
     if (record->kind == DOM_JS_MUTATION_CHILD_INSERT ||
         record->kind == DOM_JS_MUTATION_CHILD_REMOVE) {
         bool affects_existing_styles =
-            dom_js_document_has_child_list_dependency(doc, record->parent, true);
+            dom_js_document_has_child_list_dependency(doc, record->parent, /*local_only=*/true);
         if (!affects_existing_styles) {
             // unchanged siblings retain their cascade; detached removals have
             // no styles to resolve, while insertions still inherit at their new parent.
@@ -6446,27 +6446,13 @@ bool radiant_attribute_has_css_dependency(DomDocument* doc, DomElement* element,
 }
 
 extern "C" bool dom_engine_inline_style_has_css_dependency(DomDocument* doc, DomElement* element,
-        const char* old_value, uint32_t property) {
+        const char* old_value) {
     if (!doc || !element) return true;
     AttributeValueDependency dependency = {"style", old_value, element->get_attribute("style"),
         true, !dom_element_uses_quirks_css(element)};
-    // ordinary inline layout already settles size-only queries; their presence
-    // does not make a declaration write a selector-affecting attribute edit.
-    dependency.handles_size_queries = !dom_js_property_can_commit_without_layout((CssPropertyCode)property);
-    if (property == CSS_PROPERTY_OPACITY) {
-        // opacity can flatten a preserve-3d subtree; retain its existing layout path.
-        dependency.handles_size_queries = element->transformp()->transform_style != CSS_VALUE_PRESERVE_3D;
-    } else if (property == CSS_PROPERTY_TRANSFORM) {
-        CssRule* block = dom_element_inline_declaration_block(element);
-        for (size_t i = block ? block->data.style_rule.declaration_count : 0; i > 0; i--) {
-            CssDeclaration* declaration = block->data.style_rule.declarations[i - 1];
-            if (declaration && declaration->property_code == CSS_PROPERTY_TRANSFORM) {
-                dependency.handles_size_queries = dom_js_transform_keeps_containing_block(
-                    element, CSS_PROPERTY_TRANSFORM, declaration->value);
-                break;
-            }
-        }
-    }
+    // a size query depends on the resulting box. The paint preflight
+    // validates that box or lets the inline mutation reach layout.
+    dependency.handles_size_queries = true;
     return attribute_value_has_css_dependency(doc, element, &dependency) ||
         radiant_css_shadow_rule_tree_has_match(doc, dom_js_rule_has_attribute_value_dependency, &dependency);
 }
@@ -6548,24 +6534,53 @@ static bool dom_js_document_never_focused(DomDocument* doc) {
         auto* entry = (ViewStateEntry*)item;
         if (entry->state && entry->state->flags.focused) return false;
     }
+    index = 0;
+    while (state->state_map && hashmap_iter(state->state_map, &index, &item)) {
+        const char* name = ((StateEntry*)item)->key.name;
+        if (!strcmp(name, STATE_FOCUS_VISIBLE) || !strcmp(name, STATE_FOCUS_WITHIN)) return false;
+    }
     return true;
 }
 
-static bool dom_js_selector_requires_focus(CssSelector* selector) {
-    if (!selector) return false;
+static uint32_t dom_js_document_unavailable_interaction_states(DomDocument* doc) {
+    DocState* state = doc->state;
+    if (!state || doc->js.has_shadow_roots || state->pseudo_state_restyle_pending ||
+        state->pseudo_state_batch_depth) return 0;
+    uint32_t unavailable = (PSEUDO_STATE_HOVER | PSEUDO_STATE_ACTIVE) &
+        ~state->pointer_pseudo_states_seen;
+    if (dom_js_document_never_focused(doc))
+        unavailable |= PSEUDO_STATE_FOCUS | PSEUDO_STATE_FOCUS_VISIBLE | PSEUDO_STATE_FOCUS_WITHIN;
+    return unavailable;
+}
+
+static uint32_t css_interaction_state_for_selector(CssSelectorType type) {
+    switch (type) {
+        case CSS_SELECTOR_PSEUDO_HOVER: return PSEUDO_STATE_HOVER;
+        case CSS_SELECTOR_PSEUDO_ACTIVE: return PSEUDO_STATE_ACTIVE;
+        case CSS_SELECTOR_PSEUDO_FOCUS: return PSEUDO_STATE_FOCUS;
+        case CSS_SELECTOR_PSEUDO_FOCUS_VISIBLE: return PSEUDO_STATE_FOCUS_VISIBLE;
+        case CSS_SELECTOR_PSEUDO_FOCUS_WITHIN: return PSEUDO_STATE_FOCUS_WITHIN;
+        default: return 0;
+    }
+}
+
+static bool dom_js_selector_requires_unavailable_state(CssSelector* selector, uint32_t unavailable) {
+    if (!selector || !unavailable) return false;
+    // a direct positive requirement cannot match without state; a negated or
+    // alternative branch may still match and needs the normal dependency check.
     for (size_t c = 0; c < selector->compound_selector_count; c++) {
         CssCompoundSelector* compound = selector->compound_selectors[c];
         for (size_t i = 0; compound && i < compound->simple_selector_count; i++) {
             CssSimpleSelector* simple = compound->simple_selectors[i];
-            if (simple && simple->type == CSS_SELECTOR_PSEUDO_FOCUS) return true;
+            if (simple && (css_interaction_state_for_selector(simple->type) & unavailable)) return true;
         }
     }
     return false;
 }
 
 static bool dom_js_selector_can_match_mutated_element(CssSelector* selector,
-        DomElement* target, bool focus_unavailable) {
-    if (focus_unavailable && dom_js_selector_requires_focus(selector)) return false;
+        DomElement* target, uint32_t unavailable_states) {
+    if (dom_js_selector_requires_unavailable_state(selector, unavailable_states)) return false;
     if (!selector || !target || selector->compound_selector_count == 0) return true;
     CssCompoundSelector* rightmost =
         selector->compound_selectors[selector->compound_selector_count - 1];
@@ -6581,22 +6596,22 @@ static bool dom_js_selector_can_match_mutated_element(CssSelector* selector,
 }
 
 static bool dom_js_selector_has_relational_mutation_target_dependency(
-        CssSelector* selector, DomElement* target, bool focus_unavailable);
+        CssSelector* selector, DomElement* target, uint32_t unavailable_states);
 
 static bool dom_js_simple_selector_has_relational_mutation_target_dependency(
-        CssSimpleSelector* simple, DomElement* target, bool focus_unavailable = false) {
+        CssSimpleSelector* simple, DomElement* target, uint32_t unavailable_states) {
     if (!simple) return false;
     if (simple->type == CSS_SELECTOR_PSEUDO_HAS) {
         for (size_t i = 0; i < simple->function_selector_count; i++) {
             if (dom_js_selector_can_match_mutated_element(
-                    simple->function_selectors[i], target, focus_unavailable)) {
+                    simple->function_selectors[i], target, unavailable_states)) {
                 return true;
             }
         }
     }
     for (size_t i = 0; i < simple->function_selector_count; i++) {
         if (dom_js_selector_has_relational_mutation_target_dependency(
-                simple->function_selectors[i], target, focus_unavailable)) {
+                simple->function_selectors[i], target, unavailable_states)) {
             return true;
         }
     }
@@ -6604,14 +6619,14 @@ static bool dom_js_simple_selector_has_relational_mutation_target_dependency(
 }
 
 static bool dom_js_selector_has_relational_mutation_target_dependency(
-        CssSelector* selector, DomElement* target, bool focus_unavailable) {
+        CssSelector* selector, DomElement* target, uint32_t unavailable_states) {
     if (!selector) return false;
     for (size_t i = 0; i < selector->compound_selector_count; i++) {
         CssCompoundSelector* compound = selector->compound_selectors[i];
         if (!compound) continue;
         for (size_t s = 0; s < compound->simple_selector_count; s++) {
             if (dom_js_simple_selector_has_relational_mutation_target_dependency(
-                    compound->simple_selectors[s], target, focus_unavailable)) {
+                    compound->simple_selectors[s], target, unavailable_states)) {
                 return true;
             }
         }
@@ -6621,21 +6636,21 @@ static bool dom_js_selector_has_relational_mutation_target_dependency(
 
 struct DomJsRelationalMutationTarget {
     DomElement* element;
-    bool focus_unavailable;
+    uint32_t unavailable_states;
 };
 
 static bool dom_js_rule_has_relational_mutation_target_dependency(CssRule* rule, void* context) {
     return radiant_css_rule_selector_has_match(rule, [](CssSelector* selector, void* data) {
         auto* query = (DomJsRelationalMutationTarget*)data;
         return dom_js_selector_has_relational_mutation_target_dependency(
-            selector, query->element, query->focus_unavailable);
+            selector, query->element, query->unavailable_states);
     }, context);
 }
 
 static bool dom_js_document_has_relational_mutation_target_dependency(
         DomDocument* doc, DomElement* target) {
     if (!doc || !target || !doc->stylesheets || doc->stylesheet_count <= 0) return true;
-    DomJsRelationalMutationTarget query = {target, dom_js_document_never_focused(doc)};
+    DomJsRelationalMutationTarget query = {target, dom_js_document_unavailable_interaction_states(doc)};
     return radiant_css_document_rule_tree_has_match(doc,
         dom_js_rule_has_relational_mutation_target_dependency, &query);
 }
@@ -6644,8 +6659,8 @@ struct DomJsChildListDependency {
     DomNode* parent;
     DomNode* changed_subtree;
     SelectorMatcher matcher;
-    bool include_structural;
-    bool focus_unavailable;
+    bool local_only;
+    uint32_t unavailable_states;
     bool parent_history_unknown;
 };
 
@@ -6728,7 +6743,7 @@ static bool dom_js_simple_has_local_structural_witness(CssSimpleSelector* simple
 
 static bool dom_js_has_argument_can_match_subtree(CssSelector* argument,
         DomJsChildListDependency* dependency) {
-    if (dependency->focus_unavailable && dom_js_selector_requires_focus(argument)) return false;
+    if (dom_js_selector_requires_unavailable_state(argument, dependency->unavailable_states)) return false;
     if (!dependency->changed_subtree || !argument || !argument->compound_selector_count ||
         dom_js_selector_has_combinator_dependency(argument, CSS_COMBINATOR_NEXT_SIBLING)) return true;
     bool positional = false;
@@ -6836,43 +6851,109 @@ static bool dom_js_selector_has_direct_child_list_dependency(CssSelector* select
     return false;
 }
 
+static bool dom_js_sibling_witness_is_static(CssSelector* argument) {
+    if (argument->compound_selector_count != 1 || !argument->compound_selectors[0]) return false;
+    CssCompoundSelector* compound = argument->compound_selectors[0];
+    for (size_t i = 0; i < compound->simple_selector_count; i++) {
+        if (!dom_js_simple_selector_is_static(compound->simple_selectors[i])) return false;
+    }
+    return true;
+}
+
+static bool dom_js_relative_sibling_can_contain_edit(CssSelector* argument, DomNode* witness_root,
+        DomJsChildListDependency* dependency) {
+    if (!witness_root) return true;
+    if (dom_js_sibling_witness_is_static(argument)) return false;
+    // An internal sibling step can leave the first witness's subtree. In that
+    // case the edited branch need not match its first compound.
+    for (size_t i = 0; i + 1 < argument->compound_selector_count; i++) {
+        CssCombinator combinator = argument->combinators[i];
+        if (combinator != CSS_COMBINATOR_CHILD && combinator != CSS_COMBINATOR_DESCENDANT) return true;
+    }
+    DomElement* witness = witness_root->as_element();
+    if (!witness || !witness->doc || !argument->compound_selector_count) return true;
+    const DomJsRuntime& batch = witness->doc->js;
+    for (int i = 0; i < batch.mutation_record_count; i++) {
+        const DomJsMutationRecord& record = batch.mutation_records[i];
+        if (record.kind == DOM_JS_MUTATION_ATTRIBUTE && record.target == witness) return true;
+    }
+    CssCompoundSelector* compound = argument->compound_selectors[0];
+    return !compound || dom_js_compound_can_match_anchor(compound, witness, &dependency->matcher);
+}
+
+static bool dom_js_has_sibling_witness_for_edit(CssSimpleSelector* simple, DomNode* witness_root,
+        DomJsChildListDependency* dependency) {
+    for (size_t i = 0; i < simple->function_selector_count; i++) {
+        CssSelector* argument = simple->function_selectors[i];
+        if (dom_js_selector_has_combinator_dependency(argument, CSS_COMBINATOR_NEXT_SIBLING, true) &&
+            !dom_js_selector_requires_unavailable_state(argument, dependency->unavailable_states) &&
+            dom_js_relative_sibling_can_contain_edit(argument, witness_root, dependency)) return true;
+    }
+    return false;
+}
+
+static bool dom_js_simple_has_relational_child_list_dependency(CssSimpleSelector* simple,
+        CssSelector* selector, size_t index, DomJsChildListDependency* dependency) {
+    if (!simple) return false;
+    if (simple->type != CSS_SELECTOR_PSEUDO_HAS) {
+        bool same_subject = simple->type == CSS_SELECTOR_PSEUDO_IS ||
+            simple->type == CSS_SELECTOR_PSEUDO_WHERE || simple->type == CSS_SELECTOR_PSEUDO_NOT;
+        for (size_t i = 0; i < simple->function_selector_count; i++) {
+            CssSelector* nested = simple->function_selectors[i];
+            CssCompoundSelector* compound = same_subject ? dom_js_standalone_compound(nested) : nullptr;
+            // simple :is(), :where() and :not() branches inherit the outer subject;
+            // other arguments can have relational anchors on different elements.
+            if (!compound) {
+                if (dom_js_selector_has_relational_mutation_target_dependency(nested, nullptr, 0))
+                    return true;
+                continue;
+            }
+            for (size_t j = 0; j < compound->simple_selector_count; j++) {
+                if (dom_js_simple_has_relational_child_list_dependency(
+                        compound->simple_selectors[j], selector, index, dependency)) return true;
+            }
+        }
+        return false;
+    }
+
+    bool ancestor_anchor = false;
+    bool sibling_anchor = false;
+    for (size_t i = 0; i < simple->function_selector_count; i++) {
+        CssSelector* argument = simple->function_selectors[i];
+        if (!dom_js_has_argument_can_match_subtree(argument, dependency)) continue;
+        if (dom_js_selector_has_combinator_dependency(argument, CSS_COMBINATOR_NEXT_SIBLING, true))
+            sibling_anchor = true;
+        else ancestor_anchor = true;
+    }
+    if (!ancestor_anchor && !sibling_anchor) return false;
+
+    // On higher lists the changed branch must affect a descendant-dependent
+    // witness. A static sibling test only depends on the directly edited list.
+    DomNode* witness_root = nullptr;
+    for (DomNode* node = dependency->parent; node; witness_root = node, node = node->parent) {
+        if (!node->is_element()) continue;
+        // only a leading sibling can have an anchor outside the edited ancestry.
+        if (sibling_anchor && dom_js_has_sibling_witness_for_edit(simple, witness_root, dependency) &&
+            dom_js_child_list_has_anchor(selector, index, dependency, false, node))
+            return true;
+        if (ancestor_anchor && dom_js_selector_prefix_can_match_anchor(selector, index,
+                node->as_element(), &dependency->matcher)) return true;
+    }
+    return false;
+}
+
 static bool dom_js_selector_has_child_list_dependency(CssSelector* selector, void* context) {
     if (!selector) return false;
     DomJsChildListDependency* dependency = (DomJsChildListDependency*)context;
-    if (dependency->include_structural &&
-        dom_js_selector_has_direct_child_list_dependency(selector, dependency)) return true;
+    // the incremental eligibility check handles relational witnesses with the moved subtree.
+    if (dependency->local_only)
+        return dom_js_selector_has_direct_child_list_dependency(selector, dependency);
     for (size_t c = 0; c < selector->compound_selector_count; c++) {
         CssCompoundSelector* compound = selector->compound_selectors[c];
         if (!compound) continue;
         for (size_t i = 0; i < compound->simple_selector_count; i++) {
-            CssSimpleSelector* simple = compound->simple_selectors[i];
-            if (!dom_js_simple_selector_has_relational_mutation_target_dependency(simple, nullptr)) continue;
-            if (simple->type == CSS_SELECTOR_PSEUDO_HAS) {
-                bool can_change = false;
-                for (size_t f = 0; f < simple->function_selector_count; f++) {
-                    if (dom_js_has_argument_can_match_subtree(
-                            simple->function_selectors[f], dependency)) can_change = true;
-                }
-                if (!can_change) continue;
-            }
-            // only leading siblings escape the anchor's descendants; internal siblings still have an enclosing anchor.
-            bool leading_sibling = false;
-            for (size_t f = 0; f < simple->function_selector_count; f++) {
-                if (dom_js_selector_has_combinator_dependency(
-                        simple->function_selectors[f], CSS_COMBINATOR_NEXT_SIBLING, true)) leading_sibling = true;
-            }
-            if (leading_sibling) {
-                // sibling witnesses can escape the edited subtree, but still need an enclosing anchor.
-                for (DomNode* parent = dependency->parent; parent; parent = parent->parent) {
-                    if (parent->is_element() && dom_js_child_list_has_anchor(
-                            selector, c, dependency, false, parent)) return true;
-                }
-                continue;
-            }
-            for (DomNode* node = dependency->parent; node; node = node->parent) {
-                if (node->is_element() && dom_js_selector_prefix_can_match_anchor(
-                        selector, c, node->as_element(), &dependency->matcher)) return true;
-            }
+            if (dom_js_simple_has_relational_child_list_dependency(
+                    compound->simple_selectors[i], selector, c, dependency)) return true;
         }
     }
     return false;
@@ -6883,7 +6964,7 @@ static bool dom_js_rule_has_child_list_dependency(CssRule* rule, void* context) 
 }
 
 static bool dom_js_document_has_child_list_dependency(DomDocument* doc, DomNode* parent,
-        bool include_structural, DomNode* changed_subtree, uint32_t insertion_sequence) {
+        bool local_only, DomNode* changed_subtree, uint32_t insertion_sequence) {
     if (!doc || !parent) return true;
     if (dom_js_document_has_column_css_dependency(doc)) return true;
     DomJsChildListDependency dependency = {};
@@ -6902,8 +6983,8 @@ static bool dom_js_document_has_child_list_dependency(DomDocument* doc, DomNode*
                 dependency.parent_history_unknown = true;
         }
     }
-    dependency.include_structural = include_structural;
-    dependency.focus_unavailable = dom_js_document_never_focused(doc);
+    dependency.local_only = local_only;
+    if (!local_only) dependency.unavailable_states = dom_js_document_unavailable_interaction_states(doc);
     selector_matcher_init(&dependency.matcher, doc->document_pool);
     return radiant_css_document_rule_tree_has_match(doc, dom_js_rule_has_child_list_dependency, &dependency);
 }
@@ -7019,7 +7100,7 @@ static bool dom_js_mutation_can_incremental(DomDocument* doc,
             }
             if (!has_broad_structural_css ||
                 !dom_js_document_has_child_list_dependency(doc, record->parent,
-                    false, record->target, record->kind == DOM_JS_MUTATION_CHILD_INSERT
+                    /*local_only=*/false, record->target, record->kind == DOM_JS_MUTATION_CHILD_INSERT
                         ? record->sequence : 0)) continue;
             // :has() can change matching ancestors outside the child-list
             // subtree. Local sibling and position selectors use the parent as
@@ -7062,7 +7143,8 @@ static bool dom_js_mutation_can_incremental(DomDocument* doc,
             continue;
         }
         if (record->kind == DOM_JS_MUTATION_TEXT &&
-            !dom_js_document_has_child_list_dependency(doc, record->parent, false, record->target)) {
+            !dom_js_document_has_child_list_dependency(doc, record->parent,
+                /*local_only=*/false, record->target)) {
             // character data can affect an enclosing :has(:empty), but cannot supply unrelated element witnesses.
             continue;
         }
@@ -7213,13 +7295,17 @@ static DomElement* dom_js_table_layout_root(DomNode* node) {
     return fixup_parent ? fixup_parent : flow_parent;
 }
 
-static bool dom_js_reset_mutated_layout_subtrees(DomDocument* doc,
-                                                 SelectorMatcher* matcher) {
+static bool dom_js_prepare_mutated_layout_subtrees(DomDocument* doc, SelectorMatcher* matcher,
+        const char** reason, LayoutContainerBaseline* containers) {
     if (!doc || !doc->view_tree) return false;
 
-    DomElement** roots = static_cast<DomElement**>(mem_alloc(
-        2 * sizeof(DomElement*) * doc->js.mutation_record_count, MEM_CAT_LAYOUT));
-    if (!roots) return false;
+    lam::Temp<DomElement*> storage(static_cast<DomElement**>(mem_alloc(
+        2 * sizeof(DomElement*) * doc->js.mutation_record_count, MEM_CAT_LAYOUT)));
+    DomElement** roots = storage.get();
+    if (!roots) {
+        if (reason) *reason = "reset-root-allocation";
+        return false;
+    }
     DomElement** table_roots = roots + doc->js.mutation_record_count;
     int root_count = 0;
     int table_count = 0;
@@ -7248,6 +7334,16 @@ static bool dom_js_reset_mutated_layout_subtrees(DomDocument* doc,
         dom_js_add_subtree_root(candidate, roots, &root_count);
     }
 
+    *containers = table_count ? LayoutContainerBaseline{} : layout_capture_container_baseline(doc);
+    auto recascade = [&]() {
+        if (dom_js_recascade_mutations(doc, matcher)) return true;
+        if (reason) *reason = "cascade-root-allocation";
+        return false;
+    };
+    // size queries must read the same geometry that starts layout convergence.
+    // table repair needs its original ordering because unwrap changes the cascade roots.
+    if (containers->valid && !recascade()) return false;
+
     for (int i = 0; i < root_count; i++) {
         bool table_context = false;
         for (int j = 0; j < table_count; j++) {
@@ -7261,24 +7357,16 @@ static bool dom_js_reset_mutated_layout_subtrees(DomDocument* doc,
         // table descendants need their inherited styles after the single reset.
         if (table_context) dom_js_recascade_subtree(doc, roots[i], DOM_JS_MUTATION_ATTRIBUTE, matcher);
     }
-    mem_free(roots);
-    return true;
+    return containers->valid || recascade();
 }
 
-bool radiant_prepare_dom_mutation_layout(DomDocument* doc, const char** reason) {
+bool radiant_prepare_dom_mutation_layout(DomDocument* doc, const char** reason,
+                                        LayoutContainerBaseline* containers) {
     if (!dom_js_mutation_can_incremental(doc, true, reason)) return false;
     SelectorMatcher matcher_storage;
     selector_matcher_init(&matcher_storage, doc->document_pool);
     state_configure_selector_matcher((DocState*)doc->state, &matcher_storage);
-    if (!dom_js_reset_mutated_layout_subtrees(doc, &matcher_storage)) {
-        if (reason) *reason = "reset-root-allocation";
-        return false;
-    }
-    if (!dom_js_recascade_mutations(doc, &matcher_storage)) {
-        if (reason) *reason = "cascade-root-allocation";
-        return false;
-    }
-    return true;
+    return dom_js_prepare_mutated_layout_subtrees(doc, &matcher_storage, reason, containers);
 }
 
 typedef struct DomJsDirtyBound {
@@ -7427,7 +7515,8 @@ static bool post_html_handler_incremental_rebuild(
         }
     }
 
-    if (!radiant_prepare_dom_mutation_layout(doc, fallback_reason_out)) return false;
+    LayoutContainerBaseline containers = {};
+    if (!radiant_prepare_dom_mutation_layout(doc, fallback_reason_out, &containers)) return false;
 
     uint64_t t1 = time_now_ns();
     frame_profile_cascade_finished(doc);
@@ -7439,7 +7528,7 @@ static bool post_html_handler_incremental_rebuild(
     if (evcon->ui_context) evcon->ui_context->document = lam::up(doc);
     doc->incremental_layout = true;
     doc->skip_style_reset = true;
-    layout_html_doc(evcon->ui_context, doc, true);
+    layout_html_doc(evcon->ui_context, doc, true, nullptr, containers);
     doc->skip_style_reset = false;
     doc->incremental_layout = false;
     if (evcon->ui_context) evcon->ui_context->document = lam::up(saved_doc);
@@ -7511,11 +7600,17 @@ static bool post_html_handler_incremental_rebuild(
 static bool dom_js_paint_requires_motion_sample(DomElement* element, CssPropertyCode property) {
     StyleTree* style = element->specified_style;
     if (!style) return true;
-    // transitions can start on this write; unrelated animations need no resampling.
+    // Only properties with transition tracks can start a transition on this write.
+    // An unclassified edit may include any property.
     static const CssPropertyCode motion[] = {
         CSS_PROPERTY_TRANSITION, CSS_PROPERTY_TRANSITION_PROPERTY,
         CSS_PROPERTY_TRANSITION_DURATION};
-    for (CssPropertyCode code : motion) if (style_tree_get_declaration(style, code)) return true;
+    const CssPropertyRuntimeMetadata* metadata = css_property_runtime_metadata(property);
+    if (property == CSS_PROPERTY_UNKNOWN || (metadata && metadata->transition_supported)) {
+        for (CssPropertyCode code : motion) {
+            if (style_tree_get_declaration(style, code)) return true;
+        }
+    }
     return (element->web_animation_state() || style_tree_get_declaration(style, CSS_PROPERTY_ANIMATION) ||
         style_tree_get_declaration(style, CSS_PROPERTY_ANIMATION_NAME)) &&
         css_animation_needs_computed_sample(element, property);
@@ -7539,13 +7634,34 @@ static DomElement* dom_js_svg_paint_only_target(DomDocument* doc, const DomJsMut
     return dom_js_paint_requires_motion_sample(element, record->presentation_property) ? nullptr : viewport;
 }
 
+static bool dom_js_view_has_single_blur(DomElement* element) {
+    const FilterProp* filter = element->filter_prop();
+    const FilterFunction* function = filter ? filter->functions.get() : nullptr;
+    return function && function->type == FILTER_BLUR && !function->next;
+}
+
+static bool dom_js_filter_value_is_absolute_blur(const CssValue* value) {
+    if (css_value_count(value, 0) != 1) return false;
+    const CssValue* component = css_value_at(value, 0);
+    if (!component || component->type != CSS_VALUE_TYPE_FUNCTION) return false;
+    const CssFunction* function = component->data.function;
+    if (!function || !function->name || strcmp(function->name, "blur") != 0) return false;
+    if (function->arg_count == 0) return true;
+    if (function->arg_count != 1 || !function->args || !function->args[0]) return false;
+    const CssValue* radius = function->args[0];
+    double pixels = 0.0;
+    return (radius->type == CSS_VALUE_TYPE_NUMBER && radius->data.number.value == 0.0) ||
+        (radius->type == CSS_VALUE_TYPE_LENGTH &&
+            css_absolute_length_to_px(radius->data.length.unit, radius->data.length.value, &pixels));
+}
+
 static DomElement* dom_js_paint_only_target(DomDocument* doc, const DomJsMutationRecord* record) {
     CssPropertyCode property = record->presentation_property;
     if (!dom_js_property_can_commit_without_layout(property)) return nullptr;
     if (property == CSS_PROPERTY_STROKE_DASHOFFSET) return dom_js_svg_paint_only_target(doc, record);
     bool background_position = property == CSS_PROPERTY_BACKGROUND_POSITION_X ||
         property == CSS_PROPERTY_BACKGROUND_POSITION_Y;
-    bool color_filter = property == CSS_PROPERTY_FILTER;
+    bool filter = property == CSS_PROPERTY_FILTER;
     if (!record->target || !record->target->is_element() || !record->was_connected) return nullptr;
     DomElement* element = record->target->as_element();
     if (element->doc != doc || element->is_synthetic() || element->view_type == RDT_VIEW_NONE ||
@@ -7556,9 +7672,13 @@ static DomElement* dom_js_paint_only_target(DomDocument* doc, const DomJsMutatio
     if (!declaration || !declaration->value) return nullptr;
     if (dom_js_paint_requires_motion_sample(element, property)) return nullptr;
     if (background_position) return element;
-    if (color_filter) {
+    if (filter) {
+        // Changing a resolved blur preserves the filter group and containing
+        // block. An absolute radius needs only the retained paint context.
+        if (dom_js_view_has_single_blur(element) && dom_js_filter_value_is_absolute_blur(declaration->value))
+            return element;
         // Nonempty color filters keep an existing leaf's containing block,
-        // flattening and overflow unchanged. Spatial filters retain layout.
+        // flattening and overflow unchanged.
         if (element->first_child || !element->filter_prop() ||
             !render_filter_is_color_only(element->filterp()->functions)) return nullptr;
         Pool* scratch = pool_create_sized(0);
@@ -7625,13 +7745,13 @@ static bool post_html_handler_paint_only_commit(EventContext* evcon, DomDocument
     lycon.doc = lam::up(doc);
     lycon.ui_context = lam::up(evcon->ui_context);
     lycon.pool = lam::up(doc->view_tree->prop_pool);
-    bool svg_paint = false;
+    bool full_repaint = false;
     for (int i = 0; i < doc->js.mutation_record_count; i++) {
         const DomJsMutationRecord* record = &doc->js.mutation_records[i];
         DomElement* element = record->target->as_element();
         if (record->presentation_property == CSS_PROPERTY_STROKE_DASHOFFSET) {
             // preflight refreshed CSS; the SVG paint cache consumes the ordinary document epoch.
-            svg_paint = true;
+            full_repaint = true;
             continue;
         }
         lycon.view = lam::up(static_cast<View*>(element));
@@ -7639,6 +7759,9 @@ static bool post_html_handler_paint_only_commit(EventContext* evcon, DomDocument
         // the same resolver layout uses writes the retained view prop
         resolve_css_property(record->presentation_property,
             style_tree_get_declaration(element->specified_style, record->presentation_property), &lycon);
+        // A changed blur can paint beyond both the old box and the normal clip damage.
+        if (record->presentation_property == CSS_PROPERTY_FILTER && dom_js_view_has_single_blur(element))
+            full_repaint = true;
         // the admitted non-inherited writes now have committed computed values (VR15).
         element->set_styles_resolved(true);
         element->set_needs_style_recompute(false);
@@ -7661,7 +7784,7 @@ static bool post_html_handler_paint_only_commit(EventContext* evcon, DomDocument
         for (int j = 0; j < target_count; j++) seen = seen || targets[j] == element;
         if (!seen) targets[target_count++] = element;
     }
-    if (!svg_paint && presentation_damage_commit(state, doc, targets, target_count)) {
+    if (!full_repaint && presentation_damage_commit(state, doc, targets, target_count)) {
         doc_state_request_region_repaint(state);
     } else {
         state->dirty_tracker.full_repaint = true;
@@ -9877,19 +10000,11 @@ static bool css_simple_selector_uses_pseudo_state(CssSimpleSelector* simple,
     bool matches_state = false;
     switch (pseudo_state) {
         case PSEUDO_STATE_HOVER:
-            matches_state = simple->type == CSS_SELECTOR_PSEUDO_HOVER;
-            break;
         case PSEUDO_STATE_ACTIVE:
-            matches_state = simple->type == CSS_SELECTOR_PSEUDO_ACTIVE;
-            break;
         case PSEUDO_STATE_FOCUS:
-            matches_state = simple->type == CSS_SELECTOR_PSEUDO_FOCUS;
-            break;
         case PSEUDO_STATE_FOCUS_VISIBLE:
-            matches_state = simple->type == CSS_SELECTOR_PSEUDO_FOCUS_VISIBLE;
-            break;
         case PSEUDO_STATE_FOCUS_WITHIN:
-            matches_state = simple->type == CSS_SELECTOR_PSEUDO_FOCUS_WITHIN;
+            matches_state = css_interaction_state_for_selector(simple->type) == pseudo_state;
             break;
         case PSEUDO_STATE_VISITED:
             matches_state = simple->type == CSS_SELECTOR_PSEUDO_VISITED;

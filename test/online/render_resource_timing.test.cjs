@@ -9,6 +9,8 @@ for (const fixture of resourceTimingCases) {
     test('resource delivery shares the capture window: ' + fixture.name, async () => {
         const {image, log} = await render(fixture.name, resourceTimingHtml(fixture, origin()), {
             ...process.env, LAMBDA_POST_LOAD_SETTLE_MS:String(fixture.settle),
+            // The short-window cases compare against an exact virtual timestamp.
+            LAMBDA_CAPTURE_LOAD_CLOCK:fixture.settle === 1000 ? 'elapsed' : 'frozen',
         });
         const birth = loggedResult(log, 'RESOURCE_TIMING_RESULT').birth;
         if (fixture.settle === 1000) {

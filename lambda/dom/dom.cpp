@@ -590,26 +590,55 @@ extern "C" void js_dom_css_font_load_poll_pending(void) {
     }
 }
 
+static Item js_document_font_set_match(DomDocument* document, Item* args, int argc,
+    CssFontLoad** request, CssFontLoadStatus* status) {
+    RootFrame roots(2);
+    Rooted<Item> sample(roots, argc > 1 ? args[1] : make_js_undefined());
+    Rooted<Item> font(roots, js_to_string(args[0]));
+    JS_RETURN_IF_ERROR(font.get());
+    sample.set(js_to_string(get_type_id(sample.get()) == LMD_TYPE_UNDEFINED
+        ? js_name_item(" ") : sample.get()));
+    JS_RETURN_IF_ERROR(sample.get());
+    const String* font_spec = it2s(font.get());
+    const String* sample_text = it2s(sample.get());
+    *request = dom_engine_css_font_load_begin(document, font_spec->chars, font_spec->len,
+        sample_text->chars, sample_text->len, status);
+    return ItemNull;
+}
+
+static Item js_document_font_set_check(Item, Item receiver, Item* args, int argc, uint64_t*) {
+    if (receiver.item != js_document_fonts_value.item || argc == 0) {
+        return js_throw_type_error("FontFaceSet.check requires a font");
+    }
+    CssFontLoadStatus status;
+    CssFontLoad* native = nullptr;
+    JS_RETURN_IF_ERROR(js_document_font_set_match(_js_main_document, args, argc, &native, &status));
+    // Checking only observes decoded faces. Polling could begin a transfer.
+    bool loaded = status == CSS_FONT_LOAD_LOADED ||
+        (status == CSS_FONT_LOAD_PENDING && dom_engine_css_font_load_check(native));
+    dom_engine_css_font_load_destroy(native);
+    if (status == CSS_FONT_LOAD_SYNTAX) {
+        return js_throw_value(js_css_font_exception("SyntaxError", "Invalid font shorthand"));
+    }
+    return (Item){.item = b2it(loaded)};
+}
+
 static Item js_document_font_set_load(Item, Item receiver, Item* args, int argc, uint64_t*) {
     if (receiver.item != js_document_fonts_value.item || argc == 0) {
         return js_promise_from_completion(js_throw_type_error("FontFaceSet.load requires a font"));
     }
-    RootFrame roots(4);
-    Rooted<Item> sample(roots, argc > 1 ? args[1] : make_js_undefined());
-    Rooted<Item> font(roots, js_to_string(args[0]));
-    if (item_is_error(font.get())) return js_promise_from_completion(font.get());
-    Rooted<Item> text(roots, js_to_string(get_type_id(sample.get()) == LMD_TYPE_UNDEFINED
-        ? js_name_item(" ") : sample.get()));
-    if (item_is_error(text.get())) return js_promise_from_completion(text.get());
-    Rooted<Item> promise(roots, js_promise_create_pending());
-    if (!js_promise_is(promise.get())) return ItemError;
-
     DomDocument* document = _js_main_document;
-    const String* font_spec = it2s(font.get());
-    const String* sample_text = it2s(text.get());
     CssFontLoadStatus status;
-    CssFontLoad* native = dom_engine_css_font_load_begin(document, font_spec->chars, font_spec->len,
-        sample_text->chars, sample_text->len, &status);
+    CssFontLoad* native = nullptr;
+    Item matched = js_document_font_set_match(document, args, argc, &native, &status);
+    if (item_is_error(matched)) return js_promise_from_completion(matched);
+
+    RootFrame roots(1);
+    Rooted<Item> promise(roots, js_promise_create_pending());
+    if (!js_promise_is(promise.get())) {
+        dom_engine_css_font_load_destroy(native);
+        return ItemError;
+    }
     if (status == CSS_FONT_LOAD_PENDING) status = dom_engine_css_font_load_poll(document, native);
     if (status != CSS_FONT_LOAD_PENDING) {
         js_finish_css_font_load(promise.get(), native, status);
@@ -649,9 +678,12 @@ static Item js_create_document_fonts_object(void) {
     // promise creation and property-name interning can collect either unpublished value (D6.3.3).
     Rooted<Item> ready(roots, dom_realm_promise_resolve(make_js_undefined()));
     dom_realm_set_cstr(fonts.get(), "ready", ready.get());
-    Rooted<Item> load(roots, js_new_native_payload_function(js_document_font_set_load, 0, 1));
-    js_set_function_name(load.get(), js_name_item("load"));
-    dom_realm_set_cstr(fonts.get(), "load", load.get());
+    Rooted<Item> method(roots, js_new_native_payload_function(js_document_font_set_load, 0, 1));
+    js_set_function_name(method.get(), js_name_item("load"));
+    dom_realm_set_cstr(fonts.get(), "load", method.get());
+    method.set(js_new_native_payload_function(js_document_font_set_check, 0, 1));
+    js_set_function_name(method.get(), js_name_item("check"));
+    dom_realm_set_cstr(fonts.get(), "check", method.get());
     return fonts.get();
 }
 
@@ -1007,7 +1039,7 @@ extern "C" void dom_notify_inline_style_mutation(DomElement* element,
     if (!element || !element->doc) return;
     // only attribute tests whose result can change need the broad selector cascade.
     bool dependency = dom_engine_inline_style_has_css_dependency(element->doc, element,
-        old_value, (uint32_t)property);
+        old_value);
     dom_mutation_notify(dependency ? DOM_JS_MUTATION_ATTRIBUTE : dom_style_mutation_kind(property),
         element, element->parent, "style", old_value, dependency ? CSS_PROPERTY_UNKNOWN : property);
 }
@@ -2012,6 +2044,31 @@ static bool dom_event_attr_name(const char* attr_name, char* prop_buf, size_t pr
     return true;
 }
 
+static const char* const html_resource_event_properties[] = {"onload", "onerror"};
+
+static bool dom_has_html_resource_event_property(DomElement* elem, const char* name) {
+    for (const char* property : html_resource_event_properties) {
+        if (strcmp(name, property) == 0) {
+            const char* uri = dom_element_namespace_uri(elem);
+            return uri && strcmp(uri, "http://www.w3.org/1999/xhtml") == 0;
+        }
+    }
+    return false;
+}
+
+static bool dom_store_event_attr_handler(DomElement* elem, const char* name, Item handler) {
+    RootFrame roots(2);
+    Rooted<Item> callback(roots, handler), map(roots, ItemNull);
+    // declared handlers read the listener slot directly, including after a descriptor setter call.
+    if (!dom_has_html_resource_event_property(elem, name)) {
+        map.set(expando_get_or_create_map(elem));
+        if (map.get().item == ITEM_NULL) return false;
+        dom_realm_set(map.get(), js_name_item(name), callback.get());
+    }
+    dom_event_handler_property_set_for_node(elem, name, (int)strlen(name), callback.get());
+    return true;
+}
+
 static void dom_compile_event_attr_to_expando(DomElement* elem,
                                                  const char* attr_name,
                                                  const char* attr_value) {
@@ -2031,15 +2088,8 @@ static void dom_compile_event_attr_to_expando(DomElement* elem,
         return;
     }
 
-    Item exp_map = expando_get_or_create_map((DomNode*)elem);
-    if (exp_map.item != ITEM_NULL) {
-        dom_realm_set(exp_map, js_name_item(prop_name), fn);
-        // Inline handlers are compiled during wrapper construction; wrapping
-        // the same node here recursively re-enters initialization until the
-        // stack overflows, so register against its canonical native key.
-        dom_event_handler_property_set_for_node(elem, prop_name,
-                                                   (int)strlen(prop_name), fn);
-    }
+    // wrapper construction can compile inline handlers, so register by native node.
+    dom_store_event_attr_handler(elem, prop_name, fn);
 }
 
 static void dom_initialize_event_attrs(DomElement* elem) {
@@ -2061,12 +2111,7 @@ static void dom_clear_event_attr_expando(DomElement* elem, const char* attr_name
     char prop_name[64];
     if (!dom_event_attr_name(attr_name, prop_name, sizeof(prop_name))) return;
 
-    Item exp_map = expando_get_or_create_map((DomNode*)elem);
-    if (exp_map.item != ITEM_NULL) {
-        dom_realm_set(exp_map, js_name_item(prop_name), ItemNull);
-        dom_event_handler_property_set_for_node(elem, prop_name,
-                                                   (int)strlen(prop_name), ItemNull);
-    }
+    dom_store_event_attr_handler(elem, prop_name, ItemNull);
 }
 
 extern "C" bool dom_set_event_handler_function(void* dom_elem,
@@ -2078,13 +2123,7 @@ extern "C" bool dom_set_event_handler_function(void* dom_elem,
     char prop_name[64];
     if (!dom_event_attr_name(attr_name, prop_name, sizeof(prop_name))) return false;
 
-    Item exp_map = expando_get_or_create_map((DomNode*)elem);
-    if (exp_map.item == ITEM_NULL) return false;
-
-    dom_realm_set(exp_map, js_name_item(prop_name), fn);
-    dom_event_handler_property_set_for_node(elem, prop_name,
-                                               (int)strlen(prop_name), fn);
-    return true;
+    return dom_store_event_attr_handler(elem, prop_name, fn);
 }
 
 // ------------------------------------------------------------------
@@ -6259,7 +6298,11 @@ static int64_t dom_headless_dimension(DomElement* elem, bool width_axis) {
     return 0;
 }
 
-static bool dom_geometry_box_is_absent(DomElement* element, bool committed) {
+static bool dom_geometry_box_is_absent(DomElement* element) {
+    // a detached element has no CSS box, even while its document has pending layout.
+    if (!element || !dom_node_is_connected(element)) return true;
+    bool committed = dom_ensure_geometry_snapshot(element->doc);
+    // layout can run observers that detach the owner or alter its rendered ancestry.
     if (!dom_node_is_connected(element) || layout_noscript_content_suppressed(element) ||
         layout_shadow_suppresses_box(element)) return true;
     if (!committed) return false;
@@ -6270,10 +6313,8 @@ static bool dom_geometry_box_is_absent(DomElement* element, bool committed) {
 }
 
 static int64_t dom_geometry_dimension(DomElement* elem, bool width_axis) {
-    if (!elem) return 0;
-    bool committed = dom_ensure_geometry_snapshot(elem->doc);
     // After layout, a missing box cannot acquire dimensions from text or declarations.
-    if (dom_geometry_box_is_absent(elem, committed)) return 0;
+    if (dom_geometry_box_is_absent(elem)) return 0;
     float layout_value = width_axis ? elem->width : elem->height;
     if (layout_value > 0.0f) return (int64_t)(layout_value + 0.5f);
     // Load-time scripts execute before the first host-loop commit. A resolved
@@ -6287,9 +6328,7 @@ extern "C" float dom_svg_geometry_fallback_dimension(void* element, bool width_a
 }
 
 static int64_t dom_geometry_client_start_border(DomElement* elem, bool vertical) {
-    if (!elem) return 0;
-    dom_ensure_geometry_snapshot(elem->doc);
-    if (!elem->bound || !dom_engine_boundary_property(elem)->border) return 0;
+    if (dom_geometry_box_is_absent(elem) || !elem->bound || !dom_engine_boundary_property(elem)->border) return 0;
     float width = vertical ? dom_engine_boundary_property(elem)->border->width.top
                            : dom_engine_boundary_property(elem)->border->width.left;
     return (int64_t)llroundf(width);
@@ -6638,11 +6677,15 @@ extern "C" Item dom_parse_contextual_fragment(Item start, Item markup) {
     return dom_parse_insertion_fragment(start, markup, DomFragmentScriptMode::dynamic);
 }
 
+static Item dom_markup_for_assignment(Item value) {
+    // innerHTML and outerHTML use LegacyNullToEmptyString before parsing.
+    return value.item == ITEM_NULL ? js_name_item("") : js_to_string(value);
+}
+
 static Item dom_set_outer_html(Item receiver, Item value) {
     RootFrame roots(5);
     Rooted<Item> owner(roots, receiver), assigned(roots, value);
-    Rooted<Item> markup(roots, assigned.get().item == ItemNull.item
-        ? js_name_item("") : js_to_string(assigned.get()));
+    Rooted<Item> markup(roots, dom_markup_for_assignment(assigned.get()));
     Rooted<Item> parent(roots, ItemNull), fragment(roots, ItemNull);
     JS_RETURN_IF_ERROR(markup.get());
     DomElement* element = (DomElement*)dom_unwrap_element(owner.get());
@@ -6935,6 +6978,7 @@ enum JsDomTreeWalkerStep {
     JS_TREE_WALKER_STEP_NEXT_NODE = 0,
     JS_TREE_WALKER_STEP_FIRST_CHILD,
     JS_TREE_WALKER_STEP_NEXT_SIBLING,
+    JS_TREE_WALKER_STEP_PARENT_NODE,
 };
 
 static uint32_t dom_traversal_node_mask(DomNode* node) {
@@ -7005,6 +7049,22 @@ static Item dom_tree_walker_find_forward(Item walker, DomNode* boundary,
     return ItemNull;
 }
 
+static Item dom_tree_walker_find_parent(Item walker, Item current, DomNode* root, uint32_t what_to_show) {
+    RootFrame roots(2);
+    Rooted<Item> walker_root(roots, walker), candidate(roots, current);
+    for (DomNode* node = (DomNode*)dom_unwrap_element(candidate.get()); node && node != root;) {
+        candidate.set(dom_core_parent_node(candidate.get()));
+        JS_RETURN_IF_ERROR(candidate.get());
+        node = (DomNode*)dom_unwrap_element(candidate.get());
+        if (!node) break;
+        Item result = dom_traversal_filter(walker_root.get(), node, what_to_show);
+        JS_RETURN_IF_ERROR(result);
+        // reject and skip both continue upward, after giving the root its own filter check.
+        if (it2i(result) == 1) return candidate.get();
+    }
+    return ItemNull;
+}
+
 static Item dom_tree_walker_advance(Item walker_item, JsDomTreeWalkerStep step) {
     if (!dom_realm_object_has_class(walker_item, JS_CLASS_TREE_WALKER)) {
         return dom_realm_throw_type_error("Illegal TreeWalker receiver");
@@ -7021,7 +7081,9 @@ static Item dom_tree_walker_advance(Item walker_item, JsDomTreeWalkerStep step) 
 
     uint32_t what_to_show = dom_to_u32(
         dom_realm_get_name(walker_root.get(), JS_TREE_WALKER_WHAT_TO_SHOW));
-    if (step == JS_TREE_WALKER_STEP_NEXT_SIBLING) {
+    if (step == JS_TREE_WALKER_STEP_PARENT_NODE) {
+        node_root.set(dom_tree_walker_find_parent(walker_root.get(), current_root.get(), root, what_to_show));
+    } else if (step == JS_TREE_WALKER_STEP_NEXT_SIBLING) {
         for (DomNode* node = current; node && node != root;) {
             DomNode* parent = node->parent;
             if (!parent) break;
@@ -7058,6 +7120,8 @@ JS_DOM_TREE_WALKER_METHOD(dom_tree_walker_first_child_method,
     JS_TREE_WALKER_STEP_FIRST_CHILD)
 JS_DOM_TREE_WALKER_METHOD(dom_tree_walker_next_sibling_method,
     JS_TREE_WALKER_STEP_NEXT_SIBLING)
+JS_DOM_TREE_WALKER_METHOD(dom_tree_walker_parent_node_method,
+    JS_TREE_WALKER_STEP_PARENT_NODE)
 #undef JS_DOM_TREE_WALKER_METHOD
 
 static Item dom_tree_walker_filter_get(void) {
@@ -7077,6 +7141,7 @@ extern "C" void dom_tree_walker_install_interface(Item prototype) {
     dom_realm_install_method(prototype_root.get(), "nextNode", dom_tree_walker_next_node_method);
     dom_realm_install_method(prototype_root.get(), "firstChild", dom_tree_walker_first_child_method);
     dom_realm_install_method(prototype_root.get(), "nextSibling", dom_tree_walker_next_sibling_method);
+    dom_realm_install_method(prototype_root.get(), "parentNode", dom_tree_walker_parent_node_method);
 }
 
 extern "C" Item dom_create_tree_walker_filtered_bridge(Item root_item, Item what_to_show_item, Item filter_item) {
@@ -7712,6 +7777,25 @@ static JsDomPropId dom_prop_id(const char* prop) {
         sizeof(k_dom_props) / sizeof(k_dom_props[0]), sizeof(k_dom_props[0]),
         dom_prop_row_compare);
     return row ? row->id : JS_DOM_PROP_NONE;
+}
+
+static bool dom_property_reads_box_geometry(JsDomPropId property) {
+    switch (property) {
+        case JS_DOM_PROP_OFFSET_PARENT:
+        case JS_DOM_PROP_OFFSET_WIDTH: case JS_DOM_PROP_OFFSET_HEIGHT:
+        case JS_DOM_PROP_OFFSET_TOP: case JS_DOM_PROP_OFFSET_LEFT:
+        case JS_DOM_PROP_CLIENT_WIDTH: case JS_DOM_PROP_CLIENT_HEIGHT:
+        case JS_DOM_PROP_CLIENT_TOP: case JS_DOM_PROP_CLIENT_LEFT:
+        case JS_DOM_PROP_SCROLL_WIDTH: case JS_DOM_PROP_SCROLL_HEIGHT:
+        case JS_DOM_PROP_SCROLL_TOP: case JS_DOM_PROP_SCROLL_LEFT:
+            return true;
+        default:
+            return false;
+    }
+}
+
+extern "C" bool dom_property_reads_box_geometry(const char* name) {
+    return dom_property_reads_box_geometry(dom_prop_id(name));
 }
 
 
@@ -9141,7 +9225,8 @@ static bool dom_try_set_attribute_without_layout(DomElement* element, const char
     if (!element || !element->doc || !name || !value.str || strchr(name, ':')) return false;
     bool metadata = dom_element_can_write_metadata(element, name);
     bool inner_paint = !metadata && dom_engine_inner_paint_attribute(element, name);
-    if (!metadata && !inner_paint) return false;
+    bool image_sizes = element->tag() == MARKUP_NAME_IMG && !strcmp(name, "sizes");
+    if (!metadata && !inner_paint && !image_sizes) return false;
     // namespace/case-sensitive writes keep the general attribute path.
     for (const char* character = name; *character; character++)
         if (*character >= 'A' && *character <= 'Z') return false;
@@ -9152,6 +9237,8 @@ static bool dom_try_set_attribute_without_layout(DomElement* element, const char
     bool same_value = old_value.str && strview_eq(&old_value, &value);
     if ((uri && *uri) || (!same_value &&
             dom_engine_attribute_has_css_dependency(element->doc, element, name))) return false;
+    if (image_sizes && !same_value &&
+            !dom_engine_image_sizes_preserve_selection(element, value.str, value.length)) return false;
     // synthetic writes can release the displaced value before observation.
     DomAttributeOldValue saved(element->is_synthetic() ? old_value : StrView{});
     if (element->is_synthetic()) old_value = saved.view();
@@ -11002,6 +11089,8 @@ extern "C" Item dom_get_property_impl(Item elem_item, Item prop_name) {
 
     // Element properties below — safe to cast
     DomElement* elem = node->as_element();
+    if (prop[0] == 'o' && prop[1] == 'n' && dom_has_html_resource_event_property(elem, prop))
+        return dom_event_handler_for_node(elem, prop + 2);
     if (!strcmp(prop, "labels") && (dom_element_is_html_tag(elem, MARKUP_NAME_INPUT) || radiant_is_labelable(elem)))
         return dom_label_property(elem, DomLabelProperty::labels);
     if ((!strcmp(prop, "control") || prop_id == JS_DOM_PROP_FORM) &&
@@ -11042,10 +11131,14 @@ extern "C" Item dom_get_property_impl(Item elem_item, Item prop_name) {
         return dom_aria_element_ref_get(elem, aria_ref);
     }
 
-    if (dom_element_is_html_tag(elem, MARKUP_NAME_SCRIPT) && !strcmp(prop, "async")) {
-        bool force_async = !elem->rare_ext || (!elem->rare_ext->script_parser_inserted &&
-            !elem->rare_ext->script_force_async_cleared);
-        return {.item = (force_async || elem->has_attribute("async")) ? ITEM_TRUE : ITEM_FALSE};
+    if (dom_element_is_html_tag(elem, MARKUP_NAME_SCRIPT)) {
+        if (!strcmp(prop, "async")) {
+            bool force_async = !elem->rare_ext || (!elem->rare_ext->script_parser_inserted &&
+                !elem->rare_ext->script_force_async_cleared);
+            return {.item = (force_async || elem->has_attribute("async")) ? ITEM_TRUE : ITEM_FALSE};
+        }
+        // defer is a boolean even when the content attribute is absent.
+        if (!strcmp(prop, "defer")) return Item{.item = b2it(elem->has_attribute("defer"))};
     }
 
     if (_is_tag(elem, "a") || _is_tag(elem, "area")) {
@@ -11307,18 +11400,8 @@ extern "C" Item dom_get_property_impl(Item elem_item, Item prop_name) {
     // =========================================================================
 
     // detached elements have no CSS box, including after retaining an old layout.
-    if (!dom_is_connected(elem)) {
-        switch (prop_id) {
-            case JS_DOM_PROP_OFFSET_PARENT: return ItemNull;
-            case JS_DOM_PROP_OFFSET_WIDTH: case JS_DOM_PROP_OFFSET_HEIGHT:
-            case JS_DOM_PROP_OFFSET_TOP: case JS_DOM_PROP_OFFSET_LEFT:
-            case JS_DOM_PROP_CLIENT_WIDTH: case JS_DOM_PROP_CLIENT_HEIGHT:
-            case JS_DOM_PROP_CLIENT_TOP: case JS_DOM_PROP_CLIENT_LEFT:
-            case JS_DOM_PROP_SCROLL_WIDTH: case JS_DOM_PROP_SCROLL_HEIGHT:
-            case JS_DOM_PROP_SCROLL_TOP: case JS_DOM_PROP_SCROLL_LEFT:
-                return (Item){.item = i2it(0)};
-            default: break;
-        }
+    if (dom_property_reads_box_geometry(prop_id) && !dom_is_connected(elem)) {
+        return prop_id == JS_DOM_PROP_OFFSET_PARENT ? ItemNull : (Item){.item = i2it(0)};
     }
 
     // offsetWidth / offsetHeight — border box dimensions
@@ -12590,12 +12673,9 @@ extern "C" Item dom_set_property_impl(Item elem_item, Item prop_name, Item value
         return value;
     }
 
-    // v12b: innerHTML setter — parse HTML and replace children
     if (prop_id == JS_DOM_PROP_INNER_HTML) {
-        // innerHTML is a DOMString setter; numeric assignments must become
-        // text markup instead of being treated as an empty path string.
         RootFrame roots(1);
-        Rooted<Item> markup(roots, js_to_string(value));
+        Rooted<Item> markup(roots, dom_markup_for_assignment(value));
         JS_RETURN_IF_ERROR(markup.get());
         dom_replace_inner_html(elem, strview_init(markup.get().get_chars(), markup.get().get_len()), true);
         return value;
@@ -12907,15 +12987,12 @@ extern "C" Item dom_set_property_impl(Item elem_item, Item prop_name, Item value
         RootFrame roots(2);
         Rooted<Item> prop_root(roots, prop_name);
         Rooted<Item> value_root(roots, value);
-        expando_set_property((DomNode*)elem, prop_root.get(), value_root.get());
         const char* handler_name = fn_to_cstr(prop_root.get());
         if (handler_name && handler_name[0] == 'o' && handler_name[1] == 'n' &&
             handler_name[2] != '\0') {
-            // DOM host setters store on* values in the expando side table;
-            // D6.3.3: expando allocation can collect the handler key before
-            // registration; use the rooted key after that allocation.
-            dom_event_handler_property_set_for_node(
-                elem, handler_name, (int)strlen(handler_name), value_root.get());
+            dom_store_event_attr_handler(elem, handler_name, value_root.get());
+        } else {
+            expando_set_property(elem, prop_root.get(), value_root.get());
         }
     }
     return value;
@@ -13908,8 +13985,7 @@ JS_FORWARD_ITEM(dom_boundary_from_point_bridge, (void* elem,                    
 extern "C" Item dom_get_bounding_client_rect_bridge(void* dom_elem) {
     DomElement* elem = (DomElement*)dom_elem;
     if (!elem) return ItemNull;
-    bool committed = dom_ensure_geometry_snapshot(elem->doc);
-    if (dom_geometry_box_is_absent(elem, committed)) {
+    if (dom_geometry_box_is_absent(elem)) {
         return dom_make_rect_object_in(elem->doc, 0.0f, 0.0f, 0.0f, 0.0f);
     }
     float x = 0.0f;
@@ -13924,9 +14000,7 @@ extern "C" Item dom_get_bounding_client_rect_bridge(void* dom_elem) {
 
 extern "C" Item dom_get_client_rects_bridge(void* dom_elem) {
     DomElement* elem = (DomElement*)dom_elem;
-    if (!elem) return dom_static_rect_list_from_array(js_array_new(0));
-    bool committed = dom_ensure_geometry_snapshot(elem->doc);
-    if (dom_geometry_box_is_absent(elem, committed)) {
+    if (dom_geometry_box_is_absent(elem)) {
         return dom_static_rect_list_from_array(js_array_new(0));
     }
 
@@ -16222,6 +16296,57 @@ static void dom_install_html_accessor(Item prototype, const char* property,
     Rooted<Item> getter(roots, js_new_native_payload_function(read, payload, 0));
     Rooted<Item> setter(roots, js_new_native_payload_function(write, payload, 1));
     dom_realm_install_accessor(owner.get(), name.get(), getter.get(), setter.get(), 0);
+}
+
+static Item dom_html_resource_handler_get(Item callee, Item receiver, Item*, int, uint64_t*) {
+    DomElement* element = dom_html_element_receiver(receiver);
+    if (!element) return dom_raise_type_error("HTMLElement receiver required");
+    const char* name = html_resource_event_properties[js_fn_native((JsFunction*)callee.function)->target.bits];
+    return dom_event_handler_for_node(element, name + 2);
+}
+
+static Item dom_html_resource_handler_set(Item callee, Item receiver, Item* args, int count, uint64_t*) {
+    DomElement* element = dom_html_element_receiver(receiver);
+    if (!element) return dom_raise_type_error("HTMLElement receiver required");
+    const char* name = html_resource_event_properties[js_fn_native((JsFunction*)callee.function)->target.bits];
+    dom_event_handler_property_set_for_node(element, name, (int)strlen(name), count ? args[0] : ItemNull);
+    return make_js_undefined();
+}
+
+void dom_install_html_resource_handlers(Item prototype) {
+    RootFrame roots(1);
+    Rooted<Item> owner(roots, prototype);
+    for (size_t i = 0; i < sizeof(html_resource_event_properties) / sizeof(*html_resource_event_properties); i++) {
+        dom_install_html_accessor(owner.get(), html_resource_event_properties[i],
+            dom_html_resource_handler_get, dom_html_resource_handler_set, i);
+    }
+}
+
+static const char* const html_script_properties[] = {"type", "async", "defer"};
+
+static Item dom_html_script_property_get(Item callee, Item receiver, Item*, int, uint64_t*) {
+    if (!dom_element_is_html_tag(dom_html_element_receiver(receiver), MARKUP_NAME_SCRIPT))
+        return dom_raise_type_error("HTMLScriptElement receiver required");
+    const char* name = html_script_properties[js_fn_native((JsFunction*)callee.function)->target.bits];
+    return dom_get_property_impl(receiver, js_name_item(name));
+}
+
+static Item dom_html_script_property_set(Item callee, Item receiver, Item* args, int count, uint64_t*) {
+    if (!dom_element_is_html_tag(dom_html_element_receiver(receiver), MARKUP_NAME_SCRIPT))
+        return dom_raise_type_error("HTMLScriptElement receiver required");
+    const char* name = html_script_properties[js_fn_native((JsFunction*)callee.function)->target.bits];
+    // use the existing reflection path so a captured async setter also clears force-async.
+    JS_RETURN_IF_ERROR(dom_set_property_impl(receiver, js_name_item(name), count ? args[0] : make_js_undefined()));
+    return make_js_undefined();
+}
+
+void dom_install_html_script_properties(Item prototype) {
+    RootFrame roots(1);
+    Rooted<Item> owner(roots, prototype);
+    for (size_t i = 0; i < sizeof(html_script_properties) / sizeof(*html_script_properties); i++) {
+        dom_install_html_accessor(owner.get(), html_script_properties[i],
+            dom_html_script_property_get, dom_html_script_property_set, i);
+    }
 }
 
 void dom_install_html_hidden(Item prototype) {

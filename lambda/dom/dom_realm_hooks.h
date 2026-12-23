@@ -54,6 +54,8 @@ Item dom_set_html_unsafe(Item receiver, Item markup, Item options, bool shadow);
 Item dom_get_html(Item receiver, Item options, bool shadow);
 Item dom_slot_assigned_nodes(Item receiver, Item options, bool elements_only);
 Item dom_slot_assign(Item receiver, const Item* args, int count);
+void dom_install_html_resource_handlers(Item prototype);
+void dom_install_html_script_properties(Item prototype);
 void dom_install_html_hidden(Item prototype);
 void dom_install_html_inert(Item prototype);
 void dom_install_html_popover(Item prototype);

@@ -3,6 +3,51 @@ const assert = require('node:assert/strict');
 const {renderFixtures, rgb, loggedResult} = require('./render_fixture.cjs');
 const render = renderFixtures('dom-clone-comments');
 
+test('TreeWalker can return to the parent after walking children and siblings', async () => {
+    const {log} = await render('tree-walker-parent', `<!doctype html><body>
+        <section id="root"><div><b></b><i></i></div><p></p></section><script>
+        const root = document.getElementById('root');
+        const parent = TreeWalker.prototype.parentNode;
+        const checks = {method: typeof parent === 'function'};
+        if (checks.method) {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            const div = walker.firstChild();
+            checks.walk = walker.firstChild().tagName === 'B' && walker.nextSibling().tagName === 'I' &&
+                walker.nextSibling() === null && parent.call(walker) === div && walker.currentNode === div;
+            checks.sibling = walker.nextSibling().tagName === 'P' && walker.parentNode() === root;
+            checks.boundary = walker.parentNode() === null && walker.currentNode === root;
+            const leaf = div.firstChild;
+            const visited = [];
+            const filtered = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, node => {
+                visited.push(node.tagName);
+                return node === div ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+            });
+            filtered.currentNode = leaf;
+            checks.filter = filtered.parentNode() === root && visited.join(',') === 'DIV,SECTION';
+            const masked = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            masked.currentNode = leaf;
+            checks.mask = masked.parentNode() === null && masked.currentNode === leaf;
+            const token = {};
+            let fail = true;
+            const throwing = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, () => {
+                if (fail) { fail = false; throw token; }
+                return NodeFilter.FILTER_ACCEPT;
+            });
+            throwing.currentNode = leaf;
+            try { throwing.parentNode(); }
+            catch (error) { checks.exception = error === token && throwing.currentNode === leaf; }
+            checks.retry = throwing.parentNode() === div;
+            try { parent.call({}); }
+            catch (error) { checks.brand = error.name === 'TypeError'; }
+        }
+        console.log('TREE_WALKER_PARENT', JSON.stringify(checks));
+        </script>`);
+    assert.deepEqual(loggedResult(log, 'TREE_WALKER_PARENT'), {
+        method:true, walk:true, sibling:true, boundary:true, filter:true, mask:true,
+        exception:true, retry:true, brand:true,
+    });
+});
+
 test('DOM queries stop at parsed template content boundaries', async () => {
     const {log} = await render('template-query-boundaries', `<!doctype html>
         <main><template id="outer"><section id="in-outer"><template id="inner">

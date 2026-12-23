@@ -14,6 +14,366 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-358"></a>
+
+### RI-358 — Changing an existing absolute blur rebuilds layout
+
+**Fixed 2026-12-23.** Successive absolute blur radii on an existing filter
+group preserve the CSS boxes and containing block. Radiant updates the
+retained filter and repaints the affected presentation, including pixels
+outside the old bounds (**D5.5.3 / D9.5.6v2**).
+[CSS Filter Effects §5](https://www.w3.org/TR/filter-effects-1/#FilterProperty).
+
+The reduced test paints the same image as a static blur and retains the
+same box and child geometry. It needs one layout pass, down from six. All
+seven focused geometry checks pass. Superpower still reaches its capture
+deadline (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{retained-blur-before.log,retained-blur-focused.log,retained-blur-superpower.log}`.
+[Regression](../test/online/render_style_query_geometry.test.cjs).
+
+<a id="ri-357"></a>
+
+### RI-357 — Sibling witnesses widen invalidation for unrelated descendant edits
+
+**Fixed 2026-12-23.** A static sibling compound in `:has()` depends on its
+own sibling list. A descendant-sensitive branch can also depend on edits
+inside a matching sibling. The invalidation check preserves that scope
+and still considers internal sibling steps and pending attributes that
+obscure the prior match (**D5.5.3 / D9.1.3v2**).
+
+The loopback-free fixture needs four broad recascades, down from six. All
+four real adjacency and descendant changes retain their expected geometry.
+Evidence is in Lambda
+`temp/online-mismatch-20/{static-adjacent-before.log,sibling-witness-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-356"></a>
+
+### RI-356 — Reading scroll methods prematurely commits layout
+
+**Fixed 2026-12-23.** The scripting adapter now classifies geometry
+accessors by their DOM property identities. Looking up scroll methods or
+similarly named properties can reuse the current layout. Actual CSSOM
+View reads retain their existing synchronization (**D5.5.3 / D9.5.6v2**).
+
+The reduced test batches six width edits through one layout pass, down
+from six, and reports the same final width. All six focused checks pass.
+Evidence is in Lambda
+`temp/online-mismatch-20/{scroll-members-before.log,scroll-members-focused.log}`.
+[Regression](../test/online/render_style_query_geometry.test.cjs).
+
+<a id="ri-355"></a>
+
+### RI-355 — Equivalent responsive image size edits reflow the page
+
+**Fixed 2026-12-23.** A `sizes` edit without a CSS attribute dependency
+can retain layout when it selects the same image URL and density. The DOM
+publishes the attribute and observes the old value as usual. The layout
+path and the proof use the same responsive image selection code
+(**D5.5.3 / D9.5.6v2**).
+
+The loopback regression drops from four layout passes to two, keeps the
+width at 100 pixels for equivalent edits, and reflows to 80 pixels when
+the density changes. All 109 focused checks pass. Evidence is in Lambda
+`temp/online-mismatch-20/{redundant-image-size-before.log,responsive-sizes-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-354"></a>
+
+### RI-354 — CSSOM queries rebuild the cascade rule walk for every stale ancestor
+
+**Fixed 2026-12-23.** A computed-style query now prepares the existing
+indexed cascade rule program and layer order once for the ancestor chain.
+The cascade keeps source order and applies shadow-scoped sheets through
+the existing scope-aware resolver (**D9.1.3v2 / D9.5.6v2**).
+
+The release benchmark checks fifty expected style changes across one
+hundred edits. It takes 117–122 ms with the fix, down from 283–299 ms.
+All 98 focused checks pass. The recorded layout suites report 5,610 passes,
+294 partial results, and zero failures. Superpower still reaches the
+parent deadline in the ordinary capture (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{canvas-paint-sample.symbolic,cascade-query-focused.log,layout-cascade-query.json}`.
+
+<a id="ri-353"></a>
+
+### RI-353 — Reloading a decoded CSS face schedules another layout
+
+**Fixed 2026-12-23.** Repeated `document.fonts.load` installed the same
+validated source and enqueued another reflow. Loading now reuses the
+decoded face for the matched rule revision (**JS13-L117 / D9.5.6v2**).
+The reduced loopback test retains the same faces and geometry across four
+reloads. It drops from nine layout passes to four, the same as the control
+without reloads. The release passes all 177 focused checks. Readymag
+continues to differ at the selected frame (**D10.1.7**). Evidence is in
+Lambda `temp/online-mismatch-20/{font-reload-before.log,font-reload-focused.log}`.
+[Regression](../test/online/render_css_font_load.test.cjs).
+
+<a id="ri-352"></a>
+
+### RI-352 — Canvas pixel draws enter the DOM mutation and layout path
+
+**Fixed 2026-12-23.** The JavaScript Canvas bindings sent a style mutation
+after the engine already published bitmap damage. Canvas pixel writes now
+use the native repaint path and invalidate an enclosing SVG raster through
+its layer generation (**D5.5.3 / D9.5.6v2**).
+
+The asynchronous draw control paints the expected pixels without reporting
+attribute mutations. It drops from five layout passes to one. Superpower
+and Studio still reach the ordinary parent deadline (**D10.1.7**). Evidence
+is in Lambda `temp/online-mismatch-20/{canvas-paint-before.log,canvas-paint-after.log,canvas-paint-superpower.log,canvas-paint-studio.log}`.
+[Regression](../test/online/render_canvas_transform.test.cjs).
+
+<a id="ri-351"></a>
+
+### RI-351 — Inactive conditional rules widen CSS mutation invalidation
+
+**Fixed 2026-12-23.** Mutation dependency scans now use the same media and
+supports conditions as the cascade, including the condition on an import's
+owning rule. Container and scope dependencies still participate because a
+mutation can change their target-specific result (**D5.5.3 / D9.1.3v2**).
+
+The reduced media and supports cases keep the cascade local while the rule
+is inactive and still update the geometry for a matching rule. The final
+release passes all 233 focused checks. Webflow and Employment Hero still
+have live differences (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{conditional-relational-before.log,document-script-turn-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-350"></a>
+
+### RI-350 — Unrelated transitions force layout for retained transforms
+
+**Fixed 2026-12-23.** The paint eligibility check forced layout for every
+write on an element with a transition declaration. It now checks whether
+the written property can have a native transition track. Unclassified
+style edits and properties with transition tracks retain the existing
+settlement path (**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+Six transform writes next to a color transition now reuse the published
+geometry. The fixture records one layout commit, down from seven, with the
+same positions. All 110 focused checks pass. Primer still omits the
+primary heading and navigation at the selected frame (**D10.1.7**).
+Evidence is in Lambda
+`temp/online-mismatch-20/{transition-geometry-before.log,transition-geometry-focused.log,transition-geometry-primer.log}`.
+[Regression](../test/online/render_style_query_geometry.test.cjs).
+
+<a id="ri-349"></a>
+
+### RI-349 — Size queries force layout for paint-only CSSOM edits
+
+**Fixed 2026-12-23.** The inline declaration path classified a write as an
+attribute edit whenever the document contained a size query. That bypassed
+the eligibility check for updating retained paint. Size queries now use the
+existing geometry checkpoint. Selectors and CSS functions that read `style`
+still trigger the attribute path (**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+The reduced fixture retains the right translated positions and updates the
+queried colors on resize, with four layout commits, down from five. All 72
+focused checks and the 17-category layout replay pass with zero failures.
+Superpower still omits some navigation and its consent panel. Webflow still
+reaches the parent deadline (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{container-paint-classification-focused.log,layout-container-paint-classification.json}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-348"></a>
+
+### RI-348 — Incremental style edits lose starting size query geometry
+
+**Fixed 2026-12-23.** The incremental mutation path discarded a container's
+retained box before recascading its descendants. The cascade then evaluated
+the size query with no box. Layout rebuilt the same geometry and repeated
+the cascade and flow. Incremental updates now use the published box for the
+cascade and as the starting point for layout convergence. The normal
+settlement step still recascades when a container changes size or identity
+(**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+The reduced color edit takes one flow pass, down from two. Shrink and restore
+each take two and keep the correct descendant width and text style. All 73
+focused checks pass. Superpower still omits its consent bar and some
+navigation. Webflow still reaches the parent deadline (**D10.1.7**).
+Evidence is in Lambda
+`temp/online-mismatch-20/{incremental-container-before.log,incremental-container-focused.log,incremental-container-live.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-347"></a>
+
+### RI-347 — Responsive image attribute writes discard unrelated cascade state
+
+**Fixed 2026-12-23.** Changes to `src`, `srcset` and `sizes` took the
+unknown attribute path even though they affect relational selectors only
+through attribute tests. Radiant now compares the old and new values against
+those tests. Image request selection and local geometry still follow the
+changed attribute (**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+The Superpower trace shows 38 broad fallbacks around image edits.
+All three new cases fail on the prior release because the unrelated rule
+forces a full cascade. After the repair, the unrelated rule preserves the
+local cascade and the attribute-dependent rule still updates the ancestor's
+style. All 72 focused release checks pass. Superpower and Studio still reach
+the capture deadline (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{image-source-attributes-before.log,image-attributes-focused.log,image-superpower1.log,image-studio.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-346"></a>
+
+### RI-346 — Inactive pointer selectors force child-list recascade
+
+**Fixed 2026-12-23.** A document that has never exposed hover or active state
+cannot match a positive `:hover` or `:active` requirement. The existing
+relational dependency check now uses that proof. The interaction store
+retains the history after pointer targets are removed, including menu row
+hover. Selectors with negated or alternative branches retain their existing
+checks (**D5.5.3 / D9.1.3v2**).
+
+The fixture observes zero broad fallbacks for the inactive positive
+selectors and correct styles for the negated controls. The release passes
+51 focused checks and three native interaction controls, including
+removal of a hovered or pressed witness. The ordinary Superpower capture
+has the main hero but lacks its consent and parts of the navigation
+(**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{pointer-relational-before.log,pointer-state-focused.log,pointer-state-native.log,pointer-superpower.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-345"></a>
+
+### RI-345 — Inline opacity omits generated glyphs and descendant layers from the group
+
+**Fixed 2026-12-23.** Positioned inline boxes and generated inline content
+bypassed the paint effect group. Their positioned descendants could also join
+the outer stacking layer. Inline boxes now composite their own foreground
+and their descendant layers together. The paint, vector and hit-test walks
+use the same stacking order (**D5.5.3 / D9.1.3v2**).
+
+Two reduced fixtures reproduce opaque zero-opacity glyphs and incorrect
+overlapping descendants on the previous release. Both agree with Chromium
+within one color unit after the fix. All 68 paint, position and clip checks,
+81 additional stacking checks and the 17-category layout replay pass with
+zero failures. The PDF preserves the three blend samples and the SVG emits
+the group opacity. A later ordinary Newsroom capture shows unchecked category
+boxes at 0.97% mean difference (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{inline-opacity-before.log,inline-opacity-focused.log,inline-opacity-chromium.log,layout-inline-opacity.json}`
+and `temp/online-visual-reduction/g20-opacity-lattice-blog2/`.
+[Regression](../test/online/render_opacity_positioned.test.cjs) ·
+[CSS Color 4 opacity](https://drafts.csswg.org/css-color-4/#transparency).
+
+<a id="ri-344"></a>
+
+### RI-344 — Unrelated child-list edits discard retained sibling geometry
+
+**Fixed 2026-12-23.** The incremental eligibility check used the moved
+subtree to rule out an affected relational witness. The cascade-root check
+then reconsidered the relational rules without that subtree and discarded
+the parent's retained boxes. Cascade-root selection now checks local sibling
+and position dependencies. The eligibility check still widens the cascade
+for a real witness change (**D5.5.3 / D9.5.6v2**).
+
+An insert and remove beside eight grids incurred 32 intrinsic cache misses
+per edit with an unrelated `:has()` rule. Both edits now reuse those results,
+as they do without the rule. All 58 focused checks pass. The ordinary
+Lattice Blog and Studio captures still reach their parent deadlines
+(**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{child-list-regression-before.log,child-list-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-343"></a>
+
+### RI-343 — Unrelated shadow stylesheets disable document attribute proofs
+
+**Fixed 2026-12-23.** A document with one shadow stylesheet skipped the
+old-value and new-value test for ordinary document selectors. Radiant
+checks the shadow stylesheet's own dependencies and applies the document
+proof when that sheet is unaffected. An applicable shadow host selector
+still triggers the required rebuild (**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+The regression observes two broad recascades for the two actual witness
+changes and also checks the changed host style. All 56 focused checks pass.
+The Lattice Blog capture still reaches the parent deadline (**D10.1.7**).
+Evidence is in Lambda
+`temp/online-mismatch-20/{shadow-attribute-before.log,shadow-attribute-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-342"></a>
+
+### RI-342 — Reading an unchanged `none` transform flushes layout
+
+**Fixed 2026-12-23.** Reading four unchanged CSS transform values between
+six unrelated width writes caused eight layout passes. The CSSOM read
+now refreshes the declaration and checks for motion before returning
+an unchanged `none` from the existing serializer. A transform that
+needs its reference box still resolves against current geometry. The
+fixture takes two passes and resolves `translateX(50%)` on the updated
+120 px box to 60 px (**D5.5.3 / D9.5.6v2**).
+
+A release trace identifies `transform`, `translate`, `scale` and `rotate`
+as the most frequent used-value reads during the sampled Primer startup.
+The ordinary candidate capture still reaches its script watchdog and
+keeps the poor review (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{transform-none-before.log,computed-focused.log,computed-primer.log}`.
+[Regression](../test/online/render_style_query_geometry.test.cjs).
+
+<a id="ri-341"></a>
+
+### RI-341 — Nested relational selectors discard the changed-subtree proof
+
+**Fixed 2026-12-23.** The child-list invalidation check skipped the witness
+analysis when `:has()` appeared inside a functional selector. A single
+compound inside `:is()`, `:where()` or `:not()` now checks for a changed
+witness using the outer subject. Complex selectors retain the conservative
+path. Positive `:focus-visible` and `:focus-within` tests also use the
+existing absent-focus proof, with explicit interaction state accounted for
+(**D5.5.3 / D9.1.3v2 / D9.5.6v2**).
+
+The nested witness test observes two broad recascades for two real changes,
+down from three broad recascades. Both predicate changes update the visible
+color. The focused selector and geometry suite passes. Evidence is in
+Lambda `temp/online-mismatch-20/{nested-relational-before.log,nested-relational-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-340"></a>
+
+### RI-340 — Container probes bypass pass-local style caches
+
+**Fixed 2026-12-23.** Repeated measurements in a provisional container
+pass now reuse the resolved style for its phase and layout generation.
+The inherited declaration mask already tracks the measurement generation,
+style epoch and mutation epoch. The committed pass resolves its own inputs
+before publishing effects (**D5.5.1 / D5.5.3 / D9.1.3v2**).
+
+All 84 focused size-query, SVG and motion checks pass. The live Lattice
+pages still time out on this build. Evidence is in Lambda
+`temp/online-mismatch-20/{query-probe-focused.log,query-lattice-customers.log,query-lattice-blog.log}`.
+[Container query control](../test/online/render_relational_mutations.test.cjs).
+
+<a id="ri-339"></a>
+
+### RI-339 — A ratio-only SVG treats a column flex width as height
+
+**Fixed 2026-12-23.** A ratio-only SVG in a 90 px column flex container
+inflated to 336 px. The fallback interpreted the available width as a height
+before transferring the aspect ratio. It now constrains the physical width
+and transfers that width to height (**D5.5.3 / D9.1.3v2**).
+
+The reduced native and Chromium cases both place the SVG at 90 px. All
+70 nearby sizing checks pass. Primer retains its startup omission in the
+ordinary captures (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{svg-flex-before.log,primer-focused.log,primer-first.log}`.
+[Regression](../test/online/render_svg_percentage_intrinsics.test.cjs).
+
+<a id="ri-338"></a>
+
+### RI-338 — Relational attribute writes rematch unchanged predicates
+
+**Fixed 2026-12-23.** For an attribute write with known old and new values,
+the document cascade can compare the affected relational selector leaves.
+When their truth values stay the same, the write still invalidates local
+style and geometry. Uncertain values and shadow dependencies retain their
+conservative path (**D5.5.3 / D9.1.3v2**).
+
+The new reduction needs two broad recascades for two predicate changes,
+down from three. All 46 focused checks pass. Evidence is in Lambda
+`temp/online-mismatch-20/relational-after.log`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
 <a id="ri-337"></a>
 
 ### RI-337 — Direct file views reject their source preview frame as recursive

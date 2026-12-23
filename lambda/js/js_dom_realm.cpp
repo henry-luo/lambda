@@ -1460,7 +1460,7 @@ static void _install_node_interface_members(Item global) {
         "removeAttribute", "toggleAttribute", "hasAttribute", "hasAttributes", "getAttributeNames",
         "getAttributeNS", "setAttributeNS", "removeAttributeNS", "hasAttributeNS", "matches", "closest",
         "getElementsByTagName", "getElementsByClassName", "getBoundingClientRect",
-        "getClientRects", "attachShadow", NULL};
+        "getClientRects", "attachShadow", "insertAdjacentElement", NULL};
     static const char* const attribute_node_members[] = {
         "getAttributeNode", "getAttributeNodeNS", "setAttributeNode", "setAttributeNodeNS",
         "removeAttributeNode", NULL};
@@ -1720,6 +1720,8 @@ extern "C" void dom_install_collection_globals(void) {
     _install_image_interface(global);
     _install_dialog_interface(global);
     _install_label_interfaces(global);
+    dom_install_html_resource_handlers(_iface_proto(global, "HTMLElement"));
+    dom_install_html_script_properties(_iface_proto(global, "HTMLScriptElement"));
     dom_install_html_hidden(_iface_proto(global, "HTMLElement"));
     dom_install_html_inert(_iface_proto(global, "HTMLElement"));
     dom_install_html_popover(_iface_proto(global, "HTMLElement"));

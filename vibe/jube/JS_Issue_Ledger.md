@@ -850,6 +850,156 @@ high review resolves; localized card and text differences remain.
 
 ## 13. Web Platform: DOM, CSSOM, Events & Fetch (JS13)
 
+<a id="js13-l117"></a>
+
+### JS13-L117 — The document font set cannot check CSS face readiness — **FIXED for CSS-connected faces**
+
+**2026-12-23.** `document.fonts.check` uses the same shorthand, family,
+style, weight and Unicode selection as `load`. Radiant checks the decoded
+face for the matched stylesheet rule revision. A CSSOM descriptor edit
+has its own revision so an older response cannot satisfy the changed rule.
+Invalid shorthand throws a `SyntaxError`; empty selection returns true.
+The check starts no transfer (**D8.4.4 / D9.5.6v2**).
+
+The loopback controls cover pending, loaded, failed, unknown and
+Unicode-excluded faces. Chromium agrees. The release also passes all 177
+focused checks. Readymag calls the method during font startup and still
+shows differences in its ordinary captures (**D10.1.7**). Evidence is in
+Lambda `temp/online-mismatch-20/{font-check-before.log,font-reload-focused.log,readymag-font-trace.log}`.
+[Regression](../../test/online/render_css_font_load.test.cjs).
+
+<a id="js13-l116"></a>
+
+### JS13-L116 — An embedded module drains its active callback timer — **FIXED**
+
+**2026-12-23.** A late module evaluated from a timer reached the CLI
+process drain after returning from its document checkpoint. The nested
+drain freed the active timer. The document keeps control of the loop, and
+dynamic script dispatch retains its current task until evaluation returns
+(**D6.4.1 / D8.4.4 / D9.5.6v2**).
+
+The late module chain now evaluates both sources once and dispatches both
+load events. All 233 focused checks pass. A CLI script still reports its
+timer, `beforeExit` and `exit` in order. Evidence is in Lambda
+`temp/online-mismatch-20/{dynamic-transfer-timer-proof,document-script-turn-focused.log,script-turn-node.log}`.
+[Regression](../../test/online/render_dynamic_scripts.test.cjs).
+
+<a id="js13-l115"></a>
+
+### JS13-L115 — Waiting HTTP transfers delay ready Fetch and XHR requests — **FIXED**
+
+**2026-12-23.** The blocking browser transport occupied one libuv worker
+per transfer. Fetch and asynchronous XHR now use the Input curl multi
+driver. Native completion wakes the owning JS loop and preserves the
+resource table's lifetime and callback roots. Loop shutdown joins the
+driver before releasing its handles
+(**D6.3.3 / D6.4.1 / D9.1.2v2 / D11.1.2**).
+
+The loopback test starts four delayed responses before the ready request.
+The ready request now completes first, and its callback paints in the
+selected frame. All 233 focused checks pass. Lokalise's native layout
+contains the consent controls, but its ordinary screenshot still samples
+the panel at zero opacity (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{concurrent-fetch-before.log,document-script-turn-focused.log,lokalise-multi-view.json}`.
+[Regression](../../test/online/render_load_boundary.test.cjs) ·
+[libcurl multi interface](https://curl.se/libcurl/c/libcurl-multi.html).
+
+<a id="js13-l114"></a>
+
+### JS13-L114 — Image events arrive after post-load frame selection — **FIXED**
+
+**2026-12-23.** The elapsed frame loop waited for network and stylesheet
+work while native image completions stayed queued until export preparation.
+It now services admitted image work between frame steps. Consecutive I/O
+waits use cumulative elapsed deadlines so polling and handler work cannot
+push a later response into an earlier virtual frame
+(**D6.4.1 / D8.4.4 / D9.5.6v2 / D10.1.7**).
+
+The early image fires its load callback in time for a 180 ms follow-up at the
+1,000 ms frame. The late image's follow-up stays outside the frame. Both
+pixel checks match Chromium. All 74 focused load boundary, image decoding,
+resource and animation checks pass. Evidence is in Lambda
+`temp/online-mismatch-20/{after-load-image-reduction-clock-early.log,after-load-image-reduction-clock-late.log,image-frame-clock-focused.log}`.
+[Regression](../../test/online/render_load_boundary.test.cjs).
+
+<a id="js13-l113"></a>
+
+### JS13-L113 — Assigning null to innerHTML inserts the word “null” — **FIXED**
+
+**2026-12-23.** Both setters use the same Web IDL markup conversion.
+Null clears the children for `innerHTML` and replaces the node with empty
+markup for `outerHTML`. Other values retain ordinary string conversion
+(**D8.4.4 / D9.5.4 / D9.5.6v2**).
+
+The direct assignment and captured setter fixture fails before and passes in
+Chromium and among 18 native DOM checks. The ordinary Primer capture loses
+the stray text at the top left. The main heading and navigation remain
+absent (**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{inner-html-before.log,inner-html-chromium.log,markup-assign-focused.log,markup-primer.log}`.
+[Regression](../../test/online/render_outer_html.test.cjs) ·
+[HTML markup setters](https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#unsafe-html-parsing-methods).
+
+<a id="js13-l112"></a>
+
+### JS13-L112 — TreeWalker cannot return to the parent accepted by its filter — **FIXED**
+
+**2026-12-23.** WordPress hydration in Employment Hero calls
+`TreeWalker.parentNode()` after walking the children of each node. The method
+was missing from the native prototype. It now follows the DOM parent chain
+and applies the existing traversal filter up to and including the root.
+Only an accepted node changes `currentNode`. The traversal retains its
+wrappers across filter callbacks and propagates their exceptions
+(**D6.3.3 / D8.4.4 / D9.5.6v2**).
+
+The focused fixture fails before and passes in Chromium. All 34 native
+traversal and DOM checks pass. The first ordinary Employment Hero pair
+still omits the region and consent notices and hits its script watchdog
+(**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{tree-walker-before.log,tree-walker-focused.log,tree-walker-chromium.log,tree-walker-swag1.log}`.
+[Regression](../../test/online/render_dom_clone_comments.test.cjs) ·
+[DOM TreeWalker parent traversal](https://dom.spec.whatwg.org/#dom-treewalker-parentnode).
+
+<a id="js13-l111"></a>
+
+### JS13-L111 — Script and resource handlers are missing from DOM prototypes — **FIXED**
+
+**2026-12-23.** Lattice's consent bundle captures `Element.insertAdjacentElement`,
+`HTMLScriptElement.type`, `async` and `defer`, and `HTMLElement.onload` and
+`onerror` from their declaring prototypes. The instance paths existed, but
+those descriptor lookups returned undefined. Lambda now publishes the insertion
+binding, the existing reflection including force-async, and the existing
+event listener slots through their prototype descriptors. `defer` reads as a
+boolean even when the attribute is absent. Inline resource handlers share the
+same slots as descriptor setters and preserve listener ordering
+(**D6.3.3 / D8.4.4 / D9.5.4 / D9.5.6v2**).
+
+Both focused fixtures fail before and pass in the release and Chromium. The
+release passes 83 script and DOM controls. The separate lazy-sibling resource
+timing check also fails on the goal-start release. Ordinary Lattice Blog and
+Customers both finish with their main content and consent panel. Lattice's
+independent ShadowRoot adoption gap remains recorded under JS13-L51
+(**D10.1.7**). Evidence is in Lambda
+`temp/online-mismatch-20/{script-prototypes-before.log,handler-prototypes-before.log,script-descriptors-focused.log,script-descriptors-chromium.log}`.
+[Regression](../../test/online/render_html_scripts.test.cjs) ·
+[HTML event handler attributes](https://html.spec.whatwg.org/multipage/webappapis.html#event-handler-idl-attributes) ·
+[DOM insertion](https://dom.spec.whatwg.org/#dom-element-insertadjacentelement).
+
+<a id="js13-l110"></a>
+
+### JS13-L110 — Detached box queries flush pending document layout — **FIXED**
+
+**2026-12-23.** The geometry bridge synchronized the document before it
+checked whether the receiver could own a box. It now checks connectedness
+before synchronization and again afterward, since layout can deliver
+observers that detach the receiver. Detached rectangles and dimensions use
+the empty-box results defined by CSSOM View (**D8.4.4 / D9.5.6v2**).
+
+The release fixture measures three layouts, down from nine. The same
+element still reports its 60 px width and 3 px client border after insertion.
+Evidence is in `temp/online-mismatch-20/{detached-geometry-before.log,computed-focused.log}`.
+[Regression](../../test/online/render_style_query_geometry.test.cjs) ·
+[CSSOM View geometry](https://drafts.csswg.org/cssom-view/#extension-to-the-element-interface).
+
 <a id="js13-l109"></a>
 
 ### JS13-L109 — Late stylesheet transitions start at the capture boundary — **FIXED**

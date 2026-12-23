@@ -4919,3 +4919,73 @@ the saved grades and metrics for all 1,042 eligible pairs. It flags 25
 historical pairs for mixed capture origins, including six rated poor
 in the saved report.
 [Before and after captures](comparison/repairs.html#round-246).
+
+Round 247 rechecks the current **Greenhouse** homepage. Both engines follow
+the catalog URL to the current page and show its heading, navigation, portrait,
+product preview and cookie panel. The first pair differs in portrait opacity.
+The current pairs score **3.55% and 1.03%** mean difference at 1000 ms post-load
+(**D10.1.7**). The earlier botanical-illustration review is resolved by the
+current pairs. The saved report has **29 poor, zero miserable, and 1,038 close**
+across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-247).
+
+Round 248 rechecks the current **Pitch** landing page. Both engines show the
+announcement, account actions and presentation-generation form. The current
+heading is white against a pale background at the selected frame. The native
+layout inspection confirms its full text and matches Chromium’s headline
+origin. Form position and template preview opacity differ. The two pairs
+score **1.77% and 1.10%** mean difference (**D10.1.7**). The saved report has
+**28 poor, zero miserable, and 1,039 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-248).
+
+Round 249 restores **Lattice Customer Stories**. Lambda publishes the DOM
+prototype descriptors used by the consent script (**JS13-L111 / D8.4.4 /
+D9.5.4**). Both ordinary pairs show the heading, navigation, all six portraits
+and the consent controls. Both score **1.40%** mean difference and **2.17%**
+changed area, down from **19.34%** and **38.64%**. Card captions and navigation
+spacing still differ. The saved report has **27 poor, zero miserable, and
+1,040 close** across 1,067 pages (**D10.1.7**).
+[Before and after captures](comparison/repairs.html#round-249).
+
+Round 250 restores the **Lattice Newsroom**. Both ordinary pairs show the
+heading, navigation, category filters, article cards and consent panel with the
+same native DOM prototype repairs (**JS13-L111**). The saved native pairs still
+show decorative checkmarks over the unchecked filters. Both pairs score
+**1.14%** mean difference and **2.24%** changed area, down from **8.47%** and
+**22.09%**. The saved report has **26 poor, zero miserable, and 1,041 close**
+across 1,067 pages (**D10.1.7**).
+[Before and after captures](comparison/repairs.html#round-250).
+
+A later pair on the inline opacity repair shows the unchecked categories
+without painting their hidden glyphs and scores **0.97%** mean difference
+and **1.88%** changed area (**RI-345 / D5.5.3 / D10.1.7**). The two
+qualification captures above retain their original evidence.
+[Radiant repair](../../vibe/Radiant_Issue_Ledger%20(fixed).md#ri-345).
+
+Round 251 refreshes **Dropbox**. Both current pairs show the promotion,
+navigation, centered blue hero and primary action. The first pair has
+different live headline copy, while the repeat shows the same headline.
+They score **1.77%** and **0.80%** mean difference, down from the saved
+**42.63%**. The repeat measures **0.53%** changed area. A prior run on
+the script descriptor build omitted the promotion. The current pairs
+qualify on their own evidence under **D10.1.7**. The saved report has
+**25 poor, zero miserable, and 1,042 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-251).
+
+Round 252 refreshes **Readymag**. Both ordinary pairs show the same image
+wall, headline, primary action and award badge. The white card fill, cookie
+controls and some account navigation still differ. An earlier Chromium
+capture showed a different wall phase. Both current pairs score **6.07%**
+mean difference and **14.50%** changed area, down from the prior saved
+**48.21%** mean difference (**D10.1.7**). The saved report has **24 poor,
+zero miserable, and 1,043 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-252).
+
+Round 253 refreshes **Unreal Engine Documentation**. The previous Chromium
+application 403 state did not recur. Both ordinary pairs show the current
+5.9 heading, documentation sidebar, cover illustration and category cards.
+The global Epic navigation and sidebar position still differ. The pairs
+score **2.69% and 3.16%** mean difference, with **7.43%** changed area in
+the repeat (**D10.1.7**). The saved report has **23 poor, zero miserable,
+and 1,044 close** across 1,067 pages.
+[Before and after captures](comparison/repairs.html#round-253).

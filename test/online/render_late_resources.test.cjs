@@ -9,7 +9,8 @@ for (const mode of lateResourceCases) {
     test('snapshot resource completion: ' + mode, async () => {
         const settle = mode === 'zero-window' ? '0' : '1000';
         const {image, log} = await render(mode, lateResourceHtml(mode, origin()), {
-            ...process.env, LAMBDA_POST_LOAD_SETTLE_MS:settle,
+            // frameHeld compares exact performance timestamps even during document loading.
+            ...process.env, LAMBDA_POST_LOAD_SETTLE_MS:settle, LAMBDA_CAPTURE_LOAD_CLOCK:'frozen',
         });
         assert.deepEqual(rgb(image, 40, 40), [0, 128, 0], 'completion must reach the DOM');
         assert.deepEqual(rgb(image, 140, 40), mode === 'failed' || mode === 'detached'

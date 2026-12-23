@@ -2142,7 +2142,11 @@ static void cssom_decl_notify_mutation(CssRule* rule) {
             rule->data.style_rule.declaration_count, rule->pool);
         stringbuf_append_str(buffer, " }");
         String* content = stringbuf_to_string(buffer);
-        if (content) owner->data.generic_rule.content = content->chars;
+        if (content) {
+            owner->data.generic_rule.content = content->chars;
+            // Pending loads and decoded faces still belong to the original rule revision.
+            owner->data.generic_rule.font_face_revision = 0;
+        }
     }
     js_cssom_notify_stylesheet_mutation(owner->stylesheet);
 }

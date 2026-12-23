@@ -6,6 +6,35 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-154"></a>
+
+### LI-154 — Native worker wakes need a shared-loop lifetime check
+
+**Fixed 2026-12-23.** Download completions carry the generation of the
+shared loop that owns their wake handle. Loop retirement drains in-flight
+wakes before freeing the loop. A completion from a retired generation
+cannot wake a replacement loop (**D6.4.1 / D9.1.1v4 / D9.1.2v2**).
+
+All six native loop tests pass, including a worker wake followed by loop
+replacement. Evidence is in Lambda `temp/online-mismatch-20/uv-generation-test.log`.
+[Regression](../lambda-input/test/lib/test_uv_loop_gtest.cpp).
+
+<a id="li-153"></a>
+
+### LI-153 — Invalid container conditions request a geometry probe
+
+**Fixed 2026-12-23.** Container evaluation set the geometry dependency
+flag before testing the condition. It now records the dependency after
+recognizing a supported condition, including in the initial cascade
+before the container provider is available (**D9.1.1v4 / D9.1.3v2**).
+
+The invalid-condition fixture keeps its 40 px witness and eliminates the
+provisional pass. The supported size-query fixture still changes its width
+and inherited style on recascade. The combined release passes 108 focused
+checks. Evidence is in Lambda
+`temp/online-mismatch-20/{invalid-container-before.log,valid-container-focused.log}`.
+[Regression](../test/online/render_relational_mutations.test.cjs).
+
 <a id="li-152"></a>
 
 ### LI-152 — The flex-flow shorthand has no cascade components

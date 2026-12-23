@@ -204,6 +204,11 @@ extern "C" CssFontLoadStatus dom_engine_css_font_load_poll(DomDocument* doc, Css
     return radiant_css_font_load_poll(doc, ui, request);
 }
 
+extern "C" bool dom_engine_css_font_load_check(const CssFontLoad* request) {
+    UiContext* ui = radiant_host_api && dom_get_ui_context ? (UiContext*)dom_get_ui_context() : nullptr;
+    return radiant_css_font_load_check(ui, request);
+}
+
 extern "C" bool dom_engine_css_font_load_face(const CssFontLoad* request, size_t index,
     CssFontLoadFaceInfo* result) {
     return radiant_css_font_load_face(request, index, result);
@@ -2421,13 +2426,9 @@ static void radiant_dom_commit_geometry_layout(DomDocument* doc) {
 RADIANT_C_API Item radiant_dom_get_property(Item elem_item, Item prop_name) {
     DomNode* node = (DomNode*)radiant_dom_unwrap_node(elem_item);
     const char* prop = fn_to_cstr(prop_name);
-    if (node && node->is_element() && dom_is_connected(node) && prop &&
-        (strcmp(prop, "offsetWidth") == 0 || strcmp(prop, "offsetHeight") == 0 ||
-         strcmp(prop, "offsetTop") == 0 || strcmp(prop, "offsetLeft") == 0 ||
-         strcmp(prop, "offsetParent") == 0 || strncmp(prop, "client", 6) == 0 ||
-         strncmp(prop, "scroll", 6) == 0)) {
+    // Scroll methods share a prefix with the CSSOM View geometry accessors.
+    if (node && node->is_element() && dom_property_reads_box_geometry(prop) && dom_is_connected(node)) {
         radiant_dom_commit_geometry_layout(node->as_element()->doc);
-        radiant_dom_has_committed_geometry_snapshot(node->as_element()->doc);
     }
     return dom_get_property_impl(elem_item, prop_name);
 }

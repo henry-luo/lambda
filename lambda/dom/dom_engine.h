@@ -51,6 +51,7 @@ bool dom_engine_exec_command(void* document, const char* command, const char* va
 CssFontLoad* dom_engine_css_font_load_begin(DomDocument* document, const char* font, size_t font_len,
     const char* text, size_t text_len, CssFontLoadStatus* status);
 CssFontLoadStatus dom_engine_css_font_load_poll(DomDocument* document, CssFontLoad* request);
+bool dom_engine_css_font_load_check(const CssFontLoad* request);
 bool dom_engine_css_font_load_face(const CssFontLoad* request, size_t index, CssFontLoadFaceInfo* result);
 void dom_engine_css_font_load_destroy(CssFontLoad* request);
 
@@ -104,7 +105,7 @@ bool dom_engine_element_viewport_origin(DomElement* element, float* x, float* y)
 bool dom_engine_attribute_has_relational_css_dependency(DomDocument* document, const char* name);
 bool dom_engine_attribute_has_css_dependency(DomDocument* document, DomElement* element, const char* name);
 bool dom_engine_inline_style_has_css_dependency(DomDocument* document, DomElement* element,
-    const char* old_value, uint32_t property);
+    const char* old_value);
 bool dom_engine_inner_paint_attribute(DomElement* element, const char* name);
 void dom_engine_publish_inner_paint_attribute_write(DomElement* element, const char* attribute, bool changed);
 void dom_engine_publish_metadata_change(DomDocument* document);
