@@ -284,7 +284,7 @@ static inline void em_mark_boxed_function(MirEmitter* em, MIR_reg_t object,
 
 static inline MIR_reg_t em_function_value(MirEmitter* em, MIR_reg_t address,
         int arity, const char* name, Type* type, bool procedure, bool boxed, uint32_t shape,
-        bool system = false, MIR_reg_t environment = 0, int capture_count = 0) {
+        MIR_reg_t environment = 0, int capture_count = 0) {
     MIR_reg_t object;
     if (environment) {
         object = name && *name
@@ -299,7 +299,7 @@ static inline MIR_reg_t em_function_value(MirEmitter* em, MIR_reg_t address,
             MIR_new_int_op(em->ctx, capture_count)));
     } else {
         object = name && *name
-            ? em_call_3(em, system ? "to_sys_fn_named" : "to_fn_named", MIR_T_P, MIR_T_P, MIR_new_reg_op(em->ctx, address),
+            ? em_call_3(em, "to_fn_named", MIR_T_P, MIR_T_P, MIR_new_reg_op(em->ctx, address),
                 MIR_T_I64, MIR_new_int_op(em->ctx, arity), MIR_T_P, MIR_new_int_op(em->ctx, (intptr_t)name), true)
             : em_call_2(em, "to_fn_n", MIR_T_P, MIR_T_P, MIR_new_reg_op(em->ctx, address),
                 MIR_T_I64, MIR_new_int_op(em->ctx, arity), true);

@@ -98,10 +98,11 @@ static void js_mir_finish_script_turn(Runtime* runtime, Item result) {
     // D6.4.1: callbacks remain part of the active evaluator turn; marking this
     // boundary prevents synchronous layout from handing TLS to another realm.
     RuntimeExecutionScope execution_scope(context);
-    js_event_loop_drain_script_turn(
-        runtime && runtime->dom_doc != NULL,
-        js_dynamic_import_suppress_module_drain <= 0);
-    if (js_batch_execution_mode) return;
+    bool has_document = runtime && runtime->dom_doc;
+    js_event_loop_drain_script_turn(has_document, js_dynamic_import_suppress_module_drain <= 0);
+    // The document host owns the loop. A module evaluated inside a page task
+    // must leave its active timer and later tasks to that host's drain.
+    if (has_document || js_batch_execution_mode) return;
 
     // Process lifecycle is a CLI boundary, not a per-test boundary; batch
     // workers skip it while direct and cached non-batch entries share it.

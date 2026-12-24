@@ -7,6 +7,7 @@
   "event_interval_ms":0,
   "events":[
     {"type":"script","js":"audioSceneRequest('open')"},
+    {"type":"assert_script","js":"sceneAudio?.clips.length===1&&sceneAudio.clips[0].id==='tone'"},
     {"type":"script","js":"audioSceneCue('queue')"},
     {"type":"assert_script","js":"sceneAudio.cue_pending.length===4&&sceneAudio.sources[0].armed&&typeof sceneAudio.audio_frame==='bigint'&&sceneAudio.cue_receipt[0]===1n&&sceneAudio.sources[0].state==='ready'"},
     {"type":"script","js":"sceneAudio.cue_pending[0].requested=999n;audioSceneCue('retry')"},
@@ -21,7 +22,8 @@
     {"type":"advance_time","ms":30,"steps":3},
     {"type":"script","js":"audioSceneRequest('read')"},
     {"type":"assert_script","js":"sceneAudio.cue_pending.length===1&&sceneAudio.sources[0].state==='ready'"},
-    {"type":"script","js":"audioSceneCue('release')"},
+    {"type":"script","js":"sceneAudio=null;audioSceneCue('release')"},
+    {"type":"assert_script","js":"sceneAudio!==null"},
     {"type":"advance_time","ms":20,"steps":2},
     {"type":"script","js":"audioSceneRequest('read')"},
     {"type":"assert_script","js":"sceneAudio.cue_pending.length===0&&sceneAudio.cue_history.length===5&&sceneAudio.sources[0].state==='playing'&&sceneAudio.sources[0].pitch===1&&!sceneAudio.sources[0].pitch_follow"},

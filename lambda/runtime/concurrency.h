@@ -15,6 +15,7 @@ extern "C" {
 typedef struct LambdaScheduler LambdaScheduler;
 typedef struct LambdaTask LambdaTask;
 typedef struct LambdaTaskScope LambdaTaskScope;
+struct uv_loop_s;
 typedef void (*LambdaTaskCompletionFn)(LambdaTask* task, Item result, void* data);
 typedef void (*LambdaTaskObserverDestroyFn)(void* data);
 typedef void (*LambdaTaskAttachmentReleaseFn)(void* data);
@@ -36,6 +37,8 @@ typedef enum LambdaSendStatus {
 } LambdaSendStatus;
 
 LambdaScheduler* lambda_scheduler_create(int mailbox_capacity);
+// JS and document hosts explicitly lend the reactor they already pump.
+LambdaScheduler* lambda_scheduler_create_hosted(int mailbox_capacity);
 void lambda_scheduler_destroy(LambdaScheduler* scheduler);
 int lambda_scheduler_run_one(LambdaScheduler* scheduler);
 int lambda_scheduler_run_ready(LambdaScheduler* scheduler);
@@ -66,6 +69,8 @@ bool lambda_task_handle_is(Item item);
 #endif
 LambdaTask* lambda_task_from_handle(Item item);
 LambdaTaskState lambda_task_state(const LambdaTask* task);
+// native handles tied to a task must use its scheduler's reactor.
+struct uv_loop_s* lambda_task_uv_loop(const LambdaTask* task);
 Item lambda_task_result(const LambdaTask* task);
 bool lambda_task_cancel_requested(const LambdaTask* task);
 bool lambda_task_set_cleanup_masked(LambdaTask* task, bool masked);
@@ -177,6 +182,7 @@ const int* lambda_offload_cancel_flag(const LambdaOffload* job);
 // Closing a waiter a task is parked on wakes that task with an error.
 typedef struct LambdaSocketWaiter LambdaSocketWaiter;
 LambdaSocketWaiter* lambda_socket_waiter_new(uint64_t socket);
+struct uv_loop_s* lambda_socket_waiter_uv_loop(const LambdaSocketWaiter* waiter);
 int lambda_socket_waiter_wait(LambdaSocketWaiter* waiter, bool writable, int64_t timeout_ms, Item* error);
 void lambda_socket_waiter_close(LambdaSocketWaiter* waiter);
 // The task running now: the root task on the base stack, NULL elsewhere

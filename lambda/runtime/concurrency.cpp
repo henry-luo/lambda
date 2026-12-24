@@ -259,6 +259,8 @@ struct LambdaScheduler {
     bool draining;
     bool document_shutdown;
     bool document_joining;
+    LambdaUvLoop* owned_loop;
+    uv_loop_t* loop;
     uv_async_t wake;
     bool wake_initialized;
     bool wake_refed;
@@ -267,25 +269,19 @@ struct LambdaScheduler {
 
 static char task_handle_brand;
 static thread_local LambdaScheduler* attached_scheduler;
-static thread_local LambdaUvLoop* worker_loop;
-static thread_local bool worker_polling;
 
-static bool scheduler_loop_running() {
-    return worker_loop ? worker_polling : lambda_uv_is_running();
+static bool scheduler_loop_running(const LambdaScheduler* scheduler) {
+    return scheduler->owned_loop ? lambda_uv_instance_is_running(scheduler->owned_loop)
+        : lambda_uv_is_running();
 }
 
-static void scheduler_loop_run(uv_run_mode mode) {
-    if (!worker_loop) {
-        lambda_uv_run_loop(lambda_uv_loop(), mode);
-        return;
-    }
-    worker_polling = true;
-    lambda_uv_instance_run(worker_loop, mode);
-    worker_polling = false;
+static void scheduler_loop_run(LambdaScheduler* scheduler, uv_run_mode mode) {
+    if (scheduler->owned_loop) lambda_uv_instance_run(scheduler->owned_loop, mode);
+    else lambda_uv_run_loop(scheduler->loop, mode);
 }
 
-static uv_loop_t* scheduler_loop() {
-    return worker_loop ? lambda_uv_instance_loop(worker_loop) : lambda_uv_loop();
+extern "C" uv_loop_t* lambda_task_uv_loop(const LambdaTask* task) {
+    return task ? task->scheduler->loop : NULL;
 }
 // The UI layer's answer to "which document is running Lambda code now", null
 // when none is (a script, the REPL); S13.3.1v2's `owner: 'document'` needs one.
@@ -618,7 +614,7 @@ static void file_read_close(LambdaFileRead* read) {
         return;
     }
     read->request.data = read;
-    int status = uv_fs_close(scheduler_loop(), &read->request,
+    int status = uv_fs_close(read->task->scheduler->loop, &read->request,
         read->file, file_read_close_cb);
     if (status < 0) {
         uv_fs_req_cleanup(&read->request);
@@ -653,7 +649,7 @@ static void file_read_stat_cb(uv_fs_t* request) {
     }
     uv_buf_t buffer = uv_buf_init(read->bytes, (unsigned int)file_size);
     read->request.data = read;
-    int status = uv_fs_read(scheduler_loop(), &read->request, read->file,
+    int status = uv_fs_read(read->task->scheduler->loop, &read->request, read->file,
         &buffer, 1, 0, file_read_read_cb);
     if (status < 0) {
         uv_fs_req_cleanup(&read->request);
@@ -673,7 +669,7 @@ static void file_read_open_cb(uv_fs_t* request) {
     }
     read->file = open_result;
     read->request.data = read;
-    int status = uv_fs_fstat(scheduler_loop(), &read->request,
+    int status = uv_fs_fstat(read->task->scheduler->loop, &read->request,
         read->file, file_read_stat_cb);
     if (status < 0) {
         uv_fs_req_cleanup(&read->request);
@@ -710,13 +706,12 @@ static void wake_waiters(LambdaTask* target) {
 
 static bool task_timer_start(LambdaTask* task, uint64_t timeout_ms, bool timeout_error) {
     if (!task || timeout_ms == 0) return false;
-    if (!scheduler_loop() && lambda_uv_init() != 0) return false;
     LambdaTaskTimer* timer = (LambdaTaskTimer*)mem_calloc(
         1, sizeof(LambdaTaskTimer), MEM_CAT_EVAL);
     if (!timer) return false;
     timer->task = task;
     timer->timeout_error = timeout_error;
-    if (uv_timer_init(scheduler_loop(), &timer->timer) != 0) {
+    if (uv_timer_init(task->scheduler->loop, &timer->timer) != 0) {
         mem_free(timer);
         return false;
     }
@@ -772,23 +767,30 @@ static bool task_wait_targets(LambdaTask* waiter, LambdaTask** targets, int coun
     return true;
 }
 
-static void scheduler_uv_drain(void) {
-    if (attached_scheduler) lambda_scheduler_run_ready(attached_scheduler);
+static void scheduler_owned_checkpoint(void* data) {
+    lambda_scheduler_run_ready((LambdaScheduler*)data);
+}
+
+static void scheduler_hosted_checkpoint(void) {
+    LambdaScheduler* scheduler = context ? context->scheduler : NULL;
+    if (scheduler && !scheduler->owned_loop) lambda_scheduler_run_ready(scheduler);
 }
 
 static const uint64_t scheduler_watchdog_ms = 5000;
 
-extern "C" LambdaScheduler* lambda_scheduler_create(int mailbox_capacity) {
-    // The scheduler owns pure-Lambda loop readiness from its first task. If
-    // initialization waits for a child timer, an initial drain can observe a
-    // null loop and stop before that child ever gets its first poll.
-    if (!scheduler_loop() && lambda_uv_init() != 0) {
-        log_error("concurrency scheduler: failed to initialize uv loop");
-        return NULL;
-    }
+static LambdaScheduler* scheduler_create(int mailbox_capacity, bool hosted) {
     LambdaScheduler* scheduler = (LambdaScheduler*)mem_calloc(
         1, sizeof(LambdaScheduler), MEM_CAT_EVAL);
     if (!scheduler) return NULL;
+    // Independent evaluators must own their handle lists, including the wake
+    // handle closed during teardown. Only the JS/document host lends a loop.
+    int status = hosted ? lambda_uv_init() : lambda_uv_instance_create(&scheduler->owned_loop);
+    if (status != 0) {
+        mem_free(scheduler);
+        log_error("concurrency scheduler: failed to initialize uv loop");
+        return NULL;
+    }
+    scheduler->loop = hosted ? lambda_uv_loop() : lambda_uv_instance_loop(scheduler->owned_loop);
     scheduler->owner = context;
     queue_init(&scheduler->run_queue);
     scheduler->mailbox_capacity = mailbox_capacity > 0
@@ -805,10 +807,10 @@ extern "C" LambdaScheduler* lambda_scheduler_create(int mailbox_capacity) {
             scheduler->root_wait_watchdog_ms = interval;
         }
     }
-    if (uv_async_init(scheduler_loop(), &scheduler->wake, [](uv_async_t* handle) {
-            LambdaScheduler* ready = handle ? (LambdaScheduler*)handle->data : NULL;
-            if (ready) lambda_scheduler_run_ready(ready);
-        }) != 0) {
+    // a wake only interrupts poll. Run ready tasks in the check phase after
+    // the loop's microtask drain (D7.5.1).
+    if (uv_async_init(scheduler->loop, &scheduler->wake, [](uv_async_t*) {}) != 0) {
+        if (scheduler->owned_loop) lambda_uv_instance_destroy(scheduler->owned_loop);
         mem_free(scheduler);
         log_error("concurrency scheduler: failed to initialize wake handle");
         return NULL;
@@ -817,14 +819,24 @@ extern "C" LambdaScheduler* lambda_scheduler_create(int mailbox_capacity) {
     scheduler->wake_initialized = true;
     uv_unref((uv_handle_t*)&scheduler->wake);
     attached_scheduler = scheduler;
-    if (!worker_loop) lambda_uv_set_task_drain(scheduler_uv_drain);
+    if (hosted) lambda_uv_set_task_drain(scheduler_hosted_checkpoint);
+    else lambda_uv_instance_set_drains(scheduler->owned_loop, NULL,
+        scheduler_owned_checkpoint, scheduler);
     log_debug("concurrency scheduler: created mailbox_capacity=%d",
         scheduler->mailbox_capacity);
     return scheduler;
 }
 
-static bool scheduler_poll_teardown(EvalContext* owner, uv_run_mode mode) {
-    scheduler_loop_run(mode);
+extern "C" LambdaScheduler* lambda_scheduler_create(int mailbox_capacity) {
+    return scheduler_create(mailbox_capacity, false);
+}
+
+extern "C" LambdaScheduler* lambda_scheduler_create_hosted(int mailbox_capacity) {
+    return scheduler_create(mailbox_capacity, true);
+}
+
+static bool scheduler_poll_teardown(LambdaScheduler* scheduler, EvalContext* owner, uv_run_mode mode) {
+    scheduler_loop_run(scheduler, mode);
     // shared-loop callbacks can bind another document; teardown must return to its precise root owner.
     if (owner && context != owner && !js_runtime_context_enter_turn(owner->runtime, owner)) {
         log_error("scheduler-teardown: could not restore the retiring evaluator");
@@ -841,7 +853,6 @@ extern "C" void lambda_scheduler_destroy(LambdaScheduler* scheduler) {
     EvalContext* teardown_owner = context;
     if (attached_scheduler == scheduler) {
         attached_scheduler = NULL;
-        if (!worker_loop) lambda_uv_set_task_drain(NULL);
     }
     // Unlink wait groups while every target record is still alive. Freeing a
     // target first would leave another task's wait-group link pointing at it.
@@ -870,7 +881,7 @@ extern "C" void lambda_scheduler_destroy(LambdaScheduler* scheduler) {
                 break;
             }
         }
-        if (pending_file_read && !scheduler_poll_teardown(teardown_owner, UV_RUN_ONCE)) return;
+        if (pending_file_read && !scheduler_poll_teardown(scheduler, teardown_owner, UV_RUN_ONCE)) return;
     }
     LambdaTask* task = scheduler->all_tasks;
     while (task) {
@@ -906,7 +917,7 @@ extern "C" void lambda_scheduler_destroy(LambdaScheduler* scheduler) {
             if (job->ops->release) job->ops->release(job->data);
             offload_release(job, false);
             while (!job->wake_closed) {
-                if (!scheduler_poll_teardown(teardown_owner, UV_RUN_NOWAIT)) {
+                if (!scheduler_poll_teardown(scheduler, teardown_owner, UV_RUN_NOWAIT)) {
                     job->free_on_close = true;
                     job = NULL;
                     break;
@@ -927,7 +938,14 @@ extern "C" void lambda_scheduler_destroy(LambdaScheduler* scheduler) {
             if (owner) owner->wake_closed = true;
         });
         while (!scheduler->wake_closed)
-            if (!scheduler_poll_teardown(teardown_owner, UV_RUN_NOWAIT)) return;
+            if (!scheduler_poll_teardown(scheduler, teardown_owner, UV_RUN_NOWAIT)) return;
+    }
+    if (scheduler->owned_loop) {
+        // Closing callbacks for ports and timers can remain after the wake
+        // closes. Finish that turn before retiring the provider.
+        scheduler_loop_run(scheduler, UV_RUN_NOWAIT);
+        if (lambda_uv_instance_destroy(scheduler->owned_loop) != 0)
+            log_error("concurrency scheduler: owned loop still has outstanding handles");
     }
     // Every task's activation is gone; keep no pooled stacks past the scheduler.
     activation_release_pool();
@@ -936,6 +954,8 @@ extern "C" void lambda_scheduler_destroy(LambdaScheduler* scheduler) {
         scheduler->document_guards = guard->next;
         mem_free(guard);
     }
+    if (scheduler->owner && scheduler->owner->scheduler == scheduler)
+        scheduler->owner->scheduler = NULL;
     mem_free(scheduler);
     log_debug("concurrency scheduler: destroyed");
 }
@@ -1123,7 +1143,7 @@ static bool scheduler_loop_busy(uv_loop_t* loop, uv_timer_t* watchdog) {
 static bool scheduler_settle_weak(LambdaScheduler* scheduler) {
     if (scheduler_drain_live(scheduler) != 0 || scheduler->weak_count == 0) return false;
     int before = scheduler->weak_count;
-    if (worker_loop) lambda_uv_instance_checkpoint(worker_loop);
+    if (scheduler->owned_loop) lambda_uv_instance_checkpoint(scheduler->owned_loop);
     else lambda_uv_checkpoint();
     if (scheduler->weak_count != before || scheduler->run_queue.first) return true;
     if (scheduler_has_heap()) heap_gc_collect();
@@ -1136,7 +1156,9 @@ static bool scheduler_settle_weak(LambdaScheduler* scheduler) {
 static int scheduler_run_until(LambdaScheduler* scheduler, LambdaTask* awaited) {
     if (!scheduler) return 0;
     uint64_t watchdog_ms = awaited ? scheduler->root_wait_watchdog_ms : scheduler_watchdog_ms;
-    uv_loop_t* loop = scheduler_loop();
+    uv_loop_t* loop = scheduler->loop;
+    bool worker = scheduler->owner && scheduler->owner->runtime &&
+        scheduler->owner->runtime->thread_worker;
     LambdaDrainWatchdogState watchdog_state = {false, false};
     uv_timer_t watchdog;
     bool watchdog_initialized = false;
@@ -1173,7 +1195,7 @@ static int scheduler_run_until(LambdaScheduler* scheduler, LambdaTask* awaited) 
                 watchdog_started = true;
             }
         }
-        scheduler_loop_run(UV_RUN_ONCE);
+        scheduler_loop_run(scheduler, UV_RUN_ONCE);
         if (scheduler_run_satisfied(scheduler, awaited)) break;
         // A root task's wait is stuck only when nothing but this watchdog
         // keeps the loop alive. A timer, an offloaded job or a child process
@@ -1182,7 +1204,7 @@ static int scheduler_run_until(LambdaScheduler* scheduler, LambdaTask* awaited) 
         // == NULL) keeps its documented bound (Lambda_Design_Concurrency §12.4).
         // An isolated procedure can still receive a message from its parent
         // after five seconds. Its referenced port is a live event source.
-        if ((awaited || worker_loop) && watchdog_state.fired && scheduler_loop_busy(loop, &watchdog)) {
+        if ((awaited || worker) && watchdog_state.fired && scheduler_loop_busy(loop, &watchdog)) {
             watchdog_state.fired = false;
             watchdog_state.grace_turn = false;
             uv_timer_start(&watchdog, scheduler_drain_watchdog_cb, watchdog_ms, 0);
@@ -1194,7 +1216,7 @@ static int scheduler_run_until(LambdaScheduler* scheduler, LambdaTask* awaited) 
         if (!uv_is_closing((uv_handle_t*)&watchdog)) {
             uv_close((uv_handle_t*)&watchdog, NULL);
         }
-        scheduler_loop_run(UV_RUN_NOWAIT);
+        scheduler_loop_run(scheduler, UV_RUN_NOWAIT);
     }
     // Weak registrations that nothing can settle never fail a drain.
     if (!awaited && scheduler_drain_live(scheduler) == 0 && scheduler->weak_count > 0) {
@@ -1685,7 +1707,7 @@ extern "C" bool lambda_document_tasks_detach_joined(LambdaScheduler* scheduler, 
 }
 
 static bool scheduler_join_document_work(LambdaScheduler* scheduler, void* document) {
-    uv_loop_t* loop = scheduler_loop();
+    uv_loop_t* loop = scheduler->loop;
     while (document ? document_tasks_pending(scheduler, document) : scheduler->document_live > 0) {
         int ran = lambda_scheduler_run_ready(scheduler);
         if (!(document ? document_tasks_pending(scheduler, document) : scheduler->document_live > 0)) break;
@@ -1694,7 +1716,8 @@ static bool scheduler_join_document_work(LambdaScheduler* scheduler, void* docum
             log_error("scheduler-document-join: document cleanup cannot make progress");
             return false;
         }
-        if (!scheduler_poll_teardown(scheduler->owner, ran > 0 ? UV_RUN_NOWAIT : UV_RUN_ONCE)) return false;
+        if (!scheduler_poll_teardown(scheduler, scheduler->owner,
+                ran > 0 ? UV_RUN_NOWAIT : UV_RUN_ONCE)) return false;
     }
     return true;
 }
@@ -1704,7 +1727,7 @@ extern "C" LambdaDocumentJoinProgress lambda_document_tasks_progress(LambdaSched
     if (!lambda_document_lifetime_guard_owns(guard, document) ||
             !scheduler || !context || scheduler->owner != context || scheduler->document_joining ||
             scheduler->draining || scheduler->current || activation_current() || context->execution_depth ||
-            scheduler_loop_running())
+            scheduler_loop_running(scheduler))
         return LAMBDA_DOCUMENT_JOIN_ERROR;
     if (lambda_document_tasks_cancel(scheduler, document) < 0) return LAMBDA_DOCUMENT_JOIN_ERROR;
     scheduler->document_joining = true;
@@ -1734,7 +1757,7 @@ static int document_tasks_join(LambdaScheduler* scheduler, void* document) {
     if (released < 0) return -1;
     // Cancellation is safe on an active stack; driving or detaching its owner is not.
     if (scheduler->draining || scheduler->current || activation_current() || context->execution_depth ||
-            scheduler_loop_running()) return -1;
+            scheduler_loop_running(scheduler)) return -1;
     scheduler->document_joining = true;
     bool joined = scheduler_join_document_work(scheduler, document);
     scheduler->document_joining = false;
@@ -1749,7 +1772,7 @@ extern "C" bool lambda_document_tasks_join_guarded(LambdaScheduler* scheduler, v
 static bool scheduler_document_shutdown_begin(LambdaScheduler* scheduler) {
     if (!scheduler || scheduler->owner != context || scheduler->draining ||
             scheduler->document_joining || scheduler->document_guards ||
-            scheduler->current || activation_current() || scheduler_loop_running()) return false;
+            scheduler->current || activation_current() || scheduler_loop_running(scheduler)) return false;
     // A document host must release its guard before this scheduler can retire.
     // The scheduler-wide gate also covers documents with no existing tasks.
     scheduler->document_shutdown = true;
@@ -2116,7 +2139,7 @@ extern "C" Item pn_io_read(Item target) {
             "io.read path allocation failed", NULL));
     }
     read->request.data = read;
-    int status = uv_fs_open(scheduler_loop(), &read->request, read->path,
+    int status = uv_fs_open(task->scheduler->loop, &read->request, read->path,
         O_RDONLY, 0, file_read_open_cb);
     if (status < 0) {
         uv_fs_req_cleanup(&read->request);
@@ -2239,15 +2262,21 @@ static int socket_waiter_arm(LambdaSocketWaiter* waiter) {
 }
 
 extern "C" LambdaSocketWaiter* lambda_socket_waiter_new(uint64_t socket) {
-    if (!scheduler_loop() && lambda_uv_init() != 0) return NULL;
+    LambdaScheduler* scheduler = context ? context->scheduler : NULL;
+    if (!scheduler && lambda_uv_init() != 0) return NULL;
+    uv_loop_t* loop = scheduler ? scheduler->loop : lambda_uv_loop();
     LambdaSocketWaiter* waiter = (LambdaSocketWaiter*)mem_calloc(1, sizeof(LambdaSocketWaiter), MEM_CAT_EVAL);
     if (!waiter) return NULL;
-    if (uv_poll_init_socket(scheduler_loop(), &waiter->poll, (uv_os_sock_t)socket) != 0) {
+    if (uv_poll_init_socket(loop, &waiter->poll, (uv_os_sock_t)socket) != 0) {
         mem_free(waiter);
         return NULL;
     }
     waiter->poll.data = waiter;
     return waiter;
+}
+
+extern "C" uv_loop_t* lambda_socket_waiter_uv_loop(const LambdaSocketWaiter* waiter) {
+    return waiter ? waiter->poll.loop : NULL;
 }
 
 extern "C" int lambda_socket_waiter_wait(LambdaSocketWaiter* waiter, bool writable,
@@ -2333,9 +2362,6 @@ extern "C" Item lambda_task_offload(const LambdaOffloadOps* ops, void* data, int
         return task_error(ERR_INVALID_OPERATION, "offload requires a running procedure");
     }
     if (task_cancel_pending(task)) return task_cancelled_error();
-    if (!scheduler_loop() && lambda_uv_init() != 0) {
-        return task_error(ERR_INVALID_STATE, "offload requires the event loop");
-    }
     LambdaOffload* job = (LambdaOffload*)mem_calloc(1, sizeof(LambdaOffload), MEM_CAT_EVAL);
     if (!job) return task_error(ERR_OUT_OF_MEMORY, "offload allocation failed");
     job->task = task;
@@ -2344,7 +2370,7 @@ extern "C" Item lambda_task_offload(const LambdaOffloadOps* ops, void* data, int
     job->progress_ms = progress_ms;
     job->work.data = job;
     job->wake.data = job;
-    if (uv_async_init(scheduler_loop(), &job->wake, [](uv_async_t* handle) {
+    if (uv_async_init(task->scheduler->loop, &job->wake, [](uv_async_t* handle) {
             LambdaOffload* job = (LambdaOffload*)handle->data;
             if (!job || job->done) return;
             if (job->cancel_started && !job->cancel_joined &&
@@ -2363,7 +2389,7 @@ extern "C" Item lambda_task_offload(const LambdaOffloadOps* ops, void* data, int
     }
     // the work request keeps the loop alive; the wake handle must not outlast it
     uv_unref((uv_handle_t*)&job->wake);
-    int status = uv_queue_work(scheduler_loop(), &job->work, [](uv_work_t* request) {
+    int status = uv_queue_work(task->scheduler->loop, &job->work, [](uv_work_t* request) {
         LambdaOffload* job = (LambdaOffload*)request->data;
         job->ops->run(job, job->data);
     }, [](uv_work_t* request, int status) {

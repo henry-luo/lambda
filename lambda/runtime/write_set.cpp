@@ -8,6 +8,7 @@
 #include "../lambda.hpp"
 #include "lib/arraylist.h"
 #include "lib/log.h"
+#include "lib/ownership.hpp"
 #include "lambda-number-runtime.hpp"
 #include "lambda-root-frame.hpp"
 // The write set outlives its statements, so its recorded values are registered
@@ -142,29 +143,29 @@ bool write_set_record(const WriteEdit* edit) {
     }
     if (!state->edits) state->edits = arraylist_new(8);
     if (!state->edits) { set_runtime_error(ERR_OUT_OF_MEMORY, "write set allocation failed"); return false; }
-    WriteEdit* owned = (WriteEdit*)mem_calloc(1, sizeof(WriteEdit), MEM_CAT_EVAL);
-    if (!owned) return false;
-    *owned = *edit;
-    if (edit->key_name) {
-        owned->key_name = (char*)mem_calloc(1, edit->key_name_length + 1, MEM_CAT_EVAL);
-        if (!owned->key_name) { mem_free(owned); return false; }
-        memcpy(owned->key_name, edit->key_name, edit->key_name_length);
+    {
+        lam::Temp<WriteEdit> owned((WriteEdit*)mem_calloc(1, sizeof(WriteEdit), MEM_CAT_EVAL));
+        if (!owned) return false;
+        *owned = *edit;
+        lam::Temp<char> key_name;
+        if (edit->key_name) {
+            key_name = lam::temp_array_zero<char>(edit->key_name_length + 1, MEM_CAT_EVAL);
+            if (!key_name) return false;
+            memcpy(key_name.get(), edit->key_name, edit->key_name_length);
+            owned->key_name = key_name.get();
+        }
+        // the log holds the value until commit, after this statement's frame.
+        PendingPersistentRoot root(state->owner, &owned->value.item);
+        if (root.valid() && arraylist_append(state->edits, owned.get())) {
+            root.commit();
+            owned.release();
+            key_name.release();
+            // PTH63v2: a CRUD statement outside an open block commits at once.
+            return state->transaction_open || write_set_commit();
+        }
     }
-    // The recorded value outlives its statement -- inside `open` it waits until
-    // the block's commit -- and the log is not otherwise reachable from the
-    // collector, so each entry's value is a root until the set is applied.
-    bool rooted = heap_register_gc_root_for(state->owner, &owned->value.item);
-    if (!rooted || !arraylist_append(state->edits, owned)) {
-        if (rooted) heap_unregister_gc_root_for(state->owner, &owned->value.item);
-        mem_free(owned->key_name); mem_free(owned);
-        set_runtime_error(ERR_OUT_OF_MEMORY, "write set root allocation failed");
-        return false;
-    }
-    // PTH63v2: outside any `open`, a CRUD statement is a one-statement
-    // transaction that autocommits at once — the shell case, with no pending
-    // state to remember.
-    if (!state->transaction_open) return write_set_commit();
-    return true;
+    set_runtime_error(ERR_OUT_OF_MEMORY, "write set root allocation failed");
+    return false;
 }
 
 // ---------------------------------------------------------------------------

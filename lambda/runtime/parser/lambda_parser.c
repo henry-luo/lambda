@@ -173,6 +173,8 @@ static const char* const error_block_body_open = "expected '{' after block";
 static const char* const error_block_body_close = "expected '}' after block";
 static const char* const error_expected_relative_import_component = "expected a relative import component";
 static const char* const error_expected_import_module = "expected an import module";
+static const char* const error_import_namespace_alias =
+    "a quoted namespace needs an import alias; use a dotted path to import a module";
 static const char* const error_expected_import_component = "expected an import component";
 static const char* const error_import_separator = "import paths separate names with '.'";
 static const char* const error_import_rooted = "rooted import paths ('/') are reserved; use '.' or '~~' for a relative module";
@@ -2917,6 +2919,10 @@ static LambdaParseValue parse_statement(LambdaRdParser* parser) {
                 alias = parser->current;
                 parser_advance(parser);
                 parser_advance(parser);
+            }
+            // A quoted import target declares a namespace through its alias.
+            if (parser->current.kind == LAMBDA_TOK_SYMBOL && alias.kind == LAMBDA_TOK_EOF) {
+                return parser_fail(parser, error_import_namespace_alias, LAMBDA_TOK_IDENTIFIER);
             }
             LambdaToken module_first, module_last;
             if (!parser_parse_import_module(parser, &module_first, &module_last)) return 0;

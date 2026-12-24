@@ -6,6 +6,12 @@ const {captureBrowser,parseOptions}=require('./capture_snapshots.cjs');
 const {pngLibrary}=require('./compare_snapshots.cjs');
 const render=renderFixtures('load-frames'),origin=serveFixtureResources(serveLoadClock);
 
+test('elapsed rendering gets a frame between ready async script tasks', async () => {
+    const {log} = await render('ready-async', {url: origin() + '/ready-async'}, {...process.env,
+        LAMBDA_POST_LOAD_SETTLE_MS: '1000', LAMBDA_CAPTURE_LOAD_CLOCK: 'elapsed'});
+    assert.deepEqual(loggedResult(log, 'READY_ASYNC_FRAMES'), {events: ['first', 'frame', 'second']});
+});
+
 function checkFrames(log,mode,browser=false) {
     const result=loggedResult(log,'LOAD_FRAMES_RESULT');
     console.log('LOAD_FRAMES_CHECK',mode,browser?'Chromium':'native',JSON.stringify(result));

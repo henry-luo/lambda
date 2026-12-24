@@ -33,6 +33,7 @@ extern __thread EvalContext* context;
 namespace {
 
 struct ShellOutput {
+    uv_loop_t* loop;
     LambdaTask* owner;
     LambdaTask* waiter;
     LambdaTask* writer_waiter;
@@ -133,7 +134,7 @@ void close_handle(uv_handle_t* handle) {
 int protect_pipe_writes(ShellOutput* output) {
 #ifdef SIGPIPE
     if (output->sigpipe_protected) return 0;
-    int status = uv_signal_init(lambda_uv_loop(), &output->sigpipe_watcher);
+    int status = uv_signal_init(output->loop, &output->sigpipe_watcher);
     if (status < 0) return status;
     output->sigpipe_watcher.data = output;
     ++output->refs;
@@ -269,9 +270,11 @@ Item register_output(LambdaTask* task, ShellOutput* output) {
     return held.get();
 }
 
-ShellOutput* new_output() {
+ShellOutput* new_output(LambdaTask* task) {
     ShellOutput* output = (ShellOutput*)mem_calloc(1, sizeof(ShellOutput), MEM_CAT_EVAL);
     if (output) {
+        // process, pipe and timeout callbacks resume the task on its reactor.
+        output->loop = lambda_task_uv_loop(task);
         output->output = -1;
         output->refs = 1;
         output->source = output->callback = output->pipe_root = output->pipe_error = output->feed_error = ItemNull;
@@ -307,7 +310,7 @@ void deadline_expired(uv_timer_t* timer) {
 
 int start_deadline(ShellOutput* stage, uint64_t limit_ms) {
     if (!limit_ms) return 0;
-    int status = uv_timer_init(lambda_uv_loop(), &stage->deadline);
+    int status = uv_timer_init(stage->loop, &stage->deadline);
     if (status < 0) return status;
     stage->deadline_ready = true;
     stage->deadline.data = stage;
@@ -338,7 +341,7 @@ void process_exit(uv_process_t* process, int64_t code, int signal) {
 }
 
 int attach_pipe(uv_pipe_t* pipe, ShellOutput* output, uv_file* file) {
-    int status = uv_pipe_init(lambda_uv_loop(), pipe, 0);
+    int status = uv_pipe_init(output->loop, pipe, 0);
     if (status < 0) return status;
     pipe->data = output;
     ++output->refs;
@@ -693,7 +696,7 @@ extern "C" Item fn_shell_record_stage(Item source, Item callback, Item root, Ite
     RootFrame roots(4);
     Rooted<Item> source_root(roots, source), callable(roots, callback);
     Rooted<Item> context_root(roots, root), error_root(roots, caught);
-    ShellOutput* output = new_output();
+    ShellOutput* output = new_output(task);
     if (!output) return ItemError;
     Item result = register_output(task, output);
     if (!item_is_error(result)) {
@@ -719,7 +722,7 @@ extern "C" Item pn_shell_stdin() {
     if (lambda_dry_run_enabled()) return ItemNull;
     LambdaTask* task = lambda_task_running();
     if (!task) return ItemError;
-    ShellOutput* output = new_output();
+    ShellOutput* output = new_output(task);
     if (!output) return ItemError;
     output->inherited_stdin = true;
 #ifdef _WIN32
@@ -744,7 +747,6 @@ extern "C" Item pn_shell_start(Item source, Item program, Item arguments, Item e
     LambdaTask* task = lambda_task_running();
     if (!task || lambda_task_cancel_requested(task))
         return io_fs_error(ERR_CANCELLED, "shell: owning task cancelled");
-    if (!lambda_uv_loop() && lambda_uv_init() != 0) return ItemError;
     int64_t limit_ms = 0;
     if (get_type_id(timeout) != LMD_TYPE_NULL &&
             (!lambda_read_milliseconds(timeout, &limit_ms) || limit_ms < 0))
@@ -758,7 +760,7 @@ extern "C" Item pn_shell_start(Item source, Item program, Item arguments, Item e
     int64_t length = iter_len(args.get(), NULL, LOOP_KEY_ALL);
     if (length > INT_MAX - 2) return ItemError;
     char** argv = (char**)mem_calloc((size_t)length + 2, sizeof(char*), MEM_CAT_EVAL);
-    ShellOutput* output = new_output();
+    ShellOutput* output = new_output(task);
     if (!argv || !output) {
         if (output) release_output(output);
         mem_free(argv);
@@ -835,7 +837,7 @@ extern "C" Item pn_shell_start(Item source, Item program, Item arguments, Item e
         options.stdio = streams;
         options.stdio_count = 3;
         output->process.data = output;
-        int status = uv_spawn(lambda_uv_loop(), &output->process, &options);
+        int status = uv_spawn(output->loop, &output->process, &options);
         ++output->refs;
         if (status < 0) {
             close_handle((uv_handle_t*)&output->process);

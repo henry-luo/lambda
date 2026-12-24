@@ -195,6 +195,22 @@ TEST_F(AstValidatorTest, ImportedSchemaOwnersSurviveRegistryDestruction) {
     EXPECT_NE(strstr(report->chars, "Expected type 'int', but got 'string'"), nullptr);
 }
 
+TEST_F(AstValidatorTest, SelectsRootFromCurrentSchemaDeclarations) {
+    const char* root = nullptr;
+    ASSERT_EQ(validator->load_schema(
+        "pub type Document = {count: int}\ntype Helper = string\n",
+        nullptr, nullptr, &root), 0);
+    EXPECT_STREQ(root, "Document");
+    // Comments, strings and declarations from previous loads cannot select a root.
+    ASSERT_EQ(validator->load_schema(
+        "// type Document = bool\ntype Leaf = int\npub type Result = {leaf: Leaf}\n"
+        "let note = \"type Unrelated = null\"\n",
+        nullptr, nullptr, &root), 0);
+    EXPECT_STREQ(root, "Result");
+    ASSERT_EQ(validator->load_schema("type Scalar = int\n", "Scalar", nullptr, &root), 0);
+    EXPECT_STREQ(root, "Scalar");
+}
+
 // ==================== Phase 1 Tests: Primitive Type Validation ====================
 
 TEST_F(AstValidatorTest, ValidateStringSuccess) {

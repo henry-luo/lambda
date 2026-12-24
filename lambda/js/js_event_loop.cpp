@@ -13,6 +13,7 @@
 #include "../dom/dom_engine.h"
 #include "../dom/dom_observers.h"
 #include "lambda/input/css/dom_element.hpp"
+#include "lambda/network/network_resource_manager.h"
 #include "js_runtime.h"
 #include "js_runtime_state.hpp"
 #include "js_interp.hpp"
@@ -1051,7 +1052,7 @@ static int virtual_clock_advance_slice(double target_ms, bool animation_frame) {
     return progress;
 }
 
-static int virtual_clock_wait_native_until(uint64_t deadline_ns);
+static int virtual_clock_wait_native_until(uint64_t deadline_ns, bool* had_work);
 
 static int virtual_clock_advance(double delta_ms, int frame_steps,
                                  uint64_t native_deadline_ns) {
@@ -1074,17 +1075,23 @@ static int virtual_clock_advance(double delta_ms, int frame_steps,
     }
 
     int progress = 0;
+    uint64_t slice_deadline_ns = 0;
     for (int frame = 1; frame <= frames; frame++) {
         double slice_ms = start_ms + delta_ms * ((double)frame / (double)frames);
         double slice_duration_ms = slice_ms - virtual_clock_ms;
-        uint64_t slice_start_ns = native_deadline_ns ? uv_hrtime() : 0;
+        uint64_t slice_start_ns = native_deadline_ns && !slice_deadline_ns
+            ? uv_hrtime() : slice_deadline_ns;
         progress += virtual_clock_advance_slice(slice_ms, true);
         if (native_deadline_ns && slice_duration_ms > 0.0) {
             // finite I/O gets its elapsed frame before the clock selects a later
             // frame; otherwise completion-created animations are born at export.
-            uint64_t slice_deadline_ns = slice_start_ns + (uint64_t)(slice_duration_ms * 1000000.0);
+            slice_deadline_ns = slice_start_ns + (uint64_t)(slice_duration_ms * 1000000.0);
             if (slice_deadline_ns > native_deadline_ns) slice_deadline_ns = native_deadline_ns;
-            progress += virtual_clock_wait_native_until(slice_deadline_ns);
+            bool had_work = false;
+            progress += virtual_clock_wait_native_until(slice_deadline_ns, &had_work);
+            // consecutive I/O waits share an elapsed clock. Poll rounding and
+            // callback work must not make a later response arrive in an earlier frame.
+            if (!had_work) slice_deadline_ns = 0;
         }
     }
     if (frames == 0) {
@@ -1557,7 +1564,7 @@ extern "C" void js_event_loop_attach_lambda_scheduler(void) {
         // membrane, so exported procedures can progress on this libuv loop.
         context->scheduler = runtime_scheduler(runtime)
             ? runtime_scheduler(runtime)
-            : lambda_scheduler_create(LAMBDA_MAILBOX_DEFAULT_CAPACITY);
+            : lambda_scheduler_create_hosted(LAMBDA_MAILBOX_DEFAULT_CAPACITY);
         if (!runtime_scheduler(runtime)) {
             runtime_set_scheduler(runtime, context->scheduler);
         }
@@ -1607,6 +1614,7 @@ extern "C" void js_event_loop_shutdown(void) {
     uv_loop_t* loop = lambda_uv_loop();
 
     event_loop_shutting_down = true;
+    js_fetch_shutdown();
     timer_force_shutdown = true;
     close_all_timer_handles();
     if (loop) {
@@ -1967,9 +1975,21 @@ static bool event_loop_has_pending_requests(void) {
     return false;
 }
 
-static int virtual_clock_wait_native_until(uint64_t deadline_ns) {
+static bool snapshot_document_work_pending(void) {
+    DomDocument* document = (DomDocument*)dom_get_document();
+    NetworkResourceManager* manager = document ? document->resource_manager : nullptr;
+    // style transfers use the document resource manager, outside the runtime request table.
+    // poll completion even when the worker has already marked its bytes ready.
+    bool pending_styles = manager && !resource_manager_are_render_blocking_resources_loaded(manager);
+    if (manager) resource_manager_flush_layout_updates(manager);
+    // image handlers can schedule work inside the remaining snapshot interval.
+    return dom_engine_poll_snapshot_image_work(document) || pending_styles;
+}
+
+static int virtual_clock_wait_native_until(uint64_t deadline_ns, bool* had_work) {
     int progress = 0;
-    while (event_loop_has_pending_requests()) {
+    while (snapshot_document_work_pending() || event_loop_has_pending_requests()) {
+        *had_work = true;
         uint64_t now_ns = uv_hrtime();
         if (now_ns >= deadline_ns) break;
         int remaining_ms = (int)((deadline_ns - now_ns + 999999ULL) / 1000000ULL);

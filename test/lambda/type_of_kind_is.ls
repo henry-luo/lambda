@@ -26,4 +26,18 @@ type E = <p>;
 type Q = {};
 [name(map), name(element), name(object), name(tm), name(type(<p>))];
 [object, date, time, list, integer];
-[P <: map, map <: P, E <: element, element <: E, map <: Q, object <: map]
+[P <: map, map <: P, E <: element, element <: E, map <: Q, object <: map];
+
+// S5.5.2 compares declared slots while type() retains kind equality.
+type R = {a: int};
+type S = {a?: int};
+type A = [int, "x"];
+type B = [int, "x"];
+type C = [int, "y"];
+type Div = <div>;
+type WithText = <div string>;
+type ChainA = {next: ChainA?, id: int};
+type ChainB = {id: int, next: ChainB?};
+type ChainC = {id: string, next: ChainC?};
+[P == R, P == S, P == map, te == E, E == Div, Div == WithText];
+[A == B, A == C, A == array, ChainA == ChainB, ChainA == ChainC]

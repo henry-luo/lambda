@@ -13,6 +13,7 @@ struct StrBuf;
 #define DOM_CANVAS_FONT_TEXT_MAX RADIANT_CANVAS_FONT_TEXT_MAX
 using DomCanvasStateSnapshot = RadiantCanvasStateSnapshot;
 
+// Pixel writes publish repaint through the provider without an authored DOM mutation.
 // One schema supplies operation fields, native declarations and registration.
 #define DOM_CANVAS_ENGINE_OPERATIONS(OP) \
     OP(bool, ensure, (void* canvas_element)) \

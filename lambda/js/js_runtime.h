@@ -1064,6 +1064,7 @@ Item js_delete_property(Item obj, Item key);
 // v15: fetch() API
 Item js_fetch(Item url, Item options);
 Item js_fetch_with_initiator(Item url, Item options, const char* initiator);
+void js_fetch_shutdown(void);
 void js_fetch_reset(void);
 void js_fetch_dispatch_pending(void);
 // Set base directory for resolving relative fetch() URLs to local files

@@ -7,7 +7,7 @@ pn main() {
     let saved = named_builtin()
     let other = named_builtin()
     print([saved == other, name(saved) == 'len']); print("\n")
-    // Full publishes foreign identity values without a Core dynamic-call ABI.
+    // The saved reference keeps its identity and can invoke its registry entry (D7.2.1).
     let attempted = saved([1, 2])
-    print(attempted is error); print("\n")
+    print(attempted == 2); print("\n")
 }

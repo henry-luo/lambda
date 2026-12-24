@@ -12,6 +12,10 @@
 
 #include "ast.hpp"
 
+// Compiler diagnostics own system allocations outside the AST pool.
+bool init_transpiler_diagnostics(Transpiler* tp);
+void free_transpiler_diagnostics(Transpiler* tp);
+
 // Shared range materialization helper for runtime sequence consumers.
 Item fn_chr(Item codepoint);
 

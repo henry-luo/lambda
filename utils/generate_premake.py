@@ -1522,6 +1522,20 @@ class PremakeGenerator:
                             f'        {directive} {{ ' + ', '.join(json.dumps(v) for v in values) + ' }')
         self.premake_content.append('    filter {}')
 
+    def _emit_host_sanitizer_options(self) -> None:
+        platform = 'windows' if self.use_windows_config else 'linux'
+        platform_config = self.config.get('platforms', {}).get(platform, {})
+        if not self.config.get('enable_sanitizer_main', False) or \
+                platform_config.get('disable_sanitizer', self.use_windows_config):
+            return
+        # The split host links instrumented owner archives in this profile.
+        self.premake_content.extend([
+            '    filter "configurations:debug_asan"',
+            '        buildoptions { "-fsanitize=address" }',
+            '        linkoptions { "-fsanitize=address" }',
+            '    filter {}',
+        ])
+
     def _create_language_project(self, lib: Dict[str, Any], source_files: List[str],
                                source_patterns: List[str], dependencies: List[str],
                                language: str, project_name: str) -> None:
@@ -2117,6 +2131,7 @@ class PremakeGenerator:
         # The archive-linked host exposes the same Jube ABI as the main host.
         if project_name == 'lambda-exe':
             self.premake_content.extend(self._host_export_link_options())
+            self._emit_host_sanitizer_options()
 
         # Add platform-specific defines
         platform_defines = []
@@ -4193,27 +4208,7 @@ class PremakeGenerator:
                 '    ',
             ])
 
-        # AddressSanitizer is reserved for the explicit debug_asan host.
-        if self.config.get('enable_sanitizer_main', False):
-            platforms_config = self.config.get('platforms', {})
-            disable_sanitizer = False
-            if self.use_windows_config:
-                windows_config = platforms_config.get('windows', {})
-                disable_sanitizer = windows_config.get('disable_sanitizer', True)
-            else:
-                linux_config = platforms_config.get('linux', {})
-                disable_sanitizer = linux_config.get('disable_sanitizer', False)
-
-            if not disable_sanitizer:
-                self.premake_content.extend([
-                    '    -- AddressSanitizer for lambda-debug-asan.exe',
-                    '    filter "configurations:debug_asan"',
-                    '        buildoptions { "-fsanitize=address", "-fno-omit-frame-pointer" }',
-                    '        linkoptions { "-fsanitize=address" }',
-                    '    ',
-                    '    filter {}',
-                    '    ',
-                ])
+        self._emit_host_sanitizer_options()
 
     def generate_premake_file(self, output_path: str = "premake5.lua") -> None:
         """Generate the complete premake5.lua file"""

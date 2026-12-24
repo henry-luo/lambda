@@ -1791,7 +1791,7 @@ extern uint64_t lambda_module_name_id_at(void* module_state, uint32_t index);
 extern Item fn_member_by_id(Item item, NameId name_id);
 extern uint64_t lambda_array_primitive_index(Item owner, int64_t index, int64_t elem_type);
 extern void lambda_set_field_f64(struct ShapeEntry* field, void* slot, double number);
-extern Function* to_sys_fn_named(fn_ptr ptr, int arity, const char* name);
+extern Function* lambda_system_function_ref(const SysFuncInfo* info, Type* signature);
 
 // Property-kernel declarations live in C++ headers with the exact ABI typedefs;
 // keep these C-registry prototypes local so the C import table does not create
@@ -2762,9 +2762,9 @@ JitImport jit_runtime_imports[] = {
       JIT_ARG_CLASS(2, JIT_VALUE_RAW_NON_GC_POINTER) |
       JIT_ARG_CLASS(3, JIT_VALUE_RAW_NON_GC_POINTER),
       JIT_IMPORT_RESULT_SCALAR_STABLE}},
-    // certificate interning allocates pool metadata only, never guest values or roots
+    // certificate misses allocate pool metadata and can grow the intern table.
     {"lambda_array_rep_cert_resolve", FPTR(lambda_array_rep_cert_resolve),
-     {JIT_EFFECT_NO_GC, JIT_REENTRY_NO, JIT_VALUE_RAW_NON_GC_POINTER,
+     {JIT_EFFECT_MAY_GC, JIT_REENTRY_NO, JIT_VALUE_RAW_NON_GC_POINTER,
       JIT_ARG_CLASS(0, JIT_VALUE_RAW_NON_GC_POINTER)}},
     {"lambda_fill_for_contract_int_lane_resolved", FPTR(lambda_fill_for_contract_int_lane_resolved),
      {JIT_EFFECT_MAY_GC, JIT_REENTRY_UNKNOWN, JIT_VALUE_BOXED_ITEM,
@@ -3813,7 +3813,7 @@ JitImport jit_runtime_imports[] = {
     {"lambda_function_mark_lambda_boxed_procedure", FPTR(lambda_function_mark_lambda_boxed_procedure)},
     {"lambda_function_mark_mir_public_return_shape", FPTR(lambda_function_mark_mir_public_return_shape)},
     {"lambda_function_set_type", FPTR(lambda_function_set_type)},
-    {"to_sys_fn_named", FPTR(to_sys_fn_named)},
+    {"lambda_system_function_ref", FPTR(lambda_system_function_ref)},
 
     // ========================================================================
     // Template state store (reactive UI Phase 2)
@@ -4044,7 +4044,6 @@ bool jit_import_validate_no_gc_allowlist(void) {
         "lambda_module_state_for_unit", "lambda_module_name_id_at",
         "lambda_active_module_name_id", "lambda_active_module_name_item",
         // full-contract interning uses heap-owned pool/hashmap metadata, without guest allocation
-        "lambda_array_rep_cert_resolve",
         // indexed string readers inspect the already-rooted Item without allocation.
         "fn_string_ord_at", "fn_string_char_word",
         "get_ascii_char_string",

@@ -134,6 +134,7 @@ DOM_ENGINE_WEAK CssFontLoad* dom_engine_css_font_load_begin(DomDocument*, const 
 DOM_ENGINE_WEAK CssFontLoadStatus dom_engine_css_font_load_poll(DomDocument*, CssFontLoad*) {
     return CSS_FONT_LOAD_FAILED;
 }
+DOM_ENGINE_WEAK bool dom_engine_css_font_load_check(const CssFontLoad*) { return false; }
 DOM_ENGINE_WEAK bool dom_engine_css_font_load_face(const CssFontLoad*, size_t, CssFontLoadFaceInfo*) {
     return false;
 }
@@ -208,8 +209,8 @@ DOM_ENGINE_WEAK bool dom_engine_attribute_has_css_dependency(DomDocument* d, Dom
     (void)d; (void)e; (void)n; return true;
 }
 DOM_ENGINE_WEAK bool dom_engine_inline_style_has_css_dependency(DomDocument* d, DomElement* e,
-        const char* old_value, uint32_t property) {
-    (void)old_value; (void)property;
+        const char* old_value) {
+    (void)old_value;
     return dom_engine_attribute_has_css_dependency(d, e, "style");
 }
 DOM_ENGINE_WEAK void dom_engine_publish_metadata_change(DomDocument* d) { (void)d; }
@@ -219,6 +220,10 @@ DOM_ENGINE_WEAK void dom_engine_sync_pseudo_state(void* v, uint32_t f, bool set)
 DOM_ENGINE_WEAK bool dom_engine_set_image_source(DomElement* e, const char* s, bool* pending) {
     (void)e; (void)s; if (pending) *pending = false; return false;
 }
+DOM_ENGINE_WEAK bool dom_engine_image_sizes_preserve_selection(DomElement*, const char*, size_t) {
+    return false;
+}
+DOM_ENGINE_WEAK bool dom_engine_poll_snapshot_image_work(DomDocument*) { return false; }
 DOM_ENGINE_WEAK bool dom_engine_image_natural_size(DomElement* e, int* w, int* h) {
     (void)e;
     if (w) *w = 0;

@@ -4520,18 +4520,19 @@ static int lambda_main_impl(int argc, char *argv[]) {
         const char* original_url = nullptr;  // preserve original URL for base tag injection
         if (is_http_url) {
             original_url = filename;  // save original URL before we change filename
+            UrlDiagnostic diagnostic = url_diagnostic(original_url);
             if (lambda_view_http_url_is_likely_html_document(filename)) {
                 // Likely HTML URLs should be fetched once by Radiant's loader;
                 // a blocking type probe can time out before browser fallback begins.
                 effective_ext = ".html";
                 temp_file_path = mem_strdup(original_url, MEM_CAT_TEMP);
                 filename = temp_file_path ? temp_file_path : original_url;
-                log_info("HTTP document URL will be loaded directly: %s", filename);
+                log_info("HTTP document URL will be loaded directly: %s", diagnostic.text);
             } else {
-                log_info("Fetching URL: %s", filename);
+                log_info("Fetching URL: %s", diagnostic.text);
                 FetchResponse* response = http_fetch(filename, nullptr);
                 if (!response || !response->data || response->status_code >= 400) {
-                    printf("Error: Failed to fetch URL '%s'", filename);
+                    printf("Error: Failed to fetch URL '%s'", diagnostic.text);
                     if (response && response->status_code >= 400) {
                         printf(" (HTTP %ld)", response->status_code);
                     }
@@ -4559,7 +4560,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
                     // files hides the document URL from Radiant resource discovery.
                     temp_file_path = mem_strdup(base_url_for_inject, MEM_CAT_TEMP);
                     filename = temp_file_path ? temp_file_path : base_url_for_inject;
-                    log_info("HTTP HTML document will be loaded directly: %s", filename);
+                    log_info("HTTP HTML document will be loaded directly: %s", url_diagnostic(filename).text);
                 } else {
                     // Write non-HTML content to temp file with appropriate extension
                     char temp_path[256];
@@ -4659,7 +4660,8 @@ static int lambda_main_impl(int argc, char *argv[]) {
                 LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
             };
             exit_code = view_lambda_document_transform_with_events(filename, &file_transform,
-                nullptr, 0, event_file, headless, font_dirs, font_dir_count, event_log, state_dump, launch.fullscreen, launch.microphone);
+                nullptr, 0, event_file, headless, font_dirs, font_dir_count, event_log,
+                state_dump, launch.fullscreen, launch.microphone, /*wraps_source_document=*/true);
         } else if (full_window_document || is_docx_file || is_graph_file ||
                     eps_source_expected(filename, nullptr, 0) || (ext && (strcmp(ext, ".pdf") == 0 ||
                     strcmp(ext, ".md") == 0 || strcmp(ext, ".markdown") == 0 ||
@@ -4676,7 +4678,8 @@ static int lambda_main_impl(int argc, char *argv[]) {
                     strcmp(ext, ".ini") == 0 || strcmp(ext, ".conf") == 0 ||
                     strcmp(ext, ".cfg") == 0 || strcmp(ext, ".log") == 0))) {
             // Use unified document viewer for all document types including PDF
-            log_info("Opening document file: %s (event_file: %s)", filename, event_file ? event_file : "none");
+            log_info("Opening document file: %s (event_file: %s)",
+                is_http_url ? url_diagnostic(filename).text : filename, event_file ? event_file : "none");
             exit_code = view_doc_in_window_with_events(filename, event_file, headless,
                                                        font_dirs, font_dir_count, event_log,
                                                        state_dump, nullptr, launch.fullscreen, launch.microphone);

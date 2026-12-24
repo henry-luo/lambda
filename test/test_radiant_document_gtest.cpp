@@ -1378,6 +1378,42 @@ TEST_F(RadiantDocumentTest, ActiveAncestryCommitsOneCascadePerTransition) {
     }
 }
 
+TEST_F(RadiantDocumentTest, RelationalPointerWitnessRestylesAfterFlagChangesAndRemoval) {
+    DomElement* result = load_script_source(
+        "<!doctype html><style>#result{width:40px;height:10px}"
+        "body:has(button:hover[data-open]) #result{width:80px}"
+        "body:has(button:active[data-open]) #result{width:120px}</style>"
+        "<button id=hover>Hover</button><button id=press>Press</button><div id=result></div>");
+    ASSERT_NE(result, nullptr);
+    ASSERT_NE(radiant_document_ensure_state(document, "relational-pointer-test"), nullptr);
+    ASSERT_TRUE(layout_update_document(&ui, document));
+    EXPECT_FLOAT_EQ(result->width, 40.0f);
+    EventContext event = {};
+    event.ui_context = &ui;
+    event.target_document = document;
+    const struct { const char* id; float width; bool activate; } controls[] = {
+        {"hover", 80.0f, false}, {"press", 120.0f, true},
+    };
+    for (const auto& control : controls) {
+        SCOPED_TRACE(control.id);
+        DomElement* button = dom_find_element_by_id(document->root, control.id);
+        ASSERT_NE(button, nullptr);
+        if (control.activate) update_active_state(&event, button, true);
+        else update_hover_state(&event, button);
+        ASSERT_TRUE(button->set_attribute("data-open", ""));
+        dom_notify_mutation_detail(DOM_JS_MUTATION_ATTRIBUTE, button, button->parent, "data-open", nullptr);
+        ASSERT_TRUE(layout_update_document(&ui, document));
+        EXPECT_FLOAT_EQ(result->width, control.width);
+
+        DomElement* parent = dom_parent_element(button);
+        ASSERT_NE(parent, nullptr);
+        ASSERT_TRUE(parent->remove_child(button));
+        dom_notify_mutation(DOM_JS_MUTATION_CHILD_REMOVE, button, parent);
+        ASSERT_TRUE(layout_update_document(&ui, document));
+        EXPECT_FLOAT_EQ(result->width, 40.0f);
+    }
+}
+
 TEST_F(RadiantDocumentTest, InteractionColorsRepaintLeafAncestorsAndInheritedCurrentColor) {
     DomElement* result = load_script_source(
         "<!doctype html><style>body{margin:0} #outer{padding:4px;"

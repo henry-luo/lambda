@@ -38,6 +38,7 @@ void set_fields_items(TypeMap *map_type, void* map_data, const Item* values,
                       int value_count);
 Item typeditem_to_item(TypedItem *titem);
 Item fn_input1(Item url);
+static void* array_num_resolve_read_data(ArrayNum* array);
 
 extern "C" void lambda_set_field_f64(ShapeEntry* field, void* slot, double number) {
     const LaneStorageDesc* storage = shape_entry_storage(field);
@@ -224,7 +225,7 @@ extern "C" uint64_t lambda_array_primitive_index(Item owner, int64_t index, int6
     if (kind == LMD_TYPE_ARRAY_NUM) {
         ArrayNum* array = owner.array_num;
         if (array_num_rank(array) != 1 || array->get_elem_type() != lane ||
-                !array_num_resolve_data(array, false)) return absent;
+                !array_num_resolve_read_data(array)) return absent;
         int64_t offset = array_num_element_offset(array, index);
         if (lane == ELEM_BOOL) return ((uint8_t*)array->data)[offset] ? BOOL_TRUE : BOOL_FALSE;
         uint64_t bits;
@@ -517,55 +518,61 @@ bool array_num_init_derived_view(ArrayNum* view, ArrayNumShape* shape,
     return true;
 }
 
-void* array_num_resolve_data(ArrayNum* array, bool write) {
-    if (!array) return NULL;
-    if (!array->is_view || !array->extra) return array->data;
+struct ArrayNumBackingView {
+    uint8_t* bytes;
+    ByteBufferHandle* handle;
+    size_t offset;
+};
+
+static ArrayNumBackingView array_num_backing_view(ArrayNum* array, bool write) {
+    if (!array->is_view || !array->extra) return {(uint8_t*)array->data, NULL, 0};
     ArrayNumShape* shape = (ArrayNumShape*)(uintptr_t)array->extra;
+    ArrayNumBackingView view = {};
+    size_t extent = 0;
     if (shape->backing_kind == ARRAY_NUM_BACKING_BYTE_STORAGE) {
         ByteStorage* storage = (ByteStorage*)shape->backing;
-        uint8_t elem_size = ELEM_TYPE_SIZE[array->get_elem_type() >> 4];
-        size_t byte_offset;
-        size_t payload_bytes;
-        size_t end_offset;
-        if (!storage || (write && (storage->flags & BYTE_STORAGE_FLAG_READ_ONLY)) ||
-            !elem_size || shape->offset < 0 || array->length < 0 ||
-            !lam::checked_mul((size_t)shape->offset, (size_t)elem_size, &byte_offset) ||
-            !lam::checked_mul((size_t)array->length, (size_t)elem_size, &payload_bytes) ||
-            !lam::checked_add(byte_offset, payload_bytes, &end_offset) ||
-            end_offset > storage->capacity) {
-            array->data = NULL;
-            return NULL;
-        }
-        array->data = storage->data ? storage->data + byte_offset : NULL;
-        return array->data;
-    }
-    if (shape->backing_kind != ARRAY_NUM_BACKING_BUFFER_HANDLE) return array->data;
-    ByteBufferHandle* handle = (ByteBufferHandle*)shape->backing;
-    if (!handle || byte_buffer_is_detached(handle)) {
-        array->data = NULL;
+        if (!storage || (write && (storage->flags & BYTE_STORAGE_FLAG_READ_ONLY))) return {};
+        view.bytes = storage->data;
+        extent = storage->capacity;
+    } else if (shape->backing_kind == ARRAY_NUM_BACKING_BUFFER_HANDLE) {
+        ByteBufferHandle* handle = (ByteBufferHandle*)shape->backing;
         shape->resolved_generation = handle ? handle->generation : 0;
-        return NULL;
+        if (!handle || byte_buffer_is_detached(handle)) return {};
+        view.handle = handle;
+        if (!write) view.bytes = (uint8_t*)byte_buffer_data_const(handle);
+        extent = handle->byte_length;
+    } else {
+        return {(uint8_t*)array->data, NULL, 0};
     }
     uint8_t elem_size = ELEM_TYPE_SIZE[array->get_elem_type() >> 4];
-    size_t byte_offset;
     size_t payload_bytes;
     size_t end_offset;
     if (!elem_size || shape->offset < 0 || array->length < 0 ||
-        !lam::checked_mul((size_t)shape->offset, (size_t)elem_size, &byte_offset) ||
+        !lam::checked_mul((size_t)shape->offset, (size_t)elem_size, &view.offset) ||
         !lam::checked_mul((size_t)array->length, (size_t)elem_size, &payload_bytes) ||
-        !lam::checked_add(byte_offset, payload_bytes, &end_offset) ||
-        end_offset > handle->byte_length) {
-        array->data = NULL;
-        shape->resolved_generation = handle->generation;
-        return NULL;
+        !lam::checked_add(view.offset, payload_bytes, &end_offset) ||
+        end_offset > extent) return {};
+    return view;
+}
+
+static void* array_num_resolve_read_data(ArrayNum* array) {
+    if (!array) return NULL;
+    // reads refresh the backing but cannot enter write-side COW (D6.3.2).
+    ArrayNumBackingView view = array_num_backing_view(array, false);
+    return array->data = view.bytes ? view.bytes + view.offset : NULL;
+}
+
+void* array_num_resolve_data(ArrayNum* array, bool write) {
+    if (!write) return array_num_resolve_read_data(array);
+    if (!array) return NULL;
+    ArrayNumBackingView view = array_num_backing_view(array, true);
+    if (view.handle) {
+        // bounds precede COW. Cache its new generation with the replacement.
+        view.bytes = byte_buffer_prepare_write(view.handle);
+        auto* shape = (ArrayNumShape*)(uintptr_t)array->extra;
+        shape->resolved_generation = view.handle->generation;
     }
-    uint8_t* base = write ? byte_buffer_prepare_write(handle) :
-        (uint8_t*)byte_buffer_data_const(handle);
-    // ArrayNum caches handle-derived data, so every generation-changing
-    // resize/detach/transfer/COW must refresh this pointer before access.
-    array->data = base ? base + byte_offset : NULL;
-    shape->resolved_generation = handle->generation;
-    return array->data;
+    return array->data = view.bytes ? view.bytes + view.offset : NULL;
 }
 
 // Allocate an N-D ArrayNum: data buffer sized for `total` elements, plus a

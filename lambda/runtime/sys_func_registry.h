@@ -134,6 +134,14 @@ typedef struct SysFuncInfo {
     uint32_t declared_effects; // S12.1.6: optional bound in a host signature
 } SysFuncInfo;
 
+#ifdef __cplusplus
+// Both Lambda tiers and first-class builtin calls use the same registry ABI.
+Item lambda_invoke_system_function(const SysFuncInfo* info, const Item* args,
+    int argc, Type* array_destination);
+Function* lambda_system_function_ref(const SysFuncInfo* info, Type* signature);
+void lambda_print_argument_separator(void);
+#endif
+
 #include "call_effects.h"
 
 LambdaEffectMask sys_func_effect_bound(const SysFuncInfo* info);

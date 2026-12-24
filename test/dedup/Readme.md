@@ -19,7 +19,7 @@ python3 -m pip install lizard
 Use the Make targets for the common scans:
 
 ```bash
-make check-code-dup       # scan lib, lambda, and radiant
+make check-code-dup       # scan shared lib, Lambda, and native Radiant sources
 make check-lambda-dup     # scan lambda only
 make check-radiant-dup    # scan radiant only
 ```
@@ -32,6 +32,11 @@ python3 test/dedup/check_code_dup.py
 python3 test/dedup/check_code_dup.py radiant
 python3 test/dedup/check_code_dup.py lib lambda
 ```
+
+The `lib` scan uses the shared library directory in `LAMBDA_INPUT_ROOT`.
+The `radiant` scan uses the engine source directory in `RADIANT_ROOT`.
+Both default to their submodule locations in the Lambda checkout
+(D9.1.1v4, D9.1.3v2).
 
 The default output is a ranked summary. Use `--full` to append every remaining
 Lizard location for an audit. Long reports must remain under the repository's
@@ -66,8 +71,9 @@ not for suppressing ordinary duplication. The substantive-span policy is
 separate from exclusions and keeps short detector fragments visible in the
 diagnostics.
 
-File exclusions are passed directly to Lizard with `-x`. Paths and patterns are
-relative to the repository root. The current Lambda exclusions cover vendored
+Exclusion paths use the logical prefixes `lib/`, `lambda/`, and `radiant/`.
+The checker resolves them against the same roots used for scanning and passes
+file patterns to Lizard with `-x`. The current Lambda exclusions cover vendored
 `lambda/tree-sitter*` and `lambda/mir/*` trees, plus the separately hosted
 `lambda/module/*` implementations.
 

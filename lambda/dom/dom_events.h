@@ -54,6 +54,7 @@ void dom_event_handler_property_set_for_node(void* dom_node,
                                                 const char* property_name,
                                                 int property_name_len,
                                                 Item value);
+Item dom_event_handler_for_node(void* dom_node, const char* event_type);
 
 /**
  * dispatchEvent(elem, event) → bool

@@ -9,7 +9,6 @@
 #include "io_file_search.hpp"
 #include "sys_crypto.hpp"
 #include "lib/log.h"
-#include "lib/uuid.h"
 #include "lib/digest.h"
 #include "lib/signature.h"
 
@@ -102,14 +101,19 @@ bool crypto_random(unsigned char* out, size_t n) {
     return crypto_random_bytes(out, n);
 }
 
+bool crypto_random_uuid(char out[UUID_STR_LEN]) {
+    uint8_t bytes[16];
+    if (!crypto_random_bytes(bytes, sizeof(bytes))) return false;
+    uuid_v4_format(bytes, out);
+    return true;
+}
+
 // uuid(): a random (version 4) UUID; a procedure, since each call differs
 extern "C" Item pn_uuid(void) {
-    uint8_t bytes[16];
-    if (!crypto_random_bytes(bytes, sizeof(bytes))) {
+    char text[UUID_STR_LEN];
+    if (!crypto_random_uuid(text)) {
         return io_fs_error(ERR_INTERNAL_ERROR, "uuid: no entropy source");
     }
-    char text[UUID_STR_LEN];
-    uuid_v4_format(bytes, text);
     return io_fs_make_string(text, UUID_STR_LEN - 1);
 }
 

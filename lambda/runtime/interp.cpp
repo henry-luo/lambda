@@ -1893,72 +1893,6 @@ static Function* interp_make_method_closure(Script* module,
         const TypeMethod* method, Item self);
 
 
-// The registry's physical return kind also selects MIR's call prototype.
-static Item eval_sys_call(SysFuncInfo* info, const Item* args, int argc,
-        Type* array_destination = NULL) {
-    if (!info || !info->func_ptr) {
-        log_error("interp: system function '%s' has no entry point",
-            info && info->name ? info->name : "<null>");
-        return ItemError;
-    }
-    void* fp = (void*)info->func_ptr;
-
-    if (sysfunc_params_reject_error(info)) {
-        for (int i = 0; i < argc; i++) {
-            // a `var` position carries a home address, not a value (D7.6.3)
-            if (sysfunc_arg_is_var(info, i)) continue;
-            // S11.4.3 (LR12-25, LR12-36): the call's value is the rejected
-            // error; it never returns from this activation (S7.7.3)
-            if (item_is_error(args[i])) return args[i];
-        }
-    }
-    if (info->fn == SYSFUNC_FILL && argc == 2 && array_destination) {
-        Item exact = ItemNull;
-        if (lambda_try_fill_for_contract(args[0], args[1], array_destination, &exact)) return exact;
-    }
-
-#define SYS_DISPATCH(RetT) \
-    (argc == 0 ? ((RetT(*)())fp)() : \
-     argc == 1 ? ((RetT(*)(Item))fp)(args[0]) : \
-     argc == 2 ? ((RetT(*)(Item, Item))fp)(args[0], args[1]) : \
-     argc == 3 ? ((RetT(*)(Item, Item, Item))fp)(args[0], args[1], args[2]) : \
-     argc == 4 ? ((RetT(*)(Item, Item, Item, Item))fp)(args[0], args[1], args[2], args[3]) : \
-                 ((RetT(*)(Item, Item, Item, Item, Item))fp)(args[0], args[1], args[2], args[3], args[4]))
-
-    if (argc > 5) {
-        log_error("interp: system function '%s' arity %d exceeds the dispatch table",
-            info->name ? info->name : "<null>", argc);
-        return ItemError;
-    }
-    switch (info->c_ret_type) {
-    case C_RET_INT64:  return (Item){.item = i2it(SYS_DISPATCH(int64_t))};
-    case C_RET_BOOL:   return (Item){.item = b2it(SYS_DISPATCH(Bool))};
-    case C_RET_DOUBLE: return push_d(SYS_DISPATCH(double));
-    case C_RET_STRING: {
-        String* str = SYS_DISPATCH(String*);
-        // Pointer-returning conversion APIs cannot carry ItemError in their C
-        // signature. A null result is therefore the error carrier here; the
-        // successful `string(null)` case returns the non-null STR_NULL object.
-        return str ? (Item){.item = s2it(str)} : ItemError;
-    }
-    case C_RET_SYMBOL: {
-        Symbol* sym = SYS_DISPATCH(Symbol*);
-        // `name(null)` has a legitimate null result, while an error operand
-        // must remain an error. The input check distinguishes those cases for
-        // both name() and symbol(), whose C ABI uses a nullable pointer.
-        if (sym) return (Item){.item = y2it(sym)};
-        for (int i = 0; i < argc; i++) {
-            if (get_type_id(args[i]) == LMD_TYPE_ERROR) return ItemError;
-        }
-        return ItemNull;
-    }
-    case C_RET_TYPE_PTR: return interp_ptr_item(SYS_DISPATCH(Type*));
-    case C_RET_DTIME:    return push_k(SYS_DISPATCH(DateTime));
-    default:              return SYS_DISPATCH(Item);
-    }
-#undef SYS_DISPATCH
-}
-
 // S7.7.6v2: a checked store retains its error at the statement boundary.
 static bool interp_typed_place_assignment(AstNode* node) {
     if (!node || (node->node_type != AST_NODE_INDEX_ASSIGN_STAM &&
@@ -2171,7 +2105,7 @@ static Item interp_call_native_var_proc(InterpFrame* f, LambdaAstCallNode* node,
         words[n] = roots[n] ? (Item){.item = (uint64_t)(uintptr_t)&homes.words()[n]}
                             : homes.items()[n];
     }
-    Item result = eval_sys_call(sinfo, words, argc);
+    Item result = lambda_invoke_system_function(sinfo, words, argc, NULL);
     RootSpan outcome(1);
     if (!outcome.valid()) return ItemError;
     outcome.items()[0] = result;
@@ -2452,12 +2386,7 @@ static Item eval_call(InterpFrame* f, LambdaAstCallNode* node, const Item* injec
             ((AstSysFuncNode*)callee)->fn_info->fn == SYSPROC_PRINT) {
         bool first = true;
         for (AstNode* a = node->argument; a; a = a->next) {
-            if (!first) {
-                // Keep the separator explicit, as lowering does, so a future
-                // config change has one place to land in either tier.
-                Item sep = (Item){.item = s2it(heap_strcpy(" ", 1))};
-                pn_print(sep);
-            }
+            if (!first) lambda_print_argument_separator();
             Item value = eval_expr(f, a);
             if (interp_frame_pending(f)) return ItemNull;
             Scratch arg_slot(f);
@@ -2585,7 +2514,7 @@ static Item eval_call(InterpFrame* f, LambdaAstCallNode* node, const Item* injec
                 return member_set_cow((Item){.item = place_words[0]},
                     (Item){.item = place_words[1]}, (Item){.item = place_words[2]});
             }
-            return eval_sys_call(sinfo, (const Item*)(void*)place_words, argc);
+            return lambda_invoke_system_function(sinfo, (const Item*)(void*)place_words, argc, NULL);
         }
         // Arguments must all be rooted before the C entry runs: the entry may
         // allocate, and an earlier argument would otherwise be unreachable.
@@ -2620,7 +2549,7 @@ static Item eval_call(InterpFrame* f, LambdaAstCallNode* node, const Item* injec
                 return fn_apply2_effects((Item){.item = words[0]}, (Item){.item = words[1]},
                     node->template_effects);
         }
-        Item sresult = eval_sys_call(sinfo, (const Item*)(void*)words, argc,
+        Item sresult = lambda_invoke_system_function(sinfo, (const Item*)(void*)words, argc,
             node->interp_array_destination);
         if (sinfo && (sinfo->fn == SYSFUNC_ERROR || sinfo->fn == SYSFUNC_ERROR2)) {
             AstSysFuncNode* site = (AstSysFuncNode*)callee;
@@ -3826,7 +3755,7 @@ static Item eval_pipe(InterpFrame* f, LambdaAstBinaryNode* node) {
             return eval_call(f, call, &piped);
         }
         if (target && target->node_type == AST_NODE_SYS_FUNC) {
-            return eval_sys_call(((AstSysFuncNode*)target)->fn_info, &piped, 1);
+            return lambda_invoke_system_function(((AstSysFuncNode*)target)->fn_info, &piped, 1, NULL);
         }
         // A first-class callable on the right: apply it to the piped value.
         interp_capture_call_argument(f, node->left, piped);
@@ -6734,21 +6663,12 @@ static Item eval_expr(InterpFrame* f, AstNode* node) {
         // slab value, so evaluating a declaration has the same null result as
         // MIR's root pass.
         return ItemNull;
-    case AST_NODE_SYS_FUNC:
-        // Bare system functions are first-class identity values. Mirror the
-        // MIR `to_sys_fn_named` wrapper so equality and `name(len)` observe the
-        // same callable metadata instead of turning the reference into an
-        // unrelated interpreter error.
-        {
-            AstSysFuncNode* sys = (AstSysFuncNode*)node;
-            SysFuncInfo* info = sys->fn_info;
-            if (!info || !info->func_ptr) return ItemError;
-            Function* fn = to_sys_fn_named(info->func_ptr, info->arg_count,
-                info->name);
-            // same signature (and so colour) the MIR tier attaches (S11.1.5)
-            lambda_function_set_type(fn, sys->type);
-            return interp_ptr_item(fn);
-        }
+    case AST_NODE_SYS_FUNC: {
+        AstSysFuncNode* sys = (AstSysFuncNode*)node;
+        SysFuncInfo* info = sys->fn_info;
+        return info && info->func_ptr
+            ? interp_ptr_item(lambda_system_function_ref(info, sys->type)) : ItemError;
+    }
     default:
         log_error("interp: unhandled node kind %s",
             interp_node_kind_name(node->node_type));

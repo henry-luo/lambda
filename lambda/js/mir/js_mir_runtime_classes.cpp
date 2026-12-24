@@ -595,13 +595,15 @@ extern "C" Item mvp_lmd_class_initialize_instance(Item constructor, Item receive
             if (!name) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
             Item key = {.item = s2it(name)};
             // install all methods before fields; a repeated stamp throws on the existing own brand.
+            bool accessor = field->flags & JSPD_IS_ACCESSOR;
             Item stored = mvp_lmd_private_element(object.get(), key,
-                field->flags & JSPD_IS_ACCESSOR ? Item{.item = ITEM_JS_UNDEFINED} :
-                    map_shape_field_to_item(methods.get().map->data, field), LMD_PRIVATE_METHOD);
+                accessor ? Item{.item = ITEM_JS_UNDEFINED} : map_shape_field_to_item(methods.get().map->data, field),
+                accessor ? LMD_PRIVATE_ADD : LMD_PRIVATE_METHOD);
             if (item_is_error(stored)) return stored;
-            if (field->flags & JSPD_IS_ACCESSOR) {
-                Item storage = mvp_lmd_is_proxy(object.get()) ? js_proxy_private_slots(object.get(), false, nullptr, true) : object.get();
-                if (!js_map_store_accessor(mvp_lmd_property_map(storage, true), name,
+            if (accessor) {
+                // A native receiver's private storage is its expando, even
+                // though the wrapper itself has no writable MVP map.
+                if (!js_map_store_accessor(mvp_lmd_private_slot_map(object.get()), name,
                         js_shape_entry_accessor_pair(field), JSPD_NON_ENUMERABLE, context->pool))
                     return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
             }

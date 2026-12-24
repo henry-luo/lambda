@@ -1,8 +1,7 @@
 /**
  * js_fetch.cpp — Browser-compatible fetch() API for LambdaJS v15
  *
- * Uses libcurl (synchronous) on a libuv thread pool
- * for non-blocking HTTP requests from JavaScript.
+ * Uses the native curl multi backend for parallel HTTP requests.
  * Returns a Promise<Response> matching the web fetch() API.
  */
 #include "../js/js_runtime.h"
@@ -14,6 +13,7 @@
 #include "realm/dom_realm.h"
 #include "lambda/input/css/dom_element.hpp"
 #include "lambda/network/cookie_jar.h"
+#include "lambda/network/curl_multi_backend.h"
 #include "lambda/network/http_client.h"
 #include "../js/js_runtime_state.hpp"
 #include "../js/js_event_loop.h"
@@ -64,8 +64,11 @@ extern "C" void js_fetch_set_base_path(const char* dir_path) {
 // Fetch Work Context (per-request state)
 // =============================================================================
 
+struct JsFetchRuntimeState;
+
 typedef struct JsFetchWork {
-    uv_work_t work;
+    uv_async_t completion;
+    uint64_t loop_generation;
     CURL*     easy;
     char*     url; // owned through transfer completion, including redirected URLs
 
@@ -96,11 +99,13 @@ typedef struct JsFetchWork {
     EvalContext* owner_context;
     void* owner_document;
     uint32_t resource_id;
-    bool queued;
     bool deferred;
-    int completion_status;
     JsFetchWork* completed_next;
+    JsFetchWork* active_next;
+    JsFetchWork** active_link;
+    JsFetchRuntimeState* state;
     atomic_int32 cancelled;
+    atomic_int32 transfer_done;
 } JsFetchWork;
 
 // Relative-path policy and the executor handoff are realm
@@ -109,6 +114,8 @@ typedef struct JsFetchWork {
 struct JsFetchRuntimeState {
     char* base_dir = NULL;
     JsFetchWork* pending_work = NULL;
+    CurlMultiBackend* transport = NULL;
+    JsFetchWork* active = NULL;
     JsFetchWork* completed_head = NULL;
     JsFetchWork* completed_tail = NULL;
     bool dispatching = false;
@@ -249,6 +256,7 @@ static CookieJar* fetch_profile_cookie_jar(void) {
 
 static void fetch_work_destroy(JsFetchWork* fw) {
     if (!fw) return;
+    if (fw->easy) curl_easy_cleanup(fw->easy);
     cookie_jar_release(fw->cookie_jar);
     if (fw->url) mem_free(fw->url);
     if (fw->method) mem_free(fw->method);
@@ -267,9 +275,23 @@ struct FetchWorkOwner {
     ~FetchWorkOwner() { fetch_work_destroy(work); }
 };
 
+static void fetch_async_closed(uv_handle_t* handle) {
+    fetch_work_destroy((JsFetchWork*)handle->data);
+}
+
+static void fetch_async_close(JsFetchWork* fw) {
+    *fw->active_link = fw->active_next;
+    if (fw->active_next) fw->active_next->active_link = fw->active_link;
+    fw->active_link = nullptr;
+    if (fw->loop_generation == lambda_uv_generation()) {
+        uv_close((uv_handle_t*)&fw->completion, fetch_async_closed);
+    } else {
+        fetch_work_destroy(fw);
+    }
+}
+
 static void fetch_completed_remove(JsFetchWork* fw) {
-    JsFetchRuntimeState* state = (JsFetchRuntimeState*)context_capsule(
-        fw->owner_context, CONTEXT_CAPSULE_DOM_FETCH);
+    JsFetchRuntimeState* state = fw->state;
     JsFetchWork* previous = nullptr;
     for (JsFetchWork* current = state->completed_head; current; current = current->completed_next) {
         if (current == fw) {
@@ -289,32 +311,19 @@ static void fetch_resource_close(void* user) {
     if (!fw) return;
     bool completed = fw->deferred;
     if (completed) fetch_completed_remove(fw);
-    // The table releases script roots before cancellation; libuv retains the
-    // native work record until it delivers the completion callback.
+    // The table releases script roots before cancellation. Native completion
+    // still owns the async handle while the transfer is in flight.
     fw->resource_id = 0;
     fw->owner_runtime = NULL;
     fw->owner_context = NULL;
     fw->owner_document = NULL;
     atomic_store32(&fw->cancelled, 1);
-    if (fw->queued) (void)uv_cancel((uv_req_t*)&fw->work);
-    else if (completed) fetch_work_destroy(fw);
+    if (completed) fetch_async_close(fw);
 }
 
-// =============================================================================
-// Worker thread: blocking curl_easy_perform
-// =============================================================================
-
-static void fetch_work_cb(uv_work_t* req) {
-    JsFetchWork* fw = (JsFetchWork*)req->data;
-
-    if (!fw || atomic_load32(&fw->cancelled) != 0) return;
-
+static bool fetch_configure_transfer(JsFetchWork* fw) {
     fw->easy = curl_runtime_initialize() ? curl_easy_init() : nullptr;
-    if (!fw->easy) {
-        fw->curl_error = -1;
-        snprintf(fw->error_msg, sizeof(fw->error_msg), "curl_easy_init failed");
-        return;
-    }
+    if (!fw->easy) return false;
 
     curl_easy_setopt(fw->easy, CURLOPT_URL, fw->url);
     curl_easy_setopt(fw->easy, CURLOPT_WRITEFUNCTION, fetch_write_cb);
@@ -349,9 +358,11 @@ static void fetch_work_cb(uv_work_t* req) {
     if (fw->req_headers) {
         curl_easy_setopt(fw->easy, CURLOPT_HTTPHEADER, fw->req_headers);
     }
+    return true;
+}
 
-    CURLcode res = atomic_load32(&fw->cancelled) != 0
-        ? CURLE_ABORTED_BY_CALLBACK : curl_easy_perform(fw->easy);
+static void fetch_transfer_complete(void* data, CURLcode res) {
+    JsFetchWork* fw = (JsFetchWork*)data;
     fw->curl_error = (int)res;
 
     if (res == CURLE_OK) {
@@ -375,6 +386,8 @@ static void fetch_work_cb(uv_work_t* req) {
 
     curl_easy_cleanup(fw->easy);
     fw->easy = NULL;
+    atomic_store32(&fw->transfer_done, 1);
+    lambda_uv_async_send(&fw->completion, fw->loop_generation);
 }
 
 // =============================================================================
@@ -413,23 +426,17 @@ static Item build_response_object(JsFetchWork* fw) {
 // After-work callback: resolve/reject promise on main thread
 // =============================================================================
 
-static void fetch_after_work_cb(uv_work_t* req, int status) {
-    JsFetchWork* fw = (JsFetchWork*)req->data;
-    if (!fw) return;
-    fw->queued = false;
-
+static void fetch_complete_on_owner(JsFetchWork* fw) {
     // Teardown cancelled this request, so the old document realm and its
     // precise callback roots are gone. Only release the native work tail.
     if (fw->resource_id == 0 || !fw->owner_runtime || !fw->owner_context) {
-        fetch_work_destroy(fw);
+        fetch_async_close(fw);
         return;
     }
     if (context && context != fw->owner_context && context->execution_depth) {
         // a child may pump the shared loop while its parent is suspended; retain
         // completion roots until the parent's own host checkpoint (D6.4.1).
-        JsFetchRuntimeState* state = (JsFetchRuntimeState*)context_capsule(
-            fw->owner_context, CONTEXT_CAPSULE_DOM_FETCH);
-        fw->completion_status = status;
+        JsFetchRuntimeState* state = fw->state;
         fw->deferred = true;
         if (state->completed_tail) state->completed_tail->completed_next = fw;
         else state->completed_head = fw;
@@ -438,7 +445,9 @@ static void fetch_after_work_cb(uv_work_t* req, int status) {
     }
     if (!js_runtime_context_enter_turn(fw->owner_runtime, fw->owner_context)) {
         log_error("fetch: could not enter the originating document runtime");
-        fetch_work_destroy(fw);
+        runtime_resource_table_remove_owned(runtime_resource_table_context(fw->owner_context),
+            fw->owner_context, fw->resource_id);
+        fetch_async_close(fw);
         return;
     }
     dom_set_document(fw->owner_document);
@@ -446,7 +455,7 @@ static void fetch_after_work_cb(uv_work_t* req, int status) {
     const RuntimeResourceEntry* entry = runtime_resource_table_entry_owned(
         js_runtime_resource_table(), fw->owner_context, fw->resource_id);
     if (!entry) {
-        fetch_work_destroy(fw);
+        fetch_async_close(fw);
         return;
     }
     RootFrame roots(2);
@@ -464,9 +473,9 @@ static void fetch_after_work_cb(uv_work_t* req, int status) {
         log_error("fetch: failed to persist response cookies");
     }
 
-    if (status != 0 || fw->curl_error != 0) {
+    if (fw->curl_error != 0) {
         // network error
-        const char* msg = fw->error_msg[0] ? fw->error_msg : "fetch failed";
+        const char* msg = fw->error_msg[0] ? fw->error_msg : curl_easy_strerror((CURLcode)fw->curl_error);
         Item error = dom_realm_new_error_named_cstr("TypeError", msg);
         Item args[1] = {error};
         dom_realm_call(reject_root.get(), ItemNull, args, 1);
@@ -484,7 +493,12 @@ static void fetch_after_work_cb(uv_work_t* req, int status) {
     fw->resource_id = 0;
     runtime_resource_table_remove_owned(js_runtime_resource_table(),
         fw->owner_context, resource_id);
-    fetch_work_destroy(fw);
+    fetch_async_close(fw);
+}
+
+static void fetch_async_ready(uv_async_t* handle) {
+    JsFetchWork* fw = (JsFetchWork*)handle->data;
+    if (atomic_load32(&fw->transfer_done)) fetch_complete_on_owner(fw);
 }
 
 extern "C" void js_fetch_dispatch_pending(void) {
@@ -494,7 +508,7 @@ extern "C" void js_fetch_dispatch_pending(void) {
     while (state->completed_head) {
         JsFetchWork* fw = state->completed_head;
         fetch_completed_remove(fw);
-        fetch_after_work_cb(&fw->work, fw->completion_status);
+        fetch_complete_on_owner(fw);
     }
     state->dispatching = false;
 }
@@ -765,7 +779,6 @@ extern "C" Item js_fetch_with_initiator(Item url_item, Item options_item, const 
     if (fw->cookie_jar && !cookie_jar_retain(fw->cookie_jar)) {
         fw->cookie_jar = NULL;
     }
-    fw->work.data = fw;
     fw->initiator = initiator;
     fw->start_time_ms = js_performance_now_ms();
 
@@ -798,21 +811,25 @@ extern "C" Item js_fetch_with_initiator(Item url_item, Item options_item, const 
     fw->resolve_fn = ItemNull;
     fw->reject_fn = ItemNull;
 
-    // queue work on thread pool
-    int r = uv_queue_work(loop, &fw->work, fetch_work_cb, fetch_after_work_cb);
-    if (r != 0) {
-        Item args[1] = {dom_realm_new_error(make_string_item("fetch: failed to queue work"))};
-        dom_realm_call(reject_root.get(), ItemNull, args, 1);
-        uint32_t resource_id = fw->resource_id;
-        fw->resource_id = 0;
-        runtime_resource_table_remove_owned(js_runtime_resource_table(),
-            fw->owner_context, resource_id);
-    } else {
-        fw->queued = true;
-        // The registered request and libuv callback now own the native tail.
+    JsFetchRuntimeState* state = js_fetch_runtime_state_get();
+    if (!state->transport) state->transport = curl_multi_backend_create(nullptr, nullptr);
+    if (state->transport && fetch_configure_transfer(fw) &&
+            uv_async_init(loop, &fw->completion, fetch_async_ready) == 0) {
+        fw->completion.data = fw;
+        fw->loop_generation = lambda_uv_generation();
+        fw->state = state;
+        fw->active_next = state->active;
+        fw->active_link = &state->active;
+        if (state->active) state->active->active_link = &fw->active_next;
+        state->active = fw;
         work_owner.work = nullptr;
+        if (curl_multi_backend_submit_easy(state->transport, fw->easy, fetch_transfer_complete, fw))
+            return promise_root.get();
     }
-
+    Item args[1] = {dom_realm_new_error(make_string_item("fetch: failed to queue work"))};
+    dom_realm_call(reject_root.get(), ItemNull, args, 1);
+    runtime_resource_table_remove_owned(js_runtime_resource_table(), fw->owner_context, fw->resource_id);
+    if (fw->active_link) fetch_async_close(fw);
     return promise_root.get();
 }
 
@@ -824,8 +841,33 @@ extern "C" Item js_fetch(Item url_item, Item options_item) {
 // Reset state between runs
 // =============================================================================
 
+static void fetch_transport_shutdown(JsFetchRuntimeState* state) {
+    if (!state || !state->transport) return;
+    for (JsFetchWork* fw = state->active; fw; fw = fw->active_next) {
+        atomic_store32(&fw->cancelled, 1);
+    }
+    // Join before closing the wake handles. No worker can send to a retired loop.
+    curl_multi_backend_destroy(state->transport);
+    state->transport = nullptr;
+    while (state->active) {
+        JsFetchWork* fw = state->active;
+        // This path owns the final release even for a completion deferred by another realm.
+        if (fw->deferred) fetch_completed_remove(fw);
+        if (fw->resource_id) {
+            runtime_resource_table_remove_owned(runtime_resource_table_context(fw->owner_context),
+                fw->owner_context, fw->resource_id);
+        }
+        fetch_async_close(fw);
+    }
+}
+
+extern "C" void js_fetch_shutdown(void) {
+    fetch_transport_shutdown(js_fetch_runtime_state_get());
+}
+
 extern "C" void js_fetch_reset(void) {
     if (!js_fetch_runtime_state_get()) return;
+    js_fetch_shutdown();
     if (g_fetch_base_dir) {
         mem_free(g_fetch_base_dir);
         g_fetch_base_dir = NULL;
@@ -839,6 +881,7 @@ extern "C" void js_fetch_reset(void) {
 
 static void js_fetch_capsule_destroy(void* capsule) {
     JsFetchRuntimeState* state = (JsFetchRuntimeState*)capsule;
+    fetch_transport_shutdown(state);
     // Realm teardown releases path and pending transport ownership first.
     if (state->base_dir || state->pending_work) {
         log_error("js-fetch: context destroyed before response state was reset");

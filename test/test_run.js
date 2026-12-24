@@ -62,7 +62,7 @@ for (let i = 0; i < args.length; i++) {
     else if (arg === '--list-build-targets') listBuildTargets = true;
     else if (arg === '-h' || arg === '--help') {
         console.log(`Usage: node test/test_run.js [OPTIONS]
-  --target=SUITE       Run only tests from specified suite (library, input, mir, lambda, validator, radiant, jube, extended)
+  --target=SUITES      Run only tests from the named suites, separated by commas
   --exclude-target=S   Exclude tests from specified suite (e.g. jube)
   --exclude-test=NAME  Exclude test executable base name (repeatable or comma-separated)
   --include-test=NAME  Select test executable base name (repeatable or comma-separated)
@@ -469,7 +469,10 @@ function withGtestExclusions(test, excluded) {
 
 function filterTests(tests) {
     let result = tests;
-    if (targetSuite)    result = result.filter(t => t.suite === targetSuite);
+    if (targetSuite) {
+        const suites = new Set(targetSuite.split(','));
+        result = result.filter(t => suites.has(t.suite));
+    }
     if (excludeSuite)   result = result.filter(t => t.suite !== excludeSuite);
     if (excludeTests.size) result = result.filter(t => !excludeTests.has(t.baseName));
     if (includeTests.size) result = result.filter(t => includeTests.has(t.baseName));

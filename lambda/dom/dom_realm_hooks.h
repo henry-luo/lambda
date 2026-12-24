@@ -54,6 +54,8 @@ Item dom_set_html_unsafe(Item receiver, Item markup, Item options, bool shadow);
 Item dom_get_html(Item receiver, Item options, bool shadow);
 Item dom_slot_assigned_nodes(Item receiver, Item options, bool elements_only);
 Item dom_slot_assign(Item receiver, const Item* args, int count);
+void dom_install_html_resource_handlers(Item prototype);
+void dom_install_html_script_properties(Item prototype);
 void dom_install_html_hidden(Item prototype);
 void dom_install_html_inert(Item prototype);
 void dom_install_html_popover(Item prototype);
@@ -103,6 +105,7 @@ extern "C" void dom_bind_interface_prototype(Item global, Item object, const cha
 /** The frame windows of the active document, as a fresh array. */
 extern "C" Item dom_collect_frame_windows_array(void);
 extern "C" int64_t dom_update_window_frame_count(int64_t count);
+Item dom_window_top();
 
 /** Automation hooks: `__lambda_testdriver_key`, `__lambda_set_editing_behavior`. */
 extern "C" Item dom_testdriver_key(Item key_item, Item shift_item, Item ctrl_item, Item alt_item, Item meta_item);
@@ -122,6 +125,7 @@ extern "C" Item dom_parser_constructor(void);
 extern "C" Item dom_parser_parse_from_string(Item markup_item, Item mime_item);
 extern "C" Item dom_xml_serializer_constructor(void);
 extern "C" Item dom_xml_serializer_serialize_to_string(Item node_item);
+Item dom_parse_response_document(const char* source, bool xml);
 
 extern "C" void dom_install_dom_parser_global(void);
 extern "C" void dom_install_xml_serializer_global(void);

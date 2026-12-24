@@ -39,6 +39,7 @@
 #include "re2_wrapper.hpp"
 #include "grammar/grammar.hpp"
 #include "native_collection.hpp"
+#include "sys_func_registry.h"
 #include "lambda/input/markup/markup_highlight.hpp"
 #include <utf8proc.h>
 #include <mpdecimal.h>  // needed for inline decimal operations
@@ -1873,11 +1874,22 @@ Function* to_fn_named(fn_ptr ptr, int arity, const char* name) {
     return fn;
 }
 
-Function* to_sys_fn_named(fn_ptr ptr, int arity, const char* name) {
-    Function *fn = to_fn_named(ptr, arity, name);
-    // builtin C functions have heterogeneous ABIs; this value is for identity/name.
+// The registry descriptor is non-GC metadata; the Function prefix retains
+// the usual callable tracing and native definition identity.
+struct SystemFunctionValue : Function {
+    const SysFuncInfo* info;
+};
+
+Function* lambda_system_function_ref(const SysFuncInfo* info, Type* signature) {
+    SystemFunctionValue* fn = (SystemFunctionValue*)heap_calloc(sizeof(SystemFunctionValue), LMD_TYPE_FUNC);
+    if (!fn) return NULL;
+    function_init_abi(fn, LMD_TYPE_FUNC, FN_ENTRY_ABI_FOREIGN);
     fn->is_system_function_ref = 1;
-    fn->entry_abi = FN_ENTRY_ABI_FOREIGN;
+    fn->arity = info->arg_count < 0 ? 0 : (uint8_t)info->arg_count;
+    fn->ptr = info->func_ptr;
+    fn->name = info->name;
+    fn->info = info;
+    lambda_function_set_type(fn, signature);
     return fn;
 }
 
@@ -2121,6 +2133,91 @@ static bool lambda_dynamic_abi_is_core(FunctionEntryAbi abi) {
         abi == FN_ENTRY_ABI_LAMBDA_INTERPRETED;
 }
 
+void lambda_print_argument_separator(void) {
+    pn_print((Item){.item = s2it(heap_strcpy(" ", 1))});
+}
+
+// The registry's physical return kind also selects MIR's call prototype.
+Item lambda_invoke_system_function(const SysFuncInfo* info, const Item* args,
+        int argc, Type* array_destination) {
+    if (!info || !info->func_ptr) {
+        log_error("sysfunc-dispatch: system function '%s' has no entry point",
+            info && info->name ? info->name : "<null>");
+        return ItemError;
+    }
+    if (info->fn == SYSPROC_PRINT) {
+        // The source is variadic, but pn_print takes one Item per call.
+        for (int i = 0; i < argc; i++) {
+            if (i) lambda_print_argument_separator();
+            pn_print(args[i]);
+        }
+        return ItemNull;
+    }
+    void* fp = (void*)info->func_ptr;
+
+    if (sysfunc_params_reject_error(info)) {
+        for (int i = 0; i < argc; i++) {
+            // a `var` position carries a home address, not a value (D7.6.3)
+            if (sysfunc_arg_is_var(info, i)) continue;
+            // S11.4.3 (LR12-25, LR12-36): the call's value is the rejected
+            // error; it never returns from this activation (S7.7.3)
+            if (item_is_error(args[i])) return args[i];
+        }
+    }
+    if (info->fn == SYSFUNC_FILL && argc == 2 && array_destination) {
+        Item exact = ItemNull;
+        if (lambda_try_fill_for_contract(args[0], args[1], array_destination, &exact)) return exact;
+    }
+
+#define SYS_DISPATCH(RetT) \
+    (argc == 0 ? ((RetT(*)())fp)() : \
+     argc == 1 ? ((RetT(*)(Item))fp)(args[0]) : \
+     argc == 2 ? ((RetT(*)(Item, Item))fp)(args[0], args[1]) : \
+     argc == 3 ? ((RetT(*)(Item, Item, Item))fp)(args[0], args[1], args[2]) : \
+     argc == 4 ? ((RetT(*)(Item, Item, Item, Item))fp)(args[0], args[1], args[2], args[3]) : \
+                 ((RetT(*)(Item, Item, Item, Item, Item))fp)(args[0], args[1], args[2], args[3], args[4]))
+
+    if (argc > 5) {
+        log_error("sysfunc-dispatch: system function '%s' arity %d exceeds the dispatch table",
+            info->name ? info->name : "<null>", argc);
+        return ItemError;
+    }
+    switch (info->c_ret_type) {
+    case C_RET_INT64:  return (Item){.item = i2it(SYS_DISPATCH(int64_t))};
+    case C_RET_BOOL:   return (Item){.item = b2it(SYS_DISPATCH(Bool))};
+    case C_RET_DOUBLE: return push_d(SYS_DISPATCH(double));
+    case C_RET_STRING: {
+        String* str = SYS_DISPATCH(String*);
+        // Pointer-returning conversion APIs cannot carry ItemError in their C
+        // signature. A null result is therefore the error carrier here; the
+        // successful `string(null)` case returns the non-null STR_NULL object.
+        return str ? (Item){.item = s2it(str)} : ItemError;
+    }
+    case C_RET_SYMBOL: {
+        Symbol* sym = SYS_DISPATCH(Symbol*);
+        // `name(null)` has a legitimate null result, while an error operand
+        // must remain an error. The input check distinguishes those cases for
+        // both name() and symbol(), whose C ABI uses a nullable pointer.
+        if (sym) return (Item){.item = y2it(sym)};
+        for (int i = 0; i < argc; i++) {
+            if (get_type_id(args[i]) == LMD_TYPE_ERROR) return ItemError;
+        }
+        return ItemNull;
+    }
+    case C_RET_TYPE_PTR: {
+        Type* type = SYS_DISPATCH(Type*);
+        return type ? (Item){.item = (uint64_t)(uintptr_t)type} : ItemNull;
+    }
+    case C_RET_DTIME:    return push_k(SYS_DISPATCH(DateTime));
+    default:              return SYS_DISPATCH(Item);
+    }
+#undef SYS_DISPATCH
+}
+
+static bool lambda_dynamic_is_system(const Function* fn) {
+    return fn->entry_abi == FN_ENTRY_ABI_FOREIGN && fn->is_system_function_ref;
+}
+
 static Item lambda_dynamic_check_signature(Function* fn, int actual,
         LambdaDynamicCallMode mode, const char* caller, int* physical_count,
         bool* needs_adapter) {
@@ -2133,7 +2230,7 @@ static Item lambda_dynamic_check_signature(Function* fn, int actual,
     TypeFunc* signature = (TypeFunc*)fn->fn_type;
     if ((mode == LAMBDA_DYNAMIC_CALL_FUNCTION || mode == LAMBDA_DYNAMIC_CALL_BORROWED) &&
             !lambda_dynamic_abi_is_core(fn->entry_abi) &&
-            fn->entry_abi != FN_ENTRY_ABI_HOST_ADAPTER) {
+            fn->entry_abi != FN_ENTRY_ABI_HOST_ADAPTER && !lambda_dynamic_is_system(fn)) {
         // Procedure methods are boxed entries too; ordinary object.method()
         // reaches this function-mode dispatcher even when the method is `pn`.
         return lambda_dynamic_call_error(ERR_UNSUPPORTED_DYNAMIC_ABI, caller,
@@ -2152,9 +2249,13 @@ static Item lambda_dynamic_check_signature(Function* fn, int actual,
         return lambda_dynamic_call_error(ERR_INVALID_CALL, caller,
             "function has no native entry");
     }
-    if (fn->is_system_function_ref) {
+    const SysFuncInfo* system = lambda_dynamic_is_system(fn)
+        ? ((SystemFunctionValue*)fn)->info : NULL;
+    if (system && (system->var_mask || (system->arg_count < 0 && system->fn != SYSPROC_PRINT) ||
+            (system->c_arg_descs &&
+            !sysfunc_args_require_rep(system, VALUE_REP_ITEM)))) {
         return lambda_dynamic_call_error(ERR_UNSUPPORTED_DYNAMIC_ABI, caller,
-            "builtin references do not expose the boxed dynamic-call ABI");
+            "dynamic builtin call cannot supply the native argument carriers");
     }
 
     if (lambda_dynamic_abi_is_core(fn->entry_abi) &&
@@ -2340,7 +2441,7 @@ static Item lambda_dynamic_call(Function* fn, List* args, uint64_t* result_home,
     // A LambdaJS function begins with the common type id but has a distinct
     // layout. Validate this byte before reading Core Function metadata.
     bool core = lambda_dynamic_abi_is_core(fn->entry_abi);
-    if (!core && fn->entry_abi != FN_ENTRY_ABI_HOST_ADAPTER) {
+    if (!core && fn->entry_abi != FN_ENTRY_ABI_HOST_ADAPTER && !lambda_dynamic_is_system(fn)) {
         return lambda_dynamic_call_error(ERR_UNSUPPORTED_DYNAMIC_ABI, caller,
             "function does not publish a Core boxed dynamic-call entry");
     }
@@ -2380,6 +2481,14 @@ static Item lambda_dynamic_call(Function* fn, List* args, uint64_t* result_home,
         source_words[i + 1] = value.item;
     }
     Item* source_items = (Item*)(void*)(source_words + 1);
+
+    fn = (Function*)(uintptr_t)source_words[0];
+    if (lambda_dynamic_is_system(fn)) {
+        // Registered builtins consume the source argument span. Only Lambda
+        // definitions expect their rest arguments packed into a formal slot.
+        return lambda_invoke_system_function(((SystemFunctionValue*)fn)->info,
+            source_items, actual, NULL);
+    }
 
     if (!needs_adapter) {
         Function* rooted_fn = (Function*)(uintptr_t)source_words[0];
@@ -3506,14 +3615,14 @@ static Bool array_num_eq(ArrayNum* a, ArrayNum* b, int depth, EqualityContext* e
     return (elem_size && memcmp(a->data, b->data, (size_t)a->length * elem_size) == 0) ? BOOL_TRUE : BOOL_FALSE;
 }
 
-static ShapeEntry* map_find_matching_field(TypeMap* map_type, ShapeEntry* needle) {
+ShapeEntry* lambda_find_matching_shape_field(TypeMap* map_type, ShapeEntry* needle) {
     if (!map_type || !needle || !needle->name) return NULL;
     ShapeEntry* hit = typemap_hash_lookup(map_type, needle->name->str, (int)needle->name->length);
     if (hit && target_equal(needle->ns, hit->ns)) return hit;
 
     // hash lookup is name-only; namespace collisions must fall back to the full shape chain.
     FOR_EACH_MAP_FIELD(map_type, field) {
-        if (strview_equal(needle->name, field->name->str) &&
+        if (shape_field_name_equals(field, needle->name->str, needle->name->length) &&
             target_equal(needle->ns, field->ns)) {
             return field;
         }
@@ -3541,7 +3650,7 @@ static Bool map_data_eq(TypeMap* type_a, void* data_a, TypeMap* type_b, void* da
 
     // different shapes: for each key in A, look up in B by name+namespace
     FOR_EACH_MAP_FIELD(type_a, field_a) {
-        ShapeEntry* field_b = map_find_matching_field(type_b, field_a);
+        ShapeEntry* field_b = lambda_find_matching_shape_field(type_b, field_a);
         if (!field_b) return BOOL_FALSE;
 
         Item val_a = _map_field_value(type_a, data_a, field_a);
@@ -5757,6 +5866,7 @@ Type* fn_type(Item item) {
     }
     if (resolved_type == LMD_TYPE_ELEMENT && item.element && item.element->type) {
         // preserve tag metadata for element type values instead of collapsing to generic element.
+        type->is_kind_reflection = true;
         type->type = (Type*)item.element->type;
         return (Type*)type;
     }
@@ -5764,6 +5874,7 @@ Type* fn_type(Item item) {
         TypeMap* map_type = (TypeMap*)item.map->type;
         if (map_type->struct_name) {
             // keep named map aliases visible while anonymous maps still collapse to generic map.
+            type->is_kind_reflection = true;
             type->type = (Type*)map_type;
             return (Type*)type;
         }

@@ -600,17 +600,19 @@ static bool event_target_needs_root(Item target, void* key, DomNodeRef node_ref)
 }
 
 static int find_listener_entry_slot(void* key) {
-    if (!key) return -1;
-    if (_entry_index) {
+    // Reading an event handler can precede the first listener registration.
+    JsDomEventRuntimeState* state = dom_event_runtime_state_get();
+    if (!key || !state) return -1;
+    if (state->entry_index) {
         EventTargetIndexEntry lookup = {key, -1};
-        const EventTargetIndexEntry* found = EventTargetIndexMap::get(_entry_index, lookup);
-        if (found && found->slot >= 0 && found->slot < _entry_count) {
+        const EventTargetIndexEntry* found = EventTargetIndexMap::get(state->entry_index, lookup);
+        if (found && found->slot >= 0 && found->slot < state->entry_count) {
             return found->slot;
         }
         return -1;
     }
-    for (int i = 0; i < _entry_count; i++) {
-        if (_entries[i].key == key) return i;
+    for (int i = 0; i < state->entry_count; i++) {
+        if (state->entries[i].key == key) return i;
     }
     return -1;
 }
@@ -776,6 +778,11 @@ static EventListener* nl_find_idl_listener(NodeListeners* nl, const char* type) 
         }
     }
     return nullptr;
+}
+
+extern "C" Item dom_event_handler_for_node(void* dom_node, const char* event_type) {
+    EventListener* handler = nl_find_idl_listener(find_listeners(dom_node), event_type);
+    return handler ? Item{.item = *handler->callback_root} : ItemNull;
 }
 
 static bool event_handler_target_supported(Item target) {

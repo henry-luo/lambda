@@ -8,3 +8,5 @@
 ['map', 'element', 'object', 'map', 'p']
 [object, date, time, list, integer]
 [true, false, true, false, true, false]
+[true, false, false, false, false, false]
+[true, false, false, true, false]

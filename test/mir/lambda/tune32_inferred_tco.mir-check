@@ -3,13 +3,13 @@
   "description": "D7.3.2/D8.2.6: inferred int entry guards select a native self-tail loop; the escaped function keeps one boxed checked self-call on guard failure. Float/permutation tails loop, non-tail and changed-shape controls call.",
   "checks": [
     {
-      "in_func": "mvp_#_tune32_count",
+      "in_func": "_tune32_count_b_#",
       "count": {
-        "call\tmvp_{{n}}_tune32_count_dp": 1
+        "call\t{{p}}, _tune32_count_b_{{n}},": 1
       }
     },
     {
-      "in_func": "mvp_#_tune32_count",
+      "in_func": "_tune32_count_b_#",
       "in_range": {
         "from": "call\t{{p}}, lambda_stack_is_exhausted,",
         "to": "call\t{{p}}, fn_le,"
@@ -21,7 +21,7 @@
         "jmp\t{{l:body}}"
       ],
       "forbid": [
-        "call\tmvp_{{n}}_tune32_count_dp"
+        "call\t{{p}}, _tune32_count_b_{{n}},"
       ]
     },
     {

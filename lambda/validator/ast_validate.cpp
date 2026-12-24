@@ -264,82 +264,9 @@ ValidationResult* run_ast_validation(const char* data_file, const char* schema_f
             return nullptr;
         }
 
-        // Determine root type based on schema file
         const char* root_type = nullptr;
-        if (strstr(schema_file, "html5_schema.ls")) {
-            root_type = "HTMLDocument";
-        } else if (strstr(schema_file, "eml_schema.ls")) {
-            root_type = "EMLDocument";
-        } else if (strstr(schema_file, "ics_schema.ls")) {
-            root_type = "ICSDocument";
-        } else if (strstr(schema_file, "vcf_schema.ls")) {
-            root_type = "VCFDocument";
-        }
-
-        // For custom schemas, try to extract the root type name from the source
-        // Strategy: Look for a type named "Document" first, otherwise use the last defined type
-        if (!root_type) {
-            // First, try to find a type named "Document"
-            const char* doc_search = schema_contents;
-            while ((doc_search = strstr(doc_search, "type ")) != nullptr) {
-                doc_search += 5; // Skip "type "
-                // Skip whitespace
-                while (*doc_search == ' ' || *doc_search == '\t') {
-                    doc_search++;
-                }
-                // Check if this is "Document"
-                if (strncmp(doc_search, "Document", 8) == 0 &&
-                    (doc_search[8] == ' ' || doc_search[8] == '=' || doc_search[8] == '\t')) {
-                    root_type = "Document";
-                    log_info("Found Document type in schema, using as root");
-                    break;
-                }
-                doc_search++;
-            }
-
-            // If no "Document" type found, extract the LAST type definition
-            // (typically the root/aggregating type is defined last)
-            if (!root_type) {
-                const char* last_type_start = nullptr;
-                const char* search_pos = schema_contents;
-
-                while ((search_pos = strstr(search_pos, "type ")) != nullptr) {
-                    last_type_start = search_pos + 5; // Skip "type "
-                    search_pos += 5;
-                }
-
-                if (last_type_start) {
-                    // Skip whitespace
-                    while (*last_type_start == ' ' || *last_type_start == '\t' || *last_type_start == '\n') {
-                        last_type_start++;
-                    }
-                    // Extract type name (until whitespace or '=')
-                    const char* name_end = last_type_start;
-                    while (*name_end && *name_end != ' ' && *name_end != '\t' &&
-                           *name_end != '\n' && *name_end != '=') {
-                        name_end++;
-                    }
-                    if (name_end > last_type_start) {
-                        // Copy the type name
-                        size_t name_len = name_end - last_type_start;
-                        char* extracted_name = pool_dup_n(pool, last_type_start, name_len);
-                        if (extracted_name) {
-                            root_type = extracted_name;
-                            log_info("Using last type definition as root: %s", root_type);
-                        }
-                    }
-                }
-            }
-        }
-
-        // If still no root type, use default
-        if (!root_type) {
-            root_type = "Document";
-        }
-
-        // Load schema (this will extract all type definitions)
-        int schema_result = schema_validator_load_schema_with_path(validator, schema_contents,
-            root_type, schema_file);
+        int schema_result = validator->load_schema(schema_contents, nullptr,
+            schema_file, &root_type);
         if (schema_result != 0) {
             printf("Error: Failed to load schema\n");
             schema_validator_destroy(validator);
@@ -348,29 +275,21 @@ ValidationResult* run_ast_validation(const char* data_file, const char* schema_f
             return nullptr;
         }
 
-        // Parse data file using input system
-        char cwd_path[1024];
-        if (!getcwd(cwd_path, sizeof(cwd_path))) {
-            printf("Error: Cannot get current working directory\n");
-            schema_validator_destroy(validator);
-            mem_free(schema_contents);
-            mem_pool_destroy(pool);
-            return nullptr;
+        // Preserve the authored path while allocating the complete file URL.
+        char* cwd_path = nullptr;
+        char* joined_path = nullptr;
+        const char* absolute_path = data_file;
+        if (data_file[0] != '/') {
+            cwd_path = file_getcwd();
+            joined_path = cwd_path ? file_path_join(cwd_path, data_file) : nullptr;
+            absolute_path = joined_path;
         }
-
-        char abs_data_path[1200];
-        if (data_file[0] == '/') {
-            snprintf(abs_data_path, sizeof(abs_data_path), "%s", data_file);
-        } else {
-            snprintf(abs_data_path, sizeof(abs_data_path), "%s/%s", cwd_path, data_file);
-        }
-        char file_url[1200];
-        char* furl = url_from_local_path(abs_data_path);
-        snprintf(file_url, sizeof(file_url), "%s", furl ? furl : "");
-        if (furl) mem_free(furl);
-
-        String* url_string = string_from_strview_mem(
-            strview_from_cstr(file_url), MEM_CAT_SYSTEM);
+        char* file_url = url_from_local_path(absolute_path);
+        if (joined_path) mem_free(joined_path);
+        if (cwd_path) mem_free(cwd_path);
+        String* url_string = file_url ? string_from_strview_mem(
+            strview_from_cstr(file_url), MEM_CAT_SYSTEM) : nullptr;
+        if (file_url) mem_free(file_url);
         String* type_string = nullptr;
         if (input_format && strcmp(input_format, "auto-detect") != 0) {
             type_string = string_from_strview_mem(
@@ -388,8 +307,8 @@ ValidationResult* run_ast_validation(const char* data_file, const char* schema_f
             }
 
             mem_free(url_string);
-            if (type_string) mem_free(type_string);
         }
+        if (type_string) mem_free(type_string);
 
         if (data_item.item == ITEM_ERROR) {
             printf("Error: Failed to parse data file\n");

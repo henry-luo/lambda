@@ -59,7 +59,24 @@ function loadClockSource(antiFlicker=false,frames='') {
 function serveLoadClock(request,response) {
     const url=new URL(request.url,'http://fixture.invalid');
     const antiFlicker=url.pathname==='/anti-flicker'||url.searchParams.has('anti-flicker');
-    if(url.pathname==='/held.js')setTimeout(()=>response.writeHead(200,{
+    if (url.pathname === '/ready-async') {
+        response.writeHead(200, {'Content-Type': 'text/html', 'Cache-Control': 'no-store'}).end(`
+            <!doctype html><script>
+                window.events = [];
+                window.addEventListener('load', () => console.log('READY_ASYNC_FRAMES ' + JSON.stringify({events})));
+            </script><script async src="/async-first.js"></script><script async src="/async-second.js"></script>`);
+    } else if (url.pathname === '/async-first.js') {
+        response.writeHead(200, {'Content-Type': 'text/javascript', 'Cache-Control': 'no-store'}).end(`
+            requestAnimationFrame(() => events.push(document.currentScript === null ? 'frame' : 'stale-current-script'));
+            const earlierTurn = new XMLHttpRequest();
+            earlierTurn.open('GET', '/async-turn-delay', false);
+            earlierTurn.send();
+            events.push('first');`);
+    } else if (url.pathname === '/async-second.js') {
+        response.writeHead(200, {'Content-Type': 'text/javascript', 'Cache-Control': 'no-store'}).end("events.push('second');");
+    } else if (url.pathname === '/async-turn-delay') {
+        setTimeout(() => response.writeHead(204, {'Cache-Control': 'no-store'}).end(), 100);
+    } else if(url.pathname==='/held.js')setTimeout(()=>response.writeHead(200,{
         'Content-Type':'text/javascript', 'Cache-Control':'no-store',
     }).end('window.heldScriptLoaded=true;'),antiFlicker?3500:1200);
     else if(url.pathname==='/held.svg')setTimeout(()=>response.writeHead(200,{

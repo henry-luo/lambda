@@ -10,8 +10,35 @@ const cases = [
     {name:'source-replaced', blocks:false},
 ];
 
+const postLoadImages = {'postload-image':150, 'late-postload-image':900};
+
 function html(mode, origin, id) {
     const image = origin + '/image.svg?id=' + id;
+    if (mode === 'script-preload' || mode === 'fetch-preload') {
+        const kind = mode === 'script-preload' ? 'script' : 'fetch';
+        return `<!doctype html><link rel="preload" as="${kind}" href="/preload-bytes.js?id=${id}">
+            <div id="box" style="width:80px;height:40px;background:lime"></div><script>
+                const box = document.getElementById('box');
+                const width = box.offsetWidth;
+                addEventListener('load', () => fetch('/beacon?id=${id}').then(() => {
+                    console.log('SCRIPT_PRELOAD_RESULT', JSON.stringify({width, after:box.offsetWidth,
+                        executed:!!window.preloadRan}));
+                }));
+            </script>`;
+    }
+    if (mode === 'concurrent-fetch') return `<!doctype html><style>body{margin:0;background:red}</style>
+        <script>window.addEventListener('load', () => {
+            for (let i = 0; i < 4; i++) fetch('/held?id=concurrent-fetch&request=' + i);
+            fetch('/ready?id=concurrent-fetch').then(response => response.text()).then(color => {
+                setTimeout(() => { document.body.style.background = color; }, 180);
+            });
+        });</script>`;
+    if (Object.hasOwn(postLoadImages, mode)) return `<!doctype html><style>body{margin:0;background:red}</style>
+        <script>window.addEventListener('load', () => {
+            const image = new Image();
+            image.onload = () => setTimeout(() => { document.body.style.background = 'lime'; }, 180);
+            image.src = ${JSON.stringify(image)};
+        });</script>`;
     const isCss = ['css','css-var','hidden','pseudo','unused-pseudo','shorthand','overridden'].includes(mode);
     let markup = '';
     if (isCss) {
@@ -62,13 +89,33 @@ function serverHandler(records, origin) {
                 if(row.mode==='failed')response.writeHead(404).end();
                 else response.writeHead(200,{'Content-Type':'image/svg+xml'}).end(
                     '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="blue"/></svg>');
+                if (key === 'optional') row.finishOptional?.();
             };
             row.release.push(release);
             // the beacon releases early loads; the fallback lets conforming load blockers finish.
-            timer=setTimeout(release,key==='optional'?1600:650);
+            const delay = postLoadImages[row.mode] ?? (key === 'optional' ? 1600 : 650);
+            timer=setTimeout(release,delay);
+        } else if (url.pathname === '/preload-bytes.js') {
+            row.events.push('preload-start');
+            const release = () => {
+                row.events.push('preload-end');
+                response.writeHead(200, {'Content-Type':'text/javascript'}).end('window.preloadRan = true;');
+            };
+            if (row.events.includes('window-load')) release();
+            else row.release.push(release);
         } else if (url.pathname === '/beacon') {
             row.events.push('window-load');response.end('{}');
             for(const release of row.release)release();
+        } else if (url.pathname === '/held') {
+            row.events.push('held-start');
+            const timer = setTimeout(() => {
+                row.events.push('held-end');
+                response.end('done');
+            }, 1350);
+            response.once('close', () => clearTimeout(timer));
+        } else if (url.pathname === '/ready') {
+            row.events.push('ready');
+            response.end('lime');
         } else response.writeHead(404).end();
     };
 }

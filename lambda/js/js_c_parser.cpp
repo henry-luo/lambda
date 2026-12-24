@@ -5,6 +5,7 @@
 
 #include "lib/mem_grow.hpp"
 #include "lib/mem.h"
+#include "lib/memtrack.h"
 #include "lib/log.h"
 #include "lib/str.h"
 #include <stdlib.h>
@@ -29,6 +30,9 @@ struct JsCAstSink {
     JsReductionForm rejected_form;
     uint32_t rejected_start;
     uint32_t rejected_end;
+    size_t memory_limit;
+    unsigned reductions_until_check;
+    bool memory_limit_reached;
 };
 
 static bool js_c_span_contains(SourceSpan outer, SourceSpan inner) {
@@ -905,8 +909,16 @@ static JsAstNode* js_c_leaf(JsCAstSink* sink, const JsParseReduction* reduction)
 }
 
 static bool js_c_reduce(void* context, const JsParseReduction* reduction) {
+    constexpr unsigned memory_check_interval = 4096;
     JsCAstSink* sink = (JsCAstSink*)context;
     if (!sink || !reduction) return false;
+    if (sink->memory_limit && sink->reductions_until_check-- == 0) {
+        if (memtrack_get_current_usage() >= sink->memory_limit) {
+            sink->memory_limit_reached = true;
+            return false;
+        }
+        sink->reductions_until_check = memory_check_interval - 1;
+    }
     sink->rejected_kind = reduction->kind;
     sink->rejected_form = reduction->form;
     sink->rejected_start = reduction->span.start_byte;
@@ -1946,10 +1958,24 @@ typedef struct JsCCompilePassContext {
     JsTranspiler* transpiler;
     const char* source;
     size_t source_length;
+    size_t memory_limit;
     JsParseMode mode;
     JsAstNode* root;
     int validation_errors;
 } JsCCompilePassContext;
+
+static void js_c_compile_memory_error(JsTranspiler* tp) {
+    tp->has_errors = true;
+    tp->parse_error_valid = true;
+    constexpr char message[] = "JavaScript compilation exceeded the process memory budget";
+    str_copy(tp->parse_error_message, sizeof(tp->parse_error_message), message, sizeof(message) - 1);
+}
+
+static bool js_c_check_compile_memory(JsCCompilePassContext* pass) {
+    if (!pass->memory_limit || memtrack_get_current_usage() < pass->memory_limit) return true;
+    js_c_compile_memory_error(pass->transpiler);
+    return false;
+}
 
 static int js_parse_build_compiler_pass(void* opaque) {
     JsCCompilePassContext* pass = (JsCCompilePassContext*)opaque;
@@ -1965,6 +1991,7 @@ static int js_parse_build_compiler_pass(void* opaque) {
     tp->has_errors = false;
     tp->binding_error_count = 0;
     tp->ast_root = NULL;
+    if (!js_c_check_compile_memory(pass)) return 0;
     bool caller_strict = tp->strict_mode;
     tp->strict_js = !(mode & JS_PARSE_TYPESCRIPT);
     tp->is_module = (mode & JS_PARSE_MODULE) != 0;
@@ -1980,12 +2007,19 @@ static int js_parse_build_compiler_pass(void* opaque) {
     sink_context.source_length = length;
     sink_context.rejected_kind = JS_REDUCE_PROGRAM;
     sink_context.rejected_form = JS_REDUCTION_NONE;
+    // Poll large browser compilations at reduction batches instead of every node allocation.
+    sink_context.memory_limit = pass->memory_limit;
     JsParseSink sink = {js_c_reduce};
     JsParseError error = {};
     JsParseMetrics metrics = {};
     JsParseStatus status = js_parser_parse_source(source, length, mode, &sink,
         &sink_context, &metrics, &error);
     js_transpiler_release_reduction_scratch(tp);
+    if (sink_context.memory_limit_reached) {
+        js_c_compile_memory_error(tp);
+        return 0;
+    }
+    if (!js_c_check_compile_memory(pass)) return 0;
     if (status != JS_PARSE_OK || sink_context.unsupported || !sink_context.root) {
         tp->has_errors = true;
         if (sink_context.unsupported) {
@@ -2021,6 +2055,7 @@ static int js_bind_compiler_pass(void* opaque) {
     JsCCompilePassContext* pass = (JsCCompilePassContext*)opaque;
     JsTranspiler* tp = pass ? pass->transpiler : NULL;
     if (!tp || !pass->root || pass->root->node_type != AST_SCRIPT) return 0;
+    if (!js_c_check_compile_memory(pass)) return 0;
     // Directive prologues determine strictness before declaration binding
     // instantiation; the rebuilt scope graph must see that mode when deciding
     // whether Annex-B block functions receive an outer var companion.
@@ -2052,10 +2087,11 @@ static int js_validate_compiler_pass(void* opaque) {
 static int js_index_compiler_pass(void* opaque) {
     JsCCompilePassContext* pass = (JsCCompilePassContext*)opaque;
     if (!pass || !pass->transpiler || !pass->root) return 0;
+    if (!js_c_check_compile_memory(pass)) return 0;
     AstIndexPassContext index_context = {
         &pass->transpiler->ast_index, (AstNode*)pass->root,
         pass->transpiler->profile};
-    return ast_index_compiler_pass(&index_context);
+    return ast_index_compiler_pass(&index_context) && js_c_check_compile_memory(pass);
 }
 
 static bool js_compiler_pass_timing_requested(void) {
@@ -2096,7 +2132,12 @@ static bool js_transpiler_parse_c_impl(JsTranspiler* tp, const char* source,
         if (js_c_source_is_module(source, length)) mode = (JsParseMode)
             (mode | JS_PARSE_MODULE);
     }
-    JsCCompilePassContext pass_context = {tp, source, length, mode, NULL, -1};
+    size_t memory_limit = 0;
+    if (tp->runtime && tp->runtime->dom_doc && tp->runtime->js_ast_backend &&
+            length > JS_BROWSER_EXTERNAL_SCRIPT_BUDGET_BYTES) {
+        memtrack_get_limits(nullptr, nullptr, &memory_limit);
+    }
+    JsCCompilePassContext pass_context = {tp, source, length, memory_limit, mode, NULL, -1};
     memset(&tp->pass_timing, 0, sizeof(tp->pass_timing));
     tp->pass_timing.enabled = js_compiler_pass_timing_requested();
     CompilerPassManager* pass_manager = &tp->pass_manager;

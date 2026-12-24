@@ -3002,14 +3002,20 @@ after open. Invalid, unsupported or over-budget input returns `null` and leaves
 existing clips intact. Decoding and channel/rate conversion happen before the
 audio callback (**D5.5.2**).
 
-Native limits are 256 MiB of encoded input and 256 MiB of retained PCM per clip,
-512 MiB of decoded-player/stream storage and 128 combined decoded clips and
-video-stream reservations per document.
-Ready, paused and ended clips retain their PCM until explicit close or document
-teardown. Only playing clips occupy a voice in the existing global 96-voice
-table, shared with MIDI and speech; exhaustion rejects the new play without
-retiring accepted peers. PCM storage is bounded; full streaming and peak-memory/
-release-performance qualification remain separate work.
+The native decoder accepts up to 256 MiB of encoded input and 256 MiB of
+retained PCM per clip. Each document starts with a 512 MiB PCM budget, 128
+decoded players or stream reservations and a limit of 96 voices in its
+submix. Initializing Scene3D raises the document limits to 8,704 readers
+or reservations and 256 voices. All submixes compete for one pool of 256
+voice records, including MIDI, speech, streams and armed cues. Exhaustion
+rejects the new request and preserves previously admitted playback.
+
+Ready, paused and ended players retain their PCM until closed or the document
+is destroyed. A native host can set the document budget in bytes with
+`radiant_audio_pcm_budget` and feed bounded stereo float PCM through
+`radiant_audio_stream_*` at 48 kHz. An attempted reduction below retained
+usage fails without evicting audio. These controls are native host APIs.
+The existing scene script interface takes encoded bytes for clips.
 
 Play accepts a finite gain from zero to one, resumes a paused cursor and restarts
 an ended clip. Pause removes its callback voice while retaining the cursor.
@@ -3070,11 +3076,11 @@ Number (**S4.9.1**).
 
 Acquire with `{session, id, expected: 0, bytes}` (use `0n` in JS). Replace with the current clip's
 `identity` as `expected`; an absent/stale identity or failed decode preserves the
-old asset. Drop with `{session, id, identity}`. A scene admits 16 assets and 32
-sources; assets and source players share the document's 128-player/512-MiB
-limits and global 96-voice bound. Each source has an independent cursor/filter/
-meter over immutable shared PCM, charged once per sample owner. Replacing or
-dropping an asset leaves already playing readers on their retained samples
+old asset. Drop with `{session, id, identity}`. A scene admits 4,096 assets and
+256 sources within the shared document budget. The clip table grows on demand.
+Each source has an independent cursor, filter and meter over immutable PCM.
+Storage accounting includes each sample owner once and each reader separately.
+Replacing or dropping an asset leaves playing readers on their retained samples
 until stop/restart or teardown (**D5.5.2**).
 
 Declare a leaf `audio-source` with `id`, `clip` and ordinary transform attributes
@@ -3142,10 +3148,10 @@ native storage without opening an output device; source play retains **D11.3.1**
 Use existing procedural DOM attribute/child edits for live bus controls, and
 `runtime.audio_snapshot(node)` to inspect the admitted plan (**D9.5.6**).
 
-A scene admits 16 buses including master, four sends and four ordered inserts
+A scene admits 64 buses including master, four sends and four ordered inserts
 per bus, with at most 8 MiB retained graph storage. Each document has eight scene
-graph owners under its one submix; all sources still share the existing global
-96-voice bound. Nodes default to `parent="master"`, `gain="1"`,
+graph owners under its one submix. All sources share the global 256-voice pool.
+Nodes default to `parent="master"`, `gain="1"`,
 `smoothing="0.01"`, `mute="false"`, `solo="false"`; master has no parent.
 Gain is [0,4] and smoothing is [0,10] seconds. Add leaf `audio-send` children
 with `bus="target"` and `gain` [0,1] (default 1). Parent and explicit sends sum
@@ -3218,9 +3224,10 @@ first. A request contains its `session`, `cue_epoch` as `epoch`, the next
 
 All peers are validated and readers prepared before publication. Rejection
 preserves earlier admitted commands and source transports. A scene retains at
-most 64 pending/retiring records; each source with pending work reserves one of
-the existing 96 shared native voices. Prepared readers count toward the ordinary
-128 document players and shared PCM budget. Overflow rejects the whole batch.
+most 4,096 pending or retiring records across batches. Each source with pending
+work reserves one of the 256 shared voices, even with multiple queued starts.
+Prepared readers count toward the 8,704 document readers and shared PCM budget.
+Overflow rejects the whole batch.
 Matching sample deadlines execute in event-ID order. A contended voice produces
 `dropped_busy`; the callback never waits or delivers that command later.
 
@@ -3286,7 +3293,7 @@ Snapshots contain `session`, `provider`, `token`, `route`, `route_valid`,
 route use exact counters; JavaScript uses BigInt (**S4.9.1**). Stale session,
 provider, bus and expected-route tickets reject without changing the transport.
 Providers are document-owned and may route between that document's scenes.
-Each submix admits at most 128 retained provider route references.
+Each submix admits at most 256 retained provider route references.
 
 MIDI retains its route while ready, paused or ended so a later explicit play
 uses the same bus. Speech retains its route while queued, rendering or paused,
@@ -3416,11 +3423,12 @@ and `data`; a header packet reports zero PCM frames. Result buffers survive
 job close. Reads reject ranges beyond produced frames.
 
 Each document retains at most four job handles, 64 MiB of output per job and
-128 MiB across jobs. The existing 128 decoded-player/512-MiB PCM limits, 96
-shared voice records, submix table and 8-MiB graph bound also apply. Admission
-is atomic; quota failure preserves live playback and earlier jobs. Each plan
-references at most 32 combined clip/provider sources. Completion retires readers/DSP while retaining
-output; cancellation also releases output, and close releases the handle slot.
+128 MiB across jobs. The document's reader and PCM limits, the 256 shared
+voice records, the submix table and the 8 MiB graph bound also apply.
+Admission is atomic. Quota failure preserves live playback and earlier jobs.
+Offline plans retain their own limits of 32 combined sources and 64 events.
+Completion retires readers and DSP while retaining output. Cancellation also
+releases output, and close releases the handle slot.
 Scene removal or document teardown closes its jobs. No job advances from the
 device callback or ordinary frame polling; callers explicitly step it. The
 host-wide offline playback backend retains audible-output gating.

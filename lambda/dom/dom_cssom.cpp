@@ -928,13 +928,25 @@ static DomElement* cssom_sync_shadow_list(Item owner) {
     return root;
 }
 
+static CssStylesheet* cssom_document_sheet_at(DomDocument* doc, int64_t index, int64_t* length = nullptr) {
+    if (doc && doc->js.inline_stylesheet_mutation_count) radiant_sync_mutated_inline_stylesheets(doc);
+    int64_t connected = 0;
+    for (int i = 0; doc && i < doc->stylesheet_count; i++) {
+        CssStylesheet* sheet = doc->stylesheets[i];
+        if (css_stylesheet_has_connected_owner(sheet) && connected++ == index) return sheet;
+    }
+    if (length) *length = connected;
+    return nullptr;
+}
+
 static int64_t cssom_varray_count(void* data) {
     CssomVArray* collection = (CssomVArray*)data;
     if (!collection) return 0;
     if (collection->kind == CSSOM_VARRAY_STYLE_SHEETS) {
         DomDocument* doc = (DomDocument*)dom_document_from_item(collection->owner);
-        if (doc && doc->js.inline_stylesheet_mutation_count) radiant_sync_mutated_inline_stylesheets(doc);
-        return doc && doc->stylesheet_count > 0 ? doc->stylesheet_count : 0;
+        int64_t length = 0;
+        cssom_document_sheet_at(doc, -1, &length);
+        return length;
     }
     if (collection->kind == CSSOM_VARRAY_SHADOW_STYLE_SHEETS) {
         DomElement* root = cssom_sync_shadow_list(collection->owner);
@@ -954,9 +966,9 @@ static VirtualOpStatus cssom_varray_get(void* data, int64_t index, Item* out) {
     if (!collection || !out || index < 0) return VIRTUAL_OP_MISSING;
     if (collection->kind == CSSOM_VARRAY_STYLE_SHEETS) {
         DomDocument* doc = (DomDocument*)dom_document_from_item(collection->owner);
-        if (doc && doc->js.inline_stylesheet_mutation_count) radiant_sync_mutated_inline_stylesheets(doc);
-        if (!doc || index >= doc->stylesheet_count) return VIRTUAL_OP_MISSING;
-        *out = dom_cssom_wrap_stylesheet(doc->stylesheets[index]);
+        CssStylesheet* sheet = cssom_document_sheet_at(doc, index);
+        if (!sheet) return VIRTUAL_OP_MISSING;
+        *out = dom_cssom_wrap_stylesheet(sheet);
     } else if (collection->kind == CSSOM_VARRAY_SHADOW_STYLE_SHEETS) {
         DomElement* root = cssom_sync_shadow_list(collection->owner);
         CssStylesheet* sheet = radiant_next_shadow_stylesheet(root, nullptr);
@@ -1599,7 +1611,7 @@ static bool cssom_decl_matches(const CssDeclaration* declaration, StrView name) 
 static bool cssom_decl_has_projection(CssPropertyCode shorthand) {
     const CssProperty* property = css_property_get_by_code(shorthand);
     return (property && property->identity_shorthand) || css_grid_property_mask(shorthand) ||
-        shorthand == CSS_PROPERTY_TEXT_EMPHASIS;
+        shorthand == CSS_PROPERTY_TEXT_EMPHASIS || shorthand == CSS_PROPERTY_FLEX_FLOW;
 }
 
 static const CssValue* cssom_decl_project_value(Pool* pool, const CssDeclaration* source,
@@ -1609,7 +1621,7 @@ static const CssValue* cssom_decl_project_value(Pool* pool, const CssDeclaration
         return source->value;
     if (source->property_code == CSS_PROPERTY_TEXT_EMPHASIS)
         return css_text_emphasis_shorthand_longhand(source->value, target, pool);
-    return css_grid_shorthand_longhand(pool, source->value, source->property_code, target);
+    return css_project_shorthand_longhand(pool, source->value, source->property_code, target);
 }
 
 static CssDeclaration* cssom_decl_find(CssRule* rule, StrView name) {
@@ -1652,8 +1664,9 @@ static const char* cssom_decl_value(CssRule* rule, StrView name, Pool* output, b
         }
         return css_serialize_declaration_value(declaration, output);
     };
-    if (requested == CSS_PROPERTY_TEXT_EMPHASIS) {
+    if (requested == CSS_PROPERTY_TEXT_EMPHASIS || requested == CSS_PROPERTY_FLEX_FLOW) {
         CssDeclaration* members[2] = {};
+        const CssValue* values[2] = {};
         const char* texts[2] = {};
         bool pending_value = false;
         for (int i = 0; i < property->longhand_count; i++) {
@@ -1671,16 +1684,21 @@ static const char* cssom_decl_value(CssRule* rule, StrView name, Pool* output, b
                 continue;
             }
             CssDeclaration projected = *members[i]; projected.property_code = target;
-            projected.value = (CssValue*)cssom_decl_project_value(output, members[i], target);
+            values[i] = cssom_decl_project_value(output, members[i], target);
+            projected.value = (CssValue*)values[i];
             projected.value_text = nullptr; projected.value_text_len = 0;
             texts[i] = serialize(&projected, false);
             if (!texts[i][0]) return "";
         }
         if (priority) return members[0]->important ? "important" : "";
-        bool first_global = css_value_is_global_keyword(cssom_decl_project_value(output, members[0], property->longhand_props[0]));
-        bool second_global = css_value_is_global_keyword(cssom_decl_project_value(output, members[1], property->longhand_props[1]));
+        bool first_global = css_value_is_global_keyword(values[0]);
+        bool second_global = css_value_is_global_keyword(values[1]);
         if (first_global || second_global)
             return first_global && second_global && strcmp(texts[0], texts[1]) == 0 ? texts[0] : "";
+        if (requested == CSS_PROPERTY_FLEX_FLOW) {
+            if (css_value_keyword_equals(values[1], CSS_VALUE_NOWRAP)) return texts[0];
+            if (css_value_keyword_equals(values[0], CSS_VALUE_ROW)) return texts[1];
+        }
         StringBuf* text = stringbuf_new(output);
         if (!text) return "";
         stringbuf_append_str(text, texts[0]); stringbuf_append_char(text, ' '); stringbuf_append_str(text, texts[1]);
@@ -2124,7 +2142,11 @@ static void cssom_decl_notify_mutation(CssRule* rule) {
             rule->data.style_rule.declaration_count, rule->pool);
         stringbuf_append_str(buffer, " }");
         String* content = stringbuf_to_string(buffer);
-        if (content) owner->data.generic_rule.content = content->chars;
+        if (content) {
+            owner->data.generic_rule.content = content->chars;
+            // Pending loads and decoded faces still belong to the original rule revision.
+            owner->data.generic_rule.font_face_revision = 0;
+        }
     }
     js_cssom_notify_stylesheet_mutation(owner->stylesheet);
 }
@@ -2343,10 +2365,11 @@ extern "C" Item dom_cssom_stylesheet_rule_at(Item sheet_item, Item index_item) {
 extern "C" CssStylesheet* dom_cssom_element_sheet(DomElement* elem) {
     DomDocument* doc = elem ? elem->doc : nullptr;
     if (!doc) return nullptr;
-    if (doc->js.has_shadow_roots && dom_shadow_root(elem)) return radiant_shadow_inline_stylesheet(elem);
+    if (doc->js.has_shadow_roots && dom_shadow_root(elem)) return radiant_shadow_stylesheet(elem);
     for (int i = 0; i < doc->stylesheet_count; i++) {
         CssStylesheet* sheet = doc->stylesheets[i];
-        if (sheet && sheet->owner_element == elem && !sheet->is_import_child) return sheet;
+        if (sheet && sheet->owner_element == elem && !sheet->is_import_child &&
+            css_stylesheet_has_connected_owner(sheet)) return sheet;
     }
     return nullptr;
 }

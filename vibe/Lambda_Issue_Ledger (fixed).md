@@ -16,6 +16,377 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+<a id="radiant-duplicate-check-split-roots"></a>
+
+## Radiant duplicate check uses pre-split source paths — 2026-12-23
+
+**Fixed.** `make check-radiant-dup` exited with status 2 on Lambda `acc506381`
+and Radiant `34f89ffef` because it tried to read `radiant/event.hpp` before
+starting Lizard. The checker now maps the logical modules to their configured
+owner roots and uses the same normalized paths for file patterns, block
+regions, and Lizard locations. It refreshes active markers and retires
+exclusions for code that moved out of the selected scan or was removed
+(**D9.1.1v4**, **D9.1.3v2**).
+
+The 12 checker tests and both the Radiant and Lambda scans passed with Lizard
+1.26.2. The Lambda scan used its existing ratchet. The before and after
+Radiant reports are under `temp/radiant-codebase-cleanup/`.
+[Implementation](impl/Radiant_Impl_Codebase_Cleanup.md#phase-0--establish-the-implementation-baseline)
+
+<a id="lr01-25"></a>
+
+## LR01-25 · macOS ASan host omits sanitizer linkage
+
+**Fixed 2026-12-23 (D9.1.5).** The split host generator now emits the
+workspace ASan profile’s compile and link options. The generator
+regression passes and the split host links the ASan runtime on macOS.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+On `e5d5e848e`, `make build-debug-asan` builds the instrumented sibling archives
+then fails linking `lambda-debug-asan.exe` with unresolved `___asan_*` symbols.
+The generated host compile/link flags omit `-fsanitize=address` while its input
+and Radiant archives require the sanitizer runtime (D9.1.3v2). The flag omission
+is confirmed; the generator/configuration cause remains **unconfirmed**.
+Evidence: `temp/failed-radiant-tests/asan-build.log`. This blocks sanitizer
+qualification of LR12-54; the normal debug host and forced-GC/poison UI replay
+pass. No sibling source or build workaround was applied.
+
+</details>
+
+<a id="lr01-24"></a>
+
+## LR01-24 · Forced GC batch timeout crashed during cleanup
+
+**Resolved on recheck, 2026-12-23 (D6.3.6, D6.4.3, S12.4.4v4).**
+The 60-second every-allocation GC replay of `sync_laws.ls` emitted one
+timeout marker and exited 124. A replay interrupted inside a SQLite
+transaction also exited 124. The neighboring scripts completed in
+fresh workers. The 300-second forced-GC throughput scenario still
+has its separate qualification budget.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report and follow-ups</summary>
+
+**LR01-24 · Forced-GC batch timeout can crash during cleanup · OPEN (2026-11-11)**
+
+On `21fdc7cf6` plus the document-protocol changes and logical-join fix,
+the interpreter's `sync_laws.ls` reaches the standard batch harness's 60-second
+limit under `LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1`. The process
+prints `BATCH_END 124`, then the shell reports segmentation fault 11 before the
+next fixture. Normal interpreter/AUTO/JIT runs complete successfully. No CRDT
+assertion fails before the stress timeout.
+
+Reproduction: run `test/test_lambda_gtest.exe` with
+`LAMBDA_EXEC_BACKEND=interp`, both GC variables above, and
+`--gtest_filter='AutoDiscovered/LambdaScriptTest.ExecuteAndCompare/sync_*'`.
+Evidence: `temp/sync-protocol/interp-forced-gc.log`, especially the timeout and
+subsequent teardown crash. `lambda/main.cpp:4920` uses `sigsetjmp`/alarm around
+script evaluation and continues into `runtime_reset_heap` at `:4984`. A signal
+jump bypassing precise-root/owner cleanup is a candidate cause, not confirmed
+(D6.3.3, D6.4.3). Do not restore conservative stack scanning or mask the crash
+in the harness. This needs a separate cancellation/cleanup investigation.
+
+The CRDT qualification reruns the unchanged stress fixtures with the existing
+`test-batch --timeout=300` option and checks process exit, complete markers and
+goldens. That distinguishes the stress budget from protocol correctness; it
+does not fix or close this timeout-path issue. Progress:
+[CRDT protocol implementation](<impl/Lambda_Impl_Sync_Protocol (done).md>).
+
+2026-11-12 document integration follow-up: the unchanged normal baseline passes
+7,507/7,507, but every-allocation GC makes `sync_document_admission.ls` exceed
+the ordinary 60-second batch budget. The following four fixtures then fail with
+`nested open transactions are not supported`. A smaller normal-GC reproduction
+opens SQLite, loops until a one-second batch alarm, then runs a new SQLite-open
+fixture: statuses are **124, 1**; the control fixture alone returns **0**.
+This confirms that the interrupted SQLite scope remains observable after this
+abandon path. It does not establish the cause of the earlier segmentation fault
+or a complete safe cancellation fix. Native `test-batch` still jumps over normal
+scope exits; `io_sqlite.cpp::current_scope` reads task attachments, and
+`write_set.cpp::fn_open_begin` rejects the surviving scope.
+
+Evidence: `temp/sync-documents/initial-60s-final-stress-auto.log`,
+`_timeout_cpu_scope.ls`, `_scope_control.ls`, `timeout-sqlite.{stdout,stderr}`,
+`scope-control.stdout`. No harness, ordinary deadline or native runtime code was
+changed. The document qualification uses the existing 300-second stress budget
+above, with unchanged fixture goldens, complete batch markers and process-exit
+checks in `test/sync_documents/test_stress.py`; the ordinary 60-second suite
+remains a separate gate. LR01-24 stays **OPEN**. S12.4.4v4 and D6.4.3 apply.
+
+The admission workflow also exceeds the existing 300-second forced-GC budget;
+`large-300s-admission.{stdout,stderr}` preserves its 124 marker and cleanup
+diagnostics. The brief `admission-gc.sample.txt` shows collection/mark-stack work,
+not evidence that the protocol failed to converge. The exact cost/retention cause
+is unconfirmed. The full workflow stress profile is **unqualified**, available
+as `test_stress.py --full`; focused persistence/export GC cases and the unchanged
+full normal workflow gates are reported separately. No failure is reclassified
+as a passing stress result.
+
+2026-11-16 TeX-port follow-up: a two-worker LaTeX run recorded three ordinary
+60-second timeouts and two subsequent batch-worker crashes. A smaller batch
+reproduces a timeout followed by a second timeout on `1 + 1`; the second script
+passes alone. A symbolized sample shows the second script blocked at the MIR
+code-generation mutex: the alarm jump bypassed the first compilation's C++ lock
+destructor. The `test-batch` timeout now writes its failed result with
+signal-safe operations and exits that worker without entering cleanup or another
+script; the existing runner retries unstarted records in fresh workers. This
+preserves the timeout as a failure and does not change `js-test-batch`. Focused
+loop and interrupted-compilation regression tests pass, and eight short-timeout
+reproductions emit one 124 result and exit 124 without running the next script.
+An end-to-end GTest probe retained an intentional 60-second timeout as a
+failure and passed its unstarted neighbor in retry batch 100001; its temporary
+probe scripts were removed after the run. A two-second forced-GC `sync_laws`
+probe also emitted one 124 and exited without running the next script.
+Evidence: `temp/tex-script-f/batch-timeout-debug2-sample-stack.txt`,
+`timeout-fix-gtest.log`, `batch-timeout-root-fixed-debug.log` and
+`timeout-gtest-retry.log`. D6.3.6 and
+D6.4.3 govern recovery and reset ownership. **LR01-24 remains OPEN** until the
+original forced-GC scenarios and broader runtime gates are requalified; the
+three LaTeX timeouts also remain failures to investigate.
+
+</details>
+
+<a id="lr02-36"></a>
+
+## LR02-36 · Aliasless quoted import was silently ignored
+
+**Fixed 2026-12-23 (S16.9.8, D9.3.5).** The production parser rejects
+a quoted root without an alias as E100. The reference grammar accepts
+the same alias-bearing forms. Both S16 conformance suites pass.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+`import './circular_import.ls'` at the top of a script neither imports nor errors: the quoted-module branch at `lambda/runtime/build_ast.cpp:13179` only acts when `node->alias` is set, so the script runs as if the line were absent (it printed `42`). S16.9.8 gives the relative form `import .circular_import`, which does detect the cycle (E217, now asserted by `NegativeScriptTest.SelfImportIsCircularE217`). The unaliased quoted form should be rejected or resolved, not dropped.
+
+</details>
+
+<a id="lr07-69"></a>
+
+## LR07-69 · Builtin references have no boxed dynamic call
+
+**Fixed 2026-12-23 (D7.2.1, D7.3.1).** Boxed builtin references carry
+registry metadata and invoke the same native ABI adapter as direct
+interpreter calls. The three tiers pass the fixed-arity and raw-result
+checks. The print fixture exercises the registered variadic adapter.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+`let f = crypto.open; f(key, ciphertext, context)` reports E229
+`fn_call_into: function does not publish a Core boxed dynamic-call entry`.
+Direct `crypto.open(...)` calls work. This is the existing general builtin
+reference boundary, not an AES-GCM defect: `to_sys_fn_named` in
+`lambda/runtime/lambda-eval.cpp` deliberately marks heterogeneous native
+function pointers as `FN_ENTRY_ABI_FOREIGN` and identity/name-only;
+`lambda_dynamic_call` rejects that ABI before invocation. The interpreter and
+MVP both construct those same reference values. D7.2.1/D7.3 describe the boxed
+dynamic-call target; a general builtin adapter remains missing.
+
+Evidence: `temp/sync-local/native-first-class.ls` and
+`temp/sync-local/native-first-class-jit.log` from the standalone native probe. The two dynamic-reference assertions are excluded from the direct
+API fixture's qualification scope, and the failure is retained here rather than
+adding a per-crypto ABI exception. The sync implementation calls native APIs
+directly and does not depend on this missing general adapter. No runtime fix,
+golden reinterpretation or formal-spec change is claimed for LR07-69.
+
+</details>
+
+<a id="lr13-3"></a>
+
+## LR13-3 · Fragile schema root selection
+
+**Fixed 2026-12-23 (D8.1.1, S11.4.6v4).** Root selection uses
+declarations from the current schema AST. An explicit name wins,
+followed by `Document` and then the last declared type. The shipped
+HTML schema declares its root and the CLI uses dynamically sized paths.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+The schema root type is chosen by raw text-scanning of the schema source plus a
+hard-coded filename map, with fixed `char cwd_path[1024]`-class path buffers
+that truncate (`ast_validate.cpp:324`ff).
+
+</details>
+
+<a id="lr02-38"></a>
+
+## LR02-38 · Failed AST dump leaked diagnostics
+
+**Fixed 2026-12-23 (D5.2.5, S7.4.4).** The AST dump now initializes
+and releases the compiler’s diagnostic list. Allocation tracking
+confirmed a clean shutdown for both rejected view and import inputs.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+## Failed AST-dump cleanup after a rejected view initializer — 2026-11-12
+
+<a id="lr02-38"></a>**LR02-38 · Failed `--emit-ast-dump` retains native system allocations · OPEN**
+
+**Observed:** on Lambda `3ffe3477a` plus the sync demo, this standalone fixture
+under `temp/sync-demo/invalid-view.ls` reproduces the shutdown report:
+
+```lambda
+fn failing() any^ => raise error("invalid initializer")
+view <sample_app> state st:failing()^, worker:null { <body> }
+apply(<sample_app>)
+```
+
+Run `./lambda.exe --no-log --emit-ast-dump temp/sync-demo/invalid-view.ls`.
+AST construction correctly fails, but memtrack then reports **four system
+allocations / 441 bytes** still live. The original imported sync-window variant
+reported four allocations / 543 bytes. Ordinary script execution diagnoses
+E208/E228; the AST-dump path only prints the generic construction failure before
+the leak report. Expected: release inspection/diagnostic resources on failure.
+
+Production front end: **D8.1.1**. The allocation owner and cause are
+**unconfirmed**. This does not block valid sync demo execution or qualification;
+no compiler workaround or diagnostic suppression was added. Evidence:
+`temp/sync-demo/invalid-view.log`, `invalid-view-run.log`, `ui-ast.log`.
+
+**Rechecked 2026-11-13:** `e5d5e848e` plus the LAN event work also leaks on
+a rejected imported module without a view. `_invalid_module.ls` contains
+`pub pn invalid() { if (true) return 1 }`; `_invalid_import.ls` imports it.
+Running `./lambda.exe --no-log --emit-ast-dump temp/sync-lan-events/_invalid_import.ls`
+correctly rejects the unbraced return with E100, then reports **two system
+allocations / 262 bytes**. Evidence: `temp/sync-lan-events/invalid-ast-cleanup.log`.
+This broadens the reproduction; allocation ownership/cause remain unconfirmed.
+Valid LAN execution and qualification are not blocked.
+
+</details>
+
+<a id="http-url-diagnostics"></a>
+
+## HTTP diagnostics exposed signed URL queries
+
+**Fixed 2026-12-23 (D11.1.2).** The Input resolver, HTTP provider,
+cache, and Lambda callers use the shared redacted URL label. A failed
+local fetch retained the host and path in its diagnostic and omitted
+the dummy query marker from the error and debug log.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+## HTTP debug/error logs can expose signed URL queries — 2026-11-17
+
+**Status:** Open; the trusted local S3 integration avoids capability URLs in
+HTTP requests. Remote-function clients still pass presigned URLs to `io.fetch`.
+The input target logger's `rdb_redact_uri` masks password fields but not arbitrary
+query credentials, and `fetch_error` can include the full URL. Signed S3 query
+parameters can therefore appear in debug/error logs. Fix requires a shared URL
+redaction policy across the Lambda and lambda-input owners; it is not resolved
+by changing the logging configuration (D11.1.2). Never copy credentials or
+signed URLs into issue evidence.
+
+</details>
+
+<a id="midtown-jit-building-styles"></a>
+
+## JIT tier picked different Midtown building styles
+
+**Fixed 2026-12-23 (S1.6, SI3v2, D6.2.3).** Compact code now keeps
+a captured value’s original register live. Later scalar results can
+no longer overwrite an earlier argument or field’s payload. The
+original Midtown golden passes on interpreter, AUTO, and eager JIT.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+## JIT tier picks different Midtown building styles — 2026-11-16
+
+<a id="midtown-jit-building-styles"></a>
+
+**Status:** OPEN, found while extending the Midtown golden. Tier agreement
+**SI3v2** (type inference: tiers agree) and **D8.3.1** (tiered execution).
+
+`test/lambda/scene3d/midtown.ls` prints `styles: [18, 20, 30, 45]` under the
+default runner and `[15, 18, 41, 39]` with `LAMBDA_EXEC_BACKEND=jit`; every
+other value in the golden, including building count and the tallest tower,
+agrees. The committed city module (base `315915449`) shows the same split, so
+this predates the open-road work. Isolated probes agree across tiers:
+`rng.key`/`derive`/`unit`/`below`/`between`, a copy of `mod_city.pick_style`,
+`rng.derive(k, [i, j])` with indices from a two-binding comprehension, and a
+u64 key passed through a function with a default parameter. The divergence
+therefore sits in the city's composition of these (`block_buildings` →
+`parcel` → `building` → `pick_style`), not in the primitives. Repro:
+`temp/openroad/style_jit.ls` prints the first twelve buildings' styles.
+
+</details>
+
+<a id="tex-imported-record-type"></a>
+
+## Imported type bindings in record fields
+
+**Closed after recheck on 2026-12-23 (S11.1.6v3, S11.4.8v2).**
+The original reader import and record declaration compile on both
+tiers. A separate probe also constructs and reads the declared field.
+[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
+
+<details>
+<summary>Original report</summary>
+
+### Imported type bindings in record fields — OPEN compiler issue
+
+<a id="tex-imported-record-type"></a>
+
+**Found 2026-11-17, extending the TeX reader refactor.** An imported type
+bound locally works in a function annotation but fails as a record field type:
+
+```lambda
+import reader: lambda.doc.latex.tex_engine.reader
+let Reader = reader.Reader;
+type Box = {source: Reader}
+```
+
+The host reports E204 `unknown type 'Reader'` at the field. This prevents a
+stream contract from directly embedding the exported reader type, despite the
+local binding convention documented by `doc/Lambda_Modules.md`. Type
+annotations should resolve the same visible type binding (S11.1.6v3,
+S11.4.8v2); the intended reader return contract remains S11.4.2v3. No new
+semantics ruling is proposed. Diagnose the record-field type-pattern resolver
+before extending package types further; do not copy the Reader schema into
+other modules. The installed stream uses a map at this particular module
+boundary and admits it through the existing reader API, disclosing the
+possible validation error in the source-read result. Its own stream, trace,
+argument, and read results have named contracts.
+
+Reproduction and diagnostics: `temp/tex-structured/_imported_record_type.ls`
+and `imported-record.err`; release host SHA256
+`7702e32d4e435af9faa60eaa6ad6d8eefb29efb93a07891d28c73f8b55ead626`.
+
+</details>
+
+<a id="lr09-35"></a>
+
+## LR09-35 — Disk watch can miss the first creation in the Lambda baseline
+
+**Fixed 2026-12-23.** On macOS, `uv_fs_event_start` queues registration on a
+separate thread. The stream starts at the current event ID when the queued
+registration runs, leaving a gap after `disk.watch` returns. The watch now
+starts a per-root FSEvents stream before publishing its handle. Bounded
+relative path hints wake the scheduler on its own loop. Coverage loss requests
+anchored reconciliation, and closing a watch drains native callbacks before
+closing the async handle (S13.3.1v2, D9.3.4, D11.1.2).
+[libuv 1.51.0 source](https://github.com/libuv/libuv/blob/v1.51.0/src/unix/fsevents.c).
+
+The original host missed the first creation in 4 of 48 independent runs of
+`proc_sync_disk_watch`, matching the failure reported in two 2026-11-18
+macOS baseline runs. The fixed host passed 64 Auto, 12 JIT, and 12 interpreter
+runs of the same fixture. The overlapping-watch probe passed all 32 runs with
+exact child paths before and after closing a second watch. See
+`temp/lambda-mir-disk-watch/`.
+
 ## PDF roundtrip discovery includes an archive sentinel — 2026-11-12
 
 <a id="lr12-50"></a>

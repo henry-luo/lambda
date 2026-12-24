@@ -39,7 +39,7 @@
     {
       "label": "saas_landing_677",
       "url": "https://pitch.com/",
-      "manual_major_remaining": "The current native frame contains the announcement, partial header and pale background but lacks the large hero heading, main media, primary action and most navigation. The current Chromium frame contains those regions. Initialization remains unresolved; caught analytics and React probes are not assigned as its cause.",
+      "manual_major_remaining": "",
       "rechecks": [
         {
           "rechecked_at": "2026-11-25T05:50:52.262Z",
@@ -47,7 +47,12 @@
           "previous_manual_major_remaining": "Pitch remains almost blank despite a low mean diff against its mostly white reference.",
           "manual_major_remaining": "The current native frame contains the announcement, partial header and pale background but lacks the large hero heading, main media, primary action and most navigation. The current Chromium frame contains those regions. Initialization remains unresolved; caught analytics and React probes are not assigned as its cause."
         }
-      ]
+      ],
+      "resolved_at": "2026-12-23T01:36:23.272Z",
+      "resolution": "Both ordinary pairs show the current Pitch landing page and its presentation-generation form. The current hero uses a white heading on its pale animated background in both engines. A diagnostic layout confirms the heading in the native view tree. Template preview opacity and the form position vary.",
+      "resolution_evidence": "comparison/repairs.html#round-248",
+      "resolved_previous_manual_major_remaining": "The current native frame contains the announcement, partial header and pale background but lacks the large hero heading, main media, primary action and most navigation. The current Chromium frame contains those regions. Initialization remains unresolved; caught analytics and React probes are not assigned as its cause.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_121",
@@ -467,7 +472,7 @@
     {
       "label": "unreal_docs",
       "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine",
-      "manual_major_remaining": "Native initial documentation differs from Chromium application 403 state.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-17T07:52:37.126041+00:00",
       "evidence": "comparison/repairs.html#round-62",
       "rechecks": [
@@ -477,7 +482,12 @@
           "previous_manual_major_remaining": "Initial styles and documentation content are restored, but Lambda retains that document while preserved and freshly checked Chromium references show the application 403 route. Navigation/header and application state remain substantially different; the lower dark-background pixel score does not establish parity.",
           "manual_major_remaining": "Native initial documentation differs from Chromium application 403 state."
         }
-      ]
+      ],
+      "resolved_at": "2026-12-23T04:49:29.862Z",
+      "resolution": "Both current pairs show the Unreal Engine 5.9 documentation heading, sidebar, cover illustration and category cards. The earlier Chromium application 403 state did not recur. The global Epic navigation and the sidebar position still differ. The refreshed comparison does not assign the current successful responses to an engine change.",
+      "resolution_evidence": "comparison/repairs.html#round-253",
+      "resolved_previous_manual_major_remaining": "Native initial documentation differs from Chromium application 403 state.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_678",
@@ -612,7 +622,7 @@
     {
       "label": "saas_landing_299",
       "url": "https://www.dropbox.com/",
-      "manual_major_remaining": "Main hero content and product screenshot render. Coframe configuration/watchers and gRPC response decoding now succeed without the prior missing-config or premature-EOF errors. Chromium still shows a blue centered hero while Lambda shows a pale split hero; the remaining large composition difference is unconfirmed.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-18T04:43:31.020Z",
       "evidence": "comparison/repairs.html#round-83",
       "rechecks": [
@@ -634,7 +644,12 @@
           "previous_manual_major_remaining": "Main hero content and product screenshot render, and Coframe now loads its configuration and runs its watchers. Chromium still shows a blue centered hero while Lambda shows a pale split hero; the remaining composition difference and native gRPC premature-EOF errors are under investigation.",
           "manual_major_remaining": "Main hero content and product screenshot render. Coframe configuration/watchers and gRPC response decoding now succeed without the prior missing-config or premature-EOF errors. Chromium still shows a blue centered hero while Lambda shows a pale split hero; the remaining large composition difference is unconfirmed."
         }
-      ]
+      ],
+      "resolved_at": "2026-12-23T02:57:05.058Z",
+      "resolution": "Two ordinary pairs show the same promotion strip, navigation, centered blue hero, supporting text and primary action. The first pair shows different live headline copy in the two engines, while the repeat matches the headline. The earlier pale split hero and missing promotion did not recur in these pairs. The comparison is refreshed without attributing the result to a specific engine change.",
+      "resolution_evidence": "comparison/repairs.html#round-251",
+      "resolved_previous_manual_major_remaining": "Main hero content and product screenshot render. Coframe configuration/watchers and gRPC response decoding now succeed without the prior missing-config or premature-EOF errors. Chromium still shows a blue centered hero while Lambda shows a pale split hero; the remaining large composition difference is unconfirmed.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_378",
@@ -845,9 +860,14 @@
     {
       "label": "saas_landing_343",
       "url": "https://www.greenhouse.io/",
-      "manual_major_remaining": "Navigation, heading, actions and consent are restored, but the large purple botanical illustration on the right is absent. Script execution reaches the CPU watchdog. Retain major review despite the lower image score.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-23T10:17:02.237Z",
-      "evidence": "comparison/repairs.html#round-169"
+      "evidence": "comparison/repairs.html#round-169",
+      "resolved_at": "2026-12-23T01:35:28.557Z",
+      "resolution": "Both current captures show the Hiring. Orchestrated. heading, navigation, product preview, hero artwork and cookie panel on the redirected Greenhouse homepage. The first pair differs in the hero image fade.",
+      "resolution_evidence": "comparison/repairs.html#round-247",
+      "resolved_previous_manual_major_remaining": "Navigation, heading, actions and consent are restored, but the large purple botanical illustration on the right is absent. Script execution reaches the CPU watchdog. Retain major review despite the lower image score.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_091",
@@ -896,7 +916,7 @@
     {
       "label": "saas_landing_342",
       "url": "https://teachable.com/",
-      "manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain poor at 17.30% mean diff and 35.60% changed area while the consent state and remaining hero differences are unresolved.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-24T13:29:24.734Z",
       "evidence": "comparison/repairs.html#round-179",
       "rechecks": [
@@ -906,7 +926,12 @@
           "previous_manual_major_remaining": "Main navigation, heading, actions and product media now render. RI-227 repairs the consent notice width and fixed positioning, but missing :host custom-property styles leave transparent fill and unstyled text/buttons overlapping the product interface. Retain this large overlay defect under JS13-L2.",
           "manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain poor at 17.30% mean diff and 35.60% changed area while the consent state and remaining hero differences are unresolved."
         }
-      ]
+      ],
+      "resolved_at": "2026-12-22T18:37:50.282Z",
+      "resolution": "Shaped text advances remove the extra flex line from the promotion strip and align the page header and hero. Both ordinary pairs at 1000 ms show the navigation, heading, supporting copy, both primary buttons and the product preview. The cookie notice remains visible in Radiant over the lower-left preview, with both primary buttons unobstructed. The promotion copy, animation position and typography differ slightly.",
+      "resolution_evidence": "comparison/repairs.html#round-246",
+      "resolved_previous_manual_major_remaining": "LI-125 and RI-255 restore the consent panel background, typography and button. The ordinary native panel still covers the lower offer area, where current Chromium shows the primary action without a panel. Retain poor at 17.30% mean diff and 35.60% changed area while the consent state and remaining hero differences are unresolved.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_129",
@@ -918,9 +943,14 @@
     {
       "label": "saas_landing_082",
       "url": "https://www.getmaple.ca/",
-      "manual_major_remaining": "The hero, heading, media and primary action render. The large consent panel and associated page shift visible in Chromium remain absent. JS05-L9 repairs the independent reveal-generator initialization failure; the consent difference remains unisolated.",
+      "manual_major_remaining": "",
       "reviewed_at": "2026-11-25T01:54:10.326Z",
-      "evidence": "comparison/repairs.html#round-184"
+      "evidence": "comparison/repairs.html#round-184",
+      "resolved_at": "2026-12-22T15:50:50.667Z",
+      "resolution": "Window.postMessage enforces its Window receiver and target origin. Cookiebot handles the unavailable child Window and displays its own bottom consent panel in both ordinary captures. The hero video frame and heading artwork vary, and the panel logo still stretches.",
+      "resolution_evidence": "comparison/repairs.html#round-242",
+      "resolved_previous_manual_major_remaining": "The hero, heading, media and primary action render. The large consent panel and associated page shift visible in Chromium remain absent. JS05-L9 repairs the independent reveal-generator initialization failure; the consent difference remains unisolated.",
+      "resolved_capture_settle_ms": 1000
     },
     {
       "label": "saas_landing_317",

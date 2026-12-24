@@ -20,18 +20,22 @@
 </scene>
 <script type="module">
 import {snapshot,step,query} from '../../lmd/package/physics/scene.ls';
-import {reset as resetScene,seek as seekScene} from '../../lmd/package/scene/runtime.ls';
+import {pause as pauseScene,reset as resetScene,seek as seekScene} from '../../lmd/package/scene/runtime.ls';
 const world=document.getElementById('world'),person=document.getElementById('person');
 globalThis.ragEvents=[];for(const type of ['loop','finished','statechange','physicsjointbreak','physicscontactstart'])world.addEventListener(type,()=>ragEvents.push(type));
 globalThis.ragRequest=async (operation,ticks=1)=>{
   globalThis.ragState=null;
+  // autoplay owns the shared clock until explicitly paused for manual stepping.
+  if(operation==='pause')await pauseScene(world);
   if(operation==='step')await step(world,ticks);
   if(operation==='reset')await resetScene(world);
   if(operation==='seek')await seekScene(world,ticks*.1);
-  if(operation==='physical'||operation==='recover'||operation==='animated')person.setAttribute('mode',operation);
-  globalThis.ragState=await snapshot(world);
-  const body=baseBody();globalThis.ragHits=await query(world,[{type:'ray',origin:[body.position[0],body.position[1],3],direction:[0,0,-1],distance:6}]);
+  if(operation==='physical'||operation==='recover')person.setAttribute('mode',operation);
+  const state=await snapshot(world);
+  const body=baseBody(state);
+  globalThis.ragHits=await query(world,[{type:'ray',origin:[body.position[0],body.position[1],3],direction:[0,0,-1],distance:6}]);
+  globalThis.ragState=state;
 };
-globalThis.baseBody=()=>ragState.bodies.find(body=>body.id==='base-body');
+globalThis.baseBody=(state=ragState)=>state.bodies.find(body=>body.id==='base-body');
 globalThis.rigMode=()=>ragState.ragdolls[0];
 </script></body></html>

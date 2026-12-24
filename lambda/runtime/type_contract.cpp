@@ -7,6 +7,7 @@
 #include "lib/arraylist.hpp"
 #include "lib/hash.h"
 #include "lib/hashmap_helpers.h"
+#include "lambda/io/target.h"
 #include <mpdecimal.h>
 #include <stdio.h>
 
@@ -73,17 +74,17 @@ bool lambda_type_contract_has_binder(Type* type, bool include_refs, int depth) {
 // One spelling of the simple-TypeType unwrap: the core header's
 // type_field_unwrap_simple_decl (the three global meta-types are compact Type
 // values; it inspects `kind` only after excluding them).
-static inline Type* contract_unwrap_type(Type* type) {
-    Type* unwrapped = type_field_unwrap_simple_decl(type);
+static inline Type* contract_unwrap_type(Type* type, bool equality = false) {
+    Type* unwrapped = type_field_unwrap_simple_decl(type, equality);
     if (unwrapped && unwrapped->type_id == LMD_TYPE_TYPE &&
             unwrapped->kind == TYPE_KIND_BINDER) {
         Type* bound = ((TypeBinder*)unwrapped)->bound;
-        return bound ? contract_unwrap_type(bound) : unwrapped;
+        return bound ? contract_unwrap_type(bound, equality) : unwrapped;
     }
     if (unwrapped && unwrapped->type_id == LMD_TYPE_TYPE &&
             unwrapped->kind == TYPE_KIND_BOUND_REF) {
         Type* bound = ((TypeBoundRef*)unwrapped)->bound;
-        return bound ? contract_unwrap_type(bound) : unwrapped;
+        return bound ? contract_unwrap_type(bound, equality) : unwrapped;
     }
     return unwrapped;
 }
@@ -330,14 +331,14 @@ bool lambda_type_contract_semantically_compatible(Type* candidate, Type* expecte
 
 static bool contract_type_is_subtype(Type* candidate, Type* expected, int depth);
 
-static Type* contract_subtype_unwrap(Type* type) {
-    type = contract_unwrap_type(type);
+static Type* contract_subtype_unwrap(Type* type, bool equality = false) {
+    type = contract_unwrap_type(type, equality);
     if (type && type->type_id == LMD_TYPE_TYPE &&
             !type_is_global_meta_type(type) && type->kind == TYPE_KIND_PARAM) {
         TypeParam* parameter = (TypeParam*)type;
         Type* contract = parameter->contract_type ? parameter->contract_type :
             parameter->full_type;
-        return contract && contract != type ? contract_subtype_unwrap(contract) : type;
+        return contract && contract != type ? contract_subtype_unwrap(contract, equality) : type;
     }
     return type;
 }
@@ -1748,14 +1749,20 @@ static bool contract_union_contains(Type* haystack, Type* needle) {
 // (S11.1.7). An occurrence is its operand and bounds (`T?` is `T{0,1}`), a
 // range its domain and bounds, a pattern its compiled regex, and a constrained
 // type its base and its predicate's definition site, as a function is its site
-// (S5.5.1). A nominal type is its record (S5.4.2v3). A container pattern and a
-// function type compare by kind: `type(x)` reports an element's or a named
-// map's own shape as its kind, which no pattern can be told apart from
-// (LR03-33). lambda_type_repr_hash agrees with the relation (S5.6.2).
+// (S5.5.1). A nominal type is its record (S5.4.2v3). Container patterns
+// compare their declared slots; kind reflection still compares by kind.
+// lambda_type_repr_hash agrees with the relation (S5.6.2).
 
 #define TYPE_REPR_DEPTH_MAX 64
 
-static bool type_repr_equal(Type* left, Type* right, int depth);
+struct TypeReprPair {
+    Type* left;
+    Type* right;
+    const TypeReprPair* parent;
+};
+
+static bool type_repr_equal(Type* left, Type* right, int depth,
+        const TypeReprPair* parents = NULL);
 
 // `|` and `&`, the operators whose arms form a set; the type-pattern parser
 // historically spells `&` OPERATOR_OR
@@ -1770,7 +1777,7 @@ static bool type_repr_is_set_op(const Type* type, Operator op) {
 // the identity of `|` and no arm of it
 static void type_repr_collect_arms(Type* type, Operator op,
         lam::ArrayList<Type*>* arms, int depth) {
-    type = contract_subtype_unwrap(type);
+    type = contract_subtype_unwrap(type, true);
     if (!type || depth > TYPE_REPR_DEPTH_MAX) return;
     if (type_repr_is_set_op(type, op)) {
         TypeBinary* binary = (TypeBinary*)type;
@@ -1784,11 +1791,11 @@ static void type_repr_collect_arms(Type* type, Operator op,
 
 // every arm of `sub` equals some arm of `set`
 static bool type_repr_arms_within(lam::ArrayList<Type*>* sub,
-        lam::ArrayList<Type*>* set, int depth) {
+        lam::ArrayList<Type*>* set, int depth, const TypeReprPair* parents) {
     for (size_t i = 0; i < sub->length(); i++) {
         bool found = false;
         for (size_t j = 0; j < set->length() && !found; j++) {
-            found = type_repr_equal((*sub)[i], (*set)[j], depth + 1);
+            found = type_repr_equal((*sub)[i], (*set)[j], depth + 1, parents);
         }
         if (!found) return false;
     }
@@ -1806,12 +1813,54 @@ static uint8_t type_repr_top_kind(Type* type) {
     return exclusions == UINT8_MAX ? 0 : exclusions;
 }
 
-static bool type_repr_equal(Type* left, Type* right, int depth) {
-    if (depth > TYPE_REPR_DEPTH_MAX) return false;
-    left = contract_subtype_unwrap(left);
-    right = contract_subtype_unwrap(right);
+static bool type_repr_container_patterns_equal(Type* left, Type* right,
+        int depth, const TypeReprPair* parents) {
+    if (left->type_id == LMD_TYPE_ARRAY) {
+        const TypeArray* a = (const TypeArray*)left;
+        const TypeArray* b = (const TypeArray*)right;
+        if (a->length != b->length) return false;
+        for (int64_t i = 0; i < a->length; i++) {
+            ContractSet slot_a = contract_sequence_slot(a, i);
+            ContractSet slot_b = contract_sequence_slot(b, i);
+            if (slot_a.type || slot_b.type) {
+                if (!slot_a.type || !slot_b.type ||
+                        !type_repr_equal(slot_a.type, slot_b.type, depth + 1, parents)) return false;
+            } else if (!array_pattern_literal_matches(slot_a.value, slot_b.value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    TypeMap* a = (TypeMap*)left;
+    TypeMap* b = (TypeMap*)right;
+    if (left->type_id == LMD_TYPE_ELEMENT) {
+        const TypeElmt* a_element = (const TypeElmt*)a;
+        const TypeElmt* b_element = (const TypeElmt*)b;
+        if (!strview_eq(&a_element->name, &b_element->name) ||
+                !target_equal(a_element->ns, b_element->ns) ||
+                !type_repr_equal(a_element->content_list, b_element->content_list,
+                    depth + 1, parents)) return false;
+    }
+    if (a->length != b->length) return false;
+    FOR_EACH_MAP_FIELD(a, field) {
+        ShapeEntry* other = lambda_find_matching_shape_field(b, field);
+        if (!other || field->is_optional != other->is_optional ||
+                !type_repr_equal(field->type, other->type, depth + 1, parents)) return false;
+    }
+    return true;
+}
+
+static bool type_repr_equal(Type* left, Type* right, int depth,
+        const TypeReprPair* parents) {
+    left = contract_subtype_unwrap(left, true);
+    right = contract_subtype_unwrap(right, true);
     if (left == right) return true;
     if (!left || !right) return false;
+    // Recursive patterns can revisit the same pair through a declared field.
+    for (const TypeReprPair* pair = parents; pair; pair = pair->parent) {
+        if (pair->left == left && pair->right == right) return true;
+    }
+    if (depth > TYPE_REPR_DEPTH_MAX) return false;
     const Operator set_ops[] = {OPERATOR_UNION, OPERATOR_INTERSECT};
     for (Operator op : set_ops) {
         if (!type_repr_is_set_op(left, op) && !type_repr_is_set_op(right, op)) continue;
@@ -1819,8 +1868,8 @@ static bool type_repr_equal(Type* left, Type* right, int depth) {
         lam::ArrayList<Type*> right_arms;
         type_repr_collect_arms(left, op, &left_arms, depth);
         type_repr_collect_arms(right, op, &right_arms, depth);
-        return type_repr_arms_within(&left_arms, &right_arms, depth) &&
-            type_repr_arms_within(&right_arms, &left_arms, depth);
+        return type_repr_arms_within(&left_arms, &right_arms, depth, parents) &&
+            type_repr_arms_within(&right_arms, &left_arms, depth, parents);
     }
     // the compact meta types are identities
     if (type_is_global_meta_type(left) || type_is_global_meta_type(right)) return false;
@@ -1850,15 +1899,15 @@ static bool type_repr_equal(Type* left, Type* right, int depth) {
                 return false;
             }
             return left_min == right_min && left_max == right_max &&
-                type_repr_equal(left_unary->operand, right_unary->operand, depth + 1);
+                type_repr_equal(left_unary->operand, right_unary->operand, depth + 1, parents);
         }
         case TYPE_KIND_BINARY: {
             // `!` only: the set operators are handled above
             TypeBinary* left_binary = (TypeBinary*)left;
             TypeBinary* right_binary = (TypeBinary*)right;
             return left_binary->op == right_binary->op &&
-                type_repr_equal(left_binary->left, right_binary->left, depth + 1) &&
-                type_repr_equal(left_binary->right, right_binary->right, depth + 1);
+                type_repr_equal(left_binary->left, right_binary->left, depth + 1, parents) &&
+                type_repr_equal(left_binary->right, right_binary->right, depth + 1, parents);
         }
         case TYPE_KIND_RANGE: {
             int64_t left_start = 0, left_end = 0, right_start = 0, right_end = 0;
@@ -1881,7 +1930,7 @@ static bool type_repr_equal(Type* left, Type* right, int depth) {
             TypeConstrained* left_constrained = (TypeConstrained*)left;
             TypeConstrained* right_constrained = (TypeConstrained*)right;
             return left_constrained->constraint == right_constrained->constraint &&
-                type_repr_equal(left_constrained->base, right_constrained->base, depth + 1);
+                type_repr_equal(left_constrained->base, right_constrained->base, depth + 1, parents);
         }
         default:
             return false;
@@ -1890,6 +1939,11 @@ static bool type_repr_equal(Type* left, Type* right, int depth) {
     TypeNominal* left_nominal = type_nominal_record(left);
     TypeNominal* right_nominal = type_nominal_record(right);
     if (left_nominal || right_nominal) return left_nominal == right_nominal;
+    if (left->kind == TYPE_KIND_CONTAINER_PATTERN || right->kind == TYPE_KIND_CONTAINER_PATTERN) {
+        TypeReprPair pair = {left, right, parents};
+        return left->kind == right->kind &&
+            type_repr_container_patterns_equal(left, right, depth, &pair);
+    }
     // the kinds that share one TypeId
     switch (left->type_id) {
     case LMD_TYPE_NUM_SIZED:
@@ -1912,7 +1966,7 @@ bool lambda_type_repr_equal(Type* left, Type* right) {
 }
 
 static uint64_t type_repr_hash(Type* type, uint64_t seed0, uint64_t seed1, int depth) {
-    type = contract_subtype_unwrap(type);
+    type = contract_subtype_unwrap(type, true);
     if (!type || depth > TYPE_REPR_DEPTH_MAX) return 0;
     const Operator set_ops[] = {OPERATOR_UNION, OPERATOR_INTERSECT};
     for (Operator op : set_ops) {
@@ -1990,6 +2044,11 @@ static uint64_t type_repr_hash(Type* type, uint64_t seed0, uint64_t seed1, int d
     }
     if (TypeNominal* nominal = type_nominal_record(type)) {
         return hash_combine_u64(hash, hash_ptr(nominal));
+    }
+    // Patterns may refer to themselves through fields. The kind hash stays
+    // equal for equivalent recursive declarations without traversing cycles.
+    if (type->kind == TYPE_KIND_CONTAINER_PATTERN) {
+        return hash_combine_u64(hash, TYPE_KIND_CONTAINER_PATTERN);
     }
     switch (type->type_id) {
     case LMD_TYPE_NUM_SIZED: return hash_combine_u64(hash, type_num_sized_kind(type));

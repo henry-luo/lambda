@@ -26,8 +26,14 @@ globalThis.configureParticleSpawns = (backend = 'cpu') => {
   const emitter = document.getElementById('sparks');
   emitter.setAttribute('backend', backend);
   emitter.setAttribute('emitting', 'false');
+  const camera = document.getElementById('main');
+  camera.setAttribute('type', 'orthographic');
+  camera.setAttribute('view_height', '4');
+  // a pending batch can start the shared clock even without continuous emissions.
+  return pause(world);
 };
 globalThis.queueParticleSpawns = async (commands, offset = 1) => {
+  globalThis.particleResult = null;
   const packet = await particle_snapshot(world);
   const clock = await snapshot(world);
   const batch = {

@@ -181,7 +181,7 @@ static void thread_notify_receiver(uv_async_t* handle) {
 }
 
 static bool thread_port_bind(ThreadPort* port, LambdaTask* owner) {
-    if (uv_async_init(scheduler_loop(), &port->wake, thread_notify_receiver) != 0) return false;
+    if (uv_async_init(owner->scheduler->loop, &port->wake, thread_notify_receiver) != 0) return false;
     uv_unref((uv_handle_t*)&port->wake);
     port->wake.data = port;
     port->owner = owner;
@@ -270,50 +270,44 @@ static void thread_run_procedure(ThreadJob* job, Runtime* runtime, Script* modul
     uv_mutex_unlock(&port->lock);
     child->inbox = NULL;
     uv_close((uv_handle_t*)&port->wake, NULL);
-    scheduler_loop_run(UV_RUN_NOWAIT);
+    scheduler_loop_run(eval->scheduler, UV_RUN_NOWAIT);
     if (status >= 0 && child->state == LAMBDA_TASK_DONE)
         thread_job_result(job, lambda_task_result(child));
 }
 
 static void thread_worker_main(void* data) {
     ThreadJob* job = (ThreadJob*)data;
-    if (lambda_uv_instance_create(&worker_loop) == 0) {
-        Runtime runtime = {};
-        runtime_init_worker(&runtime);
-        runtime.dry_run = job->dry_run;
-        runtime.resource_policy = job->resource_policy;
-        interp_worker_jit(job->jit);
-        if (job->compile_only) runtime.background_compile_cancel = &job->cancel;
-        Input* output = NULL;
-        EvalContext* eval = runtime_get_eval_context(&runtime);
-        if (!job->has_io || (eval_context_bind_security_io(eval, &job->io) &&
-                (!job->directory || eval_context_bind_security_directory(eval, job->directory)))) {
-            Script* module = NULL;
-            if (job->compile_only) {
-                // Publish the compiled cone for later workers; run nothing.
-                module = load_script(&runtime, job->path, job->source, false);
-                bool published = module && module->jit_context && !atomic_load32(&job->cancel);
-                atomic_store32(&job->compiled, published ? 1 : 2);
-                log_debug("thread: background compile of %s %s", job->path,
-                    published ? "published" : atomic_load32(&job->cancel) ? "cancelled" : "failed");
-            } else {
-                output = run_script_mir(&runtime, job->source, job->path, false, &module);
-                if (output && module && !item_is_error(output->root))
-                    thread_run_procedure(job, &runtime, module);
-                else if (output) thread_job_result(job, output->root);
-            }
+    Runtime runtime = {};
+    runtime_init_worker(&runtime);
+    runtime.dry_run = job->dry_run;
+    runtime.resource_policy = job->resource_policy;
+    interp_worker_jit(job->jit);
+    if (job->compile_only) runtime.background_compile_cancel = &job->cancel;
+    Input* output = NULL;
+    EvalContext* eval = runtime_get_eval_context(&runtime);
+    if (!job->has_io || (eval_context_bind_security_io(eval, &job->io) &&
+            (!job->directory || eval_context_bind_security_directory(eval, job->directory)))) {
+        Script* module = NULL;
+        if (job->compile_only) {
+            // Publish the compiled cone for later workers; run nothing.
+            module = load_script(&runtime, job->path, job->source, false);
+            bool published = module && module->jit_context && !atomic_load32(&job->cancel);
+            atomic_store32(&job->compiled, published ? 1 : 2);
+            log_debug("thread: background compile of %s %s", job->path,
+                published ? "published" : atomic_load32(&job->cancel) ? "cancelled" : "failed");
+        } else {
+            output = run_script_mir(&runtime, job->source, job->path, false, &module);
+            if (output && module && !item_is_error(output->root))
+                thread_run_procedure(job, &runtime, module);
+            else if (output) thread_job_result(job, output->root);
         }
-        if (runtime_try_cleanup(&runtime) != RUNTIME_CLEANUP_COMPLETE)
-            log_error("thread: could not retire worker runtime");
-#ifndef LAMBDA_NO_MIR
-        release_thread_dynamic_imports();
-#endif
-        thread_release(output);
-        scheduler_loop_run(UV_RUN_NOWAIT);
-        if (lambda_uv_instance_destroy(worker_loop) != 0)
-            log_error("thread: worker loop still has outstanding handles");
-        worker_loop = NULL;
     }
+    if (runtime_try_cleanup(&runtime) != RUNTIME_CLEANUP_COMPLETE)
+        log_error("thread: could not retire worker runtime");
+#ifndef LAMBDA_NO_MIR
+    release_thread_dynamic_imports();
+#endif
+    thread_release(output);
     if (!job->compile_only) uv_async_send(&job->parent_wake);
     else if (!atomic_load32(&job->compiled)) atomic_store32(&job->compiled, 2);
 }
@@ -528,7 +522,7 @@ static Item thread_job_start(LambdaTask* task, Item launch) {
     job->input = thread_port_create(task->mailbox.capacity);
     if (job->path) job->jit = thread_worker_compiles(module, job);
     if (!job->path || !job->name || !job->input ||
-            uv_async_init(scheduler_loop(), &job->parent_wake, thread_notify_parent) != 0) {
+            uv_async_init(task->scheduler->loop, &job->parent_wake, thread_notify_parent) != 0) {
         thread_job_free(job);
         return task_error(ERR_INVALID_STATE, "thread: failed to initialize worker");
     }

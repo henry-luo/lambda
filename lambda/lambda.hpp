@@ -592,7 +592,6 @@ Bool fn_exists(Item path);
 Function* to_fn(fn_ptr ptr);
 Function* to_fn_n(fn_ptr ptr, int arity);
 Function* to_fn_named(fn_ptr ptr, int arity, const char* name);
-Function* to_sys_fn_named(fn_ptr ptr, int arity, const char* name);
 Function* to_closure(fn_ptr ptr, int arity, void* env);
 Function* to_closure_named(fn_ptr ptr, int arity, void* env, const char* name);
 #ifdef __cplusplus

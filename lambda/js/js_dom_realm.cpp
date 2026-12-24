@@ -970,6 +970,11 @@ static Item _window_document_getter(Item, Item receiver, Item*, int, uint64_t*) 
     return js_get_document_object_value();
 }
 
+static Item _window_top_getter(Item, Item receiver, Item*, int, uint64_t*) {
+    if (!_window_receiver(receiver)) return js_throw_type_error("Illegal Window.top receiver");
+    return dom_window_top();
+}
+
 static Item _window_location_getter(Item, Item receiver, Item*, int, uint64_t*) {
     if (!_window_receiver(receiver))
         return js_throw_type_error("Illegal Window.location receiver");
@@ -1455,7 +1460,7 @@ static void _install_node_interface_members(Item global) {
         "removeAttribute", "toggleAttribute", "hasAttribute", "hasAttributes", "getAttributeNames",
         "getAttributeNS", "setAttributeNS", "removeAttributeNS", "hasAttributeNS", "matches", "closest",
         "getElementsByTagName", "getElementsByClassName", "getBoundingClientRect",
-        "getClientRects", "attachShadow", NULL};
+        "getClientRects", "attachShadow", "insertAdjacentElement", NULL};
     static const char* const attribute_node_members[] = {
         "getAttributeNode", "getAttributeNodeNS", "setAttributeNode", "setAttributeNodeNS",
         "removeAttributeNode", NULL};
@@ -1632,6 +1637,10 @@ extern "C" void dom_install_collection_globals(void) {
         js_set_function_name(getter.get(), js_name_item("get window"));
         js_install_native_accessor(global_root.get(), js_name_item("window"),
             getter.get(), ItemNull, JSPD_NON_CONFIGURABLE);
+        getter.set(js_new_native_payload_function(_window_top_getter, 0, 0));
+        js_set_function_name(getter.get(), js_name_item("get top"));
+        js_install_native_accessor(global_root.get(), js_name_item("top"),
+            getter.get(), ItemNull, JSPD_NON_CONFIGURABLE);
         // libraries capture this unforgeable getter and invoke it on their Window.
         getter.set(js_new_native_payload_function(_window_document_getter, 0, 0));
         js_set_function_name(getter.get(), js_name_item("get document"));
@@ -1711,6 +1720,8 @@ extern "C" void dom_install_collection_globals(void) {
     _install_image_interface(global);
     _install_dialog_interface(global);
     _install_label_interfaces(global);
+    dom_install_html_resource_handlers(_iface_proto(global, "HTMLElement"));
+    dom_install_html_script_properties(_iface_proto(global, "HTMLScriptElement"));
     dom_install_html_hidden(_iface_proto(global, "HTMLElement"));
     dom_install_html_inert(_iface_proto(global, "HTMLElement"));
     dom_install_html_popover(_iface_proto(global, "HTMLElement"));

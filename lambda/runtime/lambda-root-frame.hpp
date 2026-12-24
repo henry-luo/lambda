@@ -217,6 +217,26 @@ public:
     PersistentRooted& operator=(const PersistentRooted&) = delete;
 };
 
+// guard a stable owner slot until its enclosing record is published.
+class PendingPersistentRoot {
+    Context* owner_;
+    uint64_t* slot_;
+
+public:
+    PendingPersistentRoot(Context* owner, uint64_t* slot)
+        : owner_(owner), slot_(heap_register_gc_root_for(owner, slot) ? slot : nullptr) {}
+
+    ~PendingPersistentRoot() {
+        if (slot_) heap_unregister_gc_root_for(owner_, slot_);
+    }
+
+    bool valid() const { return slot_ != nullptr; }
+    void commit() { slot_ = nullptr; }
+
+    PendingPersistentRoot(const PendingPersistentRoot&) = delete;
+    PendingPersistentRoot& operator=(const PendingPersistentRoot&) = delete;
+};
+
 class AutoAssertNoGC {
 public:
     AutoAssertNoGC() { heap_no_gc_scope_begin(); }

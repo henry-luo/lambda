@@ -25,10 +25,12 @@ from split_paths import logical_project_path, sibling_roots
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "lambda" / "runtime" / "sys_func_registry.c"
-SOURCE_ROOTS = (ROOT / "lambda", sibling_roots()[0] / "lib",
-                *(sibling_roots()[0] / "lambda" / part
+INPUT_ROOT = sibling_roots()[0]
+SOURCE_ROOTS = (ROOT / "lambda", INPUT_ROOT / "lib", INPUT_ROOT / "lambda" / "lambda.h",
+                *(INPUT_ROOT / "lambda" / part
                   for part in ("core", "io", "network", "format", "input")))
 SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hh", ".hpp"}
+HEADER_SUFFIXES = {".h", ".hh", ".hpp"}
 SKIP_SOURCE_PARTS = {
     "node_modules", "package", "re2", "sqlite", "tree-sitter", "tree-sitter-bash",
     "tree-sitter-javascript", "tree-sitter-lambda", "tree-sitter-python",
@@ -43,6 +45,9 @@ VERIFIED_EXTERNAL_LEAVES = {
     # These compiler intrinsics only inspect the current native stack.
     "_AddressOfReturnAddress",
     "__builtin_frame_address",
+    # Checked view offsets use compiler overflow operations on scalar values.
+    "__builtin_add_overflow",
+    "__builtin_mul_overflow",
     # The site census uses only statically lock-free widths (asserted in the
     # runtime), so these lower to instructions and cannot call Lambda GC.
     "__atomic_compare_exchange_n",
@@ -194,9 +199,10 @@ class FunctionBody:
     path: Path
     line: int
     body: str
+    file_local: bool = False
 
 
-def strip_comments_and_literals(source: str) -> str:
+def strip_comments_and_literals(source: str, keep_literals: bool = False) -> str:
     """Blank comments/literal contents while preserving offsets and newlines."""
     out = list(source)
     i = 0
@@ -229,9 +235,10 @@ def strip_comments_and_literals(source: str) -> str:
                     j += 1
                     break
                 j += 1
-            for k in range(i, min(j, n)):
-                if out[k] != "\n":
-                    out[k] = " "
+            if not keep_literals:
+                for k in range(i, min(j, n)):
+                    if out[k] != "\n":
+                        out[k] = " "
             i = j
             continue
         i += 1
@@ -320,7 +327,8 @@ def forward_expression_bodies(
         if name_offset < 0:
             continue
         line = bisect_right(newline_offsets, name_offset) + 1
-        result.append(FunctionBody(name, path, line, arguments[3]))
+        result.append(FunctionBody(name, path, line, arguments[3],
+                                   match.group(0).startswith("JS_FORWARD_STATIC_")))
     return result
 
 
@@ -342,8 +350,25 @@ def function_bodies(path: Path) -> list[FunctionBody]:
             paren_stack.append(index)
         elif char == ")" and paren_stack:
             paren_pairs[index] = paren_stack.pop()
+    scope_declarations = re.compile(
+        r"\b(?:(namespace)\s*(\w+(?:::\w+)*)?\s*|"
+        r"(class|struct|union)\s+(\w+)\s*(?:final\s*)?(?::[^{};()]+)?)\{")
+    scopes_at = {
+        match.end() - 1: (match.group(2) or match.group(4) or "", match.group(1) is None)
+        for match in scope_declarations.finditer(clean)
+    }
+    scopes: list[tuple[int, str, bool]] = []
+    function_end = -1
     for brace, char in enumerate(clean):
         if char != "{":
+            continue
+        while scopes and scopes[-1][0] < brace:
+            scopes.pop()
+        if brace <= function_end:
+            continue
+        if brace in scopes_at and brace in brace_pairs:
+            scope, is_class = scopes_at[brace]
+            scopes.append((brace_pairs[brace], scope, is_class))
             continue
         close_paren = brace - 1
         while close_paren >= 0 and clean[close_paren].isspace():
@@ -391,7 +416,17 @@ def function_bodies(path: Path) -> list[FunctionBody]:
         if body_end < 0:
             continue
         line = bisect_right(newline_offsets, name_start) + 1
-        result.append(FunctionBody(name, path, line, clean[brace + 1:body_end]))
+        # Inline members inherit their lexical class; out-of-line members
+        # already carry it on the declarator. Keep file-static definitions
+        # private to their source, including anonymous namespace functions.
+        scope = [part for _, part, _ in scopes if part]
+        qualified_name = "::".join([*scope, qualified_name])
+        member = any(is_class for _, _, is_class in scopes) or "::" in name_match.group(0)
+        file_local = any(not part for _, part, _ in scopes) or (
+            not member and bool(re.search(r"\bstatic\b", prefix)))
+        result.append(FunctionBody(qualified_name, path, line,
+                                   clean[brace + 1:body_end], file_local))
+        function_end = body_end
     result.extend(forward_expression_bodies(clean, path, newline_offsets))
     return result
 
@@ -426,7 +461,8 @@ def extract_no_gc_names(registry: str) -> set[str]:
         r'\{"([^"]+)"\s*,\s*FPTR\([^)]*\)\s*,\s*(?:' + initializer + ")",
         re.MULTILINE,
     )
-    return normalize_recovery_checkpoint_name(set(pattern.findall(registry)))
+    clean = strip_comments_and_literals(registry, keep_literals=True)
+    return normalize_recovery_checkpoint_name(set(pattern.findall(clean)))
 
 
 def extract_frozen_audit_names(registry: str) -> set[str]:
@@ -445,20 +481,45 @@ def extract_frozen_audit_names(registry: str) -> set[str]:
 def extract_calls(body: str) -> tuple[set[str], set[str]]:
     direct: set[str] = set()
     members: set[str] = set()
-    for match in re.finditer(r"\b([A-Za-z_]\w*)\s*\(", body):
+    for match in re.finditer(r"(?<![\w:])((?:::)?(?:[A-Za-z_]\w*::)*[A-Za-z_]\w*)\s*\(", body):
         name = match.group(1)
-        if name in NON_CALL_TOKENS or name.isupper():
+        leaf = name.rsplit("::", 1)[-1]
+        if leaf in NON_CALL_TOKENS or leaf.isupper():
             continue
-        prefix = body[max(0, match.start() - 3):match.start()]
-        if re.search(r"(?:\.|->)\s*$", prefix):
-            members.add(name)
+        prefix_end = match.start()
+        while prefix_end and body[prefix_end - 1].isspace():
+            prefix_end -= 1
+        if body.endswith((".", "->"), 0, prefix_end):
+            members.add(leaf)
         else:
             direct.add(name)
     return direct, members
 
 
 def is_forbidden(name: str) -> bool:
-    return any(pattern.search(name) for pattern in FORBIDDEN_PATTERNS)
+    leaf = name.rsplit("::", 1)[-1]
+    return any(pattern.search(leaf) for pattern in FORBIDDEN_PATTERNS)
+
+
+def resolve_definitions(name: str, caller: FunctionBody | None,
+                        definitions: dict[str, list[FunctionBody]]) -> list[FunctionBody]:
+    scopes = [] if not caller or name.startswith("::") else caller.name.split("::")[:-1]
+    name = name.removeprefix("::")
+    for depth in range(len(scopes), -1, -1):
+        qualified_name = "::".join([*scopes[:depth], name])
+        candidates = definitions.get(qualified_name, [])
+        if not caller:
+            return candidates
+        same_source = [body for body in candidates if body.file_local and body.path == caller.path]
+        if same_source:
+            return same_source
+        visible = [
+            body for body in candidates
+            if not body.file_local or body.path.suffix in HEADER_SUFFIXES
+        ]
+        if visible:
+            return visible
+    return []
 
 
 def relative(path: Path) -> str:
@@ -485,7 +546,8 @@ def main() -> int:
 
     definitions: dict[str, list[FunctionBody]] = {}
     for source_root in SOURCE_ROOTS:
-        for path in source_root.rglob("*"):
+        paths = (source_root,) if source_root.is_file() else source_root.rglob("*")
+        for path in paths:
             if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
                 continue
             if any(part in SKIP_SOURCE_PARTS for part in path.parts):
@@ -494,49 +556,50 @@ def main() -> int:
                 definitions.setdefault(function.name, []).append(function)
 
     roots = sorted(no_gc_names - VERIFIED_EXTERNAL_LEAVES)
-    visited: set[str] = set()
-    stack: list[tuple[str, tuple[str, ...]]] = [(name, (name,)) for name in reversed(roots)]
-    while stack:
-        name, path_to_name = stack.pop()
-        if name in visited:
-            continue
-        visited.add(name)
-        bodies = definitions.get(name)
+    visited: set[tuple[str, Path, int]] = set()
+    stack: list[tuple[FunctionBody, tuple[str, ...]]] = []
+    for name in reversed(roots):
+        bodies = resolve_definitions(name, None, definitions)
         if not bodies:
-            errors.append(f"unresolved audited function: {' -> '.join(path_to_name)}")
+            errors.append(f"unresolved audited function: {name}")
+        stack.extend((body, (name,)) for body in bodies)
+    while stack:
+        function, path_to_name = stack.pop()
+        identity = (function.name, function.path, function.line)
+        if identity in visited:
             continue
-        for function in bodies:
-            if function.name in DYNAMICALLY_GUARDED_NO_GC:
-                if "AutoAssertNoGC" not in function.body:
-                    errors.append(
-                        f"missing dynamic NO_GC guard: {' -> '.join(path_to_name)} "
-                        f"at {relative(function.path)}:{function.line}"
-                    )
-                continue
-            direct, members = extract_calls(function.body)
-            for member in sorted(members - VERIFIED_READER_METHODS):
+        visited.add(identity)
+        if function.name in DYNAMICALLY_GUARDED_NO_GC:
+            if "AutoAssertNoGC" not in function.body:
                 errors.append(
-                    f"unverified member call {' -> '.join(path_to_name)} -> {member} "
+                    f"missing dynamic NO_GC guard: {' -> '.join(path_to_name)} "
                     f"at {relative(function.path)}:{function.line}"
                 )
-            for callee in sorted(direct):
-                if callee in NON_CALL_TOKENS:
-                    continue
-                next_path = path_to_name + (callee,)
-                if is_forbidden(callee):
-                    errors.append(
-                        f"forbidden GC/re-entry path: {' -> '.join(next_path)} "
-                        f"at {relative(function.path)}:{function.line}"
-                    )
-                elif callee in VERIFIED_EXTERNAL_LEAVES:
-                    continue
-                elif callee in definitions:
-                    stack.append((callee, next_path))
-                else:
-                    errors.append(
-                        f"unresolved call {' -> '.join(next_path)} "
-                        f"at {relative(function.path)}:{function.line}"
-                    )
+            continue
+        direct, members = extract_calls(function.body)
+        for member in sorted(members - VERIFIED_READER_METHODS):
+            errors.append(
+                f"unverified member call {' -> '.join(path_to_name)} -> {member} "
+                f"at {relative(function.path)}:{function.line}"
+            )
+        for callee in sorted(direct):
+            next_path = path_to_name + (callee,)
+            if is_forbidden(callee):
+                errors.append(
+                    f"forbidden GC/re-entry path: {' -> '.join(next_path)} "
+                    f"at {relative(function.path)}:{function.line}"
+                )
+                continue
+            if callee.removeprefix("::") in VERIFIED_EXTERNAL_LEAVES:
+                continue
+            bodies = resolve_definitions(callee, function, definitions)
+            if bodies:
+                stack.extend((body, next_path) for body in bodies)
+            else:
+                errors.append(
+                    f"unresolved call {' -> '.join(next_path)} "
+                    f"at {relative(function.path)}:{function.line}"
+                )
 
     if errors:
         print("gc-effects: NO_GC transitive audit failed", file=sys.stderr)

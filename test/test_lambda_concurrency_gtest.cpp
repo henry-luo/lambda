@@ -670,8 +670,8 @@ TEST(LambdaScriptCache, ReusesMvpImagesAcrossCompilerSpellings) {
         // entered under a fresh EvalContext (D4.1.4).
         {"fn choose(T: type, value: T) T => value;\n"
          "fn selected(value: number as T) type => T;\n"
-         "let a = choose(int, 40)^; let b = choose(float, 2.5)^;\n"
-         "let integral = selected(3)^; let fractional = selected(3.5)^;\n"
+         "let a = choose(int, 40); let b = choose(float, 2.5);\n"
+         "let integral = selected(3); let fractional = selected(3.5);\n"
          "if (a == 40 and b == 2.5 and integral == int and fractional == float) 42 else 0",
          "<lambda-cache-binder-isolation>"}
     };
@@ -946,11 +946,11 @@ TEST(LambdaScriptCache, MvpNativeEditHandlersWriteTheModel) {
 TEST(LambdaScriptCache, MvpNativeHandlersJoinScopedChildren) {
     const char* source =
         "let initial = temp('mvp_event_join', {count:0})^;\n"
-        "pn child() { sleep(1)^; put temp.'mvp_event_join'#count = 1 }\n"
+        "pn child() { sleep(1)^; put \\.temp.'mvp_event_join'#count = 1 }\n"
         "view <mvp_event_join> { ~ }\n"
         "on join(event) {\n"
         "  if (true) { start(child) }\n"
-        "  return temp.'mvp_event_join'#count\n"
+        "  return \\.temp.'mvp_event_join'#count\n"
         "}\n"
         "<mvp_event_join>\n";
     LambdaTestNativeCompiler compiler(LAMBDA_TIER_JIT);
@@ -1617,7 +1617,7 @@ protected:
         ASSERT_TRUE(eval_context_init(&eval));
         err_set_heap_allocator(heap_calloc);
         gc_set_root_visitor(concurrency_test_gc, activation_gc_visit_roots);
-        scheduler = lambda_scheduler_create(3);
+        scheduler = lambda_scheduler_create_hosted(3);
         ASSERT_NE(scheduler, nullptr);
         eval.scheduler = scheduler;
     }
@@ -1823,7 +1823,7 @@ TEST_F(LambdaConcurrencyRuntime, ShutdownJoinsInterruptAndWorkerBeforeRelease) {
         uv_sem_destroy(&probe.started);
         uv_sem_destroy(&probe.interrupted);
         if (phase == 0) {
-            scheduler = lambda_scheduler_create(3);
+            scheduler = lambda_scheduler_create_hosted(3);
             ASSERT_NE(scheduler, nullptr);
             eval.scheduler = scheduler;
         }
@@ -2155,7 +2155,7 @@ TEST(LambdaDocumentTasks, RuntimeShutdownJoinsDocumentCleanupBeforeResourceClose
         };
         ASSERT_NE(runtime_resource_table_add_native_owned(table, NULL, &marker,
             runtime_document_resource_closed, &resource), 0u);
-        LambdaScheduler* scheduler = lambda_scheduler_create(4);
+        LambdaScheduler* scheduler = lambda_scheduler_create_hosted(4);
         ASSERT_NE(scheduler, nullptr);
         runtime_set_scheduler(&runtime, scheduler);
         RuntimeDocumentJoinProbe probes[2] = {};
@@ -2582,7 +2582,7 @@ TEST(LambdaDocumentTasks, MaskedCleanupExportRetainsRuntimeUntilRetry) {
                     "runtime-cleanup-export.js", NULL))) _Exit(3);
             LambdaScheduler* scheduler = runtime_scheduler(runtime);
             if (!scheduler) {
-                scheduler = lambda_scheduler_create(3);
+                scheduler = lambda_scheduler_create_hosted(3);
                 runtime_set_scheduler(runtime, scheduler);
             }
             if (!scheduler) _Exit(4);
@@ -2764,7 +2764,7 @@ static void exercise_stalled_window_document(bool distinct_loader, bool retry_ru
             "stalled-window-document.js", NULL))) _Exit(3);
     LambdaScheduler* scheduler = runtime_scheduler(loader);
     if (!scheduler) {
-        scheduler = lambda_scheduler_create(3);
+        scheduler = lambda_scheduler_create_hosted(3);
         runtime_set_scheduler(loader, scheduler);
     }
     Pool* pool = pool_create();
@@ -2834,7 +2834,7 @@ static void exercise_stalled_window_document(bool distinct_loader, bool retry_ru
         if (!eval_context_transfer_thread(script_owner)) _Exit(22);
         LambdaScheduler* script_scheduler = runtime_scheduler(script);
         if (!script_scheduler) {
-            script_scheduler = lambda_scheduler_create(3);
+            script_scheduler = lambda_scheduler_create_hosted(3);
             runtime_set_scheduler(script, script_scheduler);
         }
         RootFrame roots(2);
@@ -3330,7 +3330,7 @@ static void document_join_restores_owner(bool guarded) {
     }
     EvalContext* owner = runtime_get_eval_context(&runtimes[0]);
     ASSERT_TRUE(js_runtime_context_enter_turn(&runtimes[0], owner));
-    LambdaScheduler* scheduler = lambda_scheduler_create(3);
+    LambdaScheduler* scheduler = lambda_scheduler_create_hosted(3);
     ASSERT_NE(scheduler, nullptr);
     runtime_set_scheduler(&runtimes[0], scheduler);
     DocumentSwitchProbe probe = {};
@@ -3517,6 +3517,48 @@ TEST_F(LambdaConcurrencyRuntime, SchedulerRunsRunnableTasksInFifoOrder) {
     EXPECT_EQ(lambda_scheduler_live_count(scheduler), 0);
 }
 
+static thread_local RecordFrame* hosted_pending_microtask;
+
+TEST_F(LambdaConcurrencyRuntime, NativeWakeWaitsForMicrotaskCheckpoint) {
+    int order[2] = {}, count = 0;
+    RecordFrame frame = {2, order, &count, ItemNull, NULL, ItemNull};
+    struct Producer {
+        uv_async_t handle;
+        bool initialized;
+        ~Producer() {
+            lambda_uv_set_microtask_drain(NULL);
+            hosted_pending_microtask = NULL;
+            if (initialized) {
+                uv_close((uv_handle_t*)&handle, NULL);
+                lambda_uv_run_loop(handle.loop, UV_RUN_NOWAIT);
+            }
+        }
+    } producer = {};
+    // Both async callbacks run in one native turn, with the producer first.
+    lambda_scheduler_destroy(scheduler);
+    scheduler = eval.scheduler = NULL;
+    ASSERT_EQ(uv_async_init(lambda_uv_loop(), &producer.handle, [](uv_async_t* handle) {
+        hosted_pending_microtask = (RecordFrame*)handle->data;
+    }), 0);
+    producer.initialized = true;
+    producer.handle.data = &frame;
+    uv_unref((uv_handle_t*)&producer.handle);
+    scheduler = eval.scheduler = lambda_scheduler_create_hosted(3);
+    ASSERT_NE(scheduler, nullptr);
+    lambda_uv_set_microtask_drain([] {
+        if (!hosted_pending_microtask) return;
+        RecordFrame* frame = hosted_pending_microtask;
+        frame->order[(*frame->order_count)++] = 1;
+        hosted_pending_microtask = NULL;
+    });
+    ASSERT_EQ(uv_async_send(&producer.handle), 0);
+    ASSERT_NE(lambda_task_create(scheduler, record_and_complete, frame_arg(&frame)), nullptr);
+    lambda_uv_run_loop(lambda_uv_loop(), UV_RUN_NOWAIT);
+    ASSERT_EQ(count, 2);
+    EXPECT_EQ(order[0], 1);
+    EXPECT_EQ(order[1], 2);
+}
+
 TEST_F(LambdaConcurrencyRuntime, SharedLoopWakeRetainsTasksUntilTheirOwnerIsCurrent) {
     int order[1] = {}, count = 0;
     RecordFrame frame = {1, order, &count, {.item = i2it(11)}, NULL, ItemNull};
@@ -3589,7 +3631,7 @@ TEST_F(LambdaConcurrencyRuntime, WeakRegistrationsCountUntilTheyLeave) {
 
     uint64_t stale = lambda_scheduler_weak_enter();
     lambda_scheduler_destroy(scheduler);
-    scheduler = lambda_scheduler_create(3);
+    scheduler = lambda_scheduler_create_hosted(3);
     ASSERT_NE(scheduler, nullptr);
     uint64_t fresh = lambda_scheduler_weak_enter();
     lambda_scheduler_weak_leave(stale);

@@ -29,6 +29,7 @@
 #include "../../dom/realm/dom_realm.h"
 #include "../../js/js_runtime.h"
 #include "../../js/js_runtime_state.hpp"
+#include "../../js/js_transpiler.hpp"
 #include "../../js/js_host_hooks.h"
 #include "../../dom/dom_xhr.h"
 #include "../../runtime/transpiler.hpp"
@@ -942,7 +943,6 @@ static bool script_task_timing_enabled() {
 
 // LambdaJS expands production bundles substantially while building their AST
 // and browser realm. Keep headless rendering below the memory envelope.
-static const size_t JS_EXTERNAL_SCRIPT_BUDGET_BYTES = 5u * 1024u * 1024u;
 static const size_t JS_TOTAL_SCRIPT_BUDGET_BYTES = 20u * 1024u * 1024u;
 // Static snapshot viewers have no interaction turn that can use a page bundle.
 static const size_t JS_STATIC_HEADLESS_TOTAL_SCRIPT_BUDGET_BYTES = 512u * 1024u;
@@ -969,11 +969,11 @@ static size_t script_prelayout_defer_limit_bytes() {
         s_static_headless_snapshot ? JS_PRELAYOUT_DEFER_BUDGET_BYTES : (size_t)-1);
 }
 
-static size_t script_external_compile_limit_bytes() {
+static size_t script_external_compile_limit_bytes(bool use_document_budget, size_t document_limit) {
     // This is a renderer admission budget, not a browser language restriction.
     // Users may raise it explicitly when investigating a particular library.
     return script_byte_limit_from_env(
-        "RADIANT_JS_EXTERNAL_SCRIPT_BYTES", JS_EXTERNAL_SCRIPT_BUDGET_BYTES);
+        "RADIANT_JS_EXTERNAL_SCRIPT_BYTES", use_document_budget ? document_limit : JS_BROWSER_EXTERNAL_SCRIPT_BUDGET_BYTES);
 }
 
 static size_t script_total_compile_limit_bytes() {
@@ -2113,6 +2113,13 @@ static bool execute_script_task_queue(Runtime* runtime, ArrayList* queue,
     for (int i = 0; i < queue->length; i++) {
         if (item_is_error(js_execution_interrupt_status())) return false;
         JsScriptTask* task = (JsScriptTask*)arraylist_get(queue, i);
+        if (!parser_queues && task->scheduling == JS_SCRIPT_SCHED_ASYNC) {
+            // Ready async scripts run as separate tasks. Give elapsed loading
+            // its rendering opportunity before installing the next currentScript.
+            RuntimeExecutionScope turn(runtime_get_eval_context(runtime));
+            js_event_loop_pump_loading();
+            if (item_is_error(js_execution_interrupt_status())) return false;
+        }
         DocumentCurrentScriptScope preparation(runtime, parser_queues ? task : nullptr, true);
         if (!preparation.valid()) return false;
         if (parser_queues) {
@@ -2146,7 +2153,12 @@ static bool execute_script_task_queue(Runtime* runtime, ArrayList* queue,
         char filename_buf[64];
         const char* filename = script_task_filename(task, filename_buf, sizeof(filename_buf));
         const char* source = task->source ? task->source : "";
-        size_t external_compile_limit = script_external_compile_limit_bytes();
+        const char* external_override = getenv("RADIANT_JS_EXTERNAL_SCRIPT_BYTES");
+        // Normal loads use the AST executor. Its process memory check and the
+        // document source budget replace the older per-script MIR safeguard.
+        bool use_document_budget = runtime->js_ast_backend && !s_static_headless_snapshot &&
+            (!external_override || !external_override[0]);
+        size_t external_compile_limit = script_external_compile_limit_bytes(use_document_budget, total_compile_limit);
         if (task->external && task->source_len > external_compile_limit) {
             // Some modern sites ship multi-megabyte bundles that exceed the
             // current LambdaJS browser-compat budget; skip them before MIR
@@ -2332,9 +2344,11 @@ static void dynamic_script_schedule(DynamicScriptTasks* state) {
 static Item dynamic_script_dispatch(Item token) {
     DynamicScriptTasks* state = nullptr;
     if (!dynamic_script_callback_task(token, &state)) return ItemNull;
-    state->scheduled = false;
     JsScriptTask* task = dynamic_script_next_ready(state);
-    if (!task) return ItemNull;
+    if (!task) {
+        state->scheduled = false;
+        return ItemNull;
+    }
     void* entries[] = {task};
     ArrayList queue = {};
     queue.data = entries;
@@ -2342,7 +2356,8 @@ static Item dynamic_script_dispatch(Item token) {
     Runtime* runtime = context->runtime;
     auto* preamble = (JsPreambleState*)(state->document->js.preparing_script_preamble
         ? state->document->js.preparing_script_preamble : state->document->js.preamble_state);
-    // one source per task preserves checkpoints and lets ready async sources overtake ordered ones.
+    // keep the dispatch reserved while evaluation can pump another source's
+    // completion. The currently running task remains owned until it returns.
     execute_script_task_queue(runtime, &queue, preamble, "dynamic script", nullptr,
         &state->accepted_source_bytes);
     if (script_task_diagnostics_enabled()) {
@@ -2353,6 +2368,7 @@ static Item dynamic_script_dispatch(Item token) {
     state->tasks->data[task->document_order] = nullptr;
     state->pending--;
     script_task_free(task);
+    state->scheduled = false;
     if (!item_is_error(js_execution_interrupt_status())) dynamic_script_schedule(state);
     return ItemNull;
 }
@@ -2535,8 +2551,10 @@ static bool script_runner_find_embedded_navigation(DomNode* node, void* context)
 }
 
 static bool script_runner_prepare_image_request(DomNode* node, void*) {
-    if (node->is_element() && node->as_element()->tag() == MARKUP_NAME_IMG)
-        dom_engine_image_request_info(node->as_element());
+    DomElement* element = node->as_element();
+    // Startup discovery must leave lazy requests to the layout path.
+    if (element && element->tag() == MARKUP_NAME_IMG && radiant_image_is_eager(element))
+        dom_engine_image_request_info(element);
     return true;
 }
 

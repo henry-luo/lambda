@@ -86,3 +86,23 @@ test('outerHTML uses a body context for a fragment and leaves parentless element
     assert.deepEqual(loggedResult(log, 'OUTER_HTML_RESULT'),
         {tag: 'strong', text: 'New', removed: true, error: '', detached: true, detachedError: ''});
 });
+
+test('innerHTML clears the subtree on null and converts other DOMString values', async () => {
+    const {log} = await render('inner-html-null', `<!doctype html><div id="target"><b>old</b></div><script>
+        const target = document.getElementById('target');
+        const setter = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML').set;
+        target.innerHTML = null;
+        const cleared = target.firstChild === null && target.innerHTML === '';
+        target.innerHTML = 7;
+        const number = target.textContent;
+        setter.call(target, null);
+        const reflected = target.firstChild === null && target.innerHTML === '';
+        target.innerHTML = undefined;
+        const missing = target.textContent;
+        target.innerHTML = 'null';
+        const literal = target.textContent;
+        console.log('INNER_HTML_RESULT', JSON.stringify({cleared, number, reflected, missing, literal}));
+        </script>`);
+    assert.deepEqual(loggedResult(log, 'INNER_HTML_RESULT'),
+        {cleared:true, number:'7', reflected:true, missing:'undefined', literal:'null'});
+});

@@ -53,6 +53,10 @@ REGISTER_OPERAND = re.compile(
     r"heap_register_gc_root(?:_range)?\s*\(\s*"
     r"(?:\([^)]*\)\s*)?&?\s*([A-Za-z_]\w*)"
 )
+PENDING_ROOT_OPERAND = re.compile(
+    r"\bPendingPersistentRoot\s+\w+\s*[({]\s*[^,]+,\s*"
+    r"&?\s*([A-Za-z_]\w*)"
+)
 STATIC_LOCAL_DECL = re.compile(
     r"\bstatic\s+(?:Item|String|Symbol|Array|List|Map|VMap|Function|Container|"
     r"JsFunction|JsArrayBuffer|JsTypedArray|LambdaHandle)\s*\*?\s*"
@@ -106,13 +110,15 @@ def main() -> int:
                         f"{relative(path)}:{function.line}; use RootFrame/Rooted"
                     )
 
-                if not has_register:
+                registered_slots = REGISTER_OPERAND.findall(body)
+                registered_slots.extend(PENDING_ROOT_OPERAND.findall(body))
+                if not registered_slots:
                     continue
                 if function.name in ESCAPING_STABLE_STORAGE:
                     continue
                 locals_declared = set(LOCAL_DECL.findall(body))
                 locals_declared -= set(STATIC_LOCAL_DECL.findall(body))
-                for operand in REGISTER_OPERAND.findall(body):
+                for operand in registered_slots:
                     if operand in locals_declared:
                         errors.append(
                             f"automatic local {operand} registered in {function.name} at "
