@@ -539,8 +539,6 @@ TEST(RadiantViewTest, DemoCommandListsNamesAndRejectsUnknownNames) {
         EXPECT_NE(strstr(output, "test/demo/marble-drop/marble-drop.ls"), nullptr) << output;
         EXPECT_NE(strstr(output, "test/demo/sentence-game/sentence-game.ls"), nullptr) << output;
         EXPECT_NE(strstr(output, "test/demo/scene3d/index.html"), nullptr) << output;
-        EXPECT_NE(strstr(output, "test/demo/aquarium/aquarium.ls"), nullptr) << output;
-        EXPECT_NE(strstr(output, "test/demo/hamster/hamster.ls"), nullptr) << output;
         EXPECT_EQ(strstr(output, "asset-gallery"), nullptr) << output;
         EXPECT_EQ(strstr(output, "three-gallery"), nullptr) << output;
         EXPECT_EQ(strstr(output, "cellscope"), nullptr) << output;
@@ -590,8 +588,6 @@ TEST(RadiantViewTest, DemoCommandLaunchesCatalogAndPreservesViewerOptions) {
         {"marble-drop", "#marble-drop[data-level='1']"},
         {"superlambda", "#superlambda[data-mode=ready]"},
         {"scene", ".scene3d-index .demo-tile"},
-        {"aquarium", "#aquarium #tank-scene"},
-        {"hamster", "#hamster #cage-scene"},
         {"sheet", "#sheet-grid"},
         {"readability", "#readability-demo[data-mode=original] #page-frame"},
         {"chart", ".demo-tile"},

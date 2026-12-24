@@ -98,7 +98,6 @@ static const char* FUNCTIONAL_TEST_DIRECTORIES[] = {
     "test/demo/chat/tests",
     "test/demo/mail/tests",
     "test/demo/greetings/tests",
-    "test/demo/dreamhome/tests",
     "test/demo/marble-drop/tests",
     "test/demo/soundflow/tests",
     "test/lambda/graph/mermaid",

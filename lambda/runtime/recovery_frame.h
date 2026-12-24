@@ -104,15 +104,10 @@ bool lambda_recovery_frame_raise_local_fault(LambdaFaultReason reason,
 bool lambda_recovery_frame_restore_landing(LambdaRecoveryFrame* frame);
 bool lambda_recovery_frame_pop(LambdaRecoveryFrame* frame);
 
-// Transfers an active frame record into durable thread-local static storage.
-// It is intentionally not a checkpoint wrapper; MIR owns the direct platform
-// setjmp call site.
+// Copy the landed record before the recovery frame is popped. A bound
+// evaluator owns the copy across thread handoffs. Bare Context callers may
+// use the returned item only on the current thread.
 uint64_t lambda_recovery_frame_static_fault_item(LambdaRecoveryFrame* frame);
-
-// Builds a durable TLS static fault Item when setup failed before a frame could
-// be armed. The evaluator-side helper below publishes it to `last_error`.
-uint64_t lambda_recovery_frame_static_fault_item_for(
-    LambdaFaultReason reason, LambdaErrorCode prior_error_code);
 
 // Publishes that durable fault Item to the current evaluator after a restored
 // landing, then returns it for the local handler.

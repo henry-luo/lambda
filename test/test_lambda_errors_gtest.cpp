@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 #include "test_lambda_compiler.hpp"
 #include "../lambda/runtime/lambda-error.h"
+#include "../lambda/runtime/recovery_frame.h"
 #include "../lambda/runtime/ast_build.hpp"
 #include "../lambda/runtime/mir_emitter_shared.hpp"
 #include "../lambda/runtime/type_contract.hpp"
@@ -1098,6 +1099,32 @@ TEST_F(ErrorCreationTest, ErrorAllocationFailureBuildsStaticOomFault) {
     EXPECT_EQ(error->code, ERR_OUT_OF_MEMORY);
     EXPECT_TRUE(error->is_static);
     EXPECT_STREQ(error->message, "Out of memory");
+}
+
+TEST_F(EvalContextTest, PublishedFaultBelongsToItsEvaluator) {
+    LambdaRecoveryFrame frame = {};
+    frame.context = &eval;
+    lambda_fault_record_prepare(&frame.fault, LAMBDA_FAULT_STACK_OVERFLOW, ERR_OK);
+    Item result = runtime_publish_result(&eval, lambda_recovery_frame_fault_item(&eval, &frame));
+    lambda_fault_record_init(&frame.fault);
+
+    // reusing a thread for another evaluator must leave the first diagnostic intact.
+    ASSERT_TRUE(eval_context_shutdown(&eval));
+    EvalContext other = {};
+    ASSERT_TRUE(eval_context_init(&other));
+    Item oom = lambda_recovery_publish_fault_item(&other, LAMBDA_FAULT_OUT_OF_MEMORY,
+        ERR_TYPE_MISMATCH);
+    EXPECT_TRUE(eval_context_shutdown(&other));
+    ASSERT_TRUE(eval_context_init(&eval));
+
+    EXPECT_EQ(it2err(oom), &other.published_fault.error);
+    EXPECT_EQ(other.published_fault.prior_error_code, ERR_TYPE_MISMATCH);
+    ASSERT_EQ(it2err(result), &eval.published_fault.error);
+    EXPECT_EQ(it2err(eval.result), eval.last_error);
+    ASSERT_NE(eval.last_error, nullptr);
+    EXPECT_EQ(eval.last_error->code, ERR_STACK_OVERFLOW);
+    EXPECT_STREQ(eval.last_error->message, "Stack overflow");
+    eval_context_set_last_error(&eval, nullptr);
 }
 
 TEST_F(ErrorCreationTest, CreateErrorWithLocation) {

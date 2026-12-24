@@ -15,23 +15,6 @@ extern void* eval_context_tls_runtime(void);
 #endif
 
 RECOVERY_FRAME_TLS LambdaRecoveryFrame* lambda_recovery_frame_tls_top = NULL;
-static RECOVERY_FRAME_TLS LambdaFaultRecord lambda_recovery_fault_fallback;
-
-uint64_t lambda_recovery_frame_static_fault_item_for(
-        LambdaFaultReason reason, LambdaErrorCode prior_error_code) {
-    lambda_fault_record_prepare(&lambda_recovery_fault_fallback, reason,
-                                prior_error_code);
-    return (uint64_t)err2it(&lambda_recovery_fault_fallback.error);
-}
-
-uint64_t lambda_recovery_frame_static_fault_item(LambdaRecoveryFrame* frame) {
-    if (!frame || !frame->fault.active) return ITEM_ERROR;
-    // A landed local frame must be popped before its handler executes. Copying
-    // the embedded record here prevents its Error Item from pointing into the
-    // heap frame that `lambda_recovery_frame_end` is about to release.
-    lambda_recovery_fault_fallback = frame->fault;
-    return (uint64_t)err2it(&lambda_recovery_fault_fallback.error);
-}
 
 LambdaRecoveryFrame* lambda_recovery_frame_current(void) {
     return lambda_recovery_frame_tls_top;

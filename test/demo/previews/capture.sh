@@ -18,8 +18,6 @@ export LAMBDA_EBOOK_STATE_DIR="$PWD/$WORK/state"
 # above the info panel's "Where", which spell out the checkout's local path.
 SHOTS="chart 0 0 1000 537
 scene3d 0 0 980 526
-aquarium 0 0 1280 687
-hamster 0 0 1280 687
 marble-drop 0 40 1280 687
 sentence-game 0 0 1100 590
 photo 0 0 1280 687
@@ -27,7 +25,6 @@ photos 0 0 1100 590
 draw 0 0 1280 687
 sketch 0 0 1280 687
 greetings 0 0 1040 558
-dreamhome 150 40 1040 558
 word 0 0 1040 558
 sheet 0 0 1280 687
 dbench 0 0 1280 687

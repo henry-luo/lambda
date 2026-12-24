@@ -19,8 +19,9 @@ implemented for the selected macOS profile in §8; validation, performance
 and binding limits are recorded in [the Phase III evidence](../impl/Radiant_WebGL_Phase3.md).
 Native metallic-roughness PBR, material maps, procedural/HDR environments,
 directional/spot/point shadows and camera-only cache reuse are implemented
-on macOS as of 2026-10-27. Dreamhome adopts them; acceptance results,
-release frame times and aggregate-gate limits are in the
+on macOS as of 2026-10-27. The [PBR orbit fixture](../../test/scene3d/pbr-orbit.ls)
+checks camera reuse through the native viewer (**D9.5.6v2**). Historical
+acceptance results, release frame times and aggregate limits are in the
 [native PBR implementation record](../impl/Radiant_Scene3d_PBR_Shadows.md).
 On 2026-11-02 the user accepted the [GPU compositor design](Radiant_Design_GPU_Compositor.md)
 for §7's later presentation path; it revises §5's context sharing (Appendix S).

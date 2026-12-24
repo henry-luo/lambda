@@ -65,7 +65,7 @@ pub fn place(card, it) => (let f = T.format_of(card.format), let w = min(it.w, f
         y: if (it.kind == "text") f.h * .42 else (f.h - it.h * w / it.w) / 2.0})
 
 // ---- files ----------------------------------------------------------------------
-// the undo history and file names are shared with Dreamhome (../mod_document.ls)
+// ../document.ls manages undo history and file names
 
 // a file is a card when it carries the four pages; anything else is refused
 pub fn valid(card) => card is map and card.pages is map and

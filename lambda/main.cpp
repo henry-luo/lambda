@@ -2572,8 +2572,6 @@ static const LambdaDemo LAMBDA_DEMOS[] = {
     {"finder", "test/demo/finder/finder.ls"},
     {"note", "test/demo/note/note.ls"},
     {"scene", "test/demo/scene3d/index.html"},
-    {"aquarium", "test/demo/aquarium/aquarium.ls"},
-    {"hamster", "test/demo/hamster/hamster.ls"},
     {"chart", "test/demo/chart/index.html"},
     {"cityscape", "test/demo/cityscape/cityscape.ls"},
     {"photo-album", "test/demo/photo-album/photo-album.ls"},
@@ -2587,7 +2585,6 @@ static const LambdaDemo LAMBDA_DEMOS[] = {
     {"soundflow", "test/demo/soundflow/soundflow.ls"},
     {"greetings", "test/demo/greetings/greetings.ls"},
     {"book", "test/demo/book/book.ls"},
-    {"dreamhome", "test/demo/dreamhome/dreamhome.ls"},
 };
 
 #ifndef LAMBDA_HEADLESS
