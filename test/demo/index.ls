@@ -16,8 +16,6 @@ let DEMOS = [
      blurb: "Dashboards, 3D surfaces and graphs, all live."},
     {name: "scene", title: "Scene3D", cat: "science", sub: "Interactive 3D",
      blurb: "Cells, dominoes, planets and robots in native 3D."},
-    {name: "aquarium", title: "Aquarium", cat: "design", sub: "Aquascape studio",
-     blurb: "Build a living tank with fish, plants, rocks and driftwood."},
     {name: "cityscape", title: "The Rings of a City", cat: "media", sub: "Live 3D film",
      blurb: "3,000 years of Chengdu in one live 3D film."},
     {name: "tetris", title: "Tetris", cat: "games", sub: "Arcade classic",
@@ -83,7 +81,7 @@ let CATEGORIES = [
     {key: "games", title: "Games", blurb: "Arcade classics, brass puzzle machines, a word game, a city to drive and a cove to fish, all native."},
     {key: "productivity", title: "Productivity", blurb: "Write, plan and present in full editors."},
     {key: "photography", title: "Photography", blurb: "Browse a library, grade a photo, stack layers."},
-    {key: "design", title: "Design", blurb: "Draw diagrams, paint, design greeting cards and build an aquarium."},
+    {key: "design", title: "Design", blurb: "Draw diagrams, sketch, paint and design greeting cards."},
     {key: "science", title: "Data & Science", blurb: "Charts, graphs and interactive 3D worlds."},
     {key: "media", title: "Books & Media", blurb: "Classics to read, scores that play, an instrument you draw, and a city's history as a 3D film."},
     {key: "utilities", title: "Utilities", blurb: "Files, mail and the web, kept tidy."}
