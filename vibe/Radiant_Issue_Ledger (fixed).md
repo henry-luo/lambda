@@ -14,6 +14,27 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-365"></a>
+
+### RI-365 — Deferred generated grid children exceed the earlier child count
+
+**Fixed, 2026-12-24.** Give an ancestor `content-visibility: visible` and
+place a `display: contents` wrapper with `::before` inside a grid, ahead of
+authored and positioned siblings. The release host at Radiant `12c86ce`
+aborts in `view_require_block`. The early child count misses boxes that
+appear when the wrapper is initialized. Those boxes can displace authored
+nodes from the fixed array, so later stages encounter a node whose view was
+never initialized. A wrapper with only generated children can also have a
+zero initial count and be skipped.
+
+The collector now grows as it visits the rendered children. Grid uses the
+same pass-local projection for style preparation, sizing, placement and
+positioned layout under **D5.5.1** and **D5.5.3**. The native regression
+checks the generated box, the authored item, the positioned item's grid
+area and the generated-only grid. It passes in the updated build.
+[Implementation](impl/Radiant_Impl_Layout_Structure.md#implemented-shared-child-projection) ·
+[Regression](../radiant/test/test_layout_dynamic_gtest.cpp#L1835)
+
 <a id="ri-363"></a>
 
 ### RI-363 — Three Scene3D view replays advance the shared clock before manual steps
@@ -57,6 +78,40 @@ snapshot before advancing the clock. All 59 audio units and seven audio UI
 fixtures passed, including 18/18 render and 23/23 cue assertions. See
 `temp/scene3d-baseline-failures/audio-unit-final.log`, `audio-ui-final.log`,
 `clip-side-stack.log` and `host-capacity.log`.
+
+<a id="ri-361"></a>
+
+### RI-361 — Projected column items use an outer width before their first layout
+
+**Fixed, 2026-12-24.** The native regression from [RI-065](#ri-065) failed
+at Radiant `34f89ffef` and `12c86ce`. The first layout produced a 298 px
+column whose last item ended at 334 px. Hiding the break could invert the
+mismatch after recascade. In `flex_measure_intrinsic_max_height` an early
+return skipped the containing-block scope for projected elements that had
+no block view yet. The 100% title then used widths of 1,200 or 560 px, or
+an indefinite basis after recascade. Its flex parent supplied 240 px.
+
+The intrinsic query now installs the parent's percentage basis before
+resolving the child's style, including through `display: contents`. The
+original test passes for initial layout, stretch and start alignment, break
+visibility changes and repeated 120/240 px queries that must preserve the
+selected fragments (**D5.5.3**). All 159 dynamic tests passed.
+[Fix](../radiant/radiant/layout_flex_measurement.cpp#L233) ·
+[Regression](../radiant/test/test_layout_dynamic_gtest.cpp#L2591) ·
+[Results](../temp/radiant-layout-impl/test_layout_dynamic_gtest.log)
+
+<a id="ri-360"></a>
+
+### RI-360 — Native reconcile test uses the previous prepare signature
+
+**Fixed, 2026-12-24.** At Radiant `34f89ffef` the native test still passed
+the two-argument load callback for layout preparation after that interface
+gained a `LayoutContainerBaseline*` output. The native fixture now exercises
+both signatures. It checks that the unavailable host leaves the baseline
+alone and that the registered host can write the result through the adapter
+(**D9.1.3v2**, **D5.5.3**). The production interface is unchanged.
+[Regression](../radiant/test/test_radiant_event_reconcile_host_gtest.cpp) ·
+[Result](../temp/radiant-layout-impl/test_radiant_event_reconcile_host_gtest.log)
 
 <a id="ri-359"></a>
 
@@ -646,6 +701,26 @@ reproduced with the original host at the same 44.4% element match. The
 native aggregate still hits the duplicate-symbol link failure in
 [RI-300](Radiant_Issue_Ledger.md#ri-300). Evidence is in
 `radiant/temp/button-layout/`.
+
+<a id="ri-300"></a>
+
+### RI-300 — Native StateStore and custom layout linked competing providers
+
+**Fixed, 2026-12-24.** The original native custom layout and StateStore
+links reported nine and 61 duplicates respectively. The isolated custom layout
+target needs the shared style and form providers to avoid pulling a second
+layout host out of the archive. All 13 tests pass with those providers.
+
+StateStore's full-archive target now uses the common native link rule. Its
+fixture registers the synthetic focus policy through the event host. Real
+interaction validation requires setting the active target and clearing focus
+before releasing a focused subtree. In the independent source-only build,
+the CSS rule, shadow sheet, client matrix and length-aware clipboard calls
+were unresolved. The isolated host now declares those unavailable services
+and fails on use. Both builds pass all 39 tests. The event host registration
+test also passes. The archive stays independent of Lambda under **D9.1.1v4**
+and **D9.1.3v2**. See `temp/radiant-layout-impl/{custom-why,state-original}.log`
+and `temp/radiant-state-ruby/{state-baseline,test_state_store_gtest,package-state-tests}.log`.
 
 <a id="ri-051"></a>
 
