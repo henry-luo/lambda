@@ -1007,6 +1007,10 @@ four-case release run and the full debug baseline observation stays open
 (**D8.3.4 / D10.1.7**). A rebuilt release host passes the same replays in
 2.647–3.381 s. See `temp/radiant-ordinary-fixes/ri-198-release*.log`.
 
+**2026-12-24.** The Hamster editor replay was retired with the demo.
+Its earlier timings remain here for context. The parallel debug target
+remains open for the other replays.
+
 <a id="ri-197"></a>
 
 - [RI-197 — Retained view state discards the DOM lifetime stamp](<Radiant_Issue_Ledger (fixed).md#ri-197>).
@@ -1042,6 +1046,10 @@ release host. The five-case run does not qualify the full parallel debug
 baseline (**D5.5.2 / D10.1.7**). A rebuilt release host passes the same
 replays in 1.038–3.100 s. See
 `temp/radiant-ordinary-fixes/ri-196-release*.log`.
+
+**2026-12-24.** The Scene3D suite no longer includes the Hamster demo.
+Compare new parallel runs using the same set of remaining cases on both
+builds. The earlier five-case measurements include the retired editor.
 
 <a id="ri-195"></a>
 
