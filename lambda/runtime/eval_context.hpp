@@ -2,11 +2,11 @@
 #include "lambda/core/data.hpp"
 #include "../lambda.hpp"
 #include "context_capsule.h"
+#include "lambda-error.h"
 
 typedef struct Heap Heap;
 class SchemaValidator;
 class MarkEditor;
-struct LambdaError;
 struct LambdaScheduler;
 struct Runtime;
 typedef struct TemplateRegistry TemplateRegistry;
@@ -87,6 +87,8 @@ typedef struct EvalContext : Context {
     char home_directory[4096];
     char temporary_directory[4096];
     bool context_directories_initialized;
+    // a published fault must survive a worker handoff without allocating at landing (S7.11.3, D6.4.1).
+    LambdaFaultRecord published_fault;
 } EvalContext;
 
 // D3.4.3/v5: the evaluation context's runtime shape tree (a capsule of the

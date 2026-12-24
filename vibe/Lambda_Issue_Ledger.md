@@ -17,6 +17,19 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="interpreter-worker-fault-lifetime"></a>
+
+## Stack overflow diagnostic outlives the interpreter worker — 2026-12-24
+
+**Fixed.** On `617adb34b`, the [LR10-11 fixture](<Lambda_Issue_Ledger (fixed).md#lr10-11>)
+could print E0 and abort because the interpreter worker returned a pointer to
+its thread-local fault record. With macOS `MallocScribble=1`, both interpreter
+and auto crashed during diagnostic formatting. The evaluator now owns the
+preallocated record across the handoff (**S7.11.3**, **D6.4.1**, **D7.5.3**).
+`EvalContextTest.PublishedFaultBelongsToItsEvaluator` checks isolation between
+evaluators. The original three-tier test passed 100 times with scribbling
+enabled. Evidence is under `temp/recursion-fault/`.
+
 <a id="editing-gate-split-roots"></a>
 
 ## Lambda editing gate has stale source and library references — 2026-12-23

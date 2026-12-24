@@ -198,9 +198,8 @@ struct LambdaTask {
     // the task waits in the run queue.
     Item resume_value;
     uint64_t resume_value_scalar;
-    // A task owns the static fault view published after one of its polls
-    // lands. The TLS fallback is only a handoff buffer, so a later task fault
-    // must not rewrite an already-completed task's observable result.
+    // the evaluator reuses its published fault record, so each completed
+    // task must retain its own result across later landings.
     LambdaFaultRecord fault;
     bool cancel_requested;
     bool cleanup_masked;
