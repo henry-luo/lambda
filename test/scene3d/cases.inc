@@ -58,6 +58,7 @@
 {"StandardMaterialsMatchThreeJsMetalnessRoughnessGrid", "test/scene3d/pbr-spheres.ls", "test/scene3d/events/StandardMaterialsMatchThreeJsMetalnessRoughnessGrid.json", 2},
 {"StandardMaterialMapsMatchThreeJs", "test/scene3d/pbr-maps.ls", "test/scene3d/events/StandardMaterialMapsMatchThreeJs.json", 2},
 {"StandardMaterialsMatchThreeJsRoomEnvironment", "test/scene3d/pbr-room.ls", "test/scene3d/events/StandardMaterialsMatchThreeJsRoomEnvironment.json", 65},
+{"PbrOrbitRetainsGeometryEnvironmentAndShadows", "test/scene3d/pbr-orbit.ls", "test/scene3d/events/PbrOrbitRetainsGeometryEnvironmentAndShadows.json", 31},
 {"DirectionalShadowsMatchThreeJsAndSurviveCameraMoves", "test/scene3d/pbr-shadow.ls", "test/scene3d/events/DirectionalShadowsMatchThreeJsAndSurviveCameraMoves.json", 45},
 {"SpotShadowsMatchThreeJs", "test/scene3d/pbr-spot.ls", "test/scene3d/events/SpotShadowsMatchThreeJs.json", 2},
 {"SkinnedCasterShadowFollowsItsPose", "test/scene3d/shadow-skinned.ls", "test/scene3d/events/SkinnedCasterShadowFollowsItsPose.json", 8},

@@ -4,6 +4,13 @@
 
 **Scope:** the native `<scene>` path that Lambda scenes use (`radiant/scene3d.cpp`, `lmd/package/scene/`). This delivers the native material follow-on to Phase III; the current contract is in the [3D and WebGL design](../radiant/Radiant_Design_WebGL.md#5-radiant-scene-renderer-and-shared-native-gl-core) and the [package guide](../../doc/Lambda_Packages.md#27-scene3d--native-3d-scenes). The JS WebGL path is out of scope: it already runs unmodified Three.js `MeshStandardMaterial`, PMREM environments and PCF shadows ([Phase III record](Radiant_WebGL_Phase3.md)).
 
+**2026-12-24** The Dreamhome demo has been retired. The
+[standalone orbit replay](../../test/scene3d/events/PbrOrbitRetainsGeometryEnvironmentAndShadows.json)
+now runs in `make test-scene3d` with the native viewer (**D9.5.6v2**). It keeps
+the 416 mesh records, 732 × 359 raster and camera reuse checks. The material
+grid and page differ from the planner, so the timings below apply only to
+the original demo.
+
 ## 1. Motivation and starting point (before M0, 2026-10-26)
 
 Before this work, Dreamhome (`test/demo/dreamhome/`) exposed the native renderer's material limit: wood, metal, glass and fabric shaded alike, nothing cast a shadow, and sunlight through a window lit nothing on the floor. Imported glTF models lost most of their look. The table below preserves that starting point; it is not the current capability list. Implemented behavior and evidence are in §11.

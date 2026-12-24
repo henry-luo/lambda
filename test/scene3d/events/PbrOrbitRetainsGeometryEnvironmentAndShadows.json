@@ -1,6 +1,5 @@
 {
-  "name": "Dreamhome PBR: orbit input retains geometry, environment and sun shadows",
-  "html": "test/demo/dreamhome/dreamhome.ls",
+  "name": "PbrOrbitRetainsGeometryEnvironmentAndShadows",
   "viewport": {
     "width": 1280,
     "height": 800
@@ -13,14 +12,14 @@
     {
       "type": "capture_surface",
       "source": "page",
-      "file": "dreamhome-pbr.png",
+      "file": "pbr-orbit.png",
       "directory_env": "LAMBDA_SCENE3D_CAPTURE_DIR",
       "enabled_env": "LAMBDA_SCENE3D_CAPTURE_DIR"
     },
     {
       "type": "assert_attribute",
       "target": {
-        "selector": "#home3d"
+        "selector": "#grid"
       },
       "attribute": "environment",
       "equals": "interior"
@@ -28,10 +27,10 @@
     {
       "type": "assert_render_stats",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "fields": {
         "meshes": {
-          "min": 100
+          "eq": 416
         },
         "shadow_passes": {
           "min": 1
@@ -44,7 +43,7 @@
     {
       "type": "mouse_down",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 200,
         "offset_y": 140
       }
@@ -52,19 +51,19 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "start-image"
     },
     {
       "type": "snapshot_render_stats",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "start"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 212,
         "offset_y": 143
       }
@@ -72,13 +71,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 224,
         "offset_y": 146
       }
@@ -86,13 +85,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 236,
         "offset_y": 149
       }
@@ -100,13 +99,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 248,
         "offset_y": 152
       }
@@ -114,13 +113,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 260,
         "offset_y": 155
       }
@@ -128,13 +127,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 272,
         "offset_y": 158
       }
@@ -142,13 +141,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 284,
         "offset_y": 161
       }
@@ -156,13 +155,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "mouse_move",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 296,
         "offset_y": 164
       }
@@ -170,13 +169,13 @@
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
       "type": "snapshot_surface",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "name": "orbit-image"
     },
     {
@@ -190,7 +189,7 @@
     {
       "type": "assert_render_stats",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "fields": {
         "projection_generation": {
           "baseline": "start",
@@ -213,7 +212,7 @@
     {
       "type": "assert_render_stats",
       "source": "scene",
-      "target": "#home3d",
+      "target": "#grid",
       "fields": {
         "snapshot_generation": {
           "baseline": "start",
@@ -224,7 +223,7 @@
     {
       "type": "mouse_up",
       "target": {
-        "selector": "#home3d",
+        "selector": "#grid",
         "offset_x": 296,
         "offset_y": 164
       }
@@ -232,7 +231,7 @@
     {
       "type": "assert_count",
       "target": {
-        "selector": "#planner"
+        "selector": ".three-dimensional"
       },
       "count": 1
     },
@@ -245,14 +244,14 @@
     {
       "type": "measure_frames",
       "source": "scene",
-      "target": "#home3d",
-      "name": "dreamhome-orbit",
+      "target": "#grid",
+      "name": "pbr-orbit",
       "enabled_env": "LAMBDA_SCENE3D_MEASURE_FRAMES",
       "frames": 120,
       "callback": "orbitFrame",
       "sample": "cameraMs",
       "setup": "globalThis.orbitStep=0;globalThis.orbitFrame=()=>{const t=performance.now();const a=0.65+(++globalThis.orbitStep)*0.012;const c=document.getElementById('cam');c.setAttribute('position',(4.5+9*Math.sin(a))+' 9 '+(3.5+9*Math.cos(a)));c.setAttribute('target','4.5 0.6 3.5');globalThis.cameraMs=performance.now()-t}",
-      "file": "dreamhome-orbit-metrics.json",
+      "file": "pbr-orbit-metrics.json",
       "directory_env": "LAMBDA_EVENT_SIM_OUTPUT_DIR",
       "fields": {
         "projection_growth": {

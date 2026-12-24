@@ -333,7 +333,6 @@ let GLYPHS = {
     sketch: "M4 18l5-12 5 12 5-12 M3 21h18",
     paint: "M14.5 4.5l5 5-8 8-5-5z M6.5 12.5c-2 0-3.5 1.6-3.5 3.6 0 1.6-.6 2.8-1.5 3.4 3.4.6 7-.6 7-3.5",
     greetings: "M5 3h14v18H5z M12 16s-4-2.5-4-5.2a2 2 0 0 1 4-1.2 2 2 0 0 1 4 1.2C16 13.5 12 16 12 16z",
-    dreamhome: "M3 11l9-7 9 7 M5 9.5V20h14V9.5 M10 20v-5h4v5 M9 11h2v2H9z",
     word: "M4 5l3 14 5-11 5 11 3-14",
     note: "M6 3h12v18H6z M6 7h12 M9 11h6 M9 15h6",
     sheet: "M3 4h18v16H3z M3 9h18 M3 14h18 M8 4v16 M15 4v16",
@@ -368,7 +367,7 @@ let HUES = {hamster: ["#ddbf8e", "#aa744e"], aquarium: ["#78bda3", "#174c50"], c
     tetris: ["#8b5cf6", "#3b0764"], 'marble-drop': ["#e8c27a", "#9a6a24"], superlambda: ["#bae6fd", "#38bdf8"],
     doom: ["#b91c1c", "#1f0707"], midtown: ["#fb7185", "#9f1239"], fishing: ["#7dd3c8", "#0f5f63"], 'sentence-game': ["#fef08a", "#f59e0b", "#78350f"], 'photo-album': ["#fda4af", "#e11d48"],
     photo: ["#6ee7b7", "#047857"], photos: ["#67e8f9", "#0e7490"], draw: ["#fdba74", "#ea580c"], sketch: ["#b3a0ed", "#65518f"], paint: ["#f9c784", "#c2410c"],
-    greetings: ["#f9a8d4", "#db2777"], dreamhome: ["#93c5fd", "#1d4ed8"], word: ["#60a5fa", "#1e40af"], note: ["#fef9c3", "#facc15", "#854d0e"],
+    greetings: ["#f9a8d4", "#db2777"], word: ["#60a5fa", "#1e40af"], note: ["#fef9c3", "#facc15", "#854d0e"],
     sheet: ["#86cba2", "#217346"], dbench: ["#8cc5df", "#285b79"], slides: ["#fca5a5", "#b91c1c"], finder: ["#93c5fd", "#2563eb"], music: ["#fda4af", "#be123c"],
     soundflow: ["#3f4448", "#0b0b0c", "#5cb8ad"],
     sync: ["#93c5fd", "#2469d5"], chat: ["#8ed8b4", "#08775a"], mail: ["#7dd3fc", "#0369a1"], book: ["#fdba74", "#c2410c"], archive: ["#d6d3d1", "#78716c"], readability: ["#5eead4", "#0f766e"]}
@@ -489,6 +488,6 @@ let LIVE = {chat: chat, paint: paint, tetris: tetris, superlambda: superlambda, 
 let TONE_OF = {tetris: "arcade", 'marble-drop': "amber", 'sentence-game': "amber", superlambda: "sky", doom: "clay", midtown: "slate", fishing: "teal",
     hamster: "amber", aquarium: "sage", scene3d: "slate", cityscape: "night", 'photo-album': "rose", photo: "teal", photos: "cyan",
     draw: "clay", paint: "amber", sketch: "violet", word: "blue", sheet: "sage", dbench: "blue", note: "gold", slides: "rose", chart: "indigo",
-    finder: "blue", chat: "sage", mail: "cyan", book: "amber", music: "violet", soundflow: "teal", archive: "slate", readability: "sage", greetings: "rose", dreamhome: "blue"}
+    finder: "blue", chat: "sage", mail: "cyan", book: "amber", music: "violet", soundflow: "teal", archive: "slate", readability: "sage", greetings: "rose"}
 
 pub fn of(key) any^ => (let t = TONES[TONE_OF[key]], if (LIVE[key] != null) LIVE[key](t) else shot(key, t))

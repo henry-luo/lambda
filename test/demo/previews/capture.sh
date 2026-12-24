@@ -27,7 +27,6 @@ photos 0 0 1100 590
 draw 0 0 1280 687
 sketch 0 0 1280 687
 greetings 0 0 1040 558
-dreamhome 150 40 1040 558
 word 0 0 1040 558
 sheet 0 0 1280 687
 dbench 0 0 1280 687
