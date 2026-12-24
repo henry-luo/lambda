@@ -1807,7 +1807,8 @@ static int lambda_build_compiler_pass(void* opaque) {
         if (pass && pass->tp) {
             record_direct_parse_diagnostics(pass->tp, pass->script_path,
                 &pass->parse_error);
-            log_error("C AST build rejected %s: %s", pass->script_path,
+            if (runtime_reports_diagnostics(pass->tp->runtime))
+                log_error("C AST build rejected %s: %s", pass->script_path,
                 pass->parse_error.message ? pass->parse_error.message :
                 "direct AST construction failed");
         }
@@ -1820,7 +1821,8 @@ static int lambda_build_compiler_pass(void* opaque) {
     lambda_rd_destroy_syntax(pass->syntax);
     pass->syntax = NULL;
     pass->tp->ast_root = (AstNode*)root;
-    return 1;
+    // Its imports were not loaded; binding would only report their absence.
+    return runtime_compile_cancelled(pass->tp->runtime) ? 0 : 1;
 }
 
 static int lambda_bind_compiler_pass(void* opaque) {
@@ -2118,6 +2120,7 @@ static void register_lambda_script_namespace(Runtime* runtime, Script* script) {
 Script* load_script(Runtime *runtime, const char* script_path, const char* source, bool is_import) {
     log_info("Loading script: %s (is_import=%d)", script_path, is_import);
     if (!runtime || !script_path) return NULL;
+    if (runtime_compile_cancelled(runtime)) return NULL;
     const SecurityIOClient* io = eval_context_security_io(runtime->eval_context);
 
     // reject retired compiler requests before cache lookup, including strict T0.
@@ -2508,7 +2511,8 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
 
     // Print downgraded static warnings first (--static-warning relaxed mode);
     // they never fail the compile, so the script result follows below them.
-    if (!runtime->ast_prebuild_only && transpiler.warnings && transpiler.warnings->length > 0) {
+    bool report = !runtime->ast_prebuild_only && runtime_reports_diagnostics(runtime);
+    if (report && transpiler.warnings && transpiler.warnings->length > 0) {
         fprintf(stderr, "\n");
         for (int i = 0; i < transpiler.warnings->length; i++) {
             LambdaError* warning = (LambdaError*)transpiler.warnings->data[i];
@@ -2525,7 +2529,7 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
     // Print structured errors if any
     // speculative prebuild failures are diagnosed by the importing execution;
     // printing here would race it and report each parse error twice.
-    if (!runtime->ast_prebuild_only && transpiler.errors && transpiler.errors->length > 0) {
+    if (report && transpiler.errors && transpiler.errors->length > 0) {
         fprintf(stderr, "\n");
         for (int i = 0; i < transpiler.errors->length; i++) {
             LambdaError* error = (LambdaError*)transpiler.errors->data[i];
@@ -2541,7 +2545,7 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
     // MIR context, so its success signal is the frame plan instead.
     if (!new_script->jit_context && !new_script->interp_supported &&
             !new_script->ast_frontend_only) {
-        log_error("Error: Failed to compile script %s", script_path);
+        if (runtime_reports_diagnostics(runtime)) log_error("Error: Failed to compile script %s", script_path);
         return NULL;
     }
 #ifndef LAMBDA_NO_RESOURCE_CACHE
@@ -4000,6 +4004,9 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
     }
     if (runtime->native_borrows) return RUNTIME_CLEANUP_RETRY;
     runtime_quiesce_satellite_workers(runtime);
+#ifndef LAMBDA_NO_TASKS
+    lambda_thread_compiles_retire(runtime);
+#endif
     // Document/transaction capsules retire with their owning heap after tasks
     // join; do not reset the currently active peer (D6.4.2-D6.4.4).
     EvalContext* cleanup_owner = runtime->eval_context;

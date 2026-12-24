@@ -75,8 +75,18 @@ pn main() {
 
 The worker initializes the defining module and its imports independently.
 Keep that module small and pass inputs explicitly. Use a top-level `pn`
-without lexical captures. It can call ordinary `fn`s. Auto mode JIT-compiles
-the worker module. Explicit interpreter mode stays interpreted.
+without lexical captures. It can call ordinary `fn`s. In auto mode a worker
+whose module and imports hold up to 256 KiB of source compiles them before its
+first call; later workers reuse the compiled code. A larger worker starts from
+the interpreter templates the host has already loaded, so it does not wait for
+its imports to compile, and its hot definitions are compiled as they would be
+on the host. The first such start from the host also compiles the module and
+its imports in the background. Once they are compiled, later workers for that
+module start compiled (D8.3.1v3). A worker that starts a large worker leaves
+it interpreted, and so does a host whose compiled-module cache is disabled.
+Workers started by a compiled worker follow the same rules.
+`LAMBDA_WORKER_JIT_THRESHOLD` sets the budget in KiB. Explicit interpreter mode
+stays interpreted.
 
 Arguments, messages and results are copied. Supported data includes scalar
 numbers, booleans, null, strings, symbols, binary values, dates, arrays,

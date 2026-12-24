@@ -33,6 +33,12 @@ struct ThreadJob {
     Input* result;
     LambdaErrorCode error;
     char* failure;
+    // A background cone compile (D8.3.1v3) has no proxy and runs nothing. Its
+    // starting runtime lists it, cancels it and joins it before retiring.
+    bool compile_only;
+    atomic_int32 cancel;       // stop before the next module
+    atomic_int32 compiled;     // 0 running, 1 published, 2 failed or cancelled
+    ThreadJob* next_compile;
 };
 
 // Do not let an opaque handle or a nested error silently become null or
@@ -277,15 +283,25 @@ static void thread_worker_main(void* data) {
         runtime.dry_run = job->dry_run;
         runtime.resource_policy = job->resource_policy;
         interp_worker_jit(job->jit);
+        if (job->compile_only) runtime.background_compile_cancel = &job->cancel;
         Input* output = NULL;
         EvalContext* eval = runtime_get_eval_context(&runtime);
         if (!job->has_io || (eval_context_bind_security_io(eval, &job->io) &&
                 (!job->directory || eval_context_bind_security_directory(eval, job->directory)))) {
             Script* module = NULL;
-            output = run_script_mir(&runtime, job->source, job->path, false, &module);
-            if (output && module && !item_is_error(output->root))
-                thread_run_procedure(job, &runtime, module);
-            else if (output) thread_job_result(job, output->root);
+            if (job->compile_only) {
+                // Publish the compiled cone for later workers; run nothing.
+                module = load_script(&runtime, job->path, job->source, false);
+                bool published = module && module->jit_context && !atomic_load32(&job->cancel);
+                atomic_store32(&job->compiled, published ? 1 : 2);
+                log_debug("thread: background compile of %s %s", job->path,
+                    published ? "published" : atomic_load32(&job->cancel) ? "cancelled" : "failed");
+            } else {
+                output = run_script_mir(&runtime, job->source, job->path, false, &module);
+                if (output && module && !item_is_error(output->root))
+                    thread_run_procedure(job, &runtime, module);
+                else if (output) thread_job_result(job, output->root);
+            }
         }
         if (runtime_try_cleanup(&runtime) != RUNTIME_CLEANUP_COMPLETE)
             log_error("thread: could not retire worker runtime");
@@ -298,7 +314,15 @@ static void thread_worker_main(void* data) {
             log_error("thread: worker loop still has outstanding handles");
         worker_loop = NULL;
     }
-    uv_async_send(&job->parent_wake);
+    if (!job->compile_only) uv_async_send(&job->parent_wake);
+    else if (!atomic_load32(&job->compiled)) atomic_store32(&job->compiled, 2);
+}
+
+static int thread_launch(ThreadJob* job) {
+    uv_thread_options_t options = {};
+    options.flags = UV_THREAD_HAS_STACK_SIZE;
+    options.stack_size = 16 * 1024 * 1024;
+    return uv_thread_create_ex(&job->thread, &options, thread_worker_main, job);
 }
 
 static void thread_notify_parent(uv_async_t* handle) {
@@ -356,6 +380,98 @@ static Script* thread_definition(Function* fn, const char** name) {
     return NULL;
 }
 
+// Whether the module cone holds at most `budget` bytes of Lambda source.
+static bool thread_cone_within(Script* module, ArrayList* seen, size_t* bytes, size_t budget) {
+    for (int i = 0; i < seen->length; ++i)
+        if (seen->data[i] == module) return true;
+    arraylist_append(seen, module);
+    if (module->source) *bytes += strlen(module->source);
+    if (*bytes > budget) return false;
+    for (int i = 0; module->direct_imports && i < module->direct_imports->length; ++i)
+        if (!thread_cone_within((Script*)module->direct_imports->data[i], seen, bytes, budget)) return false;
+    return true;
+}
+
+static bool thread_same_text(const char* a, const char* b) {
+    return a == b || (a && b && strcmp(a, b) == 0);
+}
+
+// Compile the worker's cone on a background thread of the starting runtime.
+static void thread_compile_start(Runtime* runtime, const ThreadJob* worker) {
+    ThreadJob* compile = (ThreadJob*)mem_calloc(1, sizeof(ThreadJob), MEM_CAT_EVAL);
+    if (!compile) return;
+    compile->compile_only = true;
+    compile->jit = true;
+    compile->path = mem_strdup(worker->path, MEM_CAT_EVAL);
+    compile->source = worker->source ? mem_strdup(worker->source, MEM_CAT_EVAL) : NULL;
+    compile->directory = worker->directory ? mem_strdup(worker->directory, MEM_CAT_EVAL) : NULL;
+    compile->dry_run = worker->dry_run;
+    compile->resource_policy = worker->resource_policy;
+    compile->io = worker->io;
+    compile->has_io = worker->has_io;
+    if (!compile->path || (worker->source && !compile->source) ||
+            (worker->directory && !compile->directory) || thread_launch(compile) != 0) {
+        thread_job_free(compile);
+        return;
+    }
+    compile->started = true;
+    compile->next_compile = runtime->thread_compiles;
+    runtime->thread_compiles = compile;
+}
+
+// Under AUTO a worker compiles a small module cone before its first call, so
+// a short-lived worker runs its hot loops compiled. A larger cone would hold
+// the first call while it compiles, so it starts from the host's cached T0
+// templates and promotes its hot definitions. Its first start from a host
+// runtime also compiles the cone in the background; once that is published to
+// the MIR cache, later workers for the same module start compiled (D8.3.1v3).
+// A worker that starts a large worker leaves it in T0, since that worker's
+// runtime would retire before the compile helps. A compiled worker's own
+// workers follow the same rules. The budget is LAMBDA_WORKER_JIT_THRESHOLD KiB
+// of module source (256), tuning under D8.3.2.
+static bool thread_worker_compiles(Script* module, const ThreadJob* job) {
+    LambdaTier tier = lambda_tier_requested();
+    if (tier != LAMBDA_TIER_AUTO) return tier == LAMBDA_TIER_JIT;
+    const char* text = getenv("LAMBDA_WORKER_JIT_THRESHOLD");
+    char* end = NULL;
+    long kib = text && text[0] ? strtol(text, &end, 10) : -1;
+    if (kib < 0 || !end || *end) kib = 256;
+    ArrayList* seen = arraylist_new(16);
+    size_t bytes = 0;
+    bool small = seen && thread_cone_within(module, seen, &bytes, (size_t)kib * 1024);
+    if (seen) arraylist_free(seen);
+    if (small) return true;
+    Runtime* runtime = context->runtime;
+    for (ThreadJob* compile = runtime->thread_compiles; compile; compile = compile->next_compile) {
+        if (thread_same_text(compile->path, job->path) && thread_same_text(compile->source, job->source)) {
+            bool compiled = atomic_load32(&compile->compiled) == 1;
+            log_debug("thread: %s starts %s", job->path, compiled ? "compiled" : "in T0 while it compiles");
+            return compiled;
+        }
+    }
+    if (runtime->thread_worker || runtime->mir_cache_disabled) return false;
+    log_debug("thread: %s starts in T0 and compiles its cone in the background", job->path);
+    thread_compile_start(runtime, job);
+    return false;
+}
+
+bool lambda_thread_compiles_pending(Runtime* runtime) {
+    for (ThreadJob* compile = runtime ? runtime->thread_compiles : NULL; compile; compile = compile->next_compile)
+        if (!atomic_load32(&compile->compiled)) return true;
+    return false;
+}
+
+void lambda_thread_compiles_retire(Runtime* runtime) {
+    if (!runtime) return;
+    for (ThreadJob* compile = runtime->thread_compiles; compile; compile = compile->next_compile)
+        atomic_store32(&compile->cancel, 1);
+    while (ThreadJob* compile = runtime->thread_compiles) {
+        runtime->thread_compiles = compile->next_compile;
+        uv_thread_join(&compile->thread);
+        thread_job_free(compile);
+    }
+}
+
 // Start immediately so a CPU-bound parent need not yield to launch work.
 // Only completion runs as a scheduler poll, on the owning context.
 static Item thread_job_start(LambdaTask* task, Item launch) {
@@ -395,7 +511,6 @@ static Item thread_job_start(LambdaTask* task, Item launch) {
     job->argc = argc;
     job->dry_run = context->runtime->dry_run;
     job->resource_policy = context->runtime->resource_policy;
-    job->jit = lambda_tier_selected() != LAMBDA_TIER_INTERP;
     const SecurityIOClient* io = eval_context_security_io(context);
     if (io) {
         job->io = *io;
@@ -411,6 +526,7 @@ static Item thread_job_start(LambdaTask* task, Item launch) {
     }
     job->proxy = task;
     job->input = thread_port_create(task->mailbox.capacity);
+    if (job->path) job->jit = thread_worker_compiles(module, job);
     if (!job->path || !job->name || !job->input ||
             uv_async_init(scheduler_loop(), &job->parent_wake, thread_notify_parent) != 0) {
         thread_job_free(job);
@@ -418,10 +534,7 @@ static Item thread_job_start(LambdaTask* task, Item launch) {
     }
     job->parent_wake.data = job;
     task->worker = job;
-    uv_thread_options_t options = {};
-    options.flags = UV_THREAD_HAS_STACK_SIZE;
-    options.stack_size = 16 * 1024 * 1024;
-    int rc = uv_thread_create_ex(&job->thread, &options, thread_worker_main, job);
+    int rc = thread_launch(job);
     if (rc != 0) {
         thread_job_close(job);
         return task_error(ERR_INVALID_STATE, uv_strerror(rc));

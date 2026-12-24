@@ -1646,8 +1646,11 @@ static bool document_tasks_pending(LambdaScheduler* scheduler, void* document) {
 extern "C" bool lambda_document_tasks_have_pending_native_work(LambdaScheduler* scheduler, void* document) {
     if (!scheduler || !document) return false;
     for (LambdaTask* task = scheduler->all_tasks; task; task = task->next_all) {
+        // A cancelled thread worker finishes its current call before it exits;
+        // its completion signal wakes this loop for the join (S13.1.3v2).
         if (task->owner_document == document && task->state != LAMBDA_TASK_DONE &&
-                ((task->offload && !task->offload->done) || (task->file_read && !task->file_read->done)))
+                ((task->offload && !task->offload->done) || (task->file_read && !task->file_read->done) ||
+                 task->worker))
             return true;
     }
     return false;

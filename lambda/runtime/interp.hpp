@@ -30,6 +30,8 @@ typedef enum LambdaTier {
 // policy, while `jit` explicitly selects eager whole-module compilation.
 // Safe to call before any parse.
 LambdaTier lambda_tier_selected(void);
+// The tier the host selected, which a compiled thread worker overrides with JIT.
+LambdaTier lambda_tier_requested(void);
 Item interp_call_emit(Function* fn, const Item* args, int argc, List* destination);
 // A resolved lexical call with no `var` formals. The callable and argument
 // span already have live side-root slots. A mismatch takes the owning adapter.

@@ -117,6 +117,11 @@ typedef enum LambdaDocumentJoinProgress {
 LambdaDocumentJoinProgress lambda_document_tasks_progress(LambdaScheduler* scheduler,
     void* document, LambdaDocumentLifetimeGuard* guard);
 bool lambda_document_tasks_have_pending_native_work(LambdaScheduler* scheduler, void* document);
+struct Runtime;
+// Cancel and join the background worker compiles this runtime started (D8.3.1v3).
+void lambda_thread_compiles_retire(struct Runtime* runtime);
+// Whether a background worker compile this runtime started is still running.
+bool lambda_thread_compiles_pending(struct Runtime* runtime);
 // Close scheduler-wide document admission and advance ready cleanup without polling libuv.
 LambdaDocumentJoinProgress lambda_scheduler_document_tasks_progress(LambdaScheduler* scheduler);
 // Owner-thread phases for deferred document destruction. The guard rejects new

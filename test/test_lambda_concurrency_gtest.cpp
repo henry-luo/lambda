@@ -1202,6 +1202,92 @@ TEST(LambdaScriptCache, ReusesInterpreterAstImportConeAcrossFreshRuntimes) {
     EXPECT_GE(after.module_hits, before.module_hits + 1);
 }
 
+static const char* THREAD_NESTED_SCRIPT = "test/lambda/conc/thread_nested.ls";
+
+// Sets the worker compile budget in KiB for one test and restores it after.
+class WorkerJitBudget {
+public:
+    explicit WorkerJitBudget(const char* kib) {
+        const char* saved = getenv("LAMBDA_WORKER_JIT_THRESHOLD");
+        saved_ = saved ? strdup(saved) : nullptr;
+        selected_ = shell_setenv("LAMBDA_WORKER_JIT_THRESHOLD", kib);
+    }
+    ~WorkerJitBudget() {
+        if (saved_) shell_setenv("LAMBDA_WORKER_JIT_THRESHOLD", saved_);
+        else shell_unsetenv("LAMBDA_WORKER_JIT_THRESHOLD");
+        free(saved_);
+    }
+    bool selected() const { return selected_; }
+private:
+    char* saved_;
+    bool selected_;
+};
+
+static bool run_thread_nested(Runtime* runtime) {
+    Input* output = run_script_mir(runtime, NULL, (char*)THREAD_NESTED_SCRIPT, true);
+    return output && get_type_id(output->root) != LMD_TYPE_ERROR;
+}
+
+static InputScriptCacheStats script_cache_stats() {
+    InputScriptCacheStats stats = {};
+    InputScriptCache* cache = input_manager_global_script_cache();
+    if (cache) input_script_cache_get_stats(cache, &stats);
+    return stats;
+}
+
+// S13.1.3v2, D8.3.1v3: under AUTO a worker whose module cone exceeds the
+// compile budget instantiates the host's cached T0 templates for its entry
+// module and imports; none compiles its cone to MIR before its call. Only the
+// host's one background compile of the `pair` cone may build images.
+TEST(LambdaThreadWorker, AutoWorkersOverBudgetReuseHostInterpreterTemplates) {
+    WorkerJitBudget budget("0");
+    ASSERT_TRUE(budget.selected());
+    LambdaTestNativeCompiler compiler(LAMBDA_TIER_AUTO);
+    InputScriptCacheStats before = script_cache_stats();
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    EXPECT_TRUE(run_thread_nested(&runtime));
+    runtime_cleanup(&runtime);
+    InputScriptCacheStats after = script_cache_stats();
+    // The 16 `imported_worker` workers start from workers, so each starts in T0.
+    EXPECT_GE(after.ast_hits, before.ast_hits + 16);
+    EXPECT_LE(after.mir_builds, before.mir_builds + 2);
+}
+
+// D8.3.1v3: once the host's background compile of an over-budget cone is
+// published, later workers for that module start from its compiled image.
+TEST(LambdaThreadWorker, AutoWorkersOverBudgetStartCompiledOnceTheConeIsPublished) {
+    WorkerJitBudget budget("0");
+    ASSERT_TRUE(budget.selected());
+    LambdaTestNativeCompiler compiler(LAMBDA_TIER_AUTO);
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    EXPECT_TRUE(run_thread_nested(&runtime));
+    for (int i = 0; i < 6000 && lambda_thread_compiles_pending(&runtime); ++i) usleep(10 * 1000);
+    EXPECT_FALSE(lambda_thread_compiles_pending(&runtime));
+    InputScriptCacheStats before = script_cache_stats();
+    EXPECT_TRUE(run_thread_nested(&runtime));
+    InputScriptCacheStats after = script_cache_stats();
+    runtime_cleanup(&runtime);
+    // Each of the 8 `pair` workers loads the published thread_nested image.
+    EXPECT_GE(after.mir_hits, before.mir_hits + 8);
+}
+
+// D8.3.1v3: a worker whose module cone fits the budget compiles it before
+// its first call, or reuses the image an earlier worker compiled.
+TEST(LambdaThreadWorker, AutoWorkersWithinBudgetCompileTheirCone) {
+    WorkerJitBudget budget("256");
+    ASSERT_TRUE(budget.selected());
+    LambdaTestNativeCompiler compiler(LAMBDA_TIER_AUTO);
+    InputScriptCacheStats before = script_cache_stats();
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    EXPECT_TRUE(run_thread_nested(&runtime));
+    runtime_cleanup(&runtime);
+    InputScriptCacheStats after = script_cache_stats();
+    EXPECT_GE(after.mir_builds + after.mir_hits, before.mir_builds + before.mir_hits + 24);
+}
+
 TEST(LambdaScriptCache, ReusesInterpreterAstViewTemplateAcrossFreshRuntimes) {
     const char* path = "test/lambda/script_cache_view_overlay.ls";
     InputScriptCache* cache = input_manager_global_script_cache();

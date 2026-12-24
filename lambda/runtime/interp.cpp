@@ -69,6 +69,7 @@ static InterpState* interp_current_state(void);
 static thread_local bool worker_jit;
 void interp_worker_jit(bool enable) { worker_jit = enable; }
 LambdaTier lambda_tier_selected(void) { return worker_jit ? LAMBDA_TIER_JIT : g_lambda_tier; }
+LambdaTier lambda_tier_requested(void) { return g_lambda_tier; }
 void lambda_tier_set(LambdaTier tier) {
 #ifdef LAMBDA_NO_MIR
     if (tier != LAMBDA_TIER_INTERP) {

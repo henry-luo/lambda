@@ -1,0 +1,10 @@
+{
+  "name": "Closing the window while a document's thread worker computes exits cleanly",
+  "html": "test/ui/thread_worker_close.ls",
+  "events": [
+    {"type": "click", "target": {"selector": "#go"}},
+    {"type": "assert_text", "target": {"selector": "#status"}, "equals": "started"},
+    {"type": "window_close"},
+    {"type": "assert_window_closed", "closed": true}
+  ]
+}

@@ -806,6 +806,7 @@ Renamed 2026-10-03. Current binaries no longer read the old names.
 | `LAMBDA_MIR_COMPILER` | unset/empty or `mvp`; MVP is the sole compiler for JIT and AUTO promotion. `production` is rejected: Full MIR is retired (D8.3.1–D8.3.4). | — |
 | `LAMBDA_FUNC_JIT_THRESHOLD` | calls before AUTO promotion (5 for scripts, 32 for `view` and `edit`, D8.3.2) | `LAMBDA_JIT_THRESHOLD` |
 | `LAMBDA_LOOP_JIT_THRESHOLD` | loop back edges before handoff compilation (1024, D8.3.2) | `LAMBDA_JIT_BACKEDGE` |
+| `LAMBDA_WORKER_JIT_THRESHOLD` | KiB of module source a thread worker compiles before its first call under AUTO; a larger worker starts in T0 while the host compiles it in the background for later workers (256, D8.3.2) | — |
 | `JS_EXEC_BACKEND` | `ast` \| `auto` \| `mir` (`auto`; unset/empty also AUTO, D8.4.2) | `JS_EXECUTION_BACKEND` |
 | `JS_FUNC_JIT_THRESHOLD` | (5) | `JS_JIT_THRESHOLD` |
 | `JS_LOOP_JIT_THRESHOLD` | (10000) | `JS_JIT_BACKEDGE` |

@@ -3,6 +3,7 @@
 #include "lib/document_transform.h"
 
 #include "lib/log.h"
+#include "lib/atomic.h"
 #include "lambda/input/input-parse-options.h"
 #include "lambda/io/input-allocation-context.h"
 #include "lambda/io/resource_policy.h"
@@ -175,6 +176,13 @@ struct Runtime {
     bool js_runtime_used;
     bool no_task_drain;
     bool thread_worker; // never retire the host's process-wide resources
+    // Set only while a background worker compile runs (D8.3.1v3): it prints no
+    // diagnostics, publishes its images for later workers and stops before its
+    // next module once its owner cancels it.
+    const atomic_int32* background_compile_cancel;
+    // Background compiles of large worker cones that this runtime started;
+    // cancelled and joined before it retires.
+    struct ThreadJob* thread_compiles;
     uint32_t document_retirement_pins;
     uint32_t native_borrows;
     bool cleanup_in_progress;
@@ -338,6 +346,16 @@ void script_adopt_transpiler(Script* script, Transpiler* tp);
 // Restore compiled view/edit dispatch when a cached MIR graph enters a new Runtime.
 void lambda_register_mir_view_templates(Script* script);
 
+// A background worker compile repeats loads the host has already reported, so
+// it reports no diagnostics. Once cancelled, it unwinds through its importers
+// without compiling them (D8.3.1v3).
+static inline bool runtime_reports_diagnostics(const Runtime* runtime) {
+    return !runtime || !runtime->background_compile_cancel;
+}
+static inline bool runtime_compile_cancelled(const Runtime* runtime) {
+    return runtime && runtime->background_compile_cancel &&
+        atomic_load32(runtime->background_compile_cancel);
+}
 Script* load_script(Runtime *runtime, const char* script_path, const char* source, bool is_import = false);
 Script* load_script_mir_direct(Runtime *runtime, const char* script_path,
                                const char* source, bool is_import = false);

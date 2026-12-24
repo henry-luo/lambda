@@ -520,6 +520,22 @@ wait, select, cancellation and scope rules. See `doc/Lambda_Concurrency.md`
 for the data subset. General closure transfer, mutable host services,
 process workers and K32 graph sharing remain open. In particular O-D and the
 aliasing audit still gate sharing of pointer-bearing immutable values.
+*2026-12-23:* under AUTO a worker compiles its module cone before its first
+call only when the cone holds at most `LAMBDA_WORKER_JIT_THRESHOLD` KiB of
+source (256). A larger cone, such as a 356-module application builder that
+took 12.6 s to compile, instantiates the host's cached T0 templates and starts
+in 0.18 s. Small workers stay compiled: with every worker in T0, an
+application's texture painters ran interpreted and one tree's keyframes took
+82 s to prepare instead of 34 s (release build). The first over-budget start
+from a host runtime also compiles the cone on a background thread of that
+runtime, with diagnostics off; once it is published, later workers start
+compiled. The application's later keyframe builders produced their first
+keyframe after 0.41, 1.02, 3.05 and 10.25 s instead of 0.70, 1.59, 5.05 and
+15.13 s in T0, matching the old compiled workers (release build). The runtime
+cancels the compile between modules, so a cancelled import unwinds its
+importers without diagnostics, and joins it before it retires. Workers started
+by a compiled worker follow the size rule of the tier the host selected. A
+lower thread priority for the compile showed no frame-time benefit.
 
 *[K15v2, 2026-10-05: **Stage B is withdrawn as a road.** M:N of parked tasks over a thread pool would migrate native stacks (activations), the bill §10.5 warned about; worker isolates (K31) and Stage A deliver multicore without it. K7 and K31 stand.]*
 

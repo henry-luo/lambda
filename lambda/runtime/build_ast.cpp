@@ -1797,8 +1797,9 @@ static void record_type_error_code(Transpiler* tp, int line, LambdaErrorCode cod
     loc.source = tp->source;
     LambdaError* error = err_create(code, error_msg, &loc);
 
+    bool report = runtime_reports_diagnostics(tp->runtime);
     if (record_as_static_warning(tp, code, error)) {
-        log_warn("static_warning[E%d] (line %d): %s", code, line, error_msg);
+        if (report) log_warn("static_warning[E%d] (line %d): %s", code, line, error_msg);
         return;
     }
     tp->error_count++;
@@ -1809,10 +1810,10 @@ static void record_type_error_code(Transpiler* tp, int line, LambdaErrorCode cod
     }
 
     // Also log for backward compatibility
-    log_error("type_error[E%d] (line %d): %s", code, line, error_msg);
+    if (report) log_error("type_error[E%d] (line %d): %s", code, line, error_msg);
 
     // Check threshold
-    if (tp->error_count >= tp->max_errors) {
+    if (report && tp->error_count >= tp->max_errors) {
         log_error("error_threshold: max errors (%d) reached", tp->max_errors);
     }
 }
@@ -1840,8 +1841,9 @@ static LambdaError* record_semantic_error_message(Transpiler* tp, SourceSpan spa
     loc.source = tp->source;
     LambdaError* error = err_create(code, error_msg, &loc);
 
+    bool report = runtime_reports_diagnostics(tp->runtime);
     if (record_as_static_warning(tp, code, error)) {
-        log_warn("static_warning[E%d] at %s:%u:%u: %s", code,
+        if (report) log_warn("static_warning[E%d] at %s:%u:%u: %s", code,
             tp->reference ? tp->reference : "<unknown>",
             start.row + 1, start.column + 1, error_msg);
         return error;
@@ -1854,12 +1856,12 @@ static LambdaError* record_semantic_error_message(Transpiler* tp, SourceSpan spa
     }
 
     // Also log for backward compatibility
-    log_error("error[E%d] at %s:%u:%u: %s", code,
+    if (report) log_error("error[E%d] at %s:%u:%u: %s", code,
         tp->reference ? tp->reference : "<unknown>",
         start.row + 1, start.column + 1, error_msg);
 
     // Check threshold
-    if (tp->error_count >= tp->max_errors) {
+    if (report && tp->error_count >= tp->max_errors) {
         log_error("error_threshold: max errors (%d) reached", tp->max_errors);
     }
     return error;
@@ -1895,7 +1897,7 @@ void record_semantic_warning_span(Transpiler* tp, SourceSpan span,
     tp->warning_count++;
     if (!tp->warnings) tp->warnings = arraylist_new(8);
     arraylist_append(tp->warnings, warning);
-    log_warn("warning[E%d] at %s:%u:%u: %s", code,
+    if (runtime_reports_diagnostics(tp->runtime)) log_warn("warning[E%d] at %s:%u:%u: %s", code,
         tp->reference ? tp->reference : "<unknown>",
         start.row + 1, start.column + 1, warning_msg);
 }
