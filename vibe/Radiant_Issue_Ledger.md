@@ -20,6 +20,67 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-376"></a>
+
+### RI-376 — Collapsed table edge differs after SVG round trip
+
+**Open, 2026-12-24.** On a white 512×384 page at 1× with zero body margin,
+use a table with `border-collapse:collapse;margin:24px`. Give its single cell
+`width:144px;height:56px;border:5px dashed red;border-bottom-color:blue`.
+Compare direct PNG to PNG rendered from page SVG. Both Radiant `6dea3c7`
+and the refactored release differ at 110 pixels with maximum channel
+delta 8. The two direct images match each other and the two round trips
+match each other. Ordinary mixed borders pass [RI-371](#ri-371).
+The cause of this difference is unconfirmed. See `tableold.log` and
+`table.html` in `temp/radiant-render-impl/`. This limits exact parity for
+collapsed edges under **D10.1.6**. A separate [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
+differs at 39 pixels by one channel level on both builds. Its cause and
+any connection to collapsed edges are unconfirmed. See `exportcheck.log`
+in the same directory. Lambda work can continue.
+
+<a id="ri-375"></a>
+
+### RI-375 — Some glyphs with text shadows prevent vertical PNG or PDF export
+
+**Open, 2026-12-24.** On macOS arm64 render a 420px wide section containing
+`👩🏽‍🎨` with `font:22px/1.65 serif;letter-spacing:0.3px;text-align:justify`
+and `text-shadow:1px 1px red` at 512×384, 1×. Horizontal PDF exits 1 with
+`PDF_LAMBDA_WALK: cannot record text shadows`. Add
+`writing-mode:vertical-rl;height:340px` and PNG exits 1. Removing the
+shadow or using `2px 3px 4px blue` succeeds for this emoji. The vertical
+PNG also fails for `שלום مرحبا` with either shadow. Latin controls pass.
+The original release at Radiant `6dea3c7` and the refactor agree.
+See `temp/radiant-render-impl/isolate.py`. Both call
+[render_paint_text_shadows](../radiant/radiant/render_text.cpp).
+The exact glyph failure is unconfirmed. This blocks these exports, separate
+from horizontal raster placement. The native painter belongs to Radiant
+under **D9.1.1v4**. The PDF writer remains host-owned under **S2.6.6v3**
+and **D9.3.4**. Other Lambda work can continue.
+
+<a id="ri-374"></a>
+
+- [RI-374 — Reverse z-order increases display-list recording cost](<Radiant_Issue_Ledger (fixed).md#ri-374>).
+
+<a id="ri-373"></a>
+
+- [RI-373 — Overflow clip profiler misses the active scope](<Radiant_Issue_Ledger (fixed).md#ri-373>).
+
+<a id="ri-372"></a>
+
+- [RI-372 — Removed SVG keeps full-frame reuse pending](<Radiant_Issue_Ledger (fixed).md#ri-372>).
+
+<a id="ri-371"></a>
+
+- [RI-371 — Mixed border colors erase dashes in rendered SVG](<Radiant_Issue_Ledger (fixed).md#ri-371>).
+
+<a id="ri-370"></a>
+
+- [RI-370 — Blur loses neighboring source pixels at tile and PNG strip edges](<Radiant_Issue_Ledger (fixed).md#ri-370>).
+
+<a id="ri-369"></a>
+
+- [RI-369 — Failed tile setup returns success and consumes damage](<Radiant_Issue_Ledger (fixed).md#ri-369>).
+
 <a id="ri-368"></a>
 
 ### RI-368 — Standalone native failures after the StateStore link repair

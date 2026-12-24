@@ -14,6 +14,90 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-374"></a>
+
+### RI-374 — Reverse z-order increases display-list recording cost
+
+**Fixed, 2026-12-24.** Reverse 4,000 distinct positive z-indices in the
+[release probe](impl/Radiant_Impl_Rendering_Structure.md#reproduction-and-verification).
+The original insertion sort moved 7,998,000 entries. The
+[shared ordering code](../radiant/radiant/stacking_order.cpp) checks for
+ordered input, then sorts keys by z and rendered rank. A generated layer
+retains priority at equal z. In [nine paired release runs](impl/Radiant_Impl_Rendering_Structure.md#paired-release-measurements),
+median recording and lowering fell from 21.517 to 4.177 ms on the reverse
+input. Ascending order rose from 3.978 to 4.107 ms. The 12,008 commands
+and PNG hashes agreed.
+The [dynamic tests](../radiant/test/test_layout_dynamic_gtest.cpp) cover
+overlapping ties and a positioned SVG entering HTML exactly once. Both
+`svg_smil_layout` and `svg_foreign_object_geometry_mutation` passed after
+the picker consumed the enclosing path before entering `foreignObject`.
+Paint and picking remain native under **D9.1.1v4**.
+
+<a id="ri-373"></a>
+
+### RI-373 — Overflow clip profiler misses the active scope
+
+**Fixed, 2026-12-24.** A rounded 100×80 overflow box with a 140×120 child
+had balanced clips and zero recorded closes. The profiler now times the
+[actual close](../radiant/radiant/render_block.cpp) before positioned layers.
+`CountsOverflowScopeOnce` validates the recording and counts one close
+per children visit under **D9.1.1v4**.
+
+<a id="ri-372"></a>
+
+### RI-372 — Removed SVG keeps full-frame reuse pending
+
+**Fixed, 2026-12-24.** Removing a 50×50 inline SVG between the initial
+paint and capture left a pending entry that prevented all frame hits.
+[SVG layer tracking](../radiant/radiant/render_svg_inline.cpp) commits
+observations on successful, complete document recordings and recycles
+disconnected or stale entries after mutation. `RemovedSvgDoesNotPreventReuse`
+checks the cleared pixels and one full reuse. A failed frame with two live
+SVGs keeps the pending observation until the next successful capture.
+Resource ownership follows **D5.2.2**, **D5.2.5** and **D9.1.2v2**.
+
+<a id="ri-371"></a>
+
+### RI-371 — Mixed border colors erase dashes in rendered SVG
+
+**Fixed, 2026-12-24.** A 144×60 box at (16,16) on a white 240×144 page
+with `border:6px dashed red;border-bottom-color:blue` previously gave
+four solid SVG polygons and 918 different pixels after rendering the SVG.
+[Side emission](../radiant/radiant/render_paint_boundary.cpp) now preserves
+four dashed strokes. Both mixed and uniform round trips match direct PNG
+exactly. See [RI-376](Radiant_Issue_Ledger.md#ri-376) for the distinct
+collapsed-table comparison. Page export follows **D10.1.6**.
+
+<a id="ri-370"></a>
+
+### RI-370 — Blur loses neighboring source pixels at tile and PNG strip edges
+
+**Fixed, 2026-12-24.** The [edge probe](impl/Radiant_Impl_Rendering_Structure.md#reproduction-and-verification)
+at x=257 lost 3,728 pixels at 1× and 14,200 at 2×, with the same
+counts across horizontal strip boundaries. [Replay](../radiant/radiant/render_output.cpp)
+now derives input regions backwards through the recorded effects. The
+[tile job](../radiant/radiant/tile_pool.cpp) copies only its output.
+All 26 original pairs, eight strip comparisons and six automatic-thread
+checks match serial pixels. `BlurAtTileCornerAndDirtyRepaintMatchSerial`
+also covers repeated filters and an 8×8 dirty update on both thread paths.
+Temporary storage follows **D5.5.1** and **D9.1.2v2**.
+
+<a id="ri-369"></a>
+
+### RI-369 — Failed tile setup returns success and consumes damage
+
+**Fixed, 2026-12-24.** With two workers, inject allocation failure after
+four paints of an 80×80 red box on a white 160×120 page. The grid used to
+fail, leaving a white frame marked clean. [Frame replay](../radiant/radiant/render_output.cpp)
+now checks completion, including [worker failures](../radiant/radiant/tile_pool.cpp),
+before saving or admitting a recording. Unavailable clip copies consume
+their paired pops. [Native frame tests](../radiant/test/test_render_frame_gtest.cpp)
+cover retry, preserved output, dirty state, zero workers, grid cleanup
+and a rejected job followed by a successful one. A separate
+[worker startup check](impl/Radiant_Impl_Rendering_Structure.md#verification-results)
+forced zero, partial and complete startup under a ten-second deadline.
+The native boundary is unchanged under **D9.1.1v4** and **D9.1.3v2**.
+
 <a id="ri-365"></a>
 
 ### RI-365 — Deferred generated grid children exceed the earlier child count

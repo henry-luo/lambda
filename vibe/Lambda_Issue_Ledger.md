@@ -17,6 +17,30 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="tetris-map-spread-20261224"></a>
+
+## Intermittent invalid i64 read during the sustained redraw test
+
+**Open, 2026-12-24.** On macOS arm64 with Lambda `aac7c525e` and the
+[Radiant rendering refactor](impl/Radiant_Impl_Rendering_Structure.md#verification-results),
+`RadiantViewTest.TetrisClosesAfterSustainedReactiveRedraws` exited 139
+once under `make run-radiant-baseline`. The same viewer passed ten isolated
+replays with the same event script and the next full baseline. This
+affects baseline reliability.
+
+The viewer UUID matches `lambda.exe`. Its 21:30:03 crash report and LLDB
+locate the fault at `map_field_store+136` in
+[map_literal_copy_prefix](../lambda/runtime/lambda-eval.cpp#L17269),
+called by `map_literal_spread` and `eval_map`. Both the Item tag and type
+argument are `LMD_TYPE_INT64`. The masked payload equals the address of
+the failing load. The destination store had not run. How the payload
+became invalid is unconfirmed (**D2.2.3**, **D6.2.2**, **D6.3.3**).
+The [Papertrails incident](#papertrails-intermittent-native-crash-during-frame-evaluation)
+also failed while reading an i64. The map construction paths differ and a
+shared cause is unconfirmed. See `postbase.log`, `trace-*.log`,
+`tracepc.log`, `redraw.log` and `recheckbase.log` under
+`temp/radiant-render-impl/`.
+
 <a id="editing-gate-split-roots"></a>
 
 ## Lambda editing gate has stale source and library references — 2026-12-23
