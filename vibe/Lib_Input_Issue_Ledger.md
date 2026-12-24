@@ -15,6 +15,23 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-153"></a>
+
+### LI-153 — CSS property tables omit ruby-overhang and ruby-merge
+
+**Open, 2026-12-24.** Input `626d0bc` owns property decoding under
+**D9.1.1v4** and **D9.1.3v2**. In `lambda-input/lambda/input/css/`, search
+`css_style.hpp` and `css_properties.cpp` for `RUBY_`. They register
+`ruby-align` and `ruby-position`. Neither `ruby-overhang` nor `ruby-merge` has a
+property ID or descriptor. Radiant cannot distinguish authored and inherited
+overhang settings through the normal cascade. The WPT `ruby-overhang`
+fixture exercises an automatic case and two forms of `none`. The automatic
+case differs in width and advance. The missing descriptors do not by
+themselves explain that difference. The `ruby-merge-valid` parsing fixture
+also depends on the browser test harness. See [RI-367](Radiant_Issue_Ledger.md#ri-367).
+This blocks implementing those authored controls through the CSS property
+API. It does not block independent Ruby geometry or other Lambda work.
+
 <a id="li-152"></a>
 
 - [LI-152 — The flex-flow shorthand has no cascade components](<Lib_Input_Issue_Ledger (fixed).md#li-152>).

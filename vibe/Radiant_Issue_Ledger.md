@@ -20,6 +20,78 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-368"></a>
+
+### RI-368 — Standalone native failures after the StateStore link repair
+
+**Open, 2026-12-24.** On macOS arm64 run
+`make -C radiant -j8 INPUT_ROOT="$PWD/lambda-input" test-native test-native-closure`
+with `LAMBDA_TEST_HEADLESS=1` and `LAMBDA_AUDIO_OUTPUT=offline`. The aggregate
+now links and reaches the remaining tests. The closure test passes, and
+`test-native` exits with failure. Building the five affected test binaries
+from a clean export of Radiant `12c86ce` against Input `626d0bc` and running
+them from the same directory reproduces the following results.
+
+- `test_radiant_input_value_gtest` fails two stylesheet-count checks and a
+  loader registration check.
+- `test_video_gtest` cannot route audio after exhausting named references.
+- `test_radiant_media_backend_gtest` fails the unavailable voice check in
+  [RI-016](#ri-016).
+- `test_css_dom_integration` retains an inline stylesheet after retirement
+  and still matches a closed modal ([LI-094](Lib_Input_Issue_Ledger.md#li-094)).
+- `test_css_dom_crud` crashes during `DomComment_DOMTraversal_IncludesComments`
+  on both builds.
+
+Underlying causes outside existing entries remain unconfirmed. These block
+a clean native aggregate, independently of the StateStore and Ruby changes.
+The native tests and UI belong to Radiant, and selector and DOM provider
+defects belong to Input (**D9.1.1v4**, **D9.1.3v2**). Compare
+`temp/radiant-state-ruby/{pre-native-tests,verified-native}.log`.
+
+<a id="ri-367"></a>
+
+### RI-367 — Remaining standalone CSS Ruby layout differences
+
+**Open, 2026-12-24.** Both layout executables pass 119 of 212 cases. An
+earlier run passed 60. No passing file was lost. Run the
+[standalone comparison](impl/Radiant_Impl_CSS_Ruby_WPT.md#m34--standalone-geometry-and-annotation-defaults)
+on the same fixtures with the standard tolerance. It exits with 93 mismatches
+and zero execution errors. The raw comparison includes test and reference
+pages, each scored independently.
+
+Of the 93, 19 browser captures contain a generated WPT report absent in the
+native output, and 42 expose different computed internal display roles.
+The other 32 include alignment, line breaking, overhang, empty bases and
+auto-hidden readings. These are observed differences. Their individual
+causes are not all confirmed. See also [LI-153](Lib_Input_Issue_Ledger.md#li-153).
+This blocks full standalone agreement. It does not block the hosted baseline
+or other Lambda work. Radiant owns layout under **D9.1.1v4** and **D9.1.3v2**.
+Per-file evidence is in `temp/radiant-state-ruby/comparison.json`.
+
+<a id="ri-366"></a>
+
+### RI-366 — Nested flex and plain block layout costs after restructuring
+
+**Open, 2026-12-24.** In the macOS arm64 release comparison of layout
+stages 1–3, the nested flex workload took 2.05% longer across 18 alternating
+pairs and the block control took 1.86% longer. The goal is to preserve or
+reduce the time for these cases. In `temp/radiant-layout-impl/` use
+`python3 -B benchmark.py flex block-only` with the two release hosts described in the
+[implementation record](impl/Radiant_Impl_Layout_Structure.md#release-measurements).
+The starting release contains the first grid and projection milestone.
+
+The nested case uses 60 rows, each with a wrapped text column and 18 grid
+items. All 18 pairs were slower despite identical counts of measured and
+reused completed flex flows. The 3,840-box block control was slower in
+14 pairs. The cause remains unconfirmed. View trees and the host baseline
+are unchanged. This is a Radiant performance follow-up under **D9.1.1v4**
+and **D5.5.3** and does not block Lambda.
+[Measurements](../temp/radiant-layout-impl/verification-summary.log)
+
+<a id="ri-365"></a>
+
+- [RI-365 — Deferred generated grid children exceed the earlier child count](<Radiant_Issue_Ledger (fixed).md#ri-365>).
+
 <a id="ri-364"></a>
 
 ### RI-364 — Scene3D picture gate expects the earlier four-picture limit
@@ -43,28 +115,11 @@ cleanup build produce the same results in `scene3d-picture.log` and
 
 <a id="ri-361"></a>
 
-### RI-361 — Native column flex again loses intrinsic height at inline breaks
-
-**Open, 2026-12-23.** On Radiant `34f89ffef`, the native layout test
-`DynamicLayoutTest.NestedColumnIntrinsicHeightRetainsInlineForcedBreaks`
-reports 298 px for the last child's bottom where the column is 334 px.
-This is the reduction from [RI-065](<Radiant_Issue_Ledger (fixed).md#ri-065>).
-The current cause remains unconfirmed. This blocks a clean native dynamic
-layout suite under **D5.5.3**. The starting and cleanup runs report the same
-case and values in `baseline-test_layout_dynamic_gtest.log` and
-`final-test_layout_dynamic_gtest.log` under `temp/radiant-codebase-cleanup/`.
+- [RI-361 — Projected column items use an outer width before their first layout](<Radiant_Issue_Ledger (fixed).md#ri-361>).
 
 <a id="ri-360"></a>
 
-### RI-360 — Native reconcile test uses the previous prepare signature
-
-**Open, 2026-12-23.** `make -C radiant test-native` fails compiling
-`test_radiant_event_reconcile_host_gtest.cpp`. The test callbacks and calls
-omit the current `LayoutContainerBaseline*` argument. Both the test and
-its host interface match their contents at Radiant `34f89ffef`. The fixture
-needs to exercise the current native prepare contract. This blocks the
-aggregate native gate under **D9.1.3v2**. The compiler output is in
-`temp/radiant-codebase-cleanup/final-native.log`.
+- [RI-360 — Native reconcile test uses the previous prepare signature](<Radiant_Issue_Ledger (fixed).md#ri-360>).
 
 <a id="ri-359"></a>
 
@@ -366,23 +421,7 @@ Chinese reading for a 多音字.
 
 <a id="ri-300"></a>
 
-### RI-300 — Native layout custom test fails to link with the compatible input revision
-
-**Status:** open; cause unconfirmed. **Owner:** Radiant native test build under
-D9.1.3v2. **Blocks:** the complete Radiant native test gate for the compatible
-input snapshot used by Midtown. Both debug and release links of
-`test_layout_custom_gtest` report nine duplicate layout and DOM symbols between
-the test stubs and `libradiant.a`. A separate tree with the original Radiant
-sources, rebuilt changed objects and a reused object cache reproduces the same
-failure; this points to a pre-existing test-link issue but is not a clean-build
-proof. Logs: `temp/midtown-20ms/radiant-native-debug.log`,
-`radiant-native-final.log`, and `radiant-pristine-link.log` in that directory.
-
-The Radiant cleanup comparison reproduced nine duplicates in the custom
-layout link and 61 in the StateStore test link both before and after the
-cleanup. The native archive closure linked and ran successfully at the
-same revisions. See `baseline-native-build.log`, `final-native.log` and
-`final-native-focused-build.log` under `temp/radiant-codebase-cleanup/`.
+- [RI-300 — Native StateStore and custom layout linked competing providers](<Radiant_Issue_Ledger (fixed).md#ri-300>).
 
 <a id="ri-299"></a>
 

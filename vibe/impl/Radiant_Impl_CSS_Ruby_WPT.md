@@ -2936,3 +2936,132 @@ qualification-result.json}`. The next finite milestone is shared anonymous
 Ruby normalization for misparented annotation runs, with source/line ownership
 and an independent annotation IFC resolved before changing placement. Its
 acceptance and verification budget are in `temp/ruby-m33/next-milestone.json`.
+
+## M34 — Standalone geometry and annotation defaults
+
+**Checkpoint 2026-12-24.** Resumed the standalone comparison on the current
+split checkout. The starting result remains 60 full matches and 152 geometry
+mismatches in 212 documents, with no execution errors. Both test and reference
+HTML files are scored. Several browser captures include generated WPT reports.
+Keep all documents visible and use the existing capture settings and thresholds.
+
+The native StateStore link is fixed independently in
+[RI-300](<../Radiant_Issue_Ledger (fixed).md#ri-300>). Radiant owns layout and
+host integration under **D9.1.1v4** and **D9.1.3v2**. The normalization model
+still borrows source nodes in layout scratch, and retained geometry stays on
+the existing views (**D5.1.4**, **D5.5.1–D5.5.3**).
+
+### Repairs
+
+- The 24px unpaired `rt` originally received a 12px font and started an
+  annotation line. Apply [Chromium’s UA selector](https://raw.githubusercontent.com/chromium/chromium/main/third_party/blink/renderer/core/html/resources/html.css)
+  `ruby > rt` consistently to the default display and size. This revises the
+  M19 choice for malformed HTML. An unpaired `rt` defaults to an ordinary inline
+  with inherited size, and author-specified `display:ruby-text` still works.
+  Reparenting reruns the same selector. See `ua-before.log`.
+- CSSOM and layout snapshots serialize the computed ruby roles together.
+  A styled span previously reported `inline` even when it had annotation geometry.
+- A positioned empty inline retains its aligned first fragment, including
+  when all children are out of flow. A paragraph with only zero-width bidi
+  isolates uses its first source origin.
+- [CSS Text §6.4](https://www.w3.org/TR/css-text-3/#justification) governs
+  justification across inline boundaries. Count a shared gap on the preceding
+  text run when the next run belongs to the same line and formatting context.
+- Inline readings use the typographic em within the face's cell for
+  interlinear spacing. This preserves source rectangles and vertical
+  decorations. A block ruby owns the complete base and reading envelopes.
+  Refreshing the base from a text rectangle after alignment moved it by a
+  pixel on the 64px Times control.
+- [CSS Ruby §2.4](https://drafts.csswg.org/css-ruby-1/#autohide) preserves
+  pairing for collapsed readings. Keep their zero-area position and exclude
+  hidden text from line size, ranges and paint. The base line also stops
+  restoring its font strut inside a reading with an independent line.
+  This addresses the empty reading identified in M13.
+- A text node separating two readings is a child of `ruby` in the DOM.
+  Looking ahead along the base line skipped the next `rt` and trimmed
+  the separator. Query the active annotation level for the next source
+  character. This keeps the inter-annotation space described by
+  [CSS Ruby §2.5](https://drafts.csswg.org/css-ruby-1/#white-space).
+- The standalone executable previously failed to link 16 RTC symbols when
+  the scripting runtime included its optional connectivity provider.
+  The executable now links the installed connectivity archives. The
+  runtime-free native archive and tests keep their own dependency list.
+
+### Verification and remaining cases
+
+**119 full matches and 93 mismatches in 212 documents**, with 59 new passes,
+all 60 previous passes retained, zero errors and zero skipped cases. The
+standalone Radiant executable and the Lambda host produce identical per-case
+element, span and text scores. Thirteen still-failing files have a lower score
+in at least one of those measures. Mean per-document scores change from
+54.72% to 73.51% for elements, 84.05% to 93.78% for spans, and 75.80% to
+87.51% for text. The unchanged comparison includes `ruby-001.xht` under the
+XHTML model in **D10.1.4**.
+
+From the Lambda root, with the split runtime and input libraries built, run
+
+```sh
+make -C radiant INPUT_ROOT="$PWD/lambda-input" LAMBDA_ROOT="$PWD" ./radiant.exe
+LAMBDA_HOME="$PWD/lmd" node test/layout/test_radiant_layout.js \
+  --engine lambda-css --radiant-exe ./radiant/radiant.exe --host-cwd "$PWD" \
+  --category wpt-css-ruby --baseline-only -j 4 --json
+```
+
+The command exits 1 while [RI-367](../Radiant_Issue_Ledger.md#ri-367) is open.
+All WPT documents, browser references, thresholds and accepted-failure lists remain unchanged.
+Comparing the native and browser trees produces three disjoint groups. They
+describe differences in the inputs and output, without assigning every
+geometry error to a single cause.
+
+| Documents | Observed difference | Follow-up |
+|---:|---|---|
+| 19 | The capture includes WPT-generated `log`, `summary` and `results` nodes missing from the native tree. | Verify the same report scripts and resource roots before comparing page heights. |
+| 42 | Native computed values include `ruby-base`, `ruby-base-container` or `ruby-text-container` absent from the browser tree. | Preserve supported CSS roles. Compare the layout of equivalent computed roles separately, especially block and root ruby. |
+| 32 | No difference of either kind above. | Trace the geometry and scripting cases below. |
+
+Work remaining in the last group includes the following.
+
+- Five `ruby-align-002*` and `ruby-align-space-around*` cases put a reading
+  above a zero-font anonymous base. The capture leaves 16px between
+  the reading bottom and the ruby top. The equivalent gap in
+  `empty-ruby-base-container` and the absolute and floated base cases is
+  60px. These distances track the surrounding line's half-leading.
+  Native uses zero in all eight cases. The M33 test
+  `RubyZeroSizeExplicitBasesRetainTheirBlockAxisEnvelope` explicitly
+  requires zero gap for the anonymous and missing base controls, also with
+  positive parent leading. Applying the parent half-leading unconditionally
+  would violate those checks.
+- `ruby-intrinsic-isize-001` and `-003` still diverge with CJK neighbors
+  around a bidi isolate. A bare base can measure 16px where the browser
+  reserves 32px. M32 records the equivalent non-ruby controls.
+- `ruby-autohide-004` and `ruby-text-collapse` expose text in the browser
+  capture that the hidden-reading controls exclude. Preserve the visibility,
+  pairing and paint tests when investigating these cases.
+- `ruby-overhang` and `ruby-overhang-dynamic` expose different automatic
+  advances. Authored controls need input property support in
+  [LI-153](../Lib_Input_Issue_Ledger.md#li-153).
+- Other cases include bidi, floats, wrapping, writing modes and scripted
+  reflow. Each remains visible in the comparison.
+
+The evidence directory is `temp/radiant-state-ruby/`. Compare
+`ruby-baseline.json`, `rechecked.json` and `standalone-verified.json`.
+`comparison.json` lists gains, unchanged passes, category evidence and
+the 13 lower component scores. `raw-complete/` contains all 212 native
+trees. The native dynamic suite passes all 167 tests, including eight new
+controls. The inline, position and text comparison passed with 1,204 full
+matches and 84 accepted partial matches out of 1,288. The integer-cast
+lint reports zero unmarked casts.
+
+The rebuilt hosted Radiant baseline completes with **8,267 passed,
+297 accepted partials, 20 skipped and zero failures**, including 682/682
+Scene3D unit tests. See `verified-results/test_summary.json`. The native
+archive closure and both 39-case StateStore binaries pass. The separate
+native aggregate still fails with the same seven test failures and one
+crash reproduced on the unmodified commit. See
+[RI-368](../Radiant_Issue_Ledger.md#ri-368).
+
+**Resume at [RI-367](../Radiant_Issue_Ledger.md#ri-367).** Compare the
+zero-font anonymous cases with explicit and missing bases first. Verify
+the line strut, annotation origin and column dimensions independently,
+including both layout passes and a normal-font control. Keep the current
+119 full matches and review each lower component score.
