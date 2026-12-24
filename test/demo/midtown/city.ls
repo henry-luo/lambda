@@ -3,7 +3,7 @@
 // is a pure function of PLAN and SEED, so the scene, the driving rules and the goldens agree.
 // World axes: +Y up, x east, z south; a heading h faces [sin h, cos h] in x/z.
 import u: .util
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 
 pub let N = 6                       // blocks per side
 pub let PITCH = 64.0                // road centreline spacing

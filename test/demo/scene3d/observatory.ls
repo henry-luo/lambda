@@ -6,7 +6,7 @@ import runtime: lambda.scene.runtime
 import scene_dom: lambda.scene.dom
 import dom
 import mesh: .skymaster.mesh
-import geometry: ._geometry
+import geometry: lambda.scene.mesh
 import navigation: ._navigation
 
 let TIMES=[0.0,2.0,4.0,6.0,8.0]

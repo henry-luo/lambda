@@ -1,5 +1,5 @@
 // Native wet sheets (PT14, PE9): retain the reference's metadata and numeric storage.
-import watercolor: lambda.procart.watercolor
+import watercolor: lambda.paint.watercolor
 import radiant
 import media: lambda.paint.media
 import strokes: lambda.paint.stroke

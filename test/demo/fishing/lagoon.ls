@@ -8,7 +8,7 @@ import s: lambda.scene
 import o: lambda.scene.outdoor
 import shape: lambda.scene.shape
 import t: lambda.scene.transform
-import prim: lambda.procart.primitive
+import prim: lambda.scene.mesh
 import v: lambda.scene.camera
 import m: ~~.midtown.mesh
 import u: ~~.midtown.util

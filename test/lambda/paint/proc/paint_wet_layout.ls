@@ -1,6 +1,6 @@
 // Pigment-dependent wet planes, stepping and dry transfer (PE9, D3.2.1, S9.1.2).
 import paint: lambda.paint
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 import radiant
 
 let Sheet = wc.Sheet

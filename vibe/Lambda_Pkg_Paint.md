@@ -6,7 +6,7 @@
 >
 > **Scope:** end-to-end painting in Lambda: brushes, strokes, canvases, media, interactive stroke-by-stroke painting, and automated conversion of a raster or vector image into a painted image. The per-pixel kernels form a small native engine in the Radiant project, specified by the companion [Radiant Paint Engine proposal](radiant/Radiant_Design_Paint_Engine.md) (ledger PE#). Out of scope: pixel-filter effect collections (the G'MIC approach), neural style transfer and other learned models, 3D painting, vector drawing (`lambda.editor.draw`), and full MyPaint or Krita application parity.
 >
-> **M3 continuation:** the native wet step, dry deposit and Lambda `var` bridge are implemented for f32 and float64 sheets (**D3.2.1**, **D7.6.4**). Round, MyPaint and bristle strokes write pigment and water; a watercolor session presents, steps and keeps sheet snapshots. The procart watercolor demo uses the native step. Paint demo integration, live-sheet file storage and remaining qualification are in the implementation record; M3 is not yet closed.
+> **M3 continuation:** the native wet step, dry deposit and Lambda `var` bridge are implemented for f32 and float64 sheets (**D3.2.1**, **D7.6.4**). Round, MyPaint and bristle strokes write pigment and water; a watercolor session presents, steps and keeps sheet snapshots. The Homer Procart Watercolor workshop uses the native step. Paint demo integration, live-sheet file storage and remaining qualification are in the implementation record; M3 is not yet closed.
 >
 > **Spec linkage:** **D9.1.1v4 / D9.1.3v2** (Radiant depends on lambda-input, never on the Lambda runtime); **D9.2.1v2 / D9.2.2** (headless profiles); **D9.3.1–D9.3.4** (packages and the `lambda.*` root); **S17.2.1, D7.6.1–D7.6.2** (system functions); **D3.2.1, S11.1.1v3, S11.4.1v5** (typed arrays and their contracts); **S9.1.2, S9.2.2v2, S9.1.3v3, D5.4.6** (value semantics, views and `var` borrows); **S12.1.1v3** (`fn`/`pn`); **S13.1.3v2** (tasks and workers); **D5.5.2, D6.3.3** (Radiant borrows; native rooting); **S7.4.5v2, S17.8.1** (errors and options); **S5.4.3** (element equality). This proposal changes no formal ruling.
 >
@@ -35,9 +35,9 @@ Several pieces already exist, each built for one consumer:
 | Piece | Where | Today | In this proposal |
 |---|---|---|---|
 | `img.paint_stroke`, `img.paint_stroke_step` | `lmd/package/image.ls` → `lambda/runtime/image_edit.cpp` (`edit_dab`, `edit_stroke`, `edit_stroke_step`) | Round dab with size, hardness, spacing and flow; gray coverage over a u8 Raster; continuation that forks touched tiles | Re-implemented over `lambda.paint`; the native dab code is retired (PT13) |
-| `procart.watercolor` | `lmd/package/procart/watercolor.ls` | Curtis 1997 simulation ported from Washes: `pn` passes over one `float[]` sheet of 21 planes (PG18, proposed) | Lambda reference and parity oracle for the native wet step (PT14) |
+| `paint.watercolor` | `lmd/package/paint/watercolor.ls` | Curtis 1997 simulation ported from Washes: `pn` passes over one `float[]` sheet of 21 planes (PG18, proposed) | Lambda reference and parity oracle for the native wet step (PT14) |
 | Typed-array image toolkit | `lambda/runtime/lambda-vector.cpp`, [Typed Array §10](Lambda_Typed_Array.md#10-image-processing) | `blur`, `convolve`, `median_filter`, `erode`, `dilate`, `resize`, `affine_warp`, `label`, `histogram`, `otsu`, `grayscale`, `as_float`, `as_ubyte`, `load`, `save` | Analysis substrate (PT9) |
-| `procart.rng`, `procart.noise` | `lmd/package/procart/` | Keyed counter-based randomness (PG3); noise fields | Dab jitter, stroke order, bristle placement and paper textures (PT8) |
+| `math.rng`, `math.noise` | `lmd/package/math/` | Keyed counter-based randomness (PG3); noise fields | Dab jitter, stroke order, bristle placement and paper textures (PT8) |
 | `dom.set_canvas_pixels` | Radiant retained `<canvas>` | Whole-bitmap upload of a `(H, W, 4)` u8 array; at most 4096 px per side and 4,194,304 px | Display path; `dom.set_canvas_pixels_rect` (M1) writes a dirty rectangle (PE7) |
 | `lambda.image` document model | `lmd/package/image.ls` | image → stack → layer → raster; PNG/PSD export | Export target for finished paintings |
 | Photos brush tool | `test/demo/photos/` | Pointer samples → `paint_stroke_step` preview | Keeps working on the migrated brush (PT13) |
@@ -71,7 +71,7 @@ Several pieces already exist, each built for one consumer:
 
 Colour pickup is the one sequential dependency that crosses this line: each dab's smudge colour depends on pixels written by the previous dab. The engine therefore consumes a whole dab table and runs the smudge state machine inside its loop. Lambda supplies each dab's smudge parameters and receives the final smudge state, so a stroke split across several calls behaves like one call.
 
-*Why:* per-pixel work dominates the cost. A 600-px stroke with a 40-px radius at 0.15-radius spacing deposits about 100 dabs of about 5,000 pixels each, so roughly 500,000 pixel operations. A layered painting of a 1-megapixel photograph contains on the order of 10⁵ strokes and 10⁸–10⁹ pixel operations. Per-pixel Lambda code cannot meet that. `procart.watercolor` measured a pure vectorized Lambda pass at 4–8× slower than a JIT `pn` loop on a debug build (PG18), and a JIT loop is still slower than a vectorized C++ loop. Per-dab and per-stroke work is 10³–10⁵ times smaller, more varied and more stylistic. Users customise brushes and styles at that level, and it needs Lambda's data handling.
+*Why:* per-pixel work dominates the cost. A 600-px stroke with a 40-px radius at 0.15-radius spacing deposits about 100 dabs of about 5,000 pixels each, so roughly 500,000 pixel operations. A layered painting of a 1-megapixel photograph contains on the order of 10⁵ strokes and 10⁸–10⁹ pixel operations. Per-pixel Lambda code cannot meet that. `paint.watercolor` measured a pure vectorized Lambda pass at 4–8× slower than a JIT `pn` loop on a debug build (PG18), and a JIT loop is still slower than a vectorized C++ loop. Per-dab and per-stroke work is 10³–10⁵ times smaller, more varied and more stylistic. Users customise brushes and styles at that level, and it needs Lambda's data handling.
 
 ## 3. Design decisions
 
@@ -123,7 +123,7 @@ A layer is a map `{width, height, tile: 64, format, blend_space, tiles}`. `tiles
 
 `blend_space` is `'linear'` (linear light, the default) or `'srgb'` (sRGB-encoded values, as libmypaint blends by default and as the current `lambda.image` brush does). See PT-O5.
 
-The **wet sheet** is the one dense structure. Its stencils read neighbours across what would be tile borders on every sub-step, so it is a dense `f32[P, h, w]` or `float[P, h, w]` over a bounded active window that grows and shrinks with activity. When it dries it deposits pigment into the `pigment` layer's tiles. This keeps the layout and active-region tracking that `procart.watercolor` has already proven. For M pigments the layout has `12 + 3M` planes: eight fixed planes, M suspended, M deposited, M pigment scratch and four shared blur planes. Three pigments give the reference's 21 planes. The float64 lane lets its existing `float[]` stamps and native steps share one buffer: a float write to an f32 array can widen it under **S9.2.1**, so converting on every frame would defeat in-place stepping. Both lanes use the same kernel and are compared against the reference.
+The **wet sheet** is the one dense structure. Its stencils read neighbours across what would be tile borders on every sub-step, so it is a dense `f32[P, h, w]` or `float[P, h, w]` over a bounded active window that grows and shrinks with activity. When it dries it deposits pigment into the `pigment` layer's tiles. This keeps the layout and active-region tracking that `paint.watercolor` has already proven. For M pigments the layout has `12 + 3M` planes: eight fixed planes, M suspended, M deposited, M pigment scratch and four shared blur planes. Three pigments give the reference's 21 planes. The float64 lane lets its existing `float[]` stamps and native steps share one buffer: a float write to an f32 array can widen it under **S9.2.1**, so converting on every frame would defeat in-place stepping. Both lanes use the same kernel and are compared against the reference.
 
 ### PT5 — Three media, two tip models (USER, 2026-11-09)
 
@@ -143,7 +143,7 @@ The user selected all four media capabilities. They factor into three media and 
 Both tip models work with the pixel and pigment media. The wet medium receives water and pigment from dabs and bristle trails alike.
 
 *Implemented (M2, 2026-11-12).*
-- **Pigment layers.** `paint.layer(w, h, {format: 'pigment', paper})` is a clean film over the sRGB paper. `paint.pigment(colour)` gives the `{K, S}` whose opaque film shows the colour, using procart.watercolor's conversion.
+- **Pigment layers.** `paint.layer(w, h, {format: 'pigment', paper})` is a clean film over the sRGB paper. `paint.pigment(colour)` gives the `{K, S}` whose opaque film shows the colour, using paint.watercolor's conversion.
 - **Pigment strokes.** On a pigment layer a stroke turns its colour into its pigment, and brushes take `amount` (pigment load) and `thickness` (body, default `amount`). Wet strokes mix by concentration, so blue over yellow is green.
 - **Drying and lighting.** `paint.dried(l)`, `paint.dry_layer(var l)` and the session's `paint.dry(var s)` fold the wet film into the paper, so later strokes glaze over it. `paint.lighting(options)` lights the relief when presenting, and a flat film keeps its colour.
 - **Bristle brushes.** `paint.brush({kind: 'bristle', ...})` draws one trail per hair, with keyed placement, lag, depletion and pickup, on either medium; the stroke's continuation carries the bristle state.
@@ -184,7 +184,7 @@ The registration form is the new part. In today's system-function registry, only
 
 ### PT8 — Determinism
 
-All randomness is keyed through `procart.rng` (PG3): dab jitter by (stroke seed, dab index), stroke order by (plan seed, pass), bristle placement by (stroke seed, bristle index). The engine contains no random source. The same source, style, options and seed produce equal plans (**S5.4.3**). Planners use `exp`, `atan2` and `sqrt`, so plans fall in the procart tolerance tier across platforms (PG2). The engine computes in f32 and is also tolerance tier across machines. On one build, a replay reproduces the pixels bit for bit.
+All randomness is keyed through `math.rng` (PG3): dab jitter by (stroke seed, dab index), stroke order by (plan seed, pass), bristle placement by (stroke seed, bristle index). The engine contains no random source. The same source, style, options and seed produce equal plans (**S5.4.3**). Planners use `exp`, `atan2` and `sqrt`, so plans fall in the procart tolerance tier across platforms (PG2). The engine computes in f32 and is also tolerance tier across machines. On one build, a replay reproduces the pixels bit for bit.
 
 ### PT9 — Analysis and planning are Lambda
 
@@ -322,9 +322,9 @@ Reading and writing use Lambda's native ZIP support from the archive work. No ex
 
 **Dependency direction.** `lambda.image` imports `lambda.paint`. `lambda.paint` never imports `lambda.image`, which avoids a package cycle. The two exchange pixels as typed arrays (`raster.pixels`, `img.from_array`).
 
-### PT14 — `procart.watercolor` stays the reference
+### PT14 — `paint.watercolor` stays the reference
 
-The native wet step is a fresh C++ implementation of the Curtis model. It follows `procart.watercolor`'s Lambda port, which derives from Washes (MIT), so the Washes notice travels with any derived code. The Lambda implementation remains the oracle: a parity test runs both on the same inputs within the tolerance tier (PG7.3). `procart.watercolor` may call the native step when it is available and fall back to Lambda otherwise (PG7's fallback pattern), so the procart demo becomes faster with no API change. PG18's open ruling is unaffected (PT-O6).
+The native wet step is a fresh C++ implementation of the Curtis model. It follows `paint.watercolor`'s Lambda port, which derives from Washes (MIT), so the Washes notice travels with any derived code. The Lambda implementation remains the oracle: a parity test runs both on the same inputs within the tolerance tier (PG7.3). `paint.watercolor` may call the native step when it is available and fall back to Lambda otherwise (PG7's fallback pattern), so the Homer Procart workshop becomes faster with no API change. PG18's open ruling is unaffected (PT-O6).
 
 ### PT15 — Packaging and the native bridge
 
@@ -434,7 +434,7 @@ These are finite delivery boundaries. A full implementation plan belongs in `vib
 | **M0 — Core** | Engine skeleton, bridge, tiled layers, pixel medium with procedural dab tips (hardness, anti-aliasing, ellipse), build-up and wash modes, `rgba` present; `lambda.image` brush migrated and old kernel deleted (PT13) | Photos goldens and replays pass unchanged; analytic dab-coverage tests pass; untouched tiles stay shared after a stroke |
 | **M1 — Interactive** | `lambda demo paint`; system procedures with `var` parameters and in-place writes, ratified into the formal design (PT7); macOS pen pressure, tilt and coalesced samples; libmypaint dynamics; `.myb` import; smudge buckets; blend modes; history; dirty-rect upload; bitmap tips and paper grain; saving and loading paintings as stored pixels (PT12) | Latency budget met; a set of MyPaint brushes renders a scripted stroke set within tolerance of reference captures from MyPaint; replaying a recorded session reproduces its pixels exactly on one build |
 | **M2 — Pigment and bristle** | Pigment medium (KM, B = 3), thickness and impasto lighting, bristle tips over both media | Blue over yellow mixes toward green; KM identity tests pass; bristle depletion is visible along a long stroke; budgets met |
-| **M3 — Wet media** | Native wet step and deposit, stepped in place for live painting (PT7) | Parity with `procart.watercolor` within tolerance; wet budget met; the procart watercolor demo runs on the native step unchanged |
+| **M3 — Wet media** | Native wet step and deposit, stepped in place for live painting (PT7) | Parity with `paint.watercolor` within tolerance; wet budget met; the Homer Procart Watercolor workshop runs on the native step unchanged |
 | **M4 — Auto: oil and impressionist** | `analyze`, oil and impressionist planners, stroke logs, worker conversion with per-pass preview; batched replay with tile binning, tile-parallel rendering, resolved colours and level-of-detail previews (PT16) | Equal plans for equal seeds; budgets met; plans re-render with another brush without re-planning; tile-parallel replay is bit-identical to sequential replay; a replay with resolved colours reproduces the stored pixels |
 | **M5 — Auto: sketch, watercolor, vector** | Pencil/ink and watercolor planners; vector input | SVG input plans contours along its paths and fills inside exact masks; budgets met |
 | **M6 — GPU backend** | GPU replay of dabs, pigment deposit, bristles and the wet step; batched readback at commit points (PT17) | GPU output is within tolerance of the CPU reference on the M0–M5 fixtures; GPU replay budget met; `'auto'` falls back to the CPU without a GL context |
@@ -449,7 +449,7 @@ Use focused checks during each increment. Run `make test-lambda-baseline` at mil
 | [Krita](https://invent.kde.org/graphics/krita) (GPL) | Paint-op architecture; dab cache; wash and build-up modes; color-smudge and bristle engines | Concepts only: wash mode, bristle tips, dab-cache idea (PE). No code |
 | painty | Stroke-based rendering with Kubelka–Munk pigments | Algorithm reference for oil planning and KM mixing |
 | G'MIC | Large pixel-filter collection | Out of scope: filters approximate paint and lack strokes |
-| Washes (MIT) | Curtis watercolor simulation in JS | Already ported as `procart.watercolor`; the oracle for PT14 |
+| Washes (MIT) | Curtis watercolor simulation in JS | Already ported as `paint.watercolor`; the oracle for PT14 |
 | Haeberli 1990, *Paint by Numbers*; Hertzmann 2003, *A Survey of Stroke-Based Rendering* | Foundations of stroke-based rendering | Framing of PT2 and PT11 |
 | Hertzmann 1998, *Painterly Rendering with Curved Brush Strokes of Multiple Sizes* | Layered coarse-to-fine curved strokes | Oil planner |
 | Litwinowicz 1997, *Processing Images and Video for an Impressionist Effect* | Oriented, edge-clipped short strokes | Impressionist planner |
@@ -494,7 +494,7 @@ Sources: [Krita Instant Preview](https://docs.krita.org/Instant_Preview), [Krita
 - **Engine boundary.** The engine includes only lambda-input `lib/` headers. Radiant's include and link checks enforce this (**D9.1.3v2**).
 - **Build.** Build declarations go through `build_lambda_config.json` and Radiant's `build_targets.json`. Generated Lua is never edited.
 - **Tests.** Package goldens go under `test/lambda/paint/`, the demo under `test/demo/paint/`, and engine unit tests in Radiant's owner-local GTest suites. Add the new suites to [`test/README.md`](../test/README.md).
-- **Reuse.** Use the keyed RNG and noise from `procart`, colour helpers from `lmd/package/color.ls`, and the typed-array toolkit. Do not add parallel copies (AGENTS rule 13).
+- **Reuse.** Use `lambda.math.rng` and `lambda.math.noise`, colour helpers from `lmd/package/color.ls`, and the typed-array toolkit. Do not add parallel copies (AGENTS rule 13).
 
 ## Appendix S. Superseded rulings
 

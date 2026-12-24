@@ -1,5 +1,7 @@
 # Procart — semantic procedural scenes
 
+> **Migration note.** This document records the original design and paths. Homer Procart now owns the workshops and generators. Under D9.3.4, Lambda ships `lambda.math.rng`, `lambda.math.noise`, `lambda.math.field`, `lambda.graph.lsystem`, `lambda.paint.watercolor` and `lambda.scene.mesh`. The butterfly atlas lives in the Scene3D demo. See the [current package guide](../doc/Lambda_Packages.md#26-procedural-generation).
+
 > **Status:** Meadow, P7's drawing grammar/Form studies, P8's plant architecture/Tree studio, P9's reusable surface bindings and P10's environment-aware meadow are implemented (2026-10-28). P9 adds a fifth Form studies sample with stone, bark and leaf patterns. Editor tooling remains later work.
 > **Scope:** separately stored recipes and semantic objects compose a seeded landscape; the shared algorithm package is `lambda.procart` (renamed by the user on 2026-10-28).
 > **Spec linkage:** S2.6.1v2 (element content), S12.1.1v3 (pure generation), S12.1.5v2 (presentation ownership), S1.6 (execution representation is invisible), S11.4.6 (validator limits), D9.3.4 (package paths).

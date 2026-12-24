@@ -2,9 +2,9 @@
 // and bitmap dab tips. A paper is a tileable (h, w) height field in [0, 1]; a dab with grain > 0
 // reaches its peaks fully and its valleys by (1 - grain). A tip is an (h, w) coverage plane in
 // [0, 1] that fills the dab's ellipse box. Both are plain typed arrays, keyed by a seed, so equal
-// specs give equal planes. Noise and randomness reuse procart's keyed generators.
-import noise: lambda.procart.noise
-import rng: lambda.procart.rng
+// specs give equal planes. Noise and randomness reuse the keyed generators in lambda.math.
+import noise: lambda.math.noise
+import rng: lambda.math.rng
 import layers: lambda.paint.layer
 
 pub let PAPERS = ['smooth', 'cold_press', 'rough', 'canvas']

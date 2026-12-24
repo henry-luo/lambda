@@ -2,7 +2,7 @@
 // A pigment is {K, S}, Kubelka-Munk absorption and scattering per band (B = 3, linear light) per
 // unit pigment amount. A layer's film mixes pigments by concentration, so blue over yellow is
 // green; it shows the KM reflectance of the film over the paper.
-import watercolor: lambda.procart.watercolor
+import watercolor: lambda.paint.watercolor
 
 pub let BANDS = 3
 
@@ -10,7 +10,7 @@ fn unit(v) bool => ((v is int or v is float) and v >= 0.0 and v <= 1.0) ^ { fals
 fn decode(c: float) float => if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055) ** 2.4
 
 // pigment(colour) -> {K, S}: the pigment whose opaque film shows the sRGB colour [r, g, b], by the
-// Washes inversion procart.watercolor uses (K/S = (1 - R)^2 / 2R at a scattering of 3), applied to
+// Washes inversion paint.watercolor uses (K/S = (1 - R)^2 / 2R at a scattering of 3), applied to
 // linear reflectance. A thin film is a glaze of it.
 pub fn pigment(color) map^ {
     if (not (color is array and (len(color) == 3 or len(color) == 4) and all([for (c in color) unit(c)])))

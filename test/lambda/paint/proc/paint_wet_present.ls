@@ -1,6 +1,6 @@
 // Wet presentation keeps both owners and agrees before and after dry transfer (PE8, PE9, S9.1.2).
 import paint: lambda.paint
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 import radiant
 let Sheet = wc.Sheet
 

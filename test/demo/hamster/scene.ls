@@ -1,6 +1,6 @@
 // D9.3.4 / S12.1.3: retained procedural meshes, with no model or texture downloads.
 import s: lambda.scene
-import g: ~~.scene3d._geometry
+import g: lambda.scene.mesh
 import cage: .cage
 import sim: .sim
 import items: .items

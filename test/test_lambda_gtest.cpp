@@ -69,7 +69,7 @@ static const char* FUNCTIONAL_TEST_DIRECTORIES[] = {
     "test/lambda/scene3d",
     "test/lambda/physics",
     "test/lambda/navigation",
-    "test/lambda/procart",
+    "test/lambda/graph/lsystem",
     "test/lambda/paint",
     "test/lambda/ui_dtna",
     "test/lambda/ui_bold",
@@ -101,7 +101,6 @@ static const char* FUNCTIONAL_TEST_DIRECTORIES[] = {
     "test/demo/dreamhome/tests",
     "test/demo/marble-drop/tests",
     "test/demo/soundflow/tests",
-    "test/demo/procart/tests",
     "test/lambda/graph/mermaid",
     "test/lambda/graph/graphviz",
     "test/lambda/graph/structurizr",
@@ -170,12 +169,11 @@ static void test_lambda_tier_fixture(void* opaque) {
 
 // small groups overlap costly tiers; larger fixture sets amortize process startup.
 static void test_pure_fixtures_across_tiers(const char* const* fixtures,
-        size_t fixture_count, const char* directory = nullptr, const char* demo = nullptr,
-        bool check_errors = false) {
-    // overlap each fixture's tiers; large demo work must start before the package tail.
+        size_t fixture_count, bool check_errors = false) {
+    // Overlap each fixture's tiers.
     const char* tiers[] = {"jit", "auto", "interp"};
     const size_t tier_count = sizeof(tiers) / sizeof(tiers[0]);
-    size_t count = fixture_count + (demo ? 1 : 0);
+    size_t count = fixture_count;
     if (count == 0) return;
     size_t batch_size = count > 2 * test_batch_worker_limit(count) ? 2 : 1;
     size_t batch_count = (count + batch_size - 1) / batch_size;
@@ -186,11 +184,8 @@ static void test_pure_fixtures_across_tiers(const char* const* fixtures,
     ASSERT_NE(scripts, nullptr);
     const char** expected = scripts + count;
     for (size_t i = 0; i < count; i++) {
-        bool is_demo = demo && i == 0;
-        const char* dir = is_demo ? "test/demo/procart/tests" : directory;
-        const char* name = is_demo ? demo : fixtures[i - (demo ? 1 : 0)];
-        snprintf(paths[i][0], sizeof(paths[i][0]), "%s%s%s.ls", dir ? dir : "", dir ? "/" : "", name);
-        snprintf(paths[i][1], sizeof(paths[i][1]), "%s%s%s.txt", dir ? dir : "", dir ? "/" : "", name);
+        snprintf(paths[i][0], sizeof(paths[i][0]), "%s.ls", fixtures[i]);
+        snprintf(paths[i][1], sizeof(paths[i][1]), "%s.txt", fixtures[i]);
         scripts[i] = paths[i][0]; expected[i] = paths[i][1];
     }
     // source size estimates fixture cost; put larger batches ahead of the short tail.
@@ -235,15 +230,15 @@ static void test_pure_fixtures_across_tiers(const char* const* fixtures,
     free(jobs);
 }
 
-TEST(ProcartTests, KeyedNoiseIsExactAcrossTiers) {
-    const char* fixtures[] = {"test/lambda/procart/rng", "test/lambda/procart/noise",
-        "test/lambda/procart/sample", "test/lambda/procart/geom", "test/lambda/procart/grid",
-        "test/lambda/procart/lsystem", "test/lambda/procart/text", "test/lambda/procart/wfc",
-        "test/lambda/procart/wfc_native", "test/lambda/procart/erosion_native",
-        "test/lambda/procart/geom_native", "test/lambda/procart/field", "test/lambda/procart/extensions",
+TEST(ProceduralMathTests, KeyedNoiseIsExactAcrossTiers) {
+    const char* fixtures[] = {"test/lambda/math/rng", "test/lambda/math/noise",
+        "test/lambda/math/rng_batch", "test/lambda/math/rng_batch_shuffle",
+        "test/lambda/math/noise_periodic_rows", "test/lambda/math/periodic_noise",
+        "test/lambda/math/field", "test/lambda/graph/lsystem/lsystem",
+        "test/lambda/math/wfc_native", "test/lambda/scene3d/butterfly_atlas",
+        "test/lambda/paint/watercolor", "test/lambda/lambda_namespace",
         "test/lambda/transpose_singleton", "test/lambda/interp_ndim_return",
-        "test/mir/lambda/u64_bitwise_native", "test/mir/lambda/null_item_comparison",
-        "test/lambda/procart/terrain"};
+        "test/mir/lambda/u64_bitwise_native", "test/mir/lambda/null_item_comparison"};
     test_pure_fixtures_across_tiers(fixtures, sizeof(fixtures) / sizeof(fixtures[0]));
 }
 
@@ -269,46 +264,10 @@ TEST(InterpreterAdmissionTests, CheckedSubscriptsAcrossTiers) {
     }
 }
 
-// Reuse the package/demo fixture shape for both procedural expansion gates.
-static void test_procart_fixtures_across_tiers(const char* const* fixtures,
-        size_t fixture_count, const char* demo) {
-    test_pure_fixtures_across_tiers(fixtures, fixture_count, "test/lambda/procart", demo);
-}
-
-// Drawing admission and immutable expansion must agree across tiers (PG12 / S1.6).
-TEST(ProcartDrawingTests, ExpansionAndAdmissionAcrossTiers) {
-    const char* fixtures[] = {"drawing_adjust", "drawing_primitives", "drawing_rules", "drawing_settings", "drawing_names"};
-    test_procart_fixtures_across_tiers(fixtures, sizeof(fixtures) / sizeof(fixtures[0]), "procart_grammar");
-}
-
-// Architectural growth and detail selection share the same pure skeleton (PG13 / S1.6).
-TEST(ProcartPlantTests, ArchitectureAndDevelopmentAcrossTiers) {
-    const char* fixtures[] = {"plant_architecture", "plant_turtle3d", "plant_development", "plant_organs"};
-    test_procart_fixtures_across_tiers(fixtures, sizeof(fixtures) / sizeof(fixtures[0]), "procart_trees");
-}
-
-// surface resources, organ coordinates and baked atlases replay on every tier (PG14 / S1.6).
-TEST(ProcartSurfaceTests, BindingsAndCoordinatesAcrossTiers) {
-    const char* fixtures[] = {"surface_patterns", "surface_coordinates"};
-    test_procart_fixtures_across_tiers(fixtures, sizeof(fixtures) / sizeof(fixtures[0]), "procart_surfaces");
-}
-
-// environment samples and seeded organ poses agree across execution tiers (PG15 / S1.6).
-TEST(ProcartEnvironmentTests, SolarPlantsAndWindAcrossTiers) {
-    const char* fixtures[] = {"environment", "herb_environment"};
-    test_procart_fixtures_across_tiers(fixtures, sizeof(fixtures) / sizeof(fixtures[0]), "procart_environment");
-}
-
-// PG16 / S1.6: stand-alone animal morphology and surface recipes share the package gate.
-TEST(ProcartAnimalTests, SpecimensAndSurfacesAcrossTiers) {
-    const char* fixtures[] = {"animal_morphology", "animal_surfaces", "animal_poses"};
-    test_procart_fixtures_across_tiers(fixtures, sizeof(fixtures) / sizeof(fixtures[0]), nullptr);
-}
-
 // Golden output alone cannot catch raised errors that paint probing subsequently handles.
 TEST(ChartAnimationTests, PaintFallbackDoesNotRaiseAcrossTiers) {
     const char* fixtures[] = {"test/lambda/chart/test_animation_colors"};
-    test_pure_fixtures_across_tiers(fixtures, 1, nullptr, nullptr, true);
+    test_pure_fixtures_across_tiers(fixtures, 1, true);
 }
 
 TEST(NativeFontTests, CachedMathFactsKeepIndependentValuesAcrossTiers) {
@@ -386,7 +345,6 @@ static const char* PROCEDURAL_TEST_DIRECTORIES[] = {
     "test/demo/dbench/tests/proc",
     "test/demo/photo/tests/proc",
     "test/demo/photo-album/tests/proc",
-    "test/demo/procart/tests/proc",
     "test/lambda/conc",
     "test/lambda/pdf",
     "test/lambda/eps",

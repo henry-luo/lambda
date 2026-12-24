@@ -3,7 +3,7 @@
 // the next pickup appears at once. A late delivery ends the run.
 import u: .util
 import city: .city
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 
 pub let REACH = 6.0                 // how close the car must come to a beacon
 let KEY = rng.key([city.SEED, "courier"])

@@ -1,5 +1,5 @@
 // Native wet stepping agrees with the watercolor reference and preserves snapshots (PT14, PE9, S9.1.2).
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 import paint: lambda.paint
 import radiant
 

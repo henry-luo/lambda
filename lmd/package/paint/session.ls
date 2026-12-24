@@ -8,7 +8,7 @@ import strokes: lambda.paint.stroke
 import surface: lambda.paint.surface
 import media: lambda.paint.media
 import wet: lambda.paint.wet
-import watercolor: lambda.procart.watercolor
+import watercolor: lambda.paint.watercolor
 import radiant
 
 // bytes of forked tiles the undo history may keep; the oldest entries are dropped first.

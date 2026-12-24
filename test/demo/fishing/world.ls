@@ -1,8 +1,8 @@
 // Willow Cove as pure data: the shore outline, the floor's depth and colour, and where rocks,
 // lily pads, plants and the jetty sit. Water lies at y = 0; x runs east and z south, and the
 // camera looks north. Everything is seeded, so the cove is the same on every run.
-import noise: lambda.procart.noise
-import rng: lambda.procart.rng
+import noise: lambda.math.noise
+import rng: lambda.math.rng
 import color: lambda.color
 import u: ~~.midtown.util
 

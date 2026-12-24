@@ -419,15 +419,15 @@ Geometry operands must be finite; coordinates, matrix and normal lanes stay
 within ±3.4028234e38. `transform_buffer` requires the exact affine last row
 `[0,0,0,1]` and determinant magnitude at least 1e-10. Invalid shapes, types,
 singular matrices and exceeded bounds return errors. Higher-level callers retain
-their own topology, material and budget admission. Prefer `lambda.procart.rng`,
-`lambda.procart.scene` and `lambda.chart.geometry`; their scalar references remain
+their own topology, material and budget admission. Prefer `lambda.math.rng`,
+Homer Procart’s scene generator and `lambda.chart.geometry`; their scalar references remain
 available for comparison and unsupported batch domains (**PG7**).
 
 #### Wave Function Collapse Batch Solver
 
 `math.wfc(key, weights, masks, [width, height, periodic, retries])` runs the
-exact counting kernel used by `lambda.procart.wfc`. Prefer the package for
-model construction and named options; this primitive accepts numeric buffers.
+exact counting kernel used by Homer Procart’s WFC generator. The generator handles
+model construction and named options. This primitive accepts numeric buffers.
 It is pure (S12.1.1v3) and returns an owned flat `int[]` in row-major order
 through the boxed system-function ABI (D7.6.1–D7.6.2).
 
@@ -448,7 +448,7 @@ weight domains on its Lambda reference implementation.
 #### Delaunay Batch Kernel
 
 `math.delaunay(points, ids, seed)` is the numeric insertion kernel behind
-`lambda.procart.geom`. Prefer `geom.delaunay` for the public mesh, duplicate
+Homer Procart’s geometry library. Prefer its `geom.delaunay` for the public mesh, duplicate
 removal and hull handling. `points` is a finite numeric N × 2 matrix (N ≤
 20,000). `ids` lists distinct point indices in insertion order, with duplicate
 coordinates already removed; `seed` contains three indices from `ids` in
@@ -467,7 +467,7 @@ ordering (PG2, PG7.3).
 #### Hydraulic Erosion Batch Kernel
 
 `math.hydraulic(key, values, control, settings)` runs the snapshot-batched
-kernel behind `lambda.procart.terrain`. `key` is `u64`; `values` is a finite
+kernel behind Homer Procart’s terrain generator. `key` is `u64`; `values` is a finite
 flat numeric vector of width × height entries. `control` is the int vector
 `[width, height, droplets, batch, steps]`: dimensions at least 2, at most
 250,000 cells, 0–1,000,000 droplets, batch 1–1,000,000 and steps 0–1,000.

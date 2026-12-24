@@ -2,7 +2,7 @@
 // function of the app state: the paint session, tools, brush palette, colour and the view.
 import paint: lambda.paint
 import color: lambda.color
-import watercolor: lambda.procart.watercolor
+import watercolor: lambda.paint.watercolor
 
 // a new canvas's size; an opened painting keeps its own
 pub let WIDTH = 1200

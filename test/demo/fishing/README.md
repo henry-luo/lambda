@@ -182,7 +182,7 @@ toast and badge pop through the presentation channel.
 | `hud.ls`, `fishing.ls` | The page, input handlers and the frame loop |
 
 The demo reuses Midtown's numeric and mesh helpers (`mod_util`, `mod_mesh`,
-`mod_camera`), plus procart's seeded `rng` and `noise`.
+`mod_camera`), plus `lambda.math.rng` and `lambda.math.noise`.
 
 Development aids:
 

@@ -1,0 +1,7 @@
+"native kernel"
+[true, true, true, true, true, false]
+7
+"boxed flat result and boundary validation"
+true
+["key", "empty", "weight", "sum", "masks", "shape", "size", "periodic", "retries", "contradiction"]
+[null, null]

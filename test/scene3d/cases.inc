@@ -165,8 +165,6 @@
 {"DrawableStylesAnimateAndRetainTopologyResources", "test/scene3d/drawables.ls", "test/scene3d/events/DrawableStylesAnimateAndRetainTopologyResources.json", 20},
 {"LodAndCullingKeepCameraResourcesAndHysteresisAcrossRecovery", "test/scene3d/lod.ls", "test/scene3d/events/LodAndCullingKeepCameraResourcesAndHysteresisAcrossRecovery.json", 39},
 
-{"OutdoorGardenFogWindWaterAndCascades", "test/demo/scene3d/outdoors.ls", "test/scene3d/events/OutdoorGardenFogWindWaterAndCascades.json", 20},
-{"MeadowRestoresInitialMultisampleCoverage", "test/demo/procart/meadow.ls", "test/scene3d/events/MeadowRestoresInitialMultisampleCoverage.json", 11},
 
 {"ParticlesCpuEmittersKeepSeededMotionAcrossReplayAndRetainedFrames", "test/scene3d/particles-cpu.html", "test/scene3d/events/ParticlesCpuEmittersKeepSeededMotionAcrossReplayAndRetainedFrames.json", 16},
 {"ParticlesGpuEmittersCopyDeviceQueriesAndReplayWithoutCpuPoses", "test/scene3d/particles-cpu.html", "test/scene3d/events/ParticlesGpuEmittersCopyDeviceQueriesAndReplayWithoutCpuPoses.json", 18},

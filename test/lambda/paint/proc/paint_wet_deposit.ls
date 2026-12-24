@@ -1,5 +1,5 @@
 // Transferring a dry watercolor sheet changes both owners once and preserves snapshots (PE9, S9.1.2).
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 import paint: lambda.paint
 let Sheet = wc.Sheet
 pn main() {

@@ -2,7 +2,7 @@
 // they hop clear of its path, wait for it to pass, and step back onto the loop.
 import u: .util
 import city: .city
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 
 pub let INSET = city.ROAD + 2.5                  // the loop runs mid-sidewalk
 pub let SIDE = city.PITCH - 2.0 * INSET

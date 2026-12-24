@@ -4,7 +4,7 @@
 // that suits the bend ahead and follows whatever is in front of it, the player included.
 import u: .util
 import roads: .roads
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 import city: .city
 
 let KEY = rng.key([city.SEED, "route"])

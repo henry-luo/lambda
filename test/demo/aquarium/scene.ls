@@ -1,5 +1,5 @@
 import s: lambda.scene
-import geometry: ~~.scene3d._geometry
+import geometry: lambda.scene.mesh
 import model: .model
 
 fn material(color,opacity=1.0) any^ => s.material('lambert',{color:color,opacity:opacity,side:'double'})

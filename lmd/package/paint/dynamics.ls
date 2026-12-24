@@ -3,7 +3,7 @@
 // drive a small state machine that emits a dab whenever enough distance or time accumulates.
 // Written from libmypaint's documented model and its brushsettings.json table (ISC, read
 // 2026-11-09); no libmypaint code is used. Names, defaults and input ranges follow that table.
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 import table: lambda.paint.table
 
 pub let INPUTS = ['pressure', 'speed1', 'speed2', 'random', 'stroke', 'direction', 'tilt_declination',

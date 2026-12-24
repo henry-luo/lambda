@@ -1,6 +1,6 @@
 // visual demo: open with ./lambda.exe view test/demo/scene3d/ringworld.ls
 import s: lambda.scene
-import geometry: ._geometry
+import geometry: lambda.scene.mesh
 import navigation: ._navigation
 import dom
 import camera: lambda.scene.camera

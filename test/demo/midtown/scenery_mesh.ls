@@ -3,7 +3,7 @@
 // towers and rotors, the lighthouse, sea rocks and sailboats. Modelled at the origin facing +Z.
 import u: .util
 import m: .mesh
-import prim: lambda.procart.primitive
+import prim: lambda.scene.mesh
 import shapes: lambda.scene.shape
 import t: lambda.scene.transform
 

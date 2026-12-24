@@ -11551,11 +11551,20 @@ static Type* direct_field_result_type(Transpiler* tp, AstNode* object,
     return set_type_any(tp, ANY_MEMBER_SHAPE);
 }
 
+enum MathConstant { MATH_CONST_NONE, MATH_CONST_MAX_INT, MATH_CONST_PI, MATH_CONST_E };
+
+static MathConstant math_constant_kind(StrView name) {
+    if (strview_equal(&name, "max_int")) return MATH_CONST_MAX_INT;
+    if (strview_equal(&name, "pi")) return MATH_CONST_PI;
+    if (strview_equal(&name, "e")) return MATH_CONST_E;
+    return MATH_CONST_NONE;
+}
+
 // The constant a `math.` member names, or NULL when it names none.
 static Type* direct_math_constant(Transpiler* tp, StrView name) {
-    double value = 0.0;
-    bool is_float = false;
-    if (name.length == 7 && memcmp(name.str, "max_int", 7) == 0) {
+    MathConstant kind = math_constant_kind(name);
+    if (kind == MATH_CONST_NONE) return NULL;
+    if (kind == MATH_CONST_MAX_INT) {
         // keep the named math constant on the same literal lane as the shared
         // literal lane; otherwise overflow checks reject INT53_MAX (D2.2.2).
         TypeInt64* constant = (TypeInt64*)alloc_type(tp->pool,
@@ -11567,14 +11576,7 @@ static Type* direct_math_constant(Transpiler* tp, StrView name) {
         constant->const_index = tp->const_list->length - 1;
         return (Type*)constant;
     }
-    if (name.length == 2 && memcmp(name.str, "pi", 2) == 0) {
-        value = 3.14159265358979323846;
-        is_float = true;
-    } else if (name.length == 1 && name.str[0] == 'e') {
-        value = 2.71828182845904523536;
-        is_float = true;
-    }
-    if (!is_float) return NULL;
+    double value = kind == MATH_CONST_PI ? 3.14159265358979323846 : 2.71828182845904523536;
     TypeFloat* constant = (TypeFloat*)alloc_type(tp->pool,
         LMD_TYPE_FLOAT, sizeof(TypeFloat));
     constant->double_val = value;
@@ -15829,21 +15831,19 @@ static void direct_complete_function(Transpiler* tp, SourceSpan span,
 
 static bool append_shipped_package_module_path(StrBuf* path, StrView module) {
     if (!strview_starts_with(&module, "lambda.") ||
-            strview_starts_with(&module, "lambda.math.") ||
             strview_starts_with(&module, "lambda.sys.")) {
         return false;
     }
 
-    // A shipped io leaf must not shadow an exact built-in io export.
-    if (strview_starts_with(&module, "lambda.io.")) {
-        StrView leaf = strview_sub(&module, strlen("lambda.io."), module.length);
+    // D9.3.4: a shipped child package must not shadow an exact built-in export.
+    bool math_child = strview_starts_with(&module, "lambda.math.");
+    if (math_child || strview_starts_with(&module, "lambda.io.")) {
+        size_t prefix = math_child ? strlen("lambda.math.") : strlen("lambda.io.");
+        StrView leaf = strview_sub(&module, prefix, module.length);
         if (!memchr(leaf.str, '.', leaf.length)) {
-            StrBuf* builtin_name = strbuf_new();
-            if (!builtin_name) return false;
-            strbuf_append_str(builtin_name, "io_");
-            strbuf_append_str_n(builtin_name, leaf.str, leaf.length);
-            bool collision = is_sys_func_name(builtin_name->str, (int)builtin_name->length);
-            strbuf_free(builtin_name);
+            if (math_child && math_constant_kind(leaf) != MATH_CONST_NONE) return false;
+            bool collision = false;
+            lookup_builtin_module_member(math_child ? "math" : "io", &leaf, -1, &collision);
             if (collision) return false;
         }
     }

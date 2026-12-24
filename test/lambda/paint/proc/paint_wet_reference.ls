@@ -1,5 +1,5 @@
 // Reference values for Radiant wet-step parity (PT14, PE9). The native fixture uses the same sheet.
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 let Sheet = wc.Sheet
 pn main() {
     let w = 32, h = 24, n = w * h

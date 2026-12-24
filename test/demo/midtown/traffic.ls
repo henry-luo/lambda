@@ -4,7 +4,7 @@
 // junction (i, j) or turning through it; its pose is a pure function of that progress.
 import u: .util
 import city: .city
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 
 pub let CYCLE = 25.0
 pub let GREEN = 10.0

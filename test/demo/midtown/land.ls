@@ -6,8 +6,8 @@
 // are one water surface at SEA (Lambda_Demo_Midtown_Open_Road OR2, OR4).
 import u: .util
 import city: .city
-import rng: lambda.procart.rng
-import noise: lambda.procart.noise
+import rng: lambda.math.rng
+import noise: lambda.math.noise
 
 pub let SEA = -1.2
 // the near grid: 10 m cells over the drivable region

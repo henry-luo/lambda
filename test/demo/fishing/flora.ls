@@ -5,9 +5,9 @@
 // Colours are linear light in the vertices; every buffer is {positions, normals, colors, indices}.
 import shape: lambda.scene.shape
 import t: lambda.scene.transform
-import noise: lambda.procart.noise
-import prim: lambda.procart.primitive
-import rng: lambda.procart.rng
+import noise: lambda.math.noise
+import prim: lambda.scene.mesh
+import rng: lambda.math.rng
 import m: ~~.midtown.mesh
 import u: ~~.midtown.util
 import w: .world

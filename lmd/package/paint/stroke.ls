@@ -11,7 +11,7 @@ import brush: lambda.paint.brush
 import dynamics: lambda.paint.dynamics
 import table: lambda.paint.table
 import surface: lambda.paint.surface
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 import radiant
 
 pub let COLUMNS = table.COLUMNS

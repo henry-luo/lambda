@@ -2,7 +2,7 @@
 // turned into scene3d buffer geometry. Faces wind counter-clockwise seen from outside. People are
 // modelled facing +Z with the ground at y = 0; car bodies live in mod_car_mesh, trees in mod_scenery_mesh.
 import s: lambda.scene
-import prim: lambda.procart.primitive
+import prim: lambda.scene.mesh
 import v: lambda.scene.camera
 import t: lambda.scene.transform
 import u: .util

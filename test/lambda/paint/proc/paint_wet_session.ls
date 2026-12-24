@@ -1,6 +1,6 @@
 // Interactive watercolor frames, simulation and history (PT10, S9.1.2, D7.6.4).
 import paint: lambda.paint
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 
 pn main() {
     let brush = paint.brush({size:8.0, hardness:1.0, amount:0.5})^

@@ -7,7 +7,7 @@ import resources: ~~.resources
 import model: .model
 import ui: .ui
 import present: .present
-import watercolor: lambda.procart.watercolor
+import watercolor: lambda.paint.watercolor
 
 let BASE = url_resolve(resources.entry_uri()^, ".")
 let BRUSHES = model.palette(BASE)^

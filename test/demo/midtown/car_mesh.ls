@@ -4,7 +4,7 @@
 // facing +Z with the ground at y = 0, sized to mod_traffic.KINDS (and the player to mod_vehicle.SPEC).
 import u: .util
 import m: .mesh
-import prim: lambda.procart.primitive
+import prim: lambda.scene.mesh
 
 // ---- the loft: sections are {z, pts} with pts the right half of a ring, bottom centre to top centre
 // ([x, y] pairs); each ring is closed by mirroring. Normals come from the neighbouring points.

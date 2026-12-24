@@ -18,8 +18,8 @@ import cam: .camera
 import land: .land
 import roads: .roads
 import shapes: lambda.scene.shape
-import noise: lambda.procart.noise
-import rng: lambda.procart.rng
+import noise: lambda.math.noise
+import rng: lambda.math.rng
 import ls: .land_scene
 import scenery: .scenery
 import metropolis: .metropolis

@@ -2,7 +2,7 @@
 // (one cell per 4 m bay and 3.5 m storey); each has a twin emission map of lit windows for night.
 // Image rows run top to bottom; texture v = 0 is the bottom row, so v climbs with the wall.
 import fx: lambda.scene.effects
-import rng: lambda.procart.rng
+import rng: lambda.math.rng
 import city: .city
 
 let KEY = rng.key([city.SEED, "textures"])

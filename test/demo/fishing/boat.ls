@@ -9,7 +9,7 @@ import physics: lambda.physics
 import shape: lambda.scene.shape
 import t: lambda.scene.transform
 import v: lambda.scene.camera
-import prim: lambda.procart.primitive
+import prim: lambda.scene.mesh
 import m: ~~.midtown.mesh
 import u: ~~.midtown.util
 import w: .world

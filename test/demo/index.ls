@@ -12,8 +12,6 @@ let EXE = sys.proc.self.argv[0]
 // the catalog of `lambda demo` (LAMBDA_DEMOS in lambda/main.cpp), in showcase order;
 // `cat` files each demo under one CATEGORIES entry and `sub` is its store subtitle
 let DEMOS = [
-    {name: "procart", title: "Procart", cat: "science", sub: "Procedural generation",
-     blurb: "Shape trees, explore recursive forms, or compose seeded meadows, terrain and patterns."},
     {name: "chart", title: "Charts", cat: "science", sub: "Data visualization",
      blurb: "Dashboards, 3D surfaces and graphs, all live."},
     {name: "scene", title: "Scene3D", cat: "science", sub: "Interactive 3D",

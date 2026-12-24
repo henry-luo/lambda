@@ -590,14 +590,14 @@ class LambdaMirMvpTests(unittest.TestCase):
         names = ("archive_input", "zip_jar", "zip_errors", "proc/zip_output",
                  "proc/element_prepared_parts", "proc/proc_pdf_maps",
                  "pdf/phase37_page_content_stream_data", "proc/archive_output",
-                 "music/music_gc_roots", "scene3d/invalid", "procart/wfc_native",
+                 "music/music_gc_roots", "scene3d/invalid", "math/wfc_native",
                  "input_markdown_edit", "input_markdown_emoji")
         self.check_gc_fixtures(ROOT / "test/lambda" / (name + ".ls") for name in names)
 
     def test_producer_carrier_transports(self):
         names = ("mvp/mir_mvp_producer_transport", "match_expr", "raise_non_error",
                  "proc/handler_results", "graph_d2_routing", "graph_transform_html",
-                 "graph_transform_input", "input_markdown_mermaid", "procart/animal_surfaces")
+                 "graph_transform_input", "input_markdown_mermaid", "scene3d/butterfly_atlas")
         self.check_gc_fixtures(ROOT / "test/lambda" / f"{name}.ls" for name in names)
 
     def test_procedure_and_pointer_result_contracts(self):

@@ -39,7 +39,7 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 23. [archive — Web archiving](#23-archive--web-archiving)
 24. [mail — Mail sync and store](#24-mail--mail-sync-and-store)
 25. [oauth — Sign-in for native apps](#25-oauth--sign-in-for-native-apps)
-26. [procart — Procedural art](#26-procart--procedural-art)
+26. [Procedural generation](#26-procedural-generation)
 27. [scene — Native scenes](#27-scene--native-scenes)
 28. [color — Pure color utilities](#28-color--pure-color-utilities)
 29. [pptx — PowerPoint import](#29-pptx--powerpoint-import)
@@ -73,17 +73,14 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 | `scene.blender` | `lambda.scene.blender` | Headless modeling and Radiant preview | Blender 4.5-style mesh and scene authoring, evaluated modifier stacks and GLB export. See [Blender scene authoring](#blender-scene-authoring) | `lambda run` on an authoring script |
 | `scene3d.runtime` | `lambda.scene.runtime` | Initial native coordinator | Live scene play/pause, bounded fixed stepping, authored-state seek/reset, time scale and runtime snapshots; see [runtime controls](#live-runtime-controls) | Event handlers in `lambda view` |
 | `scene3d.viewer` | `lambda.scene.viewer` | Native macOS profile | Retained pointer, keyboard and toolbar camera controls over a Scene3D DOM node (**D9.5.6**) | Lambda Scene3D demo views |
-| `scene3d.outdoor` | `lambda.scene.outdoor` | Native macOS profile | Fog, thin-foliage lighting, shared lit wind and physical ripple-water helpers; see [Outdoor Scene3D](Lambda_Scene3d_Outdoor.md) | `lambda view test/demo/scene3d/outdoors.ls` |
+| `scene3d.outdoor` | `lambda.scene.outdoor` | Native macOS profile | Fog, thin-foliage lighting, shared lit wind and physical ripple-water helpers; see [Outdoor Scene3D](Lambda_Scene3d_Outdoor.md) | Homer Procart Outdoor Study |
 | `scene3d.effects` | `lambda.scene.effects` | Native macOS profile | Five animated GLSL image effects, raster/SVG textures and generated SVG sources; see the [effects guide](Lambda_Scene3d_Effects.md) | `lambda demo scene3d` → Make waves |
 | `scene.motion` | `lambda.scene.motion`, `lambda.scene.motion.humanoid` | Experimental character profile | FBX and BVH characters in one `<character>` schema: humanoid roles, retargeting, clip operations, mannequins and controller playback in `<scene>`; see [§22](#22-scenemotion--character-animation) | `input(path, {type: 'character'})`; `lambda view` on a script |
 | `physics` | `lambda.physics`, `lambda.physics.scene` | Experimental 3D rigid-body profile | Native primitive/convex dynamics, joints, capsule movement, physical bones and live ragdoll handoff/recovery/replay; mesh/heightfield environments, queries, batch simulation and trajectory analysis. See [Physics](Lambda_Physics.md). | `lambda demo scene3d` |
 | `navigation` | `lambda.navigation` | Native graph/grid/surface navigation | Pure versioned descriptions and bounded weighted A* in 2D/3D, filters, diagonal clearance and separate partial/budget outcomes. `lambda.navigation.scene` adds live cached assets, atomic edits and generation checks through the existing Radiant host boundary (S12.1.1v3 / D5.5.2 / D9.5.6). Triangulated surfaces add grounded funnel paths; 3D cell bakes add radius/headroom/step clearance and compatible-profile queries. Source-selected background bake jobs support cancellation, generation-checked publication and saved compiled cells with provenance. The polygon profile merges clear cells into convex regions and uses grounded portal/funnel paths. Explicit links retain projected action endpoints, clearance, costs and traversal indices, with live connectivity edits over retained bakes. Baked-surface capsule agents now use the shared scene clock, fair path budgets, controller feedback, explicit link handoff and bounded priority-aware local avoidance. Bounded dirty-tile jobs reuse raw clearance cells and publish immutable, generation-checked domains. Broader agent profiles remain pending. See [Navigation](Lambda_Navigation.md). | `test/lambda/navigation/paths.ls` |
-| `procart` | `lambda.procart`, `lambda.procart.{rng,noise,field,sample,geom,grid,lsystem,text,wfc,terrain,adapt}` | Library with native batch kernels | Deterministic procedural art: keyed randomness, value/Perlin/simplex/cellular noise with fractals and domain warp, scalar fields, Poisson and low-discrepancy sampling, Delaunay/Voronoi/hull/Lloyd, caves, dungeons and mazes on tile grids, L-systems with a turtle, Tracery-style text grammars and Markov names, wave function collapse, eroded terrain with rivers and biomes, and image/chart/Scene3D/SVG adapters; see [§26](#26-procart--procedural-art) | None; import from a Lambda script |
-| `procart.scene` | `lambda.procart.{scene,adjust,primitive,rules,schema}` | Library | Stored drawing grammar: nine primitives, inherited transforms/colors, weighted recursive rules, cumulative repetition, global limits and caller-registered semantic objects; see [§26](#26-procart--procedural-art) | Procart → Form studies |
-| `procart.plant` | `lambda.procart.{plant,apex,turtle3d,plant_schema}` | Library | Per-level tree architecture, directional growth, tapered branches, instanced leaves, shared-skeleton LODs and parametric L-system plants; see [§26](#26-procart--procedural-art) | Procart → Tree studio |
-| `procart.environment` / `procart.herb` | `lambda.procart.environment`, `lambda.procart.herb` | Library | Global solar/weather data, responsive flowers, reeds and rooted wind; see [§26](#26-procart--procedural-art) | Procart → Meadow |
-| `procart.surface` | `lambda.procart.surface` | Library | Reusable seeded surface patterns, role bindings, leaf/branch UVs and object-space texture atlases; see [§26](#26-procart--procedural-art) | Procart → Form studies → Grain, bark & veins |
-| `procart.watercolor` | `lambda.procart.watercolor` | Library with procedures | Curtis et al.'s watercolor simulation, ported from Washes: water flow over a paper height field, pigment transport, adsorption and granulation, edge darkening, drying and Kubelka-Munk glazing; see [§26](#26-procart--procedural-art) | Procart → Watercolor |
+| `math` children | `lambda.math.{rng,noise,field}` | Library | [Keyed randomness, noise and scalar fields](#26-procedural-generation) | Import from a script |
+| `graph.lsystem` | `lambda.graph.lsystem` | Library | Recursive rewriting and turtle graphics | TikZ |
+| `paint.watercolor` | `lambda.paint.watercolor` | Library | Pigment transport, paper and glazing | Paint |
 | `color` | `lambda.color` | Library | Shared hex/RGB/RGBA parsing, HSV conversion and byte-quantized RGB hex formatting; see [§28](#28-color--pure-color-utilities) | Used by slides, UI palettes and procedural art |
 | `io.path` | `lambda.io.path` | Library | Pure lexical path operations, including resolution and caller-supplied home expansion | Finder and Word document opening |
 | `music` | `lambda.music` | Experimental notation and MIDI profile | Native MusicXML/MXL, SVG sheet music, SMF import/export and SoundFont playback; see [MusicXML and MIDI](Lambda_Music.md) | `lambda view test/music/_player.ls` |
@@ -156,7 +153,7 @@ The `lambda.*` root is reserved for everything Lambda ships (D9.3.4). Shipped pa
 | `lambda.sys.<name>` | A system function, reachable even when a script shadows its name (S17.2.1, S17.2.2) |
 
 - **Name an existing module.** There is no implicit directory index, so `import chart: lambda.chart` fails with E217; write `lambda.chart.chart`. `lambda.slide` has an explicit `package/slide.ls` entry file.
-- **`lambda.doc.*` groups document packages and the bundled viewer.** Math, PDF and LaTeX live in `package/doc/{math,pdf,latex}/`, matching their `lambda.doc.*` imports (D9.3.4). The viewer and its resources live in `package/doc/`. `lambda.math` remains the built-in math module.
+- **`lambda.doc.*` groups document packages and the bundled viewer.** Math, PDF and LaTeX live in `package/doc/{math,pdf,latex}/`, matching their `lambda.doc.*` imports (D9.3.4). The viewer and its resources live in `package/doc/`. `lambda.math` remains the built-in math module. Its script children include `lambda.math.rng`, `lambda.math.noise` and `lambda.math.field` (see [§26](#26-procedural-generation)).
 - **An alias is a binding name**, so it can be neither a keyword nor `lambda` itself (S16.10.1v2). Choose another alias for the `edit` package:
 
 ```lambda error=E100
@@ -2298,242 +2295,22 @@ pn main() {
 
 A provider is `{authorize_url, token_url, scope, params}`, plus `userinfo_url` for `userinfo`, where `params` are extra authorization parameters. A client is `{id, secret}`, the app's registration with the provider. Google requires a secret even for desktop clients, while a Microsoft public client has none; a null secret is not sent. The verifier and `state` come from `uuid()`, and the challenge from `hash`. Keep refresh tokens in [`lambda.io.secret`](Lambda_Sys_Func.md#lambdaiosecret).
 
-## 26. procart — Procedural art
+## 26. Procedural generation
 
-`lambda.procart` builds content from a seed instead of by hand: noise for terrain and textures, scalar fields, and the random choices behind them. Every function is a pure `fn` (S12.1.1v3), so the same seed always gives the same result. Exact-tier functions give bit-identical results on every platform and execution tier, because they use only integer operations and correctly rounded arithmetic. The tolerance-tier exceptions are `rng.normal`, `rng.exponential`, free-angle L-system turtles and Lloyd relaxation (design: [Lambda_Pkg_Proc_Art.md](../vibe/Lambda_Pkg_Proc_Art.md) PG2). The modules below retain Lambda references; native batch kernels accelerate WFC, Delaunay and hydraulic erosion. The showcase `./lambda.exe demo procart` builds a whole world from one seed, with Voronoi districts and an optional latitude/altitude climate.
-
-The package was renamed to `lambda.procart`; update former `lambda.procgen`
-imports to this path. Its facade and module names retain their existing APIs.
-The [Meadow demo](../test/demo/procart/meadow.ls) loads a separate Mark document
-with semantic `group`, `flower`, `tree`, `stone` and `grass` objects. Its
-[stored-scene schema](../vibe/Lambda_Pkg_Proc_Art.md#pg11--stored-procedural-art)
-is implemented in the demo; the resolver and botanical generators are not yet
-package exports.
-
-**Drawing grammar (P7).** `lambda.procart.scene` adds `normalize(document,
-registry={})`, `expand(document,registry={})` and
-`to_scene3d(model,presentation={})`. Version-2 `<procart>` documents contain
-resources, groups, primitives, rule calls and semantic objects. Supported
-primitives are `box`, `grid`, `sphere`, `line`, `point`, `triangle`, `mesh`,
-`cylinder` and `tube`. Common `scale`, `position`, degree-based `rotate`, `hue`,
-color and opacity adjustments inherit through groups and calls. Existing
-`rotation` remains radians and is exclusive with `rotate`.
+The built-in `math` module and shipped math packages can be used together (D9.3.4, S16.9.8).
+The former Procart workshops and the generators for terrain, drawing, plants, animals and avatars now live in Homer Procart.
+For procedural generation in Lambda, import the modules directly.
 
 ```lambda
-import art: lambda.procart.scene
-let design = <procart version:2,seed:2026,settings:{max_depth:16,max_objects:1000},
-    <resources>;
-    <repeat id:"ribbon",count:12,step:{position:[0.5,0.1,0.0],rotate:12,scale:0.95,hue:10},color:"#cc744f",
-        <box scale:[0.9,0.1]>>>
-let model = art.expand(design)^;
-art.to_scene3d(model)
+import rng: lambda.math.rng
+import noise: lambda.math.noise
+import field: lambda.math.field
+import lsystem: lambda.graph.lsystem
+
+let samples = noise.field(noise.make(rng.key(42)^, {octaves: 3})^, 64, 32);
+field.normalize(samples);
+lsystem.expand("F", {F:"F+F-F"}, 3)^
 ```
-
-`expand` returns `{resources,parts,stats,seed,settings}`. Each part retains its
-source identity, geometry reference, matrix, final color and opacity. The
-adapter batches instances; presentation accepts camera options, lights,
-background, viewport dimensions and mesh options. Root `settings` controls
-`max_depth`, `min_size`, `max_size`, `max_objects`, `max_vertices`, `max_steps`, `max_surface_pixels`
-and per-kind primitive defaults. Depth/size limits retire branches and report
-statistics; work-budget overflow raises an error.
-
-Semantic recipes require a caller-supplied registry keyed by
-`generator@version`, with `{validate,generate}` functions. The
-[Form studies demo](../test/demo/procart/grammar.ls) provides adapters using the
-existing botanical/mineral generators. The standalone envelope is
-`lmd/package/procart/schema.ls`; runtime admission also checks attributes,
-references, versions, defaults and budgets (**S11.4.6**). The complete contract
-is [PG12](../vibe/Lambda_Design_Procart.md#9-p7--composable-drawing-grammar).
-
-Recursive rules declare a `name`, and invocation uses that name as the tag:
-
-```lambda
-import art: lambda.procart.scene
-let design = <procart version:2,seed:2026,settings:{max_depth:24},
-    <resources
-        <rule name:"R1",
-            <variant name:"continue",
-                <R1 id:"next",position:[0.9,0,0],rotate:[0,6,6],scale:0.99,saturation:0.99>;
-                <sphere scale:2>>>>;
-    <R1 id:"start",color:"#77a955">>;
-art.to_scene3d(art.expand(design)^)
-```
-
-Each rule invocation chooses one named variant using its weight (default 1)
-and seeded key. Variant names determine stable ordering and random identity.
-Optional drawing-node `id` attributes identify instances; recipes and geometry
-prototypes retain required reference IDs. Rule names are case-sensitive and
-cannot shadow built-in tags. The structural schema checks the fixed envelopes;
-the expander checks document-defined drawing tags and their attributes,
-references and descendants (**S11.4.6**). Naming contract: [PG12.11](../vibe/Lambda_Design_Procart.md#911-definition-names-and-direct-invocation-tags-pg1211).
-
-**Plant architecture (P8).** `lambda.procart.plant` separates growth from mesh
-detail. `skeleton(key,parameters={})` returns branches with parent IDs, levels,
-centerlines and radii, plus oriented leaf attachments. Per-level parameters
-control length, radius, child count, attachment start, angle, taper, sections,
-gnarliness, spiral twist and child-length falloff. `leaves` controls count per
-terminal branch, dimensions, placement, angle, size variance, broad/needle/maple shape
-and palette; `force:{direction,strength}` bends growth toward a fixed direction
-in specimen coordinates.
-
-```lambda
-import plant: lambda.procart.plant
-import rng: lambda.procart.rng
-import art: lambda.procart.scene
-let architecture = plant.skeleton(rng.key(2026), {
-    levels:[{length:3.5,radius:0.18,children:5},
-            {length:1.2,radius:0.05,children:0,angle:55}],
-    leaves:{count:18}, force:{direction:[0,1,0],strength:0.1}})^
-let models = plant.lods(architecture, [
-    {segments:10},
-    {segments:5,section_stride:3,leaf_stride:3,leaf_scale:1.45}])^;
-art.to_scene3d(models[0], {position:[8,6,10],target:[0,2,0]})
-```
-
-`mesh(skeleton,detail={})` and `lods(skeleton,details)` return ordinary Procart
-models with `resources`, `parts`, `stats`, `skeleton` and `detail`. Lower detail
-preserves branch endpoints and selects a stable leaf subset; it never reruns
-growth. `generate(key,parameters={})` combines skeleton creation and default
-meshing. Automatic camera-distance switching is left to the application.
-
-`architecture(document)` reads a standalone literal `<tree version:1,
-generator:"plant.tree",generator_version:1,seed:2026,parameters:{...}>` with no
-children; `from_document(document,detail={})` also meshes it. The structural
-schema is `lmd/package/procart/plant_schema.ls`; runtime admission checks the
-generator version and parameter ranges (**S11.4.6**). `plant.registry()` supplies
-`plant.tree@1` and `plant.apex@1` handlers for semantic tree recipes in P7 scenes.
-Standalone specimens derive their key directly from the seed, while composed
-instances follow the scene hierarchy. All four saved presets are in the
-[Tree studio](../test/demo/procart/trees.ls).
-
-**Reusable surfaces (P9).** P7 documents may store `<pattern>` resources and bind
-them to whole objects with `surface`, or generated roles with `surfaces`:
-
-```lambda
-import art: lambda.procart.scene
-import plant: lambda.procart.plant
-let design=<procart version:2,seed:2026,
- <resources
-  <pattern id:"bark-grain",generator:"bark",version:1>
-  <pattern id:"veins",generator:"leaf-veins",version:1,
-      parameters:{colors:["#e9ecb9","#719653"],frequency:7,width:0.025}>
-  <recipe id:"oak",kind:"tree",generator:"plant.tree",version:1,parameters:{}>>;
- <tree recipe:"oak",surfaces:{
-     bark:{pattern:"bark-grain",mapping:"branch",roughness:0.95},
-     leaf:{pattern:"veins",mapping:"leaf",resolution:128}}>>;
-art.to_scene3d(art.expand(design,plant.registry())^)
-```
-
-Version-1 generators are `noise`, `stripes`, `marble`, `bark` and `leaf-veins`.
-Parameters include two opaque `colors`, `frequency`, `warp` and `width`.
-Optional pattern `seed` pins appearance independently of the scene seed.
-Bindings accept `pattern`, `mapping`, coordinate `scale`/`offset`, texture
-`resolution` (8–256), and scalar `roughness`/`metalness`. `surface:"id"` is a
-shorthand. Bindings inherit through groups/rules; role bindings take precedence.
-`surface:null` clears the whole-object fallback and `surfaces:{leaf:null}` clears
-that role including the fallback. Admission checks types, references and budgets
-(**S11.4.6**); explicit-null overrides use name membership (**S8.1.1v2**).
-
-`leaf` coordinates cross the blade and run base-to-tip; `branch` coordinates wrap
-the bark and follow original skeleton distance, preserving retained rings across
-detail settings. `uv` uses existing UVs; `object` samples local buffer positions
-and bakes an atlas. Missing coordinates or incompatible organ roles raise errors.
-Nonidentity UV scale/offset requires explicit buffer UVs. Object mapping also
-requires an explicit buffer, with at most 4,096 triangles. Pattern RGB multiplies
-the object's final material tint; opacity stays independent.
-
-Unique jobs share baked PNG resources and consume `max_surface_pixels` (default
-262,144; host cap 1,048,576), plus `max_vertices` for mapped geometry copies.
-Stats add `surface_pixels` and `surface_textures`. Native rendering uses existing
-Scene3D standard materials; color patterns and scalar material properties are
-supported. Normal maps, displacement and attached moss/thorn geometry are later
-work. The saved [surface study](../test/demo/procart/samples/surfaces.mark) shows
-stones, bark and leaves; [PG14](../vibe/Lambda_Design_Procart.md#11-p9--reusable-surface-patterns-pg14)
-defines the complete schema and coordinate contracts.
-
-`lsystem.derive(axiom,rules,order,options={})` adds contextual parametric
-productions: a rule callback receives `(module,{left,right,index,generation,key})`.
-Neighbours come from the previous generation, including bracket tokens;
-replacements are simultaneous. `options` accepts `seed`, a raw `key`, and
-`max_symbols` (at most 100,000). Existing `lsystem.expand` and the 2D turtle
-retain their contracts. The new spatial turtle starts along +Y:
-
-```lambda
-import lsys: lambda.procart.lsystem
-import turtle: lambda.procart.turtle3d
-import plant: lambda.procart.plant
-import art: lambda.procart.scene
-let modules = lsys.derive([["Bud",1.2]], {
-    Bud:(m,context)=>[["F",m[1],0.03],"[",["&",35],"L",
-                     ["Bud",m[1]*0.7],"]",["/",137.5],"L"]}, 4)^
-let architecture = turtle.skeleton(modules,{radius:0.08})^;
-art.to_scene3d(plant.mesh(architecture)^)
-```
-
-`turtle3d.skeleton` accepts `F(length,tip_radius)`, `f(length)`, yaw `+/-`,
-pitch `&/^`, roll `/` and backslash, `|`, radius `!`, leaf `L(length,width)`
-and bracketed state. Commands are strings or arrays such as `["F",1.2,0.03]`;
-angles use degrees. Options set the initial position, step, angle, radius,
-colors, leaf dimensions and force. Unsupported developmental symbols draw
-nothing. `apex.skeleton(key,parameters={})` supplies a bounded, versioned bud
-model with numeric generation/decay/phyllotaxis controls. It uses the same
-turtle and mesher. Contracts and limits: [PG13](../vibe/Lambda_Design_Procart.md#10-p8--plant-architecture-and-developmental-models-pg13).
-
-```lambda
-import rng: lambda.procart.rng
-import noise: lambda.procart.noise
-import field: lambda.procart.field
-import adapt: lambda.procart.adapt
-
-let world = rng.key(2026)
-let gen = noise.make(rng.derive(world, "height"), {kind: 'simplex', octaves: 5, frequency: 1.0 / 40.0})^
-// a falloff mask turns the noise into an island
-let land = field.normalize(noise.field(gen, 96, 64)) * 1.2 - field.radial(96, 64) * 0.7
-let picture = adapt.image(field.normalize(land), adapt.terrain())^
-rng.pick(rng.derive(world, "name"), ["Ardent", "Brume", "Cinder"])
-```
-
-**Environment and responsive plants (P10 / PG15).** One optional global
-`<environment>` child supplies latitude (degrees north), altitude (metres), day
-of year (1..365), local solar `time` (0..24), `humidity` (0..1), weather
-(`sunny`, `cloudy`, `rainy`, `foggy`, `windy`), `wind_speed` (m/s),
-`wind_direction` (degrees clockwise from north, blowing toward that bearing),
-and `lighting:{sun,sky,ambient}` multipliers. The same element works in the
-Meadow demo. Conditions are stored data and pure samples (**S12.1.1v3**).
-
-```lambda
-import art: lambda.procart.scene
-import herbs: lambda.procart.herb
-let source=<procart version:2,seed:2026,
-    <resources <recipe id:"gold",kind:"flower",generator:"plant.herb",version:1,
-        parameters:{species:"sunflower",height:1.7}>>;
-    <environment latitude:45.0,altitude:120.0,day:172,time:9.0,weather:"windy">;
-    <flower recipe:"gold">>;
-art.to_scene3d(art.expand(source,herbs.registry())^)
-```
-
-`environment.normalize` admits an attribute map or element, `description`
-creates a saved element, `from_document` reads it, and `sample` resolves solar
-coordinates and weather. `lights` lowers the sampled lighting; `response`
-returns species opening, head direction, humidity droop and flexibility.
-`wind` gives a deterministic rooted quaternion at a time in seconds;
-`wind_track` emits an eight-second native track using that sampler.
-
-`herb.generate(key,parameters,environment_sample=null,frame=identity)` returns
-shared resources and organ parts. `plant.herb@1` supports sunflower, water-lily,
-daisy, poppy and cosmos through `<flower>`, and reed through `<grass>`.
-Parameters: `species`, `height`, `size`, `petals`, `petal`, `center`, `leaf`,
-`stem`. Sunflower heads artistically track the sun; day-flowering lilies close
-at night and partly in rain. Seeded stature and placement remain stable when
-conditions change. Registered generators receive `environment` and `frame`.
-
-With nonzero wind, `to_scene3d` emits rooted plant groups and existing native
-animation clips. `motion:false` in presentation stops autoplay. Explicit
-presentation lights/background override the environment. Drawing primitives
-and stones remain static. The [expanded Meadow](../test/demo/procart/meadow.ls)
-adds a pond, six flower varieties and weather controls that preserve its camera.
-This is an illustrative weather/plant model. Units, defaults, limits and scope:
-[PG15](../vibe/Lambda_Design_Procart.md#12-p10--environment-and-a-living-meadow-pg15).
 
 **Keyed randomness.** A random value is a hash of a `u64` key, and keys are derived by name, so nothing threads seed state through the code. Results do not depend on evaluation order, and adding a draw does not shift the others.
 
@@ -2548,137 +2325,31 @@ This is an illustrative weather/plant model. Units, defaults, limits and scope:
 
 **Noise.** `noise.make(key, spec)` prepares a generator, and `noise.sample(gen, x, y)`, `noise.sample3(gen, x, y, z)` and `noise.field(gen, width, height)` evaluate it. Spec fields: `kind` (`'simplex'` default, `'perlin'`, `'value'`, `'white'`, `'cellular'`), `frequency` (default 1/32), `fractal` (`'none'`, `'fbm'`, `'ridged'`, `'billow'`; giving `octaves` defaults it to `'fbm'`), `octaves` (1–16), `lacunarity` (2.0), `gain` (0.5), and for cellular noise `cell` (`'f1'`, `'f2'`, `'f2-f1'`), `metric` (`'euclidean'`, `'manhattan'`, `'chebyshev'`) and `jitter` (1.0). `warp: {amplitude, frequency}` offsets each sample point by simplex noise first. An unknown kind or fractal, or bad octaves, raises an error. `period: [px, py]` (or `[px, py, pz]` for 3D) makes the complete generator tile at those positive world-coordinate lengths, including warp and fractals. Periodic sampling blends four translated samples in 2D or eight in 3D with a quintic weight. The point kernels (`noise.value2`, `perlin2`, `simplex2`, `cellular2`, `white2` and their `3` forms) take a table from `noise.table(key)`.
 
-**Sampling** returns `[x, y]` points in a `{width, height}` domain. `sample.poisson(key, {width, height, radius, attempts?})` keeps every pair at least `radius` apart and fills the domain nearly maximally. Optional `density` is a field in [0,1], bilinearly sampled over the domain: zero forbids points, otherwise local radius is `min(max_radius, radius / sqrt(density))`. Each pair respects the larger local radius. `max_radius` defaults to four times `radius` and may be at most sixteen times it. `sample.jitter(key, {width, height, cell, jitter?})` places one point per cell. `sample.halton(key, n, domain)` and `sample.r2(key, n, domain)` are low-discrepancy sequences shifted by the key, and `sample.radical_inverse(i, base)` is the underlying digit reversal. `sample.best_candidate(key, {width, height, count, candidates?})` is Mitchell's blue noise, and `sample.weighted(key, field, n)` draws points with density proportional to a field.
-
-**Geometry.** `geom.delaunay(points)` returns `{points, triangles, halfedges, hull}` in Delaunator's layout: counterclockwise index triples, edge `3t + s` paired with its opposite or `-1`, and the counterclockwise hull. Exact predicates make collinear, cocircular and repeated points safe; a repeated point keeps its first index. It accepts at most 20,000 points. A native local-cavity kernel preserves the exact ordering of the quadratic Lambda reference, which remains available as `geom.delaunay_reference(points)`. `geom.neighbors(mesh)`, `geom.next_edge(e)` and `geom.prev_edge(e)` navigate it. `geom.voronoi(mesh, {bounds?: [x0, y0, x1, y1]})` gives each point's cell clipped to the bounds (default: the points' bounding box). `geom.hull(points)` is the convex hull without collinear points, and `geom.lloyd(points, {iterations?, bounds?})` relaxes points toward their cells' centroids.
-
-```lambda
-import rng: lambda.procart.rng
-import sample: lambda.procart.sample
-import geom: lambda.procart.geom
-
-let sites = sample.poisson(rng.key(1), {width: 200.0, height: 120.0, radius: 15.0})^
-let mesh = geom.delaunay(sites)^
-let cells = geom.voronoi(mesh, {bounds: [0.0, 0.0, 200.0, 120.0]})^;
-[len(sites), len(mesh.triangles), len(cells)]
-```
-
-**Tile grids** are `int[][]` rows, `tiles[y][x]`, with 0 for floor and 1 for wall.
-
-| Function | Result |
-|---|---|
-| `grid.automaton(key, {width, height, fill?, rule?, steps?, edge?})` | A cave: `grid.random_fill` (each cell a wall with probability `fill`, default 0.45), then `grid.evolve` with a life-like `rule` (default `"B5678/S45678"`) for `steps` generations (default 5). Cells beyond the edge count as `edge` (default 1) |
-| `grid.walk(key, {width, height, fill?, steps?, start?})` | A drunkard's walk carving `fill` (default 0.4) of the interior; the border stays wall and the floor is connected |
-| `grid.bsp(key, {width, height, min_size?, max_depth?})` | Binary space partition leaves `[x, y, w, h]` that tile the rectangle |
-| `grid.dungeon(key, {width, height, min_size?, max_depth?, margin?})` | `{tiles, rooms, corridors}`: a room in each BSP leaf, joined by L-shaped corridors so every room is reachable |
-| `grid.maze(key, {width, height, method?})`, `grid.maze_edges(...)` | A perfect maze over `width` × `height` cells, as (2 × width + 1) × (2 × height + 1) tiles or as spanning-tree edges between cells `y × width + x`. `method` is `'backtracker'` (default), `'kruskal'`, `'prim'` or `'wilson'` (uniform over all mazes). At most 10,000 cells |
-| `grid.regions(tiles, floor?)`, `grid.keep_largest(tiles, floor?, wall?)` | 4-connected regions: `{labels, sizes}` with `-1` for non-floor; keep only the largest region |
-| `grid.distances(tiles, sources, floor?)` | Steps from the nearest source `[x, y]`, `-1` where unreachable |
-
-```lambda
-import rng: lambda.procart.rng
-import grid: lambda.procart.grid
-
-let cave = grid.keep_largest(grid.automaton(rng.key(5), {width: 60, height: 30})^)
-let maze = grid.maze(rng.key(5), {width: 12, height: 8, method: 'wilson'})^;
-[for (row in maze) join([for (v in row) if (v == 1) "#" else " "], "")]
-```
-
-**L-systems.** `lsystem.expand(axiom, rules, order, key?)` rewrites a string, or an array of modules (`"F"` or `["F", 2.0]`). A rule is a replacement; an array of `[weight, body]` pairs (stochastic, which needs the key); or a function of the module (parametric). Expansion stops with an error past 100,000 symbols. `lsystem.turtle(sequence, {step?, angle?, heading?, start?, draw?, move?, reverse?, width?, width_decay?})` returns `{segments, end}`. Each segment is `[x0, y0, x1, y1, depth]`, with `[` and `]` saving and restoring the turtle, `F`/`G` drawing, `f` moving, `+`/`-` turning by `angle` degrees and `|` turning around. With `width`, a sixth segment value gives `width` times `width_decay` (default 1) for every bracket depth. Omitting it preserves five-value segments. A module's parameter overrides the step or angle. `lsystem.polylines(segments)` joins connected segments. TikZ's `lindenmayersystems` uses this module.
-
-**Text.** `text.expand(grammar, key, rule?)` expands a Tracery-style grammar from `"#origin#"`: `#symbol#` picks one of the symbol's rules, and modifiers `.capitalize`, `.capitalizeAll`, `.s`, `.a`, `.ed`, `.inQuotes` and `.comma` follow Tracery's. `[name:a,b]` pushes options, `[name:POP]` pops them, and a backslash escapes. Unknown symbols and recursion deeper than 64 raise errors. `text.markov(samples, order?)` builds a character model, and `text.name(key, model, {min?, max?, novel?})` draws a new name from it.
-
-```lambda
-import rng: lambda.procart.rng
-import lsystem: lambda.procart.lsystem
-import text: lambda.procart.text
-
-let plant = lsystem.expand("X", {X: "F[+X][-X]FX", F: "FF"}, 4)^
-let shape = lsystem.turtle(plant, {angle: 25.0, heading: 90.0})^
-let story = text.expand({origin: "#hero.capitalize# found #thing.a#.", hero: ["ada", "ming"], thing: ["owl", "ember"]}, rng.key(3))^;
-[len(shape.segments), story]
-```
-
-**Wave function collapse** fills a grid so that every pair of neighbours is allowed by a model:
-- `wfc.tiled(tiles, adjacency, weights?)` takes rules `[a, b, "x"]` (b may sit right of a) and `[a, b, "y"]` (b below a).
-- `wfc.tiled_from_sample(sample)` learns tiles, weights and adjacency from an example grid.
-- `wfc.overlapping(sample, {n?, symmetry?, periodic_input?})` makes Gumin's overlapping model: every n × n window (default 3), with up to 8 rotations and reflections.
-
-`wfc.run(key, model, {width, height, periodic?, retries?})` returns a grid of pattern indices, retrying after a contradiction (default 10 attempts) and then raising. `wfc.render(model, grid)` turns the indices into sample values, and `wfc.generate` does both. The solver collapses the smallest domain first, so lopsided tile sets tend to flood from their first pick. It is capped at 10,000 cells. A native counting kernel accelerates positive `int`/`float` weights with prefixes below 2^53; other weight domains and runtimes without the kernel use the retained Lambda solver. `wfc.run_reference(key, model, options)` explicitly selects that oracle. Both paths preserve the same keyed choices and exact grids (PG7.3); the 64 × 64 overlapping benchmark runs in 0.282 s on a release AUTO build.
-
-```lambda
-import rng: lambda.procart.rng
-import wfc: lambda.procart.wfc
-
-let model = wfc.tiled_from_sample([[0, 0, 1, 2], [0, 0, 1, 2], [1, 1, 1, 1]])^
-let tiles = wfc.generate(rng.key(4), model, {width: 16, height: 8})^;
-[for (row in tiles) join([for (v in row) string(v)], "")]
-```
-
-**Terrain** works on height fields in [0, 1]:
-- `terrain.heightmap(key, {width, height, island?, octaves?, frequency?, warp?})` is warped fBm noise, blended toward an island dome by `island` (0 to 1).
-- `terrain.thermal(height, {iterations?, talus?, rate?})` slides material off slopes steeper than `talus` and conserves mass.
-- `terrain.hydraulic(key, height, {droplets?, batch?, ...})` runs Beyer-style droplets in batches. A batch never pushes a cell outside its neighbourhood's range, so heights stay bounded. The native batch kernel matches `terrain.hydraulic_reference(key, height, options)` exactly.
-- `terrain.fill(height, {sea_level?, epsilon?})` raises pits until every cell drains to the sea or the map edge. `terrain.accumulation(height)` counts the cells draining through each cell (D8).
-- `terrain.rivers(height, {sea_level?, threshold?})` returns `{accumulation, filled, segments, polylines}`, where each segment is `[x0, y0, x1, y1, flow]`; `polylines` joins segments into arrays of `[x,y]` points.
-- `terrain.moisture(key, water)` mixes noise with nearness to water. `terrain.temperature(height, {latitude?, latitude_span?, lapse_rate?, sea_level?})` returns values in [0,1]: warmth falls with absolute latitude and altitude. Latitude is normalized from −1 to 1 (poles), centered at 0 by default with a span of 2; lapse rate defaults to 0.6.
-- `terrain.biomes(height, moisture, {sea_level?, temperature?})^` names each cell from mapgen2's table, using the optional matching [0,1] temperature field as its climate axis. Without temperature it keeps the elevation table. `terrain.biome_colors()` gives the colours.
-- `terrain.world(key, {width, height, ...})` runs the whole recipe and returns `{height, rivers, river_polylines, moisture, temperature, biomes}`. Set `climate: true` to generate temperature and use climate biomes; otherwise `temperature` is null.
-
-```lambda
-import rng: lambda.procart.rng
-import terrain: lambda.procart.terrain
-
-let world = terrain.world(rng.key(6), {width: 48, height: 32})^;
-[len(world.rivers), world.biomes[16][24]]
-```
-
 **Fields** are `float[][]` rows, `f[y][x]`, the shape of chart grid data, so ordinary arithmetic combines them (`0.6 * a + 0.4 * b`). `field` adds `make`, `transform`, `width`, `height`, `bounds`, `normalize`, `remap`, `clamp`, `terrace`, `threshold`, `radial`, bilinear `sample` and box `blur`. Additional field operations return errors for malformed or nonfinite inputs:
 
 | Function | Result |
 |---|---|
+| `field.finite(v)`, `field.valid(f, mask=false)` | Test a finite scalar or a rectangular field of up to one million samples. Masks may also contain booleans. |
+| `field.grid_data(f, label="value")` | Build chart coordinates and a named vertex field. |
 | `field.curve(f, [[x0,y0], [x1,y1], ...])` | Piecewise-linear shaping with increasing input stops, clamped at the endpoints |
 | `field.gradient(f, [dx,dy]?)`, `field.slope(f, [dx,dy]?)` | `{dx,dy}` derivative fields or gradient magnitude; positive spacing defaults to `[1,1]`, with one-sided edges and zero on singleton axes |
 | `field.distance_transform(mask)` | Exact Euclidean distance to the nearest nonzero/true cell; `inf` if absent. At most 4,096 cells on either axis and one million total |
 | `field.contours(f, levels, options?)` | Chart isolines `{level, points, closed}` using shared mesh topology; field at least 2 × 2 |
 
-**Adapters** hand fields to other packages: `adapt.pixels` and `adapt.image` (an `lambda.image` raster, through a colormap such as `adapt.gray()` or `adapt.terrain()`) and `adapt.chart_grid` (`lambda.chart` grid data). `adapt.heightfield(f, {dx?, dz?, height_scale?})^` returns flat `positions`, `indices` and `uvs` for `lambda.scene.geometry`, with +Y up; it needs at least 2 × 2 cells. `adapt.svg(polylines, {view_box?, width?, height?, stroke?, stroke_width?})^` builds a pure SVG element.
+**L-systems.** `lsystem.expand(axiom, rules, order, key?)` rewrites a string, or an array of modules (`"F"` or `["F", 2.0]`). A rule is a replacement; an array of `[weight, body]` pairs (stochastic, which needs the key); or a function of the module (parametric). Expansion stops with an error past 100,000 symbols. `lsystem.turtle(sequence, {step?, angle?, heading?, start?, draw?, move?, reverse?, width?, width_decay?})` returns `{segments, end}`. Each segment is `[x0, y0, x1, y1, depth]`, with `[` and `]` saving and restoring the turtle, `F`/`G` drawing, `f` moving, `+`/`-` turning by `angle` degrees and `|` turning around. With `width`, a sixth segment value gives `width` times `width_decay` (default 1) for every bracket depth. Omitting it preserves five-value segments. A module's parameter overrides the step or angle. `lsystem.polylines(segments)` joins connected segments. TikZ's `lindenmayersystems` uses this module.
 
----
+**Scene meshes.** `lambda.scene.mesh` provides indexed buffers for swept tubes and combined meshes through `sweep` and `merge`, with `frames` and `arc_lengths` for reusable path data. It also provides `grid_indices` and `sphere` for scene construction.
 
-**Animal specimens (P11 / PG16).** `lambda.procart.animal` builds authored
-butterfly, bird, frog, fish, bee and rabbit families. `normalize(document)^` and
-`generate(document)^` accept a stand-alone semantic tag with `version:1`,
-`generator_version:1`, a seed and parameter map. Output is ordinary geometry,
-parts and hinge descriptions; `nodes(model,phase?,motion?,prefix?)` lowers it to
-Scene3D children. `pose_nodes(model,{state,speed},phase?,motion?,prefix?)^`
-selects admitted resting, walking/hopping, grazing, flight/perching, swimming or
-calling presentation; it reuses geometry/materials and emits native hinge/pose
-tracks. It does not implement movement decisions or consume resources.
-Size is an authored metre scale; body/head/appendage/tail
-proportions are ratios. Shape/palette/pattern controls are not measured physiology.
-
-`procart.surface` adds `spots`, `feathers` and `scales` to its existing seeded
-sampler/binding/bake contract. `procart.butterfly_atlas` supplies the preserved
-16-cell demo atlas and customizable `wing_svg(options)^`, sharing contour, vein,
-eye and border helpers. `primitive.blade` supplies curved petal/feather/fin buffers.
-`herb.generate` adds an optional fifth `pose:{openness?}` argument (0–1) without
-changing the four existing arguments. Pure descriptions follow **S12.1.1v3**.
-See [PG16](../vibe/Lambda_Design_Procart.md#13-p11--procedural-animal-specimens-and-markings-pg16)
-for admission and supported profiles. Eden owns model editing/saving and biology;
-P7's general drawing vocabulary is unchanged by this stand-alone profile.
-
-**Watercolor.** `lambda.procart.watercolor` ports the simulation core of the
+**Watercolor.** `lambda.paint.watercolor` ports the simulation core of the
 [Washes](https://github.com/castavridis/washes-js) engine (MIT; notice in
-`lmd/package/procart/WASHES_LICENSE.txt`), an implementation of Curtis et al.,
-*Computer-Generated Watercolor* (SIGGRAPH 1997). Unlike the rest of the package it
-is mostly procedural: a sheet changes in place every time step, so `stamp`,
+`lmd/package/paint/WASHES_LICENSE.txt`), an implementation of Curtis et al.,
+*Computer-Generated Watercolor* (SIGGRAPH 1997). A sheet changes in place every time step, so `stamp`,
 `wet_sheet`, `dry`, `step`, `render` and `swatches` are `pn`s that take the sheet as
 a `var` argument (**S9.1.3v4**). Pigments, the paper and stroke trails are pure
 (**S12.1.1v3**).
 
 ```lambda
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 let Sheet = wc.Sheet
 pn main() {
     var sheet: Sheet = wc.sheet(240, 160, 2026, 2.5, 0.62)^   // width, height, paper seed, px per cell, wetness
@@ -2709,21 +2380,7 @@ pixels for `dom.set_canvas_pixels` or `save`. Palettes: `CLASSIC` (Curtis'
 Quinacridone Rose, Hansa Yellow and Cerulean Blue), `GOUACHE` and `EARTH`;
 `pigment(name, rgb, density, staining, granulation)` converts an sRGB colour to
 K and S. Semi-Lagrangian advection conserves pigment only approximately, as in
-Washes. The [Watercolor demo](../test/demo/procart/watercolor.ls) paints live.
-
-**Articulated avatars (P12 / PG17).** `lambda.procart.avatar` accepts a versioned
-`<avatar>` recipe for plush animals, robots, humans, fairies or genies;
-`generator_version:3` selects a chibi style (large head, glossy eyes, blush,
-mitten hands) on the same rig, and `upgrade(recipe,3)^` moves older recipes to it.
-`normalize(recipe)^` validates proportions/colours, `generate(recipe)^` builds
-stable parts and nested joints, `resources()` supplies shared geometry, and
-`nodes(model,action="idle",playing=true,prefix="avatar",phase=0,pace=1)^`
-emits idle/walk/run/play/wave/sit poses and native animation clips. Supply
-resources once and a unique prefix per character. Height is the standing
-envelope in metres; other shape controls are authored ratios. Eden owns named
-presets, editing, saved casts and garden tours. These are articulated rigid
-parts; generation is pure (**S12.1.1v3**), without biological effects.
-See [PG17](../vibe/Lambda_Design_Procart.md#14-p12--articulated-character-recipes-pg17).
+Washes.
 
 Reusable native-audio helpers follow **D9.5.6–D11.3.1**:
 `lambda.audio.pcm.wav(samples,rate=24000,right=null)^` is a procedural 16-bit WAV encoder
@@ -4730,7 +4387,7 @@ Lambda describes the scene and its GLSL; the GPU does per-frame work such as ver
 Animated property bindings grow with the scene rather than stopping at 1024;
 the mixer still supports at most 256 actions and 1024 channels per clip
 (D5.5.1–D5.5.2).
-Procart scene lowering splits larger equal-material groups into bounded meshes,
+Homer Procart scene lowering splits larger equal-material groups into bounded meshes,
 preserving source IDs, matrices and material options (**S12.1.1v3 / D9.4.5**).
 
 Transparent shader materials may set `blend-mode:'additive'` to add their
@@ -5219,7 +4876,7 @@ remaining aggregate-gate failures are in the
 
 `lambda.color` provides shared pure color operations (**S12.1.1v3**). Parsing
 was extracted from the slide library, and HSV/hex conversion from UI palette
-helpers, so those consumers and Procart share the same arithmetic.
+helpers, so those consumers and Homer Procart share the same arithmetic.
 
 | Function | Result |
 |---|---|
@@ -5322,7 +4979,7 @@ every untouched tile, so keeping an old layer value is a cheap undo snapshot. Th
 `from_pixels`, `import_pixels`, `present` and `pixel` move samples in and out.
 
 **Wet sheets.** `wet_sheet(width, height, seed, scale, wetness, pigments)` creates a watercolor
-sheet compatible with `lambda.procart.watercolor`. `wet_from_reference(sheet)` accepts
+sheet compatible with `lambda.paint.watercolor`. `wet_from_reference(sheet)` accepts
 an existing sheet, and `wet_step(var sheet, adsorption, settings, steps)` advances it in
 place. The `adsorption` and `settings` arguments use the watercolor package's tables and
 settings. Both dense f32 and float64 sheets are supported; snapshots retain their prior
@@ -5336,7 +4993,7 @@ The adsorption and pigment tables must have one row per pigment. Passing `null` 
 `rect` selects the full sheet. `wet_sheet` permits up to 1,000,000 cells, subject to a
 total storage budget of 21,000,000 samples; the procedural watercolor reference retains
 its 250,000-cell default and three-pigment layout. For a variable-pigment sheet, use
-`lambda.procart.watercolor.stamp_many(var sheet, brush, pigments)` to add pigment, clear
+`lambda.paint.watercolor.stamp_many(var sheet, brush, pigments)` to add pigment, clear
 water or a blot; the reference's `blank`, `stamp`, `step`, `dry`, `render` and `measure`
 use its fixed three-pigment layout. `wet_stroke(var sheet, brush, color, points, pigment,
 water, previous, options)` applies round, MyPaint and bristle strokes to the selected pigment
@@ -5353,7 +5010,7 @@ optional half-open pixel rectangle and `encode` is `'srgb'` by default.
 
 ```lambda
 import paint: lambda.paint
-import wc: lambda.procart.watercolor
+import wc: lambda.paint.watercolor
 let Sheet = wc.Sheet
 pn main() {
     var sheet: Sheet = paint.wet_sheet(512, 512, 7, 2.5, 0.0, 4)^
@@ -5530,7 +5187,7 @@ s = paint.end(s, evt.pointerId)^                       // one undo entry
   default. Wet strokes mix until `dry(var session)` sets them. `with_lighting(s, lighting)`
   changes the light, and a painting file keeps the pigment layer.
 - `session(w, h, {medium: 'watercolor', pigments, wet_seed})` adds a wet sheet over a
-  pigment layer. The pigment table defaults to `lambda.procart.watercolor.CLASSIC` and also
+  pigment layer. The pigment table defaults to `lambda.paint.watercolor.CLASSIC` and also
   supplies each pigment's density, staining and granulation. Use `select_wet(s, index, water)`
   before a stroke, and `step_wet(var s, settings, steps)` to advance the sheet. Frames, undo,
   redo, cancellation, clear, `color_at`, and PNG export include the sheet. `dry(var s)` settles

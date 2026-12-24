@@ -29,7 +29,7 @@ boundary (**D9.5.6**), update telemetry and operate the shared native Scene3D
 camera viewer. Radiant renders every scene.
 
 `_scenes.ls` derives visual and collider dimensions from the same part lists.
-The shared sphere geometry in `../_geometry.ls` is also used by Ringworld.
+The shared sphere geometry in `lambda.scene.mesh` is also used by Ringworld.
 
 Deterministic batch checks and the five native viewer cases are registered in
 the existing harnesses:

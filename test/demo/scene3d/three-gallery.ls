@@ -2,7 +2,7 @@
 import s: lambda.scene
 import camera: lambda.scene.camera
 import viewer: lambda.scene.viewer
-import geometry: ._geometry
+import geometry: lambda.scene.mesh
 import mesh: .skymaster.mesh
 import navigation: ._navigation
 
