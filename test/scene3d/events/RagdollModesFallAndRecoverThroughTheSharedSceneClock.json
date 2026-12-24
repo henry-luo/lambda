@@ -9,7 +9,7 @@
   "events": [
     {
       "type": "script",
-      "js": "ragRequest('read')"
+      "js": "ragRequest('pause')"
     },
     {
       "type": "assert_script",
@@ -147,7 +147,7 @@
     },
     {
       "type": "script",
-      "js": "ragRequest('animated')"
+      "js": "document.getElementById('person').setAttribute('mode','animated')"
     },
     {
       "type": "script",
@@ -202,7 +202,7 @@
     },
     {
       "type": "script",
-      "js": "ragRequest('physical')"
+      "js": "document.getElementById('person').setAttribute('mode','physical')"
     },
     {
       "type": "script",

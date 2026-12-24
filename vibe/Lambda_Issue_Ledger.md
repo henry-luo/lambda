@@ -17,6 +17,27 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="editing-gate-split-roots"></a>
+
+## Lambda editing gate has stale source and library references — 2026-12-23
+
+**Open.** On Lambda `acc506381` with Radiant `34f89ffef` and Input `626d0bc79`,
+`make audit-editable-ownership` opens `radiant/editing_dom_waist.cpp`. The
+source lives under the configured Radiant engine root. The Chromium editing
+test reuses the DOM events launcher, which calls `shell_exec` and
+`shell_result_free`. Its build target omits the Input-owned `lambda-lib`
+dependency, and its link fails on those symbols. Both issues block the
+aggregate editing gate (**D9.1.3v2**, **D10.2.1**). The WPT editing target
+declares `lambda-lib` and passed all three selected cases. See
+`temp/radiant-codebase-cleanup/editing-build.log` and `editing-wpt.log`.
+[Cleanup qualification](impl/Radiant_Impl_Codebase_Cleanup.md#verification-results)
+
+<a id="radiant-duplicate-check-split-roots"></a>
+
+## Radiant duplicate check uses pre-split source paths — 2026-12-23
+
+Fixed and archived. [Owner-root resolution and verification](<Lambda_Issue_Ledger (fixed).md#radiant-duplicate-check-split-roots>).
+
 <a id="boxed-worker-mir-selectors"></a>
 
 ## MIR emission selectors missed boxed worker procedure entries — 2026-12-23

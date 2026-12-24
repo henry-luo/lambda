@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -133,7 +134,31 @@ def find_unique_marker(lines, marker, path, label):
     return matches[0]
 
 
-def resolve_region(root, region, rule_id, region_index):
+def relative_scan_path(root, path):
+    try:
+        return Path(os.path.relpath(path, root)).as_posix()
+    except ValueError:
+        return path.as_posix()  # a configured checkout can be on another Windows drive
+
+
+def module_scan_roots(root):
+    input_owner = Path(os.environ.get("LAMBDA_INPUT_ROOT") or root / "lambda-input").resolve()
+    radiant_owner = Path(os.environ.get("RADIANT_ROOT") or root / "radiant").resolve()
+    return {
+        "lib": relative_scan_path(root, input_owner / "lib"),
+        "lambda": "lambda",
+        "radiant": relative_scan_path(root, radiant_owner / "radiant"),
+    }
+
+
+def resolve_scan_path(logical_path, scan_roots):
+    module, _, path = logical_path.partition("/")
+    if module not in scan_roots:
+        raise ConfigError("path has no scan module: %s" % logical_path)
+    return (Path(scan_roots[module]) / path).as_posix()
+
+
+def resolve_region(root, scan_roots, region, rule_id, region_index):
     relative_path = region.get("file")
     start_marker = region.get("start")
     end_marker = region.get("end")
@@ -144,7 +169,8 @@ def resolve_region(root, region, rule_id, region_index):
     relative = Path(relative_path)
     if relative.is_absolute() or ".." in relative.parts:
         raise ConfigError("block rule %s has an invalid file path" % rule_id)
-    source_path = root / relative
+    scan_path = resolve_scan_path(relative_path, scan_roots)
+    source_path = root / scan_path
     try:
         lines = source_path.read_text(encoding="utf-8").splitlines()
     except OSError as error:
@@ -163,13 +189,13 @@ def resolve_region(root, region, rule_id, region_index):
         )
     return {
         "key": "%s:%d" % (rule_id, region_index),
-        "file": relative.as_posix(),
+        "file": scan_path,
         "start": start_line,
         "end": end_line,
     }
 
 
-def active_block_exclusions(config, selected_modules, root):
+def active_block_exclusions(config, selected_modules, root, scan_roots):
     rules = []
     seen_ids = set()
     for rule in config["block_exclusions"]:
@@ -196,14 +222,14 @@ def active_block_exclusions(config, selected_modules, root):
                 "reason": rule["reason"],
                 "allow_within_region": allow_within_region,
                 "regions": [
-                    resolve_region(root, region, rule_id, index)
+                    resolve_region(root, scan_roots, region, rule_id, index)
                     for index, region in enumerate(regions)
                 ],
             })
     return rules
 
 
-def parse_duplicate_blocks(output):
+def parse_duplicate_blocks(output, root):
     lines = output.splitlines()
     blocks = []
     index = 0
@@ -220,9 +246,10 @@ def parse_duplicate_blocks(output):
                 break
             match = LOCATION_RE.match(line)
             if match:
+                filename = root / match.group(1).replace("\\", "/")
                 locations.append({
                     "text": line,
-                    "file": match.group(1).replace("\\", "/").removeprefix("./"),
+                    "file": relative_scan_path(root, filename),
                     "start": int(match.group(2)),
                     "end": int(match.group(3)),
                 })
@@ -503,12 +530,12 @@ def print_report(metrics, blocks, excluded_counts, modules, file_exclusion_count
         print_full_locations(blocks)
 
 
-def build_lizard_command(lizard, file_exclusions, selected_modules):
+def build_lizard_command(lizard, file_exclusions, scan_paths):
     # Without an explicit language, Lizard scans vendored scripts and corrupts the C/C++ baseline.
     command = [lizard, "-Eduplicate", "-l", "cpp"]
     for pattern in file_exclusions:
         command.extend(("-x", pattern))
-    command.extend(selected_modules)
+    command.extend(scan_paths)
     return command
 
 
@@ -522,8 +549,14 @@ def main():
     try:
         config = load_config(config_path)
         baselines = load_baselines(baseline_path)
-        file_exclusions = active_file_exclusions(config, selected_modules)
-        block_exclusions = active_block_exclusions(config, selected_modules, root)
+        scan_roots = module_scan_roots(root)
+        scan_paths = [scan_roots[module] for module in selected_modules]
+        for path in scan_paths:
+            if not (root / path).is_dir():
+                raise ConfigError("scan directory does not exist: %s" % path)
+        file_exclusions = [resolve_scan_path(pattern, scan_roots)
+                           for pattern in active_file_exclusions(config, selected_modules)]
+        block_exclusions = active_block_exclusions(config, selected_modules, root, scan_roots)
     except ConfigError as error:
         print("dedup configuration error: %s" % error, file=sys.stderr)
         return 2
@@ -533,7 +566,7 @@ def main():
         print("lizard is not installed or not available on PATH", file=sys.stderr)
         return 2
 
-    command = build_lizard_command(lizard, file_exclusions, selected_modules)
+    command = build_lizard_command(lizard, file_exclusions, scan_paths)
     result = subprocess.run(
         command,
         cwd=root,
@@ -547,7 +580,7 @@ def main():
             print(result.stderr.rstrip(), file=sys.stderr)
         return result.returncode
 
-    blocks = parse_duplicate_blocks(result.stdout)
+    blocks = parse_duplicate_blocks(result.stdout, root)
     remaining = []
     excluded_counts = {}
     for block in blocks:

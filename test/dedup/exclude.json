@@ -23,19 +23,6 @@
   ],
   "block_exclusions": [
     {
-      "id": "declarative_css_property_rows",
-      "modules": ["lambda"],
-      "reason": "The static CSS property schema intentionally repeats one aggregate row shape; it contains declarative metadata rather than executable control flow.",
-      "allow_within_region": true,
-      "regions": [
-        {
-          "file": "lambda/input/css/css_properties.cpp",
-          "start": "static CssProperty property_definitions[] = {",
-          "end": "#define PROPERTY_DEFINITION_COUNT"
-        }
-      ]
-    },
-    {
       "id": "independent_event_enum_declarations",
       "modules": ["radiant"],
       "reason": "Lizard normalizes these independent sequential enums to the same token shape; sharing them would incorrectly couple separate event domains.",
@@ -78,11 +65,6 @@
       "reason": "These enum-to-name switches belong to unrelated APIs; Lizard ignores the case labels that distinguish their domains.",
       "regions": [
         {
-          "file": "radiant/editing_intent.cpp",
-          "start": "const char* input_intent_type_name(",
-          "end": "bool input_intent_is_dispatchable("
-        },
-        {
           "file": "radiant/state_schema.cpp",
           "start": "static const char* sm_family_name(",
           "end": "static const char* sm_event_name("
@@ -120,11 +102,6 @@
       "reason": "These switches are independent membership inventories over unrelated intent, HTML tag, and display-op enums; Lizard discards the distinguishing case labels.",
       "regions": [
         {
-          "file": "radiant/editing_intent.cpp",
-          "start": "bool input_intent_is_dispatchable(",
-          "end": "bool input_intent_from_key_event("
-        },
-        {
           "file": "radiant/editing_target_range.cpp",
           "start": "static bool target_range_is_simple_inline_tag(",
           "end": "struct TargetRangeJoinContent"
@@ -137,7 +114,7 @@
         {
           "file": "radiant/render_list.cpp",
           "start": "case CSS_VALUE_DECIMAL:",
-          "end": "if (marker_prop->text_content && *marker_prop->text_content"
+          "end": "if (marker_prop->text_content_length && font_box_handle(marker_font))"
         }
       ]
     },
@@ -241,7 +218,7 @@
         {
           "file": "radiant/rdt_vector_tvg.cpp",
           "start": "void rdt_vector_set_target(",
-          "end": "// Path construction"
+          "end": "uint64_t rdt_vector_clip_mask_count("
         },
         {
           "file": "radiant/rdt_vector_cg.mm",
@@ -257,7 +234,7 @@
       "regions": [
         {
           "file": "radiant/rdt_vector_tvg.cpp",
-          "start": "static uint64_t tvg_gradient_hash(",
+          "start": "void rdt_fill_linear_gradient(",
           "end": "void rdt_fill_radial_gradient("
         },
         {
@@ -312,7 +289,7 @@
         {
           "file": "radiant/render_form.cpp",
           "start": "static void render_button(",
-          "end": "static const char* get_option_text_at_index("
+          "end": "static void render_file_input("
         },
         {
           "file": "radiant/render_form.cpp",
@@ -342,24 +319,9 @@
           "end": "void extract_body_transform_scale("
         },
         {
-          "file": "radiant/layout_block.cpp",
-          "start": "static bool css_image_set_candidate_from_value(",
-          "end": "static bool css_content_replacement_image("
-        },
-        {
           "file": "radiant/resolve_css_style.cpp",
           "start": "const char* css_select_font_family(",
           "end": "const char* css_select_font_shorthand_family("
-        },
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "static bool resolve_contain_intrinsic_length(",
-          "end": "static bool parse_object_position_component("
-        },
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "static bool css_background_layer_has_plain_color(",
-          "end": "static bool css_value_is_background_position_candidate("
         },
         {
           "file": "radiant/resolve_css_style.cpp",
@@ -369,7 +331,7 @@
         {
           "file": "radiant/resolve_css_style.cpp",
           "start": "static bool apply_corner_radius_value(",
-          "end": "static bool css_var_stack_contains("
+          "end": "static bool css_property_consumes_substitution("
         },
         {
           "file": "radiant/resolve_css_style.cpp",
@@ -390,21 +352,6 @@
           "file": "radiant/resolve_css_style.cpp",
           "start": "case CSS_PROPERTY_LIST_STYLE: {",
           "end": "case CSS_PROPERTY_COUNTER_RESET:"
-        },
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "case CSS_PROPERTY_BACKGROUND: {",
-          "end": "case CSS_PROPERTY_GRID_GAP:"
-        },
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "case CSS_PROPERTY_FLEX_FLOW: {",
-          "end": "case CSS_PROPERTY_FLEX: {"
-        },
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "case CSS_PROPERTY_FLEX: {",
-          "end": "case CSS_PROPERTY_LIST_STYLE_TYPE:"
         }
       ]
     },
@@ -492,7 +439,7 @@
         {
           "file": "radiant/render_raster_walk.cpp",
           "start": "static void render_raster_walk_inline(",
-          "end": "static void render_raster_walk_positioned_block("
+          "end": "static void render_raster_walk_state_init("
         }
       ]
     },
@@ -536,12 +483,12 @@
         {
           "file": "radiant/layout.hpp",
           "start": "static inline bool layout_suppress_ignorable_container_text(",
-          "end": "static inline bool layout_text_node_has_content("
+          "end": "// box-tree consumers share display:contents flattening"
         },
         {
           "file": "radiant/layout.hpp",
           "start": "static inline bool layout_text_node_has_content(",
-          "end": "static inline bool layout_display_is_none("
+          "end": "static inline bool layout_suppress_ignorable_container_text("
         }
       ]
     },
@@ -558,11 +505,11 @@
         {
           "file": "radiant/layout_block.cpp",
           "start": "static bool css_content_replacement_image(",
-          "end": "static bool block_has_auto_content_image_set("
+          "end": "static bool resolve_object_view_box_component("
         },
         {
           "file": "radiant/css_display.cpp",
-          "start": "static bool css_content_value_has_image_url(",
+          "start": "bool css_content_value_has_image_url(",
           "end": "bool css_display_contents_suppresses_element("
         }
       ]
@@ -647,23 +594,6 @@
       ]
     },
     {
-      "id": "svg_text_child_walk_phases",
-      "modules": ["radiant"],
-      "reason": "Direct-text discovery and segmented SVG text rendering both walk Element items, but one returns a trimmed string while the other lays out and paints mixed text/tspan content.",
-      "regions": [
-        {
-          "file": "radiant/render_svg_inline.cpp",
-          "start": "static const char* get_direct_text_content(",
-          "end": "static void collect_svg_style_rules("
-        },
-        {
-          "file": "radiant/render_svg_inline.cpp",
-          "start": "static void render_svg_text(SvgInlineRenderContext* ctx, Element* elem) {",
-          "end": "static bool svg_raster_dimensions("
-        }
-      ]
-    },
-    {
       "id": "svg_glyph_measure_and_draw_passes",
       "modules": ["radiant"],
       "reason": "Radiant SVG text must decode the same UTF-8 run once to measure natural width and again to load drawable glyph bitmaps; the pass bodies consume the decoded glyph differently.",
@@ -681,11 +611,6 @@
       "modules": ["radiant"],
       "reason": "Vector, display-list, paint-list, record-target, render-context, and PDF tiers expose the same image geometry contract; declarations and backend entry signatures cannot share executable code.",
       "regions": [
-        {
-          "file": "radiant/render_pdf.cpp",
-          "start": "static bool pdf_draw_abgr_image_impl(",
-          "end": "static bool pdf_draw_abgr_image("
-        },
         {
           "file": "radiant/rdt_vector_tvg.cpp",
           "start": "void rdt_draw_image(",
@@ -780,39 +705,17 @@
         {
           "file": "radiant/cmd_layout.cpp",
           "start": "static char* find_meta_refresh_url(",
-          "end": "const char* extract_base_href("
-        },
-        {
-          "file": "radiant/cmd_layout.cpp",
-          "start": "const char* extract_base_href(",
           "end": "float extract_transform_scale("
         },
         {
           "file": "radiant/cmd_layout.cpp",
           "start": "static void collect_external_resource_urls(",
-          "end": "static void prefetch_document_subresources("
+          "end": "static int prefetch_document_subresources("
         },
         {
           "file": "radiant/cmd_layout.cpp",
           "start": "static void collect_stylesheets_in_document_order(",
-          "end": "void collect_inline_styles_from_dom("
-        }
-      ]
-    },
-    {
-      "id": "parallel_document_loader_phase_scaffolding",
-      "modules": ["radiant"],
-      "reason": "Markdown and wiki loaders use the same timed DOM/CSS phases after format-specific parsing; the owned initialization and teardown behavior is already shared, while abstracting the remaining phase labels and stylesheet choices would obscure each loader.",
-      "regions": [
-        {
-          "file": "radiant/cmd_layout.cpp",
-          "start": "DomDocument* load_markdown_doc(Url* markdown_url, int viewport_width, int viewport_height, Pool* pool) {",
-          "end": "DomDocument* load_wiki_doc(Url* wiki_url, int viewport_width, int viewport_height, Pool* pool) {"
-        },
-        {
-          "file": "radiant/cmd_layout.cpp",
-          "start": "DomDocument* load_wiki_doc(Url* wiki_url, int viewport_width, int viewport_height, Pool* pool) {",
-          "end": "DomDocument* load_latex_doc(Url* latex_url, int viewport_width, int viewport_height, Pool* pool) {"
+          "end": "CssStylesheet** extract_and_collect_css("
         }
       ]
     },
@@ -839,74 +742,11 @@
       ]
     },
     {
-      "id": "independent_event_phase_prologues",
-      "modules": ["radiant"],
-      "reason": "Incremental and retained-full reconciliation log the same timing dimensions with different outcomes, while mouse-button and scroll cases share hit targeting before dispatching different native and WebView events.",
-      "regions": [
-        {
-          "file": "radiant/event.cpp",
-          "start": "static bool post_html_handler_incremental_rebuild(",
-          "end": "static void post_html_handler_rebuild("
-        },
-        {
-          "file": "radiant/event.cpp",
-          "start": "static void post_html_handler_rebuild(",
-          "end": "// Internal: enter/exit the JS EvalContext that DOM event callbacks run under."
-        },
-        {
-          "file": "radiant/event.cpp",
-          "start": "case RDT_EVENT_MOUSE_DOWN:   case RDT_EVENT_MOUSE_UP: {",
-          "end": "case RDT_EVENT_SCROLL: {"
-        },
-        {
-          "file": "radiant/event.cpp",
-          "start": "case RDT_EVENT_SCROLL: {",
-          "end": "case RDT_EVENT_KEY_DOWN: {"
-        }
-      ]
-    },
-    {
-      "id": "independent_modern_color_model_walkers",
-      "modules": ["radiant"],
-      "reason": "Modern rgb() and hsl() both walk a space-separated CssValue list, but RGB resolves byte components and dynamic alpha while HSL resolves angle/percentage channels before color-space conversion.",
-      "regions": [
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "        if (str_ieq_cstr(func->name, \"rgb\") || str_ieq_cstr(func->name, \"rgba\")) {",
-          "end": "        else if (str_ieq_cstr(func->name, \"hsl\") || str_ieq_cstr(func->name, \"hsla\")) {"
-        },
-        {
-          "file": "radiant/resolve_css_style.cpp",
-          "start": "        else if (str_ieq_cstr(func->name, \"hsl\") || str_ieq_cstr(func->name, \"hsla\")) {",
-          "end": "// Get the CSS currentColor value for the element being styled."
-        }
-      ]
-    },
-    {
       "id": "declarative_lambda_enum_declarations",
       "modules": ["lambda"],
       "reason": "These regions contain only enum declarations for independent CSS, HTML, JS, AST, Bash, and TypeScript domains. Lizard normalizes their sequential members to the same token shape, but merging the declarations would change public numeric identities or couple unrelated APIs.",
       "allow_within_region": true,
       "regions": [
-        {"file": "lambda/input/css/css_value.hpp", "start": "typedef enum CssEnumGroup {", "end": "} CssEnumGroup;"},
-        {"file": "lambda/input/css/css_value.hpp", "start": "typedef enum CssEnum : int16_t {", "end": "} CssEnum;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum CssUnit {", "end": "} CssUnit;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum CssColorType {", "end": "} CssColorType;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum CssValueType : uint8_t {", "end": "} CssValueType;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum CssPropertyCode {", "end": "} CssPropertyCode;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum CssOrigin {", "end": "} CssOrigin;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum CssRuleType {", "end": "} CssRuleType;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum PropertyValueType {", "end": "} PropertyValueType;"},
-        {"file": "lambda/input/css/css_style.hpp", "start": "typedef enum PropertyInheritance {", "end": "} PropertyInheritance;"},
-        {"file": "lambda/input/css/css_parser.hpp", "start": "typedef enum CssTokenType {", "end": "} CssTokenType;"},
-        {"file": "lambda/input/css/css_parser.hpp", "start": "typedef enum CssHashType {", "end": "} CssHashType;"},
-        {"file": "lambda/input/css/css_parser.hpp", "start": "typedef enum CssSelectorType {", "end": "} CssSelectorType;"},
-        {"file": "lambda/input/css/css_parser.hpp", "start": "typedef enum CssCombinator {", "end": "} CssCombinator;"},
-        {"file": "lambda/input/css/css_parser.hpp", "start": "typedef enum CssCalcOperator {", "end": "} CssCalcOperator;"},
-        {"file": "lambda/input/css/css_parser.hpp", "start": "typedef enum CssMediaTokenType {", "end": "} CssMediaTokenType;"},
-        {"file": "lambda/input/html5/html5_tokenizer.h", "start": "enum Html5TokenizerState {", "end": "};"},
-        {"file": "lambda/input/html5/html5_parser.h", "start": "typedef enum Html5ErrorType {", "end": "} Html5ErrorType;"},
-        {"file": "lambda/input/html5/html5_parser.h", "start": "enum Html5InsertionMode {", "end": "};"},
         {"file": "lambda/js/js_builtin_catalog.hpp", "start": "enum JsConstructorId {", "end": "};"},
         {"file": "lambda/js/js_builtin_catalog.hpp", "start": "enum JsBuiltinOwner {", "end": "};"},
         {"file": "lambda/js/js_builtin_catalog.hpp", "start": "enum JsBuiltinMirLoweringKind {", "end": "};"},
@@ -915,30 +755,12 @@
         {"file": "lambda/js/js_builtin_catalog.hpp", "start": "enum JsBuiltinGlobalKind {", "end": "};"},
         {"file": "lambda/js/js_builtin_catalog.hpp", "start": "enum JsBuiltinGlobalId {", "end": "};"},
         {"file": "lambda/js/js_class.h", "start": "enum JsClass : uint8_t {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "enum EnumTypeId {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "enum EnumNumSizedType {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "enum EnumArrayNumElemType {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "typedef enum {", "end": "} BoolEnum;"},
-        {"file": "lambda/lambda.h", "start": "typedef enum SysFunc {", "end": "} SysFunc;"},
-        {"file": "lambda/lambda.h", "start": "enum BinaryFlags {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "enum MapKind {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "enum ContainerCowState {", "end": "};"},
-        {"file": "lambda/lambda.h", "start": "typedef enum LaneStorageKind {", "end": "} LaneStorageKind;"},
-        {"file": "lambda/lambda.h", "start": "typedef enum ArrayNumBackingKind {", "end": "} ArrayNumBackingKind;"},
         {"file": "lambda/runtime/lambda-number.hpp", "start": "typedef enum LambdaNumericKind {", "end": "} LambdaNumericKind;"},
         {"file": "lambda/runtime/lambda-number.hpp", "start": "typedef enum LambdaNumericOpFamily {", "end": "} LambdaNumericOpFamily;"},
         {"file": "lambda/runtime/lambda-number.hpp", "start": "typedef enum LambdaNumericOverflow {", "end": "} LambdaNumericOverflow;"},
         {"file": "lambda/runtime/ast-core.hpp", "start": "typedef enum AstNodeType : uint16_t {", "end": "} AstNodeType;"},
-        {"file": "lambda/runtime/ast-core.hpp", "start": "typedef enum Operator {", "end": "} Operator;"},
-        {"file": "lambda/runtime/ast-core.hpp", "start": "typedef enum AstLiteralType {", "end": "} AstLiteralType;"},
+        {"file": "lambda/runtime/ast-core.hpp", "start": "typedef enum AstLiteralType : uint16_t {", "end": "} AstLiteralType;"},
         {"file": "lambda/runtime/ast-core.hpp", "start": "typedef enum ScopeKind {", "end": "} ScopeKind;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashAstNodeType {", "end": "} BashAstNodeType;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashOperator {", "end": "} BashOperator;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashTestOp {", "end": "} BashTestOp;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashExpansionType {", "end": "} BashExpansionType;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashListOp {", "end": "} BashListOp;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashRedirectMode {", "end": "} BashRedirectMode;"},
-        {"file": "lambda/module/bash/bash_ast.hpp", "start": "typedef enum BashVarAttrFlags {", "end": "} BashVarAttrFlags;"},
         {"file": "lambda/ts/ts_ast.hpp", "start": "typedef enum TsAstNodeType {", "end": "} TsAstNodeType;"}
       ]
     }

@@ -14,6 +14,66 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-363"></a>
+
+### RI-363 — Three Scene3D view replays advance the shared clock before manual steps
+
+**Fixed, 2026-12-24.** On Lambda `acc506381` with Radiant `34f89ffef`,
+the ragdoll replay failed six assertions and the two particle-spawn replays
+failed four each. The authored paused physics stage left the shared scene
+clock available to autoplay and pending particle commands. Assertion retries
+advanced presentation before the first requested step. The second particle
+step also raced an unawaited batch submission.
+
+The Lambda-hosted fixtures pause the shared clock through the scene API
+(**D9.5.6v2**, **S12.1.5v2**). The ragdoll fixture publishes its snapshot
+after the corresponding ray query returns. The particle replays check queue
+admission and tick 1 before relying on their pixel results. The ragdoll,
+CPU spawn and GPU spawn replays passed 39, 21 and 21 assertions. Those
+three cases and the physical-bone control passed three runs on macOS arm64.
+See `temp/scene3d-baseline-failures/view-before.log` and `view-after.log`.
+
+<a id="ri-362"></a>
+
+### RI-362 — Host Scene3D audio tests exercise the earlier quotas and race clip admission
+
+**Fixed, 2026-12-24.** Five `Scene3dAudioTest` cases filled the earlier
+provider, reader, cue, voice and asset limits. They now exercise the current
+scene capacities, including partial reader preparation rollback, bounded
+cancellation history and retained playback at source and clip overflow
+(**D5.5.2**, **D9.5.6v2**).
+[Accepted capacities](impl/Radiant_Impl_Scene3D_Gaming.md#2026-12-23--expanded-scene3d-audio-capacity)
+
+LLDB traced the full-bank unit fixture's stale-session error to exhaustion
+of temporary number homes while building the `clip2887` snapshot. The direct
+native loop scopes each discarded upload snapshot in a `RootFrame`
+activation (**D6.3.3**). The Lambda-hosted capacity fixture independently
+passed all 12 assertions.
+
+The `scene3d_audio_render` replay issued its first render call before the
+clip upload settled. It now checks clip admission first. The supplemental
+`scene3d_audio_cues` replay checks clip admission and waits for its release
+snapshot before advancing the clock. All 59 audio units and seven audio UI
+fixtures passed, including 18/18 render and 23/23 cue assertions. See
+`temp/scene3d-baseline-failures/audio-unit-final.log`, `audio-ui-final.log`,
+`clip-side-stack.log` and `host-capacity.log`.
+
+<a id="ri-359"></a>
+
+### RI-359 — Backspace joins report UTF-8 byte offsets as DOM offsets
+
+**Fixed, 2026-12-23.** In a contenteditable block join following `é`, `beforeinput`
+reported start offset 2 where the DOM needs UTF-16 offset 1. A two-code-point
+prefix `é🙂` could put the byte offset past the text's UTF-16 end and prevent
+range delivery. The shared native range builder converts the trimmed byte
+boundary with `dom_text_utf8_to_utf16` and uses the UTF-16 length for a
+preserved prefix. Default editing actions remain package-owned (**D10.2.1**).
+
+`make -C radiant test-editing-target-ranges LAMBDA_ROOT=..` passed both the
+multibyte and preformatted replays. The starting host failed the multibyte
+replay. Evidence is in `temp/radiant-codebase-cleanup/backspace-fixture-*.log`.
+[Range implementation](../radiant/radiant/editing_target_range.cpp#L373)
+
 <a id="ri-358"></a>
 
 ### RI-358 — Changing an existing absolute blur rebuilds layout

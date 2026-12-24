@@ -7,6 +7,7 @@
   "event_interval_ms":0,
   "events":[
     {"type":"script","js":"audioSceneRequest('open')"},
+    {"type":"assert_script","js":"sceneAudio?.clips.length===1&&sceneAudio.clips[0].id==='tone'"},
     {"type":"script","js":"audioSceneRender('open')"},
     {"type":"assert_script","js":"sceneRender.state==='ready'&&typeof sceneRender.job==='bigint'&&sceneRender.frames===256n&&sceneRender.rendered===0n&&sceneRender.pending.length===2&&sceneRender.sample_rate===48000&&sceneRender.channels===2"},
     {"type":"advance_time","ms":25,"steps":1},

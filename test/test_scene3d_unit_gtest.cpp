@@ -12,6 +12,7 @@
 #include "lib/image_hdr.h"
 #include "radiant/animation_mixer.hpp"
 #include "radiant/scene3d/scene3d_animation.hpp"
+#include "radiant/scene3d/scene3d_audio_internal.hpp"
 #include "radiant/scene3d/scene3d_source.hpp"
 #include "radiant/scene3d/scene3d_physics.hpp"
 #include "radiant/audio.hpp"
@@ -11491,6 +11492,29 @@ class Scene3dAudioTest : public Scene3dAgentTest {
     bool previous_offline;
     AudioFixtureSpeechEngine speech_engine;
 protected:
+    struct ReaderReservations {
+        DomDocument* document;
+        uint64_t ids[AUDIO_SCENE_READERS] = {};
+        size_t count = 0;
+
+        bool fill_to(size_t target) {
+            size_t players, bytes;
+            if (!radiant_audio_usage(document, &players, &bytes) || players > target || target > AUDIO_SCENE_READERS)
+                return false;
+            for (; players < target; players++) {
+                // reserve reader slots while leaving PCM capacity for the fixture.
+                uint64_t id = radiant_audio_storage_acquire(document, 1);
+                if (!id) return false;
+                ids[count++] = id;
+            }
+            return true;
+        }
+        void release() {
+            while (count) radiant_audio_storage_release(document, ids[--count]);
+        }
+        ~ReaderReservations() { release(); }
+    };
+
     struct NetworkOrigin {
         DomDocument* document; Url* local; Url* network;
         explicit NetworkOrigin(DomDocument* doc) : document(doc), local(doc->url), network(url_parse("https://example.test/scene")) {
@@ -12038,11 +12062,12 @@ TEST_F(Scene3dAudioTest, ProviderQuotaAndInvalidPeerRejectionPreserveEarlierJobs
     DomDocument foreign; const char* foreign_error = nullptr;
     EXPECT_EQ(radiant_audio_provider_snapshot(&foreign, radiant_audio_provider("midi"), midi, 0, 480, &foreign_error), 0u);
     EXPECT_NE(foreign_error, nullptr); EXPECT_EQ(foreign.resources.get(), nullptr);
-    uint64_t reservations[128] = {}; unsigned count = 0;
-    while (count < 128 && (reservations[count] = radiant_audio_storage_acquire(&doc, 1))) count++;
+    ReaderReservations reservations{&doc};
+    ASSERT_TRUE(reservations.fill_to(AUDIO_SCENE_READERS));
+    EXPECT_EQ(radiant_audio_storage_acquire(&doc, 1), 0u);
     rejected.set(render_provider_open("midi", midi)); EXPECT_TRUE(item_is_error(rejected.get()));
     ASSERT_FALSE(item_is_error(render_command("audio_render_step", render_id(peer.get()), 480)));
-    for (unsigned i = 0; i < count; i++) radiant_audio_storage_release(&doc, reservations[i]);
+    reservations.release();
     size_t before_players, before_bytes, players, bytes; ASSERT_TRUE(radiant_audio_usage(&doc, &before_players, &before_bytes));
     RootedValueBuilder providers(true), request(RootedValueBuilder::DATA_MAP);
     for (auto token : {midi, UINT64_MAX}) {
@@ -12104,15 +12129,31 @@ TEST_F(Scene3dAudioTest, RenderDspTailsArePartitionIndependentAndFloatWavRoundTr
 }
 TEST_F(Scene3dAudioTest, RenderReaderQuotaRejectsAnEntirePeerJobAndCancelReleasesOwnedStorage) {
     speaker(); ASSERT_FALSE(item_is_error(upload())); RootFrame roots(3); Rooted<Item> packet(roots, read_audio()), job(roots, ItemNull), cancelled(roots, ItemNull);
-    RootedValueBuilder events(true), request(RootedValueBuilder::DATA_MAP); for (unsigned i = 0; i < 64; i++) events.append(cue(packet.get(), "play", 17 + i));
-    ticket(&request); request.put("frames", box_uint64_value(100)); request.put("events", events.value.get());
+    constexpr unsigned first_deadline = 17;
+    RootedValueBuilder events(true), request(RootedValueBuilder::DATA_MAP);
+    for (unsigned i = 0; i < AUDIO_CUE_CAPACITY; i++) events.append(cue(packet.get(), "play", first_deadline + i));
+    ticket(&request); request.put("frames", box_uint64_value(first_deadline + AUDIO_CUE_CAPACITY));
+    request.put("events", events.value.get());
     job.set(call_audio("audio_render_open", request.value.get())); ASSERT_FALSE(item_is_error(job.get())); auto id = render_id(job.get());
-    size_t players, bytes, after; ASSERT_TRUE(radiant_audio_usage(&doc, &players, &bytes)); EXPECT_EQ(players, 66u);
-    EXPECT_TRUE(item_is_error(call_audio("audio_render_open", request.value.get()))); ASSERT_TRUE(radiant_audio_usage(&doc, &players, &after));
-    EXPECT_EQ(players, 66u); EXPECT_EQ(after, bytes); job.set(render_command("audio_render_snapshot", id)); EXPECT_EQ(cue_count(job.get(), "pending"), 64u);
+    size_t players, bytes, after;
+    ASSERT_TRUE(radiant_audio_usage(&doc, &players, &bytes));
+    EXPECT_EQ(players, AUDIO_CUE_CAPACITY + 2);
+    // the peer can prepare its source and all but one cue reader before admission fails.
+    constexpr size_t filled = AUDIO_SCENE_READERS - AUDIO_CUE_CAPACITY;
+    ReaderReservations reservations{&doc};
+    ASSERT_TRUE(reservations.fill_to(filled));
+    ASSERT_TRUE(radiant_audio_usage(&doc, &players, &bytes));
+    EXPECT_TRUE(item_is_error(call_audio("audio_render_open", request.value.get())));
+    ASSERT_TRUE(radiant_audio_usage(&doc, &players, &after));
+    EXPECT_EQ(players, filled);
+    EXPECT_EQ(after, bytes);
+    reservations.release();
+    job.set(render_command("audio_render_snapshot", id));
+    EXPECT_EQ(cue_count(job.get(), "pending"), AUDIO_CUE_CAPACITY);
     cancelled.set(render_command("audio_render_cancel", id)); ASSERT_FALSE(item_is_error(cancelled.get()));
     EXPECT_STREQ(ItemReader(item_attr(cancelled.get(), "state").to_const()).asString()->chars, "cancelled");
-    EXPECT_EQ(ItemReader(item_attr(cancelled.get(), "bytes").to_const()).asUInt64(), 0u); EXPECT_EQ(cue_count(cancelled.get(), "history"), 64u);
+    EXPECT_EQ(ItemReader(item_attr(cancelled.get(), "bytes").to_const()).asUInt64(), 0u);
+    EXPECT_EQ(cue_count(cancelled.get(), "history"), AUDIO_CUE_CAPACITY);
     ASSERT_TRUE(radiant_audio_usage(&doc, &players, &after)); EXPECT_EQ(players, 1u); EXPECT_TRUE(item_is_error(render_command("audio_render_read", id)));
     ASSERT_FALSE(item_is_error(render_command("audio_render_close", id))); EXPECT_TRUE(item_is_error(render_command("audio_render_snapshot", id)));
     job.set(render_open(packet.get())); ASSERT_FALSE(item_is_error(job.get())); EXPECT_NE(render_id(job.get()), id);
@@ -12279,15 +12320,25 @@ TEST_F(Scene3dAudioTest, QueueResetCancelsOldEpochAndManualTransportCannotLeaveF
 }
 TEST_F(Scene3dAudioTest, QueueCapacityRejectsOverflowAndCancellationReleasesPreparedReadersDespiteInvalidEdits) {
     auto* source = speaker(); ASSERT_FALSE(item_is_error(upload())); RootFrame roots(2); Rooted<Item> packet(roots, read_audio()), result(roots, ItemNull);
-    RootedValueBuilder events(true); for (unsigned i = 0; i < 32; i++) events.append(cue(packet.get(), "play", 100 + i));
-    ASSERT_FALSE(item_is_error(schedule(events.value.get()))); ASSERT_FALSE(item_is_error(schedule(events.value.get(), 2)));
-    EXPECT_TRUE(item_is_error(queue(packet.get(), "play", 200, 3))); result.set(read_audio());
-    ASSERT_EQ(cue_count(result.get(), "cue_pending"), 64u); EXPECT_EQ(ItemReader(item_attr(result.get(), "document_players").to_const()).asUInt64(), 66u);
+    uint64_t sequence = 1;
+    for (unsigned scheduled = 0; scheduled < AUDIO_CUE_LIVE_LIMIT; sequence++) {
+        RootedValueBuilder events(true);
+        for (unsigned i = 0; i < AUDIO_CUE_BATCH && scheduled < AUDIO_CUE_LIVE_LIMIT; i++, scheduled++)
+            events.append(cue(packet.get(), "play", 100 + scheduled));
+        ASSERT_FALSE(item_is_error(schedule(events.value.get(), sequence)));
+    }
+    EXPECT_TRUE(item_is_error(queue(packet.get(), "play", 100 + AUDIO_CUE_LIVE_LIMIT, sequence)));
+    result.set(read_audio());
+    ASSERT_EQ(cue_count(result.get(), "cue_pending"), AUDIO_CUE_LIVE_LIMIT);
+    EXPECT_EQ(ItemReader(item_attr(result.get(), "document_players").to_const()).asUInt64(), AUDIO_CUE_LIVE_LIMIT + 2);
     attr(source, "spatial", "invalid"); RootedValueBuilder cancel(RootedValueBuilder::DATA_MAP); ticket(&cancel); cancel.put("epoch", box_uint64_value(1));
     result.set(call_audio("audio_cues_cancel", cancel.value.get())); ASSERT_FALSE(item_is_error(result.get()));
-    EXPECT_EQ(cue_count(result.get(), "cue_pending"), 0u); EXPECT_EQ(cue_count(result.get(), "cue_history"), 64u);
+    EXPECT_EQ(cue_count(result.get(), "cue_pending"), 0u);
+    EXPECT_EQ(cue_count(result.get(), "cue_history"), AUDIO_CUE_HISTORY);
+    EXPECT_EQ(ItemReader(item_attr(result.get(), "cue_history_dropped").to_const()).asUInt64(),
+              AUDIO_CUE_LIVE_LIMIT - AUDIO_CUE_HISTORY);
     EXPECT_EQ(ItemReader(item_attr(result.get(), "document_players").to_const()).asUInt64(), 2u); EXPECT_FALSE(radiant_audio_frames_pending(&doc));
-    attr(source, "spatial", "3d"); ASSERT_FALSE(item_is_error(queue(packet.get(), "play", 17, 3)));
+    attr(source, "spatial", "3d"); ASSERT_FALSE(item_is_error(queue(packet.get(), "play", 17, sequence)));
 }
 TEST_F(Scene3dAudioTest, DeviceLossAndRemovedSourcesCancelFutureCuesAndDoNotReplayThem) {
     use_device_output();
@@ -12326,12 +12377,18 @@ TEST_F(Scene3dAudioTest, FailedPeerVoiceReservationRollsBackEveryPreparedReaderA
     speaker(); speaker("peer"); ASSERT_FALSE(item_is_error(upload()));
     unsigned char bytes[44 + 8 * 4]; size_t length = audio_fixture_wave(bytes, sizeof(bytes), AUDIO_BUS_RATE, 2, 8, 0, 0);
     uint64_t asset = radiant_audio_open(&doc, bytes, length); ASSERT_NE(asset, 0u); auto parameters = rdt_audio_default_parameters(); parameters.loop = true;
-    uint64_t voices[95]; for (auto& voice : voices) { voice = radiant_audio_source_start(&doc, asset, 0, &parameters, 0); ASSERT_NE(voice, 0u); }
+    constexpr unsigned occupied_voices = AUDIO_BUS_VOICES - 1;
+    uint64_t last_voice = 0;
+    for (unsigned i = 0; i < occupied_voices; i++) {
+        last_voice = radiant_audio_source_start(&doc, asset, 0, &parameters, 0);
+        ASSERT_NE(last_voice, 0u);
+    }
     RootFrame roots(2); Rooted<Item> packet(roots, read_audio()), result(roots, ItemNull); RootedValueBuilder events(true);
     events.append(cue(packet.get(), "play", 100)); events.append(cue(packet.get(), "play", 100, 1)); EXPECT_TRUE(item_is_error(schedule(events.value.get())));
     result.set(read_audio()); ASSERT_FALSE(item_is_error(result.get())); EXPECT_EQ(cue_count(result.get(), "cue_pending"), 0u);
-    EXPECT_EQ(ItemReader(item_attr(result.get(), "document_players").to_const()).asUInt64(), 97u); pcm(0, 0);
-    ASSERT_FALSE(item_is_error(queue(packet.get(), "play", 17))); EXPECT_STREQ(radiant_audio_state(&doc, voices[94]), "playing");
+    EXPECT_EQ(ItemReader(item_attr(result.get(), "document_players").to_const()).asUInt64(), occupied_voices + 2);
+    pcm(0, 0);
+    ASSERT_FALSE(item_is_error(queue(packet.get(), "play", 17))); EXPECT_STREQ(radiant_audio_state(&doc, last_voice), "playing");
 }
 TEST_F(Scene3dAudioTest, InvalidBusPeersRejectSourceParametersAndRoutesBeforePublication) {
     auto* source = speaker(); attr(source, "bus", "effects");
@@ -12505,9 +12562,20 @@ TEST_F(Scene3dAudioTest, TemplateAndGraphicsRecoveryPreserveCursorsAndNativeIden
 }
 TEST_F(Scene3dAudioTest, NativeClipAndSourceCapsRejectOverflowWithoutDiscardingOwnedAudio) {
     auto* source = speaker(); ASSERT_FALSE(item_is_error(upload())); ASSERT_FALSE(item_is_error(transport("play")));
-    for (unsigned i = 1; i < 16; i++) { char id[32]; snprintf(id, sizeof(id), "clip%u", i); ASSERT_FALSE(item_is_error(upload(0, 8192, id))); }
+    for (unsigned i = 1; i < AUDIO_SCENE_CLIPS; i++) {
+        // the native loop calls the adapter directly, so each discarded snapshot needs its own activation.
+        RootFrame activation(1, RootFrameLifetime::ACTIVATION);
+        Rooted<Item> added(activation, ItemNull);
+        char id[32]; snprintf(id, sizeof(id), "clip%u", i);
+        added.set(upload(0, 8192, id));
+        ASSERT_FALSE(item_is_error(added.get()))
+            << id << ": " << (it2err(added.get()) ? it2err(added.get())->message : "unallocated error");
+    }
     EXPECT_TRUE(item_is_error(upload(0, 0, "overflow"))); pcm(0, .5f);
-    for (unsigned i = 1; i < 32; i++) { char id[32]; snprintf(id, sizeof(id), "source%u", i); speaker(id); }
+    for (unsigned i = 1; i < AUDIO_SCENE_SOURCES; i++) {
+        char id[32]; snprintf(id, sizeof(id), "source%u", i);
+        speaker(id);
+    }
     ASSERT_FALSE(item_is_error(read_audio())); auto* overflow = speaker("overflow"); EXPECT_TRUE(item_is_error(read_audio())); pcm(0, .5f);
     ASSERT_TRUE(root->remove_child(overflow)); doc.advance_mutation_epoch(); ASSERT_FALSE(item_is_error(read_audio()));
     attr(source, "id", "renamed"); RootFrame roots(1); Rooted<Item> packet(roots, read_audio()); ASSERT_FALSE(item_is_error(packet.get()));

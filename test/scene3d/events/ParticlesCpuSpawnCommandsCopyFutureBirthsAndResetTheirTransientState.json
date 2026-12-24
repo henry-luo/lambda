@@ -9,15 +9,19 @@
   "events": [
     {
       "type": "script",
-      "js": "configureParticleSpawns('cpu');document.getElementById('main').setAttribute('type','orthographic');document.getElementById('main').setAttribute('view_height','4');queueParticleSpawns([{op:'spawn',emitter:'sparks',count:2,depth:1,position:[-1,0,0]}],2)"
+      "js": "configureParticleSpawns('cpu').then(()=>queueParticleSpawns([{op:'spawn',emitter:'sparks',count:2,depth:1,position:[-1,0,0]}],2))"
     },
     {
       "type": "assert_script",
-      "js": "particleResult.pending_commands===1n&&particleResult.tick===0"
+      "js": "particleResult?.pending_commands===1n&&particleResult.tick===0&&particleResult.paused===true"
     },
     {
       "type": "script",
       "js": "particleBatch.commands[0].position[0]=100;particleBatch.commands[0].count=100;particleRequest('step',1)"
+    },
+    {
+      "type": "assert_script",
+      "js": "particleResult?.tick===1&&particleResult.pending_commands===1n"
     },
     {
       "type": "assert_surface",
@@ -86,12 +90,12 @@
       "js": "queueParticleSpawns([{op:'spawn',emitter:'sparks',count:1,depth:2,position:[1,0,0],velocity:[-1,0,0]}])"
     },
     {
-      "type": "script",
-      "js": "particleRequest('step',1)"
+      "type": "assert_script",
+      "js": "particleResult?.tick===2&&particleResult.pending_commands===1n"
     },
     {
       "type": "script",
-      "js": "particleRequest('read')"
+      "js": "particleRequest('step',1).then(()=>particleRequest('read'))"
     },
     {
       "type": "assert_script",

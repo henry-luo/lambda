@@ -16,6 +16,23 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+<a id="radiant-duplicate-check-split-roots"></a>
+
+## Radiant duplicate check uses pre-split source paths — 2026-12-23
+
+**Fixed.** `make check-radiant-dup` exited with status 2 on Lambda `acc506381`
+and Radiant `34f89ffef` because it tried to read `radiant/event.hpp` before
+starting Lizard. The checker now maps the logical modules to their configured
+owner roots and uses the same normalized paths for file patterns, block
+regions, and Lizard locations. It refreshes active markers and retires
+exclusions for code that moved out of the selected scan or was removed
+(**D9.1.1v4**, **D9.1.3v2**).
+
+The 12 checker tests and both the Radiant and Lambda scans passed with Lizard
+1.26.2. The Lambda scan used its existing ratchet. The before and after
+Radiant reports are under `temp/radiant-codebase-cleanup/`.
+[Implementation](impl/Radiant_Impl_Codebase_Cleanup.md#phase-0--establish-the-implementation-baseline)
+
 <a id="lr01-25"></a>
 
 ## LR01-25 · macOS ASan host omits sanitizer linkage

@@ -6,6 +6,7 @@ import io
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT_PATH = Path(__file__).with_name("check_code_dup.py")
@@ -58,12 +59,13 @@ class FileExclusionConfigTest(unittest.TestCase):
     def test_lambda_block_exclusions_are_reviewed_declarative_regions(self):
         config = CHECK_CODE_DUP.load_config(SCRIPT_PATH.with_name("exclude.json"))
         root = SCRIPT_PATH.resolve().parents[2]
+        scan_roots = CHECK_CODE_DUP.module_scan_roots(root)
 
-        rules = CHECK_CODE_DUP.active_block_exclusions(config, ("lambda",), root)
+        rules = CHECK_CODE_DUP.active_block_exclusions(config, ("lambda",), root, scan_roots)
 
         self.assertEqual(
             [rule["id"] for rule in rules],
-            ["declarative_css_property_rows", "declarative_lambda_enum_declarations"],
+            ["declarative_lambda_enum_declarations"],
         )
         self.assertTrue(rules[0]["allow_within_region"])
         region = rules[0]["regions"][0]
@@ -71,6 +73,31 @@ class FileExclusionConfigTest(unittest.TestCase):
         outside = [[location(region["file"], region["end"] + 1, region["end"] + 2)]]
         self.assertEqual(CHECK_CODE_DUP.exclusion_for_block(inside[0], rules), rules[0])
         self.assertIsNone(CHECK_CODE_DUP.exclusion_for_block(outside[0], rules))
+
+    def test_radiant_exclusions_resolve_in_the_native_source_directory(self):
+        config = CHECK_CODE_DUP.load_config(SCRIPT_PATH.with_name("exclude.json"))
+        root = SCRIPT_PATH.resolve().parents[2]
+        scan_roots = CHECK_CODE_DUP.module_scan_roots(root)
+
+        rules = CHECK_CODE_DUP.active_block_exclusions(config, ("radiant",), root, scan_roots)
+
+        event_header = CHECK_CODE_DUP.resolve_scan_path("radiant/event.hpp", scan_roots)
+        self.assertEqual(rules[0]["regions"][0]["file"], event_header)
+
+    def test_configured_source_roots_match_lizard_reports(self):
+        root = SCRIPT_PATH.resolve().parents[2]
+        with patch.dict("os.environ", {
+            "RADIANT_ROOT": str(root / "temp" / "radiant-owner"),
+            "LAMBDA_INPUT_ROOT": str(root / "temp" / "input-owner"),
+        }):
+            scan_roots = CHECK_CODE_DUP.module_scan_roots(root)
+
+        self.assertEqual(scan_roots["lib"], "temp/input-owner/lib")
+        source = CHECK_CODE_DUP.resolve_scan_path("radiant/event.hpp", scan_roots)
+        self.assertEqual(source, "temp/radiant-owner/radiant/event.hpp")
+        report = "Duplicate block:\n%s:1 ~ 12\n./%s:20 ~ 31\n^\n" % (root / source, source)
+        blocks = CHECK_CODE_DUP.parse_duplicate_blocks(report, root)
+        self.assertEqual([location["file"] for location in blocks[0]], [source, source])
 
     def test_lambda_ratchet_baseline_is_configured(self):
         baselines = CHECK_CODE_DUP.load_baselines(SCRIPT_PATH.with_name("baseline.json"))

@@ -20,6 +20,56 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-364"></a>
+
+### RI-364 — Scene3D picture gate expects the earlier four-picture limit
+
+**Open, 2026-12-23.** `make -C radiant test-scene3d-picture LAMBDA_ROOT=..`
+passes both positive replays. The `SCENE3D_PICTURE_TEST=five` rejection case
+then fails the Make target because the scene runs successfully. Radiant
+`ada7170` raised the authored picture limit to eight. The negative fixture
+needs to exceed that capacity and check the corresponding diagnostic under
+the existing Scene3D host contract (**D9.5.6v2**). Radiant `34f89ffef` and the
+cleanup build produce the same results in `scene3d-picture.log` and
+`baseline-scene3d-picture.log` under `temp/radiant-codebase-cleanup/`.
+
+<a id="ri-363"></a>
+
+- [RI-363 — Three Scene3D view replays advance the shared clock before manual steps](<Radiant_Issue_Ledger (fixed).md#ri-363>).
+
+<a id="ri-362"></a>
+
+- [RI-362 — Host Scene3D audio tests exercise the earlier quotas and race clip admission](<Radiant_Issue_Ledger (fixed).md#ri-362>).
+
+<a id="ri-361"></a>
+
+### RI-361 — Native column flex again loses intrinsic height at inline breaks
+
+**Open, 2026-12-23.** On Radiant `34f89ffef`, the native layout test
+`DynamicLayoutTest.NestedColumnIntrinsicHeightRetainsInlineForcedBreaks`
+reports 298 px for the last child's bottom where the column is 334 px.
+This is the reduction from [RI-065](<Radiant_Issue_Ledger (fixed).md#ri-065>).
+The current cause remains unconfirmed. This blocks a clean native dynamic
+layout suite under **D5.5.3**. The starting and cleanup runs report the same
+case and values in `baseline-test_layout_dynamic_gtest.log` and
+`final-test_layout_dynamic_gtest.log` under `temp/radiant-codebase-cleanup/`.
+
+<a id="ri-360"></a>
+
+### RI-360 — Native reconcile test uses the previous prepare signature
+
+**Open, 2026-12-23.** `make -C radiant test-native` fails compiling
+`test_radiant_event_reconcile_host_gtest.cpp`. The test callbacks and calls
+omit the current `LayoutContainerBaseline*` argument. Both the test and
+its host interface match their contents at Radiant `34f89ffef`. The fixture
+needs to exercise the current native prepare contract. This blocks the
+aggregate native gate under **D9.1.3v2**. The compiler output is in
+`temp/radiant-codebase-cleanup/final-native.log`.
+
+<a id="ri-359"></a>
+
+- [RI-359 — Backspace joins report UTF-8 byte offsets as DOM offsets](<Radiant_Issue_Ledger (fixed).md#ri-359>).
+
 <a id="ri-338"></a>
 
 ### RI-338 — Standalone host link omits the connectivity libraries
@@ -35,6 +85,10 @@ should link with the configured runtime. Supplying the existing
 allowed both layout suites to execute. The default standalone build remains
 affected. This does not block the Lambda host, native archive or audio tests.
 See `radiant/temp/expand-baseline.log` and `radiant/temp/expand-layout.log`.
+
+The default standalone link still reports unresolved RTC symbols on Lambda
+`acc506381`, Radiant based on `34f89ffef`, and Input `626d0bc79`.
+See `temp/radiant-codebase-cleanup/final-standalone-layout.log`.
 
 <a id="ri-337"></a>
 
@@ -323,6 +377,12 @@ sources, rebuilt changed objects and a reused object cache reproduces the same
 failure; this points to a pre-existing test-link issue but is not a clean-build
 proof. Logs: `temp/midtown-20ms/radiant-native-debug.log`,
 `radiant-native-final.log`, and `radiant-pristine-link.log` in that directory.
+
+The Radiant cleanup comparison reproduced nine duplicates in the custom
+layout link and 61 in the StateStore test link both before and after the
+cleanup. The native archive closure linked and ran successfully at the
+same revisions. See `baseline-native-build.log`, `final-native.log` and
+`final-native-focused-build.log` under `temp/radiant-codebase-cleanup/`.
 
 <a id="ri-299"></a>
 
@@ -2099,6 +2159,12 @@ by existing and added geometry controls; the remaining property groups still
 need decomposition. See [implementation record](impl/Radiant_Impl_Ledger_Repairs.md).
 Authority: **D9.1.1v4 / D9.1.3v2**.
 
+**2026-12-23.** `css_scroll.cpp` now owns overflow, overscroll, scroll snap,
+and the other scroll-related computations. The resolver retains the current
+cascade order. Logical axes, scroll snap after reflow, and computed and used
+overflow clip margins passed the cleanup replay checks.
+[Implementation](impl/Radiant_Impl_Codebase_Cleanup.md#phase-3--give-coherent-stages-their-own-implementation)
+
 **The 726k monolith.** `resolve_css_style.cpp` (~13.9k lines) is the largest file in the repo, and the ~248-case `resolve_css_property` switch (`resolve_css_style.cpp:4632`) is navigable only through comment GROUP banners. *Improvement:* split by property group into separate translation units keyed off a shared dispatch table.
 
 <a id="rad02-2"></a>
@@ -2454,6 +2520,12 @@ Focused evidence: `css_grid_auto_fit`, `css_grid_named_lines`, `css_grid_capacit
 <a id="rad10-1"></a>
 
 #### RAD10-1
+
+**2026-12-23.** `layout_table_border.cpp` now owns collapsed-border geometry,
+conflict resolution and used-border publication. Intrinsic measurement and
+normal layout share `layout_table.hpp` and retain their scratch and metadata
+owners (**D5.5.1**, **D5.5.3**). The column-sizing stage remains in the table
+coordinator. [Implementation](impl/Radiant_Impl_Codebase_Cleanup.md#phase-3--give-coherent-stages-their-own-implementation)
 
 **The 501k single-file mega-function.** `layout_table.cpp` is ~9945 LOC and dominated by `table_auto_layout` (`layout_table.cpp:6142`), a single ~2900-line function whose phases are delimited only by "Step N" comments and share a large flat set of locals. This is the strongest extraction candidate in Radiant: caption handling, structure analysis (already partly factored), border-collapse resolution, auto width distribution, fixed distribution, and cell positioning could each become their own function/file. Cognitive load and merge-conflict surface are both high. *Improvement:* split each Step into a named function taking the `TableMetadata` explicitly.
 

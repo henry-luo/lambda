@@ -1664,3 +1664,14 @@ For a conformance promotion, record:
 - [x] release-only performance and lifecycle reports are recorded.
 - [x] design, implementation, developer docs, and formal implementation status
       agree.
+
+### Horizontal rule insertion regression
+
+On 2026-12-23, the `test_editing_contenteditable_objects` replay passed three
+of four assertions on the starting and cleanup hosts. After insertion of an
+image, `execCommand('insertHorizontalRule')` returns true and the expected
+`<hr>` is absent from the DOM. The behavior package owns the command under
+**D10.2.1**. The cause remains unconfirmed. Evidence is in
+`temp/radiant-codebase-cleanup/editor-objects-original.log` and
+`editor-objects-updated.log`.
+[Hosted fixture](../../test/ui/test_editing_contenteditable_objects.json)
