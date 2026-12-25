@@ -1,3 +1,4 @@
+#include "../../runtime/collection_key.hpp"
 #include "js_mir_runtime.h"
 #include "js_mir_dynamic.h"
 #include "../js_property_attrs.h"
@@ -29,64 +30,23 @@ static int bucket_compare(const void* a, const void* b, void*) {
 static bool text_is(String* key, const char* text) {
     return !property_key_requires_identity(key) && key->len == strlen(text) && !memcmp(key->chars, text, key->len);
 }
-static bool is_number(Item key) {
-    TypeId tid = get_type_id(key);
-    return tid == LMD_TYPE_INT || tid == LMD_TYPE_FLOAT;
-}
 static uint64_t key_hash(Item key) {
-    if (is_number(key)) {
-        double number = it2d(key);
-        uint64_t bits = 0;
-        if (isnan(number)) bits = UINT64_C(0x7ff8000000000000);
-        else if (number != 0) memcpy(&bits, &number, sizeof(bits));
+    if (collection_number_type(get_type_id(key))) {
+        uint64_t bits = collection_number_bits(collection_number(key));
         return hashmap_xxhash3(&bits, sizeof(bits), 0, 0);
     }
     if (get_type_id(key) == LMD_TYPE_STRING) {
         String* s = key.get_string();
         return hashmap_sip(s->chars, s->len, 1, 0);
     }
-    if (get_type_id(key) == LMD_TYPE_DECIMAL) {
-        char* digits = bigint_to_cstring_radix(key, 10);
-        uint64_t hash = digits ? hashmap_sip(digits, strlen(digits), 3, 0) : 0;
-        mem_free(digits); return hash;
-    }
+    if (collection_bigint(key)) return collection_bigint_hash(key);
     return hashmap_sip(&key.item, sizeof(key.item), 2, 0);
 }
 extern "C" int64_t mvp_lmd_same_value_zero(Item a, Item b) {
-    if (a.item == b.item) return true;
-    // distinct packed integers need no double conversion for SameValueZero.
-    if (get_type_id(a) == LMD_TYPE_INT && get_type_id(b) == LMD_TYPE_INT) return false;
-    if (is_number(a) && is_number(b)) {
-        double x = it2d(a), y = it2d(b);
-        return x == y || (isnan(x) && isnan(y));
-    }
-    if (get_type_id(a) == LMD_TYPE_STRING && get_type_id(b) == LMD_TYPE_STRING) {
-        String* x = a.get_string(); String* y = b.get_string();
-        return x->len == y->len && !memcmp(x->chars, y->chars, x->len);
-    }
-    if (get_type_id(a) == LMD_TYPE_DECIMAL && get_type_id(b) == LMD_TYPE_DECIMAL)
-        return bigint_cmp(a, b) == 0;
-    return a.item == b.item;
+    return collection_key_equal(a, b, false);
 }
 bool mvp_lmd_same_value(Item left, Item right) {
-    if (!mvp_lmd_same_value_zero(left, right)) return false;
-    return !is_number(left) || !is_number(right) || it2d(left) != 0 || signbit(it2d(left)) == signbit(it2d(right));
-}
-bool mvp_lmd_descriptor_compatible(bool extensible, const JsPropertyDescriptor* update, const JsPropertyDescriptor* current) {
-    if (!current) return extensible;
-    if (js_pd_is_configurable(current)) return true;
-    if (((update->flags & JS_PD_HAS_CONFIGURABLE) && js_pd_is_configurable(update)) ||
-            ((update->flags & JS_PD_HAS_ENUMERABLE) && ((update->flags ^ current->flags) & JS_PD_ENUMERABLE))) return false;
-    bool accessor = js_pd_is_accessor(update), data = js_pd_is_data(update);
-    if (!accessor && !data) return true;
-    if (accessor != js_pd_is_accessor(current)) return false;
-    if (accessor) {
-        return (!(update->flags & JS_PD_HAS_GET) || mvp_lmd_same_value(update->getter, current->getter)) &&
-            (!(update->flags & JS_PD_HAS_SET) || mvp_lmd_same_value(update->setter, current->setter));
-    }
-    if (current->flags & JS_PD_WRITABLE) return true;
-    return !((update->flags & JS_PD_HAS_WRITABLE) && (update->flags & JS_PD_WRITABLE)) &&
-        (!(update->flags & JS_PD_HAS_VALUE) || mvp_lmd_same_value(update->value, current->value));
+    return collection_key_equal(left, right, false, true);
 }
 static Item canonical_string(Item value) {
     if (get_type_id(value) != LMD_TYPE_STRING) return value;
@@ -231,10 +191,10 @@ const MvpLmdBuiltinMethod mvp_lmd_builtin_methods[] = {
         {"toFixed", LMD_TYPE_FLOAT, LMD_METHOD_TO_FIXED},
         {"toString", LMD_TYPE_FLOAT, LMD_METHOD_NUMBER_STRING},
         {"toString", LMD_TYPE_DECIMAL, LMD_METHOD_BIGINT_STRING},
-        {"copyWithin", LMD_TYPE_ARRAY, LMD_METHOD_COPY_WITHIN, 2},
-        {"toSorted", LMD_TYPE_ARRAY, LMD_METHOD_TO_SORTED, 1},
-        {"toSpliced", LMD_TYPE_ARRAY, LMD_METHOD_TO_SPLICED, 2},
-        {"with", LMD_TYPE_ARRAY, LMD_METHOD_WITH, 2},
+#define LMD_ARRAY_EDIT_ROW(id, token, name, arity) \
+        {name, LMD_TYPE_ARRAY, LMD_METHOD_##id, arity},
+        JS_ARRAY_EDITS(LMD_ARRAY_EDIT_ROW)
+#undef LMD_ARRAY_EDIT_ROW
         {"normalize", LMD_TYPE_STRING, LMD_METHOD_STRING_NORMALIZE, 0},
         {"localeCompare", LMD_TYPE_STRING, LMD_METHOD_STRING_LOCALE_COMPARE, 1},
         {"isWellFormed", LMD_TYPE_STRING, LMD_METHOD_STRING_IS_WELL_FORMED, 0},
@@ -450,7 +410,7 @@ extern "C" Item mvp_lmd_property_get(Item owner, Item name, int64_t callee) {
         get_type_id(owner) == LMD_TYPE_UNDEFINED ? LMD_MVP_TYPE : LMD_MVP_CAPABILITY, 0);
     String* key = name.get_string();
     ShapeEntry* field = own_field(map, key);
-    if (field) return field->flags & JSPD_IS_ACCESSOR ? mvp_lmd_accessor_call(owner, field, ItemNull, LMD_PROP_GET) : mvp_lmd_read_named_data(map, field);
+    if (field) return field->flags & JSPD_IS_ACCESSOR ? mvp_lmd_accessor_call(owner, field, ItemNull, LMD_PROP_GET) : js_read_resolved_data(map->data, field);
     if (tid == LMD_TYPE_MAP && map->map_kind == MAP_KIND_ORDERED) {
         if (text_is(key, "size")) return {.item = i2it(((OrderedMap*)map)->size)};
         // library collections have actual prototype functions; Set must not acquire Map-only methods.
@@ -464,37 +424,6 @@ extern "C" Item mvp_lmd_property_get(Item owner, Item name, int64_t callee) {
         "__defineSetter__", "__lookupGetter__", "__lookupSetter__"};
     for (const char* text : inherited) if (text_is(key, text)) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
     return Item{.item = ITEM_JS_UNDEFINED};
-}
-Item mvp_lmd_read_named_data(Map* map, ShapeEntry* field) {
-    Item value = map_shape_field_to_item(map->data, field);
-    if (value.item != ITEM_JS_LAZY_GLOBAL_SENTINEL && field->key_kind == NAME_KEY_STRING &&
-            field->byte_offset >= 0 && !(field->flags & JSPD_IS_ACCESSOR))
-        js_opt_trace_record(JS_OPT_NAMED_FAST_HIT, JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
-    return value;
-}
-
-bool mvp_lmd_store_named_data(Map* map, Item name, ShapeEntry* field,
-        Item value, bool widen) {
-    if (get_type_id(value) == LMD_TYPE_ERROR) return false;
-    void* previous = map->type;
-    TypeMap* shape = (TypeMap*)map->type;
-    if (!field && map->is_heap && shape && !shape->js_meta && shape->is_private_clone &&
-            !typemap_verified_contract(shape) && !typemap_hash_lookup_key(shape, name.get_string())) {
-        // JS private shapes have one receiver; keep bounded-tree fallback growth linear (D3.4.3).
-        Input* owner = runtime_shape_tree();
-        if (!owner) return false;
-        int64_t length = shape->length;
-        map_put_heap(map, name.get_string(), value, owner);
-        if (((TypeMap*)map->type)->length != length + 1) return false;
-    } else if (!map_shape_set_resolved(map, name.get_string(), field, value, widen)) return false;
-    // packed namespace writes also publish EventTarget IDL handlers to the listener list.
-    js_note_event_handler_property_set(Item{.map = map}, name, value);
-    if (field && map->type == previous && field->key_kind == NAME_KEY_STRING &&
-            field->byte_offset >= 0 && !(field->flags & JSPD_IS_ACCESSOR))
-        js_opt_trace_record(JS_OPT_NAMED_FAST_HIT, JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
-    // realm globals use native dictionaries: their foreign write ingress
-    // synchronizes module cells. Packed MVP fields have no module-slot bridge.
-    return true;
 }
 extern "C" Item mvp_lmd_property_set(Item owner, Item name, Item value) {
     // audited MIR callers retain all arguments and scalar homes across this non-reentrant helper.
@@ -514,7 +443,7 @@ extern "C" Item mvp_lmd_property_set(Item owner, Item name, Item value) {
     if (field && (field->flags & (JSPD_IS_ACCESSOR | JSPD_NON_WRITABLE)))
         return field->flags & JSPD_IS_ACCESSOR ? mvp_lmd_accessor_call(owner, field, value, LMD_PROP_SET) : value;
     // descriptor admission already resolved this immutable field; reuse it for the physical write.
-    if (!mvp_lmd_store_named_data(map, name, field, value, false))
+    if (!js_store_resolved_data(map, name, field, value, false, true))
         return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
     return value;
 }
@@ -758,10 +687,7 @@ Item mvp_lmd_define_own_property(Item owner, Item name, const JsPropertyDescript
     double numeric; int index;
     if (mvp_lmd_typed_array_index(owner, name, &numeric)) {
         if (!js_ta_numeric_index_valid(owner, numeric, numeric == 0 && signbit(numeric), &index) ||
-                js_pd_is_accessor(descriptor) ||
-                ((descriptor->flags & JS_PD_HAS_CONFIGURABLE) && !js_pd_is_configurable(descriptor)) ||
-                ((descriptor->flags & JS_PD_HAS_ENUMERABLE) && !(descriptor->flags & JS_PD_ENUMERABLE)) ||
-                ((descriptor->flags & JS_PD_HAS_WRITABLE) && !(descriptor->flags & JS_PD_WRITABLE)))
+                !js_pd_allows_typed_index(descriptor))
             return Item{.item = ITEM_FALSE};
         Item stored = descriptor->flags & JS_PD_HAS_VALUE ? mvp_lmd_typed_array_store(owner, numeric, descriptor->value) : ItemNull;
         return item_is_error(stored) ? stored : Item{.item = ITEM_TRUE};
@@ -854,8 +780,8 @@ Item mvp_lmd_define_own_property(Item owner, Item name, const JsPropertyDescript
         }
         converted.value = Item{.item = *values[2]};
         converted.getter = getter.get(); converted.setter = setter.get();
-        if (!mvp_lmd_descriptor_compatible(true, &converted,
-                current_status.item == ITEM_TRUE ? &current : NULL)) return Item{.item = ITEM_FALSE};
+        if (!js_descriptor_compatible(true, &converted,
+                current_status.item == ITEM_TRUE ? &current : NULL, mvp_lmd_same_value)) return Item{.item = ITEM_FALSE};
     }
     if (!old) {
         Item allowed = mvp_lmd_object_extensible(owner, false);
@@ -907,7 +833,7 @@ Item mvp_lmd_define_own_property(Item owner, Item name, const JsPropertyDescript
     }
     if (present[2] || !old || conversion) {
         // A fresh Array acquires its attribute face through the shared property writer.
-        bool stored = map->type ? mvp_lmd_store_named_data(map, key.get(), old, value, true) :
+        bool stored = map->type ? js_store_resolved_data(map, key.get(), old, value, true, true) :
             !item_is_error(mvp_lmd_property_set(object.get(), key.get(), value));
         if (!stored) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
         map = mvp_lmd_property_map(object.get()); old = own_field(map, key.get().get_string());
@@ -1099,7 +1025,7 @@ Item mvp_lmd_set_completion(Item owner, Item name, Item value, Item receiver) {
                 return mvp_lmd_define_own_property(owner, name, &update);
             }
             // an existing own data slot needs no prototype/extensibility walk or descriptor construction.
-            return mvp_lmd_store_named_data(map, name, field, value, true)
+            return js_store_resolved_data(map, name, field, value, true, true)
                 ? Item{.item = ITEM_TRUE} : mvp_lmd_fail(LMD_MVP_MEMORY, 0);
         }
     }
@@ -1345,7 +1271,7 @@ static Item map_call_owned(Item owner, Item method_item, Item key, Item value,
     if (slot > UINT32_MAX - 4 || !array_reserve_append_slots(map->entries, 8))
         return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
     // publish the index only after every owned slot is installed successfully.
-    Item stored_key = is_number(k.get()) && it2d(k.get()) == 0 ? Item{.item = i2it(0)} : k.get();
+    Item stored_key = collection_number_type(get_type_id(k.get())) && collection_number(k.get()) == 0 ? Item{.item = i2it(0)} : k.get();
     Item row[4] = {stored_key, v.get(), Item{.item = i2it(head)}, Item{.item = ITEM_TRUE}};
     for (int i = 0; i < 4; i++) {
         Item written = store(map->entries, slot + i, i == 0 ? stored_key : i == 1 ? v.get() : row[i]);

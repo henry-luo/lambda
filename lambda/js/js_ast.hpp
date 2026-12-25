@@ -180,6 +180,8 @@ bool js_ast_fact_walk_skips_child(JsAstNode* parent, JsAstNode* child);
 JsAstNode* js_ast_class_element_key(JsAstNode* element, bool* computed, bool* statics = NULL);
 // Visit only destructuring binding targets. Keys and default-value expressions
 // are semantic reads, so they deliberately remain outside this edge set.
+bool js_ast_simple_array_pattern(AstNode* node, int count = -1);
+AstNode* js_ast_lexical_pair(JsForOfNode* loop);
 void js_ast_visit_binding_pattern_children(JsAstNode* node,
     JsAstChildVisit visit, void* ctx);
 bool js_ast_any_binding_pattern_child(JsAstNode* node,

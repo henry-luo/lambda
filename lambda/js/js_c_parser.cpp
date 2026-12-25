@@ -2111,17 +2111,10 @@ static void js_compiler_pass_timing_observer(const char* name,
     else if (strcmp(name, "bind") == 0) tp->pass_timing.bind_us += elapsed_us;
     else if (strcmp(name, "validate") == 0) tp->pass_timing.validate_us += elapsed_us;
     else if (strcmp(name, "index") == 0) tp->pass_timing.index_us += elapsed_us;
-    else if (strcmp(name, "collect") == 0) tp->pass_timing.collect_us += elapsed_us;
-    else if (strcmp(name, "captures") == 0) tp->pass_timing.captures_us += elapsed_us;
-    else if (strcmp(name, "env-layout") == 0) tp->pass_timing.env_layout_us += elapsed_us;
-    else if (strcmp(name, "infer") == 0) tp->pass_timing.infer_us += elapsed_us;
-    else if (strcmp(name, "forward-declare") == 0) {
-        tp->pass_timing.forward_declare_us += elapsed_us;
-    }
-    else if (strcmp(name, "mir-lower") == 0) tp->pass_timing.mir_lower_us += elapsed_us;
-    else if (strcmp(name, "mir-finalize-load") == 0) tp->pass_timing.finalize_us += elapsed_us;
-    else if (strcmp(name, "prelink") == 0) tp->pass_timing.prelink_us += elapsed_us;
-    else if (strcmp(name, "runtime-link") == 0) tp->pass_timing.link_us += elapsed_us;
+    // The formal backend groups capture collection into admission and type
+    // inference into representation planning. Lowering times its link separately.
+    else if (strcmp(name, "mvp-admit") == 0) tp->pass_timing.collect_us += elapsed_us;
+    else if (strcmp(name, "mvp-plan") == 0) tp->pass_timing.infer_us += elapsed_us;
 }
 
 static bool js_transpiler_parse_c_impl(JsTranspiler* tp, const char* source,

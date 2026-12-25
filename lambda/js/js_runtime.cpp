@@ -5,6 +5,7 @@
  * All functions are callable from MIR JIT compiled code.
  */
 #include "js_runtime_internal.hpp"
+#include "js_builtin_ops.hpp"
 #include "js_source_module.hpp"
 #include "js_interp.hpp"
 #include "lib/uv_loop.h"
@@ -12,10 +13,6 @@
 #include "lib/ownership.hpp"
 #include "lambda/input/input.hpp"
 #include "js_host_hooks.h"
-#include "js_regex_generated_properties.h"
-#include "js_intl_likely_subtags.h"
-#include "js_intl_locale.h"
-#include "js_regex_router_scanner.h"
 #include "js_regexp_compile.h"
 #include "js_state_guards.h"
 #include "lambda/core/js_well_known_names.h"
@@ -31,6 +28,7 @@
 #include "../module/node_core/node_runtime_state.hpp"
 #include "../runtime/lambda-error.h"
 #include "../runtime/native_collection.hpp"
+#include "../runtime/collection_runtime.hpp"
 #include "../runtime/lambda-stack.h"
 #include "../runtime/lambda-root-frame.hpp"
 #include "../runtime/heap_api.h"
@@ -43,7 +41,6 @@
 #include "lib/hashmap_helpers.h"
 #include "lib/memtrack.h"
 #include "lib/mem_grow.hpp"
-#include "lib/re2_glue.hpp"
 #include "lib/str.h"
 #include "lib/utf.h"
 #include <stdarg.h>
@@ -122,97 +119,6 @@ Item js_set_name_key(Item object, const char* name, Item value) {
     return js_set_key_default(object, js_name_item(name), value);
 }
 
-#define js_runtime_key js_name_item
-#define js_async_hooks_key js_runtime_key
-#define js_cc_key js_runtime_key
-
-static String* js_regexp_last_match_string_at(JsRegexpLastMatch* state, int slot) {
-    if (slot < 0 || slot >= (int)root_vector_count(&state->values)) {
-        return NULL;
-    }
-    Item value = *root_vector_at(&state->values, slot);
-    return get_type_id(value) == LMD_TYPE_STRING ? it2s(value) : NULL;
-}
-
-const char* js_regexp_legacy_name(int index) {
-    static const char* names[] = {"input", "$_", "lastMatch", "$&", "lastParen", "$+",
-        "leftContext", "$`", "rightContext", "$'", "$1", "$2", "$3", "$4", "$5", "$6", "$7", "$8", "$9"};
-    return index >= 0 && index < (int)(sizeof(names) / sizeof(*names)) ? names[index] : NULL;
-}
-Item js_regexp_install_legacy_properties(Item constructor) {
-    RootFrame roots(3);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> owner(roots, constructor), getter(roots, ItemNull), key(roots, ItemNull);
-    for (int i = 0; js_regexp_legacy_name(i); i++) {
-        Item* environment = js_alloc_env1(owner.get());
-        if (!environment) return ItemError;
-        getter.set(js_new_native_payload_function(
-            [](Item callee, Item receiver, Item*, int, uint64_t*) -> Item {
-                JsFunction* function = (JsFunction*)callee.function;
-                if (receiver.item != function->env[0].item)
-                    return js_throw_type_error("RegExp legacy getter called on incompatible receiver");
-                const char* name = js_regexp_legacy_name((int)js_fn_native(function)->target.bits);
-                Item value = ItemEmptyString;
-                js_regexp_legacy_get(&js_regexp_last_match, name, strlen(name), &value);
-                return value;
-            }, i, 0, environment, 1));
-        if (item_is_error(getter.get())) return getter.get();
-        key.set(js_name_item(js_regexp_legacy_name(i)));
-        js_set_function_name(getter.get(), key.get());
-        // real descriptors keep Get, reflection and deletion consistent across execution entries.
-        js_install_native_accessor(owner.get(), key.get(), getter.get(), ItemNull, JSPD_NON_ENUMERABLE);
-    }
-    return ItemNull;
-}
-bool js_regexp_legacy_get(JsRegexpLastMatch* state, const char* name, int length, Item* out) {
-    if (length == 2 && name[0] == '$' &&
-        name[1] >= '1' && name[1] <= '9') {
-        int gi = name[1] - '1'; // $1 → index 0
-        String* gs = js_regexp_last_match_string_at(state, gi + 2);
-        *out = gs ? (Item){.item = s2it(gs)} : (Item){.item = s2it(heap_create_name("", 0))}; return true;
-    }
-    if ((length == 5 && strncmp(name, "input", 5) == 0) ||
-        (length == 2 && strncmp(name, "$_", 2) == 0)) {
-        String* s = js_regexp_last_match_string_at(state, 0);
-        *out = s ? (Item){.item = s2it(s)} : (Item){.item = s2it(heap_create_name("", 0))}; return true;
-    }
-    if ((length == 9 && strncmp(name, "lastMatch", 9) == 0) ||
-        (length == 2 && strncmp(name, "$&", 2) == 0)) {
-        String* s = js_regexp_last_match_string_at(state, 1);
-        *out = s ? (Item){.item = s2it(s)} : (Item){.item = s2it(heap_create_name("", 0))}; return true;
-    }
-    if ((length == 9 && strncmp(name, "lastParen", 9) == 0) ||
-        (length == 2 && strncmp(name, "$+", 2) == 0)) {
-        int gc = state->group_count;
-        String* s = gc > 0
-            ? js_regexp_last_match_string_at(state, gc + 1) : NULL;
-        *out = s ? (Item){.item = s2it(s)} : (Item){.item = s2it(heap_create_name("", 0))}; return true;
-    }
-    if ((length == 11 && strncmp(name, "leftContext", 11) == 0) ||
-        (length == 2 && strncmp(name, "$`", 2) == 0)) {
-        String* inp = js_regexp_last_match_string_at(state, 0);
-        if (inp && state->match_start > 0) {
-            *out = state->utf16_offsets ? js_str_substring_utf16(Item{.item = s2it(inp)}, 0, state->match_start)
-                : Item{.item = s2it(heap_strcpy(inp->chars, state->match_start))}; return true;
-        }
-        *out = (Item){.item = s2it(heap_create_name("", 0))}; return true;
-    }
-    if ((length == 12 && strncmp(name, "rightContext", 12) == 0) ||
-        (length == 2 && strncmp(name, "$'", 2) == 0)) {
-        String* inp = js_regexp_last_match_string_at(state, 0);
-        if (inp && state->utf16_offsets) {
-            *out = js_str_substring_utf16(Item{.item = s2it(inp)}, state->match_end,
-                js_string_utf16_length(inp)); return true;
-        }
-        if (inp && state->match_end < (int)inp->len) {
-            *out = (Item){.item = s2it(heap_strcpy(inp->chars + state->match_end,
-                (int)inp->len - state->match_end))}; return true;
-        }
-        *out = (Item){.item = s2it(heap_create_name("", 0))}; return true;
-    }
-    return false;
-}
-
 typedef struct JsProxyMapCarrier {
     Map base;
     JsProxyData payload;
@@ -226,12 +132,6 @@ static_assert(offsetof(JsProxyMapCarrier, payload) == sizeof(LambdaGcMapLayout),
 #pragma clang diagnostic pop
 #endif
 static_assert(offsetof(JsProxyData, private_slots) == 2 * sizeof(uint64_t), "proxy GC Item edges");
-
-struct JsRegexData;
-typedef struct JsRegExpMapCarrier JsRegExpMapCarrier;
-static JsRegexData* js_get_regex_data(Item obj);
-static void js_regexp_transfer_payload(Item destination, Item source);
-static Item js_get_regexp_prototype();
 
 // Native publishers retain one overload per ABI arity because this header is
 // also consumed by MIR-facing C-compatible declarations.
@@ -308,7 +208,7 @@ extern "C" void js_intrinsic_initialization_end_for_constructor(int active);
 extern "C" Item js_process_emit2(Item event_name, Item arg1, Item arg2);
 
 
-static bool js_runtime_owner_is_current(Context* runtime, const char* boundary) {
+bool js_runtime_owner_is_current(Context* runtime, const char* boundary) {
     EvalContext* owner = (EvalContext*)runtime;
     if (!owner || !eval_context_matches(owner) ||
             !js_runtime_state_thread_matches(owner)) {
@@ -599,27 +499,20 @@ static void js_array_install_runtime_items(Array* arr, Item* items, int64_t capa
         JS_OPT_OUTCOME_TAKEN);
 }
 
-static int64_t js_array_dense_capacity(const Array* arr) {
-    return container_dense_capacity(arr);
-}
-
-// J1: the growth-sizing value for js_array_store_owned (its only caller).
-//
-// The former sparse branch ran an O(dense_capacity) backward hole scan on
-// every store into a sparse array — the hashmap 2609x cliff (measured ~48k
-// slots/scan). That scan is unnecessary: expand_list copies the whole physical
-// buffer regardless of this value, and js_array_store_owned uses the result
-// only in its grow-loop condition, always clamped up to `index + 1`. Every
-// already-stored slot sits at an index < dense_capacity and was given its tail
-// headroom when it was written (capacity only grows), so the write target is
-// the only requirement the loop must newly satisfy. Returning 0 for the sparse
-// case lets the index+1 clamp size growth — O(1), and it can never balloon on
-// a spec length because it never reads arr->length as a physical bound.
-static int64_t js_array_dense_required(const Array* arr) {
-    int64_t dense_capacity = js_array_dense_capacity(arr);
-    if (!arr || !arr->items || dense_capacity <= 0) return 0;
-    if (arr->length <= dense_capacity) return arr->length;
-    return 0;
+// Length growth and species constructors own external buffers until
+// conversion, collection or shutdown. Initialize gaps before publishing.
+bool js_array_reserve_runtime_items(Array* array, int64_t length) {
+    if (!array || length < 0 || length > INT64_MAX - array->extra - 4) return false;
+    if (length <= container_dense_capacity(array)) return true;
+    int64_t capacity = length + array->extra + 4;
+    Item* items = js_array_runtime_items_alloc(capacity);
+    if (!items) return false;
+    int64_t dense = container_dense_capacity(array);
+    int64_t copy = array->length < dense ? array->length : dense;
+    if (array->items && copy > 0) memcpy(items, array->items, (size_t)copy * sizeof(Item));
+    for (int64_t i = copy; i < capacity - array->extra; i++) items[i] = lam::hole_sentinel_item();
+    js_array_install_runtime_items(array, items, capacity);
+    return true;
 }
 
 static bool js_array_value_is_numeric(Item value) {
@@ -775,28 +668,10 @@ static void js_array_note_stored_value(Array* arr, Item value) {
     }
 }
 
-void js_array_store_owned(Array* arr, int64_t index, Item value) {
-    if (!arr || index < 0) return;
+bool js_array_store_owned(Array* arr, int64_t index, Item value) {
+    if (!array_store_boxed(arr, index, value, NULL)) return false;
     js_array_note_stored_value(arr, value);
-    if (arr->items && arr->extra == 0 && index < js_array_dense_capacity(arr)) {
-        // Only arrays without a scalar tail can bypass the required scan: wide
-        // scalar writes consume capacity from that tail and must retain it.
-        array_set(arr, index, value);
-        return;
-    }
-    int64_t dense_required = js_array_dense_required(arr);
-    if (dense_required < index + 1) dense_required = index + 1;
-    while (!arr->items || dense_required + arr->extra + 2 > arr->capacity) {
-        int64_t old_capacity = arr->capacity;
-        RootFrame roots(1);
-        Rooted<Item> rooted_value(roots, value);
-        expand_list((List*)arr);
-        value = rooted_value.get();
-        if (arr->capacity <= old_capacity) return;
-    }
-    // Imported wide scalars may point into another container's tail. Re-home
-    // them through the shared owned store before the source can move or die.
-    array_set(arr, index, value);
+    return true;
 }
 
 // =============================================================================
@@ -827,7 +702,6 @@ Item js_named_native_function_source_item(const String* name) {
 }
 JS_FORWARD_STATIC_ITEM(js_function_prototype_call_target, (), make_js_undefined, ())
 
-extern "C" Item js_vm_swap_global_this(Item next_global);
 static Item js_262_eval_script(Item code);
 
 JsGlobalEnvironment* js_global_environment_current(void) {
@@ -1050,32 +924,6 @@ static Item js_bound_function_effective_new_target(Item callee, Item new_target)
 static bool js_is_class_constructor(Item object);
 
 
-// v30: Helper to compute callback this value per ES spec OrdinaryCallBindThis.
-// thisArg_item is the explicit thisArg (or ITEM_JS_UNDEFINED if not provided).
-// For non-strict, non-arrow callbacks: undefined/null → globalThis.
-static Item js_compute_callback_this(JsFunction* fn, Item thisArg_item) {
-    // The uninitialized-this sentinel is not a value: sloppy-mode coercion would
-    // turn it into globalThis or a wrapper object and silently hide the
-    // pre-super() TDZ. It must reach the callee intact so a `this` read there
-    // still throws (direct eval inside a derived constructor relies on this).
-    if (thisArg_item.item == ITEM_JS_TDZ) return thisArg_item;
-    const JsInterpHostOps* ops = js_fn_ast_script(fn) ? js_fn_ast_script(fn)->runtime_ops : NULL;
-    if (ops) {
-        // OrdinaryCallBindThis uses the defining realm's wrapper family on every call lane.
-        MvpLmdRealmScope realm(mvp_lmd_interpreter_program(ops));
-        return ops->bind_this(ops->state, thisArg_item, (fn->flags & JS_FUNC_FLAG_STRICT) != 0);
-    }
-    if (!(fn->flags & JS_FUNC_FLAG_STRICT) && !(fn->flags & JS_FUNC_FLAG_ARROW)) {
-        if (thisArg_item.item == ITEM_JS_UNDEFINED || thisArg_item.item == ITEM_NULL || thisArg_item.item == 0) {
-            return js_get_global_this();
-        }
-        if (!js_is_object_value(thisArg_item)) {
-            return js_to_object(thisArg_item);
-        }
-    }
-    return thisArg_item;
-}
-
 enum { JS_COLLECTION_MAP = NATIVE_COLLECTION_MAP, JS_COLLECTION_SET = NATIVE_COLLECTION_SET };
 
 // Forward declarations for collection types used by property and intrinsic bodies.
@@ -1090,7 +938,7 @@ static Item js_collection_node_read_item(NativeCollectionNode* node,
 #define JS_MAP_SIZE_CLASS 1
 
 // Create a new JS object as a Lambda Map (empty, using map_put for dynamic keys)
-static int js_typemap_storage_capacity(TypeMap* tm) {
+int js_typemap_storage_capacity(TypeMap* tm) {
     if (!tm) return -1;
     int64_t data_size64 = tm->byte_size;
     if (data_size64 < (int64_t)tm->slot_count * (int64_t)sizeof(void*)) {
@@ -1160,7 +1008,6 @@ extern "C" Item js_new_object_with_class(int class_id) {
 #define PD_HANDLER(pd) ((Item){.item = (pd)->handler})
 #define PD_PRIVATE_SLOTS(pd) ((Item){.item = (pd)->private_slots})
 
-static bool js_is_constructor_internal(Item callee);
 JS_FORWARD_RETURN(bool, js_is_proxy, (Item obj), js_object_has_class, (obj, JS_CLASS_PROXY))
 
 extern "C" JsProxyData* js_get_proxy_data(Item obj) {
@@ -1270,7 +1117,7 @@ extern "C" Item js_proxy_new(Item target, Item handler) {
     TypeMap* shape = js_object_type_for_class(JS_CLASS_PROXY);
     if (!shape) shape = js_empty_object_type_map();
     return js_proxy_carrier_new(target_root.get(), handler_root.get(), shape,
-        js_has_call_capability(target_root.get()), js_is_constructor_internal(target_root.get()));
+        js_has_call_capability(target_root.get()), js_has_construct_capability(target_root.get()));
 }
 
 extern "C" Item js_proxy_carrier_new(Item target, Item handler, TypeMap* shape, bool callable, bool constructable) {
@@ -1564,9 +1411,6 @@ enum JsArrayIterativeMethodKind {
 static Item js_array_generic_includes(Item object, Item* args, int argc);
 static Item js_array_generic_index_of(Item object, Item* args, int argc, bool from_right);
 static Item js_array_generic_to_reversed(Item object);
-static Item js_array_generic_to_sorted(Item object, Item* args, int argc, const JsArrayOps* ops);
-static Item js_array_generic_to_spliced(Item object, Item* args, int argc, const JsArrayOps* ops);
-static Item js_array_generic_with(Item object, Item* args, int argc, const JsArrayOps* ops);
 static Item js_array_generic_sort(Item object, Item* args, int argc);
 static Item js_throw_not_callable(const char* method_name);
 
@@ -1613,7 +1457,7 @@ struct JsRootedItems {
 };
 
 static Item js_typed_array_sort_default_compare(Item x, Item y) {
-    if (js_is_bigint(x) || js_is_bigint(y)) {
+    if (collection_bigint(x) || collection_bigint(y)) {
         JS_ASSIGN_OR_RETURN(lt, js_less_than(x, y));
         if (it2b(lt)) return (Item){.item = i2it(-1)};
         JS_ASSIGN_OR_RETURN(gt, js_greater_than(x, y));
@@ -1712,16 +1556,9 @@ static Item js_array_generic_slice(Item object, Item* args, int argc);
 static Item js_array_generic_splice(Item object, Item* args, int argc);
 static Item js_create_data_property_or_throw(Item object, int64_t index, Item value);
 static Item js_elements_set_length_throw_status(Item object, Item len_key, int64_t new_len);
-// Tune5 P1: compatibility spellings delegate to the single ordinary
-// classifier in js_props.cpp; they no longer carry independent key rules.
-static bool js_array_parse_index_name(const char* name, int name_len,
-                                      int64_t* out_index);
-static bool js_array_key_is_index(Item key, int64_t* out_index);
 static bool js_array_proto_index_guard_is_dirty(Item arr);
 static Item js_array_numeric_key_to_property_key(Item key);
-static bool js_is_constructor_internal(Item callee);
 Item js_str_substring_utf16(Item str_item, int64_t start, int64_t end);
-int64_t js_utf16_len(const char* chars, int str_len, bool is_ascii);
 extern "C" Item js_intern_ascii_char(int code);  // §7.2.B (defined in js_globals.cpp)
 
 static Item js_proxy_missing_own_key_error(Item key) {
@@ -2331,7 +2168,7 @@ static Item js_typed_array_create_with_constructor(Item constructor, int64_t len
     RootFrame roots(2);
     if (!roots.valid()) return ItemError;
     Rooted<Item> ctor(roots, constructor), result(roots, ItemNull);
-    if (!(ops ? ops->constructor(ctor.get()) : js_is_constructor_internal(ctor.get())))
+    if (!(ops ? ops->constructor(ctor.get()) : js_has_construct_capability(ctor.get())))
         return buffer->error(false, "TypedArrayCreate requires a constructor");
     int ta_type = ops ? -1 : js_resolve_ta_type_from_ctor(ctor.get());
     if (ta_type >= 0) {
@@ -2585,7 +2422,7 @@ extern "C" Item js_get_prototype_from_constructor_default(Item new_target,
 }
 JS_FORWARD_STATIC_ITEM(js_get_prototype_from_constructor, (Item new_target,         JsIntrinsicConstructPolicy policy), js_get_prototype_from_constructor_default, (new_target, js_intrinsic_construct_default_class(policy), js_intrinsic_construct_typed_array_type(policy)))
 
-static Item js_apply_resolved_constructed_prototype(Item result,
+Item js_apply_resolved_constructed_prototype(Item result,
         Item prototype) {
     if (!js_is_object_value(result) ||
             !js_is_object_value(prototype)) return result;
@@ -3096,9 +2933,6 @@ JS_INTRINSIC_CONSTRUCT_BODIES(JS_DEFINE_INTRINSIC_CONSTRUCT_BODY)
 
 #undef JS_DEFINE_INTRINSIC_CONSTRUCT_BODY
 
-static Item js_call_constructor_body(Item function, Item this_value,
-        Item* args, int argc, Item new_target, uint64_t* result_home,
-        bool args_prerooted);
 
 
 
@@ -3248,7 +3082,7 @@ extern "C" Item js_typed_array_species_create_with_ops(Item exemplar, Item* args
         bool use_default = direct_type < 0 && js_typed_array_use_default_species(constructor.get(), &species);
         constructor.set(use_default ? absent : species);
         if (direct_type < 0 && !use_default) {
-            if (!js_is_constructor_internal(constructor.get())) return fail("species is not a constructor");
+            if (!js_has_construct_capability(constructor.get())) return fail("species is not a constructor");
             direct_type = js_resolve_ta_type_from_ctor(constructor.get());
         }
     }
@@ -3426,12 +3260,6 @@ Item js_map_shape_lookup_ext(Map* m, const char* key_str, int key_len, bool* out
 // Initialized lazily on first use and owned by the dynamic realm slot store.
 static Item* js_proto_key_slot(void) {
     return js_realm_slot(&js_runtime_state.realm_slots, JS_REALM_SLOT_PROTO_KEY);
-}
-
-void js_reset_proto_key() {
-    Item* slot = js_realm_slot_existing(&js_runtime_state.realm_slots,
-        JS_REALM_SLOT_PROTO_KEY);
-    if (slot) *slot = (Item){0};
 }
 
 static Item js_get_proto_key() {
@@ -4698,8 +4526,8 @@ extern "C" Item js_get_key_core(Item object, Item key,
                     return (Item){.item = i2it(pv_str ? js_string_utf16_length(pv_str) : 0)};
                 }
             }
-            int64_t string_index = -1;
-            if (sk && js_array_parse_index_name(sk->chars, (int)sk->len, &string_index)) {
+            uint32_t string_index = 0;
+            if (sk && js_property_name_to_array_index(sk->chars, (int)sk->len, &string_index)) {
                 if (js_class_id((Item){.map = m}) == JS_CLASS_STRING) {
                     bool pv_found = false;
                     Item pv = js_map_shape_lookup(m, "__primitiveValue__", 18, &pv_found);
@@ -4783,8 +4611,8 @@ extern "C" Item js_get_key_core(Item object, Item key,
                 return (Item){.item = i2it(object.array->length)};
             }
             // Only canonical array-index strings use dense/sparse array slots.
-            int64_t string_index = -1;
-            if (!js_array_parse_index_name(str_key->chars, (int)str_key->len, &string_index)) {
+            uint32_t string_index = 0;
+            if (!js_property_name_to_array_index(str_key->chars, (int)str_key->len, &string_index)) {
                 // v25: check companion map for custom properties first
                 if (js_array_has_props(object.array)) {
                     Map* pm = js_array_props(object.array);
@@ -4867,7 +4695,7 @@ extern "C" Item js_get_key_core(Item object, Item key,
                 object, prop_key, receiver_root.get());
         }
         if ((key_tid == LMD_TYPE_INT || key_tid == LMD_TYPE_INT64 || key_tid == LMD_TYPE_FLOAT) && !js_key_is_symbol(key) &&
-            !js_array_key_is_index(key, NULL)) {
+            !js_property_key_to_array_index(key, NULL)) {
             Item prop_key = js_array_numeric_key_to_property_key(key);
             return js_get_key_core(
                 object, prop_key, receiver_root.get());
@@ -4902,13 +4730,13 @@ extern "C" Item js_get_key_core(Item object, Item key,
             // IS_ACCESSOR shape flag, which the probe above already finds.
             if (status == JS_SHAPE_SLOT_DATA) {
                 bool dense_present = idx < object.array->length &&
-                    idx < js_array_dense_capacity(object.array) &&
+                    idx < container_dense_capacity(object.array) &&
                     object.array->items[idx].item != JS_DELETED_SENTINEL_VAL;
                 if (!dense_present) return slot_val;
             }
         }
         if (idx_d == idx_d && idx >= 0 && idx < object.array->length &&
-                idx < js_array_dense_capacity(object.array)) {
+                idx < container_dense_capacity(object.array)) {
             // v25: check for deleted sentinel (array hole) — fall through to prototype chain
             if (object.array->type_id == LMD_TYPE_ARRAY_NUM) {
                 return array_num_read_item((ArrayNum*)object.array, idx);
@@ -4968,16 +4796,16 @@ extern "C" Item js_get_key_core(Item object, Item key,
                     proto, key, receiver_root.get());
                 if (get_type_id(result) != LMD_TYPE_UNDEFINED) return result;
             }
-            int64_t string_index = -1;
-            if (!js_array_parse_index_name(str_key->chars, (int)str_key->len, &string_index)) {
+            uint32_t string_index = 0;
+            if (!js_property_name_to_array_index(str_key->chars, (int)str_key->len, &string_index)) {
                 return make_js_undefined();
             }
             int64_t string_len = js_string_utf16_length(str);
             if (string_index >= string_len) return make_js_undefined();
             return js_str_substring_utf16(object, string_index, string_index + 1);
         }
-        int64_t idx = -1;
-        if (js_array_key_is_index(key, &idx)) {
+        uint32_t idx = 0;
+        if (js_property_key_to_array_index(key, &idx)) {
             int64_t string_len = js_string_utf16_length(str);
             if (idx >= 0 && idx < string_len) return js_str_substring_utf16(object, idx, idx + 1);
         }
@@ -5647,9 +5475,9 @@ extern "C" int64_t js_array_sparse_collect_indices(Item array, int64_t start, in
 static inline bool js_array_dense_present(Array* arr, int64_t index) {
     if (arr && arr->type_id == LMD_TYPE_ARRAY_NUM &&
             container_js_elements_kind((Container*)arr) == JS_ELEMENTS_PACKED_NUMERIC) {
-        return index >= 0 && index < arr->length && index < js_array_dense_capacity(arr);
+        return index >= 0 && index < arr->length && index < container_dense_capacity(arr);
     }
-    return arr && index >= 0 && index < arr->length && index < js_array_dense_capacity(arr) &&
+    return arr && index >= 0 && index < arr->length && index < container_dense_capacity(arr) &&
         arr->items[index].item != JS_DELETED_SENTINEL_VAL;
 }
 
@@ -5661,7 +5489,7 @@ static const int64_t JS_ARRAY_SPARSE_PROMOTE_MIN_DEN = 4;
 
 static void js_array_stamp_dense_tail_holes(Array* arr) {
     if (arr && arr->type_id == LMD_TYPE_ARRAY_NUM) return;
-    int64_t dense_capacity = js_array_dense_capacity(arr);
+    int64_t dense_capacity = container_dense_capacity(arr);
     if (!arr || !arr->items || arr->length >= dense_capacity) return;
     Item hole = lam::hole_sentinel_item();
     for (int64_t i = arr->length; i < dense_capacity; i++) {
@@ -5671,7 +5499,7 @@ static void js_array_stamp_dense_tail_holes(Array* arr) {
 
 static int64_t js_array_count_dense_present(Array* arr) {
     if (!arr || !arr->items || arr->length <= 0 || arr->capacity <= 0) return 0;
-    int64_t dense_capacity = js_array_dense_capacity(arr);
+    int64_t dense_capacity = container_dense_capacity(arr);
     int64_t limit = arr->length < dense_capacity ? arr->length : dense_capacity;
     if (arr->type_id == LMD_TYPE_ARRAY_NUM &&
             container_js_elements_kind((Container*)arr) == JS_ELEMENTS_PACKED_NUMERIC) {
@@ -5696,7 +5524,7 @@ static bool js_array_projected_density_is_sparse(Array* arr, int64_t projected_l
 bool js_array_should_store_sparse_for_index(Array* arr, int64_t index) {
     if (!arr || index < 0) return false;
     int64_t length_gap = index >= arr->length ? index - arr->length : 0;
-    int64_t dense_capacity = js_array_dense_capacity(arr);
+    int64_t dense_capacity = container_dense_capacity(arr);
     int64_t capacity_gap = index >= dense_capacity ? index - dense_capacity : 0;
     if (length_gap > SPARSE_GAP_MAX || capacity_gap > SPARSE_GAP_MAX) return true;
     if (length_gap <= JS_ARRAY_DENSE_GAP_ALWAYS_OK &&
@@ -5709,7 +5537,7 @@ bool js_array_should_store_sparse_for_index(Array* arr, int64_t index) {
 bool js_array_should_keep_length_sparse(Array* arr, int64_t new_length) {
     if (!arr || new_length <= arr->length) return false;
     int64_t length_gap = new_length - arr->length;
-    int64_t dense_capacity = js_array_dense_capacity(arr);
+    int64_t dense_capacity = container_dense_capacity(arr);
     int64_t capacity_gap = new_length > dense_capacity ? new_length - dense_capacity : 0;
     if (length_gap > SPARSE_GAP_MAX || capacity_gap > SPARSE_GAP_MAX) return true;
     if (length_gap <= JS_ARRAY_DENSE_GAP_ALWAYS_OK &&
@@ -5761,7 +5589,7 @@ void js_array_try_promote_sparse_dense(Item array_item, bool gc_items) {
     }
 
     if (arr->items && arr->capacity > 0) {
-        int64_t dense_capacity = js_array_dense_capacity(arr);
+        int64_t dense_capacity = container_dense_capacity(arr);
         int64_t copy_len = arr->length < dense_capacity ? arr->length : dense_capacity;
         memcpy(new_items, arr->items, copy_len * sizeof(Item));
     }
@@ -5776,7 +5604,10 @@ void js_array_try_promote_sparse_dense(Item array_item, bool gc_items) {
     void* item = NULL;
     while (hashmap_iter(sm->sparse_indices, &iter, &item)) {
         JsArraySparseHashEntry* entry = (JsArraySparseHashEntry*)item;
-        js_array_store_owned(arr, entry->index, typeditem_to_item(&entry->value));
+        // The entire dense range and every possible scalar home were reserved above.
+        Item value = typeditem_to_item(&entry->value);
+        js_array_note_stored_value(arr, value);
+        array_set(arr, entry->index, value);
     }
     hashmap_free(sm->sparse_indices);
     sm->sparse_indices = NULL;
@@ -5815,33 +5646,18 @@ static void js_array_store_sparse_property(Item array_item, int64_t index, Item 
     js_array_try_promote_sparse_dense(array_item, false);
 }
 
-static bool js_array_parse_index_name(const char* name, int name_len,
-                                      int64_t* out_index) {
-    uint32_t index = 0;
-    if (!js_property_name_to_array_index(name, name_len, &index)) return false;
-    if (out_index) *out_index = (int64_t)index;
-    return true;
-}
-
-static bool js_array_key_is_index(Item key, int64_t* out_index) {
-    uint32_t index = 0;
-    if (!js_property_key_to_array_index(key, &index)) return false;
-    if (out_index) *out_index = (int64_t)index;
-    return true;
-}
-
 // J2: canonical array index for the numeric-keyed dense fast paths. JS numbers
 // are doubles, so an ordinary `a[i]` arrives FLOAT-typed and misses a bare
 // `== LMD_TYPE_INT` gate, then round-trips through js_to_property_key → dtoa →
 // sscanf per access (the sieve/permute/towers regression cluster). This accepts
 // exactly the numeric key kinds that name an array element and hands back the
-// integer index, reusing js_array_key_is_index for the spec edge cases
+// integer index, reusing js_property_key_to_array_index for the spec edge cases
 // (-0 → 0, reject NaN/±inf/fractional/negative and the 2^32-1 ceiling). String
 // keys are deliberately excluded so the string-property path is unchanged.
-static inline bool js_key_as_array_index(Item key, int64_t* out_index) {
+static inline bool js_key_as_array_index(Item key, uint32_t* out_index) {
     TypeId kt = get_type_id(key);
     if (kt != LMD_TYPE_INT && kt != LMD_TYPE_INT64 && kt != LMD_TYPE_FLOAT) return false;
-    return js_array_key_is_index(key, out_index);
+    return js_property_key_to_array_index(key, out_index);
 }
 
 static Item js_array_numeric_key_to_property_key(Item key) {
@@ -5878,8 +5694,8 @@ static void js_array_delete_sparse_indices_range(lam::GcPtr<Array> arr,
         if (!entry->name) continue;
         int name_len = (int)entry->name->length;
         const char* name = entry->name->str;
-        int64_t index = -1;
-        if (!js_array_parse_index_name(name, name_len, &index)) continue;
+        uint32_t index = 0;
+        if (!js_property_name_to_array_index(name, name_len, &index)) continue;
         if (index < first_index || index >= end_index) continue;
         ShapeEntry* se = js_find_shape_entry(map_item, name, name_len);
         if (!js_props_query_configurable(pm, se, name, name_len)) continue;
@@ -5912,7 +5728,7 @@ static bool js_proto_chain_has_nonwritable_data_impl(Item object, NameRef identi
     }
     return false;
 }
-JS_FORWARD_STATIC_RETURN(bool, js_proto_chain_has_nonwritable_data, (Item object, const char* name, int name_len), js_proto_chain_has_nonwritable_data_impl, (object, NULL, name, name_len))
+JS_FORWARD_LOCAL_RETURN(bool, js_proto_chain_has_nonwritable_data, (Item object, const char* name, int name_len), js_proto_chain_has_nonwritable_data_impl, (object, NULL, name, name_len))
 JS_FORWARD_STATIC_EXPRESSION(bool, js_proto_chain_has_nonwritable_data, (Item object, NameRef key), (key && js_proto_chain_has_nonwritable_data_impl( object, property_key_id(key) != NAME_ID_NONE ? key : NULL, key->chars, (int)key->len)))
 
 static bool js_is_class_constructor(Item object) {
@@ -5965,7 +5781,7 @@ extern "C" bool js_array_try_get_existing_own_dense_no_gc(Item object,
     if (get_type_id(object) != LMD_TYPE_ARRAY || !out) return false;
     Array* arr = object.array;
     if (!arr || arr->is_js_arguments == 1) return false;
-    if (index < 0 || index >= arr->length || index >= js_array_dense_capacity(arr)) return false;
+    if (index < 0 || index >= arr->length || index >= container_dense_capacity(arr)) return false;
     Item value = arr->items[index];
     if (value.item == JS_DELETED_SENTINEL_VAL) return false;
     if (js_array_companion_has_numeric_slot(arr, index)) return false;
@@ -5986,14 +5802,13 @@ static inline bool js_array_fast_own_dense_set(Item object, int64_t index, Item 
     assert (get_type_id(object) == LMD_TYPE_ARRAY && index >= 0);
     Array* arr = object.array;
     if (arr->is_js_arguments == 1) return false;
-    if (index >= arr->length || index >= js_array_dense_capacity(arr)) return false;
+    if (index >= arr->length || index >= container_dense_capacity(arr)) return false;
     if (arr->items[index].item == JS_DELETED_SENTINEL_VAL) return false;
     if (js_array_has_props(arr)) {
         if (js_array_companion_has_numeric_slot(arr, index)) return false;
         js_array_sparse_delete(arr, index);
     }
-    js_array_store_owned(arr, index, value);
-    return true;
+    return js_array_store_owned(arr, index, value);
 }
 
 // Write into an existing slot whose lane is the same byte size as the value's,
@@ -6086,8 +5901,8 @@ static Item js_set_array_core(Item object, Item key, Item value,
                     receiver, bypass_accessor_dispatch, strict);
             }
         }
-        int64_t numeric_index = -1;
-        if (js_array_key_is_index(key, &numeric_index) &&
+        uint32_t numeric_index = 0;
+        if (js_property_key_to_array_index(key, &numeric_index) &&
                 numeric_index <= object.array_num->length &&
                 !js_array_companion_has_numeric_slot((Array*)object.array_num, numeric_index) &&
                 !js_array_proto_index_guard_is_dirty(object) &&
@@ -6149,20 +5964,8 @@ static Item js_set_array_core(Item object, Item key, Item value,
                         arr->length = new_len;
                         return value_root.get();
                     }
-                    // Extend: ensure capacity and fill with undefined.
-                    // Use direct realloc to avoid GC-triggering array_push loops.
-                    if (new_len + arr->extra + 4 > arr->capacity) {
-                        int64_t new_cap = new_len + arr->extra + 4;
-                        Item* new_items = js_array_runtime_items_alloc(new_cap);
-                        if (!new_items) return js_throw_type_error("Array length allocation failed");
-                        arr = object_root.get().array;
-                        if (arr->items && arr->length > 0) {
-                            int64_t dense_copy = arr->length < js_array_dense_capacity(arr) ?
-                                arr->length : js_array_dense_capacity(arr);
-                            memcpy(new_items, arr->items, dense_copy * sizeof(Item));
-                        }
-                        js_array_install_runtime_items(arr, new_items, new_cap);
-                    }
+                    if (!js_array_reserve_runtime_items(arr, new_len))
+                        return js_throw_type_error("Array length allocation failed");
                     // Fill new slots with holes (deleted sentinel)
                     Item hole = lam::hole_sentinel_item();
                     for (int64_t i = arr->length; i < new_len; i++) {
@@ -6190,8 +5993,8 @@ static Item js_set_array_core(Item object, Item key, Item value,
     if (get_type_id(key) == LMD_TYPE_STRING) {
         String* sk = it2s(key);
         if (sk && sk->len > 0) {
-            int64_t string_index = -1;
-            if (!js_array_parse_index_name(sk->chars, (int)sk->len, &string_index)) {
+            uint32_t string_index = 0;
+            if (!js_property_name_to_array_index(sk->chars, (int)sk->len, &string_index)) {
                 // Strict arguments expose callee/caller through a throwing own
                 // accessor; do not route the assignment through the companion
                 // map's generic named-property fast path.
@@ -6277,7 +6080,7 @@ static Item js_set_array_core(Item object, Item key, Item value,
         return value;
     }
     if ((key_tid == LMD_TYPE_INT || key_tid == LMD_TYPE_INT64 || key_tid == LMD_TYPE_FLOAT) && !js_key_is_symbol(key) &&
-        !js_array_key_is_index(key, NULL)) {
+        !js_property_key_to_array_index(key, NULL)) {
         Item prop_key = js_array_numeric_key_to_property_key(key);
         js_set_storage_mode(
             object, prop_key, value, receiver, bypass_accessor_dispatch, strict);
@@ -6489,8 +6292,8 @@ static Item js_set_map_core(Item object, Item key, Item value, Item receiver,
         js_map_shape_lookup_ext(m, "__is_proto__", 12, &is_proto);
         if (is_proto) {
             String* sk = it2s(key);
-            int64_t idx = -1;
-            if (sk && js_array_parse_index_name(sk->chars, (int)sk->len, &idx)) {
+            uint32_t idx = 0;
+            if (sk && js_property_name_to_array_index(sk->chars, (int)sk->len, &idx)) {
                 Item length_key = (Item){.item = s2it(heap_create_name("length", 6))};
                 Item len_item = js_get_key_default(object, length_key);
                 int64_t old_len = 0;
@@ -6708,19 +6511,16 @@ static Item js_set_map_core(Item object, Item key, Item value, Item receiver,
             // of accessor dispatch.
         }
     }
-    // JS object / Lambda map: try fn_map_set first (update existing field),
-    // fall back to map_put for new keys
+    // Resolve once after observable prototype and accessor checks.
     TypeMap* map_type = (TypeMap*)m->type;
     if (map_type && map_type != &EmptyMap && map_type->shape) {
-        // search for existing key
-        String* str_key = NULL;
-        TypeId key_type = get_type_id(key);
-        if (key_type == LMD_TYPE_STRING) str_key = it2s(key);
+        String* str_key = get_type_id(key) == LMD_TYPE_STRING ? it2s(key) : NULL;
         if (str_key) {
             bool identity_key = property_key_id(str_key) != NAME_ID_NONE;
-            ShapeEntry* found_entry = identity_key
-                ? js_find_shape_entry_name_id(object, property_key_id(str_key))
-                : js_find_shape_entry(object, str_key->chars, (int)str_key->len);
+            ShapeEntry* found_entry = NULL;
+            JsShapeSlotStatus slot_status = identity_key
+                ? js_own_shape_slot_status_name_id(object, property_key_id(str_key), NULL, &found_entry)
+                : js_own_shape_slot_status(object, str_key->chars, (int)str_key->len, NULL, &found_entry);
             if (found_entry) {
                 if (found_entry->byte_offset < 0) {
                     // DefineOwn writes may replace a virtual accessor with a
@@ -6731,10 +6531,17 @@ static Item js_set_map_core(Item object, Item key, Item value, Item receiver,
                     js_sync_global_var_module_binding(object, key, value);
                     return value;
                 }
-                // v37: If deleted sentinel, move entry to end of list for correct enum order
-                JsShapeSlotStatus slot_status = identity_key
-                    ? js_own_shape_slot_status_name_id(object, property_key_id(str_key), NULL, NULL)
-                    : js_own_shape_slot_status(object, str_key->chars, (int)str_key->len, NULL, NULL);
+                if (slot_status == JS_SHAPE_SLOT_DATA && !found_entry->ns &&
+                        map_shape_has_plain_storage(object, map_type, LMD_TYPE_MAP) &&
+                        !typemap_verified_contract(map_type) && !property_key_requires_identity(str_key) &&
+                        shape_entry_storage_fits_data(found_entry, m->data_cap) && m->data &&
+                        found_entry->type && found_entry->type->type_id == get_type_id(value) &&
+                        get_type_id(value) != LMD_TYPE_ERROR) {
+                    if (!js_store_resolved_data(m, key, found_entry, value, true, false)) return ItemError;
+                    js_sync_global_var_module_binding(object, key, value);
+                    return value;
+                }
+                // Reviving a deleted property must restore insertion order.
                 if (m->data) {
                     if (slot_status == JS_SHAPE_SLOT_DELETED) {
                         bool internal_non_symbol = js_is_internal_runtime_name(str_key);
@@ -7005,7 +6812,7 @@ static Item js_set_storage_mode(Item object, Item key,
     // plain array. Bypasses the symbol/marker/accessor/proto preamble below,
     // which is all no-op for a non-negative integer key on such an array.
     if (get_type_id(object) == LMD_TYPE_ARRAY) {
-        int64_t kidx;
+        uint32_t kidx = 0;
         if (js_key_as_array_index(key, &kidx) &&
                 js_array_fast_own_dense_set(object, kidx, value)) {
             return value;
@@ -7418,7 +7225,7 @@ extern "C" Item js_get_reference(Item object, Item key) {
     TypeId type = get_type_id(object);
 
     if (type == LMD_TYPE_ARRAY) {
-        int64_t idx;
+        uint32_t idx = 0;
         if (js_key_as_array_index(key, &idx)) {
             // Live DOM collections must refresh before dense array fast reads;
             // otherwise optimized member access can observe stale option slots.
@@ -7447,7 +7254,7 @@ extern "C" Item js_get_reference(Item object, Item key) {
 }
 
 
-static bool js_is_constructor_internal(Item callee) {
+extern "C" bool js_has_construct_capability(Item callee) {
     if (js_is_proxy(callee)) {
         JsProxyData* pd = js_get_proxy_data(callee);
         return pd && pd->constructable;
@@ -7461,7 +7268,6 @@ static bool js_is_constructor_internal(Item callee) {
     // syntax flags, and catalog metadata cannot change IsConstructor.
     return fn && fn->construct != NULL;
 }
-JS_FORWARD_RETURN(bool, js_has_construct_capability, (Item value), js_is_constructor_internal, (value))
 
 
 
@@ -7547,8 +7353,8 @@ static inline bool js_named_fast_array_name_allowed(const char* name,
         int name_len) {
     if (!name || name_len <= 0) return false;
     if (name_len == 6 && memcmp(name, "length", 6) == 0) return false;
-    int64_t index = -1;
-    return !js_array_parse_index_name(name, name_len, &index);
+    uint32_t index = 0;
+    return !js_property_name_to_array_index(name, name_len, &index);
 }
 
 static inline Map* js_named_fast_receiver_map(Item object, const char* name,
@@ -7805,7 +7611,7 @@ extern "C" Item js_get_name_id(Item object, NameId name_id) {
 
 // Convert a UTF-16 unit index to the corresponding byte offset in a UTF-8 string.
 // Returns the byte offset of the code unit at utf16_idx, or str_len if out of range.
-static int js_utf8_decode_codepoint(const char* chars, int str_len, int pos,
+int js_utf8_decode_codepoint(const char* chars, int str_len, int pos,
         uint32_t* out_codepoint) {
     unsigned char first = (unsigned char)chars[pos];
     int bytes;
@@ -7938,7 +7744,7 @@ static void js_utf16_seek(String* string, int64_t index,
 }
 
 
-static int js_utf16_idx_to_byte(String* string, int64_t index) {
+int js_utf16_idx_to_byte(String* string, int64_t index) {
     if (!string) return 0;
     if (string->is_ascii) return (int)(index < 0 ? 0 : index > string->len ? string->len : index);
     int byte_offset;
@@ -8090,7 +7896,7 @@ int64_t js_regex_advance_string_index_units(String* s, int64_t index, bool full_
     return index + 1;
 }
 
-static String* js_string_expand_utf16_subject(String* s) {
+String* js_string_expand_utf16_subject(String* s) {
     if (!s) return heap_create_name("", 0);
     if (s->is_ascii) return s;
     StrBuf* buf = strbuf_new_cap((size_t)s->len + 8);
@@ -8117,7 +7923,7 @@ static String* js_string_expand_utf16_subject(String* s) {
     return result;
 }
 
-static int64_t js_utf16_index_from_byte(String* string, int byte_pos) {
+int64_t js_utf16_index_from_byte(String* string, int byte_pos) {
     if (!string || byte_pos <= 0) return 0;
     if (byte_pos > (int)string->len) byte_pos = (int)string->len;
     if (string->is_ascii) return byte_pos;
@@ -8335,7 +8141,7 @@ static Item js_array_get_index(Item array, int64_t idx, Item fallback_key,
         Item sparse_val = ItemNull;
         if (js_array_sparse_get(arr, idx, &sparse_val)) return sparse_val;
     }
-    if (idx >= 0 && idx < arr->length && idx < js_array_dense_capacity(arr)) {
+    if (idx >= 0 && idx < arr->length && idx < container_dense_capacity(arr)) {
         if (arr->items[idx].item != JS_DELETED_SENTINEL_VAL) {
             // a consumer can allocate after this read, moving the array's
             // scalar tail. Its result needs a transient number home (D6.3.4).
@@ -8381,7 +8187,7 @@ extern "C" Item js_elements_get(Item array, Item index) {
         index_tid = get_type_id(index);
     }
     if ((index_tid == LMD_TYPE_STRING || index_tid == LMD_TYPE_INT || index_tid == LMD_TYPE_FLOAT) &&
-        !js_key_is_symbol(index) && !js_array_key_is_index(index, NULL)) {
+        !js_key_is_symbol(index) && !js_property_key_to_array_index(index, NULL)) {
         Item prop_key = (index_tid == LMD_TYPE_STRING) ? index : js_array_numeric_key_to_property_key(index);
         return js_get_key_default(array, prop_key);
     }
@@ -8505,10 +8311,10 @@ static Item js_array_set_arguments_index(Item array, int64_t index, Item value,
 static Item js_array_store_index_value(Item array, int64_t index, Item value,
         const char* sparse_log_name) {
     Array* arr = array.array;
-    int64_t dense_capacity = js_array_dense_capacity(arr);
+    int64_t dense_capacity = container_dense_capacity(arr);
     if (index >= 0 && index < arr->length && index < dense_capacity) {
         js_array_sparse_delete(arr, index);
-        js_array_store_owned(arr, index, value);
+        if (!js_array_store_owned(arr, index, value)) return ItemError;
     } else if (index >= 0) {
         if (!js_is_extensible(array)) return value;
         if (index >= dense_capacity) {
@@ -8540,7 +8346,7 @@ static Item js_array_store_index_value(Item array, int64_t index, Item value,
             if (index == arr->length) {
                 js_array_push_item_direct(arr, value);
             } else {
-                js_array_store_owned(arr, index, value);
+                if (!js_array_store_owned(arr, index, value)) return ItemError;
             }
         }
     }
@@ -8674,7 +8480,7 @@ static Item js_elements_set_int_mode(Item array, int64_t index, Item value,
         int idx_len2 = 0;
         const char* idx_buf2 = js_property_index_chars(index, &idx_len2);
         bool own_index_present = false;
-        if (index < arr->length && index < js_array_dense_capacity(arr) &&
+        if (index < arr->length && index < container_dense_capacity(arr) &&
             arr->items[index].item != JS_DELETED_SENTINEL_VAL) {
             own_index_present = true;
         } else if (companion_has_index_shape) {
@@ -8708,7 +8514,7 @@ static Item js_elements_set_int_mode(Item array, int64_t index, Item value,
         }
     }
     int64_t old_length = arr->length;
-    bool was_hole = index < old_length && index < js_array_dense_capacity(arr) &&
+    bool was_hole = index < old_length && index < container_dense_capacity(arr) &&
         arr->items[index].item == JS_DELETED_SENTINEL_VAL;
     Item result = js_array_store_index_value(array, index, value,
         "js_elements_set_int");
@@ -8716,7 +8522,7 @@ static Item js_elements_set_int_mode(Item array, int64_t index, Item value,
         js_opt_trace_record(JS_OPT_ARRAY_SET_FAST_HIT,
             JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
     } else if (was_hole && index < arr->length &&
-            index < js_array_dense_capacity(arr) &&
+            index < container_dense_capacity(arr) &&
             arr->items[index].item != JS_DELETED_SENTINEL_VAL) {
         js_opt_trace_record(JS_OPT_ARRAY_SET_FAST_HIT,
             JS_OPT_REASON_HOLE_OR_SPARSE, JS_OPT_OUTCOME_TAKEN);
@@ -8740,7 +8546,7 @@ extern "C" bool js_array_try_set_existing_own_dense_no_gc(Item array, int64_t in
     Array* arr = array.array;
     if (!arr || arr->is_js_arguments == 1 || arr->extra != 0 ||
             array_has_native_lane(arr) ||
-            index >= arr->length || index >= js_array_dense_capacity(arr) ||
+            index >= arr->length || index >= container_dense_capacity(arr) ||
             arr->items[index].item == JS_DELETED_SENTINEL_VAL ||
             (js_array_has_props(arr) &&
                 js_array_companion_has_numeric_slot(arr, index))) {
@@ -8798,9 +8604,9 @@ extern "C" Item js_elements_set_int_completion(Item array, int64_t index,
     }
     // A present dense own element is writable in this narrow path: descriptor
     // overlays and prototype numeric hooks were excluded above.
-    if (index < arr->length && index < js_array_dense_capacity(arr)) {
+    if (index < arr->length && index < container_dense_capacity(arr)) {
         if (arr->items[index].item != JS_DELETED_SENTINEL_VAL) {
-            js_array_store_owned(arr, index, value);
+            if (!js_array_store_owned(arr, index, value)) return ItemError;
             js_opt_trace_record(JS_OPT_ARRAY_SET_FAST_HIT,
                 JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
             return (Item){.item = b2it(true)};
@@ -8812,7 +8618,7 @@ extern "C" Item js_elements_set_int_completion(Item array, int64_t index,
                 JS_OPT_REASON_NOT_EXTENSIBLE, JS_OPT_OUTCOME_FALLBACK);
             return ItemNull;
         }
-        js_array_store_owned(arr, index, value);
+        if (!js_array_store_owned(arr, index, value)) return ItemError;
         js_opt_trace_record(JS_OPT_ARRAY_SET_FAST_HIT,
             JS_OPT_REASON_HOLE_OR_SPARSE, JS_OPT_OUTCOME_TAKEN);
         return (Item){.item = b2it(true)};
@@ -8873,7 +8679,7 @@ static Item js_elements_set_mode(Item array, Item index, Item value, bool strict
     }
 
     if ((itid == LMD_TYPE_STRING || itid == LMD_TYPE_INT || itid == LMD_TYPE_FLOAT) &&
-        !js_key_is_symbol(index) && !js_array_key_is_index(index, NULL)) {
+        !js_key_is_symbol(index) && !js_property_key_to_array_index(index, NULL)) {
         Item prop_key = (itid == LMD_TYPE_STRING) ? index : js_array_numeric_key_to_property_key(index);
         // Non-index array keys live in the companion map; re-entering the
         // array setter here recurses through the same exotic setter path.
@@ -9484,17 +9290,6 @@ JsBodyEntry js_function_select_body_entry(const JsFunction* fn) {
 }
 
 
-// Forward declarations for builtin dispatch
-// v83: Forward declarations for RegExp Symbol methods
-static Item js_regexp_symbol_match(Item this_val, Item arg0);
-static Item js_regexp_symbol_replace(Item this_val, Item str, Item replacement);
-static Item js_regexp_symbol_search(Item this_val, Item arg0);
-static Item js_regexp_symbol_split(Item this_val, Item str, Item limit);
-static Item js_string_matchall_get_flags(Item rx);
-static Item js_string_replace_impl(Item str, Item* args, int argc, bool is_replace_all);
-static bool js_regex_internal_has_indices(Item obj);
-// v18k: Forward declarations for Object/Array/Number static methods (js_globals.cpp)
-
 bool js_is_arguments_exotic_array(Item value) {
     if (get_type_id(value) != LMD_TYPE_ARRAY || !value.array ||
         value.array->is_js_arguments != 1 || !js_array_has_props(value.array)) {
@@ -9706,8 +9501,8 @@ static Item js_array_like_to_array(Item obj) {
                 }
             }
         }
-        if (i < js_array_dense_capacity(arr)) {
-            js_array_store_owned(arr, i, val);
+        if (i < container_dense_capacity(arr)) {
+            if (!js_array_store_owned(arr, i, val)) return ItemError;
             if (i >= arr->length) arr->length = i + 1;
         } else {
             js_array_push_item_direct(arr, val);
@@ -9717,7 +9512,6 @@ static Item js_array_like_to_array(Item obj) {
 }
 
 static Item js_array_generic_fill(Item object, Item* args, int argc);
-static Item js_array_generic_copy_within(Item object, Item* args, int argc, const JsArrayOps* ops);
 static Item js_array_generic_reverse(Item object);
 
 // Forward declarations for JSON functions (defined in js_globals.cpp)
@@ -9773,18 +9567,10 @@ enum JsIndexedIntrinsicOp : int {
     JS_ARRAY_INTRINSIC_FIND_LAST_INDEX,
     JS_ARRAY_INTRINSIC_TO_SORTED,
     JS_ARRAY_INTRINSIC_TO_REVERSED,
-    JS_ARRAY_INTRINSIC_TO_SPLICED,
     JS_ARRAY_INTRINSIC_WITH,
     JS_ARRAY_INTRINSIC_TO_LOCALE_STRING,
     JS_TYPED_ARRAY_INTRINSIC_SET,
     JS_TYPED_ARRAY_INTRINSIC_SUBARRAY,
-    JS_SET_INTRINSIC_INTERSECTION,
-    JS_SET_INTRINSIC_UNION,
-    JS_SET_INTRINSIC_DIFFERENCE,
-    JS_SET_INTRINSIC_SYMMETRIC_DIFFERENCE,
-    JS_SET_INTRINSIC_IS_SUBSET,
-    JS_SET_INTRINSIC_IS_SUPERSET,
-    JS_SET_INTRINSIC_IS_DISJOINT,
     JS_INDEXED_INTRINSIC_OP_COUNT,
 };
 
@@ -9797,12 +9583,10 @@ static const uint64_t JS_OP_FLAG_UNCONDITIONAL_LENGTH_WRITE =
     JS_OP_BIT(JS_ARRAY_INTRINSIC_SPLICE);
 static const uint64_t JS_OP_FLAG_WRITEBACK =
     JS_OP_BIT(JS_ARRAY_INTRINSIC_FILL) |
-    JS_OP_BIT(JS_ARRAY_INTRINSIC_COPY_WITHIN) |
     JS_OP_BIT(JS_ARRAY_INTRINSIC_SORT) |
     JS_OP_BIT(JS_ARRAY_INTRINSIC_REVERSE);
 static const uint64_t JS_OP_FLAG_MUTATING_WRITEBACK =
     JS_OP_BIT(JS_ARRAY_INTRINSIC_FILL) |
-    JS_OP_BIT(JS_ARRAY_INTRINSIC_COPY_WITHIN) |
     JS_OP_BIT(JS_ARRAY_INTRINSIC_REVERSE);
 #undef JS_OP_BIT
 #define JS_OP_HAS(op, flag) \
@@ -9875,19 +9659,11 @@ static bool js_array_generic_dispatch(Item source, Item callback_object,
         result = js_array_generic_flat_map(source, args, arg_count); break;
     case JS_ARRAY_INTRINSIC_TO_REVERSED:
         result = js_array_generic_to_reversed(source); break;
-    case JS_ARRAY_INTRINSIC_TO_SORTED:
-        result = js_array_method_with_ops(JS_BUILTIN_ARR_TO_SORTED, source, args, arg_count, NULL); break;
-    case JS_ARRAY_INTRINSIC_TO_SPLICED:
-        result = js_array_method_with_ops(JS_BUILTIN_ARR_TO_SPLICED, source, args, arg_count, NULL); break;
-    case JS_ARRAY_INTRINSIC_WITH:
-        result = js_array_method_with_ops(JS_BUILTIN_ARR_WITH, source, args, arg_count, NULL); break;
     case JS_ARRAY_INTRINSIC_SPLICE:
         if (mode != JS_ARRAY_GENERIC_MAP) return false;
         result = js_array_generic_splice(source, args, arg_count); break;
     case JS_ARRAY_INTRINSIC_FILL:
         result = js_array_generic_fill(source, args, arg_count); break;
-    case JS_ARRAY_INTRINSIC_COPY_WITHIN:
-        result = js_array_method_with_ops(JS_BUILTIN_ARR_COPY_WITHIN, source, args, arg_count, NULL); break;
     case JS_ARRAY_INTRINSIC_REVERSE:
         result = js_array_generic_reverse(source); break;
     case JS_ARRAY_INTRINSIC_SORT:
@@ -9921,11 +9697,6 @@ static Item js_intrinsic_array_prototype(JsIndexedIntrinsicOp op,
             Item msg_item = js_name_item(msg, strlen(msg));
             Item error = js_new_error_with_name(type_name, msg_item);
             return js_throw_value(error);
-        }
-        // ES2023 §23.1.3.34 step 1: toSorted must check IsCallable(comparefn) BEFORE any other step
-        if (op == JS_ARRAY_INTRINSIC_TO_SORTED && arg_count >= 1 &&
-            args[0].item != ITEM_JS_UNDEFINED && !js_is_callable(args[0])) {
-            return js_throw_type_error("comparefn is not a function");
         }
         // ES §23.1.3.27 step 1: Array.prototype.sort must check IsCallable(comparefn)
         // BEFORE accessing this.length (so a poisoned `length` getter on an
@@ -9995,9 +9766,6 @@ static Item js_intrinsic_array_prototype(JsIndexedIntrinsicOp op,
             if (op == JS_ARRAY_INTRINSIC_FILL) {
                 return js_array_generic_fill(this_val, args, arg_count);
             }
-            if (op == JS_ARRAY_INTRINSIC_COPY_WITHIN) {
-                return js_array_method_with_ops(JS_BUILTIN_ARR_COPY_WITHIN, this_val, args, arg_count, NULL);
-            }
             if (op == JS_ARRAY_INTRINSIC_REVERSE) {
                 return js_array_generic_reverse(this_val);
             }
@@ -10011,7 +9779,7 @@ static Item js_intrinsic_array_prototype(JsIndexedIntrinsicOp op,
             }
             Item temp_arr = js_array_like_to_array(this_val);
             if (item_is_error(temp_arr)) return temp_arr;
-            // J39-7: in-place mutating methods (fill/copyWithin/sort/reverse) must
+            // J39-7: in-place mutating methods (fill/sort/reverse) must
             // write the temp_arr contents back to the original receiver and return
             // the original receiver (per ES spec — these methods return O).
             bool is_writeback = JS_OP_HAS(op, JS_OP_FLAG_WRITEBACK);
@@ -10069,11 +9837,10 @@ static Item js_intrinsic_array_prototype(JsIndexedIntrinsicOp op,
             Item result = js_array_intrinsic_algorithm(
                 temp_arr, wrapped, op, args, arg_count);
             if (item_is_error(result)) return result;
-            // J39-7: in-place mutating methods (fill/copyWithin/sort/reverse) must
+            // J39-7: in-place mutating methods (fill/sort/reverse) must
             // return the wrapped receiver per ES spec — these methods return O.
             // For Boolean/Number wrappers length is 0 so no writeback is needed.
             if (is_mutating && (op == JS_ARRAY_INTRINSIC_FILL ||
-                                op == JS_ARRAY_INTRINSIC_COPY_WITHIN ||
                                 op == JS_ARRAY_INTRINSIC_SORT ||
                                 op == JS_ARRAY_INTRINSIC_REVERSE)) {
                 return wrapped;
@@ -10091,11 +9858,11 @@ static Item js_intrinsic_array_prototype(JsIndexedIntrinsicOp op,
     M(js_intrinsic_array_includes_body, JS_ARRAY_INTRINSIC_INCLUDES, "includes") M(js_intrinsic_array_map_body, JS_ARRAY_INTRINSIC_MAP, "map") M(js_intrinsic_array_filter_body, JS_ARRAY_INTRINSIC_FILTER, "filter") M(js_intrinsic_array_reduce_body, JS_ARRAY_INTRINSIC_REDUCE, "reduce") \
     M(js_intrinsic_array_for_each_body, JS_ARRAY_INTRINSIC_FOR_EACH, "forEach") M(js_intrinsic_array_find_body, JS_ARRAY_INTRINSIC_FIND, "find") M(js_intrinsic_array_find_index_body, JS_ARRAY_INTRINSIC_FIND_INDEX, "findIndex") M(js_intrinsic_array_some_body, JS_ARRAY_INTRINSIC_SOME, "some") \
     M(js_intrinsic_array_every_body, JS_ARRAY_INTRINSIC_EVERY, "every") M(js_intrinsic_array_sort_body, JS_ARRAY_INTRINSIC_SORT, "sort") M(js_intrinsic_array_reverse_body, JS_ARRAY_INTRINSIC_REVERSE, "reverse") M(js_intrinsic_array_concat_body, JS_ARRAY_INTRINSIC_CONCAT, "concat") \
-    M(js_intrinsic_array_flat_body, JS_ARRAY_INTRINSIC_FLAT, "flat") M(js_intrinsic_array_flat_map_body, JS_ARRAY_INTRINSIC_FLAT_MAP, "flatMap") M(js_intrinsic_array_fill_body, JS_ARRAY_INTRINSIC_FILL, "fill") M(js_intrinsic_array_copy_within_body, JS_ARRAY_INTRINSIC_COPY_WITHIN, "copyWithin") \
+    M(js_intrinsic_array_flat_body, JS_ARRAY_INTRINSIC_FLAT, "flat") M(js_intrinsic_array_flat_map_body, JS_ARRAY_INTRINSIC_FLAT_MAP, "flatMap") M(js_intrinsic_array_fill_body, JS_ARRAY_INTRINSIC_FILL, "fill") \
     M(js_intrinsic_array_to_string_body, JS_ARRAY_INTRINSIC_TO_STRING, "toString") M(js_intrinsic_array_keys_body, JS_ARRAY_INTRINSIC_KEYS, "keys") M(js_intrinsic_array_values_body, JS_ARRAY_INTRINSIC_VALUES, "values") M(js_intrinsic_array_entries_body, JS_ARRAY_INTRINSIC_ENTRIES, "entries") \
     M(js_intrinsic_array_at_body, JS_ARRAY_INTRINSIC_AT, "at") M(js_intrinsic_array_item_body, JS_ARRAY_INTRINSIC_ITEM, "item") M(js_intrinsic_array_last_index_of_body, JS_ARRAY_INTRINSIC_LAST_INDEX_OF, "lastIndexOf") M(js_intrinsic_array_reduce_right_body, JS_ARRAY_INTRINSIC_REDUCE_RIGHT, "reduceRight") \
-    M(js_intrinsic_array_find_last_body, JS_ARRAY_INTRINSIC_FIND_LAST, "findLast") M(js_intrinsic_array_find_last_index_body, JS_ARRAY_INTRINSIC_FIND_LAST_INDEX, "findLastIndex") M(js_intrinsic_array_to_sorted_body, JS_ARRAY_INTRINSIC_TO_SORTED, "toSorted") M(js_intrinsic_array_to_reversed_body, JS_ARRAY_INTRINSIC_TO_REVERSED, "toReversed") \
-    M(js_intrinsic_array_to_spliced_body, JS_ARRAY_INTRINSIC_TO_SPLICED, "toSpliced") M(js_intrinsic_array_with_body, JS_ARRAY_INTRINSIC_WITH, "with") M(js_intrinsic_array_to_locale_string_body, JS_ARRAY_INTRINSIC_TO_LOCALE_STRING, "toLocaleString")
+    M(js_intrinsic_array_find_last_body, JS_ARRAY_INTRINSIC_FIND_LAST, "findLast") M(js_intrinsic_array_find_last_index_body, JS_ARRAY_INTRINSIC_FIND_LAST_INDEX, "findLastIndex") M(js_intrinsic_array_to_reversed_body, JS_ARRAY_INTRINSIC_TO_REVERSED, "toReversed") \
+    M(js_intrinsic_array_to_locale_string_body, JS_ARRAY_INTRINSIC_TO_LOCALE_STRING, "toLocaleString")
 JS_ARRAY_INTRINSIC_BODIES(JS_ARRAY_INTRINSIC_BODY)
 #undef JS_ARRAY_INTRINSIC_BODIES
 #undef JS_ARRAY_INTRINSIC_BODY
@@ -10438,7 +10205,9 @@ static Item js_intrinsic_string_from_code(Item* args, int argc,
     }
     if (argc == 1) return single(args[0]);
     Item values = js_array_new(argc);
-    for (int i = 0; i < argc; i++) js_array_store_owned(values.array, i, args[i]);
+    for (int i = 0; i < argc; i++) {
+        if (!js_array_store_owned(values.array, i, args[i])) return ItemError;
+    }
     return multiple(values);
 }
 
@@ -11328,7 +11097,7 @@ Item js_intrinsic_array_from_body(Item callee, Item this_value, Item* args,
     Item source = argc > 0 ? args[0] : make_js_undefined();
     Item mapper = argc > 1 ? args[1] : make_js_undefined();
     Item mapper_this = argc > 2 ? args[2] : make_js_undefined();
-    if (js_is_constructor_internal(this_value)) {
+    if (js_has_construct_capability(this_value)) {
         Item array_constructor = js_get_constructor(js_name_item("Array", 5));
         // Constructor identity, not mutable display metadata, selects the
         // default Array path required by D7.2.2.
@@ -11415,7 +11184,7 @@ Item js_intrinsic_array_iterator_next_body(Item callee, Item this_value,
                 Item elem = js_typed_array_get(tarr_item, (Item){.item = i2it(idx)});
                 if (elem.item == ITEM_NULL) elem = make_js_undefined();
                 pair.array->items[0] = (Item){.item = i2it(idx)};
-                js_array_store_owned(pair.array, 1, elem);
+                if (!js_array_store_owned(pair.array, 1, elem)) return ItemError;
                 val = pair;
             }
             return js_make_iter_result(val, false);
@@ -11443,7 +11212,7 @@ Item js_intrinsic_array_iterator_next_body(Item callee, Item this_value,
             Item pair = js_array_new(2);
             JS_ASSIGN_OR_RETURN(elem, js_get_key_default(arr_item, js_array_index_key(idx)));
             pair.array->items[0] = (Item){.item = i2it(idx)};
-            js_array_store_owned(pair.array, 1, elem);
+            if (!js_array_store_owned(pair.array, 1, elem)) return ItemError;
             val = pair;
         }
         return js_make_iter_result(val, false);
@@ -11476,7 +11245,7 @@ extern "C" Item js_typed_array_static_with_ops(Item constructor, Item* args, int
         mapper(roots, from && argc > 1 ? args[1] : absent),
         self(roots, lambda_item_adopt_scalar_home(from && argc > 2 ? args[2] : absent, &homes[1])),
         collected(roots, absent), result(roots, absent), current(roots, absent), method(roots, absent);
-    if (!(ops ? ops->constructor(ctor.get()) : js_is_constructor_internal(ctor.get())))
+    if (!(ops ? ops->constructor(ctor.get()) : js_has_construct_capability(ctor.get())))
         return buffer->error(false, "TypedArray static method requires a constructor as this");
     if (!from) {
         // constructors may reenter before any argument is stored.
@@ -11670,34 +11439,13 @@ JS_ARRAYBUFFER_BODY(js_intrinsic_sharedarraybuffer_get_max_byte_length_body,
     JS_SHAREDARRAYBUFFER_MAX_BYTE_LENGTH)
 #undef JS_ARRAYBUFFER_BODY
 
-#define JS_ATOMICS_OPERATION_BODY(body_name, operation, fourth_arg) \
-    Item body_name(Item callee, Item this_value, Item* args, int argc, \
-            uint64_t* result_home) { \
-        (void)callee; (void)this_value; (void)result_home; \
-        Item arg0 = argc > 0 ? args[0] : make_js_undefined(); \
-        Item arg1 = argc > 1 ? args[1] : make_js_undefined(); \
-        Item arg2 = argc > 2 ? args[2] : make_js_undefined(); \
-        return js_atomics_operation(operation, arg0, arg1, arg2, fourth_arg); \
+#define JS_ATOMICS_OPERATION_BODY(tag, token, op) \
+    Item js_intrinsic_atomics_##token##_body(Item, Item, Item* args, int argc, uint64_t*) { \
+        Item values[4]; \
+        for (int i = 0; i < 4; i++) values[i] = i < argc ? args[i] : make_js_undefined(); \
+        return js_atomics_operation(JS_ATOMICS_OP_##op, values[0], values[1], values[2], values[3]); \
     }
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_add_body, JS_ATOMICS_OP_ADD,
-    make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_and_body, JS_ATOMICS_OP_AND,
-    make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_compareexchange_body,
-    JS_ATOMICS_OP_COMPARE_EXCHANGE,
-    argc > 3 ? args[3] : make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_exchange_body,
-    JS_ATOMICS_OP_EXCHANGE, make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_load_body, JS_ATOMICS_OP_LOAD,
-    make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_or_body, JS_ATOMICS_OP_OR,
-    make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_store_body, JS_ATOMICS_OP_STORE,
-    make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_sub_body, JS_ATOMICS_OP_SUB,
-    make_js_undefined())
-JS_ATOMICS_OPERATION_BODY(js_intrinsic_atomics_xor_body, JS_ATOMICS_OP_XOR,
-    make_js_undefined())
+JS_ATOMIC_OPERATIONS(JS_ATOMICS_OPERATION_BODY)
 #undef JS_ATOMICS_OPERATION_BODY
 
 Item js_intrinsic_atomics_pause_body(Item callee, Item this_value, Item* args,
@@ -11768,28 +11516,21 @@ JS_COLLECTION_ITERATOR_BODY(js_intrinsic_map_values_body,
     JS_COLLECTION_MAP, 0)
 #undef JS_COLLECTION_ITERATOR_BODY
 
-static Item js_intrinsic_set_operation(JsIndexedIntrinsicOp operation,
-        Item this_value, Item* args, int argc) {
+template<JsBuiltinId operation>
+static Item js_intrinsic_set_operation(Item this_value, Item* args, int argc) {
     NativeCollectionData* collection = native_collection_data(this_value);
     if (!collection || collection->type != JS_COLLECTION_SET ||
         collection->is_weak) {
         return js_throw_type_error(
             "Set.prototype method requires that 'this' be a Set");
     }
-    return js_indexed_intrinsic_algorithm(this_value, operation, args, argc,
-        NULL, false);
+    return js_set_operation_with_ops<operation>(this_value, argc ? args[0] : make_js_undefined(), NULL, NULL);
 }
 
-#define JS_SET_OPERATION_BODY(body_name, operation) \
-    JS_INTRINSIC_BODY(body_name, js_intrinsic_set_operation(operation, this_value, args, argc))
-JS_SET_OPERATION_BODY(js_intrinsic_set_intersection_body, JS_SET_INTRINSIC_INTERSECTION)
-JS_SET_OPERATION_BODY(js_intrinsic_set_union_body, JS_SET_INTRINSIC_UNION)
-JS_SET_OPERATION_BODY(js_intrinsic_set_difference_body, JS_SET_INTRINSIC_DIFFERENCE)
-JS_SET_OPERATION_BODY(js_intrinsic_set_symmetric_difference_body,
-    JS_SET_INTRINSIC_SYMMETRIC_DIFFERENCE)
-JS_SET_OPERATION_BODY(js_intrinsic_set_is_subset_body, JS_SET_INTRINSIC_IS_SUBSET)
-JS_SET_OPERATION_BODY(js_intrinsic_set_is_superset_body, JS_SET_INTRINSIC_IS_SUPERSET)
-JS_SET_OPERATION_BODY(js_intrinsic_set_is_disjoint_body, JS_SET_INTRINSIC_IS_DISJOINT)
+#define JS_SET_OPERATION_BODY(tag, token) \
+    JS_INTRINSIC_BODY(js_intrinsic_set_##token##_body, \
+        js_intrinsic_set_operation<JS_BUILTIN_SET_##tag>(this_value, args, argc))
+JS_SET_OPERATIONS(JS_SET_OPERATION_BODY)
 #undef JS_SET_OPERATION_BODY
 
 JS_RUNTIME_BINARY_BODY(js_intrinsic_map_group_by_body,
@@ -11871,18 +11612,8 @@ Item js_intrinsic_collection_iterator_next_body(Item callee,
         if (js_is_truthy(done_item)) {
             return js_make_iter_result(make_js_undefined(), true);
         }
-        if (!node && cd) {
-            node = last_node ? last_node->next : cd->order_head;
-        }
-        while (node && node->deleted) {
-            node = node->next;
-        }
-        if (!node && cd) {
-            node = last_node ? last_node->next : cd->order_head;
-        }
-        while (node && node->deleted) {
-            node = node->next;
-        }
+        if (!node && cd) node = last_node ? last_node->next : cd->order_head;
+        node = native_collection_live_node(node);
         if (!node) {
             // iterator exhausted
             js_set_key_cstr(this_val, "__iter_done__", (Item){.item = b2it(true)});
@@ -12123,7 +11854,7 @@ static bool js_promise_callable(Item value) {
 static bool js_promise_constructor(Item value) {
     const JsPromiseHostOps* ops = js_promise_host_ops();
     return ops && !js_promise_native_function(value)
-        ? ops->constructor(js_runtime_state.promises.host_context, value) : js_is_constructor_internal(value);
+        ? ops->constructor(js_runtime_state.promises.host_context, value) : js_has_construct_capability(value);
 }
 
 static Item js_promise_call(Item callback, Item receiver, Item* args, int count) {
@@ -12434,9 +12165,10 @@ Item js_intrinsic_css_register_property_body(Item callee, Item this_value, Item*
 
 
 // callable entries select their semantic kernel directly; only carrier checks remain shared.
-static Item js_regexp_intrinsic_getter(Item receiver, int operation, const char* property, int length) {
+template<JsBuiltinId operation>
+static Item js_regexp_intrinsic_getter(Item receiver, const char* property, int length) {
     Item compiled;
-    if (mvp_lmd_regexp_intrinsic(receiver, make_js_undefined(), operation, &compiled)) return compiled;
+    if (mvp_lmd_regexp_intrinsic<operation>(receiver, make_js_undefined(), &compiled)) return compiled;
     if (get_type_id(receiver) != LMD_TYPE_MAP)
         return js_throw_type_error("RegExp.prototype getter called on incompatible receiver");
     bool source = operation == JS_BUILTIN_REGEXP_GET_SOURCE;
@@ -12455,21 +12187,24 @@ static Item js_regexp_intrinsic_getter(Item receiver, int operation, const char*
 
 JS_INTRINSIC_ARG1_BODY(js_intrinsic_regexp_exec_body, js_regex_exec(this_value, arg0))
 JS_INTRINSIC_BODY(js_intrinsic_regexp_test_body,
-    js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_TEST, this_value, args, argc, NULL))
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_TEST>(this_value, args, argc, NULL))
 JS_INTRINSIC_BODY(js_intrinsic_regexp_to_string_body,
-    js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_TO_STRING, this_value, args, argc, NULL))
-JS_INTRINSIC_ARG1_BODY(js_intrinsic_regexp_symbol_match_body, js_regexp_symbol_match(this_value, arg0))
-JS_INTRINSIC_ARG2_BODY(js_intrinsic_regexp_symbol_replace_body, js_regexp_symbol_replace(this_value, arg0, arg1))
-JS_INTRINSIC_ARG1_BODY(js_intrinsic_regexp_symbol_search_body, js_regexp_symbol_search(this_value, arg0))
-JS_INTRINSIC_ARG2_BODY(js_intrinsic_regexp_symbol_split_body, js_regexp_symbol_split(this_value, arg0, arg1))
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_TO_STRING>(this_value, args, argc, NULL))
+JS_INTRINSIC_BODY(js_intrinsic_regexp_symbol_match_body,
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_SYMBOL_MATCH>(this_value, args, argc, NULL))
+JS_INTRINSIC_BODY(js_intrinsic_regexp_symbol_replace_body,
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_SYMBOL_REPLACE>(this_value, args, argc, NULL))
+JS_INTRINSIC_BODY(js_intrinsic_regexp_symbol_search_body,
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_SYMBOL_SEARCH>(this_value, args, argc, NULL))
+JS_INTRINSIC_BODY(js_intrinsic_regexp_symbol_split_body,
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_SYMBOL_SPLIT>(this_value, args, argc, NULL))
 JS_INTRINSIC_ARG1_BODY(js_intrinsic_regexp_symbol_matchall_body,
     js_regexp_match_all_with_ops(this_value, arg0, NULL, NULL))
 
 Item js_intrinsic_regexp_matchall_iter_next_body(Item callee, Item this_value,
         Item* args, int argc, uint64_t* result_home) {
     Item compiled;
-    if (mvp_lmd_regexp_intrinsic(this_value, make_js_undefined(),
-            JS_BUILTIN_REGEXP_MATCHALL_ITER_NEXT, &compiled)) return compiled;
+    if (mvp_lmd_regexp_intrinsic<JS_BUILTIN_REGEXP_MATCHALL_ITER_NEXT>(this_value, make_js_undefined(), &compiled)) return compiled;
     return js_regexp_match_all_next_with_ops(this_value, NULL, NULL);
 }
 Item js_intrinsic_regexp_compile_body(Item callee, Item this_value,
@@ -12477,24 +12212,20 @@ Item js_intrinsic_regexp_compile_body(Item callee, Item this_value,
     Item pattern = js_intrinsic_arg(args, argc, 0), flags = js_intrinsic_arg(args, argc, 1);
     Item compiled;
     // compile retains both operands and the receiver's existing constructor policy.
-    if (mvp_lmd_regexp_intrinsic(this_value, pattern, JS_BUILTIN_REGEXP_COMPILE, &compiled, flags))
+    if (mvp_lmd_regexp_intrinsic<JS_BUILTIN_REGEXP_COMPILE>(this_value, pattern, &compiled, flags))
         return compiled;
     return js_regexp_compile_with_ops(this_value, pattern, flags, NULL);
 }
 JS_INTRINSIC_BODY(js_intrinsic_regexp_get_flags_body,
-    js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_GET_FLAGS, this_value, NULL, 0, NULL))
+    js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_GET_FLAGS>(this_value, NULL, 0, NULL))
 #define JS_REGEXP_GETTER_BODY(body_name, operation, property) \
     JS_INTRINSIC_BODY(body_name, \
-        js_regexp_intrinsic_getter(this_value, operation, property, sizeof(property) - 1))
+        js_regexp_intrinsic_getter<operation>(this_value, property, sizeof(property) - 1))
 JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_source_body, JS_BUILTIN_REGEXP_GET_SOURCE, "source")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_global_body, JS_BUILTIN_REGEXP_GET_GLOBAL, "global")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_ignorecase_body, JS_BUILTIN_REGEXP_GET_IGNORECASE, "ignoreCase")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_multiline_body, JS_BUILTIN_REGEXP_GET_MULTILINE, "multiline")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_dotall_body, JS_BUILTIN_REGEXP_GET_DOTALL, "dotAll")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_unicode_body, JS_BUILTIN_REGEXP_GET_UNICODE, "unicode")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_unicode_sets_body, JS_BUILTIN_REGEXP_GET_UNICODE_SETS, "unicodeSets")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_sticky_body, JS_BUILTIN_REGEXP_GET_STICKY, "sticky")
-JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_hasindices_body, JS_BUILTIN_REGEXP_GET_HASINDICES, "hasIndices")
+#define JS_FLAG_GETTER(tag, token, property, field) \
+    JS_REGEXP_GETTER_BODY(js_intrinsic_regexp_get_##token##_body, JS_BUILTIN_REGEXP_GET_##tag, property)
+JS_REGEXP_FLAGS(JS_FLAG_GETTER)
+#undef JS_FLAG_GETTER
 #undef JS_REGEXP_GETTER_BODY
 
 Item js_intrinsic_262_detach_arraybuffer_body(Item callee, Item this_value,
@@ -12513,61 +12244,6 @@ Item js_intrinsic_262_realm_regexp_get_hasindices_body(Item callee,
     return js_throw_type_error(
         "RegExp.prototype getter called on incompatible receiver");
 }
-
-// GetThisEnvironment (ES2024 9.1.2.4). An arrow function has no this-binding of
-// its own, so a `super()` written inside one belongs to the nearest enclosing
-// activation that does have one. Reading the *current* activation instead made
-// every arrow-hosted super() miss the derived constructor: the call either
-// reported "may only be called once" (the arrow's activation is not a derived
-// constructor) or left the constructor's `this` unbound, so its implicit return
-// threw "Must call super constructor before accessing 'this'".
-
-
-
-
-
-
-static void js_super_this_binding_push(Item initial_this) {
-    JsCallActivation* activation = js_call_activation_current();
-    activation->derived_constructor = true;
-    activation->super_this_bound = false;
-    js_super_this_value = initial_this;
-}
-
-
-
-static Item js_super_this_binding_finish(Item result) {
-    JsCallActivation* activation = js_call_activation_current();
-    if (!activation->derived_constructor) return result;
-    bool initialized = activation->super_this_bound;
-    Item bound_this = js_super_this_value;
-    activation->derived_constructor = false;
-    activation->super_this_bound = false;
-    js_super_this_value = ItemNull;
-
-    if (item_is_error(result)) return result;
-    if (js_is_object_value(result)) return result;
-    if (get_type_id(result) != LMD_TYPE_UNDEFINED && result.item != 0 && result.item != ITEM_JS_UNDEFINED) {
-        return js_throw_type_error("Derived constructors may only return object or undefined");
-    }
-    if (!initialized) {
-        // keep the interned view within the literal; an oversized manual length reads past it during hashing.
-        Item msg = js_name_item("Must call super constructor before accessing 'this'",
-                                                        sizeof("Must call super constructor before accessing 'this'") - 1);
-        return js_throw_reference_error(msg);
-    }
-    return bound_this;
-}
-
-
-
-
-
-
-
-
-
-
 
 // ClassDefinitionEvaluation steps 8.e-8.g (ES §15.7.14): a `null` heritage
 // gives the prototype object a null parent; any other heritage must be a
@@ -12597,858 +12273,6 @@ static Item js_super_this_binding_finish(Item result) {
 
 
 
-
-// V8's default --stack-size, in KB.
-static const int64_t JS_V8_DEFAULT_STACK_SIZE_KB = 984;
-
-extern "C" void js_set_stack_size_kb(int64_t kb) {
-    // JC23: V8 counts KB of its own frames. Scale against V8's default so the
-    // default flag keeps the default budget and N× the flag gives N× the depth.
-    if (kb > 0) {
-        if (kb < 16) kb = 16;
-        if (kb > 1024 * 1024) kb = 1024 * 1024;
-    }
-    lambda_stack_set_budget(kb > 0 ? (size_t)(kb *
-        (int64_t)LAMBDA_STACK_DEFAULT_BUDGET / JS_V8_DEFAULT_STACK_SIZE_KB) : 0);
-    // a context already bound on this thread snapshotted the old budget
-    if (context) context->stack_limit = lambda_stack_recoverable_limit();
-}
-
-
-extern "C" bool lambda_side_root_contains_span(const void* span, size_t item_count) {
-    Context* runtime = (Context*)context;
-    if (!runtime || item_count == 0) return item_count == 0;
-    if (!span || !runtime->side_root_base || !runtime->side_root_top) return false;
-    uintptr_t begin = (uintptr_t)span;
-    uintptr_t base = (uintptr_t)runtime->side_root_base;
-    uintptr_t top = (uintptr_t)runtime->side_root_top;
-    if (begin % alignof(uint64_t) != 0 || top < base || begin < base) return false;
-    if (item_count > SIZE_MAX / sizeof(Item)) return false;
-    size_t bytes = item_count * sizeof(Item);
-    if (begin > UINTPTR_MAX - bytes) return false;
-    uintptr_t end = begin + bytes;
-    return end <= top;
-}
-
-// prepare one exact argument span for a call or constructor. The RootSpan is
-// owned by the caller so its LIFO lifetime covers the complete nested callback.
-static bool js_prepare_owned_argument_span(Item*& args, int count,
-        bool& args_prerooted, RootSpan& owned_roots, const char* label) {
-#ifndef NDEBUG
-    // O4: the emitter's arg-frame scope is the production provenance proof
-    // (jm_args_are_prerooted); this range check is a diagnostic of that proof.
-    if (args_prerooted && count > 0 &&
-        !lambda_side_root_contains_span(args, (size_t)count)) {
-        log_error("%s: argument span is outside the live side-root range", label);
-        return false;
-    }
-#endif
-    if (!args_prerooted && count > 0) {
-        Item* source = args;
-        Item* rooted = owned_roots.items();
-        if (!rooted) return false;
-        for (int i = 0; i < count; i++) rooted[i] = source ? source[i] : ItemNull;
-        args = rooted;
-        args_prerooted = true;
-    }
-    return true;
-}
-
-Item js_construct_entry_ordinary(Item func_item, Item* args, int arg_count,
-        Item new_target, uint64_t* result_home, bool args_prerooted) {
-    RootSpan owned_args((!args_prerooted && arg_count > 0)
-        ? (size_t)arg_count : 0);
-    if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-            owned_args, "js-construct-ordinary")) return ItemError;
-    RootFrame roots(3);
-    Rooted<Item> callee_root(roots, func_item);
-    Rooted<Item> target_root(roots,
-        new_target.item ? new_target : func_item);
-    Rooted<Item> receiver_root(roots,
-        js_constructor_create_object(callee_root.get(), target_root.get()));
-    if (item_is_error(receiver_root.get())) return receiver_root.get();
-    // The receiver is unpublished while the body runs, so a native local was
-    // not sufficient under precise GC. Keep it rooted and forward the caller's
-    // result home through the construct protocol (D6.2.1, D6.3.2).
-    Item result = js_call_constructor_body(callee_root.get(), receiver_root.get(),
-        args, arg_count, target_root.get(), result_home, true);
-    if (item_is_error(result)) return result;
-    return js_is_object_value(result) ? result : receiver_root.get();
-}
-
-Item js_construct_entry_native(Item func_item, Item* args, int arg_count,
-        Item new_target, uint64_t* result_home, bool args_prerooted) {
-    RootSpan owned_args((!args_prerooted && arg_count > 0)
-        ? (size_t)arg_count : 0);
-    if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-            owned_args, "js-construct-native")) return ItemError;
-    JS_ROOTS(roots, callee_root, func_item, target_root, new_target.item ? new_target : func_item);
-    JsFunction* fn = get_type_id(callee_root.get()) == LMD_TYPE_FUNC
-        ? (JsFunction*)callee_root.get().function : NULL;
-    if (!fn || !js_fn_native(fn)->construct) {
-        return js_throw_type_error("is not a constructor");
-    }
-    return js_fn_native(fn)->construct(callee_root.get(), args, arg_count,
-        target_root.get(), result_home);
-}
-
-Item js_native_construct_via_call_body(Item callee, Item* args, int argc,
-        Item new_target, uint64_t* result_home) {
-    RootFrame roots(3);
-    Rooted<Item> callee_root(roots, callee);
-    Rooted<Item> target_root(roots, new_target);
-    Rooted<Item> receiver_root(roots,
-        js_constructor_create_object(callee_root.get(), target_root.get()));
-    if (item_is_error(receiver_root.get())) return receiver_root.get();
-    Item result = js_call_constructor_body(callee_root.get(),
-        receiver_root.get(), args, argc, target_root.get(), result_home, true);
-    if (item_is_error(result)) return result;
-    if (!js_is_object_value(result)) return receiver_root.get();
-    JsFunction* fn = (JsFunction*)callee_root.get().function;
-    // Native constructor factories return a fresh object instead of mutating
-    // receiver_root. That explicit result still receives newTarget.prototype;
-    // limiting the step to catalog intrinsics stranded host instances away
-    // from their real methods after receiver/name dispatch was deleted.
-    int default_class = fn && js_fn_intrinsic_class(fn) != JS_CLASS_NONE
-        ? js_fn_intrinsic_class(fn) : JS_CLASS_OBJECT;
-    return js_apply_constructed_default_prototype(result,
-        target_root.get(), default_class);
-}
-
-Item js_construct_entry_bound(Item func_item, Item* args, int arg_count,
-        Item new_target, uint64_t* result_home, bool args_prerooted) {
-    JsFunction* fn = get_type_id(func_item) == LMD_TYPE_FUNC
-        ? (JsFunction*)func_item.function : NULL;
-    if (!fn) return js_throw_type_error("is not a constructor");
-    RootFrame roots(3);
-    Rooted<Item> wrapper_root(roots, func_item);
-    Rooted<Item> target_root(roots, js_bound_function_target(func_item));
-    Rooted<Item> new_target_root(roots,
-        new_target.item == func_item.item ? target_root.get() : new_target);
-    if (target_root.get().item == wrapper_root.get().item) {
-        return js_throw_type_error("bound target is not a constructor");
-    }
-    int total_argc = js_fn_bound(fn)->argc + arg_count;
-    RootSpan merged_roots(total_argc > 0 ? (size_t)total_argc : 0);
-    Item* merged = total_argc > 0 ? merged_roots.items() : NULL;
-    if (total_argc > 0 && !merged) return ItemError;
-    for (int i = 0; i < js_fn_bound(fn)->argc; i++) merged[i] = js_fn_bound(fn)->args[i];
-    for (int i = 0; i < arg_count; i++) {
-        merged[js_fn_bound(fn)->argc + i] = args ? args[i] : ItemNull;
-    }
-    // Bound [[Construct]] ignores [[BoundThis]], prepends the owned arguments,
-    // and delegates through the target capability instead of redispatching by
-    // observable wrapper name or metadata (D7.2.2).
-    return js_construct_value(target_root.get(), merged, total_argc,
-        new_target_root.get(), result_home, true);
-}
-
-Item js_call_entry_bound(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-#ifndef NDEBUG
-    // O4: diagnostic of the caller's rooted-span provenance, as above.
-    if (args_prerooted && arg_count > 0 &&
-            !lambda_side_root_contains_span(args, (size_t)arg_count)) {
-        log_error("js-call-bound: argument span is outside the live side-root range");
-        return ItemError;
-    }
-#endif
-    JsFunction* fn = get_type_id(func_item) == LMD_TYPE_FUNC
-        ? (JsFunction*)func_item.function : NULL;
-    if (!fn) return js_throw_type_error("is not a function");
-    int bound_argc = js_fn_bound(fn)->argc;
-    RootFrame roots(3);
-    Rooted<Item> wrapper_root(roots, func_item);
-    fn = (JsFunction*)wrapper_root.get().function;
-    Rooted<Item> target_root(roots, js_bound_function_target(wrapper_root.get()));
-    Rooted<Item> this_root(roots, js_function_get_bound_this(fn));
-    if (!roots.valid()) return ItemError;
-    if (target_root.get().item == ItemNull.item) {
-        return js_throw_type_error("bound target is not callable");
-    }
-    if (bound_argc == 0) {
-        // A receiver-only bind preserves the incoming argument list exactly;
-        // avoid a second rooted span before the target's call entry (D6.3,
-        // D7.2.2).
-        js_opt_trace_record(JS_OPT_BOUND_CALL_FORWARD_ARGS, JS_OPT_REASON_NONE,
-            JS_OPT_OUTCOME_TAKEN);
-        return js_call(target_root.get(), this_root.get(), args, arg_count,
-            result_home, args_prerooted);
-    }
-    int total_argc = bound_argc + arg_count;
-    RootSpan merged_roots(total_argc > 0 ? (size_t)total_argc : 0);
-    Item* merged = total_argc > 0 ? merged_roots.items() : NULL;
-    if (total_argc > 0 && !merged) return ItemError;
-    for (int i = 0; i < bound_argc; i++) {
-        merged[i] = js_fn_bound(fn)->args ? js_fn_bound(fn)->args[i] : ItemNull;
-    }
-    for (int i = 0; i < arg_count; i++) {
-        merged[bound_argc + i] = args ? args[i] : ItemNull;
-    }
-    // Bound [[Call]] owns only argument/this adaptation; target selection and
-    // every semantic body remain in the target's stored capability (D7.2.2).
-    return js_call(target_root.get(), this_root.get(), merged, total_argc,
-        result_home, true);
-}
-
-extern "C" Item js_construct_value(Item callee, Item* args, int arg_count,
-        Item new_target, uint64_t* result_home, bool args_prerooted) {
-    if (arg_count < 0) return js_throw_type_error("invalid constructor argument count");
-    RootSpan owned_args((!args_prerooted && arg_count > 0)
-        ? (size_t)arg_count : 0);
-    if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-            owned_args, "js-construct-value")) return ItemError;
-    JS_ROOTS(roots, callee_root, callee, target_root, new_target.item ? new_target : callee);
-    TypeId type = get_type_id(callee_root.get());
-    if (type == LMD_TYPE_FUNC) {
-        if (function_has_abi(callee_root.get().function, FN_ENTRY_ABI_MVP_LMD)) {
-            // allocation, derived super() and new.target belong to MVP's own construct protocol.
-            if (!mvp_lmd_is_constructor(callee_root.get()) || !mvp_lmd_is_constructor(target_root.get()))
-                return js_throw_type_error("is not a constructor");
-            Item result = lambda_item_resolve_pending_slot(mvp_lmd_class_invoke(
-                callee_root.get(), make_js_undefined(), args, arg_count, target_root.get()));
-            if (item_is_error(result)) {
-                MvpLmdRealmScope realm(mvp_lmd_property_program(callee_root.get()));
-                result = realm.complete(result, true);
-            }
-            return result_home ? lambda_item_adopt_scalar_home(result, result_home) : result;
-        }
-        JsFunction* fn = (JsFunction*)callee_root.get().function;
-        if (!fn || !fn->construct) {
-            return js_throw_type_error("is not a constructor");
-        }
-        return fn->construct(callee_root.get(), args, arg_count, target_root.get(),
-            result_home, args_prerooted);
-    }
-    if (js_is_proxy(callee_root.get())) {
-        if (!js_is_constructor_internal(callee_root.get())) {
-            return js_throw_type_error("is not a constructor");
-        }
-        return js_proxy_trap_construct(callee_root.get(), args, arg_count,
-            target_root.get());
-    }
-    return js_throw_type_error("is not a constructor");
-}
-
-static Item* js_call_activation_root_home(Rooted<Item>& rooted) {
-    return (Item*)(void*)rooted.home();
-}
-
-// One scope publishes all ambient call facts together. Its Item homes are in
-// the caller's RootFrame, so GC can update the active activation directly and
-// the destructor restores the previous call in one operation (JSCU28).
-class JsCallActivationScope {
-public:
-    JsCallActivationScope(Rooted<Item>& this_root, Rooted<Item>& new_target_root,
-            Rooted<Item>& generator_proto_root, Rooted<Item>& private_home_root,
-            Rooted<Item>& callee_root, Rooted<Item>& super_this_root,
-            Item* args, int arg_count, const char* source, int source_len,
-            int args_is_strict)
-        : private_field_initializing_(js_private_field_initializing),
-          eval_initializer_context_(js_eval_initializer_context) {
-        activation_.items[JS_CALL_ACTIVATION_THIS] = js_call_activation_root_home(this_root);
-        activation_.items[JS_CALL_ACTIVATION_NEW_TARGET] =
-            js_call_activation_root_home(new_target_root);
-        activation_.items[JS_CALL_ACTIVATION_GENERATOR_CALLEE_PROTO] =
-            js_call_activation_root_home(generator_proto_root);
-        activation_.items[JS_CALL_ACTIVATION_PRIVATE_HOME_CLASS] =
-            js_call_activation_root_home(private_home_root);
-        activation_.items[JS_CALL_ACTIVATION_CALLEE] = js_call_activation_root_home(callee_root);
-        activation_.items[JS_CALL_ACTIVATION_SUPER_THIS] =
-            js_call_activation_root_home(super_this_root);
-        activation_.args = args;
-        activation_.arg_count = arg_count;
-        activation_.source = source;
-        activation_.source_len = source_len;
-        activation_.args_is_strict = args_is_strict;
-        js_call_activation_push(&activation_);
-    }
-
-    ~JsCallActivationScope() {
-        js_private_field_initializing = private_field_initializing_;
-        js_eval_initializer_context = eval_initializer_context_;
-        js_call_activation_pop(&activation_);
-    }
-
-    JsCallActivation* activation() { return &activation_; }
-
-private:
-    bool private_field_initializing_;
-    bool eval_initializer_context_;
-    JsCallActivation activation_ = {};
-};
-
-static void js_prepare_new_target_for_call(bool install_new_target,
-        Item construct_new_target) {
-    if (install_new_target && construct_new_target.item != 0) {
-        js_new_target = construct_new_target;
-    } else if (install_new_target) {
-        js_new_target = make_js_undefined();
-    }
-}
-
-static RootFrameLifetime js_call_result_frame_lifetime(uint64_t* result_home) {
-    // D6.3.3: an explicit caller home receives the result before the callee's
-    // number temporaries retire; calls without one must keep those homes alive.
-    return result_home ? RootFrameLifetime::ACTIVATION : RootFrameLifetime::NESTED;
-}
-
-// JC13/JC22: the one call kernel -- the sole semantic authority for [[Call]]
-// and the body half of [[Construct]]. It is always inlined into its three
-// entries, which differ only in constant operands: js_call_entry_generic (an
-// ordinary callee's stored `invoke` capability *is* the kernel),
-// js_call_constructor_body (explicit newTarget), and js_call_ast_direct.
-// `ast_direct` may only remove a step whose precondition
-// js_call_ast_direct_eligible proved; it never adds semantics (JC21).
-static inline __attribute__((always_inline)) Item js_call_kernel(Item func_item,
-        Item this_val, Item* args, int arg_count, uint64_t* result_home,
-        bool args_prerooted, Item construct_new_target, bool ast_direct) {
-    // JC23: the same native stack guard as the JIT's direct call sites, so
-    // recursion alternating direct and dynamic calls meets one limit. The
-    // budget still trips before discarded async recursion builds thousands of
-    // unhandled rejected promises.
-    if (lambda_stack_pointer() < context->stack_limit) {
-        return js_throw_range_error(JS_CALL_STACK_EXCEEDED_MESSAGE);
-    }
-    // keep the exact argument span rooted through nested callbacks and their
-    // collections; event listeners can re-enter the call kernel before return
-    // (D7.2.2).
-    RootSpan call_arg_roots((!args_prerooted && arg_count > 0)
-        ? (size_t)arg_count : 0);
-    if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-            call_arg_roots, "js-call-prerooted")) return ItemError;
-    // JC17: one frame of distinct homes. The activation's callee home is also
-    // the kernel's callee root, and an explicit newTarget is published into the
-    // activation's own home before the first allocation below, so neither needs
-    // a second slot. The super-`this` home stays for every activation: an arrow
-    // that runs super() inside a derived constructor publishes through its own
-    // activation as well as the native constructor's.
-    RootFrame call_roots(7, get_type_id(func_item) == LMD_TYPE_FUNC
-        ? js_call_result_frame_lifetime(result_home) : RootFrameLifetime::NESTED);
-    Rooted<Item> this_root(call_roots, this_val);
-    Rooted<Item> activation_this_root(call_roots, js_current_this);
-    Rooted<Item> activation_new_target_root(call_roots, js_new_target);
-    Rooted<Item> activation_generator_proto_root(call_roots, js_generator_callee_proto);
-    Rooted<Item> activation_private_home_root(call_roots, js_current_private_home_class);
-    Rooted<Item> activation_callee_root(call_roots, func_item);
-    Rooted<Item> activation_super_this_root(call_roots, ItemNull);
-    JsCallActivationScope call_activation(activation_this_root,
-        activation_new_target_root, activation_generator_proto_root,
-        activation_private_home_root, activation_callee_root,
-        activation_super_this_root, args, arg_count, js_pending_call_source,
-        js_pending_call_source_len, js_pending_args_is_strict);
-    // Calls can allocate while resolving proxies, binding `this`, or invoking
-    // callbacks; native locals are invisible to precise GC during that work.
-    func_item = activation_callee_root.get();
-    this_val = this_root.get();
-    if (!ast_direct && get_type_id(func_item) != LMD_TYPE_FUNC) {
-        // Proxy [[Call]] trap
-        if (js_is_proxy(func_item) && js_proxy_has_callable_target(func_item)) {
-            return js_proxy_trap_apply(func_item, this_val, args, arg_count);
-        }
-        // v18: throw TypeError for calling non-callable values
-        static int error_count = 0;
-        if (error_count < 20) {
-            void* caller_addr = __builtin_return_address(0);
-            FuncDebugInfo* caller_info = context && context->debug_info
-                ? lookup_debug_info(context->debug_info, caller_addr)
-                : nullptr;
-            log_error("js_call_function: not a function (type=%d, argc=%d, this_type=%d) func_raw=0x%llx",
-                get_type_id(func_item), arg_count, get_type_id(this_val),
-                (unsigned long long)func_item.item);
-            if (caller_info) {
-                log_error("js_call_function caller: %s (%s:%u)",
-                          caller_info->lambda_func_name ? caller_info->lambda_func_name : "?",
-                          caller_info->source_file ? caller_info->source_file : "?",
-                          caller_info->source_line);
-            }
-            error_count++;
-        }
-        // Log args for context
-        for (int i = 0; i < arg_count && i < 5; i++) {
-            log_error("  arg[%d]: type=%d raw=0x%llx", i, get_type_id(args[i]), (unsigned long long)args[i].item);
-        }
-        return js_throw_type_error("is not a function");
-    }
-
-    JsFunction* fn = (JsFunction*)func_item.function;
-
-    if (!ast_direct && (!fn || (!js_fn_func_ptr(fn) && !js_fn_native(fn)->call &&
-            js_fn_body_kind(fn) != JS_FUNCTION_BODY_AST))) {
-        log_error("js_call_function: null function pointer");
-        return ItemNull;
-    }
-
-    // A definition record is shared by closures. If a sibling predates its
-    // P2 publication, refresh only this call boundary to the already-retained
-    // satellite; no AST activation is resumed or transferred.
-    if (construct_new_target.item == 0 && fn && fn->code &&
-            fn->code->p2_promotion.state == FN_PROMOTION_COMPILED &&
-            (fn->flags & JS_FUNC_FLAG_COMPILED_BODY) == 0 &&
-            !js_function_promote_ast_body(fn,
-                fn->code->p2_promotion.boxed_entry)) {
-        log_error("js-p2: failed to refresh promoted definition");
-        return ItemError;
-    }
-
-    // JSI18/D8.4.1: only an ordinary entry may replace the boxed AST body.
-    // The kernel already roots the callee and actual span, so compilation may
-    // allocate without exposing unrooted call operands to the collector.
-    if (construct_new_target.item == 0 &&
-            js_fn_body_kind(fn) == JS_FUNCTION_BODY_AST &&
-            js_interp_promote_function_if_hot(fn)) {
-        ast_direct = false;
-    }
-
-    bool analysis_known = (fn->flags & JS_FUNC_FLAG_ANALYSIS_KNOWN) != 0;
-    bool derived_ctor_requested = (fn->flags & JS_FUNC_FLAG_DERIVED_CTOR) != 0;
-    // `this` for an arrow comes exclusively from its closure environment; the
-    // call receiver is intentionally ignored by ECMAScript.
-    bool install_this = !(fn->flags & JS_FUNC_FLAG_ARROW);
-    // A derived constructor implicitly observes new.target: SuperCall step 1 is
-    // GetNewTarget() and forwards it to the parent's [[Construct]]. Without this
-    // term a ctor whose body never names `new.target` leaves js_new_target at
-    // the caller's stale value, so a builtin parent (class X extends Uint8Array)
-    // fails GetPrototypeFromConstructor and hands back a base-prototype
-    // instance — which then makes TypedArraySpeciesCreate resolve `constructor`
-    // to the base and skip the subclass constructor entirely.
-    // A construct protocol entry always scopes the explicit operand, even
-    // when static body analysis found no source-level `new.target` read. A
-    // nested ERROR/super call must restore the caller's active slot (D7.2.2).
-    bool install_new_target = construct_new_target.item != 0 ||
-        !analysis_known ||
-        (fn->flags & JS_FUNC_FLAG_READS_NEW_TARGET) ||
-        derived_ctor_requested;
-
-    // Publish newTarget into the activation's rooted home before this-binding
-    // coercion can allocate; no step between observes new.target.
-    js_prepare_new_target_for_call(install_new_target, construct_new_target);
-    // source functions own their lexical eval context; native forwarders
-    // preserve it until they enter the actual source callee.
-    if (!js_fn_native(fn)->call) {
-        js_private_field_initializing = false;
-        js_eval_initializer_context = js_fn_eval_initializer_context(fn);
-    }
-    // Bind 'this' for the duration of this call
-    if (install_this) {
-        // Native bodies implement their own [[Call]] semantics and must see the
-        // exact receiver. Applying OrdinaryCallBindThis here turned null and
-        // undefined into globalThis before built-in RequireObjectCoercible
-        // checks could run (D7.2.2).
-        if (!js_fn_native(fn)->call) {
-            this_val = js_compute_callback_this(fn, this_val);
-        }
-        this_root.set(this_val);
-        this_val = this_root.get();
-        js_current_this = this_val;
-    }
-    // Switch to callee's module vars if it belongs to a different module
-    RuntimeModuleStateScope module_state(context);
-    if (!ast_direct && js_fn_module_state_id(fn) != UINT32_MAX &&
-            !module_state.activate(js_fn_module_state_id(fn))) {
-        return js_throw_type_error("function module state is unavailable");
-    }
-    Item prev_global = ItemNull;
-    Item caller_global = ast_direct ? ItemNull : js_get_global_this();
-    bool switched_global = !ast_direct && fn->home_global.item != 0 &&
-        get_type_id(fn->home_global) == LMD_TYPE_MAP &&
-        fn->home_global.item != caller_global.item;
-    if (switched_global) prev_global = js_vm_swap_global_this(fn->home_global);
-    // JSCU44: the callee resolves names against its own captured chain, on every
-    // lane -- the fast lane skipping this is what let a caller's `with` leak
-    // into a callee. Entering relinks one borrowed frame; the guard skips the
-    // relink only when neither side has a with-scope at all.
-    JsWithActivation with_activation;
-    if (!ast_direct &&
-            (js_runtime_state.with_head || (fn->flags & JS_FUNC_FLAG_USES_WITH) != 0)) {
-        const JsWithData* callee_with = js_fn_with(fn);
-        with_activation.enter((Item*)callee_with->env, callee_with->depth);
-    }
-    // For generator functions: set up callee proto so js_generator_create uses fn.prototype
-    // If fn.prototype is not an object, js_generator_create falls back to depth-2.
-    if (!ast_direct && (fn->flags & JS_FUNC_FLAG_GENERATOR) &&
-            !(fn->code && fn->code->p2_promotion.state == FN_PROMOTION_COMPILED)) {
-        js_generator_callee_proto = js_get_name_key(func_item, "prototype", 9);
-    }
-    bool derived_ctor_call = !ast_direct && derived_ctor_requested;
-    if (derived_ctor_call) {
-        js_super_this_binding_push(this_val);
-        js_current_this = (Item){.item = ITEM_JS_TDZ};
-    }
-    Item method_home_class = js_fn_home_class(fn);
-    if (method_home_class.item != ItemNull.item && method_home_class.item != 0 &&
-        get_type_id(method_home_class) != LMD_TYPE_UNDEFINED) {
-        js_current_private_home_class = method_home_class;
-    }
-    // Body entry (JC14). The prologue above already owns a rooted span for
-    // `args`, so the body, native callbacks and `arguments` all borrow it.
-    // `arguments` observes the original actual list even when every actual is
-    // extra to the formal list (D7.2.2).
-    js_pending_call_args = args;
-    js_pending_call_argc = arg_count;
-    Item result = ItemError;
-    if (ast_direct) {
-        // JC21: the guard proved an AST body, which never returns a pending
-        // scalar, so the body-entry dispatch and pending resolve fold away.
-        result = js_interp_call_function(fn, args, arg_count, result_home);
-    } else {
-#ifndef NDEBUG
-    // The body entry is a finalization product; a metadata writer that skipped
-    // re-finalization would otherwise run a stale body shape silently.
-    if (fn->body != js_function_select_body_entry(fn)) {
-        log_error("js-body-entry: stale body entry on fn=%p flags=0x%x name=%.*s",
-            (void*)fn, fn->flags, fn->name ? (int)fn->name->len : 6,
-            fn->name ? fn->name->chars : "(anon)");
-    }
-#endif
-    if (!fn->body) {
-        log_error("js-body-entry: function has no finalized body entry");
-    } else if ((fn->flags & JS_FUNC_FLAG_COMPILED_BODY) &&
-            fn->body == (JsBodyEntry)js_fn_func_ptr(fn) &&
-            (js_fn_runtime_context(fn) != (Context*)context ||
-             js_runtime_state_for((EvalContext*)context) != js_active_runtime_state) &&
-            !js_runtime_owner_is_current(js_fn_runtime_context(fn), "js-invoke-fn")) {
-        // O3: a compiled body runs on the Context that compiled it; a retained
-        // owner must never route a call onto another evaluator. The two
-        // thread-local compares are the whole check on the common path; the
-        // out-of-line form only runs to confirm and log a mismatch.
-    } else {
-        // D6.2.1: a span entry forwards a pending wide scalar with its
-        // payload in Context::mir_companion_slot; resolve it before native
-        // code sees the Item.
-        // O2: an async body owns its result promise, including rejection of a
-        // throw before its first statement, so the kernel adds no async step.
-        result = lambda_item_resolve_pending_slot(fn->body(func_item,
-            js_current_this, args, arg_count, result_home));
-    }
-    }
-    if (derived_ctor_call) {
-        result = js_super_this_binding_finish(result);
-    }
-    if (switched_global) js_vm_swap_global_this(prev_global);
-    if (result_home && lambda_item_uses_scalar_home(result)) {
-        // D6.3: context-ABI MIR calls ignore the result-home argument; adopt
-        // their transient scalar before the callee activation expires.
-        result = lambda_item_adopt_scalar_home(result, result_home);
-    }
-    return result;
-}
-
-// [[Construct]] enters the same executable body as [[Call]], but the explicit
-// newTarget operand is rooted and scoped by that body invocation. This entry
-// is private to construct entries.
-static Item js_call_constructor_body(Item function, Item this_value,
-        Item* args, int argc, Item new_target, uint64_t* result_home,
-        bool args_prerooted) {
-    return js_call_kernel(function, this_value, args, argc, result_home,
-        args_prerooted, new_target, false);
-}
-
-// The ordinary [[Call]] capability every non-bound function stores (JC13).
-Item js_call_entry_generic(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-    return js_call_kernel(func_item, this_val, args, arg_count, result_home,
-        args_prerooted, (Item){0}, false);
-}
-
-
-
-// The finalizer admits this entry only for code bodies that cannot observe an
-// activation-local fact. Keep the callee and borrowed argument span rooted,
-// but leave the caller activation installed: D7.2.2 requires exact roots,
-// while D7.4.1 permits removing a protocol step after its guard proves it
-// unobservable. `this_val` stays an ABI operand for the compiled body even
-// though the admission contract has proven the body cannot read it.
-
-
-// A strict compiled body that reads `this` still needs its receiver and method
-// home, but does not need the generic call kernel's arguments/new.target/eval
-// activation. The finalized flags and runtime state guard make that reduced
-// activation explicit; every unsupported or stale shape resumes generically.
-
-
-static bool js_call_compiled_light_is_active(Item func_item) {
-    if (get_type_id(func_item) != LMD_TYPE_FUNC || !func_item.function ||
-            !js_active_runtime_state) return false;
-    JsFunction* fn = (JsFunction*)func_item.function;
-    if (!js_fn_is_js_layout(fn) || fn->invoke != js_call_entry_compiled_light ||
-            !fn->body || js_runtime_state.with_head ||
-            js_fn_runtime_context(fn) != (Context*)context ||
-            js_runtime_state_for((EvalContext*)context) != js_active_runtime_state) {
-        return false;
-    }
-    uint32_t module_state_id = js_fn_module_state_id(fn);
-    if (module_state_id != UINT32_MAX &&
-            module_state_id != lambda_active_module_state_id()) return false;
-    Item home_global = fn->home_global;
-    return home_global.item == 0 || get_type_id(home_global) != LMD_TYPE_MAP ||
-        home_global.item == js_get_global_this().item;
-}
-
-static bool js_call_compiled_this_is_active(Item func_item) {
-    if (get_type_id(func_item) != LMD_TYPE_FUNC || !func_item.function ||
-            !js_active_runtime_state) return false;
-    JsFunction* fn = (JsFunction*)func_item.function;
-    if (!js_fn_is_js_layout(fn) || fn->invoke != js_call_entry_compiled_this ||
-            !fn->body || js_runtime_state.with_head ||
-            js_fn_runtime_context(fn) != (Context*)context ||
-            js_runtime_state_for((EvalContext*)context) != js_active_runtime_state) {
-        return false;
-    }
-    uint32_t module_state_id = js_fn_module_state_id(fn);
-    if (module_state_id != UINT32_MAX &&
-            module_state_id != lambda_active_module_state_id()) return false;
-    Item home_global = fn->home_global;
-    return home_global.item == 0 || get_type_id(home_global) != LMD_TYPE_MAP ||
-        home_global.item == js_get_global_this().item;
-}
-
-static Item js_call_compiled_light_direct(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-    if (lambda_stack_pointer() < context->stack_limit) {
-        return js_throw_range_error(JS_CALL_STACK_EXCEEDED_MESSAGE);
-    }
-    RootFrame callee_roots(1, js_call_result_frame_lifetime(result_home));
-    Rooted<Item> callee_root(callee_roots, func_item);
-    RootSpan call_arg_roots((!args_prerooted && arg_count > 0)
-        ? (size_t)arg_count : 0);
-    if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-            call_arg_roots, "js-call-mir-light")) return ItemError;
-    JsFunction* fn = (JsFunction*)callee_root.get().function;
-    Item result = lambda_item_resolve_pending_slot(fn->body(callee_root.get(),
-        this_val, args, arg_count, result_home));
-    if (result_home && lambda_item_uses_scalar_home(result)) {
-        result = lambda_item_adopt_scalar_home(result, result_home);
-    }
-    return result;
-}
-
-Item js_call_entry_compiled_light(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-    if (!js_call_compiled_light_is_active(func_item)) {
-        return js_call_entry_generic(func_item, this_val, args, arg_count,
-            result_home, args_prerooted);
-    }
-    js_opt_trace_record(JS_OPT_MIR_LIGHT_CALL, JS_OPT_REASON_NONE,
-        JS_OPT_OUTCOME_TAKEN);
-    js_opt_trace_record(JS_OPT_MIR_LIGHT_DIRECT_ACTIVATION,
-        JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
-    return js_call_compiled_light_direct(func_item, this_val, args, arg_count,
-        result_home, args_prerooted);
-}
-
-static Item js_call_compiled_this_direct(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-    if (lambda_stack_pointer() < context->stack_limit) {
-        return js_throw_range_error(JS_CALL_STACK_EXCEEDED_MESSAGE);
-    }
-    RootFrame call_roots(3, js_call_result_frame_lifetime(result_home));
-    Rooted<Item> callee_root(call_roots, func_item);
-    Rooted<Item> previous_this_root(call_roots, js_current_this);
-    Rooted<Item> previous_home_root(call_roots, js_current_private_home_class);
-    RootSpan call_arg_roots((!args_prerooted && arg_count > 0)
-        ? (size_t)arg_count : 0);
-    if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-            call_arg_roots, "js-call-mir-this")) return ItemError;
-    JsFunction* fn = (JsFunction*)callee_root.get().function;
-    // The active call-activation slot is already an exact GC root. Install
-    // the receiver there before invoking the compiled body (D6.3.2).
-    js_current_this = this_val;
-    Item method_home = js_fn_home_class(fn);
-    if (method_home.item != ItemNull.item && method_home.item != 0 &&
-            get_type_id(method_home) != LMD_TYPE_UNDEFINED) {
-        js_current_private_home_class = method_home;
-    }
-    Item result = lambda_item_resolve_pending_slot(fn->body(callee_root.get(),
-        js_current_this, args, arg_count, result_home));
-    js_current_this = previous_this_root.get();
-    js_current_private_home_class = previous_home_root.get();
-    if (result_home && lambda_item_uses_scalar_home(result)) {
-        result = lambda_item_adopt_scalar_home(result, result_home);
-    }
-    return result;
-}
-
-Item js_call_entry_compiled_this(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-    if (!js_call_compiled_this_is_active(func_item)) {
-        return js_call_entry_generic(func_item, this_val, args, arg_count,
-            result_home, args_prerooted);
-    }
-    js_opt_trace_record(JS_OPT_MIR_THIS_CALL, JS_OPT_REASON_NONE,
-        JS_OPT_OUTCOME_TAKEN);
-    js_opt_trace_record(JS_OPT_MIR_THIS_DIRECT_ACTIVATION, JS_OPT_REASON_NONE,
-        JS_OPT_OUTCOME_TAKEN);
-    return js_call_compiled_this_direct(func_item, this_val, args, arg_count,
-        result_home, args_prerooted);
-}
-
-
-// JC21 guard: the facts that let an AST call site enter the kernel's direct
-// instance. Every excluded shape keeps its full kernel step on the generic
-// path, so a miss is observably identical to a hit (D7.4.1).
-static inline bool js_call_ast_direct_eligible(Item callee) {
-    if (get_type_id(callee) != LMD_TYPE_FUNC) return false;
-    JsFunction* fn = (JsFunction*)callee.function;
-    if (!fn || !js_fn_is_js_layout(fn) || fn->invoke != js_call_entry_generic ||
-            js_fn_body_kind(fn) != JS_FUNCTION_BODY_AST) return false;
-    if (fn->flags & (JS_FUNC_FLAG_GENERATOR | JS_FUNC_FLAG_ASYNC |
-            JS_FUNC_FLAG_ASYNC_GEN | JS_FUNC_FLAG_DERIVED_CTOR |
-            JS_FUNC_FLAG_USES_WITH | JS_FUNC_FLAG_HAS_BOUND_THIS |
-            JS_FUNC_FLAG_TYPED_ARRAY_METHOD)) return false;
-    if (js_fn_eval_initializer_context(fn) || js_runtime_state.with_head) return false;
-    uint32_t module_state_id = js_fn_module_state_id(fn);
-    if (module_state_id != UINT32_MAX &&
-            module_state_id != lambda_active_module_state_id()) return false;
-    return fn->home_global.item == 0 ||
-        get_type_id(fn->home_global) != LMD_TYPE_MAP ||
-        fn->home_global.item == js_get_global_this().item;
-}
-
-// JC21: the kernel instance for a guarded AST call site -- a pre-rooted
-// [[Call]] whose module, realm, `with` chain and body kind are already proven.
-static Item js_call_ast_direct(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home) {
-    return js_call_kernel(func_item, this_val, args, arg_count, result_home,
-        true, (Item){0}, true);
-}
-
-extern "C" Item js_call_from_ast(Item callee, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home) {
-    if (js_call_ast_direct_eligible(callee)) {
-        return js_call_ast_direct(callee, this_val, args, arg_count, result_home);
-    }
-    return js_call(callee, this_val, args, arg_count, result_home, true);
-}
-
-// JC13: the sole dynamic-call entry. It splits on the callee's layout, then
-// tail-enters the callee's stored [[Call]] capability; for an ordinary
-// function that capability is the kernel itself. Published Lambda functions
-// retain their Core boxed ABI and cross through its own dynamic dispatcher.
-// `result_home` and `args_prerooted` are the two ownership operands
-// (D7.2.2); they qualify the call, they do not select a different kernel.
-extern "C" Item js_call(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home, bool args_prerooted) {
-    JS_RETURN_IF_ERROR(js_execution_interrupt_status());
-    if (get_type_id(func_item) == LMD_TYPE_FUNC) {
-        JsFunction* fn = (JsFunction*)func_item.function;
-        // The shared module registry publishes Lambda exports as Core Function
-        // values. Do not reinterpret their compact layout as JsFunction; their
-        // boxed ABI performs the required signature and result-home handling.
-        Function* lambda_fn = func_item.function;
-        if (function_has_abi(lambda_fn, FN_ENTRY_ABI_MVP_LMD)) {
-            // D7.2.2: host callbacks retain the MVP layout and caller-owned
-            // arguments/result; never read the larger JsFunction invoke slot.
-            RootFrame roots(2, js_call_result_frame_lifetime(result_home));
-            if (!roots.valid()) return ItemError;
-            Rooted<Item> callee(roots, func_item), receiver(roots, this_val);
-            RootSpan owned_args((!args_prerooted && arg_count > 0) ? (size_t)arg_count : 0);
-            if (!js_prepare_owned_argument_span(args, arg_count, args_prerooted,
-                    owned_args, "js-call-mvp")) return ItemError;
-            Item result = lambda_item_resolve_pending_slot(mvp_lmd_class_invoke(
-                callee.get(), receiver.get(), args, arg_count, make_js_undefined()));
-            if (item_is_error(result)) {
-                // native observers need the callee's Error object, including implicit builtin failures.
-                MvpLmdRealmScope realm(mvp_lmd_property_program(callee.get()));
-                result = realm.complete(result, true);
-            }
-            return result_home ? lambda_item_adopt_scalar_home(result, result_home) : result;
-        }
-        if (lambda_fn && (lambda_fn->entry_abi == FN_ENTRY_ABI_LAMBDA_BOXED_FUNCTION ||
-                lambda_fn->entry_abi == FN_ENTRY_ABI_LAMBDA_BOXED_PROCEDURE ||
-                lambda_fn->entry_abi == FN_ENTRY_ABI_HOST_ADAPTER ||
-                lambda_fn->entry_abi == FN_ENTRY_ABI_LAMBDA_INTERPRETED)) {
-            List lambda_args = {.items = args, .length = arg_count};
-            return fn_call_into(lambda_fn, &lambda_args, result_home);
-        }
-        if (fn && fn->invoke) {
-            return fn->invoke(func_item, this_val, args, arg_count, result_home,
-                args_prerooted);
-        }
-        if (js_fn_is_js_layout(fn)) {
-            log_error("js-call: published JavaScript function has no call entry");
-            return ItemError;
-        }
-        return js_throw_type_error("value is not a callable JavaScript or Lambda function");
-    }
-    // A Proxy [[Call]] trap and the not-callable TypeError are kernel steps too.
-    return js_call_entry_generic(func_item, this_val, args, arg_count,
-        result_home, args_prerooted);
-}
-
-// Named ownership adapters kept for C callers and hosted modules; each only
-// fixes the two ownership operands of js_call.
-JS_FORWARD_ITEM(js_call_function, (Item func_item, Item this_val, Item* args, int arg_count), js_call, (func_item, this_val, args, arg_count, NULL, false))
-
-extern "C" Item js_call_function_into(Item func_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home) {
-    if (!result_home) {
-        // `_into` is the explicit ownership boundary; accepting NULL would
-        // silently fall back to an activation-local result home.
-        log_error("js_call_function_into: missing caller result home");
-        return ItemError;
-    }
-    return js_call(func_item, this_val, args, arg_count, result_home, false);
-}
-
-
-
-extern "C" Item js_call_export_into(Function* function, Item* args, int arg_count,
-        uint64_t* result_home) {
-    Context* runtime = (Context*)context;
-    if (!runtime || !function || !result_home) return ItemError;
-    if (!js_runtime_owner_is_current(runtime, "js-export-bridge")) return ItemError;
-    Item callable = {.function = function};
-    bool native_bigint = false;
-    if (function_has_abi(function, FN_ENTRY_ABI_MVP_LMD))
-        for (int i = 0; i < arg_count; i++) native_bigint |= js_is_native_bigint_egress(args[i]);
-    RootFrame roots(1);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> callee(roots, callable);
-    RootSpan converted(native_bigint ? (size_t)arg_count : 0);
-    if (native_bigint) {
-        // S4.9.1: wide Lambda integers enter JavaScript as exact BigInts.
-        // retain all inputs before a conversion allocates on the shared heap.
-        bool prerooted = false;
-        if (!js_prepare_owned_argument_span(args, arg_count, prerooted, converted, "js-export-bigint")) return ItemError;
-        for (int i = 0; i < arg_count; i++) {
-            args[i] = js_native_bigint_to_bigint(args[i]);
-            if (item_is_error(args[i])) return args[i];
-        }
-    }
-    Item result = js_call_function_into(callee.get(), make_js_undefined(), args,
-        arg_count, result_home);
-    if (item_is_error(result)) {
-        char message[256];
-        js_error_lane_format(result, message, sizeof(message));
-        log_error("js-export-bridge: %s", message);
-    }
-    return result;
-}
-JS_FORWARD_ITEM(js_call_export_0_into, (Function* function, uint64_t* result_home), js_call_export_into, (function, NULL, 0, result_home))
-
-#define JS_EXPORT_CALL_PARAMS(...) __VA_ARGS__
-#define DEFINE_JS_EXPORT_CALL_INTO(count, params, values) \
-    extern "C" Item js_call_export_##count##_into(Function* function, \
-            JS_EXPORT_CALL_PARAMS params, uint64_t* result_home) { \
-        Item args[] = {JS_EXPORT_CALL_PARAMS values}; \
-        return js_call_export_into(function, args, count, result_home); \
-    }
-
-DEFINE_JS_EXPORT_CALL_INTO(1, (Item a), (a))
-DEFINE_JS_EXPORT_CALL_INTO(2, (Item a, Item b), (a, b))
-DEFINE_JS_EXPORT_CALL_INTO(3, (Item a, Item b, Item c), (a, b, c))
-DEFINE_JS_EXPORT_CALL_INTO(4, (Item a, Item b, Item c, Item d), (a, b, c, d))
-DEFINE_JS_EXPORT_CALL_INTO(5, (Item a, Item b, Item c, Item d, Item e), (a, b, c, d, e))
-DEFINE_JS_EXPORT_CALL_INTO(6, (Item a, Item b, Item c, Item d, Item e, Item f), (a, b, c, d, e, f))
-DEFINE_JS_EXPORT_CALL_INTO(7, (Item a, Item b, Item c, Item d, Item e, Item f, Item g), (a, b, c, d, e, f, g))
-DEFINE_JS_EXPORT_CALL_INTO(8, (Item a, Item b, Item c, Item d, Item e, Item f, Item g, Item h), (a, b, c, d, e, f, g, h))
-
-#undef DEFINE_JS_EXPORT_CALL_INTO
-#undef JS_EXPORT_CALL_PARAMS
-
-static Item js_array_to_length_status(Item value, int64_t* out,
-    const JsBufferViewOps* ops = &js_buffer_view_default_ops);
 
 static Item js_array_like_arg_count(Item args_array, int* argc) {
     *argc = 0;
@@ -13612,7 +12436,7 @@ extern "C" Item js_bind_function(Item func_item, Item bound_this,
     bound_code->formal_length = 0;
     bound->flags = JS_FUNC_FLAG_HAS_BOUND_THIS;
     js_fn_bound_ensure(bound)->target = func_root.get();
-    bound->construct = js_is_constructor_internal(func_root.get())
+    bound->construct = js_has_construct_capability(func_root.get())
         ? js_construct_entry_bound : NULL;
     Item bound_home_global = get_type_id(func_root.get()) == LMD_TYPE_FUNC
         ? ((JsFunction*)func_root.get().function)->home_global
@@ -13701,5286 +12525,6 @@ extern "C" Item js_func_bind(Item func_item, Item bound_this,
     }
     // An own .bind property is observable data, never an internal capability.
     return js_throw_type_error("Bind must be called on a function");
-}
-
-// =============================================================================
-// v11: Regex support — /pattern/flags as Map objects with compiled RE2
-// =============================================================================
-
-#include "js_regex_wrapper.h"
-#include "js_regexp_compile.h"
-#include "js_bt_regex.h"
-
-// both engines publish through the same rooted carrier; offsets belong to the supplied subject.
-Item js_regexp_update_last_match_spans(JsRegexpLastMatch* state, Item input,
-        const int* starts, const int* ends, int count, bool utf16) {
-    if (!state || count < 1 || starts[0] < 0) return ItemNull;
-    RootFrame roots(2);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> source(roots, input), value(roots, ItemNull);
-    root_vector_clear(&state->values);
-    state->group_count = 0;
-    if (!root_vector_push(&state->values, source.get())) return ItemError;
-    state->match_start = starts[0]; state->match_end = ends[0];
-    state->utf16_offsets = utf16;
-    for (int i = 0; i < count; i++) {
-        String* text = source.get().get_string();
-        value.set(ItemEmptyString);
-        if (starts[i] >= 0) {
-            if (utf16) value.set(js_str_substring_utf16(source.get(), starts[i], ends[i]));
-            else if (starts[i] == 0 && ends[i] == (int)text->len) value.set(source.get());
-            else {
-                String* piece = heap_strcpy(text->chars + starts[i], ends[i] - starts[i]);
-                value.set(piece ? Item{.item = s2it(piece)} : ItemError);
-            }
-        }
-        if (item_is_error(value.get()) || !root_vector_push(&state->values, value.get())) {
-            root_vector_clear(&state->values);
-            return ItemError;
-        }
-    }
-    state->group_count = count - 1;
-    return ItemNull;
-}
-static void js_regexp_update_last_match(String* input,
-        re2::StringPiece* matches, int count) {
-    JsRegexScratch<int> offsets(count * 2);
-    if (offsets.count != count * 2) return;
-    for (int i = 0; i < count; i++) {
-        offsets.slots[i] = matches[i].data() ? (int)(matches[i].data() - input->chars) : -1;
-        offsets.slots[count + i] = offsets.slots[i] + matches[i].size();
-    }
-    Item status = js_regexp_update_last_match_spans(&js_regexp_last_match,
-        Item{.item = s2it(input)}, offsets.slots, offsets.slots + count, count, false);
-    if (item_is_error(status)) log_error("js-regexp: cannot record legacy match state");
-}
-
-static void js_regexp_update_last_match_span(String* input, int start,
-        int length) {
-    if (!input || start < 0) return;
-    re2::StringPiece match(input->chars + start, length);
-    js_regexp_update_last_match(input, &match, 1);
-}
-
-// One alias row keeps the RE2 spelling and public ECMAScript spelling of a
-// named capture together. They are one mapping fact, not four parallel arrays.
-struct JsRegexNameAlias {
-    char* re2_name = NULL;
-    int re2_len = 0;
-    char* js_name = NULL;
-    int js_len = 0;
-};
-
-struct JsRegexData {
-    re2::RE2* re2;            // compiled regex without assertions
-    JsBtRegex* bt;            // spec backtracking matcher for assertions and backrefs
-    const char* literal_pattern; // simple literal pattern handled without RE2
-    int literal_pattern_len;
-    int special_property_kind; // +/-: fast Unicode property-repeat kind
-    int han_all_kind;          // +/-: immutable ^\\p{Script=Han}+$ classifier
-    JsRegexSimpleClass simple_class;
-    JsRegexNameAlias* named_aliases;
-    int named_alias_count;
-    bool global;              // 'g' flag
-    bool ignore_case;         // 'i' flag
-    bool multiline;           // 'm' flag
-    bool sticky;              // 'y' flag (v46)
-    bool has_indices;         // 'd' flag
-    bool unicode;             // 'u' or 'v' flag: indices are reported as UTF-16 code units
-    bool needs_utf16_subject; // legacy surrogate escapes match UTF-16 code units
-    bool literal_fast;
-    bool cache_owned;         // compile cache retains native matcher lifetime
-    bool re2_permanent_owned; // permanent cache retains a shared direct matcher
-};
-
-struct JsRegexCacheEntry;
-static bool js_regex_cache_owns_data(const JsRegexData* rd);
-
-struct JsRegExpMapCarrier {
-    Map base;
-    JsRegexData* payload;
-    // original spellings belong to this carrier, independent of shared compiled payloads.
-    const char* original_source;
-    const char* original_flags;
-    int original_source_len;
-    int original_flags_len;
-    uint32_t virtual_property_overrides;
-};
-
-static bool js_regex_permanent_cache_contains_re2(re2::RE2* re);
-static int js_regex_han_all_kind_from_pattern(const char* pattern,
-    int pattern_len, const char* flags, int flags_len);
-
-static uint32_t js_regexp_virtual_property_bit(const char* name, int name_len) {
-    if (!name) return 0;
-    if (name_len == 6 && strncmp(name, "source", 6) == 0) return 1u << 0;
-    if (name_len == 5 && strncmp(name, "flags", 5) == 0) return 1u << 1;
-    if (name_len == 6 && strncmp(name, "global", 6) == 0) return 1u << 2;
-    if (name_len == 10 && strncmp(name, "ignoreCase", 10) == 0) return 1u << 3;
-    if (name_len == 9 && strncmp(name, "multiline", 9) == 0) return 1u << 4;
-    if (name_len == 6 && strncmp(name, "dotAll", 6) == 0) return 1u << 5;
-    if (name_len == 7 && strncmp(name, "unicode", 7) == 0) return 1u << 6;
-    if (name_len == 11 && strncmp(name, "unicodeSets", 11) == 0) return 1u << 7;
-    if (name_len == 6 && strncmp(name, "sticky", 6) == 0) return 1u << 8;
-    return 0;
-}
-
-extern "C" bool js_regexp_virtual_property_is_overridden(Item regex,
-        const char* name, int name_len) {
-    if (get_type_id(regex) != LMD_TYPE_MAP || !regex.map ||
-            js_class_id(regex) != JS_CLASS_REGEXP) return false;
-    uint32_t bit = js_regexp_virtual_property_bit(name, name_len);
-    return bit != 0 && ((((JsRegExpMapCarrier*)regex.map)->virtual_property_overrides & bit) != 0);
-}
-
-extern "C" void js_regexp_mark_virtual_property_overridden(Item regex,
-        const char* name, int name_len) {
-    if (get_type_id(regex) != LMD_TYPE_MAP || !regex.map ||
-            js_class_id(regex) != JS_CLASS_REGEXP) return;
-    uint32_t bit = js_regexp_virtual_property_bit(name, name_len);
-    if (bit) ((JsRegExpMapCarrier*)regex.map)->virtual_property_overrides |= bit;
-}
-
-static JsRegexData* js_regex_data_from_map(Map* map) {
-    if (!map || map->map_kind != MAP_KIND_REGEXP ||
-            js_class_id((Item){.map = map}) != JS_CLASS_REGEXP) return NULL;
-    return ((JsRegExpMapCarrier*)map)->payload;
-}
-
-static void js_regexp_transfer_payload(Item destination, Item source) {
-    if (get_type_id(destination) != LMD_TYPE_MAP ||
-            get_type_id(source) != LMD_TYPE_MAP) return;
-    JsRegExpMapCarrier* dst = (JsRegExpMapCarrier*)destination.map;
-    JsRegExpMapCarrier* src = (JsRegExpMapCarrier*)source.map;
-    // the rooted temporary becomes the old payload's carrier; its existing finalizer respects cache ownership.
-    JsRegexData* previous_payload = dst->payload;
-    const char* previous_source = dst->original_source;
-    const char* previous_flags = dst->original_flags;
-    int previous_source_len = dst->original_source_len, previous_flags_len = dst->original_flags_len;
-    dst->payload = src->payload;
-    dst->original_source = src->original_source;
-    dst->original_source_len = src->original_source_len;
-    dst->original_flags = src->original_flags;
-    dst->original_flags_len = src->original_flags_len;
-    src->payload = previous_payload;
-    src->original_source = previous_source;
-    src->original_source_len = previous_source_len;
-    src->original_flags = previous_flags;
-    src->original_flags_len = previous_flags_len;
-    // public overrides belong to each object, independent of replaced matcher state.
-}
-
-extern "C" void js_regex_map_heap_destroy(Map* map, gc_native_seen_t* seen_native) {
-    // RegExp owns native state only through its dedicated carrier.  Probing a
-    // regular Lambda Map through JS class metadata during heap teardown can
-    // outlive the script-owned shape that describes it.
-    if (!map || map->map_kind != MAP_KIND_REGEXP) return;
-    JsRegexData* rd = js_regex_data_from_map(map);
-    if (!rd) return;
-    // Content-keyed literal reuse lets several GC maps point at one compiled
-    // JsRegexData.  The compile cache owns that native payload until its realm
-    // reset; finalizing the first dead literal here would leave later literals
-    // with a dangling matcher (S#22.2.3.1).
-    if (js_regex_cache_owns_data(rd)) return;
-    if (gc_native_seen_seen_or_add(seen_native, rd)) return;
-
-    if (rd->re2 && !rd->re2_permanent_owned &&
-            !js_regex_permanent_cache_contains_re2(rd->re2)) {
-        // Direct RE2 matchers belong to the RegExp payload unless the
-        // permanent cache has explicitly transferred that ownership.
-        lam::re2_glue_release(rd->re2);
-        rd->re2 = nullptr;
-    }
-}
-
-// Regex compilation cache: avoids re-compiling the same large regex literal in
-// loops. Keys use pattern/flag content because evaluated literals may allocate
-// fresh GC strings; runtime RegExp strings remain uncached.
-struct JsRegexCacheEntry {
-    JsRegexData* rd;
-    const char* source;          // heap-allocated source string
-    int source_len;
-    const char* canonical_flags; // heap-allocated canonical flags
-    int canonical_flags_len;
-    bool dot_all;
-    bool has_indices;
-    bool has_unicode;
-    bool has_unicode_sets;       // Js54: /v flag set
-};
-
-typedef std::unordered_map<uint64_t, JsRegexCacheEntry> JsRegexCompileCache;
-
-static JsRegexCompileCache* js_regex_compile_cache_get(bool create) {
-    if (!js_active_runtime_state) return NULL;
-    JsRegexCompileCache* cache =
-        (JsRegexCompileCache*)js_runtime_state.regex_compile_cache;
-    if (!cache && create) {
-        cache = new JsRegexCompileCache();
-        js_runtime_state.regex_compile_cache = cache;
-    }
-    return cache;
-}
-JS_FORWARD_STATIC_EXPRESSION(bool, js_regex_cache_owns_data, (const JsRegexData* rd), (rd && rd->cache_owned))
-
-#define g_regex_compile_cache (*js_regex_compile_cache_get(true))
-#define g_regex_property_cache_chars (js_runtime_state.operations.regex_property_cache_chars)
-#define g_regex_property_cache_len (js_runtime_state.operations.regex_property_cache_len)
-#define g_regex_property_cache_mode (js_runtime_state.operations.regex_property_cache_mode)
-#define g_regex_property_cache_result (js_runtime_state.operations.regex_property_cache_result)
-#define g_regex_instance_shape (js_runtime_state.operations.regex_instance_shape)
-
-static inline uint64_t js_regex_content_hash(const char* pat, int plen,
-        const char* flg, int flen);
-static const char* js_regex_copy_stable_span(const char* text, int length);
-
-static inline uint64_t js_regex_cache_key(const char* pattern, int pattern_len,
-        const char* flags, int flags_len) {
-    // Literal operands arrive through fresh GC strings at each evaluation, so
-    // pointer identity cannot identify the same AST literal.  Content identity
-    // keeps the compiled Unicode matcher reusable across calls and batches.
-    return js_regex_content_hash(pattern, pattern_len, flags, flags_len);
-}
-
-static bool js_regex_permanent_cache_contains_re2(re2::RE2* re);
-
-static void js_regex_cache_entry_release_native(JsRegexCacheEntry* ce) {
-    if (!ce || !ce->rd) return;
-    ce->rd->cache_owned = false;
-    if (ce->rd->re2 && !ce->rd->re2_permanent_owned &&
-            !js_regex_permanent_cache_contains_re2(ce->rd->re2)) {
-        // Cache entries own direct matchers too; otherwise the pool can drop
-        // the JsRegexData while its RE2 allocation survives every reset.
-        lam::re2_glue_release(ce->rd->re2);
-        ce->rd->re2 = nullptr;
-    }
-}
-
-static void js_regex_cache_store(uint64_t key, const JsRegexCacheEntry& entry) {
-    JsRegexCompileCache* cache = js_regex_compile_cache_get(true);
-    if (!cache) return;
-    auto old = cache->find(key);
-    if (old != cache->end() && old->second.rd != entry.rd) {
-        js_regex_cache_entry_release_native(&old->second);
-    }
-    (*cache)[key] = entry;
-}
-
-void js_regex_cache_reset() {
-    JsRegexCompileCache* cache = js_regex_compile_cache_get(false);
-    if (cache) for (auto it = cache->begin(); it != cache->end(); ++it) {
-        js_regex_cache_entry_release_native(&it->second);
-    }
-    if (cache) cache->clear();
-    g_regex_property_cache_chars = NULL;
-    g_regex_property_cache_len = 0;
-    g_regex_property_cache_mode = 0;
-    g_regex_property_cache_result = false;
-    g_regex_instance_shape = NULL;
-}
-JS_FORWARD_STATIC_EXPRESSION(bool, js_regex_unicode_is_other_category, (utf8proc_category_t cat), (cat == UTF8PROC_CATEGORY_CC || cat == UTF8PROC_CATEGORY_CF || cat == UTF8PROC_CATEGORY_CS || cat == UTF8PROC_CATEGORY_CO || cat == UTF8PROC_CATEGORY_CN))
-
-static std::string js_regex_unicode_category_class(bool unassigned_only, bool negate) {
-    static std::string other_class;
-    static std::string not_other_class;
-    static std::string unassigned_class;
-    static std::string not_unassigned_class;
-    std::string& cache = unassigned_only
-        ? (negate ? not_unassigned_class : unassigned_class)
-        : (negate ? not_other_class : other_class);
-    if (!cache.empty()) return cache;
-
-    std::string body;
-    body.reserve(65536);
-    int range_start = -1;
-    int range_end = -1;
-    for (int cp = 0; cp <= 0x10FFFF; cp++) {
-        utf8proc_category_t cat = utf8proc_category((utf8proc_int32_t)cp);
-        bool match = unassigned_only
-            ? (cat == UTF8PROC_CATEGORY_CN)
-            : js_regex_unicode_is_other_category(cat);
-        if (match) {
-            if (range_start < 0) {
-                range_start = cp;
-                range_end = cp;
-            } else if (cp == range_end + 1) {
-                range_end = cp;
-            } else {
-                char buf[48];
-                if (range_start == range_end) {
-                    snprintf(buf, sizeof(buf), "\\x{%X}", range_start);
-                } else {
-                    snprintf(buf, sizeof(buf), "\\x{%X}-\\x{%X}", range_start, range_end);
-                }
-                body += buf;
-                range_start = cp;
-                range_end = cp;
-            }
-        }
-    }
-    if (range_start >= 0) {
-        char buf[48];
-        if (range_start == range_end) {
-            snprintf(buf, sizeof(buf), "\\x{%X}", range_start);
-        } else {
-            snprintf(buf, sizeof(buf), "\\x{%X}-\\x{%X}", range_start, range_end);
-        }
-        body += buf;
-    }
-
-    cache.reserve(body.size() + 3);
-    cache += negate ? "[^" : "[";
-    cache += body;
-    cache += "]";
-    return cache;
-}
-
-static void js_regex_replace_all(std::string& pattern, const char* from, const std::string& to) {
-    size_t pos = 0;
-    size_t from_len = strlen(from);
-    while ((pos = pattern.find(from, pos)) != std::string::npos) {
-        pattern.replace(pos, from_len, to);
-        pos += to.size();
-    }
-}
-JS_FORWARD_STATIC_EXPRESSION(bool, js_regex_match_property_name, (const char* name, int len, const char* target), ((int)strlen(target) == len && strncmp(name, target, len) == 0))
-
-enum JsRegexSpecialPropertyKind {
-    JS_REGEX_PROP_OTHER = 1,
-    JS_REGEX_PROP_UNASSIGNED = 2,
-    JS_REGEX_PROP_UNKNOWN_SCRIPT = 3,
-    JS_REGEX_PROP_DECIMAL_NUMBER = 4,
-    JS_REGEX_PROP_OPEN_PUNCTUATION = 5,
-    JS_REGEX_PROP_LINE_SEPARATOR = 6,
-    JS_REGEX_PROP_MODIFIER_SYMBOL = 7,
-    JS_REGEX_PROP_LETTER_NUMBER = 8,
-    JS_REGEX_PROP_SPACE_SEPARATOR = 9,
-    JS_REGEX_PROP_SEPARATOR = 10,
-    JS_REGEX_PROP_FINAL_PUNCTUATION = 11,
-    JS_REGEX_PROP_ENCLOSING_MARK = 12,
-    JS_REGEX_PROP_PARAGRAPH_SEPARATOR = 13,
-    JS_REGEX_PROP_TITLECASE_LETTER = 14,
-    JS_REGEX_PROP_ASCII = 15,
-    JS_REGEX_PROP_ANY = 16,
-    JS_REGEX_PROP_ASCII_DIGIT = 17,
-    JS_REGEX_PROP_ASCII_WORD = 18,
-    JS_REGEX_PROP_JS_WHITESPACE = 19,
-    JS_REGEX_PROP_ASCII_HEX_DIGIT = 20,
-    JS_REGEX_PROP_HEX_DIGIT = 21,
-    JS_REGEX_PROP_WHITE_SPACE = 22,
-    JS_REGEX_PROP_PATTERN_WHITE_SPACE = 23,
-    JS_REGEX_PROP_REGIONAL_INDICATOR = 24,
-    JS_REGEX_PROP_EMOJI_MODIFIER = 25,
-    JS_REGEX_PROP_JOIN_CONTROL = 26,
-    JS_REGEX_PROP_IDS_TRINARY_OPERATOR = 27,
-    JS_REGEX_PROP_IDS_BINARY_OPERATOR = 28,
-    JS_REGEX_PROP_RADICAL = 29,
-    JS_REGEX_PROP_BIDI_CONTROL = 30,
-    JS_REGEX_PROP_VARIATION_SELECTOR = 31,
-    JS_REGEX_PROP_LOGICAL_ORDER_EXCEPTION = 32,
-    JS_REGEX_PROP_DEPRECATED = 33,
-    JS_REGEX_PROP_LETTER = 34,
-    JS_REGEX_PROP_CASED_LETTER = 35,
-    JS_REGEX_PROP_UPPERCASE_LETTER = 36,
-    JS_REGEX_PROP_LOWERCASE_LETTER = 37,
-    JS_REGEX_PROP_MODIFIER_LETTER = 38,
-    JS_REGEX_PROP_OTHER_LETTER = 39,
-    JS_REGEX_PROP_MARK = 40,
-    JS_REGEX_PROP_NONSPACING_MARK = 41,
-    JS_REGEX_PROP_SPACING_MARK = 42,
-    JS_REGEX_PROP_NUMBER = 43,
-    JS_REGEX_PROP_OTHER_NUMBER = 44,
-    JS_REGEX_PROP_PUNCTUATION = 45,
-    JS_REGEX_PROP_CONNECTOR_PUNCTUATION = 46,
-    JS_REGEX_PROP_DASH_PUNCTUATION = 47,
-    JS_REGEX_PROP_CLOSE_PUNCTUATION = 48,
-    JS_REGEX_PROP_INITIAL_PUNCTUATION = 49,
-    JS_REGEX_PROP_OTHER_PUNCTUATION = 50,
-    JS_REGEX_PROP_SYMBOL = 51,
-    JS_REGEX_PROP_MATH_SYMBOL = 52,
-    JS_REGEX_PROP_CURRENCY_SYMBOL = 53,
-    JS_REGEX_PROP_OTHER_SYMBOL = 54,
-    JS_REGEX_PROP_FORMAT = 55,
-    JS_REGEX_PROP_CONTROL = 56,
-    JS_REGEX_PROP_SURROGATE = 57,
-    JS_REGEX_PROP_PRIVATE_USE = 58,
-    JS_REGEX_PROP_BIDI_MIRRORED = 59,
-    JS_REGEX_PROP_CASED = 60,
-    JS_REGEX_PROP_CHANGES_WHEN_CASEFOLDED = 61,
-    JS_REGEX_PROP_CHANGES_WHEN_CASEMAPPED = 62,
-    JS_REGEX_PROP_CHANGES_WHEN_LOWERCASED = 63,
-    JS_REGEX_PROP_CHANGES_WHEN_TITLECASED = 64,
-    JS_REGEX_PROP_CHANGES_WHEN_UPPERCASED = 65,
-    JS_REGEX_PROP_DEFAULT_IGNORABLE_CODE_POINT = 66,
-    JS_REGEX_PROP_LOWERCASE = 67,
-    JS_REGEX_PROP_NONCHARACTER_CODE_POINT = 68,
-    JS_REGEX_PROP_UPPERCASE = 69,
-    JS_REGEX_PROP_ASSIGNED = 70,
-    JS_REGEX_PROP_IDENTIFIER_START = 71,
-    JS_REGEX_PROP_IDENTIFIER_CONTINUE = 72,
-    JS_REGEX_PROP_SCRIPT_BASE = 100,
-};
-
-#define JS_REGEX_PROP_SEARCH_MODE 10000
-
-static bool js_regexp_is_han_cp(uint32_t cp);
-
-static bool js_regex_match_gc_alias(const char* name, int len, const char* long_name,
-                                    const char* short_name, const char* loose_name) {
-    char buf[96];
-    int n = snprintf(buf, sizeof(buf), "General_Category=%s", long_name);
-    if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-    n = snprintf(buf, sizeof(buf), "gc=%s", long_name);
-    if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-    n = snprintf(buf, sizeof(buf), "General_Category=%s", short_name);
-    if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-    n = snprintf(buf, sizeof(buf), "gc=%s", short_name);
-    if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-    if (js_regex_match_property_name(name, len, long_name)) return true;
-    if (js_regex_match_property_name(name, len, short_name)) return true;
-    return loose_name && js_regex_match_property_name(name, len, loose_name);
-}
-
-static bool js_regex_match_script_alias(const char* name, int len, const char* canonical,
-                                        const char* alias) {
-    char buf[96];
-    const char* values[2] = { canonical, alias };
-    for (int i = 0; i < 2; i++) {
-        const char* value = values[i];
-        if (!value) continue;
-        int n = snprintf(buf, sizeof(buf), "Script=%s", value);
-        if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-        n = snprintf(buf, sizeof(buf), "sc=%s", value);
-        if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-        n = snprintf(buf, sizeof(buf), "Script_Extensions=%s", value);
-        if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-        n = snprintf(buf, sizeof(buf), "scx=%s", value);
-        if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-        if (js_regex_match_property_name(name, len, value)) return true;
-    }
-    return false;
-}
-
-static bool js_regex_match_script_extension_alias(const char* name, int len, const char* canonical,
-                                                  const char* alias) {
-    char buf[96];
-    const char* values[2] = { canonical, alias };
-    for (int i = 0; i < 2; i++) {
-        const char* value = values[i];
-        if (!value) continue;
-        int n = snprintf(buf, sizeof(buf), "Script_Extensions=%s", value);
-        if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-        n = snprintf(buf, sizeof(buf), "scx=%s", value);
-        if (n > 0 && n < (int)sizeof(buf) && js_regex_match_property_name(name, len, buf)) return true;
-    }
-    return false;
-}
-
-static int js_regex_property_kind_from_name(const char* name, int name_len) {
-    if (js_regex_match_property_name(name, name_len, "ASCII")) return JS_REGEX_PROP_ASCII;
-    if (js_regex_match_property_name(name, name_len, "Any")) return JS_REGEX_PROP_ANY;
-    if (js_regex_match_property_name(name, name_len, "ASCII_Hex_Digit") ||
-        js_regex_match_property_name(name, name_len, "AHex")) return JS_REGEX_PROP_ASCII_HEX_DIGIT;
-    if (js_regex_match_property_name(name, name_len, "Hex_Digit") ||
-        js_regex_match_property_name(name, name_len, "Hex")) return JS_REGEX_PROP_HEX_DIGIT;
-    if (js_regex_match_property_name(name, name_len, "White_Space") ||
-        js_regex_match_property_name(name, name_len, "space")) return JS_REGEX_PROP_WHITE_SPACE;
-    if (js_regex_match_property_name(name, name_len, "Pattern_White_Space") ||
-        js_regex_match_property_name(name, name_len, "Pat_WS")) return JS_REGEX_PROP_PATTERN_WHITE_SPACE;
-
-    int generated_kind = js_regex_generated_property_lookup_kind(name, name_len);
-    if (generated_kind) return js_regex_generated_property_canonicalize_kind(generated_kind);
-
-    if (js_regex_match_property_name(name, name_len, "Regional_Indicator") ||
-        js_regex_match_property_name(name, name_len, "RI")) return JS_REGEX_PROP_REGIONAL_INDICATOR;
-    if (js_regex_match_property_name(name, name_len, "Emoji_Modifier") ||
-        js_regex_match_property_name(name, name_len, "EMod")) return JS_REGEX_PROP_EMOJI_MODIFIER;
-    if (js_regex_match_property_name(name, name_len, "Join_Control") ||
-        js_regex_match_property_name(name, name_len, "Join_C")) return JS_REGEX_PROP_JOIN_CONTROL;
-    if (js_regex_match_property_name(name, name_len, "IDS_Trinary_Operator") ||
-        js_regex_match_property_name(name, name_len, "IDST")) return JS_REGEX_PROP_IDS_TRINARY_OPERATOR;
-    if (js_regex_match_property_name(name, name_len, "IDS_Binary_Operator") ||
-        js_regex_match_property_name(name, name_len, "IDSB")) return JS_REGEX_PROP_IDS_BINARY_OPERATOR;
-    if (js_regex_match_property_name(name, name_len, "Radical")) return JS_REGEX_PROP_RADICAL;
-    if (js_regex_match_property_name(name, name_len, "Bidi_Control") ||
-        js_regex_match_property_name(name, name_len, "Bidi_C")) return JS_REGEX_PROP_BIDI_CONTROL;
-    if (js_regex_match_property_name(name, name_len, "Variation_Selector") ||
-        js_regex_match_property_name(name, name_len, "VS")) return JS_REGEX_PROP_VARIATION_SELECTOR;
-    if (js_regex_match_property_name(name, name_len, "Logical_Order_Exception") ||
-        js_regex_match_property_name(name, name_len, "LOE")) return JS_REGEX_PROP_LOGICAL_ORDER_EXCEPTION;
-    if (js_regex_match_property_name(name, name_len, "Deprecated") ||
-        js_regex_match_property_name(name, name_len, "Dep")) return JS_REGEX_PROP_DEPRECATED;
-    if (js_regex_match_property_name(name, name_len, "Bidi_Mirrored") ||
-        js_regex_match_property_name(name, name_len, "Bidi_M")) return JS_REGEX_PROP_BIDI_MIRRORED;
-    if (js_regex_match_property_name(name, name_len, "Default_Ignorable_Code_Point") ||
-        js_regex_match_property_name(name, name_len, "DI")) return JS_REGEX_PROP_DEFAULT_IGNORABLE_CODE_POINT;
-    if (js_regex_match_property_name(name, name_len, "Noncharacter_Code_Point") ||
-        js_regex_match_property_name(name, name_len, "NChar")) return JS_REGEX_PROP_NONCHARACTER_CODE_POINT;
-    if (js_regex_match_gc_alias(name, name_len, "Other", "C", NULL)) return JS_REGEX_PROP_OTHER;
-    if (js_regex_match_gc_alias(name, name_len, "Unassigned", "Cn", NULL)) return JS_REGEX_PROP_UNASSIGNED;
-    if (js_regex_match_gc_alias(name, name_len, "Letter", "L", NULL)) return JS_REGEX_PROP_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Cased_Letter", "LC", "L&")) return JS_REGEX_PROP_CASED_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Uppercase_Letter", "Lu", NULL)) return JS_REGEX_PROP_UPPERCASE_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Lowercase_Letter", "Ll", NULL)) return JS_REGEX_PROP_LOWERCASE_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Modifier_Letter", "Lm", NULL)) return JS_REGEX_PROP_MODIFIER_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Other_Letter", "Lo", NULL)) return JS_REGEX_PROP_OTHER_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Mark", "M", "Combining_Mark")) return JS_REGEX_PROP_MARK;
-    if (js_regex_match_gc_alias(name, name_len, "Nonspacing_Mark", "Mn", NULL)) return JS_REGEX_PROP_NONSPACING_MARK;
-    if (js_regex_match_gc_alias(name, name_len, "Spacing_Mark", "Mc", NULL)) return JS_REGEX_PROP_SPACING_MARK;
-    if (js_regex_match_gc_alias(name, name_len, "Decimal_Number", "Nd", "digit")) return JS_REGEX_PROP_DECIMAL_NUMBER;
-    if (js_regex_match_gc_alias(name, name_len, "Number", "N", NULL)) return JS_REGEX_PROP_NUMBER;
-    if (js_regex_match_gc_alias(name, name_len, "Other_Number", "No", NULL)) return JS_REGEX_PROP_OTHER_NUMBER;
-    if (js_regex_match_gc_alias(name, name_len, "Punctuation", "P", "punct")) return JS_REGEX_PROP_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Connector_Punctuation", "Pc", NULL)) return JS_REGEX_PROP_CONNECTOR_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Dash_Punctuation", "Pd", NULL)) return JS_REGEX_PROP_DASH_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Open_Punctuation", "Ps", NULL)) return JS_REGEX_PROP_OPEN_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Close_Punctuation", "Pe", NULL)) return JS_REGEX_PROP_CLOSE_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Initial_Punctuation", "Pi", NULL)) return JS_REGEX_PROP_INITIAL_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Line_Separator", "Zl", NULL)) return JS_REGEX_PROP_LINE_SEPARATOR;
-    if (js_regex_match_gc_alias(name, name_len, "Control", "Cc", "cntrl")) return JS_REGEX_PROP_CONTROL;
-    if (js_regex_match_gc_alias(name, name_len, "Modifier_Symbol", "Sk", NULL)) return JS_REGEX_PROP_MODIFIER_SYMBOL;
-    if (js_regex_match_gc_alias(name, name_len, "Letter_Number", "Nl", NULL)) return JS_REGEX_PROP_LETTER_NUMBER;
-    if (js_regex_match_gc_alias(name, name_len, "Space_Separator", "Zs", NULL)) return JS_REGEX_PROP_SPACE_SEPARATOR;
-    if (js_regex_match_gc_alias(name, name_len, "Separator", "Z", NULL)) return JS_REGEX_PROP_SEPARATOR;
-    if (js_regex_match_gc_alias(name, name_len, "Final_Punctuation", "Pf", NULL)) return JS_REGEX_PROP_FINAL_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Enclosing_Mark", "Me", NULL)) return JS_REGEX_PROP_ENCLOSING_MARK;
-    if (js_regex_match_gc_alias(name, name_len, "Paragraph_Separator", "Zp", NULL)) return JS_REGEX_PROP_PARAGRAPH_SEPARATOR;
-    if (js_regex_match_gc_alias(name, name_len, "Titlecase_Letter", "Lt", NULL)) return JS_REGEX_PROP_TITLECASE_LETTER;
-    if (js_regex_match_gc_alias(name, name_len, "Other_Punctuation", "Po", NULL)) return JS_REGEX_PROP_OTHER_PUNCTUATION;
-    if (js_regex_match_gc_alias(name, name_len, "Symbol", "S", NULL)) return JS_REGEX_PROP_SYMBOL;
-    if (js_regex_match_gc_alias(name, name_len, "Math_Symbol", "Sm", NULL)) return JS_REGEX_PROP_MATH_SYMBOL;
-    if (js_regex_match_gc_alias(name, name_len, "Currency_Symbol", "Sc", NULL)) return JS_REGEX_PROP_CURRENCY_SYMBOL;
-    if (js_regex_match_gc_alias(name, name_len, "Other_Symbol", "So", NULL)) return JS_REGEX_PROP_OTHER_SYMBOL;
-    if (js_regex_match_gc_alias(name, name_len, "Format", "Cf", NULL)) return JS_REGEX_PROP_FORMAT;
-    if (js_regex_match_gc_alias(name, name_len, "Surrogate", "Cs", NULL)) return JS_REGEX_PROP_SURROGATE;
-    if (js_regex_match_gc_alias(name, name_len, "Private_Use", "Co", NULL)) return JS_REGEX_PROP_PRIVATE_USE;
-
-    if (js_regex_match_script_alias(name, name_len, "Unknown", "Zzzz")) return JS_REGEX_PROP_UNKNOWN_SCRIPT;
-    if (js_regex_match_script_extension_alias(name, name_len, "Greek", "Grek")) {
-        return JS_REGEX_PROP_SCRIPT_BASE + 22;
-    }
-    static const struct { const char* canonical; const char* alias; int id; } scripts[] = {
-        {"Bengali", "Beng", 1}, {"Bopomofo", "Bopo", 2}, {"Cham", NULL, 3},
-        {"Devanagari", "Deva", 4}, {"Ethiopic", "Ethi", 5}, {"Georgian", "Geor", 6},
-        {"Greek", "Grek", 7}, {"Gujarati", "Gujr", 8}, {"Gurmukhi", "Guru", 9},
-        {"Han", "Hani", 10}, {"Hiragana", "Hira", 11}, {"Inherited", "Zinh", 12},
-        {"Kannada", "Knda", 13}, {"Khmer", "Khmr", 14}, {"Sinhala", "Sinh", 15},
-        {"Tamil", "Taml", 16}, {"Telugu", "Telu", 17}, {"Thai", NULL, 18},
-        {"Tibetan", "Tibt", 19}, {"Toto", NULL, 20}, {"Ahom", NULL, 21},
-        {"Mongolian", "Mong", 23}, {"Malayalam", "Mlym", 24}, {"Lisu", NULL, 25},
-        {"Lao", "Laoo", 26}, {"Katakana", "Kana", 27}, {"Newa", NULL, 28},
-        {"Oriya", "Orya", 29}, {"Modi", NULL, 30},
-    };
-    for (int i = 0; i < (int)(sizeof(scripts) / sizeof(scripts[0])); i++) {
-        if (js_regex_match_script_alias(name, name_len, scripts[i].canonical, scripts[i].alias)) {
-            return JS_REGEX_PROP_SCRIPT_BASE + scripts[i].id;
-        }
-    }
-    return 0;
-}
-
-static bool js_regex_range_contains(const JsRegexRange* ranges, int count, int cp) {
-    if (cp < 0) return false;
-    for (int i = 0; i < count; i++) {
-        if (codepoint_interval_contains(&ranges[i], (uint32_t)cp)) return true;
-    }
-    return false;
-}
-
-static int js_regex_detect_simple_property_repeat(const char* pattern, int pattern_len) {
-    if (pattern && pattern_len == 5 && pattern[0] == '^' && pattern[1] == '\\' &&
-        pattern[3] == '+' && pattern[4] == '$') {
-        switch (pattern[2]) {
-        case 'd': return JS_REGEX_PROP_ASCII_DIGIT;
-        case 'D': return -JS_REGEX_PROP_ASCII_DIGIT;
-        case 'w': return JS_REGEX_PROP_ASCII_WORD;
-        case 'W': return -JS_REGEX_PROP_ASCII_WORD;
-        case 's': return JS_REGEX_PROP_JS_WHITESPACE;
-        case 'S': return -JS_REGEX_PROP_JS_WHITESPACE;
-        default: break;
-        }
-    }
-    if (!pattern || pattern_len < 8) return 0;
-    if (pattern[0] != '^' || pattern[1] != '\\') return 0;
-    char p = pattern[2];
-    if (p != 'p' && p != 'P') return 0;
-    if (pattern[3] != '{' || pattern[pattern_len - 3] != '}' ||
-        pattern[pattern_len - 2] != '+' || pattern[pattern_len - 1] != '$') {
-        return 0;
-    }
-    const char* name = pattern + 4;
-    int name_len = pattern_len - 7;
-    int kind = js_regex_property_kind_from_name(name, name_len);
-    if (!kind) return 0;
-    return p == 'P' ? -kind : kind;
-}
-
-static int js_regex_detect_simple_property_search(const char* pattern, int pattern_len) {
-    if (!pattern || pattern_len != 2 || pattern[0] != '\\') return 0;
-    int mode = 0;
-    switch (pattern[1]) {
-    case 'd': mode = JS_REGEX_PROP_ASCII_DIGIT; break;
-    case 'D': mode = -JS_REGEX_PROP_ASCII_DIGIT; break;
-    case 'w': mode = JS_REGEX_PROP_ASCII_WORD; break;
-    case 'W': mode = -JS_REGEX_PROP_ASCII_WORD; break;
-    case 's': mode = JS_REGEX_PROP_JS_WHITESPACE; break;
-    case 'S': mode = -JS_REGEX_PROP_JS_WHITESPACE; break;
-    default: return 0;
-    }
-    return mode < 0 ? mode - JS_REGEX_PROP_SEARCH_MODE : mode + JS_REGEX_PROP_SEARCH_MODE;
-}
-
-static bool js_regex_contains_text(const char* text, int text_len, const char* needle) {
-    int needle_len = (int)strlen(needle);
-    if (!text || text_len < needle_len) return false;
-    for (int i = 0; i <= text_len - needle_len; i++) {
-        if (memcmp(text + i, needle, needle_len) == 0) return true;
-    }
-    return false;
-}
-
-static int js_regex_detect_property_repeat_loose(const char* pattern, int pattern_len) {
-    if (!pattern || pattern_len <= 0) return 0;
-    bool negate = js_regex_contains_text(pattern, pattern_len, "\\P{");
-    if (js_regex_contains_text(pattern, pattern_len, "General_Category=Other") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=Other") ||
-        js_regex_contains_text(pattern, pattern_len, "{Other}") ||
-        js_regex_contains_text(pattern, pattern_len, "General_Category=C") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=C") ||
-        js_regex_contains_text(pattern, pattern_len, "{C}")) {
-        return negate ? -1 : 1;
-    }
-    if (js_regex_contains_text(pattern, pattern_len, "General_Category=Unassigned") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=Unassigned") ||
-        js_regex_contains_text(pattern, pattern_len, "{Unassigned}") ||
-        js_regex_contains_text(pattern, pattern_len, "General_Category=Cn") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=Cn") ||
-        js_regex_contains_text(pattern, pattern_len, "{Cn}")) {
-        return negate ? -2 : 2;
-    }
-    if (js_regex_contains_text(pattern, pattern_len, "General_Category=Decimal_Number") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=Decimal_Number") ||
-        js_regex_contains_text(pattern, pattern_len, "{Decimal_Number}") ||
-        js_regex_contains_text(pattern, pattern_len, "General_Category=digit") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=digit") ||
-        js_regex_contains_text(pattern, pattern_len, "{digit}") ||
-        js_regex_contains_text(pattern, pattern_len, "General_Category=Nd") ||
-        js_regex_contains_text(pattern, pattern_len, "gc=Nd") ||
-        js_regex_contains_text(pattern, pattern_len, "{Nd}")) {
-        return negate ? -4 : 4;
-    }
-    if (js_regex_contains_text(pattern, pattern_len, "Script=Unknown") ||
-        js_regex_contains_text(pattern, pattern_len, "Script_Extensions=Unknown") ||
-        js_regex_contains_text(pattern, pattern_len, "sc=Unknown") ||
-        js_regex_contains_text(pattern, pattern_len, "scx=Unknown") ||
-        js_regex_contains_text(pattern, pattern_len, "{Unknown}") ||
-        js_regex_contains_text(pattern, pattern_len, "Script=Zzzz") ||
-        js_regex_contains_text(pattern, pattern_len, "Script_Extensions=Zzzz") ||
-        js_regex_contains_text(pattern, pattern_len, "sc=Zzzz") ||
-        js_regex_contains_text(pattern, pattern_len, "scx=Zzzz") ||
-        js_regex_contains_text(pattern, pattern_len, "{Zzzz}")) {
-        return negate ? -3 : 3;
-    }
-    return 0;
-}
-
-static int js_regex_detect_regexpu_identifier_class(const char* pattern, int pattern_len) {
-    if (!pattern || pattern_len < 1024) return 0;
-    if (!js_regex_contains_text(pattern, pattern_len, "\\uD800")) return 0;
-    if (pattern_len >= 10 && strncmp(pattern, "(?:[A-Za-z", 10) == 0) {
-        return JS_REGEX_PROP_IDENTIFIER_START;
-    }
-    // The ASCII prefix is 14 bytes (`(?:[` + `0-9A-Z_a-z`); the previous
-    // 15-byte probe missed UnicodeIDContinue and routed every identifier
-    // validation through the full RE2 matcher.
-    if (pattern_len >= 14 && strncmp(pattern, "(?:[0-9A-Z_a-z", 14) == 0) {
-        return JS_REGEX_PROP_IDENTIFIER_CONTINUE;
-    }
-    return 0;
-}
-
-static int js_regex_decode_utf8_permissive(const char* input, int input_len, int* offset) {
-    unsigned char c0 = (unsigned char)input[*offset];
-    if (c0 < 0x80) {
-        (*offset)++;
-        return c0;
-    }
-    int need = 0;
-    int cp = 0;
-    if ((c0 & 0xE0) == 0xC0) {
-        need = 1;
-        cp = c0 & 0x1F;
-    } else if ((c0 & 0xF0) == 0xE0) {
-        need = 2;
-        cp = c0 & 0x0F;
-    } else if ((c0 & 0xF8) == 0xF0) {
-        need = 3;
-        cp = c0 & 0x07;
-    } else {
-        (*offset)++;
-        return c0;
-    }
-    if (*offset + need >= input_len) {
-        (*offset)++;
-        return c0;
-    }
-    for (int i = 1; i <= need; i++) {
-        unsigned char cx = (unsigned char)input[*offset + i];
-        if ((cx & 0xC0) != 0x80) {
-            (*offset)++;
-            return c0;
-        }
-        cp = (cp << 6) | (cx & 0x3F);
-    }
-    *offset += need + 1;
-    return cp;
-}
-
-static bool js_is_whitespace_cp(uint32_t cp) {
-    switch (cp) {
-    case 0x0009: case 0x000A: case 0x000B: case 0x000C: case 0x000D: case 0x0020:
-    case 0x00A0: case 0x1680:
-    case 0x2000: case 0x2001: case 0x2002: case 0x2003: case 0x2004:
-    case 0x2005: case 0x2006: case 0x2007: case 0x2008: case 0x2009: case 0x200A:
-    case 0x2028: case 0x2029: case 0x202F: case 0x205F: case 0x3000: case 0xFEFF:
-        return true;
-    default:
-        return false;
-    }
-}
-
-// Restrict this lane to one built-in character class with optional anchors and
-// `+`. It preserves the ordinary matcher for groups, alternation, case-folded
-// word classes, and multiline anchors while avoiding an RE2 scan of generated
-// all-codepoint inputs.
-bool js_regex_detect_simple_class(const char* pattern, int pattern_len,
-        const JsRegExpCompileInfo* info, JsRegexSimpleClass* rd) {
-    if (!pattern || pattern_len < 2 || !info || !rd) return false;
-    int pos = 0;
-    bool anchor_start = false;
-    bool anchor_end = false;
-    bool one_or_more = false;
-    if (pattern[pos] == '^') {
-        anchor_start = true;
-        pos++;
-    }
-    if (pos + 1 >= pattern_len || pattern[pos] != '\\') return false;
-    JsRegexSimpleClassKind kind = JS_REGEX_SIMPLE_CLASS_NONE;
-    bool negated = false;
-    switch (pattern[pos + 1]) {
-    case 'd': kind = JS_REGEX_SIMPLE_CLASS_DIGIT; break;
-    case 'D': kind = JS_REGEX_SIMPLE_CLASS_DIGIT; negated = true; break;
-    case 'w': kind = JS_REGEX_SIMPLE_CLASS_WORD; break;
-    case 'W': kind = JS_REGEX_SIMPLE_CLASS_WORD; negated = true; break;
-    case 's': kind = JS_REGEX_SIMPLE_CLASS_WHITESPACE; break;
-    case 'S': kind = JS_REGEX_SIMPLE_CLASS_WHITESPACE; negated = true; break;
-    default: return false;
-    }
-    pos += 2;
-    if (pos < pattern_len && pattern[pos] == '+') {
-        one_or_more = true;
-        pos++;
-    }
-    if (pos < pattern_len && pattern[pos] == '$') {
-        anchor_end = true;
-        pos++;
-    }
-    if (pos != pattern_len || (info->multiline && (anchor_start || anchor_end)) ||
-            (info->ignore_case && kind == JS_REGEX_SIMPLE_CLASS_WORD)) {
-        return false;
-    }
-    rd->kind = kind;
-    rd->negated = negated;
-    rd->one_or_more = one_or_more;
-    rd->anchor_start = anchor_start;
-    rd->anchor_end = anchor_end;
-    return true;
-}
-
-static bool js_regex_simple_class_contains(JsRegexSimpleClassKind kind, int cp) {
-    switch (kind) {
-    case JS_REGEX_SIMPLE_CLASS_DIGIT:
-        return cp >= '0' && cp <= '9';
-    case JS_REGEX_SIMPLE_CLASS_WORD:
-        return (cp >= '0' && cp <= '9') || (cp >= 'A' && cp <= 'Z') ||
-            (cp >= 'a' && cp <= 'z') || cp == '_';
-    case JS_REGEX_SIMPLE_CLASS_WHITESPACE:
-        return js_is_whitespace_cp((uint32_t)cp);
-    default:
-        return false;
-    }
-}
-
-static bool js_regex_simple_class_matches(const JsRegexSimpleClass* rd, int cp) {
-    bool contains = js_regex_simple_class_contains(rd->kind, cp);
-    return rd->negated ? !contains : contains;
-}
-
-bool js_regex_match_simple_class(const JsRegexSimpleClass* rd, const char* input,
-        int input_len, int start_pos, bool sticky, int* match_start, int* match_end) {
-    if (!rd || !input || start_pos < 0 || start_pos > input_len) return false;
-    // `^` anchors to the subject start, not a sticky/global lastIndex.
-    if (rd->anchor_start && start_pos != 0) return false;
-    bool must_start = rd->anchor_start ||
-        sticky;
-    int candidate = start_pos;
-    while (candidate < input_len) {
-        int next = candidate;
-        int cp = js_regex_decode_utf8_permissive(input, input_len, &next);
-        if (!js_regex_simple_class_matches(rd, cp)) {
-            if (must_start) return false;
-            candidate = next;
-            continue;
-        }
-        int end = next;
-        if (rd->one_or_more) {
-            while (end < input_len) {
-                int following = end;
-                int following_cp = js_regex_decode_utf8_permissive(input,
-                    input_len, &following);
-                if (!js_regex_simple_class_matches(rd, following_cp)) break;
-                end = following;
-            }
-        }
-        if (rd->anchor_end && end != input_len) {
-            if (must_start) return false;
-            candidate = next;
-            continue;
-        }
-        *match_start = candidate;
-        *match_end = end;
-        return true;
-    }
-    return false;
-}
-JS_FORWARD_STATIC_EXPRESSION(bool, js_regex_is_noncharacter_cp, (int cp), ((cp >= 0xFDD0 && cp <= 0xFDEF) || (cp >= 0 && cp <= 0x10FFFF && (cp & 0xFFFE) == 0xFFFE)))
-
-static bool js_regex_append_hex_property_class(std::string& out, int kind, bool negate) {
-    const char* inner = NULL;
-    const char* complement = NULL;
-    if (kind == JS_REGEX_PROP_ASCII_HEX_DIGIT) {
-        inner = "\\x{30}-\\x{39}\\x{41}-\\x{46}\\x{61}-\\x{66}";
-        complement = "\\x{00}-\\x{2F}\\x{3A}-\\x{40}\\x{47}-\\x{60}\\x{67}-\\x{10FFFF}";
-    } else if (kind == JS_REGEX_PROP_HEX_DIGIT) {
-        inner = "\\x{30}-\\x{39}\\x{41}-\\x{46}\\x{61}-\\x{66}"
-                "\\x{FF10}-\\x{FF19}\\x{FF21}-\\x{FF26}\\x{FF41}-\\x{FF46}";
-        complement = "\\x{00}-\\x{2F}\\x{3A}-\\x{40}\\x{47}-\\x{60}\\x{67}-\\x{FF0F}"
-                     "\\x{FF1A}-\\x{FF20}\\x{FF27}-\\x{FF40}\\x{FF47}-\\x{10FFFF}";
-    } else {
-        return false;
-    }
-    out += negate ? complement : inner;
-    return true;
-}
-
-static bool js_regex_append_property_class_escape(std::string& out, const char* name,
-                                                  int name_len, bool negate,
-                                                  bool in_class) {
-    int kind = js_regex_property_kind_from_name(name, name_len);
-    if (!kind) return false;
-    if (in_class) return js_regex_append_hex_property_class(out, kind, negate);
-    std::string inner;
-    if (!js_regex_append_hex_property_class(inner, kind, false)) return false;
-    out += negate ? "[^" : "[";
-    out += inner;
-    out += "]";
-    return true;
-}
-
-static bool js_regex_special_property_contains(int kind, int cp) {
-    if (kind == JS_REGEX_PROP_ASCII) return cp >= 0 && cp <= 0x7F;
-    if (kind == JS_REGEX_PROP_ANY) return cp >= 0 && cp <= 0x10FFFF;
-    if (kind >= JS_REGEX_PROP_GENERATED_BASE) return js_regex_generated_property_kind_contains(kind, cp);
-    if (kind == JS_REGEX_PROP_ASCII_DIGIT) return cp >= '0' && cp <= '9';
-    if (kind == JS_REGEX_PROP_ASCII_HEX_DIGIT) {
-        return (cp >= '0' && cp <= '9') ||
-               (cp >= 'A' && cp <= 'F') ||
-               (cp >= 'a' && cp <= 'f');
-    }
-    if (kind == JS_REGEX_PROP_HEX_DIGIT) {
-        static const JsRegexRange ranges[] = {
-            {0x000030,0x000039},{0x000041,0x000046},{0x000061,0x000066},
-            {0x00FF10,0x00FF19},{0x00FF21,0x00FF26},{0x00FF41,0x00FF46}
-        };
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_WHITE_SPACE) {
-        static const JsRegexRange ranges[] = {
-            {0x000020,0x000020},{0x000085,0x000085},{0x0000A0,0x0000A0},
-            {0x001680,0x001680},{0x00202F,0x00202F},{0x00205F,0x00205F},
-            {0x003000,0x003000},{0x000009,0x00000D},{0x002000,0x00200A},
-            {0x002028,0x002029}
-        };
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_PATTERN_WHITE_SPACE) {
-        static const JsRegexRange ranges[] = {
-            {0x000020,0x000020},{0x000085,0x000085},{0x000009,0x00000D},
-            {0x00200E,0x00200F},{0x002028,0x002029}
-        };
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_REGIONAL_INDICATOR) return cp >= 0x01F1E6 && cp <= 0x01F1FF;
-    if (kind == JS_REGEX_PROP_EMOJI_MODIFIER) return cp >= 0x01F3FB && cp <= 0x01F3FF;
-    if (kind == JS_REGEX_PROP_JOIN_CONTROL) return cp == 0x00200C || cp == 0x00200D;
-    if (kind == JS_REGEX_PROP_IDS_TRINARY_OPERATOR) return cp >= 0x002FF2 && cp <= 0x002FF3;
-    if (kind == JS_REGEX_PROP_IDS_BINARY_OPERATOR) {
-        static const JsRegexRange ranges[] = {{0x0031EF,0x0031EF},{0x002FF0,0x002FF1},{0x002FF4,0x002FFD}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_RADICAL) {
-        static const JsRegexRange ranges[] = {{0x002E80,0x002E99},{0x002E9B,0x002EF3},{0x002F00,0x002FD5}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_BIDI_CONTROL) {
-        static const JsRegexRange ranges[] = {{0x00061C,0x00061C},{0x00200E,0x00200F},{0x00202A,0x00202E},{0x002066,0x002069}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_VARIATION_SELECTOR) {
-        static const JsRegexRange ranges[] = {{0x00180F,0x00180F},{0x00180B,0x00180D},{0x00FE00,0x00FE0F},{0x0E0100,0x0E01EF}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_LOGICAL_ORDER_EXCEPTION) {
-        static const JsRegexRange ranges[] = {
-            {0x0019BA,0x0019BA},{0x00AAB9,0x00AAB9},{0x000E40,0x000E44},
-            {0x000EC0,0x000EC4},{0x0019B5,0x0019B7},{0x00AAB5,0x00AAB6},
-            {0x00AABB,0x00AABC}
-        };
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_DEPRECATED) {
-        static const JsRegexRange ranges[] = {
-            {0x000149,0x000149},{0x000673,0x000673},{0x000F77,0x000F77},
-            {0x000F79,0x000F79},{0x0E0001,0x0E0001},{0x0017A3,0x0017A4},
-            {0x00206A,0x00206F},{0x002329,0x00232A}
-        };
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_DEFAULT_IGNORABLE_CODE_POINT) {
-        static const JsRegexRange ranges[] = {
-            {0x0000AD,0x0000AD},{0x00034F,0x00034F},{0x00061C,0x00061C},
-            {0x00115F,0x001160},{0x0017B4,0x0017B5},{0x00180B,0x00180F},
-            {0x00200B,0x00200F},{0x00202A,0x00202E},{0x002060,0x00206F},
-            {0x003164,0x003164},{0x00FE00,0x00FE0F},{0x00FEFF,0x00FEFF},
-            {0x00FFA0,0x00FFA0},{0x00FFF0,0x00FFF8},{0x01BCA0,0x01BCA3},
-            {0x01D173,0x01D17A},{0x0E0000,0x0E0000},{0x0E0002,0x0E001F},
-            {0x0E0080,0x0E00FF},{0x0E0100,0x0E0FFF}
-        };
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_NONCHARACTER_CODE_POINT) return js_regex_is_noncharacter_cp(cp);
-    if (kind == JS_REGEX_PROP_ASCII_WORD) {
-        return (cp >= '0' && cp <= '9') ||
-               (cp >= 'A' && cp <= 'Z') ||
-               (cp >= 'a' && cp <= 'z') ||
-               cp == '_';
-    }
-    if (kind == JS_REGEX_PROP_JS_WHITESPACE) return js_is_whitespace_cp((uint32_t)cp);
-    if (kind == JS_REGEX_PROP_OPEN_PUNCTUATION) {
-        static const JsRegexRange ranges[] = {{0x28,0x28},{0x5B,0x5B},{0x7B,0x7B},{0xF3A,0xF3A},{0xF3C,0xF3C},{0x169B,0x169B},{0x201A,0x201A},{0x201E,0x201E},{0x2045,0x2045},{0x207D,0x207D},{0x208D,0x208D},{0x2308,0x2308},{0x230A,0x230A},{0x2329,0x2329},{0x2768,0x2768},{0x276A,0x276A},{0x276C,0x276C},{0x276E,0x276E},{0x2770,0x2770},{0x2772,0x2772},{0x2774,0x2774},{0x27C5,0x27C5},{0x27E6,0x27E6},{0x27E8,0x27E8},{0x27EA,0x27EA},{0x27EC,0x27EC},{0x27EE,0x27EE},{0x2983,0x2983},{0x2985,0x2985},{0x2987,0x2987},{0x2989,0x2989},{0x298B,0x298B},{0x298D,0x298D},{0x298F,0x298F},{0x2991,0x2991},{0x2993,0x2993},{0x2995,0x2995},{0x2997,0x2997},{0x29D8,0x29D8},{0x29DA,0x29DA},{0x29FC,0x29FC},{0x2E22,0x2E22},{0x2E24,0x2E24},{0x2E26,0x2E26},{0x2E28,0x2E28},{0x2E42,0x2E42},{0x2E55,0x2E55},{0x2E57,0x2E57},{0x2E59,0x2E59},{0x2E5B,0x2E5B},{0x3008,0x3008},{0x300A,0x300A},{0x300C,0x300C},{0x300E,0x300E},{0x3010,0x3010},{0x3014,0x3014},{0x3016,0x3016},{0x3018,0x3018},{0x301A,0x301A},{0x301D,0x301D},{0xFD3F,0xFD3F},{0xFE17,0xFE17},{0xFE35,0xFE35},{0xFE37,0xFE37},{0xFE39,0xFE39},{0xFE3B,0xFE3B},{0xFE3D,0xFE3D},{0xFE3F,0xFE3F},{0xFE41,0xFE41},{0xFE43,0xFE43},{0xFE47,0xFE47},{0xFE59,0xFE59},{0xFE5B,0xFE5B},{0xFE5D,0xFE5D},{0xFF08,0xFF08},{0xFF3B,0xFF3B},{0xFF5B,0xFF5B},{0xFF5F,0xFF5F},{0xFF62,0xFF62}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_LINE_SEPARATOR) return cp == 0x2028;
-    if (kind == JS_REGEX_PROP_MODIFIER_SYMBOL) {
-        static const JsRegexRange ranges[] = {{0x5E,0x5E},{0x60,0x60},{0xA8,0xA8},{0xAF,0xAF},{0xB4,0xB4},{0xB8,0xB8},{0x2ED,0x2ED},{0x375,0x375},{0x888,0x888},{0x1FBD,0x1FBD},{0xAB5B,0xAB5B},{0xFF3E,0xFF3E},{0xFF40,0xFF40},{0xFFE3,0xFFE3},{0x2C2,0x2C5},{0x2D2,0x2DF},{0x2E5,0x2EB},{0x2EF,0x2FF},{0x384,0x385},{0x1FBF,0x1FC1},{0x1FCD,0x1FCF},{0x1FDD,0x1FDF},{0x1FED,0x1FEF},{0x1FFD,0x1FFE},{0x309B,0x309C},{0xA700,0xA716},{0xA720,0xA721},{0xA789,0xA78A},{0xAB6A,0xAB6B},{0xFBB2,0xFBC2},{0x1F3FB,0x1F3FF}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_LETTER_NUMBER) {
-        static const JsRegexRange ranges[] = {{0x3007,0x3007},{0x10341,0x10341},{0x1034A,0x1034A},{0x16EE,0x16F0},{0x2160,0x2182},{0x2185,0x2188},{0x3021,0x3029},{0x3038,0x303A},{0xA6E6,0xA6EF},{0x10140,0x10174},{0x103D1,0x103D5},{0x12400,0x1246E}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_SPACE_SEPARATOR) {
-        static const JsRegexRange ranges[] = {{0x20,0x20},{0xA0,0xA0},{0x1680,0x1680},{0x202F,0x202F},{0x205F,0x205F},{0x3000,0x3000},{0x2000,0x200A}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_SEPARATOR) {
-        static const JsRegexRange ranges[] = {{0x20,0x20},{0xA0,0xA0},{0x1680,0x1680},{0x202F,0x202F},{0x205F,0x205F},{0x3000,0x3000},{0x2000,0x200A},{0x2028,0x2029}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_FINAL_PUNCTUATION) {
-        static const JsRegexRange ranges[] = {{0xBB,0xBB},{0x2019,0x2019},{0x201D,0x201D},{0x203A,0x203A},{0x2E03,0x2E03},{0x2E05,0x2E05},{0x2E0A,0x2E0A},{0x2E0D,0x2E0D},{0x2E1D,0x2E1D},{0x2E21,0x2E21}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_ENCLOSING_MARK) {
-        static const JsRegexRange ranges[] = {{0x1ABE,0x1ABE},{0x488,0x489},{0x20DD,0x20E0},{0x20E2,0x20E4},{0xA670,0xA672}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_PARAGRAPH_SEPARATOR) return cp == 0x2029;
-    if (kind == JS_REGEX_PROP_TITLECASE_LETTER) {
-        static const JsRegexRange ranges[] = {{0x1C5,0x1C5},{0x1C8,0x1C8},{0x1CB,0x1CB},{0x1F2,0x1F2},{0x1FBC,0x1FBC},{0x1FCC,0x1FCC},{0x1FFC,0x1FFC},{0x1F88,0x1F8F},{0x1F98,0x1F9F},{0x1FA8,0x1FAF}};
-        return js_regex_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    if (kind == JS_REGEX_PROP_SPACING_MARK) {
-        static const JsRegexRange ranges[] = {
-            {0x0903,0x0903},{0x093b,0x093b},{0x093e,0x0940},{0x0949,0x094c},
-            {0x094e,0x094f},{0x0982,0x0983},{0x09be,0x09c0},{0x09c7,0x09c8},
-            {0x09cb,0x09cc},{0x09d7,0x09d7},{0x0a03,0x0a03},{0x0a3e,0x0a40},
-            {0x0a83,0x0a83},{0x0abe,0x0ac0},{0x0ac9,0x0ac9},{0x0acb,0x0acc},
-            {0x0b02,0x0b03},{0x0b3e,0x0b3e},{0x0b40,0x0b40},{0x0b47,0x0b48},
-            {0x0b4b,0x0b4c},{0x0b57,0x0b57},{0x0bbe,0x0bbf},{0x0bc1,0x0bc2},
-            {0x0bc6,0x0bc8},{0x0bca,0x0bcc},{0x0bd7,0x0bd7},{0x0c01,0x0c03},
-            {0x0c41,0x0c44},{0x0c82,0x0c83},{0x0cbe,0x0cbe},{0x0cc0,0x0cc4},
-            {0x0cc7,0x0cc8},{0x0cca,0x0ccb},{0x0cd5,0x0cd6},{0x0cf3,0x0cf3},
-            {0x0d02,0x0d03},{0x0d3e,0x0d40},{0x0d46,0x0d48},{0x0d4a,0x0d4c},
-            {0x0d57,0x0d57},{0x0d82,0x0d83},{0x0dcf,0x0dd1},{0x0dd8,0x0ddf},
-            {0x0df2,0x0df3},{0x0f3e,0x0f3f},{0x0f7f,0x0f7f},{0x102b,0x102c},
-            {0x1031,0x1031},{0x1038,0x1038},{0x103b,0x103c},{0x1056,0x1057},
-            {0x1062,0x1064},{0x1067,0x106d},{0x1083,0x1084},{0x1087,0x108c},
-            {0x108f,0x108f},{0x109a,0x109c},{0x1715,0x1715},{0x1734,0x1734},
-            {0x17b6,0x17b6},{0x17be,0x17c5},{0x17c7,0x17c8},{0x1923,0x1926},
-            {0x1929,0x192b},{0x1930,0x1931},{0x1933,0x1938},{0x1a19,0x1a1a},
-            {0x1a55,0x1a55},{0x1a57,0x1a57},{0x1a61,0x1a61},{0x1a63,0x1a64},
-            {0x1a6d,0x1a72},{0x1b04,0x1b04},{0x1b35,0x1b35},{0x1b3b,0x1b3b},
-            {0x1b3d,0x1b41},{0x1b43,0x1b44},{0x1b82,0x1b82},{0x1ba1,0x1ba1},
-            {0x1ba6,0x1ba7},{0x1baa,0x1baa},{0x1be7,0x1be7},{0x1bea,0x1bec},
-            {0x1bee,0x1bee},{0x1bf2,0x1bf3},{0x1c24,0x1c2b},{0x1c34,0x1c35},
-            {0x1ce1,0x1ce1},{0x1cf7,0x1cf7},{0x302e,0x302f},{0xa823,0xa824},
-            {0xa827,0xa827},{0xa880,0xa881},{0xa8b4,0xa8c3},{0xa952,0xa953},
-            {0xa983,0xa983},{0xa9b4,0xa9b5},{0xa9ba,0xa9bb},{0xa9be,0xa9c0},
-            {0xaa2f,0xaa30},{0xaa33,0xaa34},{0xaa4d,0xaa4d},{0xaa7b,0xaa7b},
-            {0xaa7d,0xaa7d},{0xaaeb,0xaaeb},{0xaaee,0xaaef},{0xaaf5,0xaaf5},
-            {0xabe3,0xabe4},{0xabe6,0xabe7},{0xabe9,0xabea},{0xabec,0xabec},
-            {0x11000,0x11000},{0x11002,0x11002},{0x11082,0x11082},{0x110b0,0x110b2},
-            {0x110b7,0x110b8},{0x1112c,0x1112c},{0x11145,0x11146},{0x11182,0x11182},
-            {0x111b3,0x111b5},{0x111bf,0x111c0},{0x111ce,0x111ce},{0x1122c,0x1122e},
-            {0x11232,0x11233},{0x11235,0x11235},{0x112e0,0x112e2},{0x11302,0x11303},
-            {0x1133e,0x1133f},{0x11341,0x11344},{0x11347,0x11348},{0x1134b,0x1134d},
-            {0x11357,0x11357},{0x11362,0x11363},{0x113b8,0x113ba},{0x113c2,0x113c2},
-            {0x113c5,0x113c5},{0x113c7,0x113ca},{0x113cc,0x113cd},{0x113cf,0x113cf},
-            {0x11435,0x11437},{0x11440,0x11441},{0x11445,0x11445},{0x114b0,0x114b2},
-            {0x114b9,0x114b9},{0x114bb,0x114be},{0x114c1,0x114c1},{0x115af,0x115b1},
-            {0x115b8,0x115bb},{0x115be,0x115be},{0x11630,0x11632},{0x1163b,0x1163c},
-            {0x1163e,0x1163e},{0x116ac,0x116ac},{0x116ae,0x116af},{0x116b6,0x116b6},
-            {0x1171e,0x1171e},{0x11720,0x11721},{0x11726,0x11726},{0x1182c,0x1182e},
-            {0x11838,0x11838},{0x11930,0x11935},{0x11937,0x11938},{0x1193d,0x1193d},
-            {0x11940,0x11940},{0x11942,0x11942},{0x119d1,0x119d3},{0x119dc,0x119df},
-            {0x119e4,0x119e4},{0x11a39,0x11a39},{0x11a57,0x11a58},{0x11a97,0x11a97},
-            {0x11c2f,0x11c2f},{0x11c3e,0x11c3e},{0x11ca9,0x11ca9},{0x11cb1,0x11cb1},
-            {0x11cb4,0x11cb4},{0x11d8a,0x11d8e},{0x11d93,0x11d94},{0x11d96,0x11d96},
-            {0x11ef5,0x11ef6},{0x11f03,0x11f03},{0x11f34,0x11f35},{0x11f3e,0x11f3f},
-            {0x11f41,0x11f41},{0x1612a,0x1612c},{0x16f51,0x16f87},{0x16ff0,0x16ff1},
-            {0x1d165,0x1d166},{0x1d16d,0x1d172}
-        };
-        return js_regex_sorted_range_contains(ranges, sizeof(ranges) / sizeof(ranges[0]), cp);
-    }
-    const utf8proc_property_t* prop = utf8proc_get_property((utf8proc_int32_t)cp);
-    utf8proc_category_t cat = utf8proc_category((utf8proc_int32_t)cp);
-    if (kind == JS_REGEX_PROP_ASSIGNED) return cat != UTF8PROC_CATEGORY_CN;
-    if (kind == JS_REGEX_PROP_IDENTIFIER_START) {
-        if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')) return true;
-        return cat == UTF8PROC_CATEGORY_LU || cat == UTF8PROC_CATEGORY_LL ||
-               cat == UTF8PROC_CATEGORY_LT || cat == UTF8PROC_CATEGORY_LM ||
-               cat == UTF8PROC_CATEGORY_LO || cat == UTF8PROC_CATEGORY_NL;
-    }
-    if (kind == JS_REGEX_PROP_IDENTIFIER_CONTINUE) {
-        if ((cp >= '0' && cp <= '9') || (cp >= 'A' && cp <= 'Z') ||
-                cp == '_' || (cp >= 'a' && cp <= 'z')) return true;
-        if (cp == 0x200C || cp == 0x200D) return true;
-        return cat == UTF8PROC_CATEGORY_LU || cat == UTF8PROC_CATEGORY_LL ||
-               cat == UTF8PROC_CATEGORY_LT || cat == UTF8PROC_CATEGORY_LM ||
-               cat == UTF8PROC_CATEGORY_LO || cat == UTF8PROC_CATEGORY_NL ||
-               cat == UTF8PROC_CATEGORY_MN || cat == UTF8PROC_CATEGORY_MC ||
-               cat == UTF8PROC_CATEGORY_ND || cat == UTF8PROC_CATEGORY_PC;
-    }
-    if (kind == JS_REGEX_PROP_BIDI_MIRRORED) return prop && prop->bidi_mirrored;
-    if (kind == JS_REGEX_PROP_CASED) {
-        return utf8proc_islower((utf8proc_int32_t)cp) ||
-               utf8proc_isupper((utf8proc_int32_t)cp) ||
-               cat == UTF8PROC_CATEGORY_LT;
-    }
-    if (kind == JS_REGEX_PROP_CHANGES_WHEN_CASEFOLDED) {
-        return prop && prop->casefold_seqindex != UINT16_MAX;
-    }
-    if (kind == JS_REGEX_PROP_CHANGES_WHEN_LOWERCASED) {
-        return utf8proc_tolower((utf8proc_int32_t)cp) != cp;
-    }
-    if (kind == JS_REGEX_PROP_CHANGES_WHEN_TITLECASED) {
-        return utf8proc_totitle((utf8proc_int32_t)cp) != cp;
-    }
-    if (kind == JS_REGEX_PROP_CHANGES_WHEN_UPPERCASED) {
-        return utf8proc_toupper((utf8proc_int32_t)cp) != cp;
-    }
-    if (kind == JS_REGEX_PROP_CHANGES_WHEN_CASEMAPPED) {
-        return utf8proc_tolower((utf8proc_int32_t)cp) != cp ||
-               utf8proc_toupper((utf8proc_int32_t)cp) != cp ||
-               utf8proc_totitle((utf8proc_int32_t)cp) != cp;
-    }
-    if (kind == JS_REGEX_PROP_DEFAULT_IGNORABLE_CODE_POINT) return prop && prop->ignorable;
-    if (kind == JS_REGEX_PROP_LOWERCASE) return utf8proc_islower((utf8proc_int32_t)cp);
-    if (kind == JS_REGEX_PROP_UPPERCASE) return utf8proc_isupper((utf8proc_int32_t)cp);
-    if (kind == JS_REGEX_PROP_OTHER) return js_regex_unicode_is_other_category(cat);
-    if (kind == JS_REGEX_PROP_UNASSIGNED) return cat == UTF8PROC_CATEGORY_CN;
-    if (kind == JS_REGEX_PROP_UNKNOWN_SCRIPT) {
-        return cat == UTF8PROC_CATEGORY_CN ||
-               cat == UTF8PROC_CATEGORY_CS ||
-               cat == UTF8PROC_CATEGORY_CO;
-    }
-    if (kind == JS_REGEX_PROP_LETTER) {
-        return cat == UTF8PROC_CATEGORY_LU || cat == UTF8PROC_CATEGORY_LL ||
-               cat == UTF8PROC_CATEGORY_LT || cat == UTF8PROC_CATEGORY_LM ||
-               cat == UTF8PROC_CATEGORY_LO;
-    }
-    if (kind == JS_REGEX_PROP_CASED_LETTER) {
-        return cat == UTF8PROC_CATEGORY_LU || cat == UTF8PROC_CATEGORY_LL ||
-               cat == UTF8PROC_CATEGORY_LT;
-    }
-    if (kind == JS_REGEX_PROP_UPPERCASE_LETTER) return cat == UTF8PROC_CATEGORY_LU;
-    if (kind == JS_REGEX_PROP_LOWERCASE_LETTER) return cat == UTF8PROC_CATEGORY_LL;
-    if (kind == JS_REGEX_PROP_MODIFIER_LETTER) return cat == UTF8PROC_CATEGORY_LM;
-    if (kind == JS_REGEX_PROP_OTHER_LETTER) return cat == UTF8PROC_CATEGORY_LO;
-    if (kind == JS_REGEX_PROP_MARK) {
-        return cat == UTF8PROC_CATEGORY_MN || cat == UTF8PROC_CATEGORY_MC ||
-               cat == UTF8PROC_CATEGORY_ME;
-    }
-    if (kind == JS_REGEX_PROP_NONSPACING_MARK) return cat == UTF8PROC_CATEGORY_MN;
-    if (kind == JS_REGEX_PROP_NUMBER) {
-        return cat == UTF8PROC_CATEGORY_ND || cat == UTF8PROC_CATEGORY_NL ||
-               cat == UTF8PROC_CATEGORY_NO;
-    }
-    if (kind == JS_REGEX_PROP_OTHER_NUMBER) return cat == UTF8PROC_CATEGORY_NO;
-    if (kind == JS_REGEX_PROP_PUNCTUATION) {
-        return cat == UTF8PROC_CATEGORY_PC || cat == UTF8PROC_CATEGORY_PD ||
-               cat == UTF8PROC_CATEGORY_PS || cat == UTF8PROC_CATEGORY_PE ||
-               cat == UTF8PROC_CATEGORY_PI || cat == UTF8PROC_CATEGORY_PF ||
-               cat == UTF8PROC_CATEGORY_PO;
-    }
-    if (kind == JS_REGEX_PROP_CONNECTOR_PUNCTUATION) return cat == UTF8PROC_CATEGORY_PC;
-    if (kind == JS_REGEX_PROP_DASH_PUNCTUATION) return cat == UTF8PROC_CATEGORY_PD;
-    if (kind == JS_REGEX_PROP_CLOSE_PUNCTUATION) return cat == UTF8PROC_CATEGORY_PE;
-    if (kind == JS_REGEX_PROP_INITIAL_PUNCTUATION) return cat == UTF8PROC_CATEGORY_PI;
-    if (kind == JS_REGEX_PROP_OTHER_PUNCTUATION) return cat == UTF8PROC_CATEGORY_PO;
-    if (kind == JS_REGEX_PROP_SYMBOL) {
-        return cat == UTF8PROC_CATEGORY_SM || cat == UTF8PROC_CATEGORY_SC ||
-               cat == UTF8PROC_CATEGORY_SK || cat == UTF8PROC_CATEGORY_SO;
-    }
-    if (kind == JS_REGEX_PROP_MATH_SYMBOL) return cat == UTF8PROC_CATEGORY_SM;
-    if (kind == JS_REGEX_PROP_CURRENCY_SYMBOL) return cat == UTF8PROC_CATEGORY_SC;
-    if (kind == JS_REGEX_PROP_OTHER_SYMBOL) return cat == UTF8PROC_CATEGORY_SO;
-    if (kind == JS_REGEX_PROP_FORMAT) return cat == UTF8PROC_CATEGORY_CF;
-    if (kind == JS_REGEX_PROP_CONTROL) return cat == UTF8PROC_CATEGORY_CC;
-    if (kind == JS_REGEX_PROP_SURROGATE) return cat == UTF8PROC_CATEGORY_CS;
-    if (kind == JS_REGEX_PROP_PRIVATE_USE) return cat == UTF8PROC_CATEGORY_CO;
-    if (kind == JS_REGEX_PROP_DECIMAL_NUMBER) {
-        static const struct { int first; int last; } nd_ranges[] = {
-            {0x000030, 0x000039}, {0x000660, 0x000669}, {0x0006F0, 0x0006F9},
-            {0x0007C0, 0x0007C9}, {0x000966, 0x00096F}, {0x0009E6, 0x0009EF},
-            {0x000A66, 0x000A6F}, {0x000AE6, 0x000AEF}, {0x000B66, 0x000B6F},
-            {0x000BE6, 0x000BEF}, {0x000C66, 0x000C6F}, {0x000CE6, 0x000CEF},
-            {0x000D66, 0x000D6F}, {0x000DE6, 0x000DEF}, {0x000E50, 0x000E59},
-            {0x000ED0, 0x000ED9}, {0x000F20, 0x000F29}, {0x001040, 0x001049},
-            {0x001090, 0x001099}, {0x0017E0, 0x0017E9}, {0x001810, 0x001819},
-            {0x001946, 0x00194F}, {0x0019D0, 0x0019D9}, {0x001A80, 0x001A89},
-            {0x001A90, 0x001A99}, {0x001B50, 0x001B59}, {0x001BB0, 0x001BB9},
-            {0x001C40, 0x001C49}, {0x001C50, 0x001C59}, {0x00A620, 0x00A629},
-            {0x00A8D0, 0x00A8D9}, {0x00A900, 0x00A909}, {0x00A9D0, 0x00A9D9},
-            {0x00A9F0, 0x00A9F9}, {0x00AA50, 0x00AA59}, {0x00ABF0, 0x00ABF9},
-            {0x00FF10, 0x00FF19}, {0x0104A0, 0x0104A9}, {0x010D30, 0x010D39},
-            {0x010D40, 0x010D49}, {0x011066, 0x01106F}, {0x0110F0, 0x0110F9},
-            {0x011136, 0x01113F}, {0x0111D0, 0x0111D9}, {0x0112F0, 0x0112F9},
-            {0x011450, 0x011459}, {0x0114D0, 0x0114D9}, {0x011650, 0x011659},
-            {0x0116C0, 0x0116C9}, {0x0116D0, 0x0116E3}, {0x011730, 0x011739},
-            {0x0118E0, 0x0118E9}, {0x011950, 0x011959}, {0x011BF0, 0x011BF9},
-            {0x011C50, 0x011C59}, {0x011D50, 0x011D59}, {0x011DA0, 0x011DA9},
-            {0x011F50, 0x011F59}, {0x016130, 0x016139},
-            {0x016A60, 0x016A69}, {0x016AC0, 0x016AC9}, {0x016B50, 0x016B59},
-            {0x016D70, 0x016D79}, {0x01CCF0, 0x01CCF9}, {0x01D7CE, 0x01D7FF},
-            {0x01E140, 0x01E149}, {0x01E2F0, 0x01E2F9}, {0x01E4F0, 0x01E4F9},
-            {0x01E5F1, 0x01E5FA}, {0x01E950, 0x01E959}, {0x01FBF0, 0x01FBF9},
-        };
-        for (int i = 0; i < (int)(sizeof(nd_ranges) / sizeof(nd_ranges[0])); i++) {
-            if (cp >= nd_ranges[i].first && cp <= nd_ranges[i].last) return true;
-        }
-        return false;
-    }
-    if (kind >= JS_REGEX_PROP_SCRIPT_BASE) {
-        static const JsRegexRange bengali[] = {{0x9B2,0x9B2},{0x9D7,0x9D7},{0x980,0x983},{0x985,0x98C},{0x98F,0x990},{0x993,0x9A8},{0x9AA,0x9B0},{0x9B6,0x9B9},{0x9BC,0x9C4},{0x9C7,0x9C8},{0x9CB,0x9CE},{0x9DC,0x9DD},{0x9DF,0x9E3},{0x9E6,0x9FE}};
-        static const JsRegexRange bopomofo[] = {{0x2EA,0x2EB},{0x3105,0x312F},{0x31A0,0x31BF}};
-        static const JsRegexRange cham[] = {{0xAA00,0xAA36},{0xAA40,0xAA4D},{0xAA50,0xAA59},{0xAA5C,0xAA5F}};
-        static const JsRegexRange devanagari[] = {{0x900,0x950},{0x955,0x963},{0x966,0x97F},{0xA8E0,0xA8FF},{0x11B00,0x11B09}};
-        static const JsRegexRange ethiopic[] = {{0x1258,0x1258},{0x12C0,0x12C0},{0x1200,0x1248},{0x124A,0x124D},{0x1250,0x1256},{0x125A,0x125D},{0x1260,0x1288},{0x128A,0x128D},{0x1290,0x12B0},{0x12B2,0x12B5},{0x12B8,0x12BE},{0x12C2,0x12C5},{0x12C8,0x12D6},{0x12D8,0x1310},{0x1312,0x1315},{0x1318,0x135A},{0x135D,0x137C},{0x1380,0x1399},{0x2D80,0x2D96},{0x2DA0,0x2DA6},{0x2DA8,0x2DAE},{0x2DB0,0x2DB6},{0x2DB8,0x2DBE},{0x2DC0,0x2DC6},{0x2DC8,0x2DCE},{0x2DD0,0x2DD6},{0x2DD8,0x2DDE},{0xAB01,0xAB06},{0xAB09,0xAB0E},{0xAB11,0xAB16},{0xAB20,0xAB26},{0xAB28,0xAB2E},{0x1E7E0,0x1E7E6},{0x1E7E8,0x1E7EB},{0x1E7ED,0x1E7EE},{0x1E7F0,0x1E7FE}};
-        static const JsRegexRange georgian[] = {{0x10C7,0x10C7},{0x10CD,0x10CD},{0x2D27,0x2D27},{0x2D2D,0x2D2D},{0x10A0,0x10C5},{0x10D0,0x10FA},{0x10FC,0x10FF},{0x1C90,0x1CBA},{0x1CBD,0x1CBF},{0x2D00,0x2D25}};
-        static const JsRegexRange greek[] = {{0x37F,0x37F},{0x384,0x384},{0x386,0x386},{0x38C,0x38C},{0x1DBF,0x1DBF},{0x1F59,0x1F59},{0x1F5B,0x1F5B},{0x1F5D,0x1F5D},{0x2126,0x2126},{0xAB65,0xAB65},{0x101A0,0x101A0},{0x370,0x373},{0x375,0x377},{0x37A,0x37D},{0x388,0x38A},{0x38E,0x3A1},{0x3A3,0x3E1},{0x3F0,0x3FF},{0x1D26,0x1D2A},{0x1D5D,0x1D61},{0x1D66,0x1D6A},{0x1F00,0x1F15},{0x1F18,0x1F1D},{0x1F20,0x1F45},{0x1F48,0x1F4D},{0x1F50,0x1F57},{0x1F5F,0x1F7D},{0x1F80,0x1FB4},{0x1FB6,0x1FC4},{0x1FC6,0x1FD3},{0x1FD6,0x1FDB},{0x1FDD,0x1FEF},{0x1FF2,0x1FF4},{0x1FF6,0x1FFE},{0x10140,0x1018E},{0x1D200,0x1D245}};
-        static const JsRegexRange gujarati[] = {{0xAD0,0xAD0},{0xA81,0xA83},{0xA85,0xA8D},{0xA8F,0xA91},{0xA93,0xAA8},{0xAAA,0xAB0},{0xAB2,0xAB3},{0xAB5,0xAB9},{0xABC,0xAC5},{0xAC7,0xAC9},{0xACB,0xACD},{0xAE0,0xAE3},{0xAE6,0xAF1},{0xAF9,0xAFF}};
-        static const JsRegexRange gurmukhi[] = {{0xA3C,0xA3C},{0xA51,0xA51},{0xA5E,0xA5E},{0xA01,0xA03},{0xA05,0xA0A},{0xA0F,0xA10},{0xA13,0xA28},{0xA2A,0xA30},{0xA32,0xA33},{0xA35,0xA36},{0xA38,0xA39},{0xA3E,0xA42},{0xA47,0xA48},{0xA4B,0xA4D},{0xA59,0xA5C},{0xA66,0xA76}};
-        static const JsRegexRange hiragana[] = {{0x1B132,0x1B132},{0x1F200,0x1F200},{0x3041,0x3096},{0x309D,0x309F},{0x1B001,0x1B11F},{0x1B150,0x1B152}};
-        static const JsRegexRange inherited[] = {{0x670,0x670},{0x1CED,0x1CED},{0x1CF4,0x1CF4},{0x101FD,0x101FD},{0x102E0,0x102E0},{0x1133B,0x1133B},{0x300,0x36F},{0x485,0x486},{0x64B,0x655},{0x951,0x954},{0x1AB0,0x1ACE},{0x1CD0,0x1CD2},{0x1CD4,0x1CE0},{0x1CE2,0x1CE8},{0x1CF8,0x1CF9},{0x1DC0,0x1DFF},{0x200C,0x200D},{0x20D0,0x20F0},{0x302A,0x302D},{0x3099,0x309A},{0xFE00,0xFE0F},{0xFE20,0xFE2D},{0x1CF00,0x1CF2D},{0x1CF30,0x1CF46},{0x1D167,0x1D169},{0x1D17B,0x1D182},{0x1D185,0x1D18B},{0x1D1AA,0x1D1AD},{0xE0100,0xE01EF}};
-        static const JsRegexRange kannada[] = {{0xC80,0xC8C},{0xC8E,0xC90},{0xC92,0xCA8},{0xCAA,0xCB3},{0xCB5,0xCB9},{0xCBC,0xCC4},{0xCC6,0xCC8},{0xCCA,0xCCD},{0xCD5,0xCD6},{0xCDD,0xCDE},{0xCE0,0xCE3},{0xCE6,0xCEF},{0xCF1,0xCF3}};
-        static const JsRegexRange khmer[] = {{0x1780,0x17DD},{0x17E0,0x17E9},{0x17F0,0x17F9},{0x19E0,0x19FF}};
-        static const JsRegexRange sinhala[] = {{0xDBD,0xDBD},{0xDCA,0xDCA},{0xDD6,0xDD6},{0xD81,0xD83},{0xD85,0xD96},{0xD9A,0xDB1},{0xDB3,0xDBB},{0xDC0,0xDC6},{0xDCF,0xDD4},{0xDD8,0xDDF},{0xDE6,0xDEF},{0xDF2,0xDF4},{0x111E1,0x111F4}};
-        static const JsRegexRange tamil[] = {{0xB9C,0xB9C},{0xBD0,0xBD0},{0xBD7,0xBD7},{0x11FFF,0x11FFF},{0xB82,0xB83},{0xB85,0xB8A},{0xB8E,0xB90},{0xB92,0xB95},{0xB99,0xB9A},{0xB9E,0xB9F},{0xBA3,0xBA4},{0xBA8,0xBAA},{0xBAE,0xBB9},{0xBBE,0xBC2},{0xBC6,0xBC8},{0xBCA,0xBCD},{0xBE6,0xBFA},{0x11FC0,0x11FF1}};
-        static const JsRegexRange telugu[] = {{0xC5D,0xC5D},{0xC00,0xC0C},{0xC0E,0xC10},{0xC12,0xC28},{0xC2A,0xC39},{0xC3C,0xC44},{0xC46,0xC48},{0xC4A,0xC4D},{0xC55,0xC56},{0xC58,0xC5A},{0xC60,0xC63},{0xC66,0xC6F},{0xC77,0xC7F}};
-        static const JsRegexRange thai[] = {{0xE01,0xE3A},{0xE40,0xE5B}};
-        static const JsRegexRange tibetan[] = {{0xF00,0xF47},{0xF49,0xF6C},{0xF71,0xF97},{0xF99,0xFBC},{0xFBE,0xFCC},{0xFCE,0xFD4},{0xFD9,0xFDA}};
-        static const JsRegexRange toto[] = {{0x1E290,0x1E2AE}};
-        static const JsRegexRange ahom[] = {{0x11700,0x1171A},{0x1171D,0x1172B},{0x11730,0x11746}};
-        static const JsRegexRange greek_ext[] = {{0xB7,0xB7},{0x300,0x301},{0x304,0x304},{0x306,0x306},{0x308,0x308},{0x313,0x313},{0x342,0x342},{0x345,0x345},{0x374,0x374},{0x37F,0x37F},{0x384,0x384},{0x386,0x386},{0x38C,0x38C},{0x1F59,0x1F59},{0x1F5B,0x1F5B},{0x1F5D,0x1F5D},{0x205D,0x205D},{0x2126,0x2126},{0xAB65,0xAB65},{0x101A0,0x101A0},{0x370,0x377},{0x37A,0x37D},{0x388,0x38A},{0x38E,0x3A1},{0x3A3,0x3E1},{0x3F0,0x3FF},{0x1D26,0x1D2A},{0x1D5D,0x1D61},{0x1D66,0x1D6A},{0x1DBF,0x1DC1},{0x1F00,0x1F15},{0x1F18,0x1F1D},{0x1F20,0x1F45},{0x1F48,0x1F4D},{0x1F50,0x1F57},{0x1F5F,0x1F7D},{0x1F80,0x1FB4},{0x1FB6,0x1FC4},{0x1FC6,0x1FD3},{0x1FD6,0x1FDB},{0x1FDD,0x1FEF},{0x1FF2,0x1FF4},{0x1FF6,0x1FFE},{0x10140,0x1018E},{0x1D200,0x1D245}};
-        static const JsRegexRange mongolian[] = {{0x1804,0x1804},{0x1800,0x1801},{0x1806,0x1819},{0x1820,0x1878},{0x1880,0x18AA},{0x11660,0x1166C}};
-        static const JsRegexRange malayalam[] = {{0xD00,0xD0C},{0xD0E,0xD10},{0xD12,0xD44},{0xD46,0xD48},{0xD4A,0xD4F},{0xD54,0xD63},{0xD66,0xD7F}};
-        static const JsRegexRange lisu[] = {{0x11FB0,0x11FB0},{0xA4D0,0xA4FF}};
-        static const JsRegexRange lao[] = {{0xE84,0xE84},{0xEA5,0xEA5},{0xEC6,0xEC6},{0xE81,0xE82},{0xE86,0xE8A},{0xE8C,0xEA3},{0xEA7,0xEBD},{0xEC0,0xEC4},{0xEC8,0xECE},{0xED0,0xED9},{0xEDC,0xEDF}};
-        static const JsRegexRange katakana[] = {{0x1B000,0x1B000},{0x1B155,0x1B155},{0x30A1,0x30FA},{0x30FD,0x30FF},{0x31F0,0x31FF},{0x32D0,0x32FE},{0x3300,0x3357},{0xFF66,0xFF6F},{0xFF71,0xFF9D},{0x1AFF0,0x1AFF3},{0x1AFF5,0x1AFFB},{0x1AFFD,0x1AFFE},{0x1B120,0x1B122},{0x1B164,0x1B167}};
-        static const JsRegexRange newa[] = {{0x11400,0x1145B},{0x1145D,0x11461}};
-        static const JsRegexRange oriya[] = {{0xB01,0xB03},{0xB05,0xB0C},{0xB0F,0xB10},{0xB13,0xB28},{0xB2A,0xB30},{0xB32,0xB33},{0xB35,0xB39},{0xB3C,0xB44},{0xB47,0xB48},{0xB4B,0xB4D},{0xB55,0xB57},{0xB5C,0xB5D},{0xB5F,0xB63},{0xB66,0xB77}};
-        static const JsRegexRange modi[] = {{0x11600,0x11644},{0x11650,0x11659}};
-        const JsRegexRange* ranges = NULL;
-        int count = 0;
-        switch (kind - JS_REGEX_PROP_SCRIPT_BASE) {
-        case 1: ranges = bengali; count = sizeof(bengali) / sizeof(bengali[0]); break;
-        case 2: ranges = bopomofo; count = sizeof(bopomofo) / sizeof(bopomofo[0]); break;
-        case 3: ranges = cham; count = sizeof(cham) / sizeof(cham[0]); break;
-        case 4: ranges = devanagari; count = sizeof(devanagari) / sizeof(devanagari[0]); break;
-        case 5: ranges = ethiopic; count = sizeof(ethiopic) / sizeof(ethiopic[0]); break;
-        case 6: ranges = georgian; count = sizeof(georgian) / sizeof(georgian[0]); break;
-        case 7: ranges = greek; count = sizeof(greek) / sizeof(greek[0]); break;
-        case 8: ranges = gujarati; count = sizeof(gujarati) / sizeof(gujarati[0]); break;
-        case 9: ranges = gurmukhi; count = sizeof(gurmukhi) / sizeof(gurmukhi[0]); break;
-        case 10: return js_regexp_is_han_cp((uint32_t)cp);
-        case 11: ranges = hiragana; count = sizeof(hiragana) / sizeof(hiragana[0]); break;
-        case 12: ranges = inherited; count = sizeof(inherited) / sizeof(inherited[0]); break;
-        case 13: ranges = kannada; count = sizeof(kannada) / sizeof(kannada[0]); break;
-        case 14: ranges = khmer; count = sizeof(khmer) / sizeof(khmer[0]); break;
-        case 15: ranges = sinhala; count = sizeof(sinhala) / sizeof(sinhala[0]); break;
-        case 16: ranges = tamil; count = sizeof(tamil) / sizeof(tamil[0]); break;
-        case 17: ranges = telugu; count = sizeof(telugu) / sizeof(telugu[0]); break;
-        case 18: ranges = thai; count = sizeof(thai) / sizeof(thai[0]); break;
-        case 19: ranges = tibetan; count = sizeof(tibetan) / sizeof(tibetan[0]); break;
-        case 20: ranges = toto; count = sizeof(toto) / sizeof(toto[0]); break;
-        case 21: ranges = ahom; count = sizeof(ahom) / sizeof(ahom[0]); break;
-        case 22: ranges = greek_ext; count = sizeof(greek_ext) / sizeof(greek_ext[0]); break;
-        case 23: ranges = mongolian; count = sizeof(mongolian) / sizeof(mongolian[0]); break;
-        case 24: ranges = malayalam; count = sizeof(malayalam) / sizeof(malayalam[0]); break;
-        case 25: ranges = lisu; count = sizeof(lisu) / sizeof(lisu[0]); break;
-        case 26: ranges = lao; count = sizeof(lao) / sizeof(lao[0]); break;
-        case 27: ranges = katakana; count = sizeof(katakana) / sizeof(katakana[0]); break;
-        case 28: ranges = newa; count = sizeof(newa) / sizeof(newa[0]); break;
-        case 29: ranges = oriya; count = sizeof(oriya) / sizeof(oriya[0]); break;
-        case 30: ranges = modi; count = sizeof(modi) / sizeof(modi[0]); break;
-        default: return false;
-        }
-        return js_regex_range_contains(ranges, count, cp);
-    }
-    return false;
-}
-
-static bool js_regex_match_special_property(int special_kind, const char* input, int input_len,
-                                            int start_pos, re2::StringPiece* matches, int num_groups) {
-    if (!input || input_len <= 0 || start_pos < 0 || start_pos > input_len) {
-        return false;
-    }
-    bool search_mode = false;
-    int raw_kind = special_kind;
-    if (raw_kind >= JS_REGEX_PROP_SEARCH_MODE) {
-        search_mode = true;
-        raw_kind -= JS_REGEX_PROP_SEARCH_MODE;
-    } else if (raw_kind <= -JS_REGEX_PROP_SEARCH_MODE) {
-        search_mode = true;
-        raw_kind += JS_REGEX_PROP_SEARCH_MODE;
-    }
-    bool negate = raw_kind < 0;
-    int kind = negate ? -raw_kind : raw_kind;
-
-    if (search_mode) {
-        // A bare property/class escape searches from lastIndex.  Its boolean
-        // fast path already has this behavior; exec must retain the matched
-        // code-point span for the shared RegExp protocol.
-        int pos = start_pos;
-        while (pos < input_len) {
-            int candidate = pos;
-            int cp = js_regex_decode_utf8_permissive(input, input_len, &pos);
-            bool contains = js_regex_special_property_contains(kind, cp);
-            if (negate ? !contains : contains) {
-                if (num_groups > 0) {
-                    matches[0] = re2::StringPiece(input + candidate,
-                        pos - candidate);
-                }
-                return true;
-            }
-        }
-        return false;
-    }
-
-    if (start_pos != 0) return false;
-    int pos = 0;
-    while (pos < input_len) {
-        int cp = js_regex_decode_utf8_permissive(input, input_len, &pos);
-        bool contains = js_regex_special_property_contains(kind, cp);
-        if (negate ? contains : !contains) return false;
-    }
-    if (num_groups > 0) matches[0] = re2::StringPiece(input, input_len);
-    return true;
-}
-
-// Permanent RE2 compilation cache — survives pool/batch resets within a process.
-// Keyed by FNV-1a content hash of pattern+flags. Only caches direct patterns.
-// Eliminates repeated recompilation of huge regex literals (e.g. UnicodeIDStart/Continue)
-// across test boundaries in batch mode.
-struct Re2PermanentEntry {
-    re2::RE2* re2;              // new-allocated, never freed
-    bool global, ignore_case, multiline, sticky, dot_all, has_unicode;
-    bool has_unicode_sets;      // Js54: /v flag
-    bool has_indices;
-    char* canonical_flags;      // new-allocated, never freed
-    int canonical_flags_len;
-    int source_len;             // length check for collision detection
-};
-typedef std::unordered_map<uint64_t, Re2PermanentEntry> JsRegexPermanentCache;
-
-static JsRegexPermanentCache* js_regex_permanent_cache_get(bool create) {
-    if (!js_active_runtime_state) return NULL;
-    JsRegexPermanentCache* cache =
-        (JsRegexPermanentCache*)js_runtime_state.regex_permanent_cache;
-    if (!cache && create) {
-        cache = new JsRegexPermanentCache();
-        js_runtime_state.regex_permanent_cache = cache;
-    }
-    return cache;
-}
-
-#define g_re2_permanent_cache (*js_regex_permanent_cache_get(true))
-
-static bool js_regex_permanent_cache_contains_re2(re2::RE2* re) {
-    if (!re) return false;
-    JsRegexPermanentCache* cache = js_regex_permanent_cache_get(false);
-    if (!cache) return false;
-    for (auto it = cache->begin(); it != cache->end(); ++it) {
-        if (it->second.re2 == re) return true;
-    }
-    return false;
-}
-
-extern "C" void js_runtime_regex_cache_destroy_context(JsRuntimeState* state) {
-    if (!state) return;
-    JsRegexCompileCache* compile_cache =
-        (JsRegexCompileCache*)state->regex_compile_cache;
-    if (compile_cache) {
-        for (auto it = compile_cache->begin(); it != compile_cache->end(); ++it) {
-            js_regex_cache_entry_release_native(&it->second);
-        }
-        delete compile_cache;
-        state->regex_compile_cache = NULL;
-    }
-    JsRegexPermanentCache* permanent_cache =
-        (JsRegexPermanentCache*)state->regex_permanent_cache;
-    if (permanent_cache) {
-        for (auto it = permanent_cache->begin(); it != permanent_cache->end(); ++it) {
-            delete it->second.re2;
-            delete[] it->second.canonical_flags;
-        }
-        delete permanent_cache;
-        state->regex_permanent_cache = NULL;
-    }
-}
-
-// Content-based hash for permanent cache — valid across batch resets (uses string content, not pointers)
-static inline uint64_t js_regex_content_hash(const char* pat, int plen, const char* flg, int flen) {
-    uint64_t h = hash_fnv1a_64_extend(HASH_FNV1A_64_OFFSET_BASIS, pat,
-        plen > 0 ? (size_t)plen : 0);
-    h ^= 0xFFFFFFFFFFFFFFFFULL; // separator
-    return hash_fnv1a_64_extend(h, flg, flen > 0 ? (size_t)flen : 0);
-}
-
-// Helper: get the correct number of capturing groups for output.
-static int js_regex_num_groups(JsRegexData* rd) {
-    if (rd->special_property_kind != 0) return 1;
-    if (rd->simple_class.kind != JS_REGEX_SIMPLE_CLASS_NONE) return 1;
-    if (rd->literal_fast) return 1;
-    if (rd->bt) return js_bt_group_count(rd->bt) + 1; // +1 for full match
-    return rd->re2->NumberOfCapturingGroups() + 1;
-}
-
-enum JsRegexMatchResult {
-    JS_REGEX_MATCH_NO_MATCH = 0,
-    JS_REGEX_MATCH_FOUND = 1,
-    JS_REGEX_MATCH_RESOURCE_ERROR = -1,
-};
-
-// Match with the backtracker for routed patterns, otherwise direct RE2.
-// Resource exhaustion remains distinct from no match so callers do not lie about results.
-static JsRegexMatchResult js_regex_match_internal(JsRegexData* rd, const char* input, int input_len,
-                                                   int start_pos, re2::RE2::Anchor anchor,
-                                                   re2::StringPiece* matches, int num_groups) {
-    if (rd->special_property_kind != 0) {
-        return js_regex_match_special_property(rd->special_property_kind, input, input_len,
-                                               start_pos, matches, num_groups) ?
-            JS_REGEX_MATCH_FOUND : JS_REGEX_MATCH_NO_MATCH;
-    }
-    if (rd->simple_class.kind != JS_REGEX_SIMPLE_CLASS_NONE) {
-        int start = 0, end = 0;
-        if (!js_regex_match_simple_class(&rd->simple_class, input, input_len, start_pos,
-                anchor == re2::RE2::ANCHOR_START, &start, &end)) return JS_REGEX_MATCH_NO_MATCH;
-        if (num_groups > 0) matches[0] = re2::StringPiece(input + start, end - start);
-        return JS_REGEX_MATCH_FOUND;
-    }
-    if (rd->literal_fast) {
-        if (start_pos < 0 || start_pos > input_len) return JS_REGEX_MATCH_NO_MATCH;
-        int pat_len = rd->literal_pattern_len;
-        const char* found = NULL;
-        if (anchor == re2::RE2::ANCHOR_START) {
-            if (start_pos + pat_len <= input_len &&
-                memcmp(input + start_pos, rd->literal_pattern, pat_len) == 0) {
-                found = input + start_pos;
-            }
-        } else {
-            // one candidate scan instead of memcmp at every position (the loop
-            // T28-5 removed from Lambda's split/replace/find)
-            size_t at = str_find(input + start_pos, (size_t)(input_len - start_pos),
-                                 rd->literal_pattern, (size_t)pat_len);
-            if (at != STR_NPOS) found = input + start_pos + at;
-        }
-        if (!found) return JS_REGEX_MATCH_NO_MATCH;
-        if (num_groups > 0) matches[0] = re2::StringPiece(found, pat_len);
-        return JS_REGEX_MATCH_FOUND;
-    }
-    if (rd->bt) {
-        // spec backtracking matcher for backref / hard-lookbehind patterns
-        JsRegexScratch<int> starts_buf(num_groups), ends_buf(num_groups);
-        int* starts = starts_buf.slots; int* ends = ends_buf.slots;
-        bool anchor_start = (anchor == re2::RE2::ANCHOR_START);
-        int result = js_bt_exec(rd->bt, input, input_len, start_pos, anchor_start,
-                                starts, ends, num_groups);
-        if (result == JS_BT_EXEC_RESOURCE_EXHAUSTED ||
-            result == JS_BT_EXEC_ALLOCATION_FAILURE) return JS_REGEX_MATCH_RESOURCE_ERROR;
-        if (result != JS_BT_EXEC_MATCH) return JS_REGEX_MATCH_NO_MATCH;
-        for (int i = 0; i < num_groups; i++) {
-            if (starts[i] >= 0 && ends[i] >= starts[i]) {
-                matches[i] = re2::StringPiece(input + starts[i], ends[i] - starts[i]);
-            } else {
-                matches[i] = re2::StringPiece();
-            }
-        }
-        return JS_REGEX_MATCH_FOUND;
-    }
-    // direct RE2 match (the routing scan already excluded assertions)
-    return rd->re2->Match(re2::StringPiece(input, input_len), start_pos, input_len,
-                          anchor, matches, num_groups) ?
-        JS_REGEX_MATCH_FOUND : JS_REGEX_MATCH_NO_MATCH;
-}
-
-static bool js_regex_pattern_group_is_capturing(const std::string& pattern, int pos) {
-    if (pos < 0 || pos >= (int)pattern.size() || pattern[pos] != '(') return false;
-    if (pos + 1 >= (int)pattern.size()) return false;
-    if (pattern[pos + 1] != '?') return true;
-    if (pos + 3 < (int)pattern.size() && pattern[pos + 1] == '?' &&
-        pattern[pos + 2] == '<' && pattern[pos + 3] != '=' && pattern[pos + 3] != '!') {
-        return true;
-    }
-    if (pos + 4 < (int)pattern.size() && pattern[pos + 1] == '?' &&
-        pattern[pos + 2] == 'P' && pattern[pos + 3] == '<') {
-        return true;
-    }
-    return false;
-}
-
-static bool js_regex_pattern_has_quantifier_after(const std::string& pattern, int pos) {
-    if (pos < 0 || pos >= (int)pattern.size()) return false;
-    char ch = pattern[pos];
-    return ch == '*' || ch == '+' || ch == '?' || ch == '{';
-}
-
-static void js_regex_reset_stale_repeated_captures(JsRegexData* rd,
-        re2::StringPiece* matches, int num_groups) {
-    if (!rd || !rd->re2 || num_groups <= 1) return;
-    const std::string& pattern = rd->re2->pattern();
-    if (pattern.empty()) return;
-
-    struct RegexGroupInfo {
-        int parent;
-        bool repeated;
-    };
-    if (pattern.size() >= (size_t)INT_MAX || num_groups <= 1) return;
-    int group_capacity = num_groups;
-    int stack_capacity = (int)pattern.size() + 1;
-    // Group facts and nesting positions use the same growable scratch carrier.
-    // The former paired 256-slot arrays stopped clearing a late repeated child.
-    JsRegexScratch<RegexGroupInfo> groups_buf(group_capacity);
-    JsRegexScratch<int> stack_buf(stack_capacity);
-    if (groups_buf.count != group_capacity || stack_buf.count != stack_capacity) {
-        log_error("js-regex repeated-capture analysis: cannot retain pattern facts");
-        return;
-    }
-    RegexGroupInfo* groups = groups_buf.slots;
-    int* stack = stack_buf.slots;
-    for (int i = 0; i < group_capacity; i++) {
-        groups[i].parent = 0;
-        groups[i].repeated = false;
-    }
-    int stack_depth = 0;
-    int group_count = 0;
-    bool in_class = false;
-
-    for (int i = 0; i < (int)pattern.size(); i++) {
-        char ch = pattern[i];
-        if (ch == '\\' && i + 1 < (int)pattern.size()) {
-            i++;
-            continue;
-        }
-        if (ch == '[' && !in_class) {
-            in_class = true;
-            continue;
-        }
-        if (ch == ']' && in_class) {
-            in_class = false;
-            continue;
-        }
-        if (in_class) continue;
-
-        if (ch == '(') {
-            int idx = 0;
-            if (js_regex_pattern_group_is_capturing(pattern, i)) {
-                if (group_count + 1 >= group_capacity ||
-                        stack_depth >= stack_capacity) {
-                    log_error("js-regex repeated-capture analysis: pattern facts exceed capacity");
-                    return;
-                }
-                group_count++;
-                idx = group_count;
-                groups[idx].parent = stack_depth > 0 ? stack[stack_depth - 1] : 0;
-                groups[idx].repeated = false;
-            }
-            if (stack_depth >= stack_capacity) {
-                log_error("js-regex repeated-capture analysis: nesting exceeds capacity");
-                return;
-            }
-            stack[stack_depth++] = idx;
-        } else if (ch == ')' && stack_depth > 0) {
-            int idx = stack[--stack_depth];
-            if (idx > 0 && idx < group_capacity) {
-                groups[idx].repeated = js_regex_pattern_has_quantifier_after(pattern, i + 1);
-            }
-        }
-    }
-
-    int max_group = group_count + 1;
-    if (max_group > num_groups) max_group = num_groups;
-    for (int parent = 1; parent < max_group; parent++) {
-        if (!groups[parent].repeated || !matches[parent].data()) continue;
-        const char* parent_start = matches[parent].data();
-        const char* parent_end = parent_start + matches[parent].size();
-        for (int child = 1; child < max_group; child++) {
-            if (child == parent || !matches[child].data()) continue;
-            int ancestor = groups[child].parent;
-            bool inside_parent = false;
-            while (ancestor > 0 && ancestor < group_capacity) {
-                if (ancestor == parent) {
-                    inside_parent = true;
-                    break;
-                }
-                ancestor = groups[ancestor].parent;
-            }
-            if (!inside_parent) continue;
-            const char* child_start = matches[child].data();
-            const char* child_end = child_start + matches[child].size();
-            if (child_start < parent_start || child_end > parent_end) {
-                matches[child] = re2::StringPiece();
-            }
-        }
-    }
-}
-
-static bool js_regex_try_make_literal_fast(const char* pattern, int pattern_len,
-                                           const char* flags, int flags_len,
-                                           char** literal_out, int* literal_len_out) {
-    if (literal_out) *literal_out = NULL;
-    if (literal_len_out) *literal_len_out = 0;
-    if (!pattern || pattern_len <= 0 || !literal_out || !literal_len_out) return false;
-    for (int i = 0; i < flags_len; i++) {
-        char f = flags[i];
-        if (f != 'g' && f != 'y') return false;
-    }
-    char* literal = (char*)pool_calloc(js_input->pool, pattern_len + 1);
-    int literal_len = 0;
-    for (int i = 0; i < pattern_len; i++) {
-        unsigned char c = (unsigned char)pattern[i];
-        if (c < 0x20 || c == 0x7F) return false;
-        if (c == '\\') {
-            if (i + 1 >= pattern_len) return false;
-            unsigned char next = (unsigned char)pattern[++i];
-            if (next < 0x20 || next == 0x7F) return false;
-            if (next < 0x80) {
-                switch (next) {
-                case '0': case '1': case '2': case '3': case '4':
-                case '5': case '6': case '7': case '8': case '9':
-                case 'b': case 'B': case 'c': case 'd': case 'D':
-                case 'f': case 'k': case 'n': case 'p': case 'P':
-                case 'r': case 's': case 'S': case 't': case 'u':
-                case 'v': case 'w': case 'W': case 'x':
-                    return false;
-                default:
-                    literal[literal_len++] = (char)next;
-                    continue;
-                }
-            }
-            literal[literal_len++] = (char)next;
-            while (i + 1 < pattern_len && (((unsigned char)pattern[i + 1] & 0xC0) == 0x80)) {
-                literal[literal_len++] = pattern[++i];
-            }
-            continue;
-        }
-        switch (c) {
-        case '^': case '$': case '.': case '*': case '+': case '?':
-        case '(': case ')': case '[': case ']': case '{': case '}': case '|':
-            return false;
-        default:
-            literal[literal_len++] = (char)c;
-            break;
-        }
-    }
-    literal[literal_len] = '\0';
-    *literal_out = literal;
-    *literal_len_out = literal_len;
-    return true;
-}
-
-static bool js_regex_re2_group_name_needs_alias(const char* name, int name_len) {
-    if (!name || name_len <= 0) return true;
-    unsigned char first = (unsigned char)name[0];
-    if (first < 0x80 && !((first >= 'A' && first <= 'Z') ||
-                          (first >= 'a' && first <= 'z') ||
-                          first == '_')) {
-        return true;
-    }
-    for (int i = 0; i < name_len; i++) {
-        unsigned char ch = (unsigned char)name[i];
-        if (ch < 0x80 && !((ch >= 'A' && ch <= 'Z') ||
-                           (ch >= 'a' && ch <= 'z') ||
-                           (ch >= '0' && ch <= '9') ||
-                           ch == '_')) {
-            return true;
-        }
-        // ZWNJ (U+200C, E2 80 8C) and ZWJ (U+200D, E2 80 8D) are valid in JS
-        // IdentifierPart but RE2 rejects them in capture names — force an alias.
-        if (ch == 0xE2 && i + 2 < name_len &&
-            (unsigned char)name[i + 1] == 0x80 &&
-            ((unsigned char)name[i + 2] == 0x8C || (unsigned char)name[i + 2] == 0x8D)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool js_regex_pattern_has_re2_name_alias(const char* pattern, int pattern_len) {
-    if (!pattern || pattern_len <= 0) return false;
-    bool in_class = false;
-    for (int i = 0; i + 3 < pattern_len; i++) {
-        unsigned char ch = (unsigned char)pattern[i];
-        if (ch == '\\') { i++; continue; }
-        if (ch == '[') { in_class = true; continue; }
-        if (ch == ']' && in_class) { in_class = false; continue; }
-        if (in_class || ch != '(' || pattern[i + 1] != '?' || pattern[i + 2] != '<') continue;
-        if (pattern[i + 3] == '=' || pattern[i + 3] == '!') continue;
-        int name_start = i + 3;
-        int name_end = name_start;
-        while (name_end < pattern_len && pattern[name_end] != '>') name_end++;
-        if (name_end >= pattern_len) return false;
-        if (js_regex_re2_group_name_needs_alias(pattern + name_start, name_end - name_start)) return true;
-        i = name_end;
-    }
-    return false;
-}
-
-static bool js_regex_pattern_has_surrogate_unit(const char* pattern, int pattern_len) {
-    if (!pattern || pattern_len <= 0) return false;
-    for (int i = 0; i < pattern_len; i++) {
-        unsigned char ch = (unsigned char)pattern[i];
-        if (ch == 0xED && i + 2 < pattern_len) {
-            unsigned char b1 = (unsigned char)pattern[i + 1];
-            unsigned char b2 = (unsigned char)pattern[i + 2];
-            if (b1 >= 0xA0 && b1 <= 0xBF && b2 >= 0x80 && b2 <= 0xBF) return true;
-        }
-        if (ch != '\\') continue;
-        if (i + 1 < pattern_len && pattern[i + 1] == '\\') { i++; continue; }
-        if (i + 5 >= pattern_len || pattern[i + 1] != 'u') continue;
-        int value = 0;
-        bool all_hex = true;
-        for (int j = i + 2; j < i + 6; j++) {
-            int hv = str_hex_val(pattern[j]);
-            if (hv < 0) { all_hex = false; break; }
-            value = (value << 4) | hv;
-        }
-        if (all_hex && value >= 0xD800 && value <= 0xDFFF) return true;
-        i++;
-    }
-    return false;
-}
-
-static bool js_regex_pattern_has_dot_atom(const char* pattern, int pattern_len) {
-    if (!pattern || pattern_len <= 0) return false;
-    bool in_class = false;
-    for (int i = 0; i < pattern_len; i++) {
-        unsigned char ch = (unsigned char)pattern[i];
-        if (ch == '\\') {
-            if (i + 1 < pattern_len) i++;
-            continue;
-        }
-        if (ch == '[' && !in_class) {
-            in_class = true;
-            continue;
-        }
-        if (ch == ']' && in_class) {
-            in_class = false;
-            continue;
-        }
-        if (ch == '.' && !in_class) return true;
-    }
-    return false;
-}
-
-static const char* js_regex_original_group_name(JsRegexData* rd, const char* re2_name,
-                                                int re2_len, int* out_len) {
-    if (out_len) *out_len = re2_len;
-    if (!rd || !re2_name || rd->named_alias_count <= 0) return re2_name;
-    for (int i = 0; i < rd->named_alias_count; i++) {
-        const JsRegexNameAlias* alias = &rd->named_aliases[i];
-        if (alias->re2_len == re2_len &&
-            memcmp(alias->re2_name, re2_name, re2_len) == 0) {
-            if (out_len) *out_len = alias->js_len;
-            return alias->js_name;
-        }
-    }
-    return re2_name;
-}
-
-static Item js_try_fast_replace_non_whitespace(Item regex, Item str, Item replacement,
-                                               JsRegexData* rd, bool replacement_is_func);
-static String* js_regex_escape_source(const char* source, int source_len);
-
-// v90: Get RegExp.prototype for setting __proto__ on regex instances
-static Item js_get_regexp_prototype() {
-    Item ctor = js_get_constructor(js_name_item("RegExp", 6));
-    if (get_type_id(ctor) == LMD_TYPE_FUNC) {
-        return js_get_name_key(ctor, "prototype", 9);
-    }
-    return ItemNull;
-}
-
-static void js_regex_put_fresh(Item obj, const char* key, int key_len, Item value) {
-    if (get_type_id(obj) != LMD_TYPE_MAP || !obj.map || !js_input) return;
-    map_put_heap(obj.map, heap_create_name(key, key_len), value, js_input);
-}
-
-static Item js_new_regexp_carrier(TypeMap* type) {
-    JsRegExpMapCarrier* carrier = (JsRegExpMapCarrier*)heap_calloc(
-        sizeof(JsRegExpMapCarrier), LMD_TYPE_MAP);
-    if (!carrier || !type) return ItemError;
-    carrier->base.type_id = LMD_TYPE_MAP;
-    carrier->base.map_kind = MAP_KIND_REGEXP;
-    carrier->base.type = type;
-    carrier->base.data = NULL;
-    carrier->base.data_cap = 0;
-    carrier->payload = NULL;
-    carrier->virtual_property_overrides = 0;
-    RootFrame roots(1);
-    Rooted<Item> carrier_root(roots, (Item){.map = &carrier->base});
-    int data_cap = js_typemap_storage_capacity(type);
-    if (data_cap < 0) return ItemError;
-    void* data = heap_data_calloc(data_cap);
-    Map* rooted_map = carrier_root.get().map;
-    if (!data || !rooted_map) return ItemError;
-    // cached RegExp shapes already contain fixed slots; the carrier must own
-    // a matching data zone before fn_map_set writes the first initialized slot.
-    rooted_map->data = data;
-    rooted_map->data_cap = data_cap;
-    return carrier_root.get();
-}
-
-static Item js_new_dynamic_regexp_object(bool* uses_cached_shape) {
-    if (uses_cached_shape) *uses_cached_shape = false;
-    TypeMap* cached_shape = (TypeMap*)g_regex_instance_shape;
-    TypeMap* type = cached_shape && typemap_ptr_is_plausible(cached_shape)
-        ? cached_shape : js_object_type_for_class(JS_CLASS_REGEXP);
-    if (cached_shape && typemap_ptr_is_plausible(cached_shape)) {
-        if (uses_cached_shape) *uses_cached_shape = true;
-    }
-    return js_new_regexp_carrier(type);
-}
-
-static Item js_new_regexp_instance(bool dynamic_instance, bool* uses_cached_shape) {
-    if (dynamic_instance) return js_new_dynamic_regexp_object(uses_cached_shape);
-    if (uses_cached_shape) *uses_cached_shape = false;
-    return js_new_regexp_carrier(js_object_type_for_class(JS_CLASS_REGEXP));
-}
-
-static void js_regex_publish_instance_shape(Item obj) {
-    if (g_regex_instance_shape || get_type_id(obj) != LMD_TYPE_MAP || !obj.map) return;
-    TypeMap* shape = (TypeMap*)obj.map->type;
-    if (!shape || !typemap_ptr_is_plausible(shape) || shape == &EmptyMap) return;
-    // The first instance carries the final field types and descriptors.
-    // Publishing only this sealed layout prevents later instances from
-    // cloning pool-owned shape metadata while their slots are initialized.
-    shape->is_private_clone = false;
-    shape->is_shared_constructor_shape = true;
-    shape->is_transition_shared_shape = false;
-    g_regex_instance_shape = shape;
-}
-
-static void js_regex_initialize_own_property(Item obj, Item key, Item value,
-        bool uses_cached_shape) {
-    // Construction publishes no observable receiver until all standard own
-    // fields exist. Direct storage avoids treating those fields as user
-    // overrides of RegExp.prototype's virtual accessors (D7.2.2).
-    if (uses_cached_shape) {
-        fn_map_set(obj, key, value);
-        return;
-    }
-    js_define_own_key_storage(obj, key, value);
-}
-
-static void js_regex_set_cached_property(Item obj, const char* key, int key_len,
-        Item value, bool writable, bool configurable, bool dynamic_instance,
-        bool uses_cached_shape) {
-    RootFrame roots(2);
-    Rooted<Item> object_root(roots, obj);
-    Rooted<Item> key_root(roots, js_name_item(key, key_len));
-    if (dynamic_instance) {
-        js_regex_initialize_own_property(object_root.get(), key_root.get(), value,
-            uses_cached_shape);
-    } else {
-        js_regex_put_fresh(object_root.get(), key, key_len, value);
-    }
-    if (dynamic_instance && uses_cached_shape) return;
-    // The cached-literal path used to create the visible descriptors lazily,
-    // so every eval rebuilt a private shape.  Dynamic literals share the same
-    // spec descriptors as the general RegExp constructor before publication.
-    if (dynamic_instance && !writable) {
-        js_mark_non_writable(object_root.get(), key_root.get());
-    }
-    js_mark_non_enumerable(object_root.get(), key_root.get());
-    if (!configurable) js_mark_non_configurable(object_root.get(), key_root.get());
-}
-
-static Item js_regex_build_object(JsRegexData* rd, bool dynamic_instance,
-        const char* source, int source_len, const char* canonical_flags,
-        int flags_len, bool dot_all, bool has_unicode_sets,
-        const char* original_flags, int original_flags_len) {
-    RootFrame roots(4);
-    bool uses_cached_shape = false;
-    Rooted<Item> regex_obj_root(roots,
-        js_new_regexp_instance(dynamic_instance, &uses_cached_shape));
-    JsRegExpMapCarrier* carrier = (JsRegExpMapCarrier*)regex_obj_root.get().map;
-    carrier->payload = rd;
-    // js_create_regex[_literal] already copied both original spans into the Input pool.
-    carrier->original_source = source;
-    carrier->original_source_len = source_len;
-    carrier->original_flags = original_flags;
-    carrier->original_flags_len = original_flags_len;
-    // Property construction can collect; retain the receiver and both values
-    // instead of reusing a stale pre-collection map address (D6.3).
-    Rooted<Item> source_root(roots, (Item){.item = s2it(js_regex_escape_source(
-        source, source_len))});
-    Rooted<Item> flags_root(roots, js_name_item(canonical_flags, flags_len));
-    js_regex_set_cached_property(regex_obj_root.get(), "source", 6,
-        source_root.get(), false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "flags", 5,
-        flags_root.get(), false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "global", 6,
-        (Item){.item = b2it(rd->global ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "ignoreCase", 10,
-        (Item){.item = b2it(rd->ignore_case ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "multiline", 9,
-        (Item){.item = b2it(rd->multiline ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "dotAll", 6,
-        (Item){.item = b2it(dot_all ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    // Per ES §22.2.5.6: .unicode is true only when the `u` flag was set.
-    // /v sets .unicodeSets but NOT .unicode.
-    bool js_unicode = rd->unicode && !has_unicode_sets;
-    js_regex_set_cached_property(regex_obj_root.get(), "unicode", 7,
-        (Item){.item = b2it(js_unicode ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "unicodeSets", 11,
-        (Item){.item = b2it(has_unicode_sets ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    js_regex_set_cached_property(regex_obj_root.get(), "sticky", 6,
-        (Item){.item = b2it(rd->sticky ? BOOL_TRUE : BOOL_FALSE)}, false, true,
-        dynamic_instance, uses_cached_shape);
-    // Per ES §22.2.3.1 RegExpAlloc: lastIndex is writable, non-enumerable,
-    // and non-configurable.
-    js_regex_set_cached_property(regex_obj_root.get(), "lastIndex", 9,
-        (Item){.item = i2it(0)},
-        true, false, dynamic_instance, uses_cached_shape);
-    Rooted<Item> regexp_proto_root(roots, js_get_regexp_prototype());
-    Item regexp_proto = regexp_proto_root.get();
-    if (regexp_proto.item != ItemNull.item) {
-        js_set_prototype(regex_obj_root.get(), regexp_proto);
-    }
-    if (dynamic_instance && !uses_cached_shape) {
-        js_regex_publish_instance_shape(regex_obj_root.get());
-    }
-    return regex_obj_root.get();
-}
-
-// Build a JS RegExp object from a cache entry, reusing its compiled payload.
-static Item js_regex_build_object_from_cache(const JsRegexCacheEntry& ce,
-        bool dynamic_instance, const char* original_flags, int original_flags_len) {
-    JsRegexData* rd = ce.rd;
-    rd->unicode = ce.has_unicode;
-    rd->has_indices = ce.has_indices;
-    return js_regex_build_object(rd, dynamic_instance, ce.source, ce.source_len,
-        ce.canonical_flags, ce.canonical_flags_len, ce.dot_all, ce.has_unicode_sets,
-        original_flags, original_flags_len);
-}
-
-static bool js_regex_parse_simple_fast_flags(const char* flags, int flags_len,
-                                             char* canonical_flags,
-                                             int* canonical_flags_len,
-                                             bool* has_indices,
-                                             bool* has_unicode) {
-    bool seen_d = false;
-    bool seen_u = false;
-    bool seen_v = false;
-    for (int i = 0; i < flags_len; i++) {
-        if (flags[i] == 'd') {
-            if (seen_d) return false;
-            seen_d = true;
-        } else if (flags[i] == 'u') {
-            if (seen_u) return false;
-            seen_u = true;
-        } else if (flags[i] == 'v') {
-            if (seen_v) return false;
-            seen_v = true;
-        } else {
-            return false;
-        }
-    }
-    if (seen_u && seen_v) return false;
-    int len = 0;
-    if (seen_d) canonical_flags[len++] = 'd';
-    if (seen_u) canonical_flags[len++] = 'u';
-    if (seen_v) canonical_flags[len++] = 'v';
-    canonical_flags[len] = '\0';
-    *canonical_flags_len = len;
-    *has_indices = seen_d;
-    *has_unicode = seen_u || seen_v;
-    return true;
-}
-
-static bool js_regex_is_re2_literal_meta(char ch, bool in_class) {
-    if (in_class) {
-        return ch == '\\' || ch == ']' || ch == '-' || ch == '^';
-    }
-    switch (ch) {
-    case '\\': case '.': case '^': case '$': case '|': case '(': case ')':
-    case '[': case ']': case '{': case '}': case '*': case '+': case '?':
-        return true;
-    default:
-        return false;
-    }
-}
-
-static void js_regex_append_literal_byte(std::string& out, unsigned char ch, bool in_class) {
-    if (ch < 0x80 && js_regex_is_re2_literal_meta((char)ch, in_class)) {
-        out += '\\';
-    }
-    out += (char)ch;
-}
-
-static int js_regex_utf8_sequence_len(unsigned char ch) {
-    if (ch < 0x80) return 1;
-    if ((ch & 0xE0) == 0xC0) return 2;
-    if ((ch & 0xF0) == 0xE0) return 3;
-    if ((ch & 0xF8) == 0xF0) return 4;
-    return 1;
-}
-
-static int js_regex_append_legacy_literal_escape(std::string& out, const char* pattern,
-        int pattern_len, int escaped_pos, bool in_class) {
-    if (escaped_pos >= pattern_len) return escaped_pos;
-    unsigned char first = (unsigned char)pattern[escaped_pos];
-    int len = js_regex_utf8_sequence_len(first);
-    if (escaped_pos + len > pattern_len) len = 1;
-    for (int j = 0; j < len; j++) {
-        js_regex_append_literal_byte(out, (unsigned char)pattern[escaped_pos + j], in_class);
-    }
-    return escaped_pos + len - 1;
-}
-
-static String* js_regex_escape_source(const char* source, int source_len) {
-    if (!source || source_len == 0) return heap_create_name("(?:)", 4);
-    StrBuf* buf = strbuf_new_cap((size_t)source_len + 8);
-    for (int i = 0; i < source_len; i++) {
-        unsigned char ch = (unsigned char)source[i];
-        if (ch == '/') {
-            strbuf_append_str_n(buf, "\\/", 2);
-        } else if (ch == '\n') {
-            strbuf_append_str_n(buf, "\\n", 2);
-        } else if (ch == '\r') {
-            strbuf_append_str_n(buf, "\\r", 2);
-        } else if (ch == 0xE2 && i + 2 < source_len &&
-                   (unsigned char)source[i + 1] == 0x80 &&
-                   (unsigned char)source[i + 2] == 0xA8) {
-            strbuf_append_str_n(buf, "\\u2028", 6);
-            i += 2;
-        } else if (ch == 0xE2 && i + 2 < source_len &&
-                   (unsigned char)source[i + 1] == 0x80 &&
-                   (unsigned char)source[i + 2] == 0xA9) {
-            strbuf_append_str_n(buf, "\\u2029", 6);
-            i += 2;
-        } else {
-            strbuf_append_char(buf, source[i]);
-        }
-    }
-    String* escaped = heap_strcpy(buf->str, (int)buf->length);
-    strbuf_free(buf);
-    return escaped;
-}
-
-static bool js_regex_is_legacy_identity_escape(char next) {
-    if (next == 'p' || next == 'P') return true;
-    if ((next >= 'A' && next <= 'Z') || (next >= 'a' && next <= 'z')) {
-        switch (next) {
-        case 'b': case 'B': case 'c': case 'd': case 'D': case 'f': case 'n':
-        case 'r': case 's': case 'S': case 't': case 'u': case 'v': case 'w':
-        case 'W': case 'x':
-            return false;
-        default:
-            return true;
-        }
-    }
-    return (unsigned char)next >= 0x80;
-}
-
-static int js_regex_count_capture_groups_before(const char* pattern, int pattern_len, int limit) {
-    int count = 0;
-    int bracket_depth = 0;
-    for (int pos = 0; pos < limit && pos < pattern_len; pos++) {
-        if (pattern[pos] == '\\' && pos + 1 < limit) { pos++; continue; }
-        if (pattern[pos] == '[') {
-            bracket_depth++;
-            continue;
-        }
-        if (pattern[pos] == ']' && bracket_depth > 0) {
-            bracket_depth--;
-            continue;
-        }
-        if (bracket_depth > 0 || pattern[pos] != '(' || pos + 1 >= limit) continue;
-        if (pattern[pos + 1] != '?') {
-            count++;
-        } else if (pos + 3 < limit && pattern[pos + 2] == '<' &&
-                   pattern[pos + 3] != '=' && pattern[pos + 3] != '!') {
-            count++;
-        } else if (pos + 4 < limit && pattern[pos + 2] == 'P' && pattern[pos + 3] == '<') {
-            count++;
-        }
-    }
-    return count;
-}
-
-static bool js_regex_is_class_escape_shorthand(char ch) {
-    return ch == 'd' || ch == 'D' || ch == 's' || ch == 'S' || ch == 'w' || ch == 'W';
-}
-
-static int js_regex_append_legacy_octal_escape(std::string& out, const char* pattern,
-        int pattern_len, int digit_pos) {
-    if (digit_pos >= pattern_len) return digit_pos;
-    char first = pattern[digit_pos];
-    if (first < '0' || first > '7') return digit_pos;
-
-    int value = first - '0';
-    int last = digit_pos;
-    int max_extra = (first >= '0' && first <= '3') ? 2 : 1;
-    for (int k = 0; k < max_extra && last + 1 < pattern_len; k++) {
-        char ch = pattern[last + 1];
-        if (ch < '0' || ch > '7') break;
-        value = (value << 3) + (ch - '0');
-        last++;
-    }
-
-    char buf[16];
-    snprintf(buf, sizeof(buf), "\\x{%X}", value);
-    out += buf;
-    return last;
-}
-
-// Validate that every named-group identifier in the (already name-decoded) pattern
-// is a valid ECMAScript IdentifierName (first code point ID_Start, rest
-// ID_Continue, plus $ _ ZWNJ ZWJ). Only names containing a non-ASCII code point
-// are checked: ASCII names are validated by RE2, but RE2's unicode name rules
-// differ from JS (it accepts e.g. 𝟚 as a start char and emoji). Returns false on
-// the first invalid name so the caller can throw a SyntaxError.
-static bool js_regex_named_groups_valid(const char* pat, int len) {
-    bool in_class = false;
-    int i = 0;
-    while (i < len) {
-        char c = pat[i];
-        if (c == '\\') { i += 2; continue; }
-        if (c == '[') { in_class = true; i++; continue; }
-        if (c == ']' && in_class) { in_class = false; i++; continue; }
-        if (!in_class && c == '(' && i + 2 < len && pat[i + 1] == '?' && pat[i + 2] == '<' &&
-            !(i + 3 < len && (pat[i + 3] == '=' || pat[i + 3] == '!'))) {
-            int name_start = i + 3;
-            int j = name_start;
-            while (j < len && pat[j] != '>') j++;
-            bool has_non_ascii = false;
-            for (int k = name_start; k < j; k++) {
-                if ((unsigned char)pat[k] >= 0x80) { has_non_ascii = true; break; }
-            }
-            if (has_non_ascii) {
-                int k = name_start;
-                bool first = true;
-                while (k < j) {
-                    uint32_t cp = 0;
-                    int adv = utf8_decode(pat + k, j - k, &cp);
-                    if (adv <= 0) return false;
-                    if (first) { if (!js_unicode_id_is_start(cp)) return false; first = false; }
-                    else if (!js_unicode_id_is_continue(cp)) return false;
-                    k += adv;
-                }
-            }
-            i = j;
-            continue;
-        }
-        i++;
-    }
-    return true;
-}
-
-// JS regexp case-folding fixups for the gap between RE2's folding and the spec's
-// Canonicalize. RE2 (?i) uses Unicode full case folding, which (a) fails to fold
-// certain characters whose simple/common fold differs from their full fold
-// (e.g. U+0390 ↔ U+1FD3, the ﬅ/ﬆ ligatures) — these "underfold" cases — and
-// (b) folds the two non-ASCII characters that simple-fold to ASCII (U+017F→s,
-// U+212A→k), which the spec's *non-unicode* Canonicalize must NOT do.
-//
-// g_iu_fold_expand maps a non-ASCII code point to the other members of its
-// simple-fold equivalence group that RE2 won't fold to it. The group key is the
-// utf8proc full casefold+canonical decomposition: two code points are JS-`iu`
-// equivalent iff their folded/decomposed forms match (verified for the precomposed
-// Greek and ligature cases). Only non-ASCII triggers are recorded so ordinary
-// ASCII patterns are never rewritten.
-// global-ok: I (deterministic Unicode-data table, frozen before use).
-// This contains no realm values. uv_once publishes it exactly once; regex
-// matching subsequently performs only ordinary immutable map reads.
-static std::unordered_map<uint32_t, std::string> g_iu_fold_expand;
-static uv_once_t g_iu_fold_once = UV_ONCE_INIT;
-
-static void js_regex_build_iu_fold_table_once() {
-    std::unordered_map<std::string, std::vector<uint32_t>> by_fold;
-    utf8proc_int32_t buf[16];
-    for (uint32_t cp = 0; cp <= 0xFFFF; cp++) {
-        if (cp >= 0xD800 && cp <= 0xDFFF) continue;  // surrogate halves
-        int bc = 0;
-        utf8proc_ssize_t n = utf8proc_decompose_char((utf8proc_int32_t)cp, buf,
-            (utf8proc_ssize_t)16,
-            (utf8proc_option_t)(UTF8PROC_CASEFOLD | UTF8PROC_DECOMPOSE), &bc);
-        if (n <= 0 || n > 16) continue;
-        std::string key;
-        char tmp[16];
-        for (int k = 0; k < n; k++) { snprintf(tmp, sizeof(tmp), "%X,", (unsigned)buf[k]); key += tmp; }
-        by_fold[key].push_back(cp);
-    }
-    for (auto& kv : by_fold) {
-        if (kv.second.size() < 2) continue;
-        for (uint32_t cp : kv.second) {
-            if (cp < 0x80) continue;  // keep RE2 folding for ASCII; expand only exotic chars
-            std::string sib;
-            char tmp[16];
-            for (uint32_t other : kv.second) {
-                if (other == cp) continue;
-                snprintf(tmp, sizeof(tmp), "\\x{%X}", (unsigned)other);
-                sib += tmp;
-            }
-            if (!sib.empty()) g_iu_fold_expand[cp] = sib;
-        }
-    }
-}
-
-static void js_regex_build_iu_fold_table() {
-    uv_once(&g_iu_fold_once, js_regex_build_iu_fold_table_once);
-}
-
-// Parse a `\x{HEX}` or `\xHH` escape at pat[i] (pat[i]=='\\'). On success fills
-// *cp and *adv (total chars incl. backslash) and returns true.
-static bool js_regex_parse_x_escape(const std::string& pat, int i, int n, uint32_t* cp, int* adv) {
-    if (i + 1 >= n || pat[i] != '\\' || pat[i + 1] != 'x') return false;
-    if (i + 2 < n && pat[i + 2] == '{') {
-        int j = i + 3; uint32_t v = 0; int digits = 0;
-        while (j < n && pat[j] != '}') {
-            int hv = str_hex_val(pat[j]);
-            if (hv < 0) return false;
-            v = (v << 4) | (uint32_t)hv; digits++; j++;
-        }
-        if (digits == 0 || j >= n || pat[j] != '}') return false;
-        *cp = v; *adv = (j + 1) - i; return true;
-    }
-    if (i + 3 < n) {
-        int h0 = str_hex_val(pat[i + 2]), h1 = str_hex_val(pat[i + 3]);
-        if (h0 < 0 || h1 < 0) return false;
-        *cp = (uint32_t)((h0 << 4) | h1); *adv = 4; return true;
-    }
-    return false;
-}
-
-// Rewrite `processed_pattern` to bridge the RE2/Canonicalize folding gap (see
-// g_iu_fold_expand). Only acts on patterns that actually contain the affected
-// characters; everything else is copied verbatim.
-static void js_regex_apply_casefold_fixups(std::string& pat, bool has_unicode, bool ignore_case) {
-    if (!ignore_case) return;
-    if (has_unicode) js_regex_build_iu_fold_table();
-    int n = (int)pat.size();
-    std::string out;
-    out.reserve(pat.size() + 16);
-    bool in_class = false;
-    bool changed = false;
-    bool prev_atom_in_class = false;  // last emitted class token was a literal atom
-    bool dash_pending = false;        // a range '-' (atom '-') is awaiting its end atom
-    for (int i = 0; i < n; ) {
-        char c = pat[i];
-        uint32_t cp = 0; int adv = 0; bool is_atom = false;
-        if (c == '\\' && i + 1 < n) {
-            if (js_regex_parse_x_escape(pat, i, n, &cp, &adv)) {
-                is_atom = true;
-            } else {
-                out += c; out += pat[i + 1]; i += 2;
-                if (in_class) { prev_atom_in_class = false; dash_pending = false; }
-                continue;
-            }
-        } else if (c == '[') {
-            in_class = true; out += c; i++; prev_atom_in_class = false; dash_pending = false; continue;
-        } else if (c == ']' && in_class) {
-            in_class = false; out += c; i++; continue;
-        } else if (in_class && c == '-' && prev_atom_in_class) {
-            // range operator unless it's the final char before ']'
-            if (i + 1 < n && pat[i + 1] != ']') dash_pending = true;
-            out += c; i++; prev_atom_in_class = false; continue;
-        } else if ((unsigned char)c >= 0x80) {
-            uint32_t d; int got = utf8_decode(pat.c_str() + i, (size_t)(n - i), &d);
-            if (got > 0) { cp = d; adv = got; is_atom = true; }
-            else { out += c; i++; continue; }
-        } else {
-            cp = (uint32_t)(unsigned char)c; adv = 1; is_atom = true;
-        }
-
-        if (is_atom) {
-            std::string atom = pat.substr(i, adv);
-            bool range_member = false;
-            if (in_class) {
-                if (dash_pending) range_member = true;  // this atom is a range end
-                else if (i + adv < n && pat[i + adv] == '-' &&
-                         i + adv + 1 < n && pat[i + adv + 1] != ']') range_member = true;  // range start
-            }
-            if (has_unicode) {
-                auto it = (cp >= 0x80) ? g_iu_fold_expand.find(cp) : g_iu_fold_expand.end();
-                if (it != g_iu_fold_expand.end() && !range_member) {
-                    if (in_class) { out += atom; out += it->second; }
-                    else { out += '['; out += atom; out += it->second; out += ']'; }
-                    changed = true;
-                } else {
-                    out += atom;
-                }
-            } else {
-                // non-unicode `i`: U+017F/U+212A must match only themselves, not s/k.
-                if ((cp == 0x017F || cp == 0x212A) && !in_class) {
-                    out += "(?-i:"; out += atom; out += ')';
-                    changed = true;
-                } else {
-                    out += atom;
-                }
-            }
-            if (in_class) { prev_atom_in_class = true; dash_pending = false; }
-            i += adv;
-            continue;
-        }
-        out += c; i++;
-    }
-    if (changed) pat = std::move(out);
-}
-
-struct JsRegexNameAliasList {
-    ArrayList* rows = NULL;
-
-    ~JsRegexNameAliasList() {
-        if (!rows) return;
-        for (int i = 0; i < rows->length; i++) {
-            mem_free(arraylist_get(rows, i));
-        }
-        arraylist_free(rows);
-    }
-
-    int count() const {
-        return rows ? rows->length : 0;
-    }
-
-    const JsRegexNameAlias* at(int index) const {
-        return rows ? (const JsRegexNameAlias*)arraylist_get(rows, index) : NULL;
-    }
-
-    bool append(char* re2_name, int re2_len, char* js_name, int js_len) {
-        if (!rows) rows = arraylist_new(4);
-        if (!rows) return false;
-        JsRegexNameAlias* row = (JsRegexNameAlias*)mem_calloc(1,
-            sizeof(JsRegexNameAlias), MEM_CAT_JS_RUNTIME);
-        if (!row) return false;
-        row->re2_name = re2_name;
-        row->re2_len = re2_len;
-        row->js_name = js_name;
-        row->js_len = js_len;
-        if (!arraylist_append(rows, row)) {
-            mem_free(row);
-            return false;
-        }
-        return true;
-    }
-};
-
-static Item js_create_regex_impl(const char* pattern, int pattern_len,
-        const char* flags, int flags_len, bool cache_static_literal) {
-    // The compile-cache entry owns a whole JsRegexData payload, not just the
-    // immutable matcher. Sharing that payload for medium literals made release
-    // builds reuse instance-local matching metadata (lib_moment exposed this as
-    // wrong chained date arithmetic). Keep sub-1 KiB literals on the fresh-data
-    // lane; capture-free forms reuse only the permanent cache's compiled RE2.
-    bool literal_cache_requested = cache_static_literal;
-    bool capture_free_literal = pattern_len >= 0 &&
-        !memchr(pattern, '(', (size_t)pattern_len);
-    if (cache_static_literal && pattern_len < 1024) cache_static_literal = false;
-    uint64_t cache_key = cache_static_literal
-        ? js_regex_cache_key(pattern, pattern_len, flags, flags_len) : 0;
-    if (cache_static_literal) {
-        auto cache_it = g_regex_compile_cache.find(cache_key);
-        if (cache_it != g_regex_compile_cache.end()) {
-            auto& ce = cache_it->second;
-            bool same_source = ce.source_len == pattern_len && ce.source &&
-                memcmp(ce.source, pattern, (size_t)pattern_len) == 0;
-            bool same_flags = ce.canonical_flags_len == flags_len &&
-                (!flags_len || (ce.canonical_flags &&
-                    memcmp(ce.canonical_flags, flags, (size_t)flags_len) == 0));
-            if (same_source && same_flags) {
-                // The cached JsRegexData is immutable; each evaluation still
-                // receives a fresh RegExp object with its own lastIndex.
-                js_opt_trace_record(JS_OPT_REGEX_COMPILE_CACHE_HIT,
-                    JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
-                return js_regex_build_object_from_cache(ce, false, flags, flags_len);
-            }
-        }
-        js_opt_trace_record(JS_OPT_REGEX_COMPILE_CACHE_MISS,
-            JS_OPT_REASON_NONE, JS_OPT_OUTCOME_FALLBACK);
-    }
-    char* literal_buf = NULL;
-    int literal_len = 0;
-    int special_property_kind = js_regex_detect_simple_property_repeat(pattern, pattern_len);
-    if (special_property_kind == 0) {
-        special_property_kind = js_regex_detect_simple_property_search(pattern,
-            pattern_len);
-    }
-    if (special_property_kind == 0) {
-        special_property_kind = js_regex_detect_property_repeat_loose(pattern, pattern_len);
-    }
-    if (special_property_kind == 0) {
-        special_property_kind = js_regex_detect_regexpu_identifier_class(pattern, pattern_len);
-    }
-    if (special_property_kind != 0) {
-        char canonical_flags[4];
-        int canonical_flags_len = 0;
-        bool has_indices = false;
-        bool has_unicode = false;
-        if (js_regex_parse_simple_fast_flags(flags, flags_len, canonical_flags,
-                                             &canonical_flags_len, &has_indices, &has_unicode)) {
-            JsRegexData* rd = (JsRegexData*)pool_calloc(js_input->pool, sizeof(JsRegexData));
-            rd->special_property_kind = special_property_kind;
-            rd->han_all_kind = js_regex_han_all_kind_from_pattern(pattern,
-                pattern_len, flags, flags_len);
-            rd->has_indices = has_indices;
-            const char* stable_flags = js_regex_copy_stable_span(canonical_flags,
-                canonical_flags_len);
-            JsRegexCacheEntry ce = {rd, pattern, pattern_len, stable_flags,
-                                    canonical_flags_len, false, has_indices, has_unicode, false};
-            if (cache_static_literal) {
-                rd->cache_owned = true;
-                js_regex_cache_store(cache_key, ce);
-            }
-            return js_regex_build_object_from_cache(ce, !cache_static_literal, flags, flags_len);
-        }
-    }
-
-    // Decode \u escapes inside named-group / \k<> identifier regions so escaped
-    // names validate, compile, match, and key `groups` identically to literal
-    // names. The original `pattern` is preserved below for `.source` and caching.
-    std::string decoded_name_pat;
-    const char* vpat = pattern;
-    int vpat_len = pattern_len;
-    StrBuf* normalized_names = NULL;
-    if (!js_regexp_decode_name_escapes(pattern, pattern_len, &normalized_names)) return ItemError;
-    if (normalized_names) {
-        decoded_name_pat.assign(normalized_names->str, normalized_names->length);
-        strbuf_free(normalized_names);
-        vpat = decoded_name_pat.c_str();
-        vpat_len = (int)decoded_name_pat.size();
-    }
-
-    JsRegExpCompileInfo compile_info;
-    if (!js_regexp_compile_frontend(vpat, vpat_len, flags, flags_len, &compile_info)) {
-        Item m = js_name_item(compile_info.error, strlen(compile_info.error));
-        return js_throw_syntax_error(m);
-    }
-
-    // Reject named groups whose (decoded) identifier is not a valid ECMAScript
-    // IdentifierName. RE2's unicode name validation is more permissive than JS.
-    if (!js_regex_named_groups_valid(vpat, vpat_len)) {
-        char errbuf[256];
-        snprintf(errbuf, sizeof(errbuf),
-            "Invalid regular expression: /%.*s/%.*s: invalid group specifier name",
-            pattern_len, pattern, flags_len, flags);
-        Item m = js_name_item(errbuf, strlen(errbuf));
-        return js_throw_syntax_error(m);
-    }
-
-    // D8.2.6: standalone ECMAScript character classes carry an explicit
-    // matcher representation instead of reaching through a physical RE2 lane.
-    // This follows frontend validation so it shares the general RegExp syntax
-    // and flag contract.
-    {
-        JsRegexData simple_class = {};
-        if (js_regex_detect_simple_class(pattern, pattern_len,
-                &compile_info, &simple_class.simple_class)) {
-            JsRegexData* rd = (JsRegexData*)pool_calloc(js_input->pool,
-                sizeof(JsRegexData));
-            if (!rd) return ItemError;
-            *rd = simple_class;
-            rd->global = compile_info.global;
-            rd->ignore_case = compile_info.ignore_case;
-            rd->multiline = compile_info.multiline;
-            rd->sticky = compile_info.sticky;
-            rd->has_indices = compile_info.has_indices;
-            rd->unicode = compile_info.unicode || compile_info.unicode_sets;
-            const char* stable_flags = js_regex_copy_stable_span(
-                compile_info.canonical_flags, compile_info.canonical_flags_len);
-            JsRegexCacheEntry entry = {rd, pattern, pattern_len, stable_flags,
-                compile_info.canonical_flags_len, compile_info.dot_all,
-                compile_info.has_indices, rd->unicode, compile_info.unicode_sets};
-            return js_regex_build_object_from_cache(entry, !cache_static_literal, flags, flags_len);
-        }
-    }
-
-    if (flags_len == 0 &&
-        js_regex_try_make_literal_fast(pattern, pattern_len, flags, flags_len,
-                                       &literal_buf, &literal_len)) {
-        JsRegexData* rd = (JsRegexData*)pool_calloc(js_input->pool, sizeof(JsRegexData));
-        rd->literal_fast = true;
-        rd->literal_pattern = literal_buf;
-        rd->literal_pattern_len = literal_len;
-        static const char empty_flags[] = "";
-        JsRegexCacheEntry ce = {rd, pattern, pattern_len, empty_flags, 0, false, false, false, false};
-        return js_regex_build_object_from_cache(ce, !cache_static_literal, flags, flags_len);
-    }
-
-    bool has_re2_name_alias = js_regex_pattern_has_re2_name_alias(pattern, pattern_len);
-    bool has_unicode = compile_info.unicode || compile_info.unicode_sets;
-    bool needs_utf16_subject = !has_unicode &&
-        (js_regex_pattern_has_surrogate_unit(pattern, pattern_len) ||
-         js_regex_pattern_has_dot_atom(pattern, pattern_len));
-
-    // Check permanent RE2 cache — survives pool resets, avoids recompiling huge regex literals between tests
-    // Direct RE2 reuse is safe for large generated property classes and for
-    // capture-free scalar literals; capture-bearing short regexps can carry
-    // JS-specific result normalization state and must retain fresh engines.
-    bool capture_free_short_literal = pattern_len <= 8 && capture_free_literal;
-    if (literal_cache_requested && !cache_static_literal &&
-            !capture_free_short_literal) {
-        js_opt_trace_record(JS_OPT_REGEX_FRESH_WRAPPER,
-            JS_OPT_REASON_CAPTURE_BEARING_SHORT_REGEX, JS_OPT_OUTCOME_TAKEN);
-    }
-    // Capture-free literals can safely share the immutable RE2 program across
-    // fresh JsRegexData wrappers of every size. Capture-bearing medium forms
-    // retain their independent matcher state.
-    bool permanent_cache_requested = literal_cache_requested &&
-        (pattern_len >= 1024 || capture_free_literal);
-    uint64_t perm_key = permanent_cache_requested
-        ? js_regex_content_hash(pattern, pattern_len, flags, flags_len) : 0;
-    if (permanent_cache_requested && special_property_kind == 0 &&
-            !has_re2_name_alias && !needs_utf16_subject) {
-        auto perm_it = g_re2_permanent_cache.find(perm_key);
-        if (perm_it != g_re2_permanent_cache.end()) {
-            auto& pe = perm_it->second;
-            if (pe.source_len == pattern_len) {
-                // reuse permanent RE2; create fresh JsRegexData (pool-allocated) for this test
-                JsRegexData* rd = (JsRegexData*)pool_calloc(js_input->pool, sizeof(JsRegexData));
-                rd->re2 = pe.re2;
-                rd->re2_permanent_owned = true;
-                rd->global = pe.global;
-                rd->ignore_case = pe.ignore_case;
-                rd->multiline = pe.multiline;
-                rd->sticky = pe.sticky;
-                rd->has_indices = pe.has_indices;
-                rd->unicode = pe.has_unicode;
-                JsRegexCacheEntry ce = {rd, pattern, pattern_len, pe.canonical_flags, pe.canonical_flags_len,
-                                        pe.dot_all, pe.has_indices, pe.has_unicode, pe.has_unicode_sets};
-                rd->cache_owned = true;
-                // Short literals deliberately skip the compile-cache key so
-                // each RegExp gets a fresh wrapper.  The permanent RE2 owner
-                // must not route that keyless entry through compile-cache key
-                // zero, whose replacement path releases an unrelated regex
-                // (S#22.2.3.1).
-                if (cache_static_literal) {
-                    js_regex_cache_store(cache_key, ce);
-                } else {
-                    js_opt_trace_record(JS_OPT_REGEX_KEYLESS_REJECT,
-                        JS_OPT_REASON_KEYLESS_CACHE_ENTRY, JS_OPT_OUTCOME_TAKEN);
-                }
-                js_opt_trace_record(JS_OPT_REGEX_PERMANENT_CACHE_HIT,
-                    JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
-                return js_regex_build_object_from_cache(ce, false, flags, flags_len);
-            }
-        }
-    }
-
-    // If v flag is present, preprocess set subtraction [A--B] and intersection [A&&B]
-    // by transforming them into RE2-compatible character classes.
-    std::string v_processed;
-    const char* effective_pattern = vpat;
-    int effective_pattern_len = vpat_len;
-    JsRegexNameAliasList named_aliases;
-    // Unicode binary properties such as Alphabetic are valid in both /u and
-    // /v but RE2 does not recognize all of their names. Flatten their generated
-    // ranges together with /v set operations before RE2 sees the class.
-    // The rewriter below only flattens property escapes that sit *inside* a
-    // class, so a bare \p{White_Space} reached RE2 unflattened and threw
-    // "invalid character class range", while the identical [\p{White_Space}]
-    // matched fine. Wrap bare property escapes in a one-element class first so
-    // both spellings take the same path. 13 of the 20 most common binary
-    // properties were affected (White_Space, Alphabetic, Math, Uppercase, ...).
-    std::string bare_property_wrapped;
-    if (compile_info.unicode || compile_info.unicode_sets) {
-        int class_depth = 0;
-        bool wrapped_any = false;
-        for (int i = 0; i < vpat_len; i++) {
-            char c = vpat[i];
-            if (c == '\\' && i + 1 < vpat_len) {
-                char nx = vpat[i + 1];
-                if (class_depth == 0 && (nx == 'p' || nx == 'P') &&
-                        i + 2 < vpat_len && vpat[i + 2] == '{') {
-                    int close = i + 3;
-                    while (close < vpat_len && vpat[close] != '}') close++;
-                    if (close < vpat_len) {
-                        bare_property_wrapped += (nx == 'P') ? "[^\\p{" : "[\\p{";
-                        bare_property_wrapped.append(vpat + i + 3, (size_t)(close - (i + 3)));
-                        bare_property_wrapped += "}]";
-                        i = close;
-                        wrapped_any = true;
-                        continue;
-                    }
-                }
-                bare_property_wrapped += c;
-                bare_property_wrapped += nx;
-                i++;
-                continue;
-            }
-            if (c == '[') class_depth++;
-            else if (c == ']' && class_depth > 0) class_depth--;
-            bare_property_wrapped += c;
-        }
-        if (wrapped_any) {
-            vpat = bare_property_wrapped.c_str();
-            vpat_len = (int)bare_property_wrapped.size();
-        }
-    }
-    if (compile_info.unicode || compile_info.unicode_sets) {
-        char* rewritten = nullptr;
-        int rewritten_len = 0;
-        if (js_regex_wrapper_rewrite_v_flag_classes_c(vpat, vpat_len, &rewritten, &rewritten_len)
-            && rewritten) {
-            v_processed.assign(rewritten, rewritten_len);
-            mem_free(rewritten);
-            effective_pattern = v_processed.c_str();
-            effective_pattern_len = (int)v_processed.size();
-        }
-    }
-    std::string named_backref_processed;
-    {
-        int rewritten_len = 0;
-        char* rewritten = js_regexp_rewrite_named_backrefs(
-            effective_pattern, effective_pattern_len, &rewritten_len);
-        if (rewritten) {
-            named_backref_processed.assign(rewritten, rewritten_len);
-            mem_free(rewritten);
-            effective_pattern = named_backref_processed.c_str();
-            effective_pattern_len = (int)named_backref_processed.size();
-        }
-    }
-
-    // Decide routing to the spec backtracking matcher early — before the RE2
-    // preprocessing drops forward backreferences and rewrites named groups — so
-    // those constructs survive into the pattern the backtracker compiles.
-    // Assertions and backreferences have one semantic engine. Keeping a
-    // second route for simple forms would duplicate capture and retry
-    // behavior that the backtracker already implements.  The Unicode-sets
-    // class rewriter runs before this decision, so both paths consume its
-    // normalized character classes.
-    JsRegexScannerAnalysis route_analysis = js_regex_scanner_analyze(
-        effective_pattern, effective_pattern_len, compile_info.multiline);
-    // A scanner failure must not certify the RE2 path for a pattern it could
-    // not classify. An unsupported analysis (for example a quantifier bound
-    // beyond the scanner's int range) is a required backtracker route
-    // (JS_Regex.md §9.1); only a pattern that route cannot own is an error.
-    if ((route_analysis.reasons & JS_REGEX_SCANNER_REASON_ALLOCATION_FAILURE) ||
-            ((route_analysis.reasons & JS_REGEX_SCANNER_REASON_UNSUPPORTED) &&
-             special_property_kind != 0)) {
-        return js_throw_range_error("RegExp routing analysis cannot classify pattern");
-    }
-    bool route_to_bt = (special_property_kind == 0) &&
-        route_analysis.reasons != JS_REGEX_SCANNER_REASON_NONE;
-
-    // count capture groups for backreference validation (Annex B: \8/\9 identity escapes)
-    int total_groups = 0;
-    {
-        int bd = 0;
-        for (int i = 0; i < effective_pattern_len; i++) {
-            if (effective_pattern[i] == '\\' && i + 1 < effective_pattern_len) { i++; continue; }
-            if (effective_pattern[i] == '[') bd++;
-            else if (effective_pattern[i] == ']' && bd > 0) bd--;
-            else if (effective_pattern[i] == '(' && bd == 0 && i + 1 < effective_pattern_len) {
-                if (effective_pattern[i + 1] != '?') total_groups++;
-                else if (i + 3 < effective_pattern_len && effective_pattern[i + 2] == '<' &&
-                         effective_pattern[i + 3] != '=' && effective_pattern[i + 3] != '!') total_groups++;
-                else if (i + 4 < effective_pattern_len && effective_pattern[i + 2] == 'P' &&
-                         effective_pattern[i + 3] == '<') total_groups++;
-            }
-        }
-    }
-
-    // Preprocess pattern: expand JS \s / \S to the full Unicode whitespace class,
-    // since RE2's \s only matches ASCII whitespace but JS \s is Unicode-aware.
-    // JS \s = [ \t\n\r\f\v\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]
-    // RE2 equivalent: [\p{Z}\t\n\r\f\x0b\x{FEFF}]  (\p{Z} covers Zs+Zl+Zp categories)
-    // We also need to expand \S (non-whitespace).
-    static const char* S_EXPAND = "[\\p{Z}\\t\\n\\r\\f\\x0b\\x{FEFF}]";
-    static const char* S_EXPAND_INNER = "\\p{Z}\\t\\n\\r\\f\\x0b\\x{FEFF}";  // inside existing []
-    static const char* NOT_S_EXPAND = "[^\\p{Z}\\t\\n\\r\\f\\x0b\\x{FEFF}]";
-    bool requested_dot_all = compile_info.dot_all;
-    std::string processed_pattern;
-    processed_pattern.reserve(effective_pattern_len + 64);
-    int bracket_depth = 0;
-    for (int i = 0; i < effective_pattern_len; i++) {
-        if (effective_pattern[i] == '\\' && i + 1 < effective_pattern_len) {
-            char next = effective_pattern[i + 1];
-            if ((next == 'p' || next == 'P') && i + 2 < effective_pattern_len &&
-                effective_pattern[i + 2] == '{') {
-                int close = i + 3;
-                while (close < effective_pattern_len && effective_pattern[close] != '}') close++;
-                if (close < effective_pattern_len) {
-                    bool negate_property = next == 'P';
-                    std::string property_class;
-                    if (js_regex_append_property_class_escape(property_class,
-                            effective_pattern + i + 3, close - (i + 3),
-                            negate_property, bracket_depth > 0)) {
-                        processed_pattern += property_class;
-                        i = close;
-                        continue;
-                    }
-                }
-            }
-            // Inside a JS character class, \b is a backspace character, not a
-            // word-boundary assertion. RE2 treats \b as an assertion, so make
-            // the character semantics explicit before compiling.
-            if (next == 'b' && bracket_depth > 0) {
-                processed_pattern += "\\x{08}";
-                i++;
-                continue;
-            }
-            if (next == 's') {
-                if (bracket_depth > 0) {
-                    processed_pattern += S_EXPAND_INNER; // inline within existing []
-                } else {
-                    processed_pattern += S_EXPAND;
-                }
-                i++;
-                continue;
-            }
-            if (next == 'S') {
-                if (bracket_depth > 0) {
-                    // can't negate inside existing class; keep as \S (best effort)
-                    processed_pattern += "\\S";
-                } else {
-                    processed_pattern += NOT_S_EXPAND;
-                }
-                i++;
-                continue;
-            }
-            bool legacy_non_unicode = !compile_info.unicode && !compile_info.unicode_sets;
-            // Preserve backreferences for the spec backtracker to evaluate.
-            // Direct RE2 is selected only after the routing scan rules them out.
-            // Annex B: \N is an identity escape if N > total capture groups
-            if (next == '0' && bracket_depth == 0 && legacy_non_unicode) {
-                i = js_regex_append_legacy_octal_escape(processed_pattern,
-                    effective_pattern, effective_pattern_len, i + 1);
-                continue;
-            }
-            if (next >= '1' && next <= '9' && bracket_depth == 0) {
-                int ref_num = next - '0';
-                if (ref_num > total_groups) {
-                    if (legacy_non_unicode && next <= '7') {
-                        i = js_regex_append_legacy_octal_escape(processed_pattern,
-                            effective_pattern, effective_pattern_len, i + 1);
-                    } else {
-                        // identity escape: treat \8/\9 as literal characters in legacy mode
-                        processed_pattern += next;
-                        i++;
-                    }
-                } else {
-                    int groups_before_ref = js_regex_count_capture_groups_before(effective_pattern,
-                        effective_pattern_len, i);
-                    if (ref_num > groups_before_ref && !route_to_bt) {
-                        // RE2 path: a forward backreference matches the empty string,
-                        // so drop it. The backtracker keeps it and evaluates it per spec.
-                        i++;
-                        continue;
-                    }
-                    processed_pattern += '\\';
-                    processed_pattern += next;
-                    i++;
-                }
-                continue;
-            }
-            // ES spec §22.2.1.10 ControlEscape: \c followed by ASCII letter [A-Za-z]
-            // yields the character with code point (letter & 0x1F).
-            // RE2 doesn't support \c, so translate to \x{NN}.
-            // Annex B §B.1.4: inside a non-unicode character class, \cN where
-            // N is a decimal digit or '_' is also accepted (yields N & 0x1F).
-            if (next == 'c') {
-                char cl = (i + 2 < effective_pattern_len) ? effective_pattern[i + 2] : '\0';
-                if (i + 2 < effective_pattern_len &&
-                    ((cl >= 'A' && cl <= 'Z') || (cl >= 'a' && cl <= 'z'))) {
-                    char buf[10];
-                    int cp = cl & 0x1F;
-                    snprintf(buf, sizeof(buf), "\\x{%X}", cp);
-                    processed_pattern += buf;
-                    i += 2; // consume \c and the letter (loop will i++)
-                    continue;
-                }
-                if (legacy_non_unicode && bracket_depth > 0 && i + 2 < effective_pattern_len &&
-                    ((cl >= '0' && cl <= '9') || cl == '_')) {
-                    char buf[10];
-                    int cp = cl & 0x1F;
-                    snprintf(buf, sizeof(buf), "\\x{%X}", cp);
-                    processed_pattern += buf;
-                    i += 2; // consume \c and the class-control character
-                    continue;
-                }
-                if (legacy_non_unicode) {
-                    js_regex_append_literal_byte(processed_pattern, '\\', bracket_depth > 0);
-                    js_regex_append_literal_byte(processed_pattern, 'c', bracket_depth > 0);
-                    if (i + 2 < effective_pattern_len && !(bracket_depth > 0 && effective_pattern[i + 2] == ']')) {
-                        i = js_regex_append_legacy_literal_escape(processed_pattern,
-                            effective_pattern, effective_pattern_len, i + 2, bracket_depth > 0);
-                    } else {
-                        i++;
-                    }
-                    continue;
-                }
-            }
-            // consume the 2-char escape sequence as-is
-            // but convert JS \uXXXX to RE2 \x{XXXX}
-            if (next == 'u') {
-                // only Unicode mode treats the braced spelling as a character escape.
-                if (!legacy_non_unicode && i + 2 < effective_pattern_len && effective_pattern[i + 2] == '{') {
-                    int j = i + 3;
-                    while (j < effective_pattern_len && effective_pattern[j] != '}') j++;
-                    if (j < effective_pattern_len) {
-                        processed_pattern += "\\x{";
-                        processed_pattern.append(effective_pattern + i + 3, j - (i + 3));
-                        processed_pattern += '}';
-                        i = j;
-                        continue;
-                    }
-                }
-                // \uXXXX form (exactly 4 hex digits)
-                if (i + 5 < effective_pattern_len) {
-                    int value = 0;
-                    bool all_hex = true;
-                    for (int j = i + 2; j < i + 6; j++) {
-                        int hv = str_hex_val(effective_pattern[j]);
-                        if (hv < 0) {
-                            all_hex = false; break;
-                        }
-                        value = (value << 4) | hv;
-                    }
-                    if (all_hex) {
-                        bool unicode_mode = compile_info.unicode || compile_info.unicode_sets;
-                        if (unicode_mode && utf_is_high_surrogate((uint32_t)value) &&
-                            i + 11 < effective_pattern_len &&
-                            effective_pattern[i + 6] == '\\' &&
-                            effective_pattern[i + 7] == 'u') {
-                            int low = 0;
-                            bool low_hex = true;
-                            for (int j = i + 8; j < i + 12; j++) {
-                                int hv = str_hex_val(effective_pattern[j]);
-                                if (hv < 0) { low_hex = false; break; }
-                                low = (low << 4) | hv;
-                            }
-                            uint32_t cp = low_hex ? utf16_decode_pair((uint16_t)value, (uint16_t)low) : 0;
-                            if (cp != 0) {
-                                char buf[16];
-                                snprintf(buf, sizeof(buf), "\\x{%X}", cp);
-                                processed_pattern += buf;
-                                i += 11;
-                                continue;
-                            }
-                        }
-                        processed_pattern += "\\x{";
-                        processed_pattern.append(effective_pattern + i + 2, 4);
-                        processed_pattern += '}';
-                        i += 5; // skip \uXXXX (6 chars, loop will i++)
-                        continue;
-                    }
-                }
-                if (legacy_non_unicode) {
-                    js_regex_append_literal_byte(processed_pattern, 'u', bracket_depth > 0);
-                    i++;
-                    continue;
-                }
-            }
-            if (next == 'x') {
-                bool complete_hex = false;
-                if (i + 3 < effective_pattern_len) {
-                    complete_hex = true;
-                    for (int j = i + 2; j < i + 4; j++) {
-                        char c = effective_pattern[j];
-                        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
-                            complete_hex = false;
-                            break;
-                        }
-                    }
-                }
-                if (legacy_non_unicode && !complete_hex) {
-                    js_regex_append_literal_byte(processed_pattern, 'x', bracket_depth > 0);
-                    i++;
-                    continue;
-                }
-            }
-            if (legacy_non_unicode && js_regex_is_legacy_identity_escape(next)) {
-                i = js_regex_append_legacy_literal_escape(processed_pattern,
-                    effective_pattern, effective_pattern_len, i + 1, bracket_depth > 0);
-                continue;
-            }
-            processed_pattern += effective_pattern[i];
-            processed_pattern += effective_pattern[i + 1];
-            i++;
-            continue;
-        }
-        // JS [^] is a negated empty class, which matches any code point.
-        // RE2 rejects it as a malformed class, so lower it to an explicit Any.
-        if (bracket_depth == 0 && effective_pattern[i] == '[' &&
-            i + 2 < effective_pattern_len &&
-            effective_pattern[i + 1] == '^' && effective_pattern[i + 2] == ']') {
-            processed_pattern += "[\\x{00}-\\x{10FFFF}]";
-            i += 2;
-            continue;
-        }
-        // JS dot without /s excludes all line terminators: LF, CR, LS, and PS.
-        // RE2's dot excludes only LF in the direct path, so spell out the class.
-        if (bracket_depth == 0 && effective_pattern[i] == '.' && !requested_dot_all) {
-            processed_pattern += "[^\\n\\r\\x{2028}\\x{2029}]";
-            continue;
-        }
-        if (effective_pattern[i] == '[') {
-            bracket_depth++;
-        } else if (effective_pattern[i] == ']') {
-            if (bracket_depth > 0) bracket_depth--;
-        }
-        if (bracket_depth > 0 && !compile_info.unicode && !compile_info.unicode_sets &&
-            effective_pattern[i] == '-' && i + 3 < effective_pattern_len &&
-            effective_pattern[i + 1] == '-' && effective_pattern[i + 2] == '\\') {
-            char esc = effective_pattern[i + 3];
-            if (js_regex_is_class_escape_shorthand(esc)) {
-                processed_pattern += '-';
-                i++;
-                continue;
-            }
-        }
-        if (bracket_depth > 0 && !compile_info.unicode && !compile_info.unicode_sets &&
-            effective_pattern[i] == '-') {
-            bool prev_is_shorthand = i >= 2 && effective_pattern[i - 2] == '\\' &&
-                js_regex_is_class_escape_shorthand(effective_pattern[i - 1]);
-            bool next_is_shorthand = i + 2 < effective_pattern_len && effective_pattern[i + 1] == '\\' &&
-                js_regex_is_class_escape_shorthand(effective_pattern[i + 2]);
-            if (prev_is_shorthand || next_is_shorthand) {
-                processed_pattern += "\\-";
-                continue;
-            }
-        }
-        processed_pattern += effective_pattern[i];
-    }
-
-    // Post-process: fix patterns RE2 cannot handle
-    // 1. Replace empty character class [] with a never-matching pattern
-    {
-        size_t pos = 0;
-        while ((pos = processed_pattern.find("[]", pos)) != std::string::npos) {
-            // check it's not preceded by backslash (escaped bracket)
-            if (pos > 0 && processed_pattern[pos - 1] == '\\') { pos++; continue; }
-            // check if [] is inside an existing character class — if so,
-            // this [] is a literal `[` followed by the closing `]`, not an empty class
-            {
-                int bd = 0;
-                for (size_t j = 0; j < pos; j++) {
-                    if (processed_pattern[j] == '\\' && j + 1 < pos) { j++; continue; }
-                    if (processed_pattern[j] == '[' && bd == 0) bd++;
-                    else if (processed_pattern[j] == ']' && bd > 0) bd--;
-                }
-                if (bd > 0) { pos++; continue; }  // inside existing class — skip
-            }
-            // replace [] with \x{FFFE} (BOM internal — never in real text)
-            processed_pattern.replace(pos, 2, "\\x{FFFE}");
-            pos += 9;
-        }
-    }
-    // 2. Lookahead assertions (?=...) and (?!...) are now handled by js_regex_wrapper
-    //    instead of being stripped. The wrapper converts them to RE2-compatible patterns
-    //    with post-match filters for correctness. Keep backreference \1-\9 → \w+ as
-    //    fallback for patterns that don't go through the wrapper (legacy path).
-    //    NOTE: The wrapper rewriting is done later at compile time, not here.
-    // 3. Map unsupported Unicode property names to RE2-compatible equivalents
-    {
-        int canonical_len = 0;
-        char* canonicalized = js_regexp_canonicalize_property_escapes(
-            processed_pattern.c_str(), (int)processed_pattern.size(), &canonical_len);
-        if (canonicalized) {
-            processed_pattern.assign(canonicalized, canonical_len);
-            mem_free(canonicalized);
-        }
-
-        // Short alias expansion: \p{Ideo} → \p{Ideographic}, etc.
-        // ES2018 specifies both canonical names and short aliases for property escapes.
-        static const struct { const char* alias; int alias_len; const char* canonical; int canonical_len; } prop_aliases[] = {
-            {"\\p{Ideo}",  8, "\\p{Ideographic}", 16},
-            {"\\P{Ideo}",  8, "\\P{Ideographic}", 16},
-        };
-        for (int pa = 0; pa < (int)(sizeof(prop_aliases)/sizeof(prop_aliases[0])); pa++) {
-            size_t pos = 0;
-            while ((pos = processed_pattern.find(prop_aliases[pa].alias, pos)) != std::string::npos) {
-                processed_pattern.replace(pos, prop_aliases[pa].alias_len, prop_aliases[pa].canonical);
-                pos += prop_aliases[pa].canonical_len;
-            }
-        }
-        // \p{Ideographic} → \p{Han} (covers CJK Unified Ideographs)
-        size_t pos = 0;
-        while ((pos = processed_pattern.find("\\p{Ideographic}", pos)) != std::string::npos) {
-            processed_pattern.replace(pos, 15, "\\p{Han}");
-            pos += 7;
-        }
-        // \P{Ideographic} → \P{Han}
-        pos = 0;
-        while ((pos = processed_pattern.find("\\P{Ideographic}", pos)) != std::string::npos) {
-            processed_pattern.replace(pos, 15, "\\P{Han}");
-            pos += 7;
-        }
-        // \p{XID_Start} → [\p{L}\p{Nl}_] (Unicode identifier start chars)
-        static const struct { const char* from; const char* to; } unicode_expansions[] = {
-            {"\\p{XID_Start}",     "[\\p{L}\\p{Nl}_]"},
-            {"\\P{XID_Start}",     "[^\\p{L}\\p{Nl}_]"},
-            {"\\p{XID_Continue}",  "[\\p{L}\\p{Nl}\\p{Nd}\\p{Mn}\\p{Mc}\\p{Pc}_]"},
-            {"\\P{XID_Continue}",  "[^\\p{L}\\p{Nl}\\p{Nd}\\p{Mn}\\p{Mc}\\p{Pc}_]"},
-            {"\\p{ID_Start}",      "[\\p{L}\\p{Nl}_]"},
-            {"\\P{ID_Start}",      "[^\\p{L}\\p{Nl}_]"},
-            {"\\p{ID_Continue}",   "[\\p{L}\\p{Nl}\\p{Nd}\\p{Mn}\\p{Mc}\\p{Pc}_]"},
-            {"\\P{ID_Continue}",   "[^\\p{L}\\p{Nl}\\p{Nd}\\p{Mn}\\p{Mc}\\p{Pc}_]"},
-            {"\\p{ASCII}",         "[\\x{00}-\\x{7F}]"},
-            {"\\P{ASCII}",         "[^\\x{00}-\\x{7F}]"},
-            {"\\p{Any}",           "[\\x{00}-\\x{10FFFF}]"},
-            {"\\P{Any}",           "[^\\x{00}-\\x{10FFFF}]"},
-            {"\\p{LC}",            "[\\p{Lu}\\p{Ll}\\p{Lt}]"},
-            {"\\P{LC}",            "[^\\p{Lu}\\p{Ll}\\p{Lt}]"},
-            {"\\p{L&}",            "[\\p{Lu}\\p{Ll}\\p{Lt}]"},
-            {"\\P{L&}",            "[^\\p{Lu}\\p{Ll}\\p{Lt}]"},
-            // Emoji-related Unicode properties (approximate ranges for RE2 compatibility)
-            {"\\p{Regional_Indicator}", "[\\x{1F1E6}-\\x{1F1FF}]"},
-            {"\\P{Regional_Indicator}", "[^\\x{1F1E6}-\\x{1F1FF}]"},
-            {"\\p{Emoji_Presentation}", "[\\x{231A}\\x{231B}\\x{23E9}-\\x{23F3}\\x{23F8}-\\x{23FA}\\x{25FD}\\x{25FE}\\x{2614}\\x{2615}\\x{2648}-\\x{2653}\\x{267F}\\x{2693}\\x{26A1}\\x{26AA}\\x{26AB}\\x{26BD}\\x{26BE}\\x{26C4}\\x{26C5}\\x{26CE}\\x{26D4}\\x{26EA}\\x{26F2}\\x{26F3}\\x{26F5}\\x{26FA}\\x{26FD}\\x{2702}\\x{2705}\\x{2708}-\\x{270D}\\x{270F}\\x{2712}\\x{2714}\\x{2716}\\x{271D}\\x{2721}\\x{2728}\\x{2733}\\x{2734}\\x{2744}\\x{2747}\\x{274C}\\x{274E}\\x{2753}-\\x{2755}\\x{2757}\\x{2763}\\x{2764}\\x{2795}-\\x{2797}\\x{27A1}\\x{27B0}\\x{27BF}\\x{2934}\\x{2935}\\x{2B05}-\\x{2B07}\\x{2B1B}\\x{2B1C}\\x{2B50}\\x{2B55}\\x{3030}\\x{303D}\\x{3297}\\x{3299}\\x{1F004}\\x{1F0CF}\\x{1F170}\\x{1F171}\\x{1F17E}\\x{1F17F}\\x{1F18E}\\x{1F191}-\\x{1F19A}\\x{1F1E0}-\\x{1F1FF}\\x{1F201}\\x{1F202}\\x{1F21A}\\x{1F22F}\\x{1F232}-\\x{1F23A}\\x{1F250}\\x{1F251}\\x{1F300}-\\x{1F321}\\x{1F324}-\\x{1F393}\\x{1F396}\\x{1F397}\\x{1F399}-\\x{1F39B}\\x{1F39E}-\\x{1F3F0}\\x{1F3F3}-\\x{1F3F5}\\x{1F3F7}-\\x{1F4FD}\\x{1F4FF}-\\x{1F53D}\\x{1F549}-\\x{1F54E}\\x{1F550}-\\x{1F567}\\x{1F56F}\\x{1F570}\\x{1F573}-\\x{1F57A}\\x{1F587}\\x{1F58A}-\\x{1F58D}\\x{1F590}\\x{1F595}\\x{1F596}\\x{1F5A4}\\x{1F5A5}\\x{1F5A8}\\x{1F5B1}\\x{1F5B2}\\x{1F5BC}\\x{1F5C2}-\\x{1F5C4}\\x{1F5D1}-\\x{1F5D3}\\x{1F5DC}-\\x{1F5DE}\\x{1F5E1}\\x{1F5E3}\\x{1F5E8}\\x{1F5EF}\\x{1F5F3}\\x{1F5FA}-\\x{1F64F}\\x{1F680}-\\x{1F6C5}\\x{1F6CB}-\\x{1F6D2}\\x{1F6D5}-\\x{1F6D7}\\x{1F6E0}-\\x{1F6E5}\\x{1F6E9}\\x{1F6EB}\\x{1F6EC}\\x{1F6F0}\\x{1F6F3}-\\x{1F6FC}\\x{1F7E0}-\\x{1F7EB}\\x{1F90C}-\\x{1F93A}\\x{1F93C}-\\x{1F945}\\x{1F947}-\\x{1F978}\\x{1F97A}-\\x{1F9CB}\\x{1F9CD}-\\x{1F9FF}\\x{1FA70}-\\x{1FA74}\\x{1FA78}-\\x{1FA7A}\\x{1FA80}-\\x{1FA86}\\x{1FA90}-\\x{1FAA8}\\x{1FAB0}-\\x{1FAB6}\\x{1FAC0}-\\x{1FAC2}\\x{1FAD0}-\\x{1FAD6}]"},
-            {"\\P{Emoji_Presentation}", "[^\\x{231A}\\x{231B}\\x{23E9}-\\x{23F3}\\x{23F8}-\\x{23FA}\\x{25FD}\\x{25FE}\\x{2614}\\x{2615}\\x{2648}-\\x{2653}\\x{267F}\\x{2693}\\x{26A1}\\x{26AA}\\x{26AB}\\x{26BD}\\x{26BE}\\x{26C4}\\x{26C5}\\x{26CE}\\x{26D4}\\x{26EA}\\x{26F2}\\x{26F3}\\x{26F5}\\x{26FA}\\x{26FD}\\x{2702}\\x{2705}\\x{2708}-\\x{270D}\\x{270F}\\x{2712}\\x{2714}\\x{2716}\\x{271D}\\x{2721}\\x{2728}\\x{2733}\\x{2734}\\x{2744}\\x{2747}\\x{274C}\\x{274E}\\x{2753}-\\x{2755}\\x{2757}\\x{2763}\\x{2764}\\x{2795}-\\x{2797}\\x{27A1}\\x{27B0}\\x{27BF}\\x{2934}\\x{2935}\\x{2B05}-\\x{2B07}\\x{2B1B}\\x{2B1C}\\x{2B50}\\x{2B55}\\x{3030}\\x{303D}\\x{3297}\\x{3299}\\x{1F004}\\x{1F0CF}\\x{1F170}\\x{1F171}\\x{1F17E}\\x{1F17F}\\x{1F18E}\\x{1F191}-\\x{1F19A}\\x{1F1E0}-\\x{1F1FF}\\x{1F201}\\x{1F202}\\x{1F21A}\\x{1F22F}\\x{1F232}-\\x{1F23A}\\x{1F250}\\x{1F251}\\x{1F300}-\\x{1F321}\\x{1F324}-\\x{1F393}\\x{1F396}\\x{1F397}\\x{1F399}-\\x{1F39B}\\x{1F39E}-\\x{1F3F0}\\x{1F3F3}-\\x{1F3F5}\\x{1F3F7}-\\x{1F4FD}\\x{1F4FF}-\\x{1F53D}\\x{1F549}-\\x{1F54E}\\x{1F550}-\\x{1F567}\\x{1F56F}\\x{1F570}\\x{1F573}-\\x{1F57A}\\x{1F587}\\x{1F58A}-\\x{1F58D}\\x{1F590}\\x{1F595}\\x{1F596}\\x{1F5A4}\\x{1F5A5}\\x{1F5A8}\\x{1F5B1}\\x{1F5B2}\\x{1F5BC}\\x{1F5C2}-\\x{1F5C4}\\x{1F5D1}-\\x{1F5D3}\\x{1F5DC}-\\x{1F5DE}\\x{1F5E1}\\x{1F5E3}\\x{1F5E8}\\x{1F5EF}\\x{1F5F3}\\x{1F5FA}-\\x{1F64F}\\x{1F680}-\\x{1F6C5}\\x{1F6CB}-\\x{1F6D2}\\x{1F6D5}-\\x{1F6D7}\\x{1F6E0}-\\x{1F6E5}\\x{1F6E9}\\x{1F6EB}\\x{1F6EC}\\x{1F6F0}\\x{1F6F3}-\\x{1F6FC}\\x{1F7E0}-\\x{1F7EB}\\x{1F90C}-\\x{1F93A}\\x{1F93C}-\\x{1F945}\\x{1F947}-\\x{1F978}\\x{1F97A}-\\x{1F9CB}\\x{1F9CD}-\\x{1F9FF}\\x{1FA70}-\\x{1FA74}\\x{1FA78}-\\x{1FA7A}\\x{1FA80}-\\x{1FA86}\\x{1FA90}-\\x{1FAA8}\\x{1FAB0}-\\x{1FAB6}\\x{1FAC0}-\\x{1FAC2}\\x{1FAD0}-\\x{1FAD6}]"},
-            // Extended_Pictographic: simplified — covers Miscellaneous Symbols, Dingbats, Emoticons, Transport, Supplemental
-            {"\\p{Extended_Pictographic}", "[\\x{00A9}\\x{00AE}\\x{203C}\\x{2049}\\x{2122}\\x{2139}\\x{2194}-\\x{2199}\\x{21A9}\\x{21AA}\\x{2328}\\x{23CF}\\x{23ED}-\\x{23EF}\\x{23F1}\\x{23F2}\\x{24C2}\\x{25AA}\\x{25AB}\\x{25B6}\\x{25C0}\\x{25FB}\\x{25FC}\\x{2600}-\\x{2604}\\x{260E}\\x{2611}\\x{2618}\\x{261D}\\x{2620}\\x{2622}\\x{2623}\\x{2626}\\x{262A}\\x{262E}\\x{262F}\\x{2638}-\\x{263A}\\x{2640}\\x{2642}\\x{265F}\\x{2660}\\x{2663}\\x{2665}\\x{2666}\\x{2668}\\x{267B}\\x{267E}\\x{2692}\\x{2694}-\\x{2697}\\x{2699}\\x{269B}\\x{269C}\\x{26A0}\\x{26A7}\\x{26B0}\\x{26B1}\\x{26C8}\\x{26CF}\\x{26D1}\\x{26D3}\\x{26E9}\\x{26F0}\\x{26F1}\\x{26F4}\\x{26F7}-\\x{26F9}\\x{2702}\\x{2708}\\x{2709}\\x{270C}\\x{270D}\\x{270F}\\x{2712}\\x{2714}\\x{2716}\\x{271D}\\x{2721}\\x{2733}\\x{2734}\\x{2744}\\x{2747}\\x{2763}\\x{2764}\\x{27A1}\\x{2934}\\x{2935}\\x{2B05}-\\x{2B07}\\x{1F000}-\\x{1F0FF}\\x{1F100}-\\x{1F1FF}\\x{1F200}-\\x{1F2FF}\\x{1F300}-\\x{1F9FF}\\x{1FA00}-\\x{1FA6F}\\x{1FA70}-\\x{1FAFF}]"},
-            {"\\P{Extended_Pictographic}", "[^\\x{00A9}\\x{00AE}\\x{203C}\\x{2049}\\x{2122}\\x{2139}\\x{2194}-\\x{2199}\\x{21A9}\\x{21AA}\\x{2328}\\x{23CF}\\x{23ED}-\\x{23EF}\\x{23F1}\\x{23F2}\\x{24C2}\\x{25AA}\\x{25AB}\\x{25B6}\\x{25C0}\\x{25FB}\\x{25FC}\\x{2600}-\\x{2604}\\x{260E}\\x{2611}\\x{2618}\\x{261D}\\x{2620}\\x{2622}\\x{2623}\\x{2626}\\x{262A}\\x{262E}\\x{262F}\\x{2638}-\\x{263A}\\x{2640}\\x{2642}\\x{265F}\\x{2660}\\x{2663}\\x{2665}\\x{2666}\\x{2668}\\x{267B}\\x{267E}\\x{2692}\\x{2694}-\\x{2697}\\x{2699}\\x{269B}\\x{269C}\\x{26A0}\\x{26A7}\\x{26B0}\\x{26B1}\\x{26C8}\\x{26CF}\\x{26D1}\\x{26D3}\\x{26E9}\\x{26F0}\\x{26F1}\\x{26F4}\\x{26F7}-\\x{26F9}\\x{2702}\\x{2708}\\x{2709}\\x{270C}\\x{270D}\\x{270F}\\x{2712}\\x{2714}\\x{2716}\\x{271D}\\x{2721}\\x{2733}\\x{2734}\\x{2744}\\x{2747}\\x{2763}\\x{2764}\\x{27A1}\\x{2934}\\x{2935}\\x{2B05}-\\x{2B07}\\x{1F000}-\\x{1F0FF}\\x{1F100}-\\x{1F1FF}\\x{1F200}-\\x{1F2FF}\\x{1F300}-\\x{1F9FF}\\x{1FA00}-\\x{1FA6F}\\x{1FA70}-\\x{1FAFF}]"},
-        };
-        for (int ue = 0; ue < (int)(sizeof(unicode_expansions)/sizeof(unicode_expansions[0])); ue++) {
-            int from_len = (int)strlen(unicode_expansions[ue].from);
-            int to_len = (int)strlen(unicode_expansions[ue].to);
-            size_t upos = 0;
-            while ((upos = processed_pattern.find(unicode_expansions[ue].from, upos)) != std::string::npos) {
-                processed_pattern.replace(upos, from_len, unicode_expansions[ue].to);
-                upos += to_len;
-            }
-        }
-        // \p{Script=X} → \p{X} and \p{General_Category=X} → \p{X}
-        // RE2 uses short form directly: \p{Latin}, \p{L}, etc.
-        for (const char* prefix : {"Script_Extensions=", "scx=", "Script=", "General_Category=", "gc=", "sc="}) {
-            int prefix_len = (int)strlen(prefix);
-            for (const char* pp : {"\\p{", "\\P{"}) {
-                size_t upos = 0;
-                while ((upos = processed_pattern.find(pp, upos)) != std::string::npos) {
-                    size_t inner = upos + 3; // after \p{ or \P{
-                    if (processed_pattern.compare(inner, prefix_len, prefix) == 0) {
-                        // remove the prefix: \p{Script=Latin} → \p{Latin}
-                        processed_pattern.erase(inner, prefix_len);
-                    } else {
-                        upos++;
-                    }
-                }
-            }
-        }
-        if (special_property_kind == 0) {
-            special_property_kind = js_regex_detect_simple_property_repeat(
-                processed_pattern.c_str(), (int)processed_pattern.size());
-        }
-        if (special_property_kind == 0) {
-            special_property_kind = js_regex_detect_simple_property_search(
-                processed_pattern.c_str(), (int)processed_pattern.size());
-        }
-        // After prefix-strip, re-apply Unknown/Zzzz expansion (e.g.,
-        // \p{Script_Extensions=Unknown} -> \p{Unknown}). RE2 has no native
-        // category for unassigned/Unknown script, so build the ranges from
-        // utf8proc's Unicode general-category table.
-        if (special_property_kind == 0) {
-            const std::string other_class = js_regex_unicode_category_class(false, false);
-            const std::string not_other_class = js_regex_unicode_category_class(false, true);
-            const std::string unassigned_class = js_regex_unicode_category_class(true, false);
-            const std::string not_unassigned_class = js_regex_unicode_category_class(true, true);
-            js_regex_replace_all(processed_pattern, "\\p{Other}", other_class);
-            js_regex_replace_all(processed_pattern, "\\P{Other}", not_other_class);
-            js_regex_replace_all(processed_pattern, "\\p{C}", other_class);
-            js_regex_replace_all(processed_pattern, "\\P{C}", not_other_class);
-            js_regex_replace_all(processed_pattern, "\\p{Unassigned}", unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\P{Unassigned}", not_unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\p{Cn}", unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\P{Cn}", not_unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\p{Unknown}", unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\P{Unknown}", not_unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\p{Zzzz}", unassigned_class);
-            js_regex_replace_all(processed_pattern, "\\P{Zzzz}", not_unassigned_class);
-        }
-        static const struct { const char* from; const char* to; } unknown_expansions[] = {
-            {"\\p{Hani}",    "\\p{Han}"},
-            {"\\P{Hani}",    "\\P{Han}"},
-        };
-        for (int ue = 0; ue < (int)(sizeof(unknown_expansions)/sizeof(unknown_expansions[0])); ue++) {
-            int from_len = (int)strlen(unknown_expansions[ue].from);
-            int to_len = (int)strlen(unknown_expansions[ue].to);
-            size_t upos = 0;
-            while ((upos = processed_pattern.find(unknown_expansions[ue].from, upos)) != std::string::npos) {
-                processed_pattern.replace(upos, from_len, unknown_expansions[ue].to);
-                upos += to_len;
-            }
-        }
-    }
-    // 3c. Route hard backtracking-only patterns (backreferences, capturing /
-    //     variable-length lookbehind, nested lookaround) to the spec backtracker.
-    //     It consumes the normalized pattern here — before the RE2 named-group
-    //     rewrite and (?m) prefix — and parses (?<name>...) natively.
-    JsBtRegex* bt = nullptr;
-    JsBtFlags btflags;
-    btflags.ignore_case = compile_info.ignore_case;
-    btflags.multiline = compile_info.multiline;
-    btflags.dot_all = compile_info.dot_all;
-    btflags.unicode = has_unicode;
-    btflags.sticky = compile_info.sticky;
-    if (route_to_bt) {
-        // `processed_pattern` contains RE2-only rewrites such as expanding
-        // `\s` through `\p{Z}`. Keep the backtracker on the normalized
-        // ECMAScript pattern, whose parser owns those syntax forms directly.
-        bt = js_bt_compile(effective_pattern, effective_pattern_len,
-            btflags, js_input->pool);
-        if (!bt) {
-            // A required backtracking pattern cannot fall through to RE2, which changes its captures.
-            log_debug("js regex router: backtracker failed to compile a required pattern");
-            return js_throw_range_error("RegExp backtracking matcher cannot compile required pattern");
-        }
-    }
-    // 3b. Lookbehind and all other assertions compile through the backtracker.
-    //     The direct-RE2 conversion below runs only for patterns it does not own.
-    //     Keeping this boundary explicit prevents RE2 preprocessing from changing
-    //     a backtracking pattern's capture or assertion semantics.
-    // 4. Convert JS named capture groups (?<name>...) to RE2 syntax (?P<name>...)
-    //    Must NOT convert lookbehind (?<=...) or (?<!...)
-    if (!bt) {
-        size_t pos = 0;
-        while ((pos = processed_pattern.find("(?<", pos)) != std::string::npos) {
-            // skip escaped parens
-            if (pos > 0 && processed_pattern[pos - 1] == '\\') { pos++; continue; }
-            // check next char after (?< — if '=' or '!' it's lookbehind, skip
-            size_t after = pos + 3;
-            if (after < processed_pattern.size() &&
-                (processed_pattern[after] == '=' || processed_pattern[after] == '!')) {
-                pos++;
-                continue;
-            }
-            // it's a named group (?<name>...) — insert 'P' to make (?P<name>...)
-            // RE2 group names are narrower than ECMAScript IdentifierName. When JS
-            // permits a name such as "$<astral>", compile under a safe alias and map it
-            // back while building the public `groups` object.
-            size_t name_end = processed_pattern.find(">", after);
-            if (name_end == std::string::npos) {
-                pos++;
-                continue;
-            }
-            int name_len = (int)(name_end - after);
-            if (js_regex_re2_group_name_needs_alias(
-                    processed_pattern.c_str() + after, name_len)) {
-                char alias_buf[32];
-                int alias_len = snprintf(alias_buf, sizeof(alias_buf), "JsCap%d",
-                    named_aliases.count() + 1);
-                char* re2_copy = pool_dup_n(js_input->pool, alias_buf, alias_len);
-                char* js_copy = pool_dup_n(js_input->pool,
-                    processed_pattern.c_str() + after, name_len);
-                if (!re2_copy || !js_copy) {
-                    return js_throw_range_error("Cannot retain RegExp capture-name alias");
-                }
-                if (!named_aliases.append(re2_copy, alias_len, js_copy, name_len)) {
-                    return js_throw_range_error("Cannot retain RegExp capture-name alias");
-                }
-                processed_pattern.replace(after, name_len, alias_buf, alias_len);
-                processed_pattern.insert(pos + 2, "P");
-                pos = pos + 4 + alias_len + 1;
-            } else {
-                processed_pattern.insert(pos + 2, "P");
-                pos += 4; // skip past (?P<
-            }
-        }
-    }
-
-    // Bridge the RE2/Canonicalize case-folding gap (underfolded simple-fold pairs
-    // for `iu`; the U+017F/U+212A over-fold for non-unicode `i`). No-op unless the
-    // pattern actually contains the affected characters.
-    js_regex_apply_casefold_fixups(processed_pattern, has_unicode, compile_info.ignore_case);
-
-    // build RE2 options from flags
-    re2::RE2::Options opts;
-    opts.set_log_errors(false);
-    opts.set_one_line(true);  // v18: JS default is non-multiline (^ and $ match string boundaries only)
-    bool global = compile_info.global;
-    bool multiline = compile_info.multiline;
-    bool sticky = compile_info.sticky;
-    if (compile_info.ignore_case) opts.set_case_sensitive(false);
-    if (compile_info.multiline) opts.set_one_line(false);
-    if (compile_info.dot_all) opts.set_dot_nl(true);
-    // RE2: set_one_line(false) doesn't reliably enable multiline ^ and $,
-    // so prepend (?m) inline flag when multiline mode is requested
-    if (multiline) {
-        processed_pattern = "(?m)" + processed_pattern;
-    }
-    literal_buf = NULL;
-    literal_len = 0;
-    bool literal_fast = js_regex_try_make_literal_fast(pattern, pattern_len, flags, flags_len,
-                                                       &literal_buf, &literal_len);
-
-    // Assertions and backreferences always compile through the backtracker.
-    re2::RE2* re2 = nullptr;
-    if (!bt && !literal_fast && special_property_kind == 0) {
-        re2 = new re2::RE2(processed_pattern, opts);
-        if (!re2->ok()) {
-            bool size_limit = re2->error_code() == re2::RE2::ErrorPatternTooLarge;
-            bool repeat_limit = re2->error_code() == re2::RE2::ErrorRepeatSize;
-            delete re2;
-            re2 = nullptr;
-            if (size_limit || repeat_limit) {
-                // Unicode classes with bounded repetition can exceed RE2's
-                // program budget or nested-count limit; neither invalidates JS syntax.
-                bt = js_bt_compile(effective_pattern, effective_pattern_len, btflags, js_input->pool);
-                if (!bt && size_limit) return js_throw_range_error("RegExp matcher cannot compile size-limited pattern");
-            }
-            if (!bt) {
-                // malformed bounds still take the ordinary SyntaxError path.
-                re2 = new re2::RE2(re2::StringPiece(pattern, pattern_len), opts);
-                if (!re2->ok()) {
-                    log_error("js regex compile error: /%.*s/%.*s: %s",
-                        pattern_len, pattern, flags_len, flags, re2->error().c_str());
-                    char msg[512];
-                    snprintf(msg, sizeof(msg), "Invalid regular expression: /%.*s/%.*s: %s",
-                        pattern_len, pattern, flags_len, flags, re2->error().c_str());
-                    delete re2;
-                    Item m = js_name_item(msg, strlen(msg));
-                    return js_throw_syntax_error(m);
-                }
-            }
-        }
-    }
-    // store regex data in a pool-allocated struct
-    JsRegexData* rd = (JsRegexData*)pool_calloc(js_input->pool, sizeof(JsRegexData));
-    rd->re2 = re2;
-    rd->bt = bt;
-    rd->global = global;
-    rd->ignore_case = !opts.case_sensitive();
-    rd->multiline = multiline;
-    rd->sticky = sticky;
-    rd->has_indices = compile_info.has_indices;
-    rd->unicode = has_unicode;
-    rd->needs_utf16_subject = needs_utf16_subject;
-    rd->literal_fast = literal_fast;
-    rd->special_property_kind = special_property_kind;
-    rd->han_all_kind = js_regex_han_all_kind_from_pattern(pattern, pattern_len,
-        flags, flags_len);
-    if (named_aliases.count() > 0) {
-        rd->named_aliases = (JsRegexNameAlias*)pool_calloc(js_input->pool,
-            sizeof(JsRegexNameAlias) * (size_t)named_aliases.count());
-        if (!rd->named_aliases) {
-            return js_throw_range_error("Cannot retain RegExp capture-name aliases");
-        }
-        rd->named_alias_count = named_aliases.count();
-        for (int ai = 0; ai < rd->named_alias_count; ai++) {
-            const JsRegexNameAlias* alias = named_aliases.at(ai);
-            rd->named_aliases[ai] = *alias;
-        }
-    }
-    if (literal_fast) {
-        rd->literal_pattern = literal_buf;
-        rd->literal_pattern_len = literal_len;
-    }
-    char canonical_flags[sizeof(compile_info.canonical_flags)];
-    // v89: store flags in canonical order dgimsuy (ES spec §22.2.5.4)
-    {
-        str_copy(canonical_flags, sizeof(canonical_flags), compile_info.canonical_flags,
-            compile_info.canonical_flags_len);
-        flags_len = compile_info.canonical_flags_len;
-    }
-    bool dot_all = opts.dot_nl();
-    RootFrame regex_roots(1);
-    Rooted<Item> regex_obj_root(regex_roots,
-        js_regex_build_object(rd, true, pattern, pattern_len, canonical_flags,
-            flags_len, dot_all, compile_info.unicode_sets, flags, flags_len));
-    // Store direct RE2 matchers in the permanent cache across batch resets.
-    if (permanent_cache_requested && !bt && special_property_kind == 0 && !literal_fast && named_aliases.count() == 0 &&
-        !needs_utf16_subject) {
-        re2::RE2* perm_re2 = re2;
-        char* perm_flags = new char[flags_len + 1];
-        memcpy(perm_flags, canonical_flags, flags_len + 1);
-        g_re2_permanent_cache[perm_key] = {perm_re2, global, !opts.case_sensitive(), multiline, sticky,
-                                            dot_all, has_unicode, compile_info.unicode_sets,
-                                            compile_info.has_indices, perm_flags,
-                                            (int)strlen(perm_flags), pattern_len};
-        rd->re2_permanent_owned = true;
-    }
-    // Store in regex compilation cache for future reuse
-    if (cache_static_literal && special_property_kind == 0) {
-        // Dynamic patterns commonly originate in short-lived eval strings.  Caching
-        // their raw pointers retained every RegExp in the worker and could later
-        // alias a recycled string address; only AST-owned literal spellings persist.
-        char* cached_flags = (char*)pool_calloc(js_input->pool, flags_len + 1);
-        memcpy(cached_flags, canonical_flags, flags_len + 1);
-        rd->cache_owned = true;
-        if (cache_static_literal) {
-            js_regex_cache_store(cache_key, {rd, pattern, pattern_len, cached_flags,
-                                                 (int)strlen(cached_flags), dot_all, compile_info.has_indices,
-                                                 has_unicode, compile_info.unicode_sets});
-        }
-    }
-    return regex_obj_root.get();
-}
-
-static const char* js_regex_copy_stable_span(const char* text, int length) {
-    if (!text || length <= 0) return "";
-    // Regex compilation performs GC allocations before it finishes reading the
-    // span; copy moving JS strings into the input pool at this ABI boundary.
-    char* copy = (char*)pool_calloc(js_input->pool, (size_t)length + 1);
-    memcpy(copy, text, (size_t)length);
-    return copy;
-}
-
-JS_FORWARD_ITEM(js_create_regex,
-    (const char* pattern, int pattern_len, const char* flags, int flags_len),
-    js_create_regex_impl,
-    (js_regex_copy_stable_span(pattern, pattern_len), pattern_len,
-        js_regex_copy_stable_span(flags, flags_len), flags_len, false))
-
-
-
-
-
-// Create a RegExp from a source literal string like "/pattern/flags".
-// Used by eval() fast path to bypass JIT for regexp literals.
-extern "C" Item js_create_regexp_from_source(const char* src, size_t len) {
-    if (len < 2 || src[0] != '/') return ItemNull;
-    // Find the closing '/' (skip escaped chars and character classes)
-    size_t i = 1;
-    bool in_class = false;
-    while (i < len) {
-        unsigned char c = (unsigned char)src[i];
-        if (c == 0x0A || c == 0x0D ||
-            (i + 2 < len && c == 0xE2 &&
-             (unsigned char)src[i + 1] == 0x80 &&
-             ((unsigned char)src[i + 2] == 0xA8 || (unsigned char)src[i + 2] == 0xA9))) {
-            const char* msg = "Invalid regular expression: line terminator in pattern";
-            Item m = js_name_item(msg, (int)strlen(msg));
-            return js_throw_syntax_error(m);
-        }
-        if (c == '\\' && i + 1 < len) {
-            unsigned char n0 = (unsigned char)src[i + 1];
-            if (n0 == 0x0A || n0 == 0x0D ||
-                (i + 3 < len && n0 == 0xE2 &&
-                 (unsigned char)src[i + 2] == 0x80 &&
-                 ((unsigned char)src[i + 3] == 0xA8 || (unsigned char)src[i + 3] == 0xA9))) {
-                Item m = js_name_item("Invalid regular expression: line terminator in escape");
-                return js_throw_syntax_error(m);
-            }
-            i += 2;
-            continue;
-        }
-        if (c == '[') { in_class = true; i++; continue; }
-        if (c == ']' && in_class) { in_class = false; i++; continue; }
-        if (c == '/' && !in_class) break;
-        i++;
-    }
-    if (i >= len) return ItemNull;  // no closing '/'
-    const char* pattern = src + 1;
-    int pattern_len = (int)(i - 1);
-    const char* flags = src + i + 1;
-    int flags_len = (int)(len - i - 1);
-    return js_create_regex(pattern, pattern_len, flags, flags_len);
-}
-
-// internal construction keeps the same constructor policy as the public native function.
-extern "C" Item js_regexp_construct(Item pattern, Item flags) {
-    RootFrame roots(3);
-    if (!roots.valid()) return ItemError;
-    uint64_t pattern_home = 0, flags_home = 0;
-    Rooted<Item> pattern_root(roots, lambda_item_adopt_scalar_home(pattern, &pattern_home));
-    Rooted<Item> flags_root(roots, lambda_item_adopt_scalar_home(flags, &flags_home));
-    Rooted<Item> constructor(roots, js_get_constructor(js_name_item("RegExp", 6)));
-    if (item_is_error(constructor.get())) return constructor.get();
-    return js_regexp_construct_with_ops(pattern_root.get(), flags_root.get(),
-        constructor.get(), constructor.get(), NULL);
-}
-
-static JsRegexData* js_get_regex_data(Item obj) {
-    if (get_type_id(obj) != LMD_TYPE_MAP) return NULL;
-    return js_regex_data_from_map(obj.map);
-}
-
-static bool js_regex_internal_has_indices(Item obj) {
-    JsRegexData* rd = js_get_regex_data(obj);
-    return rd && rd->has_indices;
-}
-
-static Item js_regex_set_lastindex_strict(Item regex, Item li_key, int64_t value);
-static uint32_t js_decode_utf8(const char* s, size_t len, size_t* i);
-
-#define js_regexp_is_undefined(value) (get_type_id(value) == LMD_TYPE_UNDEFINED)
-
-static bool js_regexp_is_han_cp(uint32_t cp) {
-    return cp == 0x003005 || cp == 0x003007 ||
-           (cp >= 0x002E80 && cp <= 0x002E99) ||
-           (cp >= 0x002E9B && cp <= 0x002EF3) ||
-           (cp >= 0x002F00 && cp <= 0x002FD5) ||
-           (cp >= 0x003021 && cp <= 0x003029) ||
-           (cp >= 0x003038 && cp <= 0x00303B) ||
-           (cp >= 0x003400 && cp <= 0x004DBF) ||
-           (cp >= 0x004E00 && cp <= 0x009FFF) ||
-           (cp >= 0x00F900 && cp <= 0x00FA6D) ||
-           (cp >= 0x00FA70 && cp <= 0x00FAD9) ||
-           (cp >= 0x016FE2 && cp <= 0x016FE3) ||
-           (cp >= 0x016FF0 && cp <= 0x016FF1) ||
-           (cp >= 0x020000 && cp <= 0x02A6DF) ||
-           (cp >= 0x02A700 && cp <= 0x02B739) ||
-           (cp >= 0x02B740 && cp <= 0x02B81D) ||
-           (cp >= 0x02B820 && cp <= 0x02CEA1) ||
-           (cp >= 0x02CEB0 && cp <= 0x02EBE0) ||
-           (cp >= 0x02EBF0 && cp <= 0x02EE5D) ||
-           (cp >= 0x02F800 && cp <= 0x02FA1D) ||
-           (cp >= 0x030000 && cp <= 0x03134A) ||
-           (cp >= 0x031350 && cp <= 0x0323AF);
-}
-
-// Fast path for generated Test262 Unicode property tests:
-//   /^\p{Script=Han}+$/u and /^\P{Script=Han}+$/u variants.
-// RE2's built-in Han table can lag the Test262 Unicode version, and running the
-// fallback engine over the generated all-codepoint strings is expensive.
-static int js_regex_han_all_kind_from_pattern(const char* pattern,
-        int pattern_len, const char* flags, int flags_len) {
-    if (!pattern || !flags || flags_len != 1 || flags[0] != 'u' ||
-            pattern_len < 10) return 0;
-    const char* s = pattern;
-    int len = pattern_len;
-    if (s[0] != '^' || s[1] != '\\' || (s[2] != 'p' && s[2] != 'P')) return 0;
-    if (len < 5 || s[len - 2] != '+' || s[len - 1] != '$') return 0;
-    if (s[3] != '{' || s[len - 3] != '}') return 0;
-
-    const char* prop = s + 4;
-    int prop_len = len - 7;
-    bool is_han =
-        (prop_len == 10 && memcmp(prop, "Script=Han", 10) == 0) ||
-        (prop_len == 11 && memcmp(prop, "Script=Hani", 11) == 0) ||
-        (prop_len == 6 && memcmp(prop, "sc=Han", 6) == 0) ||
-        (prop_len == 7 && memcmp(prop, "sc=Hani", 7) == 0);
-    if (!is_han) return 0;
-    return s[2] == 'p' ? 1 : -1;
-}
-
-static bool js_regexp_test_han_all(String* input, bool positive) {
-    if (!input || input->len == 0) return false;
-    size_t pos = 0;
-    while (pos < input->len) {
-        uint32_t cp = js_decode_utf8(input->chars, input->len, &pos);
-        bool is_han = js_regexp_is_han_cp(cp);
-        if (positive != is_han) return false;
-    }
-    return true;
-}
-
-static bool js_regexp_test_property_all(String* input, int mode) {
-    if (!input || input->len == 0 || mode == 0) return false;
-    if (g_regex_property_cache_chars == input->chars &&
-        g_regex_property_cache_len == (int)input->len &&
-        g_regex_property_cache_mode == mode) {
-        return g_regex_property_cache_result;
-    }
-    bool search_mode = false;
-    int raw_mode = mode;
-    if (raw_mode >= JS_REGEX_PROP_SEARCH_MODE) {
-        search_mode = true;
-        raw_mode -= JS_REGEX_PROP_SEARCH_MODE;
-    } else if (raw_mode <= -JS_REGEX_PROP_SEARCH_MODE) {
-        search_mode = true;
-        raw_mode += JS_REGEX_PROP_SEARCH_MODE;
-    }
-    bool negate = raw_mode < 0;
-    int kind = negate ? -raw_mode : raw_mode;
-    size_t pos = 0;
-    // generated properties (gc/script/scx/binary) dominate the cluster and walk a
-    // sorted range table; a resumable cursor exploits the near-monotonic input.
-    bool use_cursor = (kind >= JS_REGEX_PROP_GENERATED_BASE);
-    int range_cursor = 0;
-    while (pos < input->len) {
-        uint32_t cp = js_decode_utf8(input->chars, input->len, &pos);
-        bool contains = use_cursor
-            ? js_regex_generated_property_kind_contains_cursor(kind, (int)cp, &range_cursor)
-            : js_regex_special_property_contains(kind, (int)cp);
-        if (search_mode && (negate ? !contains : contains)) {
-            g_regex_property_cache_chars = input->chars;
-            g_regex_property_cache_len = (int)input->len;
-            g_regex_property_cache_mode = mode;
-            g_regex_property_cache_result = true;
-            return true;
-        }
-        if (search_mode) continue;
-        if (negate ? contains : !contains) {
-            g_regex_property_cache_chars = input->chars;
-            g_regex_property_cache_len = (int)input->len;
-            g_regex_property_cache_mode = mode;
-            g_regex_property_cache_result = false;
-            return false;
-        }
-    }
-    if (search_mode) {
-        g_regex_property_cache_chars = input->chars;
-        g_regex_property_cache_len = (int)input->len;
-        g_regex_property_cache_mode = mode;
-        g_regex_property_cache_result = false;
-        return false;
-    }
-    g_regex_property_cache_chars = input->chars;
-    g_regex_property_cache_len = (int)input->len;
-    g_regex_property_cache_mode = mode;
-    g_regex_property_cache_result = true;
-    return true;
-}
-
-static void js_regex_prepare_subject(String* input_s, bool needs_utf16,
-        bool count_code_units, String** match_s, const char** match_chars,
-        int* match_len, int64_t* subject_units);
-
-static Item js_regex_read_lastindex(Item regex, Item li_key, int* start_pos) {
-    JS_ASSIGN_OR_RETURN(li_val, js_get_key_default(regex, li_key));
-    JS_ASSIGN_OR_RETURN_INTO(li_val, js_to_number(li_val));
-    TypeId li_tid = get_type_id(li_val);
-    if (li_tid == LMD_TYPE_INT || li_tid == LMD_TYPE_INT64) {
-        *start_pos = (int)it2i(li_val);
-    } else if (li_tid == LMD_TYPE_FLOAT) {
-        double d = li_val.get_double();
-        *start_pos = (d != d) ? 0 : (int)d;
-    } else {
-        *start_pos = 0;
-    }
-    return ItemNull;
-}
-
-extern "C" Item js_regex_test(Item regex, Item str) {
-    Item compiled;
-    if (mvp_lmd_regexp_intrinsic(regex, str, JS_BUILTIN_REGEXP_TEST, &compiled)) return compiled;
-    RootFrame roots(3);
-    Rooted<Item> regex_root(roots, regex), str_root(roots, str), subject_root(roots, ItemNull);
-    JsRegexData* rd = js_get_regex_data(regex);
-    if (!rd) return js_throw_type_error("Method RegExp.prototype.test called on incompatible receiver");
-    TypeId tid = get_type_id(str);
-    if (tid != LMD_TYPE_STRING) {
-        JS_ASSIGN_OR_RETURN_INTO(str, js_to_string(str));
-        str_root.set(str);
-        tid = get_type_id(str);
-        if (tid != LMD_TYPE_STRING) return ItemNull;
-    }
-    String* input_s = it2s(str);
-    const char* chars = input_s ? input_s->chars : "";
-    int len = input_s ? (int)input_s->len : 0;
-    bool utf16_subject = rd->needs_utf16_subject;
-    String* match_s = NULL;
-    const char* match_chars = NULL;
-    int match_len = 0;
-    int64_t subject_units = 0;
-    js_regex_prepare_subject(input_s, utf16_subject, false, &match_s,
-        &match_chars, &match_len, &subject_units);
-    // expanded UTF-16 subjects must survive observable lastIndex conversion.
-    subject_root.set(match_s ? (Item){.item = s2it(match_s)} : ItemEmptyString);
-
-    int start_pos = 0;
-    Item li_key = js_name_item("lastIndex", 9);
-    bool uses_last_index = rd->global || rd->sticky;
-    JS_ASSIGN_OR_RETURN(lastindex_status, js_regex_read_lastindex(regex, li_key, &start_pos));
-    if (uses_last_index) {
-        if (start_pos < 0) start_pos = 0;
-        int64_t limit = utf16_subject ? subject_units : len;
-        if (start_pos > limit) {
-            JS_ASSIGN_OR_RETURN(set_result, js_regex_set_lastindex_strict(regex, li_key, 0));
-            return (Item){.item = b2it(BOOL_FALSE)};
-        }
-    } else {
-        start_pos = 0;
-    }
-
-    int property_mode = 0;
-    if (!rd->global && !rd->sticky) {
-        // RegExpBuiltinExec observes the compiled matcher, not public
-        // `source`/`flags` properties.  Their override path must not trigger
-        // a fresh classifier or change the result of `test` (S1.11).
-        property_mode = rd->special_property_kind;
-    }
-    if (property_mode != 0) {
-        bool matched = js_regexp_test_property_all(input_s, property_mode);
-        if (matched) {
-            re2::StringPiece match(chars, len);
-            js_regexp_update_last_match(input_s, &match, 1);
-        }
-        return (Item){.item = b2it(matched ? BOOL_TRUE : BOOL_FALSE)};
-    }
-
-    int han_mode = (!rd->global && !rd->sticky) ? rd->han_all_kind : 0;
-    if (han_mode != 0) {
-        bool matched = js_regexp_test_han_all(input_s, han_mode > 0);
-        if (matched) {
-            re2::StringPiece match(chars, len);
-            js_regexp_update_last_match(input_s, &match, 1);
-        }
-        return (Item){.item = b2it(matched ? BOOL_TRUE : BOOL_FALSE)};
-    }
-
-    int num_groups = js_regex_num_groups(rd);
-    JsRegexScratch<re2::StringPiece> matches_buf(num_groups);
-    num_groups = matches_buf.count;
-    re2::StringPiece* matches = matches_buf.slots;
-    re2::RE2::Anchor anchor = rd->sticky ? re2::RE2::ANCHOR_START : re2::RE2::UNANCHORED;
-    int match_start_pos = utf16_subject ?
-        js_utf16_idx_to_byte(match_s, start_pos) : start_pos;
-    JsRegexMatchResult match_result = js_regex_match_internal(
-        rd, match_chars, match_len, match_start_pos, anchor, matches, num_groups);
-    if (match_result == JS_REGEX_MATCH_RESOURCE_ERROR) {
-        return js_throw_range_error("RegExp match exceeded engine resources");
-    }
-    if (match_result != JS_REGEX_MATCH_FOUND) {
-        if (uses_last_index) {
-            JS_ASSIGN_OR_RETURN(set_result, js_regex_set_lastindex_strict(regex, li_key, 0));
-        }
-        return (Item){.item = b2it(BOOL_FALSE)};
-    }
-
-    if (uses_last_index) {
-        int match_end = (int)(matches[0].data() - match_chars) + (int)matches[0].size();
-        if (utf16_subject) match_end = (int)js_utf16_index_from_byte(match_s, match_end);
-        JS_ASSIGN_OR_RETURN(set_result, js_regex_set_lastindex_strict(regex, li_key, match_end));
-    }
-    js_regexp_update_last_match(utf16_subject ? match_s : input_s, matches, num_groups);
-    return (Item){.item = b2it(BOOL_TRUE)};
-}
-
-// Spec-internal Set(rx, "lastIndex", v, Throw=true): always throws TypeError on non-writable.
-// Returns true on success, false if exception was thrown (caller should propagate).
-static Item js_regex_set_lastindex_item_strict(Item regex, Item li_key, Item value) {
-    if (get_type_id(regex) == LMD_TYPE_MAP) {
-        Map* m = regex.map;
-        // A2-T5: shape-flag-first non-writable check (was marker-only).
-        // `js_attr_set_writable(false)` may now set only the JSPD_NON_WRITABLE
-        // shape bit, without writing the legacy `__nw_lastIndex` marker.
-        ShapeEntry* _se = js_find_shape_entry(regex, "lastIndex", 9);
-        JsSetterDispatchResult setter_status = js_ordinary_set_via_accessor(
-            regex, "lastIndex", 9, value, regex);
-        if (setter_status.status == JS_SET_DISPATCH_ERROR) return setter_status.error_lane;
-        if (setter_status.status == JS_SET_DISPATCHED) return ItemNull;
-        if (setter_status.status == JS_SET_NO_SETTER) {
-            return js_throw_type_error("Cannot set property lastIndex which has only a getter");
-        }
-        if (!js_props_query_writable(m, _se, "lastIndex", 9)) {
-            return js_throw_type_error("Cannot assign to read only property 'lastIndex' of object");
-        }
-        if (!_se && js_proto_chain_has_nonwritable_data(regex, "lastIndex", 9)) {
-            return js_throw_type_error("Cannot assign to read only property 'lastIndex' of object");
-        }
-        if (!_se && !js_is_truthy(js_object_is_extensible(regex))) {
-            return js_throw_type_error("Cannot add property 'lastIndex' to non-extensible object");
-        }
-    }
-    Item set_result = js_set_key_default(regex, li_key, value);
-    return item_is_error(set_result) ? set_result : ItemNull;
-}
-
-static Item js_regex_set_lastindex_strict(Item regex, Item li_key, int64_t value) {
-    // AdvanceStringIndex can produce 2^53, which is a valid JS Number but outside
-    // Lambda's compact-int range; route through js_make_number to avoid ITEM_ERROR.
-    return js_regex_set_lastindex_item_strict(regex, li_key, js_make_number((double)value));
-}
-
-static void js_regex_prepare_subject(String* input_s, bool needs_utf16,
-        bool count_code_units, String** match_s, const char** match_chars,
-        int* match_len, int64_t* subject_units) {
-    *match_s = input_s;
-    *match_chars = input_s ? input_s->chars : "";
-    *match_len = input_s ? (int)input_s->len : 0;
-    *subject_units = *match_len;
-    if (needs_utf16) {
-        *subject_units = input_s
-            ? js_string_utf16_length(input_s) : 0;
-        *match_s = js_string_expand_utf16_subject(input_s);
-        *match_chars = *match_s ? (*match_s)->chars : "";
-        *match_len = *match_s ? (int)(*match_s)->len : 0;
-    } else if (count_code_units) {
-        *subject_units = input_s
-            ? js_string_utf16_length(input_s) : 0;
-    }
-}
-
-static int64_t js_regex_advance_string_index_bytes(String* s, int64_t index, bool full_unicode) {
-    if (!full_unicode || !s || index < 0 || index >= (int64_t)s->len) return index + 1;
-    const unsigned char* chars = (const unsigned char*)s->chars;
-    int64_t len = (int64_t)s->len;
-    unsigned char b0 = chars[index];
-    if (b0 < 0x80) return index + 1;
-    if ((b0 & 0xE0) == 0xC0) return (index + 2 <= len) ? index + 2 : index + 1;
-    if ((b0 & 0xF0) == 0xE0) {
-        if (index + 6 <= len && b0 == 0xED) {
-            unsigned char b1 = chars[index + 1];
-            unsigned char n0 = chars[index + 3];
-            unsigned char n1 = chars[index + 4];
-            bool high_surrogate = (b1 >= 0xA0 && b1 <= 0xAF);
-            bool low_surrogate = (n0 == 0xED && n1 >= 0xB0 && n1 <= 0xBF);
-            if (high_surrogate && low_surrogate) return index + 6;
-        }
-        return (index + 3 <= len) ? index + 3 : index + 1;
-    }
-    if ((b0 & 0xF8) == 0xF0) return (index + 4 <= len) ? index + 4 : index + 1;
-    return index + 1;
-}
-
-static int js_regex_match_offset_to_index(const char* input, int input_len,
-                                          const char* match_ptr, int extra_bytes,
-                                          bool code_unit_indices) {
-    int offset = (int)(match_ptr - input) + extra_bytes;
-    if (code_unit_indices) {
-        return (int)js_utf16_len(input, offset > input_len ? input_len : offset, false);
-    }
-    return offset;
-}
-
-static Item js_regex_attach_indices(Item result, JsRegexData* rd,
-        const char* input, int input_len, re2::StringPiece* matches, int count,
-        bool code_unit_indices) {
-    if (!rd || !rd->has_indices) return result;
-    JsRegexScratch<JsRegExpIndexSpan> spans(count);
-    int named = rd->bt ? js_bt_named_count(rd->bt) : !rd->literal_fast && rd->re2 ?
-        (int)rd->re2->NamedCapturingGroups().size() : 0;
-    JsRegexScratch<JsRegExpIndexName> names(named);
-    if (spans.count != count || names.count != named) return ItemError;
-    for (int i = 0; i < count; i++) {
-        spans.slots[i] = {-1, -1};
-        if (matches[i].data()) {
-            spans.slots[i].start = js_regex_match_offset_to_index(input, input_len,
-                matches[i].data(), 0, code_unit_indices);
-            spans.slots[i].end = js_regex_match_offset_to_index(input, input_len,
-                matches[i].data(), (int)matches[i].size(), code_unit_indices);
-        }
-    }
-    if (rd->bt) {
-        for (int i = 0; i < named; i++) {
-            names.slots[i].chars = js_bt_named_name(rd->bt, i, &names.slots[i].length);
-            names.slots[i].capture = js_bt_named_index(rd->bt, i);
-        }
-    } else if (named) {
-        int i = 0;
-        for (const auto& entry : rd->re2->NamedCapturingGroups()) {
-            names.slots[i].chars = js_regex_original_group_name(rd, entry.first.c_str(),
-                (int)entry.first.size(), &names.slots[i].length);
-            names.slots[i++].capture = entry.second;
-        }
-    }
-    return js_regexp_attach_indices_with_ops(result, spans.slots, count, names.slots, named, NULL);
-}
-
-extern "C" Item js_regex_exec(Item regex, Item str) {
-    Item compiled;
-    if (mvp_lmd_regexp_intrinsic(regex, str, JS_BUILTIN_REGEXP_EXEC, &compiled)) return compiled;
-    RootFrame roots(8);
-    Rooted<Item> regex_root(roots, regex);
-    Rooted<Item> str_root(roots, str);
-    Rooted<Item> result_root(roots, ItemNull);
-    Rooted<Item> key_root(roots, ItemNull);
-    Rooted<Item> groups_obj_root(roots, make_js_undefined());
-    Rooted<Item> val_root(roots, make_js_undefined());
-    Rooted<Item> group_key_root(roots, ItemNull);
-    Rooted<Item> subject_root(roots, ItemNull);
-    if (!roots.valid()) return ItemError;
-
-    JsRegexData* rd = js_get_regex_data(regex_root.get());
-    if (!rd) return js_throw_type_error("Method RegExp.prototype.exec called on incompatible receiver");
-    // v46: convert argument to string (handles new String(), numbers, etc.)
-    TypeId tid = get_type_id(str_root.get());
-    if (tid != LMD_TYPE_STRING) {
-        JS_ASSIGN_OR_RETURN(string_value, js_to_string(str_root.get()));
-        str_root.set(string_value);
-        tid = get_type_id(str_root.get());
-        if (tid != LMD_TYPE_STRING) return ItemNull;
-    }
-    String* input_s = it2s(str_root.get());
-    int len = input_s ? (int)input_s->len : 0;
-    bool utf16_subject = rd->needs_utf16_subject;
-    bool full_unicode = rd->unicode;
-    bool code_unit_indices = input_s && !input_s->is_ascii;
-    String* match_s = NULL;
-    const char* match_chars = NULL;
-    int match_len = 0;
-    int64_t subject_units = 0;
-    js_regex_prepare_subject(input_s, utf16_subject, code_unit_indices, &match_s,
-        &match_chars, &match_len, &subject_units);
-    subject_root.set(match_s ? (Item){.item = s2it(match_s)} : ItemEmptyString);
-
-    // RegExpBuiltinExec always observes lastIndex before deciding whether the
-    // match should use it; non-global/non-sticky regexes then reset the search
-    // start to zero without writing the property.
-    int start_pos = 0;
-    key_root.set(js_name_item("lastIndex", 9));
-    bool uses_last_index = rd->global || rd->sticky;
-    // ES spec §21.2.5.2.2 step 4: let lastIndex = ? ToLength(? Get(R, "lastIndex"))
-    // ToLength calls ToNumber which triggers valueOf/toString on objects.
-    JS_ASSIGN_OR_RETURN(lastindex_status, js_regex_read_lastindex(
-        regex_root.get(), key_root.get(), &start_pos));
-    if (uses_last_index) {
-        if (start_pos < 0) start_pos = 0;
-        int64_t limit = code_unit_indices ? subject_units : len;
-        if (start_pos > limit) {
-            JS_ASSIGN_OR_RETURN(set_result, js_regex_set_lastindex_strict(
-                regex_root.get(), key_root.get(), 0));
-            return ItemNull;
-        }
-    } else {
-        start_pos = 0;
-    }
-
-    // perform match with captures
-    int num_groups = js_regex_num_groups(rd);
-    JsRegexScratch<re2::StringPiece> matches_buf(num_groups);
-    num_groups = matches_buf.count;
-    re2::StringPiece* matches = matches_buf.slots;
-    // sticky: must match at exactly start_pos (ANCHOR_START from start_pos)
-    re2::RE2::Anchor anchor = rd->sticky ? re2::RE2::ANCHOR_START : re2::RE2::UNANCHORED;
-    int match_start_pos = code_unit_indices ?
-        js_utf16_idx_to_byte(match_s, start_pos) : start_pos;
-    JsRegexMatchResult match_result = js_regex_match_internal(
-        rd, match_chars, match_len, match_start_pos, anchor, matches, num_groups);
-    if (match_result == JS_REGEX_MATCH_RESOURCE_ERROR) {
-        return js_throw_range_error("RegExp match exceeded engine resources");
-    }
-    if (match_result != JS_REGEX_MATCH_FOUND) {
-        if (uses_last_index) {
-            JS_ASSIGN_OR_RETURN(set_result, js_regex_set_lastindex_strict(
-                regex_root.get(), key_root.get(), 0));
-        }
-        return ItemNull;
-    }
-    js_regex_reset_stale_repeated_captures(rd, matches, num_groups);
-
-    // update lastIndex for global/sticky regexes (per ES spec §22.2.5.2 step 16:
-    // Set R.lastIndex = e). Do NOT auto-advance on zero-length matches — that's
-    // the responsibility of callers (e.g. @@split, @@match) which use AdvanceStringIndex.
-    if (uses_last_index) {
-        int match_end = (int)(matches[0].data() - match_chars) + (int)matches[0].size();
-        if (code_unit_indices) match_end = (int)js_utf16_index_from_byte(match_s, match_end);
-        JS_ASSIGN_OR_RETURN(set_result, js_regex_set_lastindex_strict(
-            regex_root.get(), key_root.get(), match_end));
-    }
-
-    // update legacy RegExp static properties ($1-$9, input, lastMatch, etc.)
-    js_regexp_update_last_match(utf16_subject ? match_s : input_s, matches, num_groups);
-
-    // build result as an Array with .index, .input, .groups properties (per ES spec)
-    // D6.3.3: named-property creation below can grow the companion Map and
-    // collect. The match array must remain rooted until it is handed back.
-    result_root.set(js_array_new(num_groups));
-    // J39-7: spec uses CreateDataProperty for capture-group writes — bypass
-    // proto-chain accessor dispatch (poisoned-stdlib test poisons Array.prototype
-    // indices 0..4 with throwing setters that must not fire here).
-    for (int i = 0; i < num_groups; i++) {
-        if (matches[i].data()) {
-            int mlen = (int)matches[i].size();
-            Item s;
-            if (utf16_subject) {
-                int start_units = (int)js_utf16_index_from_byte(match_s,
-                    (int)(matches[i].data() - match_chars));
-                int end_units = (int)js_utf16_index_from_byte(match_s,
-                    (int)(matches[i].data() - match_chars) + mlen);
-                s = js_str_substring_utf16(str_root.get(), start_units, end_units);
-            } else if (full_unicode) {
-                int start_units = (int)js_utf16_index_from_byte(input_s,
-                    (int)(matches[i].data() - match_chars));
-                int end_units = (int)js_utf16_index_from_byte(input_s,
-                    (int)(matches[i].data() - match_chars) + mlen);
-                s = js_str_substring_utf16(str_root.get(), start_units, end_units);
-            } else {
-                s = (Item){.item = s2it(heap_strcpy((char*)matches[i].data(), mlen))};
-            }
-            js_elements_set_int_direct(result_root.get(), i, s);
-        } else {
-            // unmatched group → undefined
-            js_elements_set_int_direct(result_root.get(), i, make_js_undefined());
-        }
-    }
-    // Set named properties (index, input, groups) via companion map
-    int match_index = (int)(matches[0].data() - match_chars);
-    if (code_unit_indices) match_index = (int)js_utf16_index_from_byte(match_s, match_index);
-    key_root.set(js_name_item("index", 5));
-    js_set_key_default(result_root.get(), key_root.get(),
-        (Item){.item = i2it(match_index)});
-    // v46: add input property (the original string passed to exec)
-    key_root.set(js_name_item("input", 5));
-    js_set_key_default(result_root.get(), key_root.get(), str_root.get());
-    // groups property — populated with named captures if regex has named groups
-    // ES spec: groups object must be a null-prototype object (Object.create(null))
-    key_root.set(js_name_item("groups", 6));
-    if (rd->bt) {
-        int nc = js_bt_named_count(rd->bt);
-        if (nc > 0) {
-            groups_obj_root.set(js_object_create(ItemNull));
-            for (int gi = 0; gi < nc; gi++) {
-                int nl = 0; const char* nm = js_bt_named_name(rd->bt, gi, &nl);
-                int idx = js_bt_named_index(rd->bt, gi);
-                val_root.set(make_js_undefined());
-                if (idx >= 0 && idx < num_groups && matches[idx].data()) {
-                    int mlen = (int)matches[idx].size();
-                    val_root.set((Item){.item = s2it(
-                        heap_strcpy((char*)matches[idx].data(), mlen))});
-                }
-                group_key_root.set(js_name_item(nm, nl));
-                js_create_data_property(groups_obj_root.get(), group_key_root.get(),
-                    val_root.get());
-            }
-            js_create_data_property(result_root.get(), key_root.get(),
-                groups_obj_root.get());
-        } else {
-            js_create_data_property(result_root.get(), key_root.get(),
-                make_js_undefined());
-        }
-        return js_regex_attach_indices(result_root.get(), rd, match_chars, match_len,
-            matches, num_groups, code_unit_indices);
-    }
-    if (!rd->literal_fast && rd->re2) {
-        const auto& named = rd->re2->NamedCapturingGroups();
-        if (!named.empty()) {
-            groups_obj_root.set(js_object_create(ItemNull));
-            for (auto& pair : named) {
-                int re2_idx = pair.second;
-                // Direct RE2 reports its native capture indices on this path.
-                // Assertion patterns use the backtracker and do not enter this loop.
-                int idx = re2_idx;
-                val_root.set(make_js_undefined());
-                if (idx < num_groups && matches[idx].data()) {
-                    int mlen = (int)matches[idx].size();
-                    if (utf16_subject) {
-                        int start_units = (int)js_utf16_index_from_byte(match_s,
-                            (int)(matches[idx].data() - match_chars));
-                        int end_units = (int)js_utf16_index_from_byte(match_s,
-                            (int)(matches[idx].data() - match_chars) + mlen);
-                        val_root.set(js_str_substring_utf16(
-                            str_root.get(), start_units, end_units));
-                    } else if (full_unicode) {
-                        int start_units = (int)js_utf16_index_from_byte(input_s,
-                            (int)(matches[idx].data() - match_chars));
-                        int end_units = (int)js_utf16_index_from_byte(input_s,
-                            (int)(matches[idx].data() - match_chars) + mlen);
-                        val_root.set(js_str_substring_utf16(
-                            str_root.get(), start_units, end_units));
-                    } else {
-                        val_root.set((Item){.item = s2it(
-                            heap_strcpy((char*)matches[idx].data(), mlen))});
-                    }
-                }
-                int js_name_len = (int)pair.first.size();
-                const char* js_name = js_regex_original_group_name(rd, pair.first.c_str(),
-                    (int)pair.first.size(), &js_name_len);
-                group_key_root.set((Item){.item = s2it(
-                    heap_create_name(js_name, js_name_len))});
-                // CreateDataProperty: a group literally named "__proto__" must become
-                // an own data property of the null-prototype groups object, not set
-                // its [[Prototype]].
-                js_create_data_property(groups_obj_root.get(), group_key_root.get(),
-                    val_root.get());
-            }
-            // CreateDataProperty per spec — define `groups` as an own data property,
-            // bypassing any Array.prototype "groups" setter on the result array.
-            js_create_data_property(result_root.get(), key_root.get(),
-                groups_obj_root.get());
-            return js_regex_attach_indices(result_root.get(), rd, match_chars,
-                match_len, matches, num_groups, code_unit_indices);
-        }
-    }
-    js_create_data_property(result_root.get(), key_root.get(),
-        make_js_undefined());
-    return js_regex_attach_indices(result_root.get(), rd, match_chars, match_len,
-        matches, num_groups, code_unit_indices);
-}
-
-// =============================================================================
-// v83: RegExp Symbol methods (@@match, @@replace, @@search, @@split)
-// =============================================================================
-
-// RegExpExec(R, S) — ES spec §22.2.5.2.1
-// If rx.exec is a callable function, calls it; otherwise falls back to built-in exec.
-// Returns array-like result or ItemNull (no match). Throws TypeError on bad exec return.
-static Item js_try_builtin_regexp_match_bulk(Item, Item, bool*);
-static Item js_try_builtin_regexp_replace_bulk(Item, Item, Item, bool*);
-static bool js_regexp_builtin_bulk_eligible(Item, JsRegexData**);
-static Item js_regexp_replace_with_ops(Item, Item, Item, const JsRegExpOps*);
-static Item js_regexp_split_with_ops(Item, Item, Item, const JsRegExpOps*);
-static Item js_regexp_create(Item pattern, Item flags);
-static const JsRegExpOps js_regexp_default_ops = {
-    [](Item object, const char* name) { return js_get_name_key(object, name, strlen(name)); },
-    [](Item object, Item value) {
-        return js_regex_set_lastindex_item_strict(object, js_name_item("lastIndex", 9), value);
-    },
-    js_to_string, js_to_number, js_is_object_value, js_is_callable, js_is_truthy,
-    [](Item left, Item right) { return !!it2b(js_object_is(left, right)); },
-    js_call_function,
-    [](Item object, Item string, bool test) { return test ? js_regex_test(object, string) : js_regex_exec(object, string); },
-    []() { return js_intrinsic_binding_get(JS_BUILTIN_OWNER_REGEXP_PROTOTYPE_METHOD, "exec", 4); },
-    [](Item object, int operation) {
-        // use the catalog's executable getter instead of a second operation dispatcher.
-        if (operation < JS_BUILTIN_REGEXP_GET_SOURCE || operation > JS_BUILTIN_REGEXP_GET_HASINDICES ||
-                operation == JS_BUILTIN_REGEXP_GET_FLAGS)
-            return js_throw_type_error("Invalid RegExp getter");
-        const JsIntrinsicTargetSpec* target = js_intrinsic_target_find(operation);
-        return target->call_body(make_js_undefined(), object, NULL, 0, NULL);
-    },
-    js_array_new, js_array_push, js_throw_type_error,
-    [](Item object, Item string, bool* admitted) {
-        Item result = js_try_builtin_regexp_match_bulk(object, string, admitted);
-        js_opt_trace_regexp_bulk(false, *admitted);
-        return result;
-    },
-    js_string_matchall_get_flags,
-    [](Item object, String* string, int64_t index, bool unicode) {
-        JsRegexData* data = js_get_regex_data(object);
-        // retain the native byte-index convention; generic exec results use ECMAScript UTF-16 indices.
-        return data && !data->needs_utf16_subject ? js_regex_advance_string_index_bytes(string, index, unicode)
-            : js_regex_advance_string_index_units(string, index, unicode);
-    },
-    js_get_key_default, js_to_object, js_is_constructor_internal,
-    [](Item constructor, Item* args, int count) {
-        return js_construct_value(constructor, args, count, constructor, NULL, false);
-    },
-    []() { return js_get_constructor(js_name_item("RegExp", 6)); },
-    [](Item object, Item string, Item replacement, bool* admitted) {
-        Item result = js_try_builtin_regexp_replace_bulk(object, string, replacement, admitted);
-        js_opt_trace_regexp_bulk(true, *admitted);
-        return result;
-    },
-    [](Item object) {
-        JsRegexData* data = NULL;
-        // surrogate replay may skip exec only for the original native method and descriptors.
-        return js_regexp_builtin_bulk_eligible(object, &data) && !data->needs_utf16_subject;
-    },
-    [](Item object) { return js_get_regex_data(object) != NULL; },
-    js_regexp_create
-};
-
-static const JsRegExpIndicesOps js_regexp_indices_ops = {
-    &js_regexp_default_ops,
-    []() { return js_object_create(ItemNull); },
-    js_create_data_property
-};
-
-Item js_regexp_attach_indices_with_ops(Item result, const JsRegExpIndexSpan* spans, int count,
-        const JsRegExpIndexName* names, int named, const JsRegExpIndicesOps* supplied) {
-    const JsRegExpIndicesOps* policy = supplied ? supplied : &js_regexp_indices_ops;
-    const JsRegExpOps* ops = policy->values;
-    RootFrame roots(5);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> target(roots, result), indices(roots, ItemNull), groups(roots, make_js_undefined());
-    Rooted<Item> pair(roots, make_js_undefined()), key(roots, ItemNull);
-    indices.set(ops->array_new(count));
-    if (item_is_error(indices.get())) return indices.get();
-    if (named) {
-        groups.set(policy->null_object());
-        if (item_is_error(groups.get())) return groups.get();
-    }
-    key.set(js_name_item("groups", 6));
-    JS_RETURN_IF_ERROR(policy->create_data(indices.get(), key.get(), groups.get()));
-    for (int i = 0; i < count; i++) {
-        pair.set(make_js_undefined());
-        if (spans[i].start >= 0) {
-            pair.set(ops->array_new(2));
-            if (item_is_error(pair.get())) return pair.get();
-            for (int j = 0; j < 2; j++) {
-                key.set(js_name_item(j ? "1" : "0", 1));
-                JS_RETURN_IF_ERROR(policy->create_data(pair.get(), key.get(),
-                    Item{.item = i2it(j ? spans[i].end : spans[i].start)}));
-            }
-        }
-        key.set(ops->to_string(Item{.item = i2it(i)}));
-        if (item_is_error(key.get())) return key.get();
-        JS_RETURN_IF_ERROR(policy->create_data(indices.get(), key.get(), pair.get()));
-    }
-    for (int i = 0; i < named; i++) {
-        int capture = names[i].capture;
-        pair.set(make_js_undefined());
-        if (capture >= 0 && capture < count) {
-            // create-data-property may store the indexed pair in LJS's companion Map.
-            key.set(ops->to_string(Item{.item = i2it(capture)}));
-            if (item_is_error(key.get())) return key.get();
-            pair.set(ops->get_key(indices.get(), key.get()));
-            if (item_is_error(pair.get())) return pair.get();
-        }
-        key.set(js_name_item(names[i].chars, names[i].length));
-        JS_RETURN_IF_ERROR(policy->create_data(groups.get(), key.get(), pair.get()));
-    }
-    key.set(js_name_item("indices", 7));
-    JS_RETURN_IF_ERROR(policy->create_data(target.get(), key.get(), indices.get()));
-    return target.get();
-}
-
-static const JsRegExpConstructorOps js_regexp_constructor_ops = {
-    &js_regexp_default_ops,
-    [](Item object, bool flags) {
-        JsRegExpMapCarrier* carrier = (JsRegExpMapCarrier*)object.map;
-        String* value = heap_strcpy(flags ? carrier->original_flags : carrier->original_source,
-            flags ? carrier->original_flags_len : carrier->original_source_len);
-        return value ? Item{.item = s2it(value)} : ItemError;
-    },
-    [](Item target) { return js_get_prototype_from_constructor_default(target, JS_CLASS_REGEXP, -1); },
-    [](Item pattern, Item flags, Item prototype) {
-        RootFrame roots(2);
-        if (!roots.valid()) return ItemError;
-        Rooted<Item> base(roots, prototype), result(roots, ItemNull);
-        String* source = it2s(pattern), *options = it2s(flags);
-        result.set(js_create_regex(source->chars, source->len, options->chars, options->len));
-        return item_is_error(result.get()) ? result.get() :
-            js_apply_resolved_constructed_prototype(result.get(), base.get());
-    },
-    [](Item receiver, Item replacement) {
-        RootFrame roots(4);
-        if (!roots.valid()) return ItemError;
-        Rooted<Item> target(roots, receiver), source(roots, replacement), key(roots, ItemNull), value(roots, ItemNull);
-        js_regexp_transfer_payload(target.get(), source.get());
-        // retained LJS stores native mirrors as virtual own fields; user overrides stay untouched.
-        for (int i = 0; ; i++) {
-            const JsBuiltinMethodSpec* method = js_builtin_method_at(i);
-            if (!method) break;
-            if (method->owner != JS_BUILTIN_OWNER_REGEXP_ACCESSOR_INTERNAL ||
-                    js_regexp_virtual_property_is_overridden(target.get(), method->name, method->len)) continue;
-            bool own = false;
-            value.set(js_map_shape_lookup(source.get().map, method->name, method->len, &own));
-            if (!own) continue;
-            key.set(js_name_item(method->name, method->len));
-            JS_RETURN_IF_ERROR(js_define_own_key_storage(target.get(), key.get(), value.get()));
-        }
-        return target.get();
-    }
-};
-
-Item js_regexp_compile_with_ops(Item receiver, Item pattern, Item flags,
-        const JsRegExpConstructorOps* supplied) {
-    const JsRegExpConstructorOps* policy = supplied ? supplied : &js_regexp_constructor_ops;
-    const JsRegExpOps* ops = policy->values;
-    if (!ops->native_is_regexp(receiver)) return ops->type_error("RegExp.prototype.compile called on incompatible receiver");
-    RootFrame roots(6);
-    if (!roots.valid()) return ItemError;
-    uint64_t pattern_home = 0, flags_home = 0;
-    Rooted<Item> object(roots, receiver), input(roots, lambda_item_adopt_scalar_home(pattern, &pattern_home));
-    Rooted<Item> option(roots, lambda_item_adopt_scalar_home(flags, &flags_home));
-    Rooted<Item> source(roots, input.get()), options(roots, option.get()), replacement(roots, ItemNull);
-    if (ops->native_is_regexp(input.get())) {
-        if (get_type_id(option.get()) != LMD_TYPE_UNDEFINED)
-            return ops->type_error("RegExp.prototype.compile cannot supply flags with a RegExp pattern");
-        source.set(policy->native_slot(input.get(), false));
-        if (item_is_error(source.get())) return source.get();
-        options.set(policy->native_slot(input.get(), true));
-        if (item_is_error(options.get())) return options.get();
-    }
-    // RegExpCreate shares the rooted pattern-then-flags conversion without consulting @@match or constructors.
-    replacement.set(ops->create(source.get(), options.get()));
-    if (item_is_error(replacement.get())) return replacement.get();
-    JS_RETURN_IF_ERROR(policy->replace(object.get(), replacement.get()));
-    // RegExpInitialize publishes new slots before the strict lastIndex write can fail.
-    JS_RETURN_IF_ERROR(ops->set_last_index(object.get(), Item{.item = i2it(0)}));
-    return object.get();
-}
-
-Item js_regexp_initialize_with_ops(Item pattern, Item flags, Item prototype,
-        const JsRegExpConstructorOps* supplied) {
-    const JsRegExpConstructorOps* policy = supplied ? supplied : &js_regexp_constructor_ops;
-    const JsRegExpOps* ops = policy->values;
-    RootFrame roots(3);
-    if (!roots.valid()) return ItemError;
-    uint64_t pattern_home = 0, flags_home = 0;
-    Rooted<Item> source(roots, lambda_item_adopt_scalar_home(pattern, &pattern_home));
-    Rooted<Item> options(roots, lambda_item_adopt_scalar_home(flags, &flags_home));
-    Rooted<Item> base(roots, prototype);
-    // RegExpInitialize converts pattern before flags; the prototype is already resolved.
-    source.set(get_type_id(source.get()) == LMD_TYPE_UNDEFINED ? ItemEmptyString : ops->to_string(source.get()));
-    if (item_is_error(source.get())) return source.get();
-    options.set(get_type_id(options.get()) == LMD_TYPE_UNDEFINED ? ItemEmptyString : ops->to_string(options.get()));
-    if (item_is_error(options.get())) return options.get();
-    return policy->initialize(source.get(), options.get(), base.get());
-}
-
-static Item js_regexp_create(Item pattern, Item flags) {
-    RootFrame roots(3);
-    if (!roots.valid()) return ItemError;
-    uint64_t pattern_home = 0, flags_home = 0;
-    Rooted<Item> source(roots, lambda_item_adopt_scalar_home(pattern, &pattern_home));
-    Rooted<Item> options(roots, lambda_item_adopt_scalar_home(flags, &flags_home));
-    Rooted<Item> base(roots, js_get_intrinsic_prototype_for_class(JS_CLASS_REGEXP));
-    if (item_is_error(base.get())) return base.get();
-    // RegExpCreate bypasses IsRegExp and observable constructor property reads.
-    return js_regexp_initialize_with_ops(source.get(), options.get(), base.get(), NULL);
-}
-
-Item js_regexp_construct_with_ops(Item pattern, Item flags, Item constructor,
-        Item new_target, const JsRegExpConstructorOps* supplied) {
-    const JsRegExpConstructorOps* policy = supplied ? supplied : &js_regexp_constructor_ops;
-    const JsRegExpOps* ops = policy->values;
-    RootFrame roots(8);
-    if (!roots.valid()) return ItemError;
-    uint64_t pattern_home = 0, flags_home = 0, source_home = 0, options_home = 0;
-    Rooted<Item> input(roots, lambda_item_adopt_scalar_home(pattern, &pattern_home));
-    Rooted<Item> flags_input(roots, lambda_item_adopt_scalar_home(flags, &flags_home));
-    Rooted<Item> active(roots, constructor), target(roots, new_target);
-    Rooted<Item> source(roots, ItemNull), options(roots, ItemNull);
-    Rooted<Item> base(roots, ItemNull), observed(roots, ItemNull);
-    bool regexp = false;
-    JS_RETURN_IF_ERROR(js_regexp_is_regexp_with_ops(input.get(), &regexp, ops));
-    if (get_type_id(target.get()) == LMD_TYPE_UNDEFINED) {
-        target.set(active.get());
-        if (regexp && get_type_id(flags_input.get()) == LMD_TYPE_UNDEFINED) {
-            observed.set(ops->get(input.get(), "constructor"));
-            if (item_is_error(observed.get())) return observed.get();
-            if (ops->same_value(observed.get(), active.get())) return input.get();
-        }
-    }
-    // Native slots remain authoritative even when an own @@match is false or null.
-    bool native = ops->native_is_regexp(input.get());
-    source.set(native ? policy->native_slot(input.get(), false) :
-        regexp ? ops->get(input.get(), "source") : input.get());
-    if (item_is_error(source.get())) return source.get();
-    source.set(lambda_item_adopt_scalar_home(source.get(), &source_home));
-    options.set(get_type_id(flags_input.get()) == LMD_TYPE_UNDEFINED && (native || regexp)
-        ? native ? policy->native_slot(input.get(), true) : ops->get(input.get(), "flags")
-        : flags_input.get());
-    if (item_is_error(options.get())) return options.get();
-    options.set(lambda_item_adopt_scalar_home(options.get(), &options_home));
-    base.set(policy->prototype(target.get()));
-    if (item_is_error(base.get())) return base.get();
-    return js_regexp_initialize_with_ops(source.get(), options.get(), base.get(), policy);
-}
-
-Item js_regexp_exec_with_ops(Item receiver, Item string, const JsRegExpOps* supplied, bool test_only) {
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    RootFrame roots(4);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> object(roots, receiver), source(roots, string), method(roots, ItemNull), result(roots, ItemNull);
-    method.set(ops->get(object.get(), "exec"));
-    if (item_is_error(method.get())) return method.get();
-    if (!ops->is_callable(method.get()) || (test_only && method.get().item == ops->intrinsic_exec().item))
-        return ops->builtin_exec(object.get(), source.get(), test_only);
-    Item argument = source.get();
-    result.set(ops->call(method.get(), object.get(), &argument, 1));
-    if (item_is_error(result.get())) return result.get();
-    if (get_type_id(result.get()) != LMD_TYPE_NULL && !ops->is_object(result.get()))
-        return ops->type_error("RegExpExec: exec must return null or an object");
-    return test_only ? Item{.item = b2it(get_type_id(result.get()) != LMD_TYPE_NULL)} : result.get();
-}
-
-static Item js_regexp_species_constructor(Item receiver, const JsRegExpOps* ops) {
-    RootFrame roots(2);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> object(roots, receiver), constructor(roots, ops->get(receiver, "constructor"));
-    if (item_is_error(constructor.get())) return constructor.get();
-    if (get_type_id(constructor.get()) == LMD_TYPE_UNDEFINED) return ops->default_constructor();
-    if (!ops->is_object(constructor.get())) return ops->type_error("Constructor is not an object");
-    constructor.set(ops->get_key(constructor.get(), Item{.item = s2it(well_known_name_ref(JS_SYMBOL_SPECIES))}));
-    if (item_is_error(constructor.get())) return constructor.get();
-    TypeId type = get_type_id(constructor.get());
-    if (type == LMD_TYPE_UNDEFINED || type == LMD_TYPE_NULL) return ops->default_constructor();
-    return ops->is_constructor(constructor.get()) ? constructor.get() : ops->type_error("Species is not a constructor");
-}
-
-static const JsRegExpIteratorOps js_regexp_default_iterator_ops = {
-    [](Item regexp, Item string, bool global, bool unicode) {
-        RootFrame roots(3);
-        if (!roots.valid()) return ItemError;
-        Rooted<Item> matcher(roots, regexp), source(roots, string), output(roots, js_new_object());
-        if (item_is_error(output.get())) return output.get();
-        js_set_prototype(output.get(), js_get_regexp_string_iterator_proto());
-        JS_RETURN_IF_ERROR(js_set_key_cstr(output.get(), "__regex__", matcher.get()));
-        JS_RETURN_IF_ERROR(js_set_key_cstr(output.get(), "__string__", source.get()));
-        JS_RETURN_IF_ERROR(js_set_key_cstr(output.get(), "__global__", Item{.item = b2it(global)}));
-        JS_RETURN_IF_ERROR(js_set_key_cstr(output.get(), "__unicode__", Item{.item = b2it(unicode)}));
-        JS_RETURN_IF_ERROR(js_set_key_cstr(output.get(), "__done__", Item{.item = ITEM_FALSE}));
-        return output.get();
-    },
-    [](Item iterator, Item* state, bool* flags) {
-        if (get_type_id(iterator) != LMD_TYPE_MAP) return false;
-        // retain LJS's existing public state carrier; MVP supplies private nominal storage below this seam.
-        const char* keys[] = {"__regex__", "__string__", "__global__", "__unicode__", "__done__"};
-        for (int i = 0; i < 5; i++) {
-            bool found = false;
-            Item value = js_map_shape_lookup(iterator.map, keys[i], strlen(keys[i]), &found);
-            if (!found) return false;
-            if (i < 2) state[i] = value;
-            else flags[i - 2] = value.item == ITEM_TRUE;
-        }
-        return true;
-    },
-    [](Item iterator) { return js_set_key_cstr(iterator, "__done__", Item{.item = ITEM_TRUE}); },
-    js_make_iter_result
-};
-
-Item js_regexp_match_all_with_ops(Item receiver, Item string,
-        const JsRegExpOps* supplied, const JsRegExpIteratorOps* storage) {
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    const JsRegExpIteratorOps* iterators = storage ? storage : &js_regexp_default_iterator_ops;
-    RootFrame roots(6);
-    if (!roots.valid()) return ItemError;
-    uint64_t string_home = 0, index_home = 0;
-    Rooted<Item> object(roots, receiver), source(roots, lambda_item_adopt_scalar_home(string, &string_home));
-    Rooted<Item> constructor(roots, ItemNull), flags(roots, ItemNull), matcher(roots, ItemNull), value(roots, ItemNull);
-    if (!ops->is_object(object.get())) return ops->type_error("RegExp @@matchAll receiver is not an object");
-    source.set(ops->to_string(source.get()));
-    if (item_is_error(source.get())) return source.get();
-    constructor.set(js_regexp_species_constructor(object.get(), ops));
-    if (item_is_error(constructor.get())) return constructor.get();
-    flags.set(ops->get(object.get(), "flags"));
-    if (item_is_error(flags.get())) return flags.get();
-    flags.set(ops->to_string(flags.get()));
-    if (item_is_error(flags.get())) return flags.get();
-    Item arguments[] = {object.get(), flags.get()};
-    matcher.set(ops->construct(constructor.get(), arguments, 2));
-    if (item_is_error(matcher.get())) return matcher.get();
-    value.set(ops->get(object.get(), "lastIndex"));
-    if (item_is_error(value.get())) return value.get();
-    value.set(ops->to_number(value.get()));
-    if (item_is_error(value.get())) return value.get();
-    int64_t last_index = 0;
-    JS_RETURN_IF_ERROR(js_array_to_length_status(value.get(), &last_index));
-    value.set(lambda_item_adopt_scalar_home(js_make_number((double)last_index), &index_home));
-    JS_RETURN_IF_ERROR(ops->set_last_index(matcher.get(), value.get()));
-    bool global = false, unicode = false;
-    String* options = it2s(flags.get());
-    for (size_t i = 0; i < options->len; i++) {
-        global |= options->chars[i] == 'g';
-        unicode |= options->chars[i] == 'u' || options->chars[i] == 'v';
-    }
-    return iterators->create(matcher.get(), source.get(), global, unicode);
-}
-
-Item js_regexp_match_all_next_with_ops(Item receiver,
-        const JsRegExpOps* supplied, const JsRegExpIteratorOps* storage) {
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    const JsRegExpIteratorOps* iterators = storage ? storage : &js_regexp_default_iterator_ops;
-    RootFrame roots(3);
-    RootSpan state(2);
-    if (!roots.valid() || !state.valid()) return ItemError;
-    uint64_t index_home = 0;
-    Rooted<Item> iterator(roots, receiver), match(roots, ItemNull), value(roots, ItemNull);
-    bool flags[3] = {};
-    if (!iterators->read(iterator.get(), state.items(), flags))
-        return ops->type_error("RegExp String Iterator.next called on incompatible receiver");
-    if (flags[2]) return iterators->result(make_js_undefined(), true);
-    match.set(js_regexp_exec_with_ops(state.items()[0], state.items()[1], ops, false));
-    if (item_is_error(match.get())) return match.get();
-    if (get_type_id(match.get()) == LMD_TYPE_NULL) {
-        JS_RETURN_IF_ERROR(iterators->set_done(iterator.get()));
-        return iterators->result(make_js_undefined(), true);
-    }
-    if (!flags[0]) {
-        JS_RETURN_IF_ERROR(iterators->set_done(iterator.get()));
-    } else {
-        value.set(ops->get(match.get(), "0"));
-        if (item_is_error(value.get())) return value.get();
-        value.set(ops->to_string(value.get()));
-        if (item_is_error(value.get())) return value.get();
-        if (!it2s(value.get())->len) {
-            value.set(ops->get(state.items()[0], "lastIndex"));
-            if (item_is_error(value.get())) return value.get();
-            value.set(ops->to_number(value.get()));
-            if (item_is_error(value.get())) return value.get();
-            int64_t index = 0;
-            JS_RETURN_IF_ERROR(js_array_to_length_status(value.get(), &index));
-            index = js_regex_advance_string_index_units(it2s(state.items()[1]), index, flags[1]);
-            value.set(lambda_item_adopt_scalar_home(js_make_number((double)index), &index_home));
-            JS_RETURN_IF_ERROR(ops->set_last_index(state.items()[0], value.get()));
-        }
-    }
-    return iterators->result(match.get(), false);
-}
-
-Item js_regexp_is_regexp_with_ops(Item value, bool* out, const JsRegExpOps* supplied) {
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    *out = false;
-    if (!ops->is_object(value)) return ItemNull;
-    RootFrame roots(2);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> object(roots, value), match(roots, ItemNull);
-    match.set(ops->get_key(object.get(), Item{.item = s2it(well_known_name_ref(JS_SYMBOL_MATCH))}));
-    if (item_is_error(match.get())) return match.get();
-    *out = get_type_id(match.get()) != LMD_TYPE_UNDEFINED ? ops->truthy(match.get()) : ops->native_is_regexp(object.get());
-    return ItemNull;
-}
-
-Item js_regexp_string_match_all_with_ops(Item receiver, Item regexp, const JsRegExpOps* supplied) {
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    if (get_type_id(receiver) == LMD_TYPE_NULL || get_type_id(receiver) == LMD_TYPE_UNDEFINED)
-        return ops->type_error("String.prototype.matchAll called on null or undefined");
-    RootFrame roots(4);
-    if (!roots.valid()) return ItemError;
-    uint64_t receiver_home = 0, regexp_home = 0;
-    Rooted<Item> source(roots, lambda_item_adopt_scalar_home(receiver, &receiver_home));
-    Rooted<Item> matcher(roots, lambda_item_adopt_scalar_home(regexp, &regexp_home));
-    Rooted<Item> method(roots, ItemNull), flags(roots, ItemNull);
-    Item key = {.item = s2it(well_known_name_ref(JS_SYMBOL_MATCH_ALL))};
-    if (ops->is_object(matcher.get())) {
-        bool is_regexp = false;
-        JS_RETURN_IF_ERROR(js_regexp_is_regexp_with_ops(matcher.get(), &is_regexp, ops));
-        if (is_regexp) {
-            flags.set(ops->match_flags ? ops->match_flags(matcher.get()) : ops->get(matcher.get(), "flags"));
-            if (item_is_error(flags.get())) return flags.get();
-            if (get_type_id(flags.get()) == LMD_TYPE_NULL || get_type_id(flags.get()) == LMD_TYPE_UNDEFINED)
-                return ops->type_error("String.prototype.matchAll requires global RegExp flags");
-            flags.set(ops->to_string(flags.get()));
-            if (item_is_error(flags.get())) return flags.get();
-            if (!memchr(it2s(flags.get())->chars, 'g', it2s(flags.get())->len))
-                return ops->type_error("String.prototype.matchAll requires a global RegExp");
-        }
-        method.set(ops->get_key(matcher.get(), key));
-        if (item_is_error(method.get())) return method.get();
-        if (get_type_id(method.get()) != LMD_TYPE_NULL && get_type_id(method.get()) != LMD_TYPE_UNDEFINED) {
-            if (!ops->is_callable(method.get())) return ops->type_error("Symbol.matchAll is not callable");
-            Item argument = source.get();
-            return ops->call(method.get(), matcher.get(), &argument, 1);
-        }
-    }
-    source.set(ops->to_string(source.get()));
-    if (item_is_error(source.get())) return source.get();
-    flags.set(Item{.item = s2it(heap_create_name("g", 1))});
-    if (!it2s(flags.get())) return ItemError;
-    matcher.set(ops->create(matcher.get(), flags.get()));
-    if (item_is_error(matcher.get())) return matcher.get();
-    method.set(ops->get_key(matcher.get(), key));
-    if (item_is_error(method.get())) return method.get();
-    if (!ops->is_callable(method.get())) return ops->type_error("RegExp Symbol.matchAll is not callable");
-    Item argument = source.get();
-    return ops->call(method.get(), matcher.get(), &argument, 1);
-}
-
-Item js_regexp_protocol_with_ops(int operation, Item receiver, Item* args, int argc, const JsRegExpOps* supplied) {
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    if (operation == JS_BUILTIN_REGEXP_SYMBOL_REPLACE)
-        return js_regexp_replace_with_ops(receiver, argc ? args[0] : make_js_undefined(),
-            argc > 1 ? args[1] : make_js_undefined(), ops);
-    if (operation == JS_BUILTIN_REGEXP_SYMBOL_SPLIT)
-        return js_regexp_split_with_ops(receiver, argc ? args[0] : make_js_undefined(),
-            argc > 1 ? args[1] : make_js_undefined(), ops);
-    if (!ops->is_object(receiver)) return ops->type_error("RegExp method called on incompatible receiver");
-    RootFrame roots(7);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> object(roots, receiver), source(roots, argc ? args[0] : make_js_undefined());
-    Rooted<Item> value(roots, ItemNull), result(roots, ItemNull), previous(roots, ItemNull);
-    Rooted<Item> matches(roots, ItemNull), text(roots, ItemNull);
-    if (operation == JS_BUILTIN_REGEXP_GET_FLAGS) {
-        // generic flags reads each observable property in canonical dgimsuvy order.
-        const struct { const char* name; char flag; } flags[] = {
-            {"hasIndices", 'd'}, {"global", 'g'}, {"ignoreCase", 'i'}, {"multiline", 'm'},
-            {"dotAll", 's'}, {"unicode", 'u'}, {"unicodeSets", 'v'}, {"sticky", 'y'}
-        };
-        char buffer[8]; int length = 0;
-        for (const auto& flag : flags) {
-            value.set(ops->get(object.get(), flag.name));
-            if (item_is_error(value.get())) return value.get();
-            if (ops->truthy(value.get())) buffer[length++] = flag.flag;
-        }
-        String* string = heap_strcpy(buffer, length);
-        return string ? Item{.item = s2it(string)} : ItemError;
-    }
-    if (operation == JS_BUILTIN_REGEXP_TO_STRING) {
-        source.set(ops->get(object.get(), "source"));
-        if (item_is_error(source.get())) return source.get();
-        source.set(ops->to_string(source.get()));
-        if (item_is_error(source.get())) return source.get();
-        value.set(ops->get(object.get(), "flags"));
-        if (item_is_error(value.get())) return value.get();
-        value.set(ops->to_string(value.get()));
-        if (item_is_error(value.get())) return value.get();
-        StrBuf* buffer = strbuf_new();
-        if (!buffer) return ItemError;
-        strbuf_append_char(buffer, '/');
-        String* string = source.get().get_string(); strbuf_append_str_n(buffer, string->chars, string->len);
-        strbuf_append_char(buffer, '/');
-        string = value.get().get_string(); strbuf_append_str_n(buffer, string->chars, string->len);
-        string = heap_strcpy(buffer->str, buffer->length); strbuf_free(buffer);
-        return string ? Item{.item = s2it(string)} : ItemError;
-    }
-    if (operation != JS_BUILTIN_REGEXP_EXEC && operation != JS_BUILTIN_REGEXP_TEST &&
-            operation != JS_BUILTIN_REGEXP_SYMBOL_MATCH && operation != JS_BUILTIN_REGEXP_SYMBOL_SEARCH)
-        return ops->intrinsic_get(object.get(), operation);
-    if (operation == JS_BUILTIN_REGEXP_EXEC) return ops->builtin_exec(object.get(), source.get(), false);
-    source.set(ops->to_string(source.get()));
-    if (item_is_error(source.get())) return source.get();
-    if (operation == JS_BUILTIN_REGEXP_TEST)
-        return js_regexp_exec_with_ops(object.get(), source.get(), ops, true);
-    if (operation == JS_BUILTIN_REGEXP_SYMBOL_SEARCH) {
-        previous.set(ops->get(object.get(), "lastIndex"));
-        if (item_is_error(previous.get())) return previous.get();
-        // the previous value may borrow a mutable slot; retain its scalar before guest exec changes that slot.
-        uint64_t previous_home = 0;
-        previous.set(lambda_item_adopt_scalar_home(previous.get(), &previous_home));
-        Item zero = {.item = i2it(0)};
-        if (!ops->same_value(previous.get(), zero)) {
-            value.set(ops->set_last_index(object.get(), zero));
-            if (item_is_error(value.get())) return value.get();
-        }
-        result.set(js_regexp_exec_with_ops(object.get(), source.get(), ops, false));
-        if (item_is_error(result.get())) return result.get();
-        value.set(ops->get(object.get(), "lastIndex"));
-        if (item_is_error(value.get())) return value.get();
-        if (!ops->same_value(value.get(), previous.get())) {
-            value.set(ops->set_last_index(object.get(), previous.get()));
-            if (item_is_error(value.get())) return value.get();
-        }
-        // @@search returns Get(result, "index") unchanged; it performs no numeric conversion.
-        return get_type_id(result.get()) == LMD_TYPE_NULL ? Item{.item = i2it(-1)} :
-            js_retain_scalar(ops->get(result.get(), "index"));
-    }
-    if (ops->match_bulk) {
-        bool admitted = false;
-        result.set(ops->match_bulk(object.get(), source.get(), &admitted));
-        if (admitted) return result.get();
-    }
-    // retained Test262 revisions observe flags first and global directly; keep their established order.
-    value.set(ops->match_flags ? ops->match_flags(object.get()) : ops->get(object.get(), "flags"));
-    if (item_is_error(value.get())) return value.get();
-    value.set(ops->to_string(value.get()));
-    if (item_is_error(value.get())) return value.get();
-    value.set(ops->get(object.get(), "global"));
-    if (item_is_error(value.get())) return value.get();
-    if (!ops->truthy(value.get())) return js_regexp_exec_with_ops(object.get(), source.get(), ops, false);
-    value.set(ops->get(object.get(), "unicode"));
-    if (item_is_error(value.get())) return value.get();
-    bool unicode = ops->truthy(value.get());
-    value.set(ops->set_last_index(object.get(), Item{.item = i2it(0)}));
-    if (item_is_error(value.get())) return value.get();
-    matches.set(ops->array_new(0));
-    if (item_is_error(matches.get())) return matches.get();
-    bool any = false;
-    for (;;) {
-        result.set(js_regexp_exec_with_ops(object.get(), source.get(), ops, false));
-        if (item_is_error(result.get())) return result.get();
-        if (get_type_id(result.get()) == LMD_TYPE_NULL) return any ? matches.get() : ItemNull;
-        text.set(ops->get(result.get(), "0"));
-        if (item_is_error(text.get())) return text.get();
-        text.set(ops->to_string(text.get()));
-        if (item_is_error(text.get())) return text.get();
-        value.set(ops->append(matches.get(), text.get()));
-        if (item_is_error(value.get())) return value.get();
-        any = true;
-        if (!text.get().get_string()->len) {
-            value.set(ops->get(object.get(), "lastIndex"));
-            if (item_is_error(value.get())) return value.get();
-            value.set(ops->to_number(value.get()));
-            if (item_is_error(value.get())) return value.get();
-            double number = it2d(value.get());
-            int64_t index = isnan(number) || number <= 0 ? 0 : number >= 9007199254740991.0
-                ? 9007199254740991LL : (int64_t)number;
-            int64_t next = ops->advance ? ops->advance(object.get(), source.get().get_string(), index, unicode)
-                : js_regex_advance_string_index_units(source.get().get_string(), index, unicode);
-            value.set(push_d((double)next));
-            value.set(ops->set_last_index(object.get(), value.get()));
-            if (item_is_error(value.get())) return value.get();
-        }
-    }
-}
-
-// GetSubstitution with captures as Items (not RE2 StringPieces).
-// Used by spec-compliant @@replace when exec may be overridden.
-Item js_apply_replacement_from_items(StrBuf* buf, const char* repl, int repl_len,
-    const char* src, int src_len, int64_t position,
-    const char* matched_chars, int matched_len,
-    Item* captures, int ncaptures, Item groups_obj, const JsRegExpOps* supplied, Item source, bool utf16)
-{
-    // literal substitutions neither read capture properties nor allocate temporary roots.
-    if (!memchr(repl, '$', repl_len)) { strbuf_append_str_n(buf, repl, repl_len); return ItemNull; }
-    const JsRegExpOps* ops = supplied ? supplied : &js_regexp_default_ops;
-    RootFrame roots(3);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> groups(roots, groups_obj), source_root(roots, source), value(roots, ItemNull);
-    for (int i = 0; i < repl_len; i++) {
-        if (repl[i] != '$' || i + 1 >= repl_len) {
-            strbuf_append_char(buf, repl[i]);
-            continue;
-        }
-        char next = repl[i + 1];
-        if (next == '$') {
-            strbuf_append_char(buf, '$'); i++;
-        } else if (next == '&') {
-            strbuf_append_str_n(buf, matched_chars, matched_len); i++;
-        } else if (next == '`') {
-            if (utf16) {
-                value.set(js_str_substring_utf16(source_root.get(), 0, position));
-                if (item_is_error(value.get())) return value.get();
-                String* prefix = value.get().get_string(); strbuf_append_str_n(buf, prefix->chars, prefix->len);
-            } else if (position > 0) strbuf_append_str_n(buf, src, position);
-            i++;
-        } else if (next == '\'') {
-            int64_t after = position + (utf16 ? js_utf16_len(matched_chars, matched_len, false) : matched_len);
-            if (utf16) {
-                value.set(js_str_substring_utf16(source_root.get(), after, js_string_utf16_length(source_root.get().get_string())));
-                if (item_is_error(value.get())) return value.get();
-                String* tail = value.get().get_string(); strbuf_append_str_n(buf, tail->chars, tail->len);
-            } else if (after < src_len) strbuf_append_str_n(buf, src + after, src_len - after);
-            i++;
-        } else if (next == '<') {
-            // $<name> — named capture group reference (ES2018+)
-            bool has_groups = !js_regexp_is_undefined(groups.get());
-            if (!has_groups) { strbuf_append_char(buf, '$'); continue; }
-            int name_start = i + 2, name_end = name_start;
-            while (name_end < repl_len && repl[name_end] != '>') name_end++;
-            if (name_end >= repl_len) { strbuf_append_char(buf, '$'); continue; }
-            int name_len = name_end - name_start;
-            value.set(js_name_item(repl + name_start, name_len));
-            value.set(ops->get_key(groups.get(), value.get()));
-            if (item_is_error(value.get())) return value.get();
-            if (!js_regexp_is_undefined(value.get())) {
-                value.set(ops->to_string(value.get()));
-                if (item_is_error(value.get())) return value.get();
-                String* vs = it2s(value.get());
-                if (vs) strbuf_append_str_n(buf, vs->chars, vs->len);
-            }
-            i = name_end; // skip past '>'
-        } else if (next >= '0' && next <= '9') {
-            // $N or $NN capture group reference (ES spec §21.1.3.14.1 GetSubstitution)
-            // Try two-digit first; if index > ncaptures, fall back to single digit (spec step f.vi).
-            int first_digit = next - '0';
-            bool has_second = (i + 2 < repl_len && repl[i + 2] >= '0' && repl[i + 2] <= '9');
-            int group_idx = first_digit;
-            bool used_two = false;
-            if (has_second) {
-                int two = first_digit * 10 + (repl[i + 2] - '0');
-                if (two > 0 && two <= ncaptures) { group_idx = two; used_two = true; }
-                // else: two > ncaptures or two == 0 → keep single digit (fallback per spec step f.vi)
-            }
-            if (group_idx > 0 && group_idx <= ncaptures) {
-                Item cap = captures[group_idx - 1];
-                if (get_type_id(cap) != LMD_TYPE_UNDEFINED) {
-                    value.set(ops->to_string(cap));
-                    if (item_is_error(value.get())) return value.get();
-                    String* cs = it2s(value.get());
-                    if (cs) strbuf_append_str_n(buf, cs->chars, cs->len);
-                }
-                // if cap is undefined, replace with empty string (no output)
-                i++;
-                if (used_two) i++;
-            } else {
-                // $0 alone, $00, or index > ncaptures (no valid group) → literal '$'
-                strbuf_append_char(buf, '$');
-                // don't consume the digit — it'll be output on next iteration
-            }
-        } else {
-            strbuf_append_char(buf, '$');
-        }
-    }
-    return ItemNull;
-}
-
-// The bulk path admits only facts whose ordinary Get/RegExpExec operations
-// cannot call user code.  A raw own lookup proves the actual inherited exec
-// capability without invoking a getter; every mutation/alternate receiver
-// keeps the protocol loop below (S1.11, D7.2.2).
-static bool js_regexp_builtin_bulk_eligible(Item regex, JsRegexData** out_rd) {
-    if (out_rd) *out_rd = NULL;
-    if (get_type_id(regex) != LMD_TYPE_MAP || !regex.map) return false;
-    JsRegexData* rd = js_get_regex_data(regex);
-    if (!rd || ((JsRegExpMapCarrier*)regex.map)->virtual_property_overrides != 0) {
-        return false;
-    }
-    bool own_exec = false;
-    js_map_shape_lookup_ext(regex.map, "exec", 4, &own_exec);
-    if (own_exec) return false;
-    RootFrame roots(2);
-    Rooted<Item> regex_root(roots, regex);
-    Rooted<Item> proto_root(roots, js_get_prototype(regex_root.get()));
-    if (get_type_id(proto_root.get()) != LMD_TYPE_MAP || !proto_root.get().map) {
-        return false;
-    }
-    bool found_exec = false;
-    Item exec = js_map_shape_lookup_ext(proto_root.get().map, "exec", 4,
-        &found_exec);
-    Item builtin_exec = js_intrinsic_binding_get(
-        JS_BUILTIN_OWNER_REGEXP_PROTOTYPE_METHOD, "exec", 4);
-    if (!found_exec || exec.item != builtin_exec.item) return false;
-    ShapeEntry* last_index = js_find_shape_entry(regex_root.get(), "lastIndex", 9);
-    if (!last_index || jspd_is_accessor(last_index) ||
-            !js_props_query_writable(regex_root.get().map, last_index,
-                "lastIndex", 9)) {
-        return false;
-    }
-    if (out_rd) *out_rd = js_get_regex_data(regex_root.get());
-    return out_rd && *out_rd;
-}
-
-static Item js_try_builtin_regexp_match_bulk(Item regex, Item str,
-        bool* out_admitted) {
-    if (out_admitted) *out_admitted = false;
-    JsRegexData* rd = NULL;
-    if (!js_regexp_builtin_bulk_eligible(regex, &rd)) return ItemNull;
-    if (!rd->global || rd->unicode || rd->needs_utf16_subject || rd->has_indices ||
-            js_regex_num_groups(rd) != 1 || get_type_id(str) != LMD_TYPE_STRING) {
-        return ItemNull;
-    }
-    RootFrame roots(3);
-    Rooted<Item> regex_root(roots, regex);
-    Rooted<Item> str_root(roots, str);
-    Rooted<Item> results_root(roots, js_array_new(0));
-    if (item_is_error(results_root.get())) return results_root.get();
-    String* input = it2s(str_root.get());
-    if (!input || !input->is_ascii) return ItemNull;
-    if (out_admitted) *out_admitted = true;
-
-    Item last_index_key = js_name_item("lastIndex", 9);
-    Item set_status = js_regex_set_lastindex_strict(regex_root.get(),
-        last_index_key, 0);
-    if (item_is_error(set_status)) return set_status;
-    JsRegexScratch<re2::StringPiece> matches_buf(1);
-    if (matches_buf.count != 1 || !matches_buf.slots) return ItemError;
-    int position = 0;
-    int match_count = 0;
-    int last_start = -1;
-    int last_length = 0;
-    for (int safety = 0; safety < 1000000 && position <= (int)input->len;
-            safety++) {
-        re2::RE2::Anchor anchor = rd->sticky ? re2::RE2::ANCHOR_START :
-            re2::RE2::UNANCHORED;
-        JsRegexMatchResult match = js_regex_match_internal(rd, input->chars,
-            (int)input->len, position, anchor, matches_buf.slots, 1);
-        if (match == JS_REGEX_MATCH_RESOURCE_ERROR) {
-            js_regexp_update_last_match_span(input, last_start, last_length);
-            return js_throw_range_error("RegExp match exceeded engine resources");
-        }
-        if (match != JS_REGEX_MATCH_FOUND) break;
-        int start = (int)(matches_buf.slots[0].data() - input->chars);
-        int match_len = (int)matches_buf.slots[0].size();
-        int end = start + match_len;
-        // The guarded bulk loop invokes no guest code; only its final legacy
-        // match state is observable unless an operation below fails (S1.11).
-        last_start = start;
-        last_length = match_len;
-        Item matched = js_str_substring_utf16(str_root.get(), start, end);
-        if (item_is_error(matched)) {
-            js_regexp_update_last_match_span(input, last_start, last_length);
-            return matched;
-        }
-        Item pushed = js_array_push(results_root.get(), matched);
-        if (item_is_error(pushed)) {
-            js_regexp_update_last_match_span(input, last_start, last_length);
-            return pushed;
-        }
-        match_count++;
-        position = end + (match_len == 0 ? 1 : 0);
-    }
-    js_regexp_update_last_match_span(input, last_start, last_length);
-    set_status = js_regex_set_lastindex_strict(regex_root.get(), last_index_key,
-        0);
-    if (item_is_error(set_status)) return set_status;
-    return match_count == 0 ? ItemNull : results_root.get();
-}
-
-// no observable exec/callback runs here: retain only the final match and stream byte spans.
-Item js_regexp_replace_spans(Item regex, Item str, Item replacement, void* matcher,
-        const JsRegExpOps* values, const JsRegExpReplaceSpanOps* spans) {
-    RootFrame roots(3);
-    if (!roots.valid()) return ItemError;
-    Rooted<Item> regex_root(roots, regex), str_root(roots, str), replacement_root(roots, replacement);
-    String* input = str_root.get().get_string();
-    String* repl = replacement_root.get().get_string();
-    // A replacement with no '$' has no capture/template substitutions. Test
-    // once for the whole guarded builtin loop rather than parsing each match.
-    bool literal_replacement = memchr(repl->chars, '$', repl->len) == NULL;
-
-    Item set_status = values->set_last_index(regex_root.get(), Item{.item = i2it(0)});
-    if (item_is_error(set_status)) return set_status;
-    StrBuf* output = strbuf_new();
-    if (!output) return ItemError;
-    int position = 0;
-    int copy_position = 0;
-    bool found_match = false;
-    int last_start = -1;
-    int last_length = 0;
-    while (position <= (int)input->len) {
-        int start = 0, end = 0;
-        int match = spans->match(matcher, input->chars, input->len, position, &start, &end);
-        if (match < 0) {
-            strbuf_free(output);
-            Item recorded = spans->record(matcher, str_root.get(), last_start, last_start + last_length);
-            return item_is_error(recorded) ? recorded : spans->failure(match);
-        }
-        if (!match) break;
-        int match_len = end - start;
-        if (start > copy_position) {
-            strbuf_append_str_n(output, input->chars + copy_position,
-                start - copy_position);
-        }
-        Item replacement_status = ItemNull;
-        if (literal_replacement) {
-            strbuf_append_str_n(output, repl->chars, (int)repl->len);
-        } else {
-            replacement_status = js_apply_replacement_from_items(output,
-                repl->chars, (int)repl->len, input->chars, (int)input->len, start,
-                input->chars + start, match_len, NULL, 0,
-                make_js_undefined(), values, str_root.get(), false);
-        }
-        if (item_is_error(replacement_status)) {
-            strbuf_free(output);
-            Item recorded = spans->record(matcher, str_root.get(), start, end);
-            return item_is_error(recorded) ? recorded : replacement_status;
-        }
-        last_start = start;
-        last_length = match_len;
-        found_match = true;
-        copy_position = start + match_len;
-        // matching never moves backward; an empty terminal match is processed once.
-        // stop before adding one past the representable subject length.
-        if (!match_len && copy_position == (int)input->len) break;
-        position = copy_position + (match_len == 0 ? 1 : 0);
-    }
-    if (!found_match) {
-        strbuf_free(output);
-        set_status = values->set_last_index(regex_root.get(), Item{.item = i2it(0)});
-        return item_is_error(set_status) ? set_status : str_root.get();
-    }
-    if (copy_position <= (int)input->len) {
-        strbuf_append_str_n(output, input->chars + copy_position,
-            (int)input->len - copy_position);
-    }
-    set_status = spans->record(matcher, str_root.get(), last_start, last_start + last_length);
-    if (!item_is_error(set_status))
-        set_status = values->set_last_index(regex_root.get(), Item{.item = i2it(0)});
-    if (item_is_error(set_status)) {
-        strbuf_free(output);
-        return set_status;
-    }
-    return js_strbuf_take_item(output);
-}
-
-static Item js_try_builtin_regexp_replace_bulk(Item regex, Item str,
-        Item replacement, bool* out_admitted) {
-    if (out_admitted) *out_admitted = false;
-    JsRegexData* rd = NULL;
-    if (!js_regexp_builtin_bulk_eligible(regex, &rd) || !rd->global ||
-            rd->unicode || rd->needs_utf16_subject || rd->has_indices ||
-            js_regex_num_groups(rd) != 1 || get_type_id(str) != LMD_TYPE_STRING ||
-            get_type_id(replacement) != LMD_TYPE_STRING) {
-        return ItemNull;
-    }
-    RootFrame roots(3);
-    Rooted<Item> regex_root(roots, regex);
-    Rooted<Item> str_root(roots, str);
-    Rooted<Item> replacement_root(roots, replacement);
-    String* input = it2s(str_root.get());
-    String* repl = it2s(replacement_root.get());
-    if (!input || !repl) return ItemNull;
-    // quantified built-in classes are nonempty and keep surrogate pairs in one run;
-    // their byte spans support substitution without allocating UTF-16 match records.
-    if (!input->is_ascii && (rd->simple_class.kind == JS_REGEX_SIMPLE_CLASS_NONE ||
-            !rd->simple_class.one_or_more)) return ItemNull;
-    if (out_admitted) *out_admitted = true;
-    static const JsRegExpReplaceSpanOps spans = {
-        [](void* opaque, const char* input, int length, int position, int* start, int* end) {
-            auto* data = (JsRegexData*)opaque;
-            re2::StringPiece match;
-            int found = js_regex_match_internal(data, input, length, position,
-                data->sticky ? re2::RE2::ANCHOR_START : re2::RE2::UNANCHORED, &match, 1);
-            if (found > 0) { *start = match.data() - input; *end = *start + match.size(); }
-            return found;
-        },
-        [](void*, Item input, int start, int end) {
-            return js_regexp_update_last_match_spans(&js_regexp_last_match, input, &start, &end, 1, false);
-        },
-        [](int) { return js_throw_range_error("RegExp match exceeded engine resources"); }
-    };
-    return js_regexp_replace_spans(regex_root.get(), str_root.get(), replacement_root.get(),
-        rd, &js_regexp_default_ops, &spans);
-}
-
-// RegExp.prototype[@@match](string) — ES spec §22.2.5.6 (ES2021)
-// Reads flags via Get(rx,"flags") so that dynamic property overrides (e.g. rx.global=undefined)
-// take effect through the flags accessor, and errors from a custom flags getter propagate.
-static Item js_regexp_symbol_match(Item this_val, Item arg0) {
-    return js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_SYMBOL_MATCH, this_val, &arg0, 1, NULL);
-}
-
-static Item js_regexp_replace_with_ops(Item receiver, Item source, Item replacement, const JsRegExpOps* ops) {
-    RootFrame roots(9);
-    if (!roots.valid()) return ItemError;
-    uint64_t source_home = 0, replacement_home = 0, index_home = 0;
-    Rooted<Item> regex(roots, receiver), string(roots, lambda_item_adopt_scalar_home(source, &source_home));
-    Rooted<Item> replace(roots, lambda_item_adopt_scalar_home(replacement, &replacement_home));
-    Rooted<Item> results(roots, ItemNull), result(roots, ItemNull), value(roots, ItemNull);
-    Rooted<Item> matched(roots, ItemNull), groups(roots, ItemNull), piece(roots, ItemNull);
-    if (!ops->is_object(regex.get())) return ops->type_error("RegExp replace receiver must be an object");
-    string.set(ops->to_string(string.get()));
-    if (item_is_error(string.get())) return string.get();
-    bool functional = ops->is_callable(replace.get());
-    if (!functional) {
-        replace.set(ops->to_string(replace.get()));
-        if (item_is_error(replace.get())) return replace.get();
-    }
-    if (ops->replace_bulk) {
-        bool admitted = false;
-        value.set(ops->replace_bulk(regex.get(), string.get(), replace.get(), &admitted));
-        if (admitted) return value.get();
-    }
-    String* text = string.get().get_string();
-    bool utf16 = !text->is_ascii;
-    int64_t length = js_string_utf16_length(text);
-    // retain the LJS corpus's observable flags/global policy, also used by @@match.
-    if (!functional) {
-        value.set(ops->match_flags ? ops->match_flags(regex.get()) : ops->get(regex.get(), "flags"));
-        if (item_is_error(value.get())) return value.get();
-        value.set(ops->to_string(value.get()));
-        if (item_is_error(value.get())) return value.get();
-    }
-    value.set(ops->get(regex.get(), "global"));
-    if (item_is_error(value.get())) return value.get();
-    bool global = ops->truthy(value.get()), unicode = false;
-    if (global) {
-        value.set(ops->get(regex.get(), "unicode"));
-        if (item_is_error(value.get())) return value.get();
-        unicode = ops->truthy(value.get());
-        value.set(ops->set_last_index(regex.get(), Item{.item = i2it(0)}));
-        if (item_is_error(value.get())) return value.get();
-    }
-    // preserve the retained engine's specialized non-whitespace lane after its observable reads.
-    if (ops == &js_regexp_default_ops && !utf16) {
-        value.set(js_try_fast_replace_non_whitespace(regex.get(), string.get(), replace.get(),
-            js_get_regex_data(regex.get()), functional));
-        if (value.get().item != ItemNull.item || item_is_error(value.get())) return value.get();
-    }
-    results.set(ops->array_new(0));
-    if (item_is_error(results.get())) return results.get();
-    for (;;) {
-        result.set(js_regexp_exec_with_ops(regex.get(), string.get(), ops, false));
-        if (item_is_error(result.get())) return result.get();
-        if (get_type_id(result.get()) == LMD_TYPE_NULL) break;
-        value.set(ops->append(results.get(), result.get()));
-        if (item_is_error(value.get())) return value.get();
-        if (!global) break;
-        value.set(ops->get(result.get(), "0"));
-        if (item_is_error(value.get())) return value.get();
-        value.set(ops->to_string(value.get()));
-        if (item_is_error(value.get())) return value.get();
-        if (!value.get().get_string()->len) {
-            value.set(ops->get(regex.get(), "lastIndex"));
-            if (item_is_error(value.get())) return value.get();
-            value.set(ops->to_number(value.get()));
-            if (item_is_error(value.get())) return value.get();
-            int64_t index;
-            JS_RETURN_IF_ERROR(js_array_to_length_status(value.get(), &index));
-            // positions produced by generic exec records are always UTF-16 indices.
-            // JS permits 2^53 here; Lambda's compact-int boxing intentionally saturates at INT53_MAX.
-            value.set(lambda_item_adopt_scalar_home(js_make_number((double)
-                js_regex_advance_string_index_units(text, index, unicode)), &index_home));
-            value.set(ops->set_last_index(regex.get(), value.get()));
-            if (item_is_error(value.get())) return value.get();
-        }
-    }
-    StrBuf* output = strbuf_new();
-    if (!output) return ItemError;
-    // one exit path releases the native buffer on getter/callback failure.
-    auto build = [&]() -> Item {
-        int64_t next = 0;
-        for (int64_t ri = 0; ri < results.get().array->length; ri++) {
-            result.set(results.get().array->items[ri]);
-            value.set(ops->get(result.get(), "length"));
-            if (item_is_error(value.get())) return value.get();
-            value.set(ops->to_number(value.get()));
-            if (item_is_error(value.get())) return value.get();
-            int64_t extent;
-            JS_RETURN_IF_ERROR(js_array_to_length_status(value.get(), &extent));
-            int64_t captures_count = extent ? extent - 1 : 0;
-            matched.set(ops->get(result.get(), "0"));
-            if (item_is_error(matched.get())) return matched.get();
-            matched.set(ops->to_string(matched.get()));
-            if (item_is_error(matched.get())) return matched.get();
-            value.set(ops->get(result.get(), "index"));
-            if (item_is_error(value.get())) return value.get();
-            value.set(ops->to_number(value.get()));
-            if (item_is_error(value.get())) return value.get();
-            int64_t position;
-            JS_RETURN_IF_ERROR(js_array_to_length_status(value.get(), &position));
-            if (position > length) position = length;
-            // the call ABI uses int argc; larger requests cannot be represented or allocated.
-            if (captures_count > INT_MAX - 4) return ItemError;
-            int count = (int)captures_count;
-            RootSpan arguments((size_t)count + 4);
-            if (!arguments.valid()) return ItemError;
-            Item* argv = arguments.items();
-            argv[0] = matched.get();
-            for (int i = 0; i < count; i++) {
-                char key[24]; snprintf(key, sizeof(key), "%d", i + 1);
-                value.set(ops->get(result.get(), key));
-                if (item_is_error(value.get())) return value.get();
-                // null is a present capture and ToString(null) is observable.
-                if (get_type_id(value.get()) != LMD_TYPE_UNDEFINED) value.set(ops->to_string(value.get()));
-                if (item_is_error(value.get())) return value.get();
-                argv[i + 1] = value.get();
-            }
-            groups.set(ops->get(result.get(), "groups"));
-            if (item_is_error(groups.get())) return groups.get();
-            bool has_groups = get_type_id(groups.get()) != LMD_TYPE_UNDEFINED;
-            if (functional) {
-                argv[count + 1] = Item{.item = i2it(position)};
-                argv[count + 2] = string.get();
-                // arbitrary scalar groups may borrow a mutable record slot across the call.
-                uint64_t groups_home = 0;
-                argv[count + 3] = lambda_item_adopt_scalar_home(groups.get(), &groups_home);
-                value.set(ops->call(replace.get(), make_js_undefined(), argv, count + (has_groups ? 4 : 3)));
-                if (item_is_error(value.get())) return value.get();
-                value.set(ops->to_string(value.get()));
-                if (item_is_error(value.get())) return value.get();
-            } else {
-                if (has_groups) {
-                    // the retained generic ToObject helper accepts null for legacy callers; this protocol must reject it.
-                    if (get_type_id(groups.get()) == LMD_TYPE_NULL) return ops->type_error("RegExp replace groups cannot be null");
-                    groups.set(ops->to_object(groups.get()));
-                    if (item_is_error(groups.get())) return groups.get();
-                }
-                StrBuf* substituted = strbuf_new();
-                if (!substituted) return ItemError;
-                String* replacement_text = replace.get().get_string();
-                String* match_text = matched.get().get_string();
-                Item status = js_apply_replacement_from_items(substituted,
-                    replacement_text->chars, replacement_text->len, text->chars, text->len, position,
-                    match_text->chars, match_text->len, argv + 1, count, groups.get(), ops, string.get(), utf16);
-                if (!item_is_error(status)) status = js_strbuf_take_item(substituted);
-                else strbuf_free(substituted);
-                value.set(status);
-                if (item_is_error(value.get())) return value.get();
-            }
-            if (position >= next) {
-                piece.set(js_str_substring_utf16(string.get(), next, position));
-                if (item_is_error(piece.get())) return piece.get();
-                String* prefix = piece.get().get_string();
-                strbuf_append_str_n(output, prefix->chars, prefix->len);
-                String* replacement_text = value.get().get_string();
-                strbuf_append_str_n(output, replacement_text->chars, replacement_text->len);
-                next = position + js_string_utf16_length(matched.get().get_string());
-            }
-        }
-        if (next < length) {
-            piece.set(js_str_substring_utf16(string.get(), next, length));
-            if (item_is_error(piece.get())) return piece.get();
-            String* tail = piece.get().get_string(); strbuf_append_str_n(output, tail->chars, tail->len);
-        }
-        return ItemNull;
-    };
-    Item status = build();
-    if (item_is_error(status)) { strbuf_free(output); return status; }
-    return js_strbuf_take_item(output);
-}
-
-static Item js_regexp_symbol_replace(Item receiver, Item string, Item replacement) {
-    Item args[] = {string, replacement};
-    return js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_SYMBOL_REPLACE, receiver, args, 2, NULL);
-}
-
-// RegExp.prototype[@@search](string)
-static Item js_regexp_symbol_search(Item this_val, Item arg0) {
-    return js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_SYMBOL_SEARCH, this_val, &arg0, 1, NULL);
-}
-
-// RegExp.prototype[@@split](string, limit)
-// RegExp.prototype[@@split](string, limit) — ES spec §22.2.5.13
-// True when a UTF-16 code-unit index names the *trailing* half of an astral
-// character. The subject stays UTF-8, where that boundary lives inside a single
-// 4-byte sequence and therefore has no byte offset — `exec` cannot be seated
-// there at all. In a well-formed UTF-8 subject a low surrogate code unit only
-// ever arises as the second half of such a pair, so this is exact.
-static bool js_split_index_is_trailing_surrogate(String* s, int64_t index) {
-    if (!s || s->is_ascii || index <= 0) return false;
-    int unit = js_string_utf16_code_unit_at(s, index);
-    return utf_is_low_surrogate((uint32_t)unit);
-}
-
-static Item js_regexp_split_with_ops(Item this_val, Item str, Item limit, const JsRegExpOps* ops) {
-    // @@split creates its splitter and result before its first RegExpExec.
-    // Keep every cross-safepoint value rooted so a collection cannot finalize
-    // the split matcher while this native frame still borrows it (D6.3.3).
-    RootFrame roots(11);
-    uint64_t source_home = 0, limit_home = 0;
-    Rooted<Item> receiver_root(roots, this_val);
-    Rooted<Item> string_root(roots, lambda_item_adopt_scalar_home(str, &source_home));
-    Rooted<Item> constructor_root(roots, make_js_undefined());
-    Rooted<Item> flags_root(roots, make_js_undefined());
-    Rooted<Item> new_flags_root(roots, make_js_undefined());
-    Rooted<Item> splitter_root(roots, make_js_undefined());
-    Rooted<Item> result_root(roots, make_js_undefined());
-    Rooted<Item> match_root(roots, ItemNull);
-    Rooted<Item> last_match_root(roots, ItemNull);
-    Rooted<Item> value_root(roots, make_js_undefined());
-    Rooted<Item> limit_root(roots, lambda_item_adopt_scalar_home(limit, &limit_home));
-    if (!roots.valid()) return ItemError;
-
-    // Step 2: Type(rx) must be Object
-    if (!ops->is_object(receiver_root.get())) {
-        return ops->type_error("RegExp.prototype[@@split] called on incompatible receiver");
-    }
-    // Step 3: S = ToString(string)
-    if (get_type_id(string_root.get()) != LMD_TYPE_STRING) {
-        str = ops->to_string(string_root.get());
-        string_root.set(str);
-    } else {
-        str = string_root.get();
-    }
-    if (item_is_error(str)) return str;
-    String* s_str = it2s(str);
-    int byte_size = s_str ? (int)s_str->len : 0;
-
-    constructor_root.set(js_regexp_species_constructor(receiver_root.get(), ops));
-    if (item_is_error(constructor_root.get())) return constructor_root.get();
-
-    // Step 5-6: flags = ToString(Get(rx, "flags")); unicodeMatching = (flags includes 'u')
-    JS_ASSIGN_OR_RETURN(flags_val, ops->get(receiver_root.get(), "flags"));
-    value_root.set(flags_val);
-    JS_ASSIGN_OR_RETURN(flags_str_item, (get_type_id(value_root.get()) == LMD_TYPE_STRING)
-        ? value_root.get() : ops->to_string(value_root.get()));
-    flags_root.set(flags_str_item);
-    String* flags_str = (get_type_id(flags_str_item) == LMD_TYPE_STRING) ? it2s(flags_str_item) : NULL;
-    const char* fl = flags_str ? flags_str->chars : "";
-    int fl_len = flags_str ? (int)flags_str->len : 0;
-    bool unicode_matching = false;
-    bool has_y = false;
-    for (int i = 0; i < fl_len; i++) {
-        if (fl[i] == 'u' || fl[i] == 'v') unicode_matching = true;
-        if (fl[i] == 'y') has_y = true;
-    }
-    // RegExpExec reports match positions and writes lastIndex in UTF-16 code
-    // units whatever the flags say, so @@split's own cursors must count the
-    // same unit. Sizing and slicing this loop in UTF-8 bytes only agreed with
-    // `e` for ASCII subjects; on any wider character the two drifted apart and
-    // the loop both sliced mid-character and compared incommensurable offsets.
-    // `unicode_matching` still selects surrogate-pair handling in
-    // AdvanceStringIndex below — that, and not the index unit, is what `u`
-    // governs here.
-    int64_t size = (s_str
-        ? js_string_utf16_length(s_str)
-        : 0);
-    (void)byte_size;
-    // Step 7: newFlags = has_y ? flags : flags + "y"
-    Item new_flags_item;
-    if (has_y) {
-        new_flags_item = flags_root.get();
-    } else {
-        StrBuf* buffer = strbuf_new();
-        if (!buffer) return ItemError;
-        strbuf_append_str_n(buffer, fl, fl_len); strbuf_append_char(buffer, 'y');
-        new_flags_item = js_strbuf_take_item(buffer);
-        if (item_is_error(new_flags_item)) return new_flags_item;
-    }
-    new_flags_root.set(new_flags_item);
-
-    // Step 8: splitter = Construct(C, « rx, newFlags »)
-    Item ctor_args[2] = { receiver_root.get(), new_flags_root.get() };
-    JS_ASSIGN_OR_RETURN(splitter, ops->construct(constructor_root.get(), ctor_args, 2));
-    splitter_root.set(splitter);
-
-    // Step 9-10: A = ArrayCreate(0); lengthA = 0
-    Item A = ops->array_new(0);
-    result_root.set(A);
-    if (item_is_error(A)) return A;
-    uint32_t lengthA = 0;
-
-    // Step 11: lim = (limit undefined) ? 2^32-1 : ToUint32(limit)
-    uint32_t lim;
-    if (get_type_id(limit_root.get()) == LMD_TYPE_UNDEFINED) {
-        lim = 0xFFFFFFFFu;
-    } else {
-        JS_ASSIGN_OR_RETURN(ln, ops->to_number(limit_root.get()));
-        double dl = js_get_number(ln);
-        if (isnan(dl) || dl == 0.0) lim = 0;
-        else if (isinf(dl)) lim = 0;
-        else {
-            double r = fmod(trunc(dl), 4294967296.0);
-            if (r < 0) r += 4294967296.0;
-            lim = (uint32_t)r;
-        }
-    }
-    // Step 12: If lim == 0, return A.
-    if (lim == 0) return result_root.get();
-
-    // Step 13: If size == 0:
-    if (size == 0) {
-        // a. z = ? RegExpExec(splitter, S)
-        JS_ASSIGN_OR_RETURN(z, js_regexp_exec_with_ops(splitter_root.get(), string_root.get(), ops, false));
-        match_root.set(z);
-        // b. If z is not null, return A
-        if (get_type_id(match_root.get()) != LMD_TYPE_NULL &&
-                match_root.get().item != ItemNull.item) return result_root.get();
-        // c. Append S to A; return A
-        JS_RETURN_IF_ERROR(ops->append(result_root.get(), string_root.get()));
-        return result_root.get();
-    }
-
-    // Step 14-onwards: q = p = 0; loop
-    int64_t p = 0, q = 0;
-    // Without `u`, AdvanceStringIndex steps one code unit, so `q` can land
-    // between an astral character's surrogate halves — a position this UTF-8
-    // subject cannot express as a byte offset. Only a zero-width match is
-    // possible there: a pattern needing surrogate granularity would already
-    // have had its subject expanded (needs_utf16_subject), and anything
-    // consuming input cannot start inside a character. So carry the splitter's
-    // zero-width answer from the last position we *could* seat it and apply it
-    // to the one we cannot, instead of asking exec for an impossible offset.
-    bool subject_is_utf8 = !unicode_matching && ops->split_utf8_native &&
-        ops->split_utf8_native(splitter_root.get());
-    JsRegexData* scan_data = NULL;
-    // D7.4.1: a builtin splitter has no observable failed exec probes.
-    // find its next seat once, then keep the ordinary match/capture protocol.
-    bool skip_failed_probes = ops == &js_regexp_default_ops && s_str &&
-        !unicode_matching && js_regexp_builtin_bulk_eligible(splitter_root.get(), &scan_data) &&
-        !scan_data->needs_utf16_subject && !scan_data->bt && !scan_data->special_property_kind &&
-        js_regex_num_groups(scan_data) == 1 &&
-        // lone UTF-16 surrogates have no seat in a direct UTF-8 search.
-        (s_str->is_ascii || utf8_valid(s_str->chars, s_str->len));
-    bool zero_width_at_last_seat = false;
-    // The last successful match object, replayed for its captures when the
-    // synthesized branch below stands in for an unseatable position.
-    while (q < size) {
-        if (skip_failed_probes && !js_split_index_is_trailing_surrogate(it2s(string_root.get()), q)) {
-            String* input = it2s(string_root.get());
-            re2::StringPiece seat;
-            JsRegexMatchResult found = js_regex_match_internal(scan_data,
-                input->chars, (int)input->len, js_utf16_idx_to_byte(input, q),
-                re2::RE2::UNANCHORED, &seat, 1);
-            if (found == JS_REGEX_MATCH_RESOURCE_ERROR)
-                return js_throw_range_error("RegExp match exceeded engine resources");
-            int64_t next = found == JS_REGEX_MATCH_FOUND ? js_utf16_index_from_byte(input,
-                (int)(seat.data() - input->chars)) : size;
-            if (next >= size) {
-                // the skipped sticky failures leave lastIndex at zero; a
-                // match at the terminal boundary is never visited by @@split.
-                JS_RETURN_IF_ERROR(ops->set_last_index(splitter_root.get(), (Item){.item = i2it(0)}));
-                break;
-            }
-            q = next;
-        }
-        Item z = ItemNull;
-        match_root.set(z);
-        bool synthesized = subject_is_utf8 &&
-            js_split_index_is_trailing_surrogate(s_str, q);
-        if (synthesized) {
-            if (!zero_width_at_last_seat) {
-                q = js_regex_advance_string_index_units(s_str, q, unicode_matching);
-                continue;
-            }
-            // Stand in for exec: a zero-width match at q, carrying the last
-            // match object so the capture replay below stays identical.
-            z = last_match_root.get();
-            match_root.set(z);
-        } else {
-            // a. ? Set(splitter, "lastIndex", q, true)
-            JS_ASSIGN_OR_RETURN(set_result, ops->set_last_index(splitter_root.get(), Item{.item = i2it(q)}));
-            // b. z = ? RegExpExec(splitter, S)
-            JS_ASSIGN_OR_RETURN_INTO(z, js_regexp_exec_with_ops(
-                splitter_root.get(), string_root.get(), ops, false));
-            match_root.set(z);
-        }
-        // c. If z is null, q = AdvanceStringIndex(S, q, unicode)
-        if (get_type_id(match_root.get()) == LMD_TYPE_NULL ||
-                match_root.get().item == ItemNull.item) {
-            zero_width_at_last_seat = false;
-            q = js_regex_advance_string_index_units(s_str, q, unicode_matching);
-        } else {
-            // d. e = ? ToLength(? Get(splitter, "lastIndex"))
-            int64_t e_int;
-            if (synthesized) {
-                e_int = q;  // zero-width by construction; lastIndex is stale here
-            } else {
-                JS_ASSIGN_OR_RETURN(li_val, ops->get(splitter_root.get(), "lastIndex"));
-                JS_ASSIGN_OR_RETURN_INTO(li_val, ops->to_number(li_val));
-                double dle = js_get_number(li_val);
-                if (isnan(dle) || dle <= 0) e_int = 0;
-                else if (dle > 9007199254740991.0) e_int = (int64_t)9007199254740991LL;
-                else e_int = (int64_t)dle;
-            }
-            // e. e = min(e, size)
-            int64_t e = e_int > size ? size : e_int;
-            if (!synthesized) {
-                // the splitter is sticky, so a match begins at q; e == q means
-                // it matched zero-width right here.
-                zero_width_at_last_seat = (e == q);
-                last_match_root.set(match_root.get());
-            }
-            // f. If e == p, q = AdvanceStringIndex(S, q, unicode)
-            if (e == p) {
-                q = js_regex_advance_string_index_units(s_str, q, unicode_matching);
-            } else {
-                // i. T = substring(S, p, q)
-                int64_t t_len = q - p;
-                Item T = (t_len > 0) ? js_str_substring_utf16(string_root.get(), p, q)
-                                     : ItemEmptyString;
-                value_root.set(T);
-                // ii. Append T to A; lengthA++; if lengthA == lim, return A
-                if (item_is_error(value_root.get())) return value_root.get();
-                JS_RETURN_IF_ERROR(ops->append(result_root.get(), value_root.get())); lengthA++;
-                if ((uint32_t)lengthA == lim) return result_root.get();
-                // iii. p = e
-                p = e;
-                // iv. nCaptures = max(LengthOfArrayLike(z) - 1, 0)
-                JS_ASSIGN_OR_RETURN(zl_val, ops->get(match_root.get(), "length"));
-                JS_ASSIGN_OR_RETURN(zl_num, ops->to_number(zl_val));
-                double zlen_d = js_get_number(zl_num);
-                int64_t zlen_i;
-                if (isnan(zlen_d) || zlen_d <= 0) zlen_i = 0;
-                else if (zlen_d > 9007199254740991.0) zlen_i = (int64_t)9007199254740991LL;
-                else zlen_i = (int64_t)zlen_d;
-                int64_t nCaptures = zlen_i > 0 ? zlen_i - 1 : 0;
-                // v. For i = 1..nCaptures: append Get(z, i)
-                for (int64_t ci = 1; ci <= nCaptures; ci++) {
-                    char idx_buf[24];
-                    snprintf(idx_buf, sizeof(idx_buf), "%lld", (long long)ci);
-                    JS_ASSIGN_OR_RETURN(nextCap, ops->get(match_root.get(), idx_buf));
-                    value_root.set(nextCap);
-                    if (item_is_error(value_root.get())) return value_root.get();
-                    JS_RETURN_IF_ERROR(ops->append(result_root.get(), value_root.get())); lengthA++;
-                    if ((uint32_t)lengthA == lim) return result_root.get();
-                }
-                // vi. q = p
-                q = p;
-            }
-        }
-    }
-    // Step 17-18: T = substring(S, p, size); append T
-    int64_t t_len = size - p;
-    Item T = (t_len > 0) ? js_str_substring_utf16(string_root.get(), p, size)
-                         : ItemEmptyString;
-    value_root.set(T);
-    if (item_is_error(value_root.get())) return value_root.get();
-    JS_RETURN_IF_ERROR(ops->append(result_root.get(), value_root.get()));
-    return result_root.get();
-}
-
-static Item js_regexp_symbol_split(Item receiver, Item string, Item limit) {
-    Item args[] = {string, limit};
-    return js_regexp_protocol_with_ops(JS_BUILTIN_REGEXP_SYMBOL_SPLIT, receiver, args, 2, NULL);
 }
 
 // =============================================================================
@@ -19173,7 +12717,7 @@ const JsCollectionStorageOps js_collection_default_storage = {
             ? (cursor->position ? ((NativeCollectionNode*)cursor->position)->next : NULL)
             : native_collection_data(object)->order_head;
         cursor->started = true;
-        while (node && node->deleted) node = node->next;
+        node = native_collection_live_node(node);
         cursor->position = (uintptr_t)node;
         if (!node) return false;
         *key = native_collection_node_raw_item(node, NATIVE_COLLECTION_NODE_KEY);
@@ -19220,7 +12764,13 @@ Item js_collection_for_each_with_ops(Item collection, Item callback, Item this_a
 
 // The seven Set operations retain one GetSetRecord order and one pair of live
 // traversal kernels. Storage policies preserve each front end's existing table.
-Item js_set_operation_with_ops(Item receiver, Item other, int operation,
+#define JS_INSTANTIATE_SET(tag, token) \
+    template Item js_set_operation_with_ops<JS_BUILTIN_SET_##tag>(Item, Item, const JsCollectionOps*, const JsCollectionStorageOps*);
+JS_SET_OPERATIONS(JS_INSTANTIATE_SET)
+#undef JS_INSTANTIATE_SET
+
+template<JsBuiltinId operation>
+Item js_set_operation_with_ops(Item receiver, Item other,
         const JsCollectionOps* supplied_ops, const JsCollectionStorageOps* supplied_storage) {
     const JsCollectionOps* ops = supplied_ops ? supplied_ops : &js_collection_default_ops;
     const JsCollectionStorageOps* storage = supplied_storage ? supplied_storage : &js_collection_default_storage;
@@ -19940,7 +13490,6 @@ static Item js_indexed_intrinsic_algorithm(Item obj,
                     array_semantics, JS_TYPED_METHOD_REVERSE, NULL);
             }
             if (operation == JS_ARRAY_INTRINSIC_COPY_WITHIN) {
-                if (array_semantics) return js_array_method_with_ops(JS_BUILTIN_ARR_COPY_WITHIN, obj, args, argc, NULL);
                 return js_typed_array_method_with_ops(obj, args, argc,
                     array_semantics, JS_TYPED_METHOD_COPY_WITHIN, NULL);
             }
@@ -19974,7 +13523,6 @@ static Item js_indexed_intrinsic_algorithm(Item obj,
             }
             // ES2023: TypedArray.prototype.with(index, value) — returns new copy with one element replaced
             if (operation == JS_ARRAY_INTRINSIC_WITH) {
-                if (array_semantics) return js_array_method_with_ops(JS_BUILTIN_ARR_WITH, obj, args, argc, NULL);
                 return js_typed_array_method_with_ops(obj, args, argc,
                     array_semantics, JS_TYPED_METHOD_WITH, NULL);
             }
@@ -19986,17 +13534,9 @@ static Item js_indexed_intrinsic_algorithm(Item obj,
             }
             // ES2023: TypedArray.prototype.toSorted(comparefn?) — returns new sorted copy
             if (operation == JS_ARRAY_INTRINSIC_TO_SORTED) {
-                if (array_semantics) return js_array_method_with_ops(JS_BUILTIN_ARR_TO_SORTED, obj, args, argc, NULL);
                 return js_typed_array_method_with_ops(obj, args, argc,
                     array_semantics, JS_TYPED_METHOD_TO_SORTED, NULL);
             }
-    }
-    if (operation >= JS_SET_INTRINSIC_INTERSECTION && operation <= JS_SET_INTRINSIC_IS_DISJOINT) {
-        static const int catalog_operations[] = {JS_BUILTIN_SET_INTERSECTION, JS_BUILTIN_SET_UNION,
-            JS_BUILTIN_SET_DIFFERENCE, JS_BUILTIN_SET_SYM_DIFF, JS_BUILTIN_SET_IS_SUBSET,
-            JS_BUILTIN_SET_IS_SUPERSET, JS_BUILTIN_SET_IS_DISJOINT};
-        return js_set_operation_with_ops(obj, argc ? args[0] : make_js_undefined(),
-            catalog_operations[operation - JS_SET_INTRINSIC_INTERSECTION], NULL, NULL);
     }
     log_error("indexed-intrinsic-algorithm: operation %d has incompatible receiver",
         (int)operation);
@@ -20006,24 +13546,6 @@ static Item js_indexed_intrinsic_algorithm(Item obj,
 // =============================================================================
 // JS Unicode whitespace helper (ES spec WhiteSpace + LineTerminator)
 // =============================================================================
-
-// decode one UTF-8 codepoint starting at s[i], return codepoint and advance i
-static uint32_t js_decode_utf8(const char* s, size_t len, size_t* i) {
-    unsigned char c = (unsigned char)s[*i];
-    uint32_t cp;
-    int extra;
-    if (c < 0x80)      { cp = c; extra = 0; }
-    else if (c < 0xC0) { (*i)++; return 0xFFFD; }
-    else if (c < 0xE0) { cp = c & 0x1F; extra = 1; }
-    else if (c < 0xF0) { cp = c & 0x0F; extra = 2; }
-    else               { cp = c & 0x07; extra = 3; }
-    for (int j = 0; j < extra; j++) {
-        if (*i + 1 + j >= len) { *i += 1; return 0xFFFD; }
-        cp = (cp << 6) | ((unsigned char)s[*i + 1 + j] & 0x3F);
-    }
-    *i += 1 + extra;
-    return cp;
-}
 
 // return byte length of UTF-8 char at position
 static int js_utf8_char_len(unsigned char c) {
@@ -20039,506 +13561,6 @@ static bool js_is_whitespace_at(const char* s, size_t len, size_t pos) {
     size_t p = pos;
     uint32_t cp = js_decode_utf8(s, len, &p);
     return js_is_whitespace_cp(cp);
-}
-
-// =============================================================================
-// String replace/replaceAll implementation with regex + callback support
-// =============================================================================
-
-// v46: Process $-substitution patterns in replacement strings per ES spec
-// $$ → $, $& → matched, $` → before match, $' → after match, $N → capture group N
-// $<name> → named capture group (ES2018 §21.1.3.17.1 step 11)
-static void js_apply_replacement(StrBuf* buf, const char* repl, int repl_len,
-    const char* src, int src_len, int match_start, int match_len,
-    re2::StringPiece* groups, int ngroups, Item groups_obj)
-{
-    for (int i = 0; i < repl_len; i++) {
-        if (repl[i] == '$' && i + 1 < repl_len) {
-            char next = repl[i + 1];
-            if (next == '$') {
-                strbuf_append_char(buf, '$');
-                i++;
-            } else if (next == '&') {
-                strbuf_append_str_n(buf, src + match_start, match_len);
-                i++;
-            } else if (next == '`') {
-                strbuf_append_str_n(buf, src, match_start);
-                i++;
-            } else if (next == '\'') {
-                int after = match_start + match_len;
-                if (after < src_len)
-                    strbuf_append_str_n(buf, src + after, src_len - after);
-                i++;
-            } else if (next == '<') {
-                // $<name> — named capture group reference (ES2018)
-                if (groups_obj.item == ItemNull.item || groups_obj.item == make_js_undefined().item) {
-                    strbuf_append_char(buf, '$');
-                } else {
-                    int name_start = i + 2;
-                    int name_end = name_start;
-                    while (name_end < repl_len && repl[name_end] != '>') name_end++;
-                    if (name_end >= repl_len) {
-                        // no closing '>' — emit literal $<
-                        strbuf_append_char(buf, '$');
-                    } else {
-                        int name_len = name_end - name_start;
-                        Item val = js_get_name_key(groups_obj, repl + name_start, name_len);
-                        if (val.item != make_js_undefined().item && val.item != ItemNull.item) {
-                            Item val_str = js_to_string(val);
-                            String* vs = it2s(val_str);
-                            if (vs) strbuf_append_str_n(buf, vs->chars, vs->len);
-                        }
-                        // else: undefined group → replace with empty string
-                        i = name_end; // skip past '>'
-                    }
-                }
-            } else if (next >= '0' && next <= '9') {
-                // $N or $NN capture group reference (ES spec §21.1.3.14.1 GetSubstitution)
-                // Handles $1-$9, $01-$09, $10-$99
-                int first_digit = next - '0';
-                bool has_second_digit = (i + 2 < repl_len && repl[i + 2] >= '0' && repl[i + 2] <= '9');
-                int group_idx = first_digit;
-                bool used_two_digits = false;
-                if (has_second_digit) {
-                    int two_digit = first_digit * 10 + (repl[i + 2] - '0');
-                    if (two_digit > 0 && two_digit < ngroups) {
-                        group_idx = two_digit;
-                        used_two_digits = true;
-                    }
-                }
-                // $0 alone or $00 or $0N with no valid group → literal $
-                if (group_idx <= 0 || group_idx >= ngroups || !groups) {
-                    strbuf_append_char(buf, '$');
-                    // don't consume the digit — it'll be output normally next iteration
-                } else {
-                    if (groups[group_idx].data()) {
-                        strbuf_append_str_n(buf, groups[group_idx].data(), (int)groups[group_idx].size());
-                    }
-                    // else: capture is undefined, replace with empty string
-                    i++; // consume the digit
-                    if (used_two_digits) i++; // consume second digit
-                }
-            } else {
-                strbuf_append_char(buf, '$');
-            }
-        } else {
-            strbuf_append_char(buf, repl[i]);
-        }
-    }
-}
-
-// build a named groups object from regex match data (for replace $<name> and callback)
-static Item js_build_groups_object(JsRegexData* rd, re2::StringPiece* matches, int num_groups) {
-    if (rd && rd->simple_class.kind != JS_REGEX_SIMPLE_CLASS_NONE) {
-        return make_js_undefined();
-    }
-    if (rd->bt) {
-        int nc = js_bt_named_count(rd->bt);
-        if (nc <= 0) return make_js_undefined();
-        Item groups_obj = js_object_create(ItemNull);
-        for (int gi = 0; gi < nc; gi++) {
-            int nl = 0; const char* nm = js_bt_named_name(rd->bt, gi, &nl);
-            int idx = js_bt_named_index(rd->bt, gi);
-            Item val = make_js_undefined();
-            if (idx >= 0 && idx < num_groups && matches[idx].data()) {
-                int mlen = (int)matches[idx].size();
-                val = (Item){.item = s2it(heap_strcpy((char*)matches[idx].data(), mlen))};
-            }
-            js_set_name_key(groups_obj, nm, nl, val);
-        }
-        return groups_obj;
-    }
-    const std::map<std::string, int>& named = rd->re2->NamedCapturingGroups();
-    if (named.empty()) return make_js_undefined();
-    Item groups_obj = js_object_create(ItemNull);
-    for (auto& pair : named) {
-        int re2_idx = pair.second;
-        int idx = re2_idx;
-                Item val = make_js_undefined();
-        if (idx < num_groups && matches[idx].data()) {
-            int mlen = (int)matches[idx].size();
-            val = (Item){.item = s2it(heap_strcpy((char*)matches[idx].data(), mlen))};
-        }
-        int js_name_len = (int)pair.first.size();
-        const char* js_name = js_regex_original_group_name(rd, pair.first.c_str(),
-            (int)pair.first.size(), &js_name_len);
-        js_set_name_key(groups_obj, js_name, js_name_len, val);
-    }
-    return groups_obj;
-}
-
-static int js_utf8_decode_one_bmp(const char* s, int len, int pos, int* codepoint) {
-    if (pos >= len) return 0;
-    unsigned char c0 = (unsigned char)s[pos];
-    if (c0 < 0x80) {
-        *codepoint = c0;
-        return 1;
-    }
-    if ((c0 & 0xE0) == 0xC0 && pos + 1 < len) {
-        unsigned char c1 = (unsigned char)s[pos + 1];
-        if ((c1 & 0xC0) == 0x80) {
-            *codepoint = ((c0 & 0x1F) << 6) | (c1 & 0x3F);
-            return 2;
-        }
-    }
-    if ((c0 & 0xF0) == 0xE0 && pos + 2 < len) {
-        unsigned char c1 = (unsigned char)s[pos + 1];
-        unsigned char c2 = (unsigned char)s[pos + 2];
-        if ((c1 & 0xC0) == 0x80 && (c2 & 0xC0) == 0x80) {
-            *codepoint = ((c0 & 0x0F) << 12) | ((c1 & 0x3F) << 6) | (c2 & 0x3F);
-            return 3;
-        }
-    }
-    *codepoint = c0;
-    return 1;
-}
-
-static bool js_regexp_s_whitespace(int cp) {
-    return cp == 0x0009 || cp == 0x000A || cp == 0x000B || cp == 0x000C ||
-           cp == 0x000D || cp == 0x0020 || cp == 0x00A0 || cp == 0x1680 ||
-           (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029 ||
-           cp == 0x202F || cp == 0x205F || cp == 0x3000 || cp == 0xFEFF;
-}
-
-extern "C" int64_t js_string_last_fromCharCode_cp(Item str_item);
-
-static bool js_replacement_has_dollar_pattern(String* repl) {
-    if (!repl) return false;
-    for (int i = 0; i < (int)repl->len; i++) {
-        if (repl->chars[i] == '$') return true;
-    }
-    return false;
-}
-
-static Item js_replace_nonws_runs(Item str, String* s, String* repl) {
-    if (!s || !repl) return str;
-    int64_t cached_cp = js_string_last_fromCharCode_cp(str);
-    if (cached_cp >= 0) {
-        return js_regexp_s_whitespace((int)cached_cp) ? str :
-            (Item){.item = s2it(repl)};
-    }
-    int single_cp = 0;
-    int single_width = js_utf8_decode_one_bmp(s->chars, (int)s->len, 0, &single_cp);
-    if (single_width == (int)s->len && single_width > 0) {
-        return js_regexp_s_whitespace(single_cp) ? str :
-            (Item){.item = s2it(repl)};
-    }
-    StrBuf* buf = strbuf_new();
-    bool changed = false;
-    int pos = 0;
-    int last = 0;
-    while (pos < (int)s->len) {
-        int cp = 0;
-        int width = js_utf8_decode_one_bmp(s->chars, (int)s->len, pos, &cp);
-        if (width <= 0) break;
-        if (js_regexp_s_whitespace(cp)) {
-            pos += width;
-            continue;
-        }
-        int start = pos;
-        pos += width;
-        while (pos < (int)s->len) {
-            int next_cp = 0;
-            int next_width = js_utf8_decode_one_bmp(s->chars, (int)s->len, pos, &next_cp);
-            if (next_width <= 0 || js_regexp_s_whitespace(next_cp)) break;
-            pos += next_width;
-        }
-        if (start > last) strbuf_append_str_n(buf, s->chars + last, start - last);
-        if (repl->len > 0) strbuf_append_str_n(buf, repl->chars, repl->len);
-        last = pos;
-        changed = true;
-    }
-    if (!changed) {
-        strbuf_free(buf);
-        return str;
-    }
-    if (last < (int)s->len) strbuf_append_str_n(buf, s->chars + last, (int)s->len - last);
-    return js_strbuf_take_item(buf);
-}
-
-static Item js_try_fast_replace_non_whitespace(Item regex, Item str, Item replacement,
-                                               JsRegexData* rd, bool replacement_is_func) {
-    if (!rd || !rd->global || replacement_is_func) return ItemNull;
-    bool own_source = false;
-    Item source_item = js_map_shape_lookup_ext(regex.map, "source", 6, &own_source);
-    const char* source_chars = NULL;
-    int source_len = 0;
-    if (own_source && get_type_id(source_item) == LMD_TYPE_STRING) {
-        String* source = it2s(source_item);
-        source_chars = source ? source->chars : NULL;
-        source_len = source ? (int)source->len : 0;
-    }
-    if (!source_chars || source_len != 3 || memcmp(source_chars, "\\S+", 3) != 0) return ItemNull;
-    JS_ASSIGN_OR_RETURN(repl_item, js_to_string(replacement));
-    String* repl = it2s(repl_item);
-    if (!repl || js_replacement_has_dollar_pattern(repl)) return ItemNull;
-
-    String* s = it2s(str);
-    if (!s) return str;
-    return js_replace_nonws_runs(str, s, repl);
-}
-
-
-
-// MIR only calls this for literal replacements that were scanned at compile
-// time and contain no '$' patterns. Keeping that fact in the callee avoids
-// rechecking the same literal inside tight test262 scans.
-
-// memmem-shaped wrapper over lib's candidate-scan kernel (str_find): macOS
-// memmem is a scalar first-byte loop, 4.7x slower here, and the Windows
-// fallback in windows_compat.h compares at every position
-static inline const char* js_str_search(const char* hay, size_t hay_len,
-                                        const char* needle, size_t needle_len) {
-    size_t at = str_find(hay, hay_len, needle, needle_len);
-    return at == STR_NPOS ? NULL : hay + at;
-}
-
-static Item js_string_replace_impl(Item str, Item* args, int argc, bool is_replace_all) {
-    String* s = it2s(str);
-    if (!s) return str;
-    Item search_arg = (argc >= 1) ? args[0] : make_js_undefined();
-    Item replacement_arg = (argc >= 2) ? args[1] : make_js_undefined();
-    bool replacement_is_func = js_is_callable(replacement_arg);
-    JsRegexData* rd = js_get_regex_data(search_arg);
-
-    if (rd) {
-        if (!replacement_is_func) {
-            JS_ASSIGN_OR_RETURN_INTO(replacement_arg, js_to_string(replacement_arg));
-        }
-        if (s->len == 0 && !is_replace_all) return str;
-        Item fast = js_try_fast_replace_non_whitespace(search_arg, str, replacement_arg, rd, replacement_is_func);
-        if (fast.item != ItemNull.item || item_is_error(fast)) return fast;
-        // regex-based replace
-        re2::StringPiece input(s->chars, s->len);
-        int ngroups = js_regex_num_groups(rd);
-        JsRegexScratch<re2::StringPiece> matches_buf(ngroups);
-        ngroups = matches_buf.count;
-        re2::StringPiece* matches = matches_buf.slots;
-        StrBuf* buf = strbuf_new();
-        int pos = 0;
-        bool found_match = false;
-        while (pos <= (int)s->len) {
-            JsRegexMatchResult match_result = js_regex_match_internal(
-                rd, s->chars, (int)s->len, pos, re2::RE2::UNANCHORED, matches, ngroups);
-            if (match_result == JS_REGEX_MATCH_RESOURCE_ERROR) {
-                strbuf_free(buf);
-                return js_throw_range_error("RegExp match exceeded engine resources");
-            }
-            if (match_result != JS_REGEX_MATCH_FOUND) break;
-            found_match = true;
-            int match_start = (int)(matches[0].data() - s->chars);
-            int match_len = (int)matches[0].size();
-            // append text before match
-            if (match_start > pos)
-                strbuf_append_str_n(buf, s->chars + pos, match_start - pos);
-            if (replacement_is_func) {
-                // call function(match, g1, g2, ..., offset, originalString, groups)
-                Item groups_obj = js_build_groups_object(rd, matches, ngroups);
-                bool has_groups = (groups_obj.item != make_js_undefined().item);
-                int fn_argc = ngroups + 2 + (has_groups ? 1 : 0);
-                Item* fn_args = LAMBDA_ALLOCA(fn_argc, Item);
-                for (int i = 0; i < ngroups; i++) {
-                    if (matches[i].data()) {
-                        fn_args[i] = (Item){.item = s2it(heap_strcpy(
-                            (char*)matches[i].data(), (int)matches[i].size()))};
-                    } else {
-                        fn_args[i] = make_js_undefined();
-                    }
-                }
-                fn_args[ngroups] = (Item){.item = i2it(match_start)};
-                fn_args[ngroups + 1] = str;
-                if (has_groups) fn_args[ngroups + 2] = groups_obj;
-                Item result = js_call_function(replacement_arg, make_js_undefined(), fn_args, fn_argc);
-                if (item_is_error(result)) { strbuf_free(buf); return result; }
-                Item result_str = js_to_string(result);
-                if (item_is_error(result_str)) { strbuf_free(buf); return result_str; }
-                String* rs = it2s(result_str);
-                if (rs) strbuf_append_str_n(buf, rs->chars, rs->len);
-            } else {
-                // string replacement with $-substitution patterns
-                Item groups_obj = js_build_groups_object(rd, matches, ngroups);
-                String* rs = it2s(replacement_arg);
-                if (rs) {
-                    js_apply_replacement(buf, rs->chars, (int)rs->len,
-                        s->chars, (int)s->len, match_start, match_len,
-                        matches, ngroups, groups_obj);
-                }
-            }
-            pos = match_start + match_len;
-            if (match_len == 0) pos++; // avoid infinite loop on zero-length match
-            if (!is_replace_all && !(rd->global)) break;
-        }
-        if (found_match) {
-            // append remaining text
-            if (pos < (int)s->len)
-                strbuf_append_str_n(buf, s->chars + pos, (int)s->len - pos);
-            return js_strbuf_take_item(buf);
-        }
-        strbuf_free(buf);
-        return str;
-    }
-
-    // string-based replace
-    JS_ASSIGN_OR_RETURN(search_str_item, js_to_string(search_arg));
-    if (!replacement_is_func) {
-        JS_ASSIGN_OR_RETURN_INTO(replacement_arg, js_to_string(replacement_arg));
-    }
-
-    if (s->len == 0 && !is_replace_all) return str;
-    if (s->len == 0 && is_replace_all) {
-        // "".replaceAll("", repl) — check if search is also empty
-        String* search = it2s(search_str_item);
-        if (!search || search->len == 0) {
-            // single match at position 0, produce replacement
-            if (replacement_is_func) {
-                Item fn_args[3];
-                fn_args[0] = ItemEmptyString;
-                fn_args[1] = (Item){.item = i2it(0)};
-                fn_args[2] = str;
-                Item result = js_call_function(replacement_arg, make_js_undefined(), fn_args, 3);
-                return js_to_string(result);
-            }
-            String* repl = it2s(replacement_arg);
-            if (!repl || repl->len == 0) return str;
-            StrBuf* buf = strbuf_new();
-            js_apply_replacement(buf, repl->chars, (int)repl->len,
-                "", 0, 0, 0, NULL, 0, ItemNull);
-            return js_strbuf_take_item(buf);
-        }
-        // "".replaceAll("x", repl) where x is non-empty → no match, return ""
-        return str;
-    }
-
-    String* search = it2s(search_str_item);
-    if (!search || search->len == 0) {
-        if (is_replace_all) {
-            // replaceAll("", repl): insert replacement between every character and at start/end
-            // Match positions: 0, 1, 2, ..., len (i.e. len+1 positions)
-            StrBuf* buf = strbuf_new();
-            int slen = (int)s->len;
-            for (int pos = 0; pos <= slen; pos++) {
-                if (replacement_is_func) {
-                    Item fn_args[3];
-                    fn_args[0] = ItemEmptyString;
-                    fn_args[1] = (Item){.item = i2it(pos)};
-                    fn_args[2] = str;
-                    Item result = js_call_function(replacement_arg, make_js_undefined(), fn_args, 3);
-                    Item result_str = js_to_string(result);
-                    if (item_is_error(result)) { strbuf_free(buf); return result; }
-                    if (item_is_error(result_str)) { strbuf_free(buf); return result_str; }
-                    String* rs = it2s(result_str);
-                    if (rs) strbuf_append_str_n(buf, rs->chars, rs->len);
-                } else {
-                    String* repl = it2s(replacement_arg);
-                    if (repl && repl->len > 0) {
-                        js_apply_replacement(buf, repl->chars, (int)repl->len,
-                            s->chars, slen, pos, 0, NULL, 0, ItemNull);
-                    }
-                }
-                if (pos < slen) strbuf_append_char(buf, s->chars[pos]);
-            }
-            return js_strbuf_take_item(buf);
-        }
-        // .replace("", repl) — single replacement at position 0
-        if (replacement_is_func) {
-            Item fn_args[3];
-            fn_args[0] = ItemEmptyString;
-            fn_args[1] = (Item){.item = i2it(0)};
-            fn_args[2] = str;
-            JS_ASSIGN_OR_RETURN(result, js_call_function(replacement_arg, make_js_undefined(), fn_args, 3));
-            JS_ASSIGN_OR_RETURN(result_str_val, js_to_string(result));
-            String* rs = it2s(result_str_val);
-            StrBuf* buf = strbuf_new();
-            if (rs) strbuf_append_str_n(buf, rs->chars, rs->len);
-            strbuf_append_str_n(buf, s->chars, s->len);
-            return js_strbuf_take_item(buf);
-        }
-        String* repl = it2s(replacement_arg);
-        if (!repl || repl->len == 0) return str;
-        StrBuf* buf = strbuf_new();
-        js_apply_replacement(buf, repl->chars, (int)repl->len,
-            s->chars, (int)s->len, 0, 0, NULL, 0, ItemNull);
-        strbuf_append_str_n(buf, s->chars, s->len);
-        return js_strbuf_take_item(buf);
-    }
-    if (!replacement_is_func) {
-        if (is_replace_all) {
-            // linear scan replaceAll: find each occurrence and build result
-            String* repl = it2s(replacement_arg);
-            if (!repl) return str;
-            StrBuf* buf = strbuf_new();
-            int pos = 0;
-            bool found_any = false;
-            while (pos <= (int)s->len - (int)search->len) {
-                const char* found = js_str_search(s->chars + pos, s->len - pos, search->chars, search->len);
-                if (!found) break;
-                found_any = true;
-                int match_start = (int)(found - s->chars);
-                if (match_start > pos)
-                    strbuf_append_str_n(buf, s->chars + pos, match_start - pos);
-                js_apply_replacement(buf, repl->chars, (int)repl->len,
-                    s->chars, (int)s->len, match_start, (int)search->len, NULL, 0, ItemNull);
-                pos = match_start + (int)search->len;
-            }
-            if (found_any) {
-                if (pos < (int)s->len)
-                    strbuf_append_str_n(buf, s->chars + pos, (int)s->len - pos);
-                return js_strbuf_take_item(buf);
-            }
-            strbuf_free(buf);
-            return str;
-        }
-        // JS .replace() with string pattern: replace FIRST occurrence only
-        {
-            String* repl = it2s(replacement_arg);
-            const char* found = js_str_search(s->chars, s->len, search->chars, search->len);
-            if (!found) return str;
-            int match_start = (int)(found - s->chars);
-            int match_len = (int)search->len;
-            StrBuf* buf2 = strbuf_new();
-            if (match_start > 0) strbuf_append_str_n(buf2, s->chars, match_start);
-            if (repl && repl->len > 0) {
-                // v46: process $-substitution patterns
-                js_apply_replacement(buf2, repl->chars, (int)repl->len,
-                    s->chars, (int)s->len, match_start, match_len, NULL, 0, ItemNull);
-            }
-            int after = match_start + match_len;
-            if (after < (int)s->len) strbuf_append_str_n(buf2, s->chars + after, (int)s->len - after);
-            return js_strbuf_take_item(buf2);
-        }
-    }
-    // string search with function callback
-    StrBuf* buf = strbuf_new();
-    int pos = 0;
-    bool found_any = false;
-    while (pos <= (int)s->len - (int)search->len) {
-        const char* found = js_str_search(s->chars + pos, s->len - pos, search->chars, search->len);
-        if (!found) break;
-        found_any = true;
-        int match_start = (int)(found - s->chars);
-        if (match_start > pos)
-            strbuf_append_str_n(buf, s->chars + pos, match_start - pos);
-        // call function(match, offset, originalString)
-        Item fn_args[3];
-        fn_args[0] = search_str_item; // the matched string == search string
-        fn_args[1] = (Item){.item = i2it(match_start)};
-        fn_args[2] = str;
-        Item result = js_call_function(replacement_arg, make_js_undefined(), fn_args, 3);
-        if (item_is_error(result)) { strbuf_free(buf); return result; }
-        Item result_str = js_to_string(result);
-        if (item_is_error(result_str)) { strbuf_free(buf); return result_str; }
-        String* rs = it2s(result_str);
-        if (rs) strbuf_append_str_n(buf, rs->chars, rs->len);
-        pos = match_start + (int)search->len;
-        if (!is_replace_all) break;
-    }
-    if (found_any) {
-        if (pos < (int)s->len)
-            strbuf_append_str_n(buf, s->chars + pos, (int)s->len - pos);
-        return js_strbuf_take_item(buf);
-    }
-    strbuf_free(buf);
-    return str;
 }
 
 static bool js_string_protocol_arg_is_object(Item value) {
@@ -20586,34 +13608,6 @@ static Item js_string_case_map(Item str, bool to_upper) {
     return (Item){.item = s2it(result)};
 }
 
-
-static Item js_string_matchall_get_flags(Item rx) {
-    Item flags_key = js_name_item("flags", 5);
-    JS_ASSIGN_OR_RETURN(flags_val, js_get_key_default(rx, flags_key));
-    if (get_type_id(rx) == LMD_TYPE_MAP && js_class_id(rx) == JS_CLASS_REGEXP &&
-        get_type_id(flags_val) == LMD_TYPE_STRING) {
-        Item proto = js_get_regexp_prototype();
-        if (get_type_id(proto) == LMD_TYPE_MAP) {
-            // protocol reads need the descriptor fields, not a guest descriptor object per match.
-            JsPropertyDescriptor descriptor = {};
-            if (js_get_own_property_descriptor(proto, "flags", 5, &descriptor)) {
-                if (descriptor.flags & JS_PD_HAS_GET) {
-                    Item getter = descriptor.getter;
-                    if (getter.item == ItemNull.item || getter.item == ITEM_JS_UNDEFINED ||
-                        get_type_id(getter) == LMD_TYPE_UNDEFINED || get_type_id(getter) == LMD_TYPE_NULL) {
-                        return make_js_undefined();
-                    }
-                    if (js_is_callable(getter)) {
-                        return js_call_accessor_getter(getter, rx);
-                    }
-                }
-                if ((descriptor.flags & JS_PD_HAS_VALUE) && descriptor.value.item != ItemNull.item)
-                    return descriptor.value;
-            }
-        }
-    }
-    return flags_val;
-}
 
 // =============================================================================
 // String Method Dispatcher
@@ -21063,7 +14057,7 @@ static Item js_string_search_intrinsic(Item str, JsStringIntrinsicOp operation,
 static Item js_string_intrinsic_algorithm(Item str,
         JsStringIntrinsicOp operation, Item* args, int argc) {
     if (operation == JS_STRING_INTRINSIC_MATCH_ALL)
-        return js_regexp_string_match_all_with_ops(str, argc ? args[0] : make_js_undefined(), NULL);
+        return js_regexp_string_query<JS_STRING_INTRINSIC_MATCH_ALL>(str, argc ? args[0] : make_js_undefined(), NULL);
     // D7.2.2: the target body supplies immutable operation policy; receiver
     // properties and observable names cannot redirect an extracted intrinsic.
     if (get_type_id(str) != LMD_TYPE_STRING) {
@@ -21106,6 +14100,9 @@ static Item js_string_intrinsic_algorithm(Item str,
         }
     }
 
+    // Both branded methods return the receiver unboxed above, including DOM values.
+    if (operation == JS_STRING_INTRINSIC_TO_STRING ||
+            operation == JS_STRING_INTRINSIC_VALUE_OF) return str;
     if (operation == JS_STRING_INTRINSIC_INDEX_OF ||
             operation == JS_STRING_INTRINSIC_LAST_INDEX_OF ||
             operation == JS_STRING_INTRINSIC_INCLUDES ||
@@ -21203,12 +14200,12 @@ static Item js_string_intrinsic_algorithm(Item str,
         if (argc > 0) {
             Item sep = args[0];
             // check if separator is a branded RegExp carrier
-            if (js_get_regex_data(sep)) {
+            if (js_has_regexp_payload(sep)) {
                 // Keep zero-width matches on the spec @@split path; the retired
                 // direct loop advanced at every lookahead probe and split words
                 // into characters instead of respecting the matched boundary.
-                return js_regexp_symbol_split(sep, str,
-                    argc >= 2 ? args[1] : make_js_undefined());
+                Item fields[] = {str, argc >= 2 ? args[1] : make_js_undefined()};
+                return js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_SYMBOL_SPLIT>(sep, fields, 2, NULL);
             }
         }
         // v18n: non-regex path — coerce separator to string
@@ -21328,9 +14325,9 @@ static Item js_string_intrinsic_algorithm(Item str,
                 Item call_args[2] = { str, replace_value };
                 return js_call_function(sym_fn, args[0], call_args, 2);
             }
-            if (js_get_regex_data(args[0])) {
-                Item replace_value = (argc >= 2) ? args[1] : make_js_undefined();
-                return js_regexp_symbol_replace(args[0], str, replace_value);
+            if (js_has_regexp_payload(args[0])) {
+                Item fields[] = {str, argc >= 2 ? args[1] : make_js_undefined()};
+                return js_regexp_protocol_with_ops<JS_BUILTIN_REGEXP_SYMBOL_REPLACE>(args[0], fields, 2, NULL);
             }
         }
         return js_string_replace_impl(str, args, argc, false);
@@ -21496,158 +14493,10 @@ static Item js_string_intrinsic_algorithm(Item str,
         if (idx < 0 || idx >= len) return make_js_undefined();
         return js_str_substring_utf16(str, idx, idx + 1);
     }
-    // search(pattern) — return index of first match
-    if (operation == JS_STRING_INTRINSIC_SEARCH) {
-        // No args or undefined → search for empty regex, which matches at 0
-        if (argc < 1 || args[0].item == ITEM_JS_UNDEFINED) return (Item){.item = i2it(0)};
-        // ES spec §21.1.3.15: check [Symbol.search] on regexp
-        if (args[0].item != ItemNull.item && get_type_id(args[0]) != LMD_TYPE_UNDEFINED
-            && get_type_id(args[0]) != LMD_TYPE_NULL && js_string_protocol_arg_is_object(args[0])) {
-            Item sym_key = js_well_known_symbol_key(9);
-            JS_ASSIGN_OR_RETURN(sym_fn, js_get_key_default(args[0], sym_key));
-            if (sym_fn.item != ItemNull.item && get_type_id(sym_fn) != LMD_TYPE_UNDEFINED
-                && sym_fn.item != ITEM_JS_UNDEFINED && get_type_id(sym_fn) != LMD_TYPE_NULL) {
-                if (!js_is_callable(sym_fn)) {
-                    return js_throw_type_error("Symbol.search is not callable");
-                }
-                Item call_args[1] = { str };
-                return js_call_function(sym_fn, args[0], call_args, 1);
-            }
-        }
-        // If arg is a regex object, use regex match to find index
-        if (get_type_id(args[0]) == LMD_TYPE_MAP) {
-            JsRegexData* rd = js_get_regex_data(args[0]);
-            if (rd) {
-                String* s = it2s(str);
-                if (!s) return (Item){.item = i2it(-1)};
-                re2::StringPiece match;
-                JsRegexMatchResult match_result = js_regex_match_internal(
-                    rd, s->chars, (int)s->len, 0, re2::RE2::UNANCHORED, &match, 1);
-                if (match_result == JS_REGEX_MATCH_RESOURCE_ERROR) {
-                    return js_throw_range_error("RegExp match exceeded engine resources");
-                }
-                if (match_result == JS_REGEX_MATCH_FOUND) {
-                    return (Item){.item = i2it((int)(match.data() - s->chars))};
-                }
-                return (Item){.item = i2it(-1)};
-            }
-        }
-        // ES spec: coerce to string, create RegExp, use [Symbol.search]
-        {
-            JS_ASSIGN_OR_RETURN(arg_str, js_to_string(args[0]));
-            String* pat = it2s(arg_str);
-            if (pat) {
-                Item regex = js_create_regex(pat->chars, (int)pat->len, "", 0);
-                Item sym_key = js_well_known_symbol_key(9);
-                JS_ASSIGN_OR_RETURN(sym_fn, js_get_key_default(regex, sym_key));
-                if (sym_fn.item != ItemNull.item && sym_fn.item != ITEM_JS_UNDEFINED
-                    && get_type_id(sym_fn) != LMD_TYPE_UNDEFINED && get_type_id(sym_fn) != LMD_TYPE_NULL) {
-                    if (!js_is_callable(sym_fn)) {
-                        return js_throw_type_error("Symbol.search is not callable");
-                    }
-                    Item call_args[1] = { str };
-                    return js_call_function(sym_fn, regex, call_args, 1);
-                }
-            }
-            return (Item){.item = i2it(-1)};
-        }
-    }
-    // toString
-    if (operation == JS_STRING_INTRINSIC_TO_STRING ||
-        operation == JS_STRING_INTRINSIC_VALUE_OF) {
-        return str;
-    }
-
-    // match(regex) — delegates to regex exec
-    if (operation == JS_STRING_INTRINSIC_MATCH) {
-        // No args or undefined → match empty regex, returns [""] with index 0
-        if (argc < 1 || args[0].item == ITEM_JS_UNDEFINED) {
-            // fall through to default behavior
-        } else if (args[0].item != ItemNull.item && get_type_id(args[0]) != LMD_TYPE_NULL &&
-                   js_string_protocol_arg_is_object(args[0])) {
-            // ES spec §21.1.3.11: check [Symbol.match] on regexp
-            Item sym_key = js_well_known_symbol_key(7);
-            JS_ASSIGN_OR_RETURN(sym_fn, js_get_key_default(args[0], sym_key));
-            if (sym_fn.item != ItemNull.item && get_type_id(sym_fn) != LMD_TYPE_UNDEFINED
-                && sym_fn.item != ITEM_JS_UNDEFINED && get_type_id(sym_fn) != LMD_TYPE_NULL) {
-                if (!js_is_callable(sym_fn)) {
-                    return js_throw_type_error("Symbol.match is not callable");
-                }
-                Item call_args[1] = { str };
-                return js_call_function(sym_fn, args[0], call_args, 1);
-            }
-        }
-        if (argc < 1 || args[0].item == ITEM_JS_UNDEFINED) {
-            Item result = js_array_new(1);
-            Item empty_str = ItemEmptyString;
-            js_elements_set_int(result, 0, empty_str);
-            // Set index = 0 and input = str
-            Item idx_key = js_name_item("index", 5);
-            Item idx_val = (Item){.item = i2it(0)};
-            js_set_key_default(result, idx_key, idx_val);
-            String* s = it2s(str);
-            if (s) {
-                js_set_name_key(result, "input", 5, str);
-            }
-            return result;
-        }
-        // If arg is a regex object, use js_regex_exec
-        if (get_type_id(args[0]) == LMD_TYPE_MAP) {
-            JsRegexData* rd = js_get_regex_data(args[0]);
-            if (rd) {
-                if (!rd->global) {
-                    return js_regex_exec(args[0], str);
-                }
-                // Global: collect all matches into array
-                String* s = it2s(str);
-                if (!s) return ItemNull;
-                Item result = js_array_new(0);
-                int offset = 0;
-                int num_groups = js_regex_num_groups(rd);
-                JsRegexScratch<re2::StringPiece> matches_buf(num_groups);
-                num_groups = matches_buf.count;
-                re2::StringPiece* matches = matches_buf.slots;
-                while (offset < (int)s->len) {
-                    JsRegexMatchResult match_result = js_regex_match_internal(
-                        rd, s->chars, (int)s->len, offset, re2::RE2::UNANCHORED,
-                        matches, num_groups);
-                    if (match_result == JS_REGEX_MATCH_RESOURCE_ERROR) {
-                        return js_throw_range_error("RegExp match exceeded engine resources");
-                    }
-                    if (match_result != JS_REGEX_MATCH_FOUND) break;
-                    int mlen = (int)matches[0].size();
-                    Item ms = (Item){.item = s2it(heap_strcpy((char*)matches[0].data(), mlen))};
-                    js_array_push_item_direct(result.array, ms);
-                    int advance = (int)(matches[0].data() - s->chars) + mlen;
-                    if (advance <= offset) advance = offset + 1;
-                    offset = advance;
-                }
-                // ES spec: return null if no matches found
-                if (result.array->length == 0) return ItemNull;
-                return result;
-            }
-        }
-        // ES spec §21.1.3.11: coerce to string, create RegExp, use regex exec
-        {
-            JS_ASSIGN_OR_RETURN(arg_str, js_to_string(args[0]));
-            String* pat = it2s(arg_str);
-            if (pat) {
-                Item regex = js_create_regex(pat->chars, (int)pat->len, "", 0);
-                Item sym_key = js_well_known_symbol_key(7);
-                JS_ASSIGN_OR_RETURN(sym_fn, js_get_key_default(regex, sym_key));
-                if (sym_fn.item != ItemNull.item && sym_fn.item != ITEM_JS_UNDEFINED
-                    && get_type_id(sym_fn) != LMD_TYPE_UNDEFINED && get_type_id(sym_fn) != LMD_TYPE_NULL) {
-                    if (!js_is_callable(sym_fn)) {
-                        return js_throw_type_error("Symbol.match is not callable");
-                    }
-                    Item call_args[1] = { str };
-                    return js_call_function(sym_fn, regex, call_args, 1);
-                }
-                return js_regex_exec(regex, str);
-            }
-        }
-        return ItemNull;
-    }
+    if (operation == JS_STRING_INTRINSIC_SEARCH)
+        return js_regexp_string_query<JS_STRING_INTRINSIC_SEARCH>(str, argc ? args[0] : make_js_undefined(), NULL);
+    if (operation == JS_STRING_INTRINSIC_MATCH)
+        return js_regexp_string_query<JS_STRING_INTRINSIC_MATCH>(str, argc ? args[0] : make_js_undefined(), NULL);
     if (operation == JS_STRING_INTRINSIC_IS_WELL_FORMED || operation == JS_STRING_INTRINSIC_TO_WELL_FORMED)
         return js_string_text_with_ops(str, operation, make_js_undefined(), NULL);
 
@@ -21813,31 +14662,6 @@ JS_FORWARD_ITEM(js_throw_invalid_arg_type,
     (const char* name, const char* expected, Item actual),
     js_throw_invalid_type, (name, expected, actual, false))
 
-// Node.js-style error: The "name" argument reason. Received actual
-extern "C" Item js_throw_invalid_arg_value(const char* name, const char* reason, Item actual) {
-    return js_throw_type_error_codef("ERR_INVALID_ARG_VALUE", 
-        "The \"%s\" argument %s", name, reason);
-}
-
-// Node.js-style error: The value of "name" is out of range. It must be range. Received value
-extern "C" Item js_throw_out_of_range(const char* name, const char* range, Item actual) {
-    char msg[512];
-    TypeId type = get_type_id(actual);
-    if (type == LMD_TYPE_INT) {
-        snprintf(msg, sizeof(msg),
-            "The value of \"%s\" is out of range. It must be %s. Received %lld",
-            name, range, (long long)it2i(actual));
-    } else if (type == LMD_TYPE_FLOAT) {
-        snprintf(msg, sizeof(msg),
-            "The value of \"%s\" is out of range. It must be %s. Received %g",
-            name, range, it2d(actual));
-    } else {
-        snprintf(msg, sizeof(msg),
-            "The value of \"%s\" is out of range. It must be %s", name, range);
-    }
-    return js_throw_range_error_code("ERR_OUT_OF_RANGE", msg);
-}
-
 // Tune8 §2.3: js_throw_syntax_error and js_throw_reference_error are now thin
 // C wrappers around js_throw_named_error. The MIR transpiler emits the
 // unified js_throw_named_error directly (saving 1 import-table entry);
@@ -21891,7 +14715,7 @@ static inline Item js_array_element(Item arr_item, int64_t idx) {
     // Js58 P0: also bound by `capacity` — for sparse arrays `length` is the
     // spec length (can be 20K) but `capacity` is the dense buffer size (can
     // be 6). Reading `arr->items[idx]` with idx >= capacity is OOB.
-    if (idx < 0 || idx >= arr->length || idx >= js_array_dense_capacity(arr)) {
+    if (idx < 0 || idx >= arr->length || idx >= container_dense_capacity(arr)) {
         return make_js_undefined();
     }
     // v25: check for deleted sentinel (array hole) — return undefined
@@ -21919,7 +14743,7 @@ static Item js_create_data_property_or_throw(Item object, int64_t index, Item va
     if (type == LMD_TYPE_ARRAY) {
         // for arrays, direct index write
         Array* arr = object.array;
-        if (index >= arr->length || index >= js_array_dense_capacity(arr)) {
+        if (index >= arr->length || index >= container_dense_capacity(arr)) {
             // extend array
             Item key = (Item){.item = i2it(index)};
             JS_ASSIGN_OR_RETURN(set_result, js_elements_set(object, key, value));
@@ -21959,7 +14783,7 @@ static Item js_create_data_property_or_throw(Item object, int64_t index, Item va
                     return js_set_key_default(pm_item, key, value);
                 }
             }
-            js_array_store_owned(arr, index, value);
+            if (!js_array_store_owned(arr, index, value)) return ItemError;
         }
     }
     return ItemNull;
@@ -22006,7 +14830,7 @@ static Item js_array_species_create(Item original_array, int64_t length) {
             return js_array_new_sparse_length(length);
         }
         // step 10: if species is a constructor, Construct(C, «length»)
-        if (js_is_constructor_internal(S)) {
+        if (js_has_construct_capability(S)) {
             Item len_arg = (Item){.item = i2it(length)};
             JS_ASSIGN_OR_RETURN(result, js_construct_value(S, &len_arg, 1, S,
                 NULL, false));
@@ -22016,17 +14840,8 @@ static Item js_array_species_create(Item original_array, int64_t length) {
                 if (length > 2147483643LL) {
                     return result;
                 }
-                if (js_array_dense_capacity(a) < (int)length) {
-                    int cap = (int)length + (int)a->extra + 4;
-                    Item* new_items = js_array_runtime_items_alloc(cap);
-                    if (!new_items) return js_throw_type_error("Array species allocation failed");
-                    if (a->items && a->length > 0) {
-                        int64_t dense_copy = a->length < js_array_dense_capacity(a) ?
-                            a->length : js_array_dense_capacity(a);
-                        memcpy(new_items, a->items, dense_copy * sizeof(Item));
-                    }
-                    js_array_install_runtime_items(a, new_items, cap);
-                }
+                if (!js_array_reserve_runtime_items(a, length))
+                    return js_throw_type_error("Array species allocation failed");
             }
             return result;
         }
@@ -22100,7 +14915,7 @@ static bool js_array_proto_index_guard_is_dirty(Item arr) {
 // then walks the prototype chain only if check_proto is true.
 // When present=true, *out receives the value (from prototype if needed).
 static bool js_array_has_element(Item arr, lam::GcPtr<Array> a, int64_t idx, Item* out, bool check_proto) {
-    if (idx >= 0 && idx < a->length && idx < js_array_dense_capacity(a.get()) &&
+    if (idx >= 0 && idx < a->length && idx < container_dense_capacity(a.get()) &&
         a->items[idx].item != JS_DELETED_SENTINEL_VAL) {
         // Own element — fast path
         *out = js_array_element(arr, idx);
@@ -22203,8 +15018,8 @@ static bool js_array_sparse_key_cursor_rebuild(JsArraySparseKeyCursor* cursor, l
     int count = 0;
     for (ShapeEntry* se = shape; se; se = typemap_next_field(tm, se)) {
         if (!se->name) continue;
-        int64_t idx = -1;
-        if (js_array_parse_index_name(se->name->str, (int)se->name->length, &idx)) count++;
+        uint32_t idx = 0;
+        if (js_property_name_to_array_index(se->name->str, (int)se->name->length, &idx)) count++;
     }
     if (sm && sm->sparse_indices) {
         count += (int)hashmap_count(sm->sparse_indices);
@@ -22220,8 +15035,8 @@ static bool js_array_sparse_key_cursor_rebuild(JsArraySparseKeyCursor* cursor, l
     int pos = 0;
     for (ShapeEntry* se = shape; se; se = typemap_next_field(tm, se)) {
         if (!se->name) continue;
-        int64_t idx = -1;
-        if (!js_array_parse_index_name(se->name->str, (int)se->name->length, &idx)) continue;
+        uint32_t idx = 0;
+        if (!js_property_name_to_array_index(se->name->str, (int)se->name->length, &idx)) continue;
         cursor->keys[pos++] = idx;
     }
     if (sm && sm->sparse_indices) {
@@ -22303,7 +15118,7 @@ static bool js_array_find_own_element(Item arr, lam::GcPtr<Array> a,
         if (start >= a->length) start = a->length - 1;
         if (start < 0) return false;
         int64_t dense_start = start;
-        int64_t dense_capacity = js_array_dense_capacity(a.get());
+        int64_t dense_capacity = container_dense_capacity(a.get());
         if (dense_start >= dense_capacity) dense_start = dense_capacity - 1;
         if (dense_start >= a->length) dense_start = a->length - 1;
         for (int64_t i = dense_start; i >= 0; i--) {
@@ -22315,7 +15130,7 @@ static bool js_array_find_own_element(Item arr, lam::GcPtr<Array> a,
     } else {
         if (start < 0) start = 0;
         if (start >= len) return false;
-        int64_t dense_limit = js_array_dense_capacity(a.get());
+        int64_t dense_limit = container_dense_capacity(a.get());
         if (dense_limit > len) dense_limit = len;
         if (dense_limit > a->length) dense_limit = a->length;
         for (int64_t i = start; i < dense_limit; i++) {
@@ -22361,11 +15176,10 @@ static bool js_array_find_own_element(Item arr, lam::GcPtr<Array> a,
                 TypeMap* tm = (TypeMap*)props->type;
                 FOR_EACH_MAP_FIELD(tm, se) {
                     if (!se->name) continue;
-                    int64_t idx = -1;
-                    if (!js_array_parse_index_name(se->name->str,
+                    uint32_t idx = 0;
+                    if (!js_property_name_to_array_index(se->name->str,
                             (int)se->name->length, &idx)) continue;
-                    if (reverse ? (idx > start || idx < 0)
-                            : (idx < start || idx >= len)) continue;
+                    if (reverse ? idx > start : (idx < start || idx >= len)) continue;
                     if (!reverse && jspd_is_deleted(se)) continue;
                     Item val = _map_read_field(se, props->data);
                     if (val.item == JS_DELETED_SENTINEL_VAL) continue;
@@ -22412,8 +15226,8 @@ static bool js_array_has_numeric_own_accessors(lam::GcPtr<Array> a) {
     TypeMap* tm = (TypeMap*)props->type;
     FOR_EACH_MAP_FIELD(tm, se) {
         if (!se->name) continue;
-        int64_t idx = -1;
-        if (!js_array_parse_index_name(se->name->str, (int)se->name->length, &idx)) continue;
+        uint32_t idx = 0;
+        if (!js_property_name_to_array_index(se->name->str, (int)se->name->length, &idx)) continue;
         if (jspd_is_accessor(se)) return true;
     }
     return false;
@@ -22442,7 +15256,7 @@ static Item js_array_to_integer_or_infinity_status(Item value, double* out, cons
     return ItemNull;
 }
 
-static Item js_array_to_length_status(Item value, int64_t* out, const JsBufferViewOps* ops) {
+Item js_array_to_length_status(Item value, int64_t* out, const JsBufferViewOps* ops) {
     // property reads can return the Error lane directly; converting that lane
     // as an ordinary object would turn an abrupt length access into NaN.
     if (item_is_error(value)) return value;
@@ -22453,8 +15267,8 @@ static Item js_array_to_length_status(Item value, int64_t* out, const JsBufferVi
     return ItemNull;
 }
 
-static Item js_array_get_length_status(Item object, Item* length_key,
-        int64_t* length, const JsArrayOps* ops = NULL) {
+Item js_array_get_length_status(Item object, Item* length_key,
+        int64_t* length, const JsArrayOps* ops) {
     *length_key = ops ? ItemNull : js_name_item("length", 6);
     return js_array_to_length_status(ops
         ? ops->index(object, -1, ItemNull, JS_ARRAY_INDEX_GET)
@@ -22462,19 +15276,10 @@ static Item js_array_get_length_status(Item object, Item* length_key,
         ops ? ops->values : &js_buffer_view_default_ops);
 }
 
-static bool js_same_value_zero(Item left, Item right) {
-    TypeId left_type = get_type_id(left);
-    TypeId right_type = get_type_id(right);
-    bool left_is_num = left_type == LMD_TYPE_INT || left_type == LMD_TYPE_INT64 ||
-        left_type == LMD_TYPE_FLOAT;
-    bool right_is_num = right_type == LMD_TYPE_INT || right_type == LMD_TYPE_INT64 ||
-        right_type == LMD_TYPE_FLOAT;
-    if (left_is_num && right_is_num) {
-        double l = js_get_number(left);
-        double r = js_get_number(right);
-        if (l != l && r != r) return true;
-        return l == r;
-    }
+bool js_same_value_zero(Item left, Item right) {
+    if (left.item == right.item) return true;
+    if (collection_number_type(get_type_id(left), true) && collection_number_type(get_type_id(right), true))
+        return collection_numbers_equal(collection_number(left), collection_number(right));
     return it2b(js_strict_equal(left, right));
 }
 
@@ -22538,27 +15343,27 @@ static bool js_array_try_fast_fill(Item object, Item value, int64_t start, int64
     if (!js_is_extensible(object_root.get())) return false;
     if (js_array_proto_index_guard_is_dirty(object_root.get())) return false;
 
-    int64_t initialized_capacity = js_array_dense_capacity(arr);
-    while (!arr->items || end > js_array_dense_capacity(arr)) {
+    int64_t initialized_capacity = container_dense_capacity(arr);
+    while (!arr->items || end > container_dense_capacity(arr)) {
         int64_t old_capacity = arr->capacity;
         expand_list((List*)arr, nullptr);
         arr = object_root.get().array;
         if (!arr || arr->capacity <= old_capacity) return false;
     }
-    if (js_array_dense_capacity(arr) > initialized_capacity) {
+    if (container_dense_capacity(arr) > initialized_capacity) {
         // Length-only sparse arrays have no hole buffer. Reserving once here
         // avoids fill's per-index semantic Set cliff, but every logical slot
         // outside the selected range must still begin as an actual hole.
         Item hole = lam::hole_sentinel_item();
-        int64_t hole_end = arr->length < js_array_dense_capacity(arr)
-            ? arr->length : js_array_dense_capacity(arr);
+        int64_t hole_end = arr->length < container_dense_capacity(arr)
+            ? arr->length : container_dense_capacity(arr);
         for (int64_t k = initialized_capacity; k < hole_end; k++) {
             arr->items[k] = hole;
         }
     }
 
     for (int64_t k = start; k < end; k++) {
-        js_array_store_owned(arr, k, value_root.get());
+        if (!js_array_store_owned(arr, k, value_root.get())) return false;
     }
     return true;
 }
@@ -22966,7 +15771,7 @@ static bool js_array_try_fast_splice(Item object, Item deleted, int64_t length,
             result->is_js_arguments || source->extra || result->extra ||
             array_has_native_lane(source) || array_has_native_lane(result) ||
             js_array_has_props(source) || js_array_has_props(result) ||
-            length > js_array_dense_capacity(source) ||
+            length > container_dense_capacity(source) ||
             !js_is_extensible(object) || !js_is_extensible(deleted) ||
             js_array_length_is_non_writable(object) ||
             js_array_length_is_non_writable(deleted) ||
@@ -23320,10 +16125,10 @@ static Item js_array_generic_sort(Item object, Item* args, int argc) {
             js_array_method_property_key(j), items.items[j]));
     }
     if (get_type_id(object) == LMD_TYPE_ARRAY && object.array &&
-            (js_array_has_props(object.array) || len > js_array_dense_capacity(object.array))) {
+            (js_array_has_props(object.array) || len > container_dense_capacity(object.array))) {
         Array* a = object.array;
         int64_t dense_limit = len;
-        if (dense_limit > js_array_dense_capacity(a)) dense_limit = js_array_dense_capacity(a);
+        if (dense_limit > container_dense_capacity(a)) dense_limit = container_dense_capacity(a);
         Item hole = lam::hole_sentinel_item();
         for (int64_t j = item_count; j < dense_limit; j++) {
             a->items[j] = hole;
@@ -23360,7 +16165,7 @@ static Item js_array_generic_includes(Item object, Item* args, int argc) {
             search_val.item == ITEM_JS_UNDEFINED;
         while (k < len) {
             Item elem = make_js_undefined();
-            if (k >= 0 && k < a->length && k < js_array_dense_capacity(a) &&
+            if (k >= 0 && k < a->length && k < container_dense_capacity(a) &&
                     a->items[k].item != JS_DELETED_SENTINEL_VAL) {
                 elem = a->items[k];
             } else if (!search_is_undefined) {
@@ -23703,7 +16508,7 @@ const JsArrayOps js_array_default_ops = {
     },
     js_array_create_change_by_copy_result,
     js_is_callable,
-    js_is_constructor_internal,
+    js_has_construct_capability,
     [](Item constructor, Item* args, int argc) {
         return js_construct_value(constructor, args, argc, constructor, NULL, false);
     },
@@ -23715,8 +16520,8 @@ const JsArrayOps js_array_default_ops = {
     }
 };
 
-Item js_array_method_with_ops(int builtin_id, Item receiver, Item* args, int argc,
-        const JsArrayOps* supplied) {
+template<Item (*edit)(Item, Item*, int, const JsArrayOps*)>
+static Item js_array_edit(Item receiver, Item* args, int argc, const JsArrayOps* supplied) {
     const JsArrayOps* ops = supplied ? supplied : &js_array_default_ops;
     RootFrame roots(1);
     RootSpan arguments(argc > 0 ? (size_t)argc : 0);
@@ -23730,19 +16535,22 @@ Item js_array_method_with_ops(int builtin_id, Item receiver, Item* args, int arg
     }
     args = arguments.items();
     // toSorted validates its comparator before ToObject or an observable length read.
-    if (builtin_id == JS_BUILTIN_ARR_TO_SORTED && argc &&
+    if (edit == js_array_generic_to_sorted && argc &&
             get_type_id(args[0]) != LMD_TYPE_UNDEFINED && !ops->callable(args[0]))
         return ops->values->error(false, "comparefn is not a function");
     owner.set(ops->object(owner.get()));
     if (item_is_error(owner.get())) return owner.get();
-    switch (builtin_id) {
-        case JS_BUILTIN_ARR_COPY_WITHIN: return js_array_generic_copy_within(owner.get(), args, argc, ops);
-        case JS_BUILTIN_ARR_TO_SORTED: return js_array_generic_to_sorted(owner.get(), args, argc, ops);
-        case JS_BUILTIN_ARR_TO_SPLICED: return js_array_generic_to_spliced(owner.get(), args, argc, ops);
-        case JS_BUILTIN_ARR_WITH: return js_array_generic_with(owner.get(), args, argc, ops);
-    }
-    return ops->values->error(false, "Unsupported Array method");
+    return edit(owner.get(), args, argc, ops);
 }
+
+#define JS_DEFINE_ARRAY_EDIT(id, token, name, arity) \
+    Item js_array_##token##_with_ops(Item receiver, Item* args, int argc, const JsArrayOps* ops) { \
+        return js_array_edit<js_array_generic_##token>(receiver, args, argc, ops); \
+    } \
+    JS_INTRINSIC_BODY(js_intrinsic_array_##token##_body, \
+        js_array_##token##_with_ops(this_value, args, argc, &js_array_default_ops))
+JS_ARRAY_EDITS(JS_DEFINE_ARRAY_EDIT)
+#undef JS_DEFINE_ARRAY_EDIT
 
 Item js_array_of_with_ops(Item constructor, Item* args, int argc, const JsArrayOps* supplied) {
     const JsArrayOps* ops = supplied ? supplied : &js_array_default_ops;
@@ -24298,20 +17106,10 @@ static Item js_array_intrinsic_algorithm_into(Item arr,
 #define js_math_object (*js_realm_slot(&js_runtime_state.realm_slots, \
     JS_REALM_SLOT_MATH_OBJECT))
 
-// Root-range cleanup clears the context-owned slots to zero. Treat that
-// representation like ItemNull so a later realm rebuilds its namespace
-// instead of dereferencing a null map as a cached object.
-JS_FORWARD_STATIC_EXPRESSION(bool, js_namespace_cache_is_empty, (Item value),
-    value.item == 0 || value.item == ITEM_NULL)
-
 static Item js_intrinsic_namespace_value(const char* name, size_t length, Item (*build)()) {
     // native host clients borrow the active realm's immutable namespace identity.
     Item shared = mvp_lmd_realm_intrinsic(name, length);
     return get_type_id(shared) == LMD_TYPE_MAP ? shared : build();
-}
-
-void js_reset_math_object() {
-    js_math_object = (Item){.item = ITEM_NULL};
 }
 
 static void js_namespace_set_object_prototype(Item object) {
@@ -24367,7 +17165,6 @@ JS_FORWARD_ITEM(js_get_math_object_value, (void), js_intrinsic_namespace_value, 
 // v18n: JSON and console as global objects for bare identifier resolution
 #define js_json_object (*js_realm_slot(&js_runtime_state.realm_slots, \
     JS_REALM_SLOT_JSON_OBJECT))
-void js_reset_json_object() { js_json_object = (Item){.item = ITEM_NULL}; }
 
 static Item js_get_json_object() {
     if (js_namespace_cache_is_empty(js_json_object)) {
@@ -24388,7 +17185,6 @@ JS_FORWARD_ITEM(js_get_json_object_value, (void), js_intrinsic_namespace_value, 
 // =============================================================================
 #define js_css_namespace_object (*js_realm_slot(&js_runtime_state.realm_slots, \
     JS_REALM_SLOT_CSS_NAMESPACE_OBJECT))
-extern "C" void js_reset_css_namespace_object() { js_css_namespace_object = (Item){.item = ITEM_NULL}; }
 
 extern "C" Item js_get_css_object_value() {
     if (!js_namespace_cache_is_empty(js_css_namespace_object)) {
@@ -24407,1366 +17203,8 @@ extern "C" Item js_get_css_object_value() {
     return js_css_namespace_object;
 }
 
-// =============================================================================
-// Intl namespace — compact English-locale support plus Intl.Segmenter.
-//
-// The runtime ships no CLDR/ICU database, so its locale data currently has one
-// canonical entry (`en`). NumberFormat and Collator still expose the useful
-// default formatting and natural-order comparison surface. Segmenter remains
-// the editor's ASCII-oriented word helper.
-// =============================================================================
-static bool js_intl_number_format_is_available_locale(Item locale) {
-    if (get_type_id(locale) != LMD_TYPE_STRING) return false;
-    String* value = it2s(locale);
-    return value && value->len == 2 &&
-        (value->chars[0] == 'e' || value->chars[0] == 'E') &&
-        (value->chars[1] == 'n' || value->chars[1] == 'N');
-}
-
-static Item js_intl_supported_locales_of(Item* args, int argc) {
-    RootFrame roots(3);
-    Rooted<Item> locales_root(roots,
-        argc > 0 && args ? args[0] : make_js_undefined());
-    Rooted<Item> locale_root(roots, ItemNull);
-    Rooted<Item> result_root(roots, js_array_new(0));
-    if (get_type_id(locales_root.get()) == LMD_TYPE_UNDEFINED) {
-        return result_root.get();
-    }
-
-    bool emitted_english = false;
-    if (get_type_id(locales_root.get()) == LMD_TYPE_STRING) {
-        locale_root.set(locales_root.get());
-        if (js_intl_number_format_is_available_locale(locale_root.get())) {
-            js_array_push(result_root.get(), js_make_string_len("en", 2));
-        }
-        return result_root.get();
-    }
-    if (get_type_id(locales_root.get()) != LMD_TYPE_ARRAY) {
-        if (get_type_id(locales_root.get()) == LMD_TYPE_NULL) {
-            return js_throw_type_error("Cannot convert null to object");
-        }
-        // Array-like locale objects with no indexed entries produce no
-        // supported locales until the runtime gains a general locale backend.
-        return result_root.get();
-    }
-
-    int64_t count = js_array_length(locales_root.get());
-    for (int64_t index = 0; index < count; index++) {
-        locale_root.set(js_elements_get_int(locales_root.get(), index));
-        Item locale_string = js_to_string(locale_root.get());
-        if (item_is_error(locale_string)) return locale_string;
-        locale_root.set(locale_string);
-        if (!emitted_english &&
-                js_intl_number_format_is_available_locale(locale_root.get())) {
-            js_array_push(result_root.get(), js_make_string_len("en", 2));
-            emitted_english = true;
-        }
-    }
-    return result_root.get();
-}
-
-static Item js_intl_construct_plain_object(Item new_target, uint64_t* result_home) {
-    JS_ROOTS(roots, target_root, new_target, result_root, js_new_object());
-    Item result = js_apply_constructed_default_prototype(result_root.get(),
-        target_root.get(), JS_CLASS_OBJECT);
-    if (result_home) *result_home = result.item;
-    return result;
-}
-
-static unsigned char js_intl_ascii_case(unsigned char value, bool upper = false) {
-    if (value >= 'A' && value <= 'Z') value += 'a' - 'A';
-    return upper && value >= 'a' && value <= 'z' ? value + 'A' - 'a' : value;
-}
-
-// locale records contain syntax-derived data; all published strings stay precisely rooted.
-struct JsLocaleSubtag { char* text; size_t length; };
-
-static bool js_locale_subtag_matches(const char* text, size_t length, bool alpha, bool digit) {
-    if (!length) return false;
-    for (size_t i = 0; i < length; i++) {
-        char c = text[i];
-        if (!(alpha && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) &&
-                !(digit && c >= '0' && c <= '9')) return false;
-    }
-    return true;
-}
-
-static Item js_intl_locale_record(Item tag, Item options) {
-    RootFrame roots(7);
-    Rooted<Item> input(roots, tag), opts(roots, options), record(roots, ItemNull);
-    Rooted<Item> language(roots, ItemNull), script(roots, ItemNull), region(roots, ItemNull), value(roots, ItemNull);
-    if (get_type_id(input.get()) != LMD_TYPE_STRING && !js_is_object_value(input.get()))
-        return js_throw_type_error("Locale tag must be a string or object");
-    input.set(js_to_string(input.get()));
-    JS_RETURN_IF_ERROR(input.get());
-    String* text = it2s(input.get());
-    lam::Temp<char> copy = lam::temp_array<char>((size_t)text->len + 1, MEM_CAT_TEMP);
-    lam::Temp<JsLocaleSubtag> subtags = lam::temp_array_zero<JsLocaleSubtag>((size_t)text->len / 2 + 1, MEM_CAT_TEMP);
-    if (!copy || !subtags) return ItemError;
-    memcpy(copy.get(), text->chars, text->len);
-    copy.get()[text->len] = 0;
-    size_t count = 0, start = 0;
-    for (size_t i = 0; i <= text->len; i++) {
-        if (i != text->len && copy.get()[i] != '-') continue;
-        size_t length = i - start;
-        if (!length || length > 8 || !js_locale_subtag_matches(copy.get() + start, length, true, true))
-            return js_throw_range_error("Invalid language tag");
-        subtags.get()[count++] = {copy.get() + start, length};
-        copy.get()[i] = 0;
-        for (size_t j = start; j < i; j++)
-            copy.get()[j] = js_intl_ascii_case(copy.get()[j]);
-        start = i + 1;
-    }
-    JsLocaleSubtag* tags = subtags.get();
-    if (tags[0].length < 2 || tags[0].length == 4 ||
-            !js_locale_subtag_matches(tags[0].text, tags[0].length, true, false))
-        return js_throw_range_error("Invalid locale language");
-    size_t cursor = 1, script_index = 0, region_index = 0;
-    if (cursor < count && tags[cursor].length == 4 &&
-            js_locale_subtag_matches(tags[cursor].text, 4, true, false)) script_index = cursor++;
-    if (cursor < count && ((tags[cursor].length == 2 &&
-            js_locale_subtag_matches(tags[cursor].text, 2, true, false)) ||
-            (tags[cursor].length == 3 && js_locale_subtag_matches(tags[cursor].text, 3, false, true))))
-        region_index = cursor++;
-    size_t variants = cursor;
-    for (; cursor < count && tags[cursor].length > 1; cursor++) {
-        size_t length = tags[cursor].length;
-        if (length < 5 && !(length == 4 && tags[cursor].text[0] >= '0' && tags[cursor].text[0] <= '9'))
-            return js_throw_range_error("Invalid locale variant");
-        for (size_t previous = variants; previous < cursor; previous++)
-            if (strcmp(tags[previous].text, tags[cursor].text) == 0)
-                return js_throw_range_error("Duplicate locale variant");
-    }
-    size_t extensions = cursor;
-    uint64_t seen_extensions = 0;
-    while (cursor < count) {
-        JsLocaleSubtag extension = tags[cursor++];
-        if (extension.length != 1)
-            return js_throw_range_error("Unsupported locale extension");
-        if (extension.text[0] == 'x') {
-            if (cursor == count) return js_throw_range_error("Empty locale private use");
-            break;
-        }
-        unsigned char name = extension.text[0];
-        unsigned bit = name >= 'a' ? name - 'a' + 10 : name - '0';
-        uint64_t mask = UINT64_C(1) << bit;
-        if (seen_extensions & mask) return js_throw_range_error("Duplicate locale extension");
-        seen_extensions |= mask;
-        size_t first = cursor;
-        while (cursor < count && tags[cursor].length > 1) cursor++;
-        if (cursor == first) return js_throw_range_error("Empty locale extension");
-    }
-    language.set(js_make_string_len(tags[0].text, tags[0].length));
-    if (script_index) {
-        tags[script_index].text[0] = js_intl_ascii_case(tags[script_index].text[0], true);
-        script.set(js_make_string_len(tags[script_index].text, 4));
-    }
-    if (region_index) {
-        for (size_t i = 0; i < tags[region_index].length; i++)
-            tags[region_index].text[i] = js_intl_ascii_case(tags[region_index].text[i], true);
-        region.set(js_make_string_len(tags[region_index].text, tags[region_index].length));
-    }
-    if (get_type_id(opts.get()) == LMD_TYPE_NULL) return js_throw_type_error("Locale options cannot be null");
-    Rooted<Item>* fields[] = {&language, &script, &region};
-    const char* names[] = {"language", "script", "region"};
-    if (get_type_id(opts.get()) != LMD_TYPE_UNDEFINED) {
-        for (size_t i = 0; i < 3; i++) {
-            value.set(js_get_key_cstr(opts.get(), names[i]));
-            JS_RETURN_IF_ERROR(value.get());
-            if (get_type_id(value.get()) == LMD_TYPE_UNDEFINED) continue;
-            value.set(js_to_string(value.get()));
-            JS_RETURN_IF_ERROR(value.get());
-            String* part = it2s(value.get());
-            bool valid = i == 0 ? part->len >= 2 && part->len <= 8 && part->len != 4 &&
-                js_locale_subtag_matches(part->chars, part->len, true, false) : i == 1 ?
-                part->len == 4 && js_locale_subtag_matches(part->chars, 4, true, false) :
-                (part->len == 2 && js_locale_subtag_matches(part->chars, 2, true, false)) ||
-                (part->len == 3 && js_locale_subtag_matches(part->chars, 3, false, true));
-            if (!valid) return js_throw_range_error("Invalid locale option");
-            char normalized[9];
-            for (size_t j = 0; j < part->len; j++) {
-                normalized[j] = js_intl_ascii_case(part->chars[j], i == 2 || (i == 1 && j == 0));
-            }
-            fields[i]->set(js_make_string_len(normalized, part->len));
-        }
-    }
-    record.set(js_array_new(0));
-    js_set_prototype(record.get(), ItemNull);
-    StrBuf* canonical = strbuf_new();
-    if (!canonical) return ItemError;
-    for (Rooted<Item>* field : fields) if (get_type_id(field->get()) == LMD_TYPE_STRING) {
-        if (canonical->length) strbuf_append_char(canonical, '-');
-        String* part = it2s(field->get());
-        strbuf_append_str_n(canonical, part->chars, part->len);
-    }
-    for (size_t i = variants; i < extensions; i++) {
-        strbuf_append_char(canonical, '-'); strbuf_append_str(canonical, tags[i].text);
-    }
-    value.set(js_make_string_len(canonical->str, canonical->length));
-    js_array_push(record.get(), value.get()); // reserve the full tag before appending extensions.
-    js_array_push(record.get(), value.get());
-    for (Rooted<Item>* field : fields)
-        js_array_push(record.get(), field->get().item == ItemNull.item ? make_js_undefined() : field->get());
-    for (size_t i = extensions; i < count; i++) {
-        strbuf_append_char(canonical, '-'); strbuf_append_str(canonical, tags[i].text);
-    }
-    value.set(js_strbuf_take_item(canonical));
-    js_set_key_default(record.get(), (Item){.item = i2it(JS_INTL_LOCALE_TAG)}, value.get());
-    return record.get();
-}
-
-Item js_intl_requested_locales(Item source) {
-    RootFrame roots(6);
-    Rooted<Item> input(roots, source), result(roots, js_array_new(0));
-    Rooted<Item> key(roots, ItemNull), value(roots, ItemNull), record(roots, ItemNull), tag(roots, ItemNull);
-    JS_RETURN_IF_ERROR(result.get());
-    if (get_type_id(input.get()) == LMD_TYPE_UNDEFINED) return result.get();
-    bool single = get_type_id(input.get()) == LMD_TYPE_STRING || js_object_has_class(input.get(), JS_CLASS_INTL_LOCALE);
-    int64_t count = 1;
-    if (!single) {
-        JS_RETURN_IF_ERROR(js_require_object_coercible(input.get()));
-        input.set(js_to_object(input.get()));
-        JS_RETURN_IF_ERROR(input.get());
-        Item length_key = ItemNull;
-        JS_RETURN_IF_ERROR(js_array_get_length_status(input.get(), &length_key, &count));
-    }
-    for (int64_t index = 0; index < count; ++index) {
-        if (single) value.set(input.get());
-        else {
-            key.set(js_property_index_key(index));
-            Item present = js_has_property(input.get(), js_property_lane_for_canonical_key(key.get()), key.get());
-            JS_RETURN_IF_ERROR(present);
-            if (!it2b(present)) continue;
-            value.set(js_get_key_default(input.get(), key.get()));
-            JS_RETURN_IF_ERROR(value.get());
-        }
-        if (js_object_has_class(value.get(), JS_CLASS_INTL_LOCALE)) {
-            record.set(js_native_private_array_state(value.get(), JS_CLASS_INTL_LOCALE,
-                JS_INTL_LOCALE_FIELDS, "Illegal Intl.Locale receiver"));
-        } else record.set(js_intl_locale_record(value.get(), make_js_undefined()));
-        JS_RETURN_IF_ERROR(record.get());
-        tag.set(js_elements_get_int(record.get(), JS_INTL_LOCALE_TAG));
-        bool duplicate = false;
-        for (int64_t i = 0; i < js_array_length(result.get()); ++i) {
-            Item earlier = js_elements_get_int(result.get(), i);
-            duplicate = js_same_value_zero(tag.get(), js_elements_get_int(earlier, JS_INTL_LOCALE_TAG));
-            if (duplicate) break;
-        }
-        if (!duplicate) JS_RETURN_IF_ERROR(js_array_push(result.get(), record.get()));
-    }
-    return result.get();
-}
-
-Item js_intl_string_option(Item options, const char* name, const char* const* choices,
-                            size_t count, int* index, const char* message) {
-    if (get_type_id(options) == LMD_TYPE_UNDEFINED) return ItemNull;
-    RootFrame roots(2);
-    Rooted<Item> owner(roots, options), value(roots, js_get_key_cstr(owner.get(), name));
-    JS_RETURN_IF_ERROR(value.get());
-    if (get_type_id(value.get()) == LMD_TYPE_UNDEFINED) return ItemNull;
-    value.set(js_to_string(value.get()));
-    JS_RETURN_IF_ERROR(value.get());
-    String* text = it2s(value.get());
-    for (size_t i = 0; i < count; ++i) {
-        size_t length = strlen(choices[i]);
-        if (text->len == length && memcmp(text->chars, choices[i], length) == 0) {
-            *index = (int)i;
-            return ItemNull;
-        }
-    }
-    return js_throw_range_error(message);
-}
-
-Item js_intl_coerce_options(Item source) {
-    if (get_type_id(source) == LMD_TYPE_UNDEFINED) return js_object_create(ItemNull);
-    JS_RETURN_IF_ERROR(js_require_object_coercible(source));
-    return js_to_object(source);
-}
-
-Item js_intl_install_service(Item owner, const char* name, const char* tag,
-                              JsNativeConstructBody construct, const JsIntlServiceMethod* methods,
-                              size_t method_count) {
-    RootFrame roots(4);
-    Rooted<Item> intl(roots, owner), constructor(roots,
-        js_new_native_body_constructor(js_intrinsic_ctor_requires_new_call_body, construct, 0));
-    JS_RETURN_IF_ERROR(constructor.get());
-    Rooted<Item> prototype(roots, js_new_object()), method(roots, ItemNull);
-    JS_RETURN_IF_ERROR(prototype.get());
-    js_set_function_name(constructor.get(), js_name_item(name));
-    JS_RETURN_IF_ERROR(js_initialize_native_constructor_prototype(constructor.get(), prototype.get()));
-    JS_RETURN_IF_ERROR(js_set_key_cstr(prototype.get(), "constructor", constructor.get()));
-    js_mark_non_enumerable(prototype.get(), js_name_item("constructor"));
-    for (size_t i = 0; i < method_count; ++i) {
-        const JsIntlServiceMethod& entry = methods[i];
-        method.set(js_new_native_payload_function(entry.body, 0, entry.arity));
-        JS_RETURN_IF_ERROR(method.get());
-        js_set_function_name(method.get(), js_name_item(entry.name));
-        Item target = entry.is_static ? constructor.get() : prototype.get();
-        JS_RETURN_IF_ERROR(js_set_key_cstr(target, entry.name, method.get()));
-        js_mark_non_enumerable(target, js_name_item(entry.name));
-    }
-    js_namespace_set_to_string_tag(prototype.get(), tag, strlen(tag));
-    JS_RETURN_IF_ERROR(js_set_key_cstr(intl.get(), name, constructor.get()));
-    js_mark_non_enumerable(intl.get(), js_name_item(name));
-    return constructor.get();
-}
-
-static Item js_intl_locale_get(Item callee, Item receiver, Item*, int, uint64_t*) {
-    RootFrame roots(1);
-    Rooted<Item> record(roots, js_native_private_array_state(receiver, JS_CLASS_INTL_LOCALE,
-        JS_INTL_LOCALE_FIELDS, "Illegal Intl.Locale receiver"));
-    JS_RETURN_IF_ERROR(record.get());
-    return js_elements_get_int(record.get(), (int)js_fn_native((JsFunction*)callee.function)->target.bits);
-}
-
-static Item js_intl_locale_construct_body(Item callee, Item* args, int argc,
-        Item new_target, uint64_t* result_home) {
-    RootFrame roots(5);
-    Rooted<Item> constructor(roots, callee), target(roots, new_target);
-    Rooted<Item> record(roots, js_intl_locale_record(argc ? args[0] : make_js_undefined(),
-        argc > 1 ? args[1] : make_js_undefined()));
-    JS_RETURN_IF_ERROR(record.get());
-    Rooted<Item> key(roots, js_private_key_for_class(constructor.get(), js_name_item("#IntlLocale")));
-    JS_RETURN_IF_ERROR(key.get());
-    Rooted<Item> result(roots, js_native_private_array_object(JS_CLASS_INTL_LOCALE, key.get(), record.get(), ItemNull));
-    JS_RETURN_IF_ERROR(result.get());
-    result.set(js_apply_constructed_default_prototype(result.get(), target.get(), JS_CLASS_INTL_LOCALE));
-    if (result_home) *result_home = result.get().item;
-    return result.get();
-}
-
-struct JsIntlLocaleLsr { char language[9], script[5], region[4]; };
-
-static size_t js_intl_locale_lsr_write(char* output, const JsIntlLocaleLsr* value, unsigned mask) {
-    const char* parts[] = {value->language, mask & 1 ? value->script : "", mask & 2 ? value->region : ""};
-    size_t length = 0;
-    for (const char* part : parts) if (*part) {
-        if (length) output[length++] = '-';
-        size_t count = strlen(part);
-        memcpy(output + length, part, count);
-        length += count;
-    }
-    output[length] = 0;
-    return length;
-}
-
-static bool js_intl_locale_add_likely(JsIntlLocaleLsr* value) {
-    if (strcmp(value->script, "Zzzz") == 0) value->script[0] = 0;
-    if (strcmp(value->region, "ZZ") == 0) value->region[0] = 0;
-    if (strcmp(value->language, "und") != 0 && *value->script && *value->region) return true;
-    // CLDR lookup retains supplied subtags; unknown languages do not inherit English defaults.
-    const unsigned masks[] = {3, 1, 2, 0};
-    for (unsigned mask : masks) {
-        char key[20];
-        js_intl_locale_lsr_write(key, value, mask);
-        size_t low = 0, high = sizeof(js_intl_likely_subtags) / sizeof(js_intl_likely_subtags[0]);
-        while (low < high) {
-            size_t middle = low + (high - low) / 2;
-            const JsIntlLikelySubtag* entry = &js_intl_likely_subtags[middle];
-            int order = strcmp(key, entry->source);
-            if (order < 0) high = middle;
-            else if (order > 0) low = middle + 1;
-            else {
-                const char* script = strchr(entry->target, '-') + 1;
-                const char* region = strchr(script, '-') + 1;
-                if (strcmp(value->language, "und") == 0) {
-                    size_t length = script - entry->target - 1;
-                    memcpy(value->language, entry->target, length);
-                    value->language[length] = 0;
-                }
-                if (!*value->script) { memcpy(value->script, script, 4); value->script[4] = 0; }
-                if (!*value->region) strcpy(value->region, region);
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-static Item js_intl_locale_likely(Item callee, Item receiver, Item*, int, uint64_t*) {
-    RootFrame roots(3);
-    Rooted<Item> record(roots, js_native_private_array_state(receiver, JS_CLASS_INTL_LOCALE,
-        JS_INTL_LOCALE_FIELDS, "Illegal Intl.Locale receiver"));
-    JS_RETURN_IF_ERROR(record.get());
-    Rooted<Item> constructor(roots, ((JsFunction*)callee.function)->env[0]);
-    Rooted<Item> tag(roots, js_elements_get_int(record.get(), JS_INTL_LOCALE_TAG));
-    JsIntlLocaleLsr original = {};
-    char* parts[] = {original.language, original.script, original.region};
-    size_t suffix = 0;
-    for (int i = 0; i < 3; i++) {
-        Item field = js_elements_get_int(record.get(), JS_INTL_LOCALE_LANGUAGE + i);
-        if (get_type_id(field) != LMD_TYPE_STRING) continue;
-        String* text = it2s(field);
-        memcpy(parts[i], text->chars, text->len);
-        suffix += text->len + (i ? 1 : 0);
-    }
-    JsIntlLocaleLsr selected = original;
-    if (js_intl_locale_add_likely(&selected)) {
-        if (js_fn_native((JsFunction*)callee.function)->target.bits) {
-            // minimization favors the region and compares maximized triples, preserving the suffix.
-            JsIntlLocaleLsr maximal = selected;
-            char maximum[20];
-            js_intl_locale_lsr_write(maximum, &maximal, 3);
-            const unsigned masks[] = {0, 2, 1};
-            for (unsigned mask : masks) {
-                JsIntlLocaleLsr trial = maximal;
-                if (!(mask & 1)) trial.script[0] = 0;
-                if (!(mask & 2)) trial.region[0] = 0;
-                JsIntlLocaleLsr expanded = trial;
-                char candidate[20];
-                if (!js_intl_locale_add_likely(&expanded)) continue;
-                js_intl_locale_lsr_write(candidate, &expanded, 3);
-                if (strcmp(candidate, maximum) == 0) {
-                    selected = trial;
-                    break;
-                }
-            }
-        }
-        char prefix[20];
-        size_t length = js_intl_locale_lsr_write(prefix, &selected, 3);
-        StrBuf* buffer = strbuf_new();
-        if (!buffer) return ItemError;
-        strbuf_append_str_n(buffer, prefix, length);
-        String* source = it2s(tag.get());
-        strbuf_append_str_n(buffer, source->chars + suffix, source->len - suffix);
-        tag.set(js_strbuf_take_item(buffer));
-    }
-    // native closure ownership keeps the intrinsic constructor independent of public replacement.
-    Item argument = tag.get();
-    return js_construct_value(constructor.get(), &argument, 1, constructor.get(), nullptr, false);
-}
-
-static Item js_intl_locale_install(Item intl) {
-    RootFrame roots(4);
-    Rooted<Item> owner(roots, intl), constructor(roots, js_new_native_body_constructor(
-        js_intrinsic_ctor_requires_new_call_body, js_intl_locale_construct_body, 1));
-    Rooted<Item> prototype(roots, js_new_object()), getter(roots, ItemNull);
-    js_set_function_name(constructor.get(), js_name_item("Locale"));
-    JS_RETURN_IF_ERROR(js_initialize_native_constructor_prototype(constructor.get(), prototype.get()));
-    js_set_key_cstr(prototype.get(), "constructor", constructor.get());
-    js_mark_non_enumerable(prototype.get(), js_name_item("constructor"));
-    const char* properties[] = {"toString", "baseName", "language", "script", "region"};
-    for (size_t i = 0; i < JS_INTL_LOCALE_FIELDS; i++) {
-        getter.set(js_new_native_payload_function(js_intl_locale_get, i, 0));
-        js_set_function_name(getter.get(), js_name_item(properties[i]));
-        if (i == JS_INTL_LOCALE_TAG) {
-            js_set_key_cstr(prototype.get(), properties[i], getter.get());
-            js_mark_non_enumerable(prototype.get(), js_name_item(properties[i]));
-        } else js_install_native_accessor(prototype.get(), js_name_item(properties[i]), getter.get(), ItemNull, JSPD_NON_ENUMERABLE);
-    }
-    const char* methods[] = {"maximize", "minimize"};
-    for (unsigned i = 0; i < 2; i++) {
-        Item* environment = js_alloc_env1(constructor.get());
-        if (!environment) return ItemError;
-        getter.set(js_new_native_payload_function(js_intl_locale_likely, i, 0, environment, 1));
-        js_set_function_name(getter.get(), js_name_item(methods[i]));
-        js_set_key_cstr(prototype.get(), methods[i], getter.get());
-        js_mark_non_enumerable(prototype.get(), js_name_item(methods[i]));
-    }
-    js_namespace_set_to_string_tag(prototype.get(), "Intl.Locale", 11);
-    js_set_key_cstr(owner.get(), "Locale", constructor.get());
-    return constructor.get();
-}
-
-enum JsIntlNumberField { JS_INTL_NUMBER_LOCALE, JS_INTL_NUMBER_GROUP,
-    JS_INTL_NUMBER_MIN_INTEGER, JS_INTL_NUMBER_MIN_FRACTION, JS_INTL_NUMBER_MAX_FRACTION,
-    JS_INTL_NUMBER_STRIP_ZEROS, JS_INTL_NUMBER_BOUND_FORMAT, JS_INTL_NUMBER_PERCENT,
-    JS_INTL_NUMBER_COMPACT, JS_INTL_NUMBER_COMPACT_LONG, JS_INTL_NUMBER_COMPACT_DEFAULT,
-    JS_INTL_NUMBER_CURRENCY, JS_INTL_NUMBER_CURRENCY_DISPLAY, JS_INTL_NUMBER_CURRENCY_SIGN,
-    JS_INTL_NUMBER_FIELDS };
-
-enum JsIntlNumberGrouping { JS_INTL_GROUP_OFF, JS_INTL_GROUP_ALWAYS, JS_INTL_GROUP_AUTO, JS_INTL_GROUP_MIN2 };
-static const char* js_intl_number_group_names[] = {"", "always", "auto", "min2"};
-
-enum JsIntlNumberStyle { JS_INTL_DECIMAL, JS_INTL_PERCENT, JS_INTL_CURRENCY };
-enum JsIntlCurrencyDisplay { JS_INTL_CURRENCY_SYMBOL, JS_INTL_CURRENCY_NARROW, JS_INTL_CURRENCY_CODE, JS_INTL_CURRENCY_NAME };
-static const char* const js_intl_number_styles[] = {"decimal", "percent", "currency"};
-static const char* const js_intl_currency_displays[] = {"symbol", "narrowSymbol", "code", "name"};
-static const char* const js_intl_currency_signs[] = {"standard", "accounting"};
-
-struct JsIntlCurrencyDigits { const char* code; int digits; };
-struct JsIntlCurrencyNames { const char* symbol; const char* narrow; const char* one; const char* other; };
-struct JsIntlCurrencyCode { const char* code; uint16_t names; };
-struct JsIntlCurrencyLocale { const char* name; uint16_t forms; uint16_t first; uint16_t count; };
-struct JsIntlCurrencyForms {
-    const char* standard;
-    const char* standard_alpha;
-    const char* accounting;
-    const char* accounting_alpha;
-    const char* number;
-    const char* group;
-    const char* decimal;
-    const char* minus;
-    const char* name_separator;
-};
-
-#include "js_intl_currency_data.h"
-
-template <typename Entry>
-static const Entry* js_intl_currency_find(const char* code, const Entry* entries, size_t count) {
-    return (const Entry*)bsearch(code, entries, count, sizeof(Entry), [](const void* key, const void* entry) {
-        return strcmp((const char*)key, ((const Entry*)entry)->code);
-    });
-}
-
-static const JsIntlCurrencyNames* js_intl_currency_labels(const JsIntlCurrencyLocale& locale, const char* code) {
-    const JsIntlCurrencyCode* names = js_intl_currency_find(code, js_intl_currency_codes + locale.first, locale.count);
-    if (!names && locale.first) {
-        const auto& english = js_intl_currency_locales[0];
-        names = js_intl_currency_find(code, js_intl_currency_codes + english.first, english.count);
-    }
-    return names ? &js_intl_currency_names[names->names] : nullptr;
-}
-
-static Item js_intl_number_currency_option(Item options) {
-    if (get_type_id(options) == LMD_TYPE_UNDEFINED) return options;
-    RootFrame roots(1);
-    Rooted<Item> value(roots, js_get_key_cstr(options, "currency"));
-    JS_RETURN_IF_ERROR(value.get());
-    if (get_type_id(value.get()) == LMD_TYPE_UNDEFINED) return value.get();
-    value.set(js_to_string(value.get()));
-    JS_RETURN_IF_ERROR(value.get());
-    String* text = it2s(value.get());
-    char code[4] = {};
-    if (text->len != 3) return js_throw_range_error("Invalid currency code");
-    for (size_t i = 0; i < 3; ++i) {
-        code[i] = js_intl_ascii_case(text->chars[i], true);
-        if (code[i] < 'A' || code[i] > 'Z') return js_throw_range_error("Invalid currency code");
-    }
-    return js_name_item(code, 3);
-}
-
-// compact decimal patterns from CLDR English; locale selection retains the existing English profile.
-static const struct { int exponent; const char* short_name; const char* long_name; } js_intl_number_compact[] = {
-    {0, "", ""}, {3, "K", "thousand"}, {6, "M", "million"},
-    {9, "B", "billion"}, {12, "T", "trillion"}
-};
-
-static Item js_intl_number_state(Item receiver) {
-    return js_native_private_array_state(receiver, JS_CLASS_INTL_NUMBER_FORMAT,
-        JS_INTL_NUMBER_FIELDS, "Illegal Intl.NumberFormat receiver");
-}
-
-Item js_intl_append_part(Item parts, const char* type, Item part_value) {
-    RootFrame roots(4);
-    Rooted<Item> output(roots, parts), value(roots, part_value);
-    JS_RETURN_IF_ERROR(value.get());
-    Rooted<Item> part(roots, js_new_object()), kind(roots, js_name_item(type));
-    JS_RETURN_IF_ERROR(js_create_data_property(part.get(), js_name_item("type"), kind.get()));
-    JS_RETURN_IF_ERROR(js_create_data_property(part.get(), js_name_item("value"), value.get()));
-    return js_array_push(output.get(), part.get());
-}
-
-static Item js_intl_number_part(Item parts, const char* type, const char* text, size_t length) {
-    RootFrame roots(1);
-    Rooted<Item> output(roots, parts);
-    return js_intl_append_part(output.get(), type, js_make_string_len(text, length));
-}
-
-struct JsIntlNumberPattern {
-    StrView before;
-    StrView after;
-    int primary_group = 3;
-    int secondary_group = 3;
-    bool leading_minus;
-};
-
-static JsIntlNumberPattern js_intl_number_pattern(const char* pattern, bool negative) {
-    const char* separator = strchr(pattern, ';');
-    const char* start = negative && separator ? separator + 1 : pattern;
-    const char* end = separator && start == pattern ? separator : start + strlen(start);
-    const char* first = start + strcspn(start, "#0");
-    const char* last = first + strspn(first, "#0,.");
-    JsIntlNumberPattern found = {{start, (size_t)(first - start)}, {last, (size_t)(end - last)}, 3, 3,
-        negative && !separator};
-    // Read the two rightmost CLDR grouping widths (e.g. #,##,##0 in en-IN).
-    int digits = 0, previous_group = 0, separators = 0;
-    for (const char* digit = first; digit != last && *digit != '.'; ++digit) {
-        if (*digit == ',') { previous_group = digits; digits = 0; ++separators; }
-        else ++digits;
-    }
-    if (separators) {
-        found.primary_group = digits;
-        found.secondary_group = separators == 1 ? digits : previous_group;
-    }
-    return found;
-}
-
-static bool js_intl_currency_alpha_boundary(const char* symbol, bool prefix) {
-    size_t length = strlen(symbol);
-    if (!length) return false;
-    size_t start = prefix ? length - 1 : 0;
-    while (start && ((uint8_t)symbol[start] & 0xc0) == 0x80) --start;
-    uint32_t codepoint = 0;
-    js_utf8_decode_codepoint(symbol, (int)length, (int)start, &codepoint);
-    utf8proc_category_t category = utf8proc_category(codepoint);
-    return category >= UTF8PROC_CATEGORY_LU && category <= UTF8PROC_CATEGORY_LO;
-}
-
-static JsIntlNumberPattern js_intl_currency_pattern(const JsIntlCurrencyForms& forms,
-        const char* symbol, bool accounting, bool negative, bool finite) {
-    const char* base = accounting ? forms.accounting : forms.standard;
-    const char* alpha = accounting ? forms.accounting_alpha : forms.standard_alpha;
-    const char* mark = strstr(base, "¤");
-    bool currency_is_prefix = mark && mark < base + strcspn(base, "#0");
-    if (finite && js_intl_currency_alpha_boundary(symbol, currency_is_prefix)) base = alpha;
-    return js_intl_number_pattern(base, negative);
-}
-
-static Item js_intl_currency_affix(Item parts, StrView affix, const char* currency, const char* minus) {
-    RootFrame roots(1);
-    Rooted<Item> output(roots, parts);
-    size_t literal_start = 0;
-    for (size_t index = 0; index < affix.length;) {
-        bool currency_slot = index + 2 <= affix.length && !memcmp(affix.str + index, "¤", 2);
-        bool minus_slot = affix.str[index] == '-';
-        if (!currency_slot && !minus_slot) { ++index; continue; }
-        if (index > literal_start) {
-            JS_RETURN_IF_ERROR(js_intl_number_part(output.get(), "literal",
-                affix.str + literal_start, index - literal_start));
-        }
-        const char* value = currency_slot ? currency : minus;
-        JS_RETURN_IF_ERROR(js_intl_number_part(output.get(), currency_slot ? "currency" : "minusSign", value, strlen(value)));
-        index += currency_slot ? 2 : 1;
-        literal_start = index;
-    }
-    if (literal_start < affix.length) {
-        return js_intl_number_part(output.get(), "literal", affix.str + literal_start, affix.length - literal_start);
-    }
-    return ItemNull;
-}
-
-static Item js_intl_number_render(Item state, Item input, bool parts) {
-    RootFrame roots(5);
-    Rooted<Item> record(roots, state), number(roots, input), text(roots, ItemNull);
-    Rooted<Item> result(roots, js_array_new(0)), part(roots, ItemNull);
-    number.set(js_to_number(number.get()));
-    JS_RETURN_IF_ERROR(number.get());
-    double value = 0;
-    if (!item_try_to_double(number.get(), &value)) return ItemError;
-    bool percent = it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_PERCENT));
-    bool compact = it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_COMPACT));
-    bool negative = signbit(value) && !isnan(value);
-    JsIntlNumberPattern pattern = {{}, {}, 3, 3, negative};
-    const JsIntlCurrencyForms* forms = nullptr;
-    const JsIntlCurrencyNames* names = nullptr;
-    const char* label = nullptr;
-    int display = JS_INTL_CURRENCY_SYMBOL;
-    char code[4] = {};
-    Item currency = js_elements_get_int(record.get(), JS_INTL_NUMBER_CURRENCY);
-    if (get_type_id(currency) == LMD_TYPE_STRING) {
-        memcpy(code, it2s(currency)->chars, 3);
-        String* locale_name = it2s(js_elements_get_int(record.get(), JS_INTL_NUMBER_LOCALE));
-        const JsIntlCurrencyLocale* locale = js_intl_lookup_locale({locale_name->chars, locale_name->len}, js_intl_currency_locales);
-        if (!locale) locale = &js_intl_currency_locales[0];
-        forms = &js_intl_currency_forms[locale->forms];
-        names = js_intl_currency_labels(*locale, code);
-        display = (int)it2i(js_elements_get_int(record.get(), JS_INTL_NUMBER_CURRENCY_DISPLAY));
-        bool accounting = it2i(js_elements_get_int(record.get(), JS_INTL_NUMBER_CURRENCY_SIGN)) != 0;
-        label = code;
-        if (names && display == JS_INTL_CURRENCY_SYMBOL) label = names->symbol;
-        if (names && display == JS_INTL_CURRENCY_NARROW) label = names->narrow;
-        pattern = display == JS_INTL_CURRENCY_NAME ? js_intl_number_pattern(forms->number, negative) :
-            js_intl_currency_pattern(*forms, label, accounting, negative, isfinite(value));
-    }
-    const char* minus = forms ? forms->minus : "-";
-    if (pattern.leading_minus) JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "minusSign", minus, strlen(minus)));
-    if (forms) JS_RETURN_IF_ERROR(js_intl_currency_affix(result.get(), pattern.before, label, minus));
-    bool singular_currency_name = false;
-    if (!isfinite(value)) {
-        JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), isnan(value) ? "nan" : "infinity",
-            isnan(value) ? "NaN" : "\xe2\x88\x9e", 3));
-    } else {
-        text.set(js_to_string(number.get()));
-        JS_RETURN_IF_ERROR(text.get());
-        String* source = it2s(text.get());
-        char significant[32]; size_t significant_count = 0;
-        int decimal_position = 0; bool dot = false;
-        for (size_t i = negative && source->chars[0] == '-' ? 1 : 0; i < source->len; i++) {
-            char c = source->chars[i];
-            if (c == '.') { dot = true; continue; }
-            if (c == 'e') { decimal_position += (int)strtol(source->chars + i + 1, nullptr, 10); break; }
-            if (significant_count < sizeof(significant)) significant[significant_count++] = c;
-            if (!dot) decimal_position++;
-        }
-        size_t leading = 0;
-        while (leading + 1 < significant_count && significant[leading] == '0') leading++;
-        memmove(significant, significant + leading, significant_count - leading);
-        significant_count -= leading; decimal_position -= (int)leading;
-        // decimal shifts preserve finite extremes and avoid binary rounding from multiplication/division.
-        if (percent && value != 0) decimal_position += 2;
-        int minimum_integer = (int)it2i(js_elements_get_int(record.get(), JS_INTL_NUMBER_MIN_INTEGER));
-        int minimum_fraction = (int)it2i(js_elements_get_int(record.get(), JS_INTL_NUMBER_MIN_FRACTION));
-        int maximum_fraction = (int)it2i(js_elements_get_int(record.get(), JS_INTL_NUMBER_MAX_FRACTION));
-        bool compact_default = it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_COMPACT_DEFAULT));
-        int unit = compact && decimal_position > 3 ? (decimal_position - 1) / 3 : 0;
-        int last_unit = (int)(sizeof(js_intl_number_compact) / sizeof(*js_intl_number_compact)) - 1;
-        if (unit > last_unit) unit = last_unit;
-        int fraction = 0, integer = 0;
-        // binary64's decimal range, percent shift and compact rounding guard fit this buffer.
-        char digits[512];
-        for (;;) {
-            int position = decimal_position - js_intl_number_compact[unit].exponent;
-            fraction = compact_default ? (value != 0 && position < 2 ? 2 - position : 0) : maximum_fraction;
-            integer = position > 0 ? position : 1;
-            memset(digits, '0', sizeof(digits));
-            for (size_t i = 0; i < significant_count; i++) {
-                int index = integer + (int)i - position;
-                if (index >= 0 && index <= integer + fraction) digits[index] = significant[i];
-            }
-            if (digits[integer + fraction] >= '5') {
-                int index = integer + fraction - 1;
-                while (index >= 0 && digits[index] == '9') digits[index--] = '0';
-                if (index >= 0) digits[index]++;
-                else { memmove(digits + 1, digits, integer + fraction); digits[0] = '1'; integer++; }
-            }
-            // rounding across 999… selects the next compact pattern, then recomputes its precision.
-            if (compact && integer > 3 && unit < last_unit) { unit++; continue; }
-            break;
-        }
-        bool whole = true;
-        for (int i = 0; i < fraction; i++) if (digits[integer + i] != '0') whole = false;
-        if (whole && it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_STRIP_ZEROS))) minimum_fraction = 0;
-        while (fraction > minimum_fraction && digits[integer + fraction - 1] == '0') fraction--;
-        // English names follow the rounded quantity and its visible fraction digits.
-        singular_currency_name = fraction == 0 && integer == 1 && digits[0] == '1';
-        if (integer < minimum_integer) {
-            int padding = minimum_integer - integer;
-            memmove(digits + padding, digits, integer + fraction);
-            memset(digits, '0', padding); integer = minimum_integer;
-        }
-        int group_mode = (int)it2i(js_elements_get_int(record.get(), JS_INTL_NUMBER_GROUP));
-        bool minimum_two = group_mode == JS_INTL_GROUP_MIN2 || (compact && group_mode == JS_INTL_GROUP_AUTO);
-        bool grouping = group_mode != JS_INTL_GROUP_OFF && (!minimum_two || integer >= pattern.primary_group + 2);
-        const char* group = forms ? forms->group : ",";
-        const char* decimal = forms ? forms->decimal : ".";
-        for (int start = 0; start < integer;) {
-            int remaining = integer - start;
-            int length = remaining;
-            if (grouping && remaining > pattern.primary_group) {
-                length = start ? pattern.secondary_group :
-                    (remaining - pattern.primary_group - 1) % pattern.secondary_group + 1;
-            }
-            JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "integer", digits + start, length));
-            start += length;
-            if (start < integer) JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "group", group, strlen(group)));
-        }
-        if (fraction) {
-            JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "decimal", decimal, strlen(decimal)));
-            JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "fraction", digits + integer, fraction));
-        }
-        if (unit) {
-            bool long_name = it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_COMPACT_LONG));
-            const char* name = long_name ? js_intl_number_compact[unit].long_name : js_intl_number_compact[unit].short_name;
-            if (long_name) JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "literal", " ", 1));
-            JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "compact", name, strlen(name)));
-        }
-    }
-    if (percent) JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "percentSign", "%", 1));
-    if (forms) {
-        JS_RETURN_IF_ERROR(js_intl_currency_affix(result.get(), pattern.after, label, minus));
-        if (display == JS_INTL_CURRENCY_NAME) {
-            const char* name = names ? (singular_currency_name ? names->one : names->other) : code;
-            JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "literal", forms->name_separator, strlen(forms->name_separator)));
-            JS_RETURN_IF_ERROR(js_intl_number_part(result.get(), "currency", name, strlen(name)));
-        }
-    }
-    if (parts) return result.get();
-    StrBuf* buffer = strbuf_new();
-    if (!buffer) return ItemError;
-    for (int64_t i = 0; i < js_array_length(result.get()); i++) {
-        part.set(js_get_key_cstr(js_elements_get_int(result.get(), i), "value"));
-        String* value = it2s(part.get());
-        strbuf_append_str_n(buffer, value->chars, value->len);
-    }
-    return js_strbuf_take_item(buffer);
-}
-
-static Item js_intl_number_bound_format(Item callee, Item, Item* args, int argc, uint64_t*) {
-    return js_intl_number_render(((JsFunction*)callee.function)->env[0],
-        argc ? args[0] : make_js_undefined(), false);
-}
-static Item js_intl_number_format_format(Item receiver, Item*, int) {
-    RootFrame roots(2);
-    Rooted<Item> record(roots, js_intl_number_state(receiver)), method(roots, ItemNull);
-    JS_RETURN_IF_ERROR(record.get());
-    method.set(js_elements_get_int(record.get(), JS_INTL_NUMBER_BOUND_FORMAT));
-    if (get_type_id(method.get()) == LMD_TYPE_FUNC) return method.get();
-    Item* environment = js_alloc_env1(record.get());
-    if (!environment) return ItemError;
-    method.set(js_new_native_payload_function(js_intl_number_bound_format, 0, 1, environment, 1));
-    js_set_function_name(method.get(), js_name_item(""));
-    js_set_key_default(record.get(), (Item){.item = i2it(JS_INTL_NUMBER_BOUND_FORMAT)}, method.get());
-    return method.get();
-}
-static Item js_intl_number_format_parts(Item receiver, Item* args, int argc) {
-    RootFrame roots(2);
-    Rooted<Item> input(roots, argc ? args[0] : make_js_undefined());
-    Rooted<Item> record(roots, js_intl_number_state(receiver));
-    JS_RETURN_IF_ERROR(record.get());
-    return js_intl_number_render(record.get(), input.get(), true);
-}
-static Item js_intl_number_format_options(Item receiver, Item*, int) {
-    RootFrame roots(3);
-    Rooted<Item> record(roots, js_intl_number_state(receiver));
-    JS_RETURN_IF_ERROR(record.get());
-    Rooted<Item> result(roots, js_new_object()), value(roots, ItemNull);
-    bool compact = it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_COMPACT));
-    bool compact_default = it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_COMPACT_DEFAULT));
-    bool currency = get_type_id(js_elements_get_int(record.get(), JS_INTL_NUMBER_CURRENCY)) == LMD_TYPE_STRING;
-    const char* numeric[] = {"locale", "useGrouping", "minimumIntegerDigits", "minimumFractionDigits", "maximumFractionDigits"};
-    for (size_t i = 0; i < sizeof(numeric) / sizeof(*numeric); i++) {
-        value.set(js_elements_get_int(record.get(), i));
-        if (i == JS_INTL_NUMBER_GROUP) {
-            int mode = (int)it2i(value.get());
-            value.set(mode ? js_name_item(js_intl_number_group_names[mode]) : (Item){.item = ITEM_FALSE});
-        }
-        JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item(numeric[i]), value.get()));
-    }
-    const char* style = currency ? "currency" :
-        it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_PERCENT)) ? "percent" : "decimal";
-    const struct { const char* name; const char* value; } settings[] = {
-        {"numberingSystem", "latn"}, {"style", style},
-        {"notation", compact ? "compact" : "standard"},
-        {"signDisplay", "auto"}, {"roundingMode", "halfExpand"},
-        {"roundingPriority", compact_default ? "morePrecision" : "auto"}
-    };
-    for (const auto& setting : settings)
-        JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item(setting.name), js_name_item(setting.value)));
-    if (currency) {
-        const struct { const char* name; JsIntlNumberField field; const char* const* choices; } fields[] = {
-            {"currency", JS_INTL_NUMBER_CURRENCY, nullptr},
-            {"currencyDisplay", JS_INTL_NUMBER_CURRENCY_DISPLAY, js_intl_currency_displays},
-            {"currencySign", JS_INTL_NUMBER_CURRENCY_SIGN, js_intl_currency_signs},
-        };
-        for (const auto& field : fields) {
-            value.set(js_elements_get_int(record.get(), field.field));
-            if (field.choices) value.set(js_name_item(field.choices[it2i(value.get())]));
-            JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item(field.name), value.get()));
-        }
-    }
-    if (compact) {
-        value.set(js_name_item(it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_COMPACT_LONG)) ? "long" : "short"));
-        JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item("compactDisplay"), value.get()));
-    }
-    if (compact_default) {
-        JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item("minimumSignificantDigits"), (Item){.item = i2it(1)}));
-        JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item("maximumSignificantDigits"), (Item){.item = i2it(2)}));
-    }
-    value.set(js_name_item(it2b(js_elements_get_int(record.get(), JS_INTL_NUMBER_STRIP_ZEROS)) ? "stripIfInteger" : "auto"));
-    JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item("trailingZeroDisplay"), value.get()));
-    JS_RETURN_IF_ERROR(js_create_data_property(result.get(), js_name_item("roundingIncrement"), (Item){.item = i2it(1)}));
-    return result.get();
-}
-
-static Item js_intl_number_format_construct_body(Item callee, Item* args,
-        int argc, Item new_target, uint64_t* result_home) {
-    RootFrame roots(8);
-    Rooted<Item> constructor(roots, callee), target(roots, new_target);
-    Rooted<Item> locales(roots, argc ? args[0] : make_js_undefined());
-    Rooted<Item> options(roots, argc > 1 ? args[1] : make_js_undefined());
-    Rooted<Item> record(roots, js_array_new(0)), value(roots, ItemNull), result(roots, ItemNull);
-    js_set_prototype(record.get(), ItemNull);
-    if (get_type_id(locales.get()) == LMD_TYPE_ARRAY) locales.set(js_elements_get_int(locales.get(), 0));
-    if (get_type_id(locales.get()) == LMD_TYPE_UNDEFINED) value.set(js_name_item("en"));
-    else {
-        value.set(js_intl_locale_record(locales.get(), make_js_undefined()));
-        JS_RETURN_IF_ERROR(value.get());
-        Item language = js_elements_get_int(value.get(), JS_INTL_LOCALE_LANGUAGE);
-        value.set(js_string_equals(language, "en") ? js_elements_get_int(value.get(), JS_INTL_LOCALE_TAG) : js_name_item("en"));
-    }
-    js_array_push(record.get(), value.get());
-    if (get_type_id(options.get()) == LMD_TYPE_NULL) return js_throw_type_error("NumberFormat options cannot be null");
-    int style = JS_INTL_DECIMAL, currency_display = JS_INTL_CURRENCY_SYMBOL, currency_sign = 0;
-    JS_RETURN_IF_ERROR(js_intl_string_option(options.get(), "style", js_intl_number_styles, &style, "Unsupported NumberFormat option"));
-    Rooted<Item> currency(roots, js_intl_number_currency_option(options.get()));
-    JS_RETURN_IF_ERROR(currency.get());
-    if (style == JS_INTL_CURRENCY && get_type_id(currency.get()) == LMD_TYPE_UNDEFINED)
-        return js_throw_type_error("Currency style requires a currency code");
-    JS_RETURN_IF_ERROR(js_intl_string_option(options.get(), "currencyDisplay", js_intl_currency_displays,
-        &currency_display, "Invalid NumberFormat currencyDisplay"));
-    JS_RETURN_IF_ERROR(js_intl_string_option(options.get(), "currencySign", js_intl_currency_signs,
-        &currency_sign, "Invalid NumberFormat currencySign"));
-    bool percent = style == JS_INTL_PERCENT, compact = false, long_compact = false;
-    const struct { const char* name; const char* supported; const char* alternate; bool* selected; } strings[] = {
-        {"notation", "standard", "compact", &compact},
-        {"compactDisplay", "short", "long", &long_compact}, {"signDisplay", "auto", nullptr, nullptr},
-        {"numberingSystem", "latn", nullptr, nullptr}, {"roundingMode", "halfExpand", nullptr, nullptr},
-        {"roundingPriority", "auto", nullptr, nullptr}
-    };
-    if (get_type_id(options.get()) != LMD_TYPE_UNDEFINED) for (const auto& option : strings) {
-        value.set(js_get_key_cstr(options.get(), option.name)); JS_RETURN_IF_ERROR(value.get());
-        if (get_type_id(value.get()) == LMD_TYPE_UNDEFINED) continue;
-        value.set(js_to_string(value.get())); JS_RETURN_IF_ERROR(value.get());
-        if (js_string_equals(value.get(), option.supported)) continue;
-        if (!option.alternate || !js_string_equals(value.get(), option.alternate))
-            return js_throw_range_error("Unsupported NumberFormat option");
-        *option.selected = true;
-    }
-    if (compact && style == JS_INTL_CURRENCY)
-        return js_throw_range_error("Compact currency notation is unavailable");
-    value.set(get_type_id(options.get()) == LMD_TYPE_UNDEFINED ? make_js_undefined() : js_get_key_cstr(options.get(), "useGrouping"));
-    JS_RETURN_IF_ERROR(value.get());
-    int group_default = compact ? JS_INTL_GROUP_MIN2 : JS_INTL_GROUP_AUTO, group = group_default;
-    if (get_type_id(value.get()) == LMD_TYPE_STRING) {
-        if (!js_string_equals(value.get(), "true") && !js_string_equals(value.get(), "false")) {
-            for (group = JS_INTL_GROUP_ALWAYS; group <= JS_INTL_GROUP_MIN2; group++)
-                if (js_string_equals(value.get(), js_intl_number_group_names[group])) break;
-            if (group > JS_INTL_GROUP_MIN2) return js_throw_range_error("Invalid NumberFormat useGrouping");
-        }
-    } else if (get_type_id(value.get()) != LMD_TYPE_UNDEFINED)
-        group = js_is_truthy(value.get()) ? JS_INTL_GROUP_ALWAYS : JS_INTL_GROUP_OFF;
-    js_array_push(record.get(), (Item){.item = i2it(group)});
-    int minimum_default = 0, maximum_default = percent ? 0 : 3;
-    if (style == JS_INTL_CURRENCY) {
-        const auto* digits = js_intl_currency_find(it2s(currency.get())->chars, js_intl_currency_digits,
-            sizeof(js_intl_currency_digits) / sizeof(*js_intl_currency_digits));
-        minimum_default = maximum_default = digits ? digits->digits : js_intl_currency_default_digits;
-    }
-    const struct { const char* name; int low; int high; } digit_options[] = {
-        {"minimumIntegerDigits", 1, 21}, {"minimumFractionDigits", 0, 100}, {"maximumFractionDigits", 0, 100},
-    };
-    int digits[] = {1, -1, -1};
-    if (get_type_id(options.get()) != LMD_TYPE_UNDEFINED) for (size_t i = 0; i < sizeof(digits) / sizeof(*digits); ++i) {
-        const auto& option = digit_options[i];
-        value.set(js_get_key_cstr(options.get(), option.name)); JS_RETURN_IF_ERROR(value.get());
-        if (get_type_id(value.get()) == LMD_TYPE_UNDEFINED) continue;
-        value.set(js_to_number(value.get())); JS_RETURN_IF_ERROR(value.get());
-        double number = it2d(value.get());
-        if (!isfinite(number) || number < option.low || number > option.high)
-            return js_throw_range_error("Invalid NumberFormat digit option");
-        digits[i] = (int)floor(number);
-    }
-    // ECMA-402 derives each omitted bound from the supplied bound and the style's defaults.
-    bool fraction_options = digits[1] >= 0 || digits[2] >= 0;
-    if (digits[1] < 0) digits[1] = digits[2] >= 0 && digits[2] < minimum_default ? digits[2] : minimum_default;
-    if (digits[2] < 0) digits[2] = digits[1] > maximum_default ? digits[1] : maximum_default;
-    if (digits[2] < digits[1]) return js_throw_range_error("Invalid fraction digit range");
-    for (int digit : digits) JS_RETURN_IF_ERROR(js_array_push(record.get(), (Item){.item = i2it(digit)}));
-    if (compact && get_type_id(options.get()) != LMD_TYPE_UNDEFINED) {
-        const char* significant[] = {"minimumSignificantDigits", "maximumSignificantDigits"};
-        for (const char* name : significant) {
-            value.set(js_get_key_cstr(options.get(), name)); JS_RETURN_IF_ERROR(value.get());
-            if (get_type_id(value.get()) != LMD_TYPE_UNDEFINED)
-                return js_throw_range_error("Explicit significant-digit precision is not supported");
-        }
-    }
-    value.set(get_type_id(options.get()) == LMD_TYPE_UNDEFINED ? make_js_undefined() : js_get_key_cstr(options.get(), "trailingZeroDisplay"));
-    JS_RETURN_IF_ERROR(value.get());
-    bool strip = false;
-    if (get_type_id(value.get()) != LMD_TYPE_UNDEFINED) {
-        value.set(js_to_string(value.get())); JS_RETURN_IF_ERROR(value.get());
-        strip = js_string_equals(value.get(), "stripIfInteger");
-        if (!strip && !js_string_equals(value.get(), "auto")) return js_throw_range_error("Invalid trailingZeroDisplay");
-    }
-    js_array_push(record.get(), (Item){.item = b2it(strip)});
-    js_array_push(record.get(), make_js_undefined());
-    bool compact_default = compact && !fraction_options;
-    if (compact_default) js_elements_set_int(record.get(), JS_INTL_NUMBER_MAX_FRACTION, (Item){.item = i2it(0)});
-    const bool flags[] = {percent, compact, long_compact, compact_default};
-    for (bool flag : flags) JS_RETURN_IF_ERROR(js_array_push(record.get(), (Item){.item = b2it(flag)}));
-    JS_RETURN_IF_ERROR(js_array_push(record.get(), style == JS_INTL_CURRENCY ? currency.get() : make_js_undefined()));
-    JS_RETURN_IF_ERROR(js_array_push(record.get(), (Item){.item = i2it(currency_display)}));
-    JS_RETURN_IF_ERROR(js_array_push(record.get(), (Item){.item = i2it(currency_sign)}));
-    value.set(js_private_key_for_class(constructor.get(), js_name_item("#IntlNumberFormat")));
-    JS_RETURN_IF_ERROR(value.get());
-    result.set(js_native_private_array_object(JS_CLASS_INTL_NUMBER_FORMAT, value.get(), record.get(), ItemNull));
-    JS_RETURN_IF_ERROR(result.get());
-    result.set(js_apply_constructed_default_prototype(result.get(), target.get(), JS_CLASS_INTL_NUMBER_FORMAT));
-    if (result_home) *result_home = result.get().item;
-    return result.get();
-}
-
-static Item js_intl_number_format_call_body(Item callee, Item /*this_value*/,
-        Item* args, int argc, uint64_t* result_home) {
-    // Intl.NumberFormat() is specified to initialize a formatter as well.
-    return js_intl_number_format_construct_body(callee, args, argc, callee,
-        result_home);
-}
-
-static Item js_intl_date_time_format_format(Item /*this_value*/, Item* args,
-        int argc) {
-    Item value = argc > 0 && args ? args[0] : make_js_undefined();
-    return js_to_string(value);
-}
-
-static Item js_intl_date_time_format_format_get(Item /*this_value*/, Item* /*args*/,
-        int /*argc*/) {
-    // Intl.DateTimeFormat.prototype.format is an accessor whose return value
-    // remains callable after bundles cache its getter and invoke it with .call().
-    return js_new_native_this_span_function(js_intl_date_time_format_format);
-}
-
-static Item js_intl_date_time_format_format_range(Item /*this_value*/, Item* args,
-        int argc) {
-    RootFrame roots(2);
-    Rooted<Item> start_root(roots,
-        argc > 0 && args ? args[0] : make_js_undefined());
-    Rooted<Item> end_root(roots,
-        argc > 1 && args ? args[1] : make_js_undefined());
-    start_root.set(js_to_string(start_root.get()));
-    if (item_is_error(start_root.get())) return start_root.get();
-    end_root.set(js_to_string(end_root.get()));
-    if (item_is_error(end_root.get())) return end_root.get();
-    String* start = it2s(start_root.get());
-    String* end = it2s(end_root.get());
-    if (!start || !end) return make_js_undefined();
-    StrBuf* output = strbuf_new_cap((size_t)start->len + (size_t)end->len + 3);
-    if (!output) return ItemError;
-    strbuf_append_str_n(output, start->chars, start->len);
-    strbuf_append_str(output, " – ");
-    strbuf_append_str_n(output, end->chars, end->len);
-    return js_strbuf_take_item(output);
-}
-
-static Item js_intl_date_time_format_to_parts(Item /*this_value*/, Item* args,
-        int argc) {
-    RootFrame roots(3);
-    Rooted<Item> value_root(roots,
-        argc > 0 && args ? args[0] : make_js_undefined());
-    Rooted<Item> part_root(roots, js_new_object());
-    Rooted<Item> result_root(roots, js_array_new(0));
-    Item format_arg = value_root.get();
-    value_root.set(js_intl_date_time_format_format(ItemNull, &format_arg, 1));
-    if (item_is_error(value_root.get())) return value_root.get();
-    js_set_key_cstr(part_root.get(), "type", js_name_item("literal", 7));
-    js_set_key_cstr(part_root.get(), "value", value_root.get());
-    Item pushed = js_array_push(result_root.get(), part_root.get());
-    return item_is_error(pushed) ? pushed : result_root.get();
-}
-
-static Item js_intl_date_time_format_range_to_parts(Item /*this_value*/, Item* args,
-        int argc) {
-    RootFrame roots(3);
-    Rooted<Item> value_root(roots, js_intl_date_time_format_format_range(
-        ItemNull, args, argc));
-    Rooted<Item> part_root(roots, js_new_object());
-    Rooted<Item> result_root(roots, js_array_new(0));
-    if (item_is_error(value_root.get())) return value_root.get();
-    js_set_key_cstr(part_root.get(), "type", js_name_item("literal", 7));
-    js_set_key_cstr(part_root.get(), "value", value_root.get());
-    Item pushed = js_array_push(result_root.get(), part_root.get());
-    return item_is_error(pushed) ? pushed : result_root.get();
-}
-
-static Item js_intl_date_time_format_resolved_options(Item /*this_value*/,
-        Item* /*args*/, int /*argc*/) {
-    RootFrame roots(1);
-    Rooted<Item> options_root(roots, js_new_object());
-    js_set_key_cstr(options_root.get(), "locale", js_name_item("en", 2));
-    js_set_key_cstr(options_root.get(), "calendar", js_name_item("gregory", 7));
-    js_set_key_cstr(options_root.get(), "numberingSystem", js_name_item("latn", 4));
-    js_set_key_cstr(options_root.get(), "timeZone", js_name_item("UTC", 3));
-    js_set_key_cstr(options_root.get(), "hour12", (Item){.item = ITEM_FALSE});
-    return options_root.get();
-}
-
-static Item js_intl_date_time_format_construct_body(Item /*callee*/, Item* /*args*/,
-        int /*argc*/, Item new_target, uint64_t* result_home) {
-    return js_intl_construct_plain_object(new_target, result_home);
-}
-
-static Item js_intl_date_time_format_call_body(Item callee, Item /*this_value*/,
-        Item* args, int argc, uint64_t* result_home) {
-    return js_intl_date_time_format_construct_body(callee, args, argc, callee,
-        result_home);
-}
-
-
-static int js_intl_collator_compare_strings(const String* left,
-        const String* right) {
-    int64_t left_index = 0;
-    int64_t right_index = 0;
-    int64_t left_length = left ? left->len : 0;
-    int64_t right_length = right ? right->len : 0;
-    while (left_index < left_length && right_index < right_length) {
-        unsigned char left_byte = (unsigned char)left->chars[left_index];
-        unsigned char right_byte = (unsigned char)right->chars[right_index];
-        if (left_byte >= '0' && left_byte <= '9' &&
-                right_byte >= '0' && right_byte <= '9') {
-            int64_t left_run_start = left_index;
-            int64_t right_run_start = right_index;
-            while (left_index < left_length && left->chars[left_index] >= '0' &&
-                    left->chars[left_index] <= '9') left_index++;
-            while (right_index < right_length && right->chars[right_index] >= '0' &&
-                    right->chars[right_index] <= '9') right_index++;
-            int64_t left_significant = left_run_start;
-            int64_t right_significant = right_run_start;
-            while (left_significant < left_index &&
-                    left->chars[left_significant] == '0') left_significant++;
-            while (right_significant < right_index &&
-                    right->chars[right_significant] == '0') right_significant++;
-            int64_t left_digits = left_index - left_significant;
-            int64_t right_digits = right_index - right_significant;
-            if (left_digits != right_digits) return left_digits < right_digits ? -1 : 1;
-            for (int64_t index = 0; index < left_digits; index++) {
-                unsigned char left_digit = (unsigned char)left->chars[left_significant + index];
-                unsigned char right_digit = (unsigned char)right->chars[right_significant + index];
-                if (left_digit != right_digit) return left_digit < right_digit ? -1 : 1;
-            }
-            if (left_index - left_run_start != right_index - right_run_start) {
-                return left_index - left_run_start < right_index - right_run_start ? -1 : 1;
-            }
-            continue;
-        }
-        left_byte = js_intl_ascii_case(left_byte);
-        right_byte = js_intl_ascii_case(right_byte);
-        if (left_byte != right_byte) return left_byte < right_byte ? -1 : 1;
-        left_index++;
-        right_index++;
-    }
-    if (left_index == left_length && right_index == right_length) return 0;
-    return left_index == left_length ? -1 : 1;
-}
-
-static Item js_intl_collator_compare(Item /*this_value*/, Item* args, int argc) {
-    RootFrame roots(2);
-    Rooted<Item> left_root(roots, argc > 0 && args ? args[0] : make_js_undefined());
-    Rooted<Item> right_root(roots, argc > 1 && args ? args[1] : make_js_undefined());
-    Item left_string = js_to_string(left_root.get());
-    if (item_is_error(left_string)) return left_string;
-    left_root.set(left_string);
-    Item right_string = js_to_string(right_root.get());
-    if (item_is_error(right_string)) return right_string;
-    right_root.set(right_string);
-    return (Item){.item = i2it((int64_t)js_intl_collator_compare_strings(
-        it2s(left_root.get()), it2s(right_root.get())))};
-}
-
-static Item js_intl_collator_construct_body(Item /*callee*/, Item* /*args*/,
-        int /*argc*/, Item new_target, uint64_t* result_home) {
-    return js_intl_construct_plain_object(new_target, result_home);
-}
-
-static Item js_intl_collator_call_body(Item callee, Item /*this_value*/,
-        Item* args, int argc, uint64_t* result_home) {
-    return js_intl_collator_construct_body(callee, args, argc, callee, result_home);
-}
-
-struct JsIntlLanguageDisplayName {
-    const char* code;
-    const char* name;
-};
-
-static Item js_intl_display_names_of(Item /*this_value*/, Item* args, int argc) {
-    Item code = argc > 0 && args ? args[0] : make_js_undefined();
-    Item code_text = js_to_string(code);
-    if (item_is_error(code_text)) return code_text;
-    String* value = it2s(code_text);
-    if (!value) return code_text;
-
-    // The compact runtime has no CLDR database. Preserve unknown BCP 47 codes
-    // while supplying English names for the language set used by browser UIs.
-    static const JsIntlLanguageDisplayName names[] = {
-        {"ar", "Arabic"}, {"cs", "Czech"}, {"da", "Danish"},
-        {"de", "German"}, {"en", "English"}, {"es", "Spanish"},
-        {"fi", "Finnish"}, {"fr", "French"}, {"he", "Hebrew"},
-        {"hi", "Hindi"}, {"it", "Italian"}, {"ja", "Japanese"},
-        {"ko", "Korean"}, {"nl", "Dutch"}, {"no", "Norwegian"},
-        {"pl", "Polish"}, {"pt", "Portuguese"}, {"ru", "Russian"},
-        {"sv", "Swedish"}, {"tr", "Turkish"}, {"uk", "Ukrainian"},
-        {"zh", "Chinese"},
-    };
-    for (size_t index = 0; index < sizeof(names) / sizeof(names[0]); index++) {
-        size_t code_len = strlen(names[index].code);
-        if (value->len != code_len) continue;
-        bool matches = true;
-        for (size_t byte = 0; byte < code_len; byte++) {
-            if (js_intl_ascii_case((unsigned char)value->chars[byte]) !=
-                    (unsigned char)names[index].code[byte]) {
-                matches = false;
-                break;
-            }
-        }
-        if (matches) return js_name_item(names[index].name, strlen(names[index].name));
-    }
-    return code_text;
-}
-
-static Item js_intl_display_names_construct_body(Item /*callee*/, Item* /*args*/,
-        int /*argc*/, Item new_target, uint64_t* result_home) {
-    return js_intl_construct_plain_object(new_target, result_home);
-}
-
-static inline bool js_intl_segmenter_is_word_byte(unsigned char c) {
-    if (c >= 'A' && c <= 'Z') return true;
-    if (c >= 'a' && c <= 'z') return true;
-    if (c >= '0' && c <= '9') return true;
-    if (c == '_') return true;
-    if (c >= 0x80) return true;  // UTF-8 continuation / lead byte
-    return false;
-}
-
-extern "C" Item js_intl_segmenter_segment(Item text_item) {
-    Item arr_item = js_array_new(0);
-    if (get_type_id(text_item) != LMD_TYPE_STRING) {
-        return arr_item;
-    }
-    String* s = it2s(text_item);
-    if (!s || s->len == 0) return arr_item;
-
-    Item idx_key    = js_name_item("index");
-    Item seg_key    = js_name_item("segment");
-    Item wordy_key  = js_name_item("isWordLike");
-
-    int i = 0;
-    while (i < (int)s->len) {
-        unsigned char lead = (unsigned char)s->chars[i];
-        bool is_word = js_intl_segmenter_is_word_byte(lead);
-        int j = i + 1;
-        while (j < (int)s->len) {
-            unsigned char c = (unsigned char)s->chars[j];
-            if (js_intl_segmenter_is_word_byte(c) != is_word) break;
-            j++;
-        }
-        Item entry = js_new_object();
-        js_set_key_default(entry, idx_key, (Item){.item = i2it((int64_t)i)});
-        char* seg = pool_dup_n(js_input->pool, s->chars + i, j - i);
-        js_set_key_default(entry, seg_key, js_name_item(seg, (size_t)(j - i)));
-        js_set_key_default(entry, wordy_key, (Item){.item = b2it(is_word ? 1 : 0)});
-        js_array_push(arr_item, entry);
-        i = j;
-    }
-    return arr_item;
-}
-
-extern "C" Item js_intl_segmenter_new(Item /*locale*/, Item /*opts*/) {
-    // The spec ties .segment() to the constructor's granularity; we only
-    // implement word granularity, so the option is intentionally ignored.
-    return js_new_object();
-}
-
-static Item js_intl_segmenter_construct_body(Item callee, Item* args, int argc,
-        Item new_target, uint64_t* result_home) {
-    (void)result_home;
-    Item locale = argc > 0 && args ? args[0] : make_js_undefined();
-    Item options = argc > 1 && args ? args[1] : make_js_undefined();
-    JS_ROOTS(roots, target_root, new_target, result_root, js_intl_segmenter_new(locale, options));
-    return js_apply_constructed_default_prototype(result_root.get(),
-        target_root.get(), JS_CLASS_OBJECT);
-}
-
-#define js_intl_object (*js_realm_slot(&js_runtime_state.realm_slots, \
-    JS_REALM_SLOT_INTL_OBJECT))
-extern "C" void js_reset_intl_object() { js_intl_object = (Item){.item = ITEM_NULL}; }
-
-extern "C" Item js_get_intl_object_value() {
-    if (!js_namespace_cache_is_empty(js_intl_object)) return js_intl_object;
-    js_realm_intrinsic_slots_ensure_roots();
-    RootFrame roots(23);
-    Rooted<Item> intl_root(roots, js_object_create(ItemNull));
-    Rooted<Item> segmenter_ctor_root(roots,
-        js_new_native_body_constructor(js_intrinsic_ctor_requires_new_call_body,
-            js_intl_segmenter_construct_body, 0));
-    Rooted<Item> segmenter_proto_root(roots, js_new_object());
-    Rooted<Item> segmenter_method_root(roots,
-        js_new_native_function(js_intl_segmenter_segment));
-    Rooted<Item> number_format_ctor_root(roots,
-        js_new_native_body_constructor(js_intl_number_format_call_body,
-            js_intl_number_format_construct_body, 0));
-    Rooted<Item> number_format_proto_root(roots, js_new_object());
-    Rooted<Item> number_format_method_root(roots,
-        js_new_native_this_span_function(js_intl_number_format_format));
-    Rooted<Item> supported_locales_root(roots,
-        js_new_native_span_function(js_intl_supported_locales_of));
-    Rooted<Item> collator_ctor_root(roots,
-        js_new_native_body_constructor(js_intl_collator_call_body,
-            js_intl_collator_construct_body, 0));
-    Rooted<Item> collator_proto_root(roots, js_new_object());
-    Rooted<Item> collator_method_root(roots,
-        js_new_native_this_span_function(js_intl_collator_compare));
-    Rooted<Item> display_names_ctor_root(roots,
-        js_new_native_body_constructor(js_intrinsic_ctor_requires_new_call_body,
-            js_intl_display_names_construct_body, 0));
-    Rooted<Item> display_names_proto_root(roots, js_new_object());
-    Rooted<Item> display_names_method_root(roots,
-        js_new_native_this_span_function(js_intl_display_names_of));
-    Rooted<Item> date_time_format_ctor_root(roots,
-        js_new_native_body_constructor(js_intl_date_time_format_call_body,
-            js_intl_date_time_format_construct_body, 0));
-    Rooted<Item> date_time_format_proto_root(roots, js_new_object());
-    Rooted<Item> date_time_format_get_root(roots,
-        js_new_native_this_span_function(js_intl_date_time_format_format_get));
-    Rooted<Item> date_time_format_range_root(roots,
-        js_new_native_this_span_function(js_intl_date_time_format_format_range));
-    Rooted<Item> date_time_format_parts_root(roots,
-        js_new_native_this_span_function(js_intl_date_time_format_to_parts));
-    Rooted<Item> date_time_format_range_parts_root(roots,
-        js_new_native_this_span_function(js_intl_date_time_format_range_to_parts));
-    Rooted<Item> date_time_format_options_root(roots,
-        js_new_native_this_span_function(js_intl_date_time_format_resolved_options));
-    js_set_function_name(segmenter_ctor_root.get(), js_name_item("Segmenter"));
-    js_set_key_cstr(segmenter_proto_root.get(), "constructor", segmenter_ctor_root.get());
-    js_set_key_cstr(segmenter_proto_root.get(), "segment", segmenter_method_root.get());
-    // D7.2.2: Intl.Segmenter owns [[Construct]] and a shared prototype;
-    // publishing it as a native function erased that capability after Tune4.
-    js_initialize_native_constructor_prototype(segmenter_ctor_root.get(),
-        segmenter_proto_root.get());
-    js_set_function_name(number_format_ctor_root.get(), js_name_item("NumberFormat"));
-    js_set_key_cstr(number_format_proto_root.get(), "constructor",
-        number_format_ctor_root.get());
-    JS_RETURN_IF_ERROR(js_define_accessor_partial(number_format_proto_root.get(), js_name_item("format"),
-        number_format_method_root.get(), 0, JSPD_NON_ENUMERABLE));
-    Rooted<Item> number_parts(roots, js_new_native_this_span_function(js_intl_number_format_parts));
-    Rooted<Item> number_options(roots, js_new_native_this_span_function(js_intl_number_format_options));
-    js_set_key_cstr(number_format_proto_root.get(), "formatToParts", number_parts.get());
-    js_mark_non_enumerable(number_format_proto_root.get(), js_name_item("formatToParts"));
-    js_set_key_cstr(number_format_proto_root.get(), "resolvedOptions", number_options.get());
-    js_mark_non_enumerable(number_format_proto_root.get(), js_name_item("resolvedOptions"));
-    js_initialize_native_constructor_prototype(number_format_ctor_root.get(),
-        number_format_proto_root.get());
-    js_set_key_cstr(number_format_ctor_root.get(), "supportedLocalesOf",
-        supported_locales_root.get());
-    js_set_function_name(collator_ctor_root.get(), js_name_item("Collator"));
-    js_set_key_cstr(collator_proto_root.get(), "constructor", collator_ctor_root.get());
-    js_set_key_cstr(collator_proto_root.get(), "compare", collator_method_root.get());
-    js_initialize_native_constructor_prototype(collator_ctor_root.get(),
-        collator_proto_root.get());
-    js_set_key_cstr(collator_ctor_root.get(), "supportedLocalesOf",
-        supported_locales_root.get());
-    js_set_function_name(display_names_ctor_root.get(), js_name_item("DisplayNames"));
-    js_set_key_cstr(display_names_proto_root.get(), "constructor",
-        display_names_ctor_root.get());
-    js_set_key_cstr(display_names_proto_root.get(), "of", display_names_method_root.get());
-    js_initialize_native_constructor_prototype(display_names_ctor_root.get(),
-        display_names_proto_root.get());
-    js_set_key_cstr(display_names_ctor_root.get(), "supportedLocalesOf",
-        supported_locales_root.get());
-    js_set_function_name(date_time_format_ctor_root.get(), js_name_item("DateTimeFormat"));
-    js_set_key_cstr(date_time_format_proto_root.get(), "constructor",
-        date_time_format_ctor_root.get());
-    Item format_accessor = js_define_accessor_partial(date_time_format_proto_root.get(),
-        js_name_item("format", 6), date_time_format_get_root.get(), 0,
-        JSPD_NON_ENUMERABLE);
-    if (item_is_error(format_accessor)) return format_accessor;
-    js_set_key_cstr(date_time_format_proto_root.get(), "formatRange",
-        date_time_format_range_root.get());
-    js_set_key_cstr(date_time_format_proto_root.get(), "formatToParts",
-        date_time_format_parts_root.get());
-    js_set_key_cstr(date_time_format_proto_root.get(), "formatRangeToParts",
-        date_time_format_range_parts_root.get());
-    js_set_key_cstr(date_time_format_proto_root.get(), "resolvedOptions",
-        date_time_format_options_root.get());
-    js_initialize_native_constructor_prototype(date_time_format_ctor_root.get(),
-        date_time_format_proto_root.get());
-    js_set_key_cstr(date_time_format_ctor_root.get(), "supportedLocalesOf",
-        supported_locales_root.get());
-    js_intl_object = intl_root.get();
-    JS_RETURN_IF_ERROR(js_intl_locale_install(intl_root.get()));
-    JS_RETURN_IF_ERROR(js_intl_plural_rules_install(intl_root.get()));
-    JS_RETURN_IF_ERROR(js_intl_list_format_install(intl_root.get()));
-    js_set_key_cstr(intl_root.get(), "Segmenter", segmenter_ctor_root.get());
-    js_set_key_cstr(intl_root.get(), "NumberFormat", number_format_ctor_root.get());
-    js_set_key_cstr(intl_root.get(), "Collator", collator_ctor_root.get());
-    js_set_key_cstr(intl_root.get(), "DisplayNames", display_names_ctor_root.get());
-    js_set_key_cstr(intl_root.get(), "DateTimeFormat", date_time_format_ctor_root.get());
-    js_namespace_set_to_string_tag(intl_root.get(), "Intl", 4);
-    return intl_root.get();
-}
-
 #define js_console_object (*js_realm_slot(&js_runtime_state.realm_slots, \
     JS_REALM_SLOT_CONSOLE_OBJECT))
-void js_reset_console_object() { js_console_object = (Item){.item = ITEM_NULL}; }
 
 static Item js_get_console_object() {
     if (js_namespace_cache_is_empty(js_console_object)) {
@@ -26051,17 +17489,12 @@ void js_agent_group_shutdown(JsRuntimeState* owner) {
     mem_free(group);
 }
 
-static void js_262_agent_reset_state() {
+void js_262_agent_reset_state() {
     if (!js_runtime_state.test262_agent) return;
     js_agent_group_shutdown(js_active_runtime_state);
     js_262_agent_object = ItemNull;
     js_262_agent_report_rows_clear(js_runtime_state.test262_agent);
     js_atomics_reset_waiters();
-}
-
-void js_reset_262_object() {
-    js_262_object = ItemNull;
-    js_262_agent_reset_state();
 }
 
 extern "C" Item js_get_current_this(void);
@@ -26245,7 +17678,6 @@ extern "C" Item js_get_262_object_value() {
 // v25: Reflect global object for bare identifier resolution
 #define js_reflect_object (*js_realm_slot(&js_runtime_state.realm_slots, \
     JS_REALM_SLOT_REFLECT_OBJECT))
-void js_reset_reflect_object() { js_reflect_object = (Item){.item = ITEM_NULL}; }
 
 static Item js_get_reflect_object() {
     if (js_namespace_cache_is_empty(js_reflect_object)) {
@@ -26265,7 +17697,6 @@ JS_FORWARD_ITEM(js_get_reflect_object_value, (void), js_intrinsic_namespace_valu
 // Atomics namespace object
 #define js_atomics_object (*js_realm_slot(&js_runtime_state.realm_slots, \
     JS_REALM_SLOT_ATOMICS_OBJECT))
-void js_reset_atomics_object() { js_atomics_object = (Item){.item = ITEM_NULL}; }
 
 static Item js_get_atomics_object() {
     if (js_namespace_cache_is_empty(js_atomics_object)) {
@@ -26280,168 +17711,6 @@ static Item js_get_atomics_object() {
     return js_atomics_object;
 }
 JS_FORWARD_ITEM(js_get_atomics_object_value, (void), js_intrinsic_namespace_value, ("Atomics", 7, js_get_atomics_object))
-
-typedef Item (*JsMathItemUnaryFn)(Item);
-typedef double (*JsMathDoubleUnaryFn)(double);
-
-static JsMathItemUnaryFn js_math_item_unary_fn(JsBuiltinId op) {
-    switch (op) {
-    case JS_BUILTIN_MATH_ABS: return fn_abs;
-    case JS_BUILTIN_MATH_SQRT: return fn_math_sqrt;
-    case JS_BUILTIN_MATH_LOG: return fn_math_log;
-    case JS_BUILTIN_MATH_LOG10: return fn_math_log10;
-    case JS_BUILTIN_MATH_EXP: return fn_math_exp;
-    case JS_BUILTIN_MATH_SIN: return fn_math_sin;
-    case JS_BUILTIN_MATH_COS: return fn_math_cos;
-    case JS_BUILTIN_MATH_TAN: return fn_math_tan;
-    default: return NULL;
-    }
-}
-
-static JsMathDoubleUnaryFn js_math_double_unary_fn(JsBuiltinId op) {
-    switch (op) {
-    case JS_BUILTIN_MATH_ASIN: return asin;
-    case JS_BUILTIN_MATH_ACOS: return acos;
-    case JS_BUILTIN_MATH_ATAN: return atan;
-    case JS_BUILTIN_MATH_LOG2: return log2;
-    case JS_BUILTIN_MATH_SINH: return sinh;
-    case JS_BUILTIN_MATH_COSH: return cosh;
-    case JS_BUILTIN_MATH_TANH: return tanh;
-    case JS_BUILTIN_MATH_ASINH: return asinh;
-    case JS_BUILTIN_MATH_ACOSH: return acosh;
-    case JS_BUILTIN_MATH_ATANH: return atanh;
-    case JS_BUILTIN_MATH_EXPM1: return expm1;
-    case JS_BUILTIN_MATH_LOG1P: return log1p;
-    default: return NULL;
-    }
-}
-
-Item js_math_intrinsic_with_number(JsBuiltinId op, Item* args, int argc,
-        Item (*to_number)(Item)) {
-    if (op == JS_BUILTIN_MATH_RANDOM)
-        return js_make_number((double)rand() / (double)RAND_MAX);
-    if (!to_number) to_number = js_to_number;
-    // conversion can reenter either frontend; keep every operand precisely rooted.
-    RootSpan roots((size_t)argc + 1);
-    if (!roots.valid()) return ItemError;
-    for (int i = 0; i < argc; i++) roots.items()[i] = args[i];
-    auto number = [&](int index) -> Item {
-        Item input = index < argc ? roots.items()[index] : Item{.item = ITEM_JS_UNDEFINED};
-        return roots.items()[argc] = to_number(input);
-    };
-    if (JsMathItemUnaryFn item_fn = js_math_item_unary_fn(op)) {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        return item_fn(value);
-    }
-    if (JsMathDoubleUnaryFn double_fn = js_math_double_unary_fn(op)) {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        return js_make_number(double_fn(js_get_number(value)));
-    }
-    switch (op) {
-    case JS_BUILTIN_MATH_FLOOR:
-    case JS_BUILTIN_MATH_CEIL: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        double d = js_get_number(value);
-        if (!isfinite(d) || d == 0.0) return js_make_number(d);
-        double r = op == JS_BUILTIN_MATH_FLOOR ? floor(d) : ceil(d);
-        if (r == 0.0 && d < 0.0) return js_make_number(-0.0);
-        // bound before casting: finite doubles can exceed the integer domain.
-        if (r >= -9007199254740991.0 && r <= 9007199254740991.0)
-            return Item{.item = i2it((int64_t)r)};
-        return js_make_number(r);
-    }
-    case JS_BUILTIN_MATH_ROUND: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        TypeId type = get_type_id(value);
-        if (type == LMD_TYPE_INT || type == LMD_TYPE_INT64) return value;
-        double d = js_get_number(value);
-        if (!isfinite(d) || d == 0.0 || fabs(d) >= 4503599627370496.0)
-            return js_make_number(d);
-        double lower = floor(d);
-        // compare the fraction rather than rounding d + 0.5 prematurely.
-        double rounded = d - lower < 0.5 ? lower : lower + 1.0;
-        return js_make_number(rounded == 0.0 && d < 0.0 ? -0.0 : rounded);
-    }
-    case JS_BUILTIN_MATH_POW:
-    case JS_BUILTIN_MATH_ATAN2:
-    case JS_BUILTIN_MATH_IMUL: {
-        JS_ASSIGN_OR_RETURN(left, number(0));
-        double first = js_get_number(left);
-        JS_ASSIGN_OR_RETURN(right, number(1));
-        double second = js_get_number(right);
-        if (op == JS_BUILTIN_MATH_POW) return js_make_number(js_math_pow_d(first, second));
-        if (op == JS_BUILTIN_MATH_ATAN2) return js_make_number(atan2(first, second));
-        uint32_t a = (uint32_t)js_to_int32(first), b = (uint32_t)js_to_int32(second);
-        return js_make_number((double)(int32_t)(a * b));
-    }
-    case JS_BUILTIN_MATH_MIN:
-    case JS_BUILTIN_MATH_MAX: {
-        bool minimum = op == JS_BUILTIN_MATH_MIN;
-        double result = minimum ? INFINITY : -INFINITY;
-        for (int i = 0; i < argc; i++) {
-            JS_ASSIGN_OR_RETURN(value, number(i));
-            double d = js_get_number(value);
-            result = minimum ? fn_min2_u(result, d) : fn_max2_u(result, d);
-        }
-        return js_make_number(result);
-    }
-    case JS_BUILTIN_MATH_SIGN: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        double d = js_get_number(value);
-        if (isnan(d) || d == 0.0) return js_make_number(d);
-        return Item{.item = i2it(d > 0 ? 1 : -1)};
-    }
-    case JS_BUILTIN_MATH_TRUNC: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        return js_make_number(trunc(js_get_number(value)));
-    }
-    case JS_BUILTIN_MATH_CBRT: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        double d = js_get_number(value), result = cbrt(d), integral = round(result);
-        if (integral != 0.0 && fabs(result - integral) < 1e-14 && integral * integral * integral == d)
-            result = integral;
-        return js_make_number(result);
-    }
-    case JS_BUILTIN_MATH_HYPOT: {
-        double result = 0.0;
-        bool infinite = false;
-        for (int i = 0; i < argc; i++) {
-            JS_ASSIGN_OR_RETURN(value, number(i));
-            double d = js_get_number(value);
-            infinite |= isinf(d);
-            // use the same scaled libc kernel as Lambda math_hypot, without an argc cap.
-            result = hypot(result, d);
-        }
-        // all conversions precede this decision: a later abrupt completion wins.
-        return js_make_number(infinite ? INFINITY : result);
-    }
-    case JS_BUILTIN_MATH_CLZ32: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        uint32_t n = (uint32_t)js_to_int32(js_get_number(value));
-        return js_make_number(n ? (double)__builtin_clz(n) : 32.0);
-    }
-    case JS_BUILTIN_MATH_FROUND: {
-        JS_ASSIGN_OR_RETURN(value, number(0));
-        return js_make_number((double)(float)js_get_number(value));
-    }
-    default:
-        return ItemError;
-    }
-}
-
-#define JS_MATH_INTRINSIC_BODY(name, op) \
-    JS_INTRINSIC_BODY(name, js_math_intrinsic_with_number(op, args, argc))
-#define JS_MATH_INTRINSIC_BODIES(M) \
-    M(js_intrinsic_math_abs_body, JS_BUILTIN_MATH_ABS) M(js_intrinsic_math_floor_body, JS_BUILTIN_MATH_FLOOR) M(js_intrinsic_math_ceil_body, JS_BUILTIN_MATH_CEIL) M(js_intrinsic_math_round_body, JS_BUILTIN_MATH_ROUND) M(js_intrinsic_math_sqrt_body, JS_BUILTIN_MATH_SQRT) \
-    M(js_intrinsic_math_pow_body, JS_BUILTIN_MATH_POW) M(js_intrinsic_math_min_body, JS_BUILTIN_MATH_MIN) M(js_intrinsic_math_max_body, JS_BUILTIN_MATH_MAX) M(js_intrinsic_math_log_body, JS_BUILTIN_MATH_LOG) M(js_intrinsic_math_log10_body, JS_BUILTIN_MATH_LOG10) \
-    M(js_intrinsic_math_exp_body, JS_BUILTIN_MATH_EXP) M(js_intrinsic_math_sin_body, JS_BUILTIN_MATH_SIN) M(js_intrinsic_math_cos_body, JS_BUILTIN_MATH_COS) M(js_intrinsic_math_tan_body, JS_BUILTIN_MATH_TAN) M(js_intrinsic_math_sign_body, JS_BUILTIN_MATH_SIGN) \
-    M(js_intrinsic_math_trunc_body, JS_BUILTIN_MATH_TRUNC) M(js_intrinsic_math_random_body, JS_BUILTIN_MATH_RANDOM) M(js_intrinsic_math_asin_body, JS_BUILTIN_MATH_ASIN) M(js_intrinsic_math_acos_body, JS_BUILTIN_MATH_ACOS) M(js_intrinsic_math_atan_body, JS_BUILTIN_MATH_ATAN) \
-    M(js_intrinsic_math_atan2_body, JS_BUILTIN_MATH_ATAN2) M(js_intrinsic_math_log2_body, JS_BUILTIN_MATH_LOG2) M(js_intrinsic_math_cbrt_body, JS_BUILTIN_MATH_CBRT) M(js_intrinsic_math_hypot_body, JS_BUILTIN_MATH_HYPOT) M(js_intrinsic_math_clz32_body, JS_BUILTIN_MATH_CLZ32) \
-    M(js_intrinsic_math_imul_body, JS_BUILTIN_MATH_IMUL) M(js_intrinsic_math_fround_body, JS_BUILTIN_MATH_FROUND) M(js_intrinsic_math_sinh_body, JS_BUILTIN_MATH_SINH) M(js_intrinsic_math_cosh_body, JS_BUILTIN_MATH_COSH) M(js_intrinsic_math_tanh_body, JS_BUILTIN_MATH_TANH) \
-    M(js_intrinsic_math_asinh_body, JS_BUILTIN_MATH_ASINH) M(js_intrinsic_math_acosh_body, JS_BUILTIN_MATH_ACOSH) M(js_intrinsic_math_atanh_body, JS_BUILTIN_MATH_ATANH) M(js_intrinsic_math_expm1_body, JS_BUILTIN_MATH_EXPM1) M(js_intrinsic_math_log1p_body, JS_BUILTIN_MATH_LOG1P)
-JS_MATH_INTRINSIC_BODIES(JS_MATH_INTRINSIC_BODY)
-#undef JS_MATH_INTRINSIC_BODIES
-#undef JS_MATH_INTRINSIC_BODY
 
 // =============================================================================
 // Prototype chain support
@@ -27492,7 +18761,7 @@ static Item js_gen_signal(Item value, JsGeneratorSignalKind kind) {
     Rooted<Item> value_root(roots, value);
     Rooted<Item> signal_root(roots, js_array_new(2));
     if (get_type_id(signal_root.get()) != LMD_TYPE_ARRAY) return ItemError;
-    js_array_store_owned(signal_root.get().array, 0, value_root.get());
+    if (!js_array_store_owned(signal_root.get().array, 0, value_root.get())) return ItemError;
     signal_root.get().array->items[1] = js_get_gen_signal_marker(kind);
     return signal_root.get();
 }
@@ -28025,9 +19294,9 @@ extern "C" Item js_async_generator_request(Item generator, int operation, Item v
     }
     request.set(js_array_new(3));
     if (item_is_error(request.get())) return request.get();
-    js_array_store_owned(request.get().array, 0, promise.get());
-    js_array_store_owned(request.get().array, 1, input.get());
-    js_array_store_owned(request.get().array, 2, Item{.item = i2it(operation)});
+    if (!js_array_store_owned(request.get().array, 0, promise.get())) return ItemError;
+    if (!js_array_store_owned(request.get().array, 1, input.get())) return ItemError;
+    if (!js_array_store_owned(request.get().array, 2, Item{.item = i2it(operation)})) return ItemError;
     RuntimeJob job = {};
     job.arguments = request.get();
     job.kind = RUNTIME_JOB_MICROTASK;
@@ -28089,21 +19358,6 @@ static Item js_async_generator_delegate(Item value) {
 #define js_map_iterator_proto_cache (*js_iterator_cache_item(JS_ITERATOR_CACHE_MAP_ITERATOR))
 #define js_set_iterator_proto_cache (*js_iterator_cache_item(JS_ITERATOR_CACHE_SET_ITERATOR))
 #define js_regexp_string_iterator_proto_cache (*js_iterator_cache_item(JS_ITERATOR_CACHE_REGEXP_ITERATOR))
-
-extern "C" void js_iterator_proto_cache_reset(void) {
-    const JsRealmSlotId slots[] = {
-        JS_REALM_SLOT_ITERATOR_PROTOTYPE,
-        JS_REALM_SLOT_ARRAY_ITERATOR_PROTOTYPE,
-        JS_REALM_SLOT_STRING_ITERATOR_PROTOTYPE,
-        JS_REALM_SLOT_MAP_ITERATOR_PROTOTYPE,
-        JS_REALM_SLOT_SET_ITERATOR_PROTOTYPE,
-        JS_REALM_SLOT_REGEXP_ITERATOR_PROTOTYPE,
-    };
-    for (int i = 0; i < (int)(sizeof(slots) / sizeof(slots[0])); i++) {
-        Item* cache = js_realm_slot_existing(&js_runtime_state.realm_slots, slots[i]);
-        if (cache) *cache = (Item){0};
-    }
-}
 
 static Item js_make_iterator_proto(Item* cache, JsBuiltinOwner next_owner,
                                    const char* tag, int tag_len) {
@@ -28491,9 +19745,9 @@ static Item js_get_iterator_record(Item iterable, bool asynchronous) {
     if (item_is_error(method.get())) return method.get();
     record.set(js_array_new(3));
     if (item_is_error(record.get())) return record.get();
-    js_array_store_owned(record.get().array, 0, iterator.get());
-    js_array_store_owned(record.get().array, 1, method.get());
-    js_array_store_owned(record.get().array, 2, Item{.item = b2it(asynchronous && synchronous)});
+    if (!js_array_store_owned(record.get().array, 0, iterator.get())) return ItemError;
+    if (!js_array_store_owned(record.get().array, 1, method.get())) return ItemError;
+    if (!js_array_store_owned(record.get().array, 2, Item{.item = b2it(asynchronous && synchronous)})) return ItemError;
     return record.get();
 }
 
@@ -28715,7 +19969,7 @@ extern "C" Item js_iterator_step(Item iterator) {
             if (kind == 2) {
                 temp_root.set(js_array_new(2));
                 temp_root.get().array->items[0] = (Item){.item = i2it(idx)};
-                js_array_store_owned(temp_root.get().array, 1, result_root.get());
+                if (!js_array_store_owned(temp_root.get().array, 1, result_root.get())) return ItemError;
                 return temp_root.get();
             }
             return result_root.get();
@@ -31175,7 +22429,7 @@ static Item js_promise_handle_element(Item counter_obj, Item index_item, Item re
     int idx = (int)it2i(index_item);
     if (get_type_id(values_root.get()) == LMD_TYPE_ARRAY &&
             idx < values_root.get().array->length) {
-        js_array_store_owned(values_root.get().array, idx, stored_root.get());
+        if (!js_array_store_owned(values_root.get().array, idx, stored_root.get())) return ItemError;
     }
     int remaining = (int)it2i(js_get_key_default(counter_root.get(),
         js_name_item("remaining", 9))) - 1;
@@ -31510,12 +22764,7 @@ extern "C" void js_module_register(Item specifier, Item namespace_obj) {
     String* spec = it2s(specifier);
     if (!spec) return;
     Runtime* runtime = context ? context->runtime : NULL;
-    ModuleDescriptor* module = js_module_find(specifier);
-    if (!module) {
-        module_register_loading_with_namespace_ops_for_runtime(
-            runtime, spec->chars, "js", NULL);
-        module = js_module_find(specifier);
-    }
+    ModuleDescriptor* module = module_get_or_load_for_runtime(runtime, spec->chars, "js", NULL, NULL);
     if (!module) {
         log_error("module: failed to allocate descriptor for '%s'", spec->chars);
         return;
@@ -31955,13 +23204,13 @@ static Item js_async_hook_at(int64_t index) {
 }
 
 static bool js_async_hook_is_enabled(Item hook) {
-    Item enabled = js_get_key_default(hook, js_async_hooks_key("__lambda_async_hook_enabled__"));
+    Item enabled = js_get_key_default(hook, js_name_item("__lambda_async_hook_enabled__"));
     return get_type_id(enabled) == LMD_TYPE_BOOL && it2b(enabled);
 }
 
 static void js_async_hooks_emit_event(const char* name, int name_len,
         Item* args, int argc) {
-    Item callback_key = js_async_hooks_key("__lambda_async_hook_callbacks__");
+    Item callback_key = js_name_item("__lambda_async_hook_callbacks__");
     Item event_key = js_name_item(name, name_len);
     int64_t hook_count = root_vector_count(&js_async_hook_values);
     for (int64_t i = 0; i < hook_count; i++) {
@@ -31980,7 +23229,7 @@ static void js_async_hooks_emit_destroy_id(int64_t async_id) {
 }
 
 static int64_t js_async_resource_id(Item resource) {
-    Item id = js_get_key_default(resource, js_async_hooks_key("__lambda_async_id__"));
+    Item id = js_get_key_default(resource, js_name_item("__lambda_async_id__"));
     if (get_type_id(id) == LMD_TYPE_INT) return it2i(id);
     return 1;
 }
@@ -31990,7 +23239,7 @@ static bool js_async_resource_has_id(Item resource, int64_t* out_id) {
         get_type_id(resource) == LMD_TYPE_UNDEFINED) {
         return false;
     }
-    Item id = js_get_key_default(resource, js_async_hooks_key("__lambda_async_id__"));
+    Item id = js_get_key_default(resource, js_name_item("__lambda_async_id__"));
     if (get_type_id(id) != LMD_TYPE_INT) return false;
     *out_id = it2i(id);
     return true;
@@ -32017,10 +23266,10 @@ extern "C" Item js_async_hooks_stamp_resource(Item resource, const char* type_ch
     Item type = js_name_item(type_chars, type_len);
     int64_t async_id = js_async_hooks_next_id++;
     int64_t trigger_id = js_async_resource_id(js_async_hooks_get_current_resource());
-    js_set_key_default(resource, js_async_hooks_key("type"), type);
-    js_set_key_default(resource, js_async_hooks_key("__lambda_async_id__"), (Item){.item = i2it(async_id)});
-    js_set_key_default(resource, js_async_hooks_key("__lambda_trigger_async_id__"), (Item){.item = i2it(trigger_id)});
-    js_set_key_default(resource, js_async_hooks_key("__lambda_async_resource_destroyed__"), (Item){.item = b2it(false)});
+    js_set_key_default(resource, js_name_item("type"), type);
+    js_set_key_default(resource, js_name_item("__lambda_async_id__"), (Item){.item = i2it(async_id)});
+    js_set_key_default(resource, js_name_item("__lambda_trigger_async_id__"), (Item){.item = i2it(trigger_id)});
+    js_set_key_default(resource, js_name_item("__lambda_async_resource_destroyed__"), (Item){.item = b2it(false)});
     js_async_hooks_stamp_id_symbols(resource, async_id, trigger_id);
     js_async_hooks_emit_init(async_id, type, trigger_id, resource);
     node_trace_events_emit_async_hooks_init(type_chars, type_len, async_id, trigger_id);
@@ -32050,7 +23299,7 @@ static void js_async_resource_emit_destroy(Item resource) {
         get_type_id(resource) == LMD_TYPE_UNDEFINED) {
         return;
     }
-    Item destroyed_key = js_async_hooks_key("__lambda_async_resource_destroyed__");
+    Item destroyed_key = js_name_item("__lambda_async_resource_destroyed__");
     Item destroyed = js_get_key_default(resource, destroyed_key);
     if (get_type_id(destroyed) == LMD_TYPE_BOOL && it2b(destroyed)) return;
     js_set_key_default(resource, destroyed_key, (Item){.item = b2it(true)});
@@ -32068,7 +23317,7 @@ static bool js_async_hooks_is_gc_tracker(Item resource) {
         get_type_id(resource) == LMD_TYPE_UNDEFINED) {
         return false;
     }
-    Item type = js_get_key_default(resource, js_async_hooks_key("type"));
+    Item type = js_get_key_default(resource, js_name_item("type"));
     if (get_type_id(type) != LMD_TYPE_STRING) return false;
     String* type_str = it2s(type);
     return type_str && type_str->len == 27 &&
@@ -32234,13 +23483,13 @@ static void js_cc_init_from_env(void) {
 
 static Item js_cc_result(int status, const char* directory, const char* message) {
     Item result = js_new_object();
-    js_set_key_default(result, js_cc_key("status"), (Item){.item = i2it(status)});
+    js_set_key_default(result, js_name_item("status"), (Item){.item = i2it(status)});
     if (directory && directory[0]) {
-        js_set_key_default(result, js_cc_key("directory"),
+        js_set_key_default(result, js_name_item("directory"),
             js_name_item(directory, strlen(directory)));
     }
     if (message && message[0]) {
-        js_set_key_default(result, js_cc_key("message"), js_name_item(message, strlen(message)));
+        js_set_key_default(result, js_name_item("message"), js_name_item(message, strlen(message)));
     }
     return result;
 }
@@ -32266,7 +23515,7 @@ extern "C" Item js_module_enable_compile_cache(Item arg) {
     if (get_type_id(arg) == LMD_TYPE_STRING) {
         js_cc_get_string(arg, dir, (int)sizeof(dir));
     } else if (js_cc_is_object(arg)) {
-        Item directory = js_get_key_default(arg, js_cc_key("directory"));
+        Item directory = js_get_key_default(arg, js_name_item("directory"));
         if (!js_is_nullish(directory)) {
             if (get_type_id(directory) != LMD_TYPE_STRING) {
                 return js_throw_invalid_arg_type("options.directory", "string", directory);
@@ -32365,12 +23614,12 @@ extern "C" Item js_get_node_module_namespace(void) {
 #undef JS_MODULE_METHODS
         constants_root.set(js_new_object());
         status_root.set(js_new_object());
-        js_set_key_default(status_root.get(), js_cc_key("FAILED"), (Item){.item = i2it(0)});
-        js_set_key_default(status_root.get(), js_cc_key("ENABLED"), (Item){.item = i2it(1)});
-        js_set_key_default(status_root.get(), js_cc_key("ALREADY_ENABLED"), (Item){.item = i2it(2)});
-        js_set_key_default(status_root.get(), js_cc_key("DISABLED"), (Item){.item = i2it(3)});
-        js_set_key_default(constants_root.get(), js_cc_key("compileCacheStatus"), status_root.get());
-        js_set_key_default(*namespace_item, js_cc_key("constants"), constants_root.get());
+        js_set_key_default(status_root.get(), js_name_item("FAILED"), (Item){.item = i2it(0)});
+        js_set_key_default(status_root.get(), js_name_item("ENABLED"), (Item){.item = i2it(1)});
+        js_set_key_default(status_root.get(), js_name_item("ALREADY_ENABLED"), (Item){.item = i2it(2)});
+        js_set_key_default(status_root.get(), js_name_item("DISABLED"), (Item){.item = i2it(3)});
+        js_set_key_default(constants_root.get(), js_name_item("compileCacheStatus"), status_root.get());
+        js_set_key_default(*namespace_item, js_name_item("constants"), constants_root.get());
         // Module constructor stub
         js_set_key_cstr(*namespace_item, "Module", *namespace_item);
         // default export is the module object itself
@@ -32850,7 +24099,15 @@ void js_weak_state_destroy(JsRuntimeState* owner) {
     mem_free(state); owner->weak_lifetimes = NULL;
 }
 
-Item js_weak_method_with_ops(int operation, Item receiver, Item* args, int count, const JsCollectionOps* supplied) {
+#define JS_INSTANTIATE_WEAK(op) \
+    template Item js_weak_method_with_ops<JS_BUILTIN_##op>(Item, Item*, int, const JsCollectionOps*);
+JS_INSTANTIATE_WEAK(WEAKREF_DEREF)
+JS_INSTANTIATE_WEAK(FINALIZATION_REGISTER)
+JS_INSTANTIATE_WEAK(FINALIZATION_UNREGISTER)
+#undef JS_INSTANTIATE_WEAK
+
+template<JsBuiltinId operation>
+Item js_weak_method_with_ops(Item receiver, Item* args, int count, const JsCollectionOps* supplied) {
     const JsCollectionOps* ops = supplied ? supplied : &js_collection_default_ops;
     JsWeakData* data = js_weak_data(receiver);
     bool deref = operation == JS_BUILTIN_WEAKREF_DEREF;
@@ -32938,14 +24195,14 @@ static Item js_weak_new(bool registry, Item input) {
 extern "C" Item js_weakref_new(Item target) { return js_weak_new(false, target); }
 extern "C" Item js_finalization_registry_new(Item callback) { return js_weak_new(true, callback); }
 extern "C" Item js_weakref_deref(Item receiver) {
-    return js_weak_method_with_ops(JS_BUILTIN_WEAKREF_DEREF, receiver, NULL, 0, NULL);
+    return js_weak_method_with_ops<JS_BUILTIN_WEAKREF_DEREF>(receiver, NULL, 0, NULL);
 }
 extern "C" Item js_finalization_registry_register(Item receiver, Item target, Item holdings, Item token, int count) {
     Item args[] = {target, holdings, token};
-    return js_weak_method_with_ops(JS_BUILTIN_FINALIZATION_REGISTER, receiver, args, count, NULL);
+    return js_weak_method_with_ops<JS_BUILTIN_FINALIZATION_REGISTER>(receiver, args, count, NULL);
 }
 extern "C" Item js_finalization_registry_unregister(Item receiver, Item token) {
-    return js_weak_method_with_ops(JS_BUILTIN_FINALIZATION_UNREGISTER, receiver, &token, 1, NULL);
+    return js_weak_method_with_ops<JS_BUILTIN_FINALIZATION_UNREGISTER>(receiver, &token, 1, NULL);
 }
 
 // new WeakMap(iterable) / new WeakSet(iterable) — validate adder is callable
@@ -32964,41 +24221,3 @@ JS_FORWARD_ITEM(js_weakset_new_with_iter, (Item iterable), js_weak_collection_ne
     (iterable, false))
 
 // Public collection type checks (for instanceof)
-
-
-// =============================================================================
-// Deep batch reset: clear ALL stale state that references pool-allocated data.
-// Called by js_batch_reset() to prevent dangling pointers after pool destruction.
-// =============================================================================
-void js_deep_batch_reset() {
-    // Generators and async activations (JSCU9/JSCU10) are GC-owned carriers
-    // reclaimed with the old heap; the heap finalizer frees their
-    // continuations, so no table walk is needed.
-    js_runtime_state.promises.pending_count = 0;
-    js_runtime_state.promises.live_count = 0;
-    js_runtime_state.promises.peak_live_count = 0;
-    js_domain_current = (Item){0};
-    root_vector_clear(&js_domain_stack_state);
-    if (js_runtime_state.async_hooks) {
-        js_runtime_state.async_hooks->root_resource = (Item){0};
-        js_runtime_state.async_hooks->current_resource = (Item){0};
-        js_runtime_state.async_hooks->next_id = 2;
-        root_vector_clear(&js_runtime_state.async_hooks->hooks);
-        root_vector_clear(&js_runtime_state.async_hooks->pending_destroy_resources);
-    }
-    js_reset_transient_call_state();
-    // generator proto caches point into old heap — clear only existing realm
-    // slots; reset itself must not materialize the lazy cache entries.
-    const JsRealmSlotId iterator_slots[] = {
-        JS_REALM_SLOT_GENERATOR_PROTO_DEPTH2,
-        JS_REALM_SLOT_ASYNC_GENERATOR_PROTO_DEPTH2,
-        JS_REALM_SLOT_ASYNC_ITERATOR_PROTOTYPE,
-    };
-    for (int i = 0; i < (int)(sizeof(iterator_slots) / sizeof(iterator_slots[0])); i++) {
-        Item* cache = js_realm_slot_existing(&js_runtime_state.realm_slots,
-            iterator_slots[i]);
-        if (cache) *cache = (Item){0};
-    }
-    js_generator_callee_proto = (Item){0};
-    js_current_private_home_class = (Item){0};
-}

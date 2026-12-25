@@ -24,6 +24,10 @@ struct JsEventLoopState;
 // =============================================================================
 
 void js_event_loop_init(void);
+bool js_event_loop_in_callback(void);
+// Only an outer source entry may install or drain this turn's queues.
+bool js_event_loop_begin_script_turn(bool outermost);
+Item js_microtask_checkpoint_result(void);
 // Attach Lambda's scheduler after a JS import activates the shared membrane
 // without resetting queues or timers belonging to the current JS turn.
 void js_event_loop_attach_lambda_scheduler(void);
@@ -32,7 +36,7 @@ int  js_event_loop_drain(void);
 Item js_event_loop_drain_result(bool keep_intervals);
 // Complete one headless script turn, including the render checkpoint and rAFs.
 // Host-driven documents retain ownership of this cadence and only flush microtasks.
-void js_event_loop_drain_script_turn(bool has_dom_document, bool drain_timers);
+Item js_event_loop_drain_script_turn(bool has_dom_document, bool drain_timers);
 bool js_event_loop_has_refed_handles(void);
 // Bounded non-blocking pump (fires ready timers + microtasks, no watchdog wait).
 void js_event_loop_pump_nowait(void);
@@ -95,9 +99,7 @@ Item js_timer_normalize_handler(Item handler, Item (*to_string)(Item),
 Item js_schedule_timer(Item callback, Item delay, Item args_array,
     bool has_args, bool is_interval, bool numeric_handle);
 Item js_setTimeout(Item callback, Item delay);
-Item js_setTimeout_args(Item callback, Item delay, Item args_array);
 Item js_setInterval(Item callback, Item delay);
-Item js_setInterval_args(Item callback, Item delay, Item args_array);
 void js_clearTimeout(Item timer_id);
 void js_clearInterval(Item timer_id);
 void js_event_loop_cancel_document_timers(void* dom_doc);

@@ -118,7 +118,14 @@ typedef enum {
     JS_SHAPE_SLOT_DELETED  = 1,
     JS_SHAPE_SLOT_DATA     = 2,
     JS_SHAPE_SLOT_ACCESSOR = 3,
+    JS_SHAPE_SLOT_DEFER    = 4, // resolve the backing before exposing a result
 } JsShapeSlotStatus;
+
+// D3.4.3. The caller validates the resolved field on the current shape.
+// No callback or allocation can intervene between resolution and use.
+Item js_read_resolved_data(void* data, ShapeEntry* field);
+bool js_store_resolved_data(Map* map, Item name, ShapeEntry* field, Item value,
+    bool preserve_storage, bool notify);
 
 JsShapeSlotStatus js_own_shape_slot_status(Item object,
                                             const char* name,
@@ -272,6 +279,19 @@ static inline bool js_pd_is_configurable(const JsPropertyDescriptor* d) {
 static inline void js_pd_set_configurable(JsPropertyDescriptor* d, bool b) {
     if (b) d->flags2 |= 0x01u; else d->flags2 &= (uint8_t)~0x01u;
 }
+
+// Integer-indexed exotic properties cannot be accessors or lose attributes.
+static inline bool js_pd_allows_typed_index(const JsPropertyDescriptor* pd) {
+    return !js_pd_is_accessor(pd) &&
+        (!(pd->flags & JS_PD_HAS_CONFIGURABLE) || js_pd_is_configurable(pd)) &&
+        (!(pd->flags & JS_PD_HAS_ENUMERABLE) || (pd->flags & JS_PD_ENUMERABLE)) &&
+        (!(pd->flags & JS_PD_HAS_WRITABLE) || (pd->flags & JS_PD_WRITABLE));
+}
+
+bool js_descriptor_compatible(bool extensible, const JsPropertyDescriptor* update,
+    const JsPropertyDescriptor* current, bool (*same_value)(Item, Item));
+Item js_validate_and_apply_property_descriptor(Item obj, Item key, Item descriptor, bool new_virtual);
+Item js_define_property_reject_false_type_error(const char* message);
 
 // Synthesize an own descriptor for Map, Function, or Array companion storage.
 bool js_get_own_property_descriptor(Item object,

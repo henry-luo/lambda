@@ -147,7 +147,6 @@ bool js_props_query_configurable(Map* m, ShapeEntry* se,
 // the appropriate Map* + ShapeEntry* internally before delegating to the
 // Map*-based helpers above. Use these at sites that operate on a generic
 // `Item obj` to avoid manual MAP/FUNC dispatch.
-bool js_props_obj_query_enumerable(Item obj, const char* name, int name_len);
 bool js_props_obj_query_writable(Item obj, const char* name, int name_len);
 bool js_props_obj_query_configurable(Item obj, const char* name, int name_len);
 

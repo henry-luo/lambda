@@ -2,12 +2,11 @@
 
 enum { MVP_LMD_CAPSULE_OWNER = 0x4d56504c, MVP_LMD_DYNAMIC_OWNER = 0x4d564459,
     MVP_LMD_MODULE_OWNER = 0x4d564d4f, MVP_LMD_REGEXP_OWNER = 0x4d565245 };
-#include "../../lambda-data.hpp"
+#include "../js_realm.hpp"
+#include "../js_array_edits.h"
 
 struct MvpLmdProgram;
 struct MvpLmdRegExpAccessor;
-bool mvp_lmd_regexp_intrinsic(Item receiver, Item argument, int operation, Item* result,
-    Item second = Item{.item = ITEM_JS_UNDEFINED});
 struct JsRegexpLastMatch;
 struct JsArrayOps;
 struct JsStaticLiteralRecipe;
@@ -95,6 +94,7 @@ struct MvpLmdCallable : Function {
 static_assert(sizeof(MvpLmdCallable) == sizeof(Function) + 4 * sizeof(void*),
     "the optional home slot must fit the existing callable padding");
 typedef Item (*MvpLmdNativeEntry)(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
+MvpLmdNativeEntry mvp_lmd_math_entry(int id);
 struct MvpLmdNativeCallable : MvpLmdCallable { void* state; NameRef source_name; uint8_t compact_kind; };
 extern const TypeNominalExtension mvp_lmd_plain_extension;
 extern const TypeNominalExtension mvp_lmd_class_extension;
@@ -109,13 +109,7 @@ static inline bool mvp_lmd_foreign_candidate(Item value, bool lambda_reads = fal
         return !nominal || (nominal->extension != &mvp_lmd_plain_extension &&
             nominal->extension != &mvp_lmd_class_extension);
     }
-    if (type == LMD_TYPE_ARRAY) {
-        // host arrays carry their prototype/descriptor owner in the existing
-        // companion map; MVP arrays keep their ordinary shape dispatch.
-        Map* properties = js_array_props(value.array);
-        TypeMap* shape = properties ? (TypeMap*)properties->type : NULL;
-        return shape && shape->js_meta && !shape->nominal;
-    }
+    if (type == LMD_TYPE_ARRAY) return js_array_has_host_properties(value.array);
     if (type == LMD_TYPE_FUNC) return value.function->entry_abi == FN_ENTRY_ABI_JS_FUNCTION ||
         (value.function->entry_abi == FN_ENTRY_ABI_MVP_LMD && value.function->requires_runtime_context &&
             ((MvpLmdCallable*)value.function)->foreign_properties);
@@ -246,33 +240,8 @@ struct MvpLmdLibraryState {
     Item* atomics_value;        // optional namespace in a registered program slot
     MvpLmdLibraryState* default_realm; // unstamped native arrays belong to this realm
 };
-enum MvpLmdInternalName {
-    LMD_INTERNAL_PROTOTYPE, LMD_INTERNAL_EXTENSIBLE, LMD_INTERNAL_PRIMITIVE,
-    LMD_INTERNAL_DATE, LMD_INTERNAL_ERROR, LMD_INTERNAL_ARGUMENTS,
-    LMD_INTERNAL_REGEXP_SOURCE, LMD_INTERNAL_REGEXP_FLAGS,
-    LMD_INTERNAL_REGEXP_ITERATOR, LMD_INTERNAL_REGEXP_ITERATOR_STRING,
-    LMD_INTERNAL_REGEXP_ITERATOR_GLOBAL, LMD_INTERNAL_REGEXP_ITERATOR_UNICODE,
-    LMD_INTERNAL_REGEXP_ITERATOR_DONE, LMD_INTERNAL_ITERATOR_NEXT,
-    LMD_INTERNAL_CUSTOM_ELEMENT_NAME, LMD_INTERNAL_URL,
-    LMD_INTERNAL_PERFORMANCE_OBSERVER, LMD_INTERNAL_PERFORMANCE_ENTRY_LIST,
-    LMD_INTERNAL_READABLE_STREAM,
-    LMD_INTERNAL_DOCUMENT_LOCATION, LMD_INTERNAL_LOCATION_DOCUMENT,
-    LMD_INTERNAL_NAME_COUNT
-};
-NameRef mvp_lmd_internal_name(MvpLmdInternalName name);
 extern __thread MvpLmdLibraryState* mvp_lmd_foreign_library;
-class MvpLmdRealmScope {
-    MvpLmdLibraryState* previous;
-    MvpLmdLibraryState* foreign;
-    MvpLmdLibraryState* current;
-    void* previous_promise_context = NULL;
-public:
-    explicit MvpLmdRealmScope(MvpLmdProgram* program, bool native_realm = false);
-    ~MvpLmdRealmScope();
-    Item complete(Item result, bool force_error_payload = false);
-};
 Item mvp_lmd_library_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state);
-Item mvp_lmd_realm_intrinsic(const char* name, size_t length);
 Runtime* mvp_lmd_prepare_module_realm(void* owner);
 Item mvp_lmd_structured_clone(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
 Item mvp_lmd_library_class_adopt(MvpLmdClass* cls, Item* slots, Item constructor);
@@ -291,7 +260,6 @@ Item mvp_lmd_date_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state);
 Item mvp_lmd_typed_array_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state);
 bool mvp_lmd_typed_array_index(Item owner, Item key, double* index);
 Item mvp_lmd_typed_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver);
-Item mvp_lmd_typed_array_store(Item owner, double index, Item value);
 Item mvp_lmd_generator_call(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
 Item mvp_lmd_generator_resume(MvpLmdProgram*, Item receiver, Item value, int operation);
 Item mvp_lmd_generator_create_ast(MvpLmdProgram*, Item internal, Item wrapper,
@@ -314,7 +282,6 @@ Item mvp_lmd_function_realm(Item function, MvpLmdProgram** program);
 Item mvp_lmd_constructor_prototype(Item target, Item intrinsic);
 Item mvp_lmd_host_task(Item callback, Item receiver, Item arguments);
 MvpLmdLibraryState* mvp_lmd_program_library(MvpLmdProgram* program = NULL);
-const char* mvp_lmd_program_reference(MvpLmdProgram* program);
 struct MvpLmdBuiltinMethod { const char* name; TypeId owner; int id; uint8_t arity = 1; };
 extern const MvpLmdBuiltinMethod mvp_lmd_builtin_methods[];
 extern const int mvp_lmd_builtin_method_count;
@@ -356,7 +323,6 @@ Item mvp_lmd_proxy_invoke(Item owner, Item receiver, Item* args, int64_t count, 
 Item mvp_lmd_proxy_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state);
 Item mvp_lmd_proxy_project(Item owner, int64_t projection);
 Item mvp_lmd_project_keys(Item owner, Item keys, int64_t projection);
-bool mvp_lmd_descriptor_compatible(bool extensible, const JsPropertyDescriptor* update, const JsPropertyDescriptor* current);
 extern "C" bool js_promise_is(Item promise);
 struct JsSourceModuleRecord;
 JsSourceModuleRecord* js_module_namespace_record(Item object);
@@ -369,7 +335,6 @@ Map* mvp_lmd_property_map(Item object, bool writing = false, bool numeric_attrib
 Map* mvp_lmd_private_slot_map(Item object);
 Item mvp_lmd_array_own_item(Array* array, int64_t index);
 Item mvp_lmd_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver);
-extern "C" Item mvp_lmd_array_index_property(Item owner, int64_t index, Item value, int64_t operation);
 Item mvp_lmd_object_create(MvpLmdProgram* program, Item prototype);
 extern "C" Item mvp_lmd_object_from_constructor(Item new_target, MvpLmdClass* fallback,
     int64_t source_layout = 0);
@@ -400,7 +365,9 @@ enum MvpLmdMethod { LMD_METHOD_FILL = 9, LMD_METHOD_PUSH, LMD_METHOD_POP,
     LMD_METHOD_TRIM_END, LMD_METHOD_CODE_POINT_AT, LMD_METHOD_STRING_AT, LMD_METHOD_STRING_INCLUDES,
     LMD_METHOD_PAD_END, LMD_METHOD_STRING_LAST_INDEX_OF,
     LMD_METHOD_FLAT_MAP, LMD_METHOD_FIND_LAST, LMD_METHOD_FIND_LAST_INDEX, LMD_METHOD_SEARCH, LMD_METHOD_MATCH_ALL,
-    LMD_METHOD_COPY_WITHIN, LMD_METHOD_TO_SORTED, LMD_METHOD_TO_SPLICED, LMD_METHOD_WITH,
+#define LMD_ARRAY_EDIT_ID(id, token, name, arity) LMD_METHOD_##id,
+    JS_ARRAY_EDITS(LMD_ARRAY_EDIT_ID)
+#undef LMD_ARRAY_EDIT_ID
     LMD_METHOD_STRING_NORMALIZE, LMD_METHOD_STRING_LOCALE_COMPARE, LMD_METHOD_STRING_IS_WELL_FORMED, LMD_METHOD_STRING_TO_WELL_FORMED,
     LMD_METHOD_STRING_ANCHOR, LMD_METHOD_STRING_BIG, LMD_METHOD_STRING_BLINK, LMD_METHOD_STRING_BOLD,
     LMD_METHOD_STRING_FIXED, LMD_METHOD_STRING_FONTCOLOR, LMD_METHOD_STRING_FONTSIZE, LMD_METHOD_STRING_ITALICS,
@@ -413,13 +380,6 @@ static inline bool mvp_lmd_array_visit_method(int method) {
         method == LMD_METHOD_FLAT_MAP || method == LMD_METHOD_FIND_LAST || method == LMD_METHOD_FIND_LAST_INDEX;
 }
 enum MvpLmdStringRead { LMD_STRING_INDEX, LMD_STRING_CHAR, LMD_STRING_CODE, LMD_STRING_FROM_CODE, LMD_STRING_FROM_POINT };
-enum MvpLmdProperty { LMD_PROP_GET, LMD_PROP_CALLEE, LMD_PROP_SET, LMD_PROP_DELETE,
-    LMD_PROP_OWN, LMD_PROP_HAS, LMD_PROP_KEYS, LMD_PROP_VALUES, LMD_PROP_ENTRIES,
-    LMD_PROP_INITIALIZE, LMD_PROP_CREATE_DATA, LMD_PROP_PRESENT,
-    LMD_PROP_GET_BINDING, // GetBindingValue: absent properties raise ReferenceError.
-    LMD_PROP_STRICT = 256,
-    // operation-local proof: no indexed descriptors or inherited indices; writable length/extensible for edits.
-    LMD_PROP_OWN_STORAGE = 512, LMD_PROP_NON_ENUMERABLE = 1024 };
 int mvp_lmd_builtin_method(String* key, TypeId owner = LMD_TYPE_MAP);
 TypeId mvp_lmd_method_owner(int method);
 
@@ -430,13 +390,10 @@ const JsTemplateObjectOps* mvp_lmd_template_object_ops();
 Item mvp_lmd_function_set_name(Item function, Item key, int64_t prefix);
 Item mvp_lmd_fail(int64_t kind, int64_t site, const char* detail = NULL);
 Item mvp_lmd_execution_interrupt_status(void);
-double mvp_lmd_string_to_number(String* string);
-double mvp_lmd_parse_number(String* string, int64_t prefix);
 Item mvp_lmd_number_to_string(double value);
 Item mvp_lmd_number_to_radix_string(double value, double radix);
 Item mvp_lmd_primitive_to_string(Item value, int64_t library_objects = 1);
 Item mvp_lmd_primitive_to_number(Item value, int64_t explicit_number = 0);
-void mvp_lmd_numeric_string_span(String* string, const char** bytes, size_t* length);
 Item mvp_lmd_to_primitive(Item value, int64_t hint, int64_t library_objects = 1);
 Item mvp_lmd_caught_value(MvpLmdLibraryState* state, Item error);
 Item mvp_lmd_generator_park(Item value, int64_t kind);
@@ -467,7 +424,6 @@ Item mvp_lmd_array_method_value(MvpLmdProgram* program, Item owner, Item name, i
 Item mvp_lmd_property_read(MvpLmdProgram* program, Item owner, Item name, int64_t callee);
 Item mvp_lmd_bigint_binary(Item left, Item right, int64_t operation);
 Item mvp_lmd_bigint_to_string(Item value, double radix);
-double mvp_lmd_parse_integer(String* value, int64_t radix);
 Item mvp_lmd_number_to_fixed(double value, double digits);
 Item mvp_lmd_string_concat(Item left, Item right);
 int64_t mvp_lmd_string_compare(Item left, Item right);
@@ -492,6 +448,10 @@ MvpLmdRegExp* mvp_lmd_regexp_record(Item value, MvpLmdLibraryState* state);
 Item mvp_lmd_regexp_string_method(MvpLmdLibraryState* state, Item source, Item pattern,
     Item replacement, int64_t replace);
 Item mvp_lmd_array_resize(Item owner, int64_t length);
+#define LMD_ARRAY_EDIT_DECL(id, token, name, arity) \
+    Item mvp_lmd_array_##token(Item owner, Item* args, int64_t count);
+JS_ARRAY_EDITS(LMD_ARRAY_EDIT_DECL)
+#undef LMD_ARRAY_EDIT_DECL
 Item mvp_lmd_array_edit(Item owner, Item* args, int64_t count, int64_t method);
 Item mvp_lmd_array_visit(Item owner, Item* args, int64_t count, int64_t method);
 Item mvp_lmd_for_in_keys(Item owner);
@@ -511,9 +471,6 @@ Item mvp_lmd_object_new(TypeMap* shape, int64_t collection);
 Item mvp_lmd_property_get(Item owner, Item name, int64_t callee);
 // mutation helpers borrow caller-rooted Items and stable scalar homes through the complete call.
 Item mvp_lmd_property_set(Item owner, Item name, Item value);
-bool mvp_lmd_store_named_data(Map*, Item name, ShapeEntry*, Item value, bool widen);
-Item mvp_lmd_read_named_data(Map*, ShapeEntry*);
-Item mvp_lmd_property_delete(Item owner, Item name);
 Item mvp_lmd_property_has(Item owner, Item name, int64_t inherited);
 Item mvp_lmd_object_project(Item owner, int64_t projection);
 Item mvp_lmd_object_copy(Item target, Item source, int64_t assign, Item excluded = ItemNull);
@@ -530,7 +487,6 @@ Item mvp_lmd_callback_call(Item callee, Item receiver, Item* arguments, int argc
 Item mvp_lmd_function_home(Item function, int64_t constructor);
 Item mvp_lmd_class_super(Item function, int64_t constructor);
 Item mvp_lmd_get_prototype(Item object);
-Item mvp_lmd_set_prototype(Item object, Item prototype);
 Item mvp_lmd_object_extensible(Item object, int64_t prevent);
 Item mvp_lmd_constructor_result(Item value, Item receiver, int64_t derived);
 Item mvp_lmd_instanceof(Item value, Item constructor, int64_t ordinary = 0);

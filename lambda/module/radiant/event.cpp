@@ -59,7 +59,8 @@
 #include "../../dom/dom_events.h" // dom_dispatch_event + native event factories
 #include "../../dom/dom_history.h"
 #include "../../js/js_runtime.h"   // js_new_object / js_set_key_default / js_array_new / js_array_push
-#include "../../js/js_runtime_state.hpp"
+#include "../../js/js_context.hpp"
+#include "../../js/js_class.h"
 #include "../../js/js_event_loop.h"
 #include "../../dom/dom_platform.h"
 #include "../../dom/dom_observers.h"
@@ -4377,7 +4378,7 @@ bool radiant_focus_element(DomDocument* doc, View* target) {
     // allocate and dispatch while that retained context owns the thread.
     if (!runtime_context_bind_retained(runtime, focus_ctx)) return false;
     input_context = nullptr;
-    if (js_runtime_state_for(focus_ctx) && !js_runtime_state_init(focus_ctx)) {
+    if (!js_context_bind_if_present(focus_ctx)) {
         input_context = saved_input_ctx;
         return false;
     }
@@ -4398,7 +4399,7 @@ static bool event_document_has_js_runtime(EventContext* evcon) {
     // A direct `lambda.exe js --document` evaluation owns a JS context before
     // the loader can retain it on the document. It is still a real live DOM
     // realm for synchronous re-entry such as execCommand's post-action input.
-    return document && context && js_runtime_state_for(context) &&
+    return document && context && js_context_present(context) &&
         dom_get_document() == document;
 }
 
@@ -8108,7 +8109,7 @@ static bool radiant_js_ctx_enter(JsCtxScope* s, EventContext* evcon) {
     // A queued callback may change the DOM immediately before dispatching a
     // custom event. Its records belong to that callback turn and must survive
     // until the nested dispatch scope reconciles them.
-    if (!s->nested_execution && !js_runtime_state.event_loop->callback_running) {
+    if (!s->nested_execution && !js_event_loop_in_callback()) {
         dom_js_mutation_reset_records(s->doc);
     }
     s->active = true;

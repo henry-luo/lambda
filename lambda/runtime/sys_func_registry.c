@@ -113,8 +113,6 @@ extern Item js_get_lexical_this_binding(void);
 
 extern void js_mark_derived_constructor_func(Item fn_item);
 extern void js_set_function_home_class(Item fn_item, Item home_class);
-extern Item js_call(Item func_item, Item this_val, Item* args, int arg_count,
-                    uint64_t* result_home, bool args_prerooted);
 extern Item js_setImmediate_with_args(Item callback, Item args_array);
 
 // Symbol key check for typed array P9 guard (js_runtime.cpp)
@@ -1762,15 +1760,6 @@ const int sys_func_def_count = SYS_FUNC_DEF_COUNT;
 
 // imported unary boxed constraint bridge
 extern Item fn_call_boxed_1_into(void* fp, Item a, uint64_t* result_home);
-extern Item js_call_export_0_into(Function* function, uint64_t* result_home);
-extern Item js_call_export_1_into(Function* function, Item a, uint64_t* result_home);
-extern Item js_call_export_2_into(Function* function, Item a, Item b, uint64_t* result_home);
-extern Item js_call_export_3_into(Function* function, Item a, Item b, Item c, uint64_t* result_home);
-extern Item js_call_export_4_into(Function* function, Item a, Item b, Item c, Item d, uint64_t* result_home);
-extern Item js_call_export_5_into(Function* function, Item a, Item b, Item c, Item d, Item e, uint64_t* result_home);
-extern Item js_call_export_6_into(Function* function, Item a, Item b, Item c, Item d, Item e, Item f, uint64_t* result_home);
-extern Item js_call_export_7_into(Function* function, Item a, Item b, Item c, Item d, Item e, Item f, Item g, uint64_t* result_home);
-extern Item js_call_export_8_into(Function* function, Item a, Item b, Item c, Item d, Item e, Item f, Item g, Item h, uint64_t* result_home);
 extern Item fn_call_into(Function* fn, List* args, uint64_t* result_home);
 extern Item fn_call1_into(Function* fn, Item a, uint64_t* result_home);
 extern Item fn_call2_into(Function* fn, Item a, Item b, uint64_t* result_home);
@@ -3315,9 +3304,7 @@ JitImport jit_runtime_imports[] = {
     {"js_promise_resolve", FPTR(js_promise_resolve)},
     {"js_promise_reject", FPTR(js_promise_reject)},
     {"js_setTimeout", FPTR(js_setTimeout)},
-    {"js_setTimeout_args", FPTR(js_setTimeout_args)},
     {"js_setInterval", FPTR(js_setInterval)},
-    {"js_setInterval_args", FPTR(js_setInterval_args)},
     {"js_clearTimeout", FPTR(js_clearTimeout), JIT_IMPORT_VOID_PRESERVES},
     {"js_clearInterval", FPTR(js_clearInterval), JIT_IMPORT_VOID_PRESERVES},
     {"js_setImmediate", FPTR(js_setImmediate)},

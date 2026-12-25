@@ -17,6 +17,296 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="js-node-provider-20261225"></a>
+
+## Node baseline still requires removed host factories
+
+**Open, 2026-12-25.** `node-core` advertises `assert`, `http` and
+`cluster`. The corresponding factories in
+[the provider](../lambda/module/node_core/node_core_module.cpp)
+delegate to [the host](../lambda/jube/jube_registry.cpp).
+Commit `bc68bf228` removed these host entries. Only `module`, `url`
+and `events` remain in that host table. The host export check verifies
+native symbols and cannot establish that a JS specifier returns a
+namespace. The old binaries without manifests did not provide these
+entries. Both hosts return an object for `require("path")` and fail
+on `require("assert")`. Restoring compatibility needs module-owned
+implementations and provider tests under **D9.4.1–D9.4.2**,
+**D9.4.5–D9.4.6**.
+
+The original `bbe92d21c` release passed 18 and failed 2,443 of 2,461
+selected Node tests. The final release passed 17 and failed
+2,444, reproducing the first comparison. The same 520 were skipped. There were no crashes or timeouts.
+The isolated runs used the same inventories because the official runner
+can add successful slow files to its slow list. Compare
+`temp/js-runtime-unification/node-{original,rechecked}/temp/node_official_times.tsv`.
+Only `test-timers-immediate-unref-nested-once.js` changed status.
+The common shim requires `assert`, and its partial exports lack
+`mustNotCall`. The outer callback fails before it can unref an inner
+immediate. The control suppressed that task error in AST and AUTO.
+The unified drain propagates it as MIR already did (**D8.4.4**).
+Each result repeated 28 times (`immediate8i.log`). The independent
+`JavaScriptRegression.UncaughtTaskFailureReachesCli` check verifies
+an uncaught callback changes the exit status. No baseline, provider
+allowlist or test expectation was relaxed.
+
+<a id="js-cjs-partial-exports-20261225"></a>
+
+## Failed CommonJS evaluation exposes partial exports in AST
+
+**Open, 2026-12-25.** Require a file twice where the body increments a
+counter, sets `exports.ready=false` and throws an error. In both the
+original and unification releases, AST and AUTO returned the partial
+object twice. MIR propagated the exception twice. The body ran once
+in each case. The CommonJS path can read the cached placeholder after
+an abrupt load. This also explains why an absent native dependency can
+surface later as an undefined method in the Node tests. Reproduce with
+`temp/js-runtime-unification/{probe_cjs.js,broken.cjs}`. Separate the
+live placeholder needed by a cycle from failed evaluation, preserving
+ES module completion and binding rules under **D8.4.4**, **D8.4.6**.
+
+<a id="js-dom-string-identity-20261225"></a>
+
+## Hosted String conversion stops MIR frame navigation
+
+**Repaired, 2026-12-25.** The initial parity check timed out after a
+successful health request. Stage 6 sent the frame request. Stage 8 did
+not. The server audit, native trace and a reduced document case showed
+that `path.toString()` failed before URL construction. Moving the RegExp
+operations had removed the adjacent return for `String.prototype.toString`
+and `valueOf`. Both now return the unboxed string after receiver validation
+(**D7.2.2**, **D8.4.4**). The independent
+[DOM string fixture](../test/js/regression_dom_string_identity.js)
+and Hotwire passed. See `temp/js-runtime-unification/{hotbis8,string8pre,qualified8j}.log`.
+
+<a id="js-typed-array-root-20261225"></a>
+
+## TypedArray prototype registration bypasses constructor ownership
+
+**Repaired, 2026-12-25.** The structural audit flagged the local
+`base_fn` in `js_get_typed_array_base_proto`. The address actually
+belonged to a pool-allocated function. Its initialization duplicated
+the existing native prototype helper. The shared
+`js_initialize_native_constructor_prototype` now roots both operands
+and registers the persistent field only for an unmanaged owner
+(**D6.3.3**, **D7.2.2**). The unchanged audit checked 18,064 native
+functions. The forced-GC gate passed. See `root8.log` and `root8j.log`.
+
+<a id="js-file-batch-20261225"></a>
+
+## File batches lose module identity and the first host timer
+
+**Resolved, 2026-12-25.** In a cold MIR pass the per-file fallback
+concealed twelve first-attempt failures. Eleven module files failed to
+parse as classic scripts. Sending the same inputs as `module-source:`
+succeeded. For paths, `js-test-batch` now calls the CLI's module detector.
+Inline `source:` and `module-source:` records keep their explicit goals
+(**D8.4.1**, **D8.4.4**, **D8.4.6**).
+
+The remaining file, `performance_user_timing.js`, received no observer
+notification. LLDB confirmed that the host timer preceded initialization
+of libuv. The timer entry now starts the shared loop when absent without
+clearing queued jobs (**D6.4.1–D6.4.2**, **D8.4.1**). All twelve files
+passed directly in each of AST, AUTO and MIR. See
+`JavaScriptRegression.FileBatchStartsHostTasksAndDetectsModules` and
+`temp/js-runtime-unification/{obs8dbg,probeobs8,fixmodule-*}.log`.
+
+<a id="js-parity-test-providers-20261225"></a>
+
+## Parity build misses native test providers
+
+**Resolved, 2026-12-25.** `make test-js-parity` stopped at the link
+step for the native physics and input value tests. The first used
+`lambda-lib` alone, omitting the data and scene APIs. The second listed
+individual source files and omitted the document loader and recascade
+providers. The generated projects now use the native dependencies from
+`build_lambda_config.json`. Input value still compiles its unit directly.
+Neither test requires the JS runtime. The 126 physics and 14 input
+value tests and the Premake generator checks passed.
+
+The next build exposed the same dependency issue in the Chromium
+contenteditable runner. It includes the WPT DOM events harness and
+uses `shell_exec` and `shell_result_free`. Its project now declares
+`lambda-lib` like the two WPT consumers. All 242 test projects then
+linked and the four Chromium cases passed. See `chromium8.log`,
+`allprojects8.log` and `chromcheck8.log`. See **D9.1.1v4**,
+**D9.1.3v2** and `temp/js-runtime-unification/{parity8,native8e,premake8f}.log`.
+
+<a id="js-define-host-return-20261225"></a>
+
+## Hosted Object.defineProperty exposed internal completion status
+
+**Resolved, 2026-12-25.** The Stage 5 consolidation passed
+the storage operation's success value through the document realm's
+`Object.defineProperty`. On the aliased native function this returned
+`true` for ordinary host objects. The next definition received the
+boolean as its target. React, React Redux, React Router and Zustand
+failed in forced MIR. Stages 2 and 4 still returned the target.
+
+Under **D8.4.1**, **D3.1.5** and **D6.3.3**, storage propagates errors
+and the public entry retains its rooted receiver. Reflect keeps its own
+success and rejection results. Reproduce with
+`test/js/regression_define_property_result.js` using the shared
+`dom_module_props.html` document. Compare `temp/js-runtime-unification/`
+logs `reactbisect8.log` and `identity8pre.log`. The direct regression
+passes all three modes. The four affected libraries pass in release
+(`qual8f.log`).
+
+<a id="js-mir-closed-construct-20261225"></a>
+
+## Closed ordinary construction reads an absent realm library
+
+**2026-12-25, repaired in the unification change.** Forced MIR crashed
+on `function C(a){this.x=a} new C(99)` and on `test/js/v20_new_return.js`
+in the release control. LLDB located the dereference in
+`mvp_lmd_object_from_constructor`. Isolated units can omit library
+initialization. When the entry and program guards prove a local source
+constructor, allocation now retains its own shape and prototype just as
+ordinary construction does (**D8.4.1**, **D3.4.7**). Open units retain
+their prototype walk. See `ClosedSourceConstructorUsesItsOwnAllocationShape`
+and `temp/js-runtime-unification/{v20d8,minclosed,bool8d}.log`.
+
+<a id="js-mir-bool-contract-20261225"></a>
+
+## MIR treats undefined fields as boolean fields
+
+**2026-12-25, repaired in the unification change.** A method setting
+`this.active=true` on an own `active:undefined` left it undefined inside
+the next callback. This broke the mutation scope in `test/js/lib_yup.js`
+and skipped validation and numeric coercion. **D3.4.6** requires the
+shape's contract. Both fields use `LANE_STORAGE_BOOL`. Generated reads
+and writes now inspect the value domain. A different domain takes the
+normal retyping path. See `BooleanStoresRetypeUndefinedBeforeCallbacks`
+and `temp/js-runtime-unification/{yp8b,mut8b,bool8d}.log`.
+
+<a id="js-compiler-metrics-20261225"></a>
+
+## JavaScript compiler records lose MVP timings and MIR volume
+
+**2026-12-25, repaired in the unification change.** Under **D8.6.4**,
+the release control `bbe92d21c` reported zero instructions for
+`object_growth.js` despite 760 finalized instructions in the dump.
+The current lowering path did not publish its counters, the pass observer
+still used the old names and both JS harness readers only recognized
+schema 1. An imported module could also overwrite the entry dump.
+
+The entry now publishes its selected program's pass data and finalized
+counts. Reset clears both records. The direct and batch readers use the
+common field parser, require all detailed schema 2 phases and continue to
+accept schema 1. Compare the entry dump with
+`JS_EXEC_BACKEND=mir sh utils/check_ast_tune_mir_volume.sh` on
+`test/benchmark/js_mvp_lmd/object_growth.js` and
+`test/js/module_aliased_exports.js`. The debug reports match 760 and
+844 instructions respectively. See `temp/js-runtime-unification/`,
+`volume8control.log` and `dbgm8d.log`. The old zero-valued samples
+cannot establish an improvement in compiler time. The final cold
+capture has 539 distinct successful records with nonzero build time
+and volume in `temp/ast_tune/unification8-final-check/js/manifest.tsv`.
+See the [capture and its limits](impl/Lambda_Impl_JS_Runtime_Unification.md#qualification).
+
+<a id="js-hosted-resume-20261225"></a>
+
+## Hosted suspension and Error subclass control failures
+
+**Partly resolved, 2026-12-25.** The first hosted generator resume
+activated its parser unit, even when the callable had no module binding.
+LLDB confirmed the absent binding. Sharing the ordinary entry check
+cleared all 13 suspension failures under **D8.4.4**. The remaining
+`NativeErrorSubclassConstruction` predicate expects only `message`.
+The release control returns `message,stack`. The existing nominal own
+accessor is required by [JS03-L3](jube/JS_Issue_Ledger.md#js03-l3--nominal-error-instances-omit-captured-stacks--fixed-for-lazy-stack-access)
+and the [stack descriptor tests](../test/online/error_stack_fixtures.cjs).
+The expectation and behavior are unchanged. The full-MIR
+`jsi35_eval_ast_semantics` and `tune4_construct_capabilities` fixtures
+now also pass. See `dbgdyn2.log`, `typedtest.log` and `release8e.log`.
+
+The unchanged debug MVP suite at `bbe92d21c`
+failed 14 of 867 tests. Thirteen involve hosted dynamic source or suspension
+(**D8.4.4**, **D6.3.3**). `NativeErrorSubclassConstruction` also fails its
+own-key and branding expression (**D3.1.5**). The three selected tests
+also failed in isolation. The initial test-only relink reused that archive.
+Evidence in `temp/js-runtime-unification/{jscontrol,minbase,s1}.log`.
+
+<a id="js-callable-census-20261225"></a>
+
+## JavaScript callable dispatch fails the catalog check
+
+**Resolved, 2026-12-25.** The expanded audit captured 60 invocation cases
+before migration. It now passes with zero, including the hosted adapters.
+The new checks exercise moved dispatch, indirect selection via callable
+state and missing inputs. See `temp/js-runtime-unification/typedgates.log`.
+
+At `bbe92d21c`, `make test-js-callable-catalog`
+reports 38 `builtin_semantic_cases` against a limit of zero. There are
+34 Math and four Array case labels in
+[the runtime](../lambda/js/js_runtime.cpp). For example,
+[math_call](../lambda/js/mir/js_mir_program.cpp#L442) reads the method ID
+on invocation. The [census](../utils/js_callable_census.py#L305) counts
+this pattern in one file and still looks for a retired lowering file.
+**D7.2.2** requires per-callee entries. Register typed targets and check
+the active paths before splitting these files. See the
+[implementation plan](impl/Lambda_Impl_JS_Runtime_Unification.md#callables)
+and `temp/js-runtime-unification/jsgates.log`.
+
+<a id="js-runtime-audit-20261225"></a>
+
+## JavaScript helper audit misses split roots and generated imports
+
+**Resolved, 2026-12-25.** All four profiles parse without diagnostics and retain all nine formatted
+export bridges. The intersection had 22 candidates, checked against sources
+and module imports before removal. The final release, debug and headless
+graphs have no unreached candidates. All 24 remaining no-MIR candidates
+have release callers. The local scope guard and compiler-only accessors
+were reviewed manually (`temp/js-runtime-unification/audit8j.log`).
+
+Original finding. On macOS arm64 at `bbe92d21c`,
+`python3 utils/js_runtime_helper_audit.py` invokes `rg` on the removed
+top-level `lib` and omits the ThorVG include directory for `js_websocket.cpp`.
+The C++ inventory also loads the optional Lambda grammar from the working
+directory. A diagnostic run with the actual roots and a C++ configuration
+flags `js_call_export_0_into` through `js_call_export_8_into` as unreached.
+[em_js_export_call](../lambda/runtime/mir_function_value.hpp#L99) generates
+these names from arity. This blocks deletion based on the report alone
+(**D7.4.2**, **D8.4.6**, **D9.1.1v4**). See the
+[retirement checks](impl/Lambda_Impl_JS_Runtime_Unification.md#retirement)
+and `temp/js-runtime-unification/{jsaudit.log,split/functions.tsv}`.
+
+<a id="js-suite-discovery-20261225"></a>
+
+## Installed dependencies enter the JS and Node separation check
+
+**Resolved, 2026-12-25.** The gate passes with installed packages present. The new regression verifies
+that an untracked authored import still fails.
+
+Original finding. At `bbe92d21c` in a checkout with the React and
+Hotwire fixture dependencies installed, `make test-js-node-test-separation`
+reports 40 files, all untracked under those two `node_modules` directories.
+[Discovery](../utils/check_js_node_test_separation.py#L36) recursively visits
+dependencies. Check authored files, including new local tests, and verify
+a misplaced Node import still fails. This blocks a clean local gate. See
+[the plan](impl/Lambda_Impl_JS_Runtime_Unification.md#inventory) and
+`temp/js-runtime-unification/jstests.log`.
+
+<a id="js-orphan-module-images-20261225"></a>
+
+## Local retired module binaries fail the host import audit
+
+**Resolved, 2026-12-25.** The all-images gate now reports orphan images and continues checking every
+import. Four untracked outputs with no manifests were archived with hashes
+under `temp/js-runtime-unification/retired-module-images/`. All three
+remaining declared modules pass, with the same 149-entry allowlist.
+
+Original finding. On macOS arm64 at `bbe92d21c`,
+`python3 utils/check_host_exports.py --host temp/js-runtime-unification/lambda.exe --modules`
+reported 127 unlisted imports for `lang-python.dylib` and 134 for
+`node-crypto.dylib`. Both are ignored local images with no tracked source
+or manifest in their directories. The same release host passed with the
+three available images that have tracked manifests (Node core, Node FS and
+RDB drivers, 149 listed symbols). The images were inspected without loading
+or rebuilding them. Preserve the **D9.4.6** allowlist and distinguish stale
+outputs from new module dependencies. See [stage 1](impl/Lambda_Impl_JS_Runtime_Unification.md#inventory)
+and `temp/js-runtime-unification/{jsmodexports,jsactive}.log`.
+
 <a id="tetris-map-spread-20261224"></a>
 
 ## Intermittent invalid i64 read during the sustained redraw test

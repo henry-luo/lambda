@@ -1,4 +1,5 @@
 #include "native_collection.hpp"
+#include "collection_key.hpp"
 #include "lambda/lambda.h"
 #include "lib/hashmap_helpers.h"
 #include <string.h>
@@ -36,18 +37,11 @@ static uint64_t native_collection_hash(const void *item, uint64_t seed0, uint64_
         String* s = it2s(k);
         return hashmap_hash_bytes(s->chars, s->len, seed0, seed1);
     }
-    // Numeric types: hash as double for SameValueZero consistency
-    if (tid == LMD_TYPE_INT || tid == LMD_TYPE_INT64 || tid == LMD_TYPE_FLOAT) {
-        double d;
-        if (tid == LMD_TYPE_FLOAT) d = k.get_double();
-        else if (tid == LMD_TYPE_INT64) d = (double)it2l(k);
-        else d = (double)it2i(k);
-        // SameValueZero: -0 and +0 are the same → normalize to +0
-        if (d == 0.0) d = 0.0;
-        // SameValueZero: all NaN values are equal → use canonical NaN bits
-        if (d != d) { uint64_t nan_marker = 0x7FF8000000000001ULL; return hashmap_hash_bytes(&nan_marker, sizeof(nan_marker), seed0, seed1); }
-        return hashmap_hash_bytes(&d, sizeof(d), seed0, seed1);
+    if (collection_number_type(tid, true)) {
+        uint64_t bits = collection_number_bits(collection_number(k));
+        return hashmap_hash_bytes(&bits, sizeof(bits), seed0, seed1);
     }
+    if (collection_bigint(k)) return collection_bigint_hash(k);
     // fallback: hash the raw item bits
     uint64_t bits = k.item;
     return hashmap_hash_bytes(&bits, sizeof(bits), seed0, seed1);
@@ -60,33 +54,7 @@ static int native_collection_compare(const void *a, const void *b, void *udata) 
         NATIVE_COLLECTION_NODE_KEY);
     Item kb = native_collection_node_raw_item(eb ? eb->node : NULL,
         NATIVE_COLLECTION_NODE_KEY);
-    TypeId ta = get_type_id(ka), tb = get_type_id(kb);
-    // SameValueZero: handle numeric type coercion (-0 == +0, NaN == NaN)
-    // Normalize numeric types for comparison
-    bool a_num = (ta == LMD_TYPE_INT || ta == LMD_TYPE_INT64 || ta == LMD_TYPE_FLOAT);
-    bool b_num = (tb == LMD_TYPE_INT || tb == LMD_TYPE_INT64 || tb == LMD_TYPE_FLOAT);
-    if (a_num && b_num) {
-        double da, db;
-        if (ta == LMD_TYPE_FLOAT) da = ka.get_double();
-        else if (ta == LMD_TYPE_INT64) da = (double)it2l(ka);
-        else da = (double)it2i(ka);
-        if (tb == LMD_TYPE_FLOAT) db = kb.get_double();
-        else if (tb == LMD_TYPE_INT64) db = (double)it2l(kb);
-        else db = (double)it2i(kb);
-        // SameValueZero: NaN == NaN
-        if (da != da && db != db) return 0;
-        // SameValueZero: -0 == +0
-        return (da == db) ? 0 : 1;
-    }
-    if (ta != tb) return 1;
-    if (ta == LMD_TYPE_STRING) {
-        String* sa = it2s(ka);
-        String* sb = it2s(kb);
-        if (sa->len != sb->len) return 1;
-        return memcmp(sa->chars, sb->chars, sa->len);
-    }
-    // reference equality for objects
-    return (ka.item == kb.item) ? 0 : 1;
+    return collection_key_equal(ka, kb, true) ? 0 : 1;
 }
 
 NativeCollectionData* native_collection_data(Item obj) {

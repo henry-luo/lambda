@@ -49,19 +49,21 @@ struct JsExecutionBackendScope {
     char saved[32] = {};
     bool had_saved = false;
 
-    explicit JsExecutionBackendScope(const char* selected) {
-        const char* current = getenv("JS_EXEC_BACKEND");
+    const char* key;
+    explicit JsExecutionBackendScope(const char* selected, const char* key = "JS_EXEC_BACKEND")
+        : key(key) {
+        const char* current = getenv(key);
         if (current) {
             str_copy(saved, sizeof(saved), current, strlen(current));
             had_saved = true;
         }
-        if (selected) setenv("JS_EXEC_BACKEND", selected, 1);
-        else unsetenv("JS_EXEC_BACKEND");
+        if (selected) setenv(key, selected, 1);
+        else unsetenv(key);
     }
 
     ~JsExecutionBackendScope() {
-        if (had_saved) setenv("JS_EXEC_BACKEND", saved, 1);
-        else unsetenv("JS_EXEC_BACKEND");
+        if (had_saved) setenv(key, saved, 1);
+        else unsetenv(key);
     }
 };
 
@@ -126,6 +128,42 @@ static Item html_timer_nesting_tick(void) {
         else html_timer_nesting_schedule();
     }
     return make_js_undefined();
+}
+
+TEST(JsCompilerMetrics, EntryVolumeAndReset) {
+    JsExecutionBackendScope backend("mir");
+    JsExecutionBackendScope timing("1", "JS_TRANSPILE_TIMING");
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    Item result = transpile_js_to_mir(&runtime, "function plus(x){return x+1}plus(41)===42;",
+        "compiler-metrics.js", NULL);
+    EXPECT_EQ(result.item, ITEM_TRUE);
+    JsMirVolumeCounters counters = {};
+    js_mir_volume_counters_get(&counters);
+    EXPECT_GE(counters.functions_discovered, 2);
+    EXPECT_GT(counters.mir_insns_emitted, 0);
+    js_mir_reset_last_phase_timing();
+    js_mir_volume_counters_get(&counters);
+    EXPECT_EQ(counters.functions_discovered, 0);
+    EXPECT_EQ(counters.mir_insns_emitted, 0);
+    runtime_cleanup(&runtime);
+}
+
+TEST(PromotionCell, SaturatingCountersAndOwnerPublication) {
+    FnPromotionCell cell = {};
+    EXPECT_FALSE(fn_promotion_hot(&cell, 2, true));
+    EXPECT_FALSE(fn_promotion_hot(&cell, 2, false));
+    EXPECT_TRUE(fn_promotion_hot(&cell, 2, true));
+    EXPECT_EQ(fn_promotion_count(&cell.call_count, UINT64_MAX), UINT32_MAX);
+    EXPECT_EQ(fn_promotion_count(&cell.call_count), UINT32_MAX);
+    cell.state = FN_PROMOTION_QUEUED;
+    EXPECT_FALSE(fn_promotion_hot(&cell, 0, true));
+    EXPECT_FALSE(fn_promotion_publish(&cell, NULL));
+    EXPECT_EQ(cell.state, FN_PROMOTION_QUEUED);
+    EXPECT_TRUE(fn_promotion_publish(&cell, &cell));
+    EXPECT_EQ(cell.boxed_entry, &cell);
+    EXPECT_EQ(cell.state, FN_PROMOTION_COMPILED);
+    EXPECT_FALSE(fn_promotion_hot(&cell, 1, true));
 }
 
 TEST(JsTimers, HtmlNestingClampsTimeoutsAndIntervalsWithoutChangingNodeTimers) {
@@ -1757,6 +1795,139 @@ TEST(JsInterpreter, UnsetBackendSelectsAutoForSupportedScript) {
     runtime_cleanup(&runtime);
 }
 
+TEST(JsInterpreter, AutoNumericRecursionChecksOperandsAndTheLiveBindingBeforeEntry) {
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    ASSERT_EQ(setenv("JS_EXEC_BACKEND", "auto", 1), 0);
+    ASSERT_EQ(setenv("JS_FUNC_JIT_THRESHOLD", "2", 1), 0);
+    const char* source = R"JS(
+        function sum(n){return n>1?n+sum(n-1):n}
+        const saved=sum;
+        if (sum(4)!==10 || sum(2.5)!==4.5 || !Object.is(sum(-0),-0) ||
+            !Number.isNaN(sum(NaN)) || sum(0n)!==0n || sum()!==undefined) throw 1;
+        let hits=0;
+        const input={valueOf(){hits++;return 0}};
+        if (sum(input)!==input || hits!==1) throw 2;
+        let caught=false;
+        try { sum({valueOf(){hits++;throw 42}}) } catch(e) { caught=e===42 }
+        if (!caught || hits!==2) throw 3;
+        sum=function(n){return n*10};
+        if(saved(4)!==34) throw 4;
+        sum=saved;
+        gc();
+        if(saved(5)!==15 || saved.name!=='sum' || saved.length!==1) throw 5;
+        saved;
+    )JS";
+    Item value = transpile_js_to_mir(&runtime, source, "p2-numeric.js", NULL);
+    unsetenv("JS_FUNC_JIT_THRESHOLD");
+    unsetenv("JS_EXEC_BACKEND");
+    EXPECT_EQ(get_type_id(value), LMD_TYPE_FUNC);
+    if (get_type_id(value) == LMD_TYPE_FUNC) {
+        auto* function = (JsFunction*)value.function;
+        EXPECT_TRUE(function->code->numeric_recursion);
+        EXPECT_EQ(function->code->p2_promotion.state, FN_PROMOTION_COMPILED);
+    }
+    runtime_cleanup(&runtime);
+}
+
+TEST(JsInterpreter, AutoPairIterationPreservesLiveEntriesAndIteratorClose) {
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    ASSERT_EQ(setenv("JS_EXEC_BACKEND", "auto", 1), 0);
+    const char* source = R"JS(
+        function work(m) {
+            let sum=0;
+            for(let [key,value] of m){
+                sum+=key+value;
+                if(key===1){m.delete(3);m.set(5,6)}
+            }
+            return sum;
+        }
+        let m=new Map([[1,2],[3,4]]);
+        if(work(m)!==14)throw 1;
+        const proto=Object.getPrototypeOf([][Symbol.iterator]());
+        let closed=0;
+        proto.return=function(){closed++;return {}};
+        if(work(m)!==14 || closed!==2)throw 2;
+        delete proto.return;
+        const original=Array.prototype[Symbol.iterator];
+        let calls=0;
+        Array.prototype[Symbol.iterator]=function(){calls++;return original.call(this)};
+        if(work(m)!==14 || calls!==2)throw 3;
+        Array.prototype[Symbol.iterator]=original;
+        true;
+    )JS";
+#ifndef NDEBUG
+    js_pair_counts = {};
+#endif
+    Item value = transpile_js_to_mir(&runtime, source, "auto-pair.js", NULL);
+    unsetenv("JS_EXEC_BACKEND");
+#ifndef NDEBUG
+    EXPECT_EQ(js_pair_counts.direct, 2u);
+    EXPECT_EQ(js_pair_counts.materialized, 4u);
+#endif
+    EXPECT_EQ(value.item, ITEM_TRUE);
+    runtime_cleanup(&runtime);
+}
+
+TEST(JsInterpreter, AutoPairIterationUsesTheSameGuardsAfterLoopPromotion) {
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    JsExecutionBackendScope automatic("auto");
+    ASSERT_EQ(setenv("JS_LOOP_JIT_THRESHOLD", "2", 1), 0);
+    const char* source = R"JS(
+        function work() {
+            let map = new Map();
+            for (let key=0; key<6; key++) map.set(key,key+1);
+            let sum=0;
+            for(let i=0; i<8; i++) {
+                for(let [k,v] of map) sum+=k+v;
+            }
+            return sum;
+        }
+        if (work()!==288) throw 1;
+        // Changing IteratorClose after promotion must invalidate the direct path.
+        const proto=Object.getPrototypeOf([][Symbol.iterator]());
+        let closed=0;
+        proto.return=function(){closed++;return {}};
+        if (work()!==288 || closed!==48) throw 2;
+        delete proto.return;
+        work;
+    )JS";
+#ifndef NDEBUG
+    js_pair_counts = {};
+#endif
+    Item value = transpile_js_to_mir(&runtime, source, "promoted-pair.js", NULL);
+    unsetenv("JS_LOOP_JIT_THRESHOLD");
+    EXPECT_EQ(get_type_id(value), LMD_TYPE_FUNC);
+    if (get_type_id(value) == LMD_TYPE_FUNC)
+        EXPECT_TRUE(((JsFunction*)value.function)->code->p2_promotion.loop_entered);
+#ifndef NDEBUG
+    EXPECT_EQ(js_pair_counts.materialized, 48u);
+    EXPECT_EQ(js_pair_counts.direct, 48u);
+#endif
+    runtime_cleanup(&runtime);
+}
+
+TEST(JsInterpreter, AutoLoopSelectionDoesNotResolveGeneratedNamesInTheOriginalScript) {
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    ASSERT_EQ(setenv("JS_EXEC_BACKEND", "auto", 1), 0);
+    ASSERT_EQ(setenv("JS_FUNC_JIT_THRESHOLD", "100000", 1), 0);
+    ASSERT_EQ(setenv("JS_LOOP_JIT_THRESHOLD", "2", 1), 0);
+    const char* source = "function total(n){let s=0;while(n>0){s+=inc;n--}return s}"
+        "const __lambda_loop_0_1=17;let inc=3;"
+        "if(total(10)!==30)throw 1;inc=4;if(total(10)!==40)throw 2;total;";
+    Item value = transpile_js_to_mir(&runtime, source, "p2-loop-selection.js", NULL);
+    unsetenv("JS_LOOP_JIT_THRESHOLD");
+    unsetenv("JS_FUNC_JIT_THRESHOLD");
+    unsetenv("JS_EXEC_BACKEND");
+    EXPECT_EQ(get_type_id(value), LMD_TYPE_FUNC);
+    if (get_type_id(value) == LMD_TYPE_FUNC)
+        EXPECT_TRUE(((JsFunction*)value.function)->code->p2_promotion.loop_entered);
+    runtime_cleanup(&runtime);
+}
+
 TEST(JsInterpreter, AutoPromotesClosedHotFunctionToMirSatellite) {
     Runtime runtime = {};
     runtime_init(&runtime);
@@ -3324,6 +3495,46 @@ TEST(JsInterpreter, NativeAndMirJsonNumbersAndCssNamespaceUseSharedContracts) {
         unsetenv("JS_EXEC_BACKEND");
         EXPECT_FALSE(item_is_error(value)); EXPECT_EQ(value.item, ITEM_TRUE);
         runtime_cleanup(&runtime);
+    }
+}
+
+TEST(JsInterpreter, SharedPrimitiveAndDescriptorSemantics) {
+    const char* sources[] = {
+        R"JS(let p=Proxy.revocable([],{});p.revoke();
+             let failed=false;try{JSON.stringify(p.proxy)}catch(e){failed=e instanceof TypeError}
+             failed && Array.isArray(Array.prototype) && JSON.stringify(Array.prototype)==='[]' &&
+             JSON.stringify(new Proxy([1],{}))==='[1]';)JS",
+        "let space=' '.repeat(300); parseFloat(space+'+1.25e-')===1.25 && "
+        "parseInt(space+'-0xff',0)===-255 && 1/parseInt('-0',10)===-Infinity;",
+        R"JS(Number('\uFEFF0x20000000000003\u2003')===9007199254740996 &&
+             Number.isNaN(Number('3\u00004')) && Number.isNaN(Number('-0x4')) &&
+             Number('+Infinity')===Infinity && Number('  ')===0 && parseFloat('-.4x')===-0.4;)JS",
+        "!undefined && !null && !false && !NaN && !0 && !-0 && !0n && !'' && !!'0' && !!1n;",
+        "let log='';let caught=false;try{parseInt({toString(){log+='s';return ''}},"
+        "{valueOf(){log+='r';throw 7}})}catch(e){caught=e===7}caught && log==='sr';",
+        "eval(\"parseInt(' '.repeat(260)+'42')===42 && 1/parseFloat('-0')===-Infinity\");",
+        "let seen=0;let d={get value(){return ++seen}};let o={};"
+        "Object.defineProperty(o,'x',d);let a=new Uint8Array(1);Object.defineProperty(a,'0',d);"
+        "let p=new Proxy({},{defineProperty(t,k,v){return v.value===3}});"
+        "Reflect.defineProperty(p,'k',d)&&seen===3&&o.x===1&&a[0]===2;",
+        R"JS(let log='';let o={get [Symbol.search](){log+='g';return function(x){log+=x;return 7}}};
+             's'.search(o)===7 && log==='gs' && 'a😀'.match(/(?:)/gu).length===3;)JS",
+        R"JS(let order='';let s='x\ud800y'.replace(/./g,(s,i)=>{order+=i;return s});
+             order==='012' && s.length===3 && s.charCodeAt(1)===55296 && '😀z'.search(/z/)===2;)JS",
+        "let a=new Uint8Array(1);a['1e-7']=5;a['-0']=4;a['01']=3;"
+        "a[0]===0&&a['1e-7']===undefined&&a['01']===3;",
+    };
+    for (const char* backend : js_test_execution_modes()) {
+        JsExecutionBackendScope selected(backend);
+        SCOPED_TRACE(backend);
+        for (const char* source : sources) {
+            SCOPED_TRACE(source);
+            Runtime runtime = {};
+            runtime_init(&runtime);
+            Item result = transpile_js_to_mir(&runtime, source, "shared-primitives.js", NULL);
+            EXPECT_EQ(result.item, ITEM_TRUE);
+            runtime_cleanup(&runtime);
+        }
     }
 }
 

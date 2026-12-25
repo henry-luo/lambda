@@ -20,6 +20,30 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-377"></a>
+
+### RI-377 — Phase 6 PDF golden expects straight fills for a rounded border
+
+**Open, 2026-12-25.** The Lambda baseline fails
+`PdfFileOutput.LambdaPdfOffsetsAndImageStreamsAreValidInBothTiers`
+at object 4, byte 514. Reproduce with `./lambda.exe run test/lambda/pdf/output_phase6.ls`
+then `python3 test/pdf_output_check.py temp/pdf_lambda_phase6.pdf golden test/lambda/pdf/output_phase6.golden.pdf phase6`.
+The script oracle and PDF semantic checks succeed. Object 4 is the only
+remaining difference after the checker's soft-mask comparisons.
+
+The [fixture](../test/html/pdf_lambda_phase6.html) specifies a uniform
+4px solid border and 16px radius. The [boundary painter](../radiant/radiant/render_paint_boundary.cpp)
+emits a centered rounded stroke. The golden uses four straight filled
+sides. Review the intended paint and accepted PDF together under
+**D10.1.6**. The JS refactor leaves both untouched.
+
+Both the `bbe92d21c` and final release produced the same PDF in
+`interp` and `jit` with the MIR cache disabled. The debug baseline
+file has the same SHA-256
+`95a93eddadcb6cef896d6098b1c0cd3dfc89177ce2d729d5b37f72864a9520d2`.
+See `temp/js-runtime-unification/pdf-control/`. The mismatch keeps the
+aggregate Lambda gate red. It does not block JS runtime work.
+
 <a id="ri-376"></a>
 
 ### RI-376 — Collapsed table edge differs after SVG round trip

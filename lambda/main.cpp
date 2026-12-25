@@ -84,7 +84,7 @@
 #include "js/js_transpiler.hpp"      // JsPreambleState for js-test-batch
 #include "js/js_interp.hpp"          // retained AST harness execution
 #include "js/js_exec_profile.h"      // profile flush on the batch _exit path
-#include "js/js_runtime_state.hpp"
+#include "js/js_context.hpp"
 #include "js/mir/js_mir.h"
 #endif // LAMBDA_NO_JS
 #include "lib/uv_loop.h"          // JS worker cleanup for libuv loop
@@ -415,8 +415,7 @@ static void* js_cli_run_on_stack_thread(void* arg) {
         run_args->result = ItemError;
         return NULL;
     }
-    if (js_runtime_state_for(eval_context) &&
-            !js_runtime_state_init(eval_context)) {
+    if (!js_context_bind_if_present(eval_context)) {
         eval_context_shutdown(eval_context);
         run_args->result = ItemError;
         return NULL;
@@ -424,7 +423,7 @@ static void* js_cli_run_on_stack_thread(void* arg) {
     run_args->result = transpile_js_to_mir_len(
         run_args->runtime, run_args->source, run_args->source_len, run_args->filename,
         run_args->result_home, run_args->module);
-    if (js_runtime_state_for(eval_context)) js_runtime_state_shutdown(eval_context);
+    if (js_context_present(eval_context)) js_runtime_state_shutdown(eval_context);
     // Restore this worker's host signal stack before pthread teardown.
     lambda_stack_cleanup();
     // The large-stack worker is an eval-thread lifetime boundary. Cleanup
@@ -473,6 +472,14 @@ static Item js_cli_transpile_with_execution_stack(
 }
 #endif
 
+// Dedicated-stack execution lends the capsule to a worker. Reacquire it
+// before reading a result, an exception or the JS process exit code.
+static bool js_cli_acquire_result(Runtime* runtime) {
+    EvalContext* owner = runtime_get_eval_context(runtime);
+    return !js_context_present(owner) ||
+        (eval_context_init(owner) && js_runtime_state_init(owner));
+}
+
 static void js_test262_hot_context_create(Runtime* runtime, EvalContext* batch_context) {
     memset(batch_context, 0, sizeof(EvalContext));
     if (!eval_context_init(batch_context)) return;
@@ -492,7 +499,7 @@ static void js_test262_hot_context_destroy(Runtime* runtime, EvalContext* batch_
         log_error("test262-hot-context: owner thread mismatch during destroy");
         return;
     }
-    if (js_runtime_state_for(batch_context)) js_runtime_state_shutdown(batch_context);
+    if (js_context_present(batch_context)) js_runtime_state_shutdown(batch_context);
     // A signal can interrupt an allocator or a GC finalizer. Reclaim the bulk
     // heap generation without running those finalizers before replacing it.
     heap_discard_unfinalized();
@@ -551,7 +558,7 @@ static void js_test262_clear_ast_harness(Runtime* runtime,
 
 static Item js_test262_execute_batch_source(Runtime* runtime,
         JsTest262AstHarness* ast_harness, const char* source, size_t source_len,
-        const char* filename, bool inline_module_source,
+        const char* filename, bool module_source,
         bool test262_native_harness,
         const JsPreambleState* preamble, bool has_preamble,
         uint64_t* result_home, volatile long* harness_us, bool mvp_lmd,
@@ -559,7 +566,7 @@ static Item js_test262_execute_batch_source(Runtime* runtime,
     if (mvp_lmd) {
 #ifdef LAMBDA_NO_MIR
         // the MVP batch compiles each test with MIR, which this build excludes
-        (void)source; (void)source_len; (void)filename; (void)inline_module_source;
+        (void)source; (void)source_len; (void)filename; (void)module_source;
         (void)harness_source; (void)harness_length;
         fputs("MVP_FAILURE admission -\nMVP batch is excluded from this build (no MIR)\n", stdout);
         return ItemError;
@@ -569,7 +576,7 @@ static Item js_test262_execute_batch_source(Runtime* runtime,
             return ItemError;
         }
         MvpLmdHost host = {0, NULL, stdout, true};
-        MvpLmdOptions options = {filename, inline_module_source, harness_source, harness_length};
+        MvpLmdOptions options = {filename, module_source, harness_source, harness_length};
         // module dependencies need the same realm-global helpers as other harnessless batch entries.
         options.native_harness = js_batch_execution_mode && !harness_source;
         MvpLmdExecution* execution = mvp_lmd_execute_with_options(source, source_len, NULL, &host, &options);
@@ -608,7 +615,7 @@ static Item js_test262_execute_batch_source(Runtime* runtime,
             (js_realm_init_time_us() - realm_start));
         if (item_is_error(harness_result)) return harness_result;
     }
-    if (inline_module_source) {
+    if (module_source) {
         // Test262 module jobs must honor the selected backend. Running their
         // body through MIR after an AST harness crosses realm ownership and
         // makes an AST-only result neither backend's semantics.
@@ -632,9 +639,7 @@ static Item js_test262_execute_batch_source(Runtime* runtime,
             filename, test262_native_harness, result_home);
         // The retained AST executor returns at script completion; finish its
         // host turn before Test262 observes the async $DONE sentinel.
-        js_event_loop_drain_script_turn(runtime && runtime->dom_doc != NULL,
-            true);
-        return result;
+        return js_complete_script_turn(runtime, NULL, result);
     }
     if (has_preamble) {
         return transpile_js_to_mir_with_preamble_len(runtime, source, source_len,
@@ -2371,13 +2376,9 @@ static int node_runner_run_file(const char* exe_path, const char* file,
 #else
         Item result = transpile_js_to_mir_len(&runtime, js_source, js_source_len, file, &result_home);
 #endif
-        EvalContext* js_result_context = runtime_get_eval_context(&runtime);
-        if (js_result_context && js_runtime_state_for(js_result_context)) {
-            if (!eval_context_init(js_result_context) ||
-                    !js_runtime_state_init(js_result_context)) {
-                log_error("js-cli-result: failed to acquire Runtime owner");
-                result = ItemError;
-            }
+        if (!js_cli_acquire_result(&runtime)) {
+            log_error("js-cli-result: failed to acquire Runtime owner");
+            result = ItemError;
         }
         if (result.item == ITEM_ERROR) exit_code = 1;
         else exit_code = js_process_current_exit_code();
@@ -3316,7 +3317,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
                                    strcmp(compiler_timing_env, "0") != 0;
             tune6_timing = tune6_timing || compiler_timing;
             if (tune6_timing) {
-                js_mir_volume_counters_reset();
+                js_mir_reset_last_phase_timing();
             }
 
             // the CLI owns a single Script turn; document/interactive realms remain open.
@@ -3339,16 +3340,9 @@ static int lambda_main_impl(int argc, char *argv[]) {
             Item result = transpile_js_to_mir_len(&runtime, js_source, js_source_len, js_file,
                 &result_home, input_type_module);
 #endif
-            // The JS compiler may execute on a dedicated native-stack thread.
-            // Rebind the Runtime-owned capsule before caller-thread checks
-            // inspect exceptions, promises, or other JS semantic state.
-            EvalContext* js_result_context = runtime_get_eval_context(&runtime);
-            if (js_result_context && js_runtime_state_for(js_result_context)) {
-                if (!eval_context_init(js_result_context) ||
-                        !js_runtime_state_init(js_result_context)) {
-                    log_error("js-document-result: failed to acquire Runtime owner");
-                    result = ItemError;
-                }
+            if (!js_cli_acquire_result(&runtime)) {
+                log_error("js-document-result: failed to acquire Runtime owner");
+                result = ItemError;
             }
             if (print_eval_result && !item_is_error(result)) {
                 // preserve MVP completion formatting without changing the timed Script body.
@@ -5537,11 +5531,14 @@ static int lambda_main_impl(int argc, char *argv[]) {
             // per-script Node process lifecycle only there. File-backed Node tests
             // depend on process.on('exit') flushing expected output.
             js_batch_execution_mode = (inline_source || inline_module_source || has_preamble) ? 1 : 0;
+            // file entries use the CLI lexical goal. Inline harness records supply an explicit goal.
+            bool module_source = inline_module_source ||
+                (!js_batch_execution_mode && js_c_source_is_module(js_source, js_source_len));
             // The AST selector registers every classic source as a retained
             // JsScript. Raw/native jobs have no harness checkpoint, so capture
             // their own generation before dispatch as well.
             bool ast_test_generation_active = !mvp_lmd && js_test262_ast_first_requested() &&
-                !inline_module_source;
+                !module_source;
             int ast_test_script_checkpoint = runtime.scripts ? runtime.scripts->length : 0;
             uint32_t ast_test_module_state_checkpoint = runtime.next_module_state_id;
 
@@ -5593,7 +5590,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
                         uint64_t result_home = 0;
                         Item res = js_test262_execute_batch_source(&runtime,
                             ast_harness.script || ast_harness.prepare_failed ? &ast_harness : NULL,
-                            js_source, js_source_len, script_exec_path, inline_module_source,
+                            js_source, js_source_len, script_exec_path, module_source,
                             test262_native_harness,
                             &preamble, has_preamble, &result_home,
                             lifecycle_timing ? &harness_us : NULL, mvp_lmd, saved_harness_src, saved_harness_len);
@@ -5623,7 +5620,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
                     uint64_t result_home = 0;
                     Item res = js_test262_execute_batch_source(&runtime,
                         ast_harness.script || ast_harness.prepare_failed ? &ast_harness : NULL,
-                        js_source, js_source_len, script_exec_path, inline_module_source,
+                        js_source, js_source_len, script_exec_path, module_source,
                         test262_native_harness,
                         &preamble, has_preamble, &result_home,
                         lifecycle_timing ? &harness_us : NULL, mvp_lmd, saved_harness_src, saved_harness_len);
@@ -5641,7 +5638,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
             uint64_t result_home = 0;
             Item res = js_test262_execute_batch_source(&runtime,
                 ast_harness.script || ast_harness.prepare_failed ? &ast_harness : NULL,
-                js_source, js_source_len, script_exec_path, inline_module_source,
+                js_source, js_source_len, script_exec_path, module_source,
                 test262_native_harness,
                 &preamble, has_preamble, &result_home,
                 lifecycle_timing ? &harness_us : NULL, mvp_lmd, saved_harness_src, saved_harness_len);

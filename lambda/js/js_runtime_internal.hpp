@@ -3,6 +3,7 @@
 // js_runtime_internal.hpp - shared declarations for the split JS runtime.
 
 #include "js_runtime.h"
+#include "../runtime/collection_key.hpp"
 #include "../dom/dom.h"
 #include "../dom/dom_events.h"
 #include "../dom/dom_cssom.h"
@@ -20,6 +21,56 @@
 #include "lambda/core/name_pool.hpp"
 
 Item js_iterator_close_preserve_exception(Item iterator, Item original);
+
+
+// A released root range clears to zero. A live realm reset uses ItemNull.
+static inline bool js_namespace_cache_is_empty(Item value) {
+    return value.item == 0 || value.item == ITEM_NULL;
+}
+
+static inline bool js_is_whitespace_cp(uint32_t c) {
+    return c == 0x20 || (c >= 9 && c <= 13) || c == 0xa0 || c == 0xfeff ||
+        c == 0x1680 || (c >= 0x2000 && c <= 0x200a) || c == 0x2028 ||
+        c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000;
+}
+
+// decode one UTF-8 codepoint starting at s[i], return codepoint and advance i
+static inline uint32_t js_decode_utf8(const char* s, size_t len, size_t* i) {
+    unsigned char c = (unsigned char)s[*i];
+    uint32_t cp;
+    int extra;
+    if (c < 0x80)      { cp = c; extra = 0; }
+    else if (c < 0xC0) { (*i)++; return 0xFFFD; }
+    else if (c < 0xE0) { cp = c & 0x1F; extra = 1; }
+    else if (c < 0xF0) { cp = c & 0x0F; extra = 2; }
+    else               { cp = c & 0x07; extra = 3; }
+    for (int j = 0; j < extra; j++) {
+        if (*i + 1 + j >= len) { *i += 1; return 0xFFFD; }
+        cp = (cp << 6) | ((unsigned char)s[*i + 1 + j] & 0x3F);
+    }
+    *i += 1 + extra;
+    return cp;
+}
+
+bool js_proto_chain_has_nonwritable_data(Item object, const char* name, int name_len);
+Item js_get_regexp_prototype();
+bool js_has_regexp_payload(Item obj);
+bool js_regex_internal_has_indices(Item obj);
+Item js_string_replace_impl(Item str, Item* args, int argc, bool is_replace_all);
+int js_typemap_storage_capacity(TypeMap* tm);
+Item js_apply_resolved_constructed_prototype(Item result,
+        Item prototype);
+int js_utf16_idx_to_byte(String* string, int64_t index);
+String* js_string_expand_utf16_subject(String* s);
+int64_t js_utf16_index_from_byte(String* string, int byte_pos);
+Item js_array_to_length_status(Item value, int64_t* out,
+    const JsBufferViewOps* ops = &js_buffer_view_default_ops);
+
+double js_performance_epoch_ms();
+bool js_same_value_zero(Item left, Item right);
+Item js_array_get_length_status(Item object, Item* length_key, int64_t* length,
+    const JsArrayOps* ops = NULL);
+int js_utf8_decode_codepoint(const char* chars, int str_len, int pos, uint32_t* out_codepoint);
 
 struct JsIntlServiceMethod { const char* name; JsNativeCallBody body; int arity; bool is_static; };
 Item js_intl_install_service(Item owner, const char* name, const char* tag,
@@ -54,8 +105,6 @@ Item js_intl_install_service(Item owner, const char* name, const char* tag,
 
 #ifndef JS_RUNTIME_INTERNAL_HPP_DECLS
 #define JS_RUNTIME_INTERNAL_HPP_DECLS
-
-char* js_skip_ecma_whitespace(char* start, char* end);
 
 extern "C" Item js_get_generator_shared_proto(bool is_async);
 Item js_suspended_function_intrinsic(bool generator, bool asynchronous, bool constructor);
@@ -111,7 +160,8 @@ bool js_ta_define_own_numeric_index(Item object, Item key, Item desc,
 #define SPARSE_GAP_MAX 1000000
 
 // own storage writes also serve internal lexical cells, without prototype dispatch.
-void js_array_store_owned(Array* array, int64_t index, Item value);
+bool js_array_reserve_runtime_items(Array* array, int64_t length);
+bool js_array_store_owned(Array* array, int64_t index, Item value);
 
 // Forward declarations for Unicode normalization (implemented in utf_string.cpp)
 extern "C" char* normalize_utf8proc_nfc(const char* str, int len, int* out_len);
@@ -124,6 +174,9 @@ extern TypeMap EmptyMap;
 extern "C" bool js_func_is_builtin_ctor(Item fn);
 extern "C" bool js_function_has_own_prototype(Item fn);
 extern "C" Item js_elements_get_custom_proto(Item arr);
+extern "C" Item js_func_get_custom_proto(Item func);
+extern "C" void js_mark_own_proto_property(Item object);
+extern "C" Item js_proxy_trap_set_with_receiver(Item proxy, Item key, Item value, Item receiver);
 Item _map_read_field(ShapeEntry* field, void* map_data);
 Item _map_get(TypeMap* map_type, void* map_data, const char *key, bool *is_found);
 
@@ -149,26 +202,15 @@ bool js_shape_write_same_size_slot(TypeMap* tm, ShapeEntry* entry, void* data, I
 void js_regex_cache_reset();
 void js_module_cache_reset(bool reset_provider_namespaces);
 void js_reset_transient_call_state();
-void js_reset_heap_bound_runtime_state(bool full_reset);
 void js_decimal_number_egress_warning_reset();
-void js_assert_batch_runtime_state_clear(const char* reset_name, bool include_heap_bound);
-void js_reset_math_object();
-void js_reset_json_object();
-extern "C" void js_reset_intl_object();
-void js_reset_console_object();
-void js_reset_reflect_object();
-void js_reset_atomics_object();
-void js_reset_262_object();
-void js_reset_proto_key();
+void js_262_agent_reset_state();
+extern "C" void js_cjs_metadata_reset(void);
+extern "C" void js_proto_snapshot_invalidate(void);
+extern "C" void js_process_reset_listeners(void);
 void js_func_cache_reset();
 extern "C" void js_function_set_prototype(Item fn_item, Item proto);
 void js_builtin_cache_reset();
-// All realm intrinsic slots share this one root-range owner.  Cache builders
-// must register it before publishing an Item into any of its slots.
-void js_deep_batch_reset();
-
 double js_get_number(Item value);
-int32_t js_to_int32(double d);
 
 extern "C" Item js_number_function(Item value);
 enum JsNumericPrototypeOp {
@@ -199,19 +241,13 @@ static inline bool js_is_symbol(Item v) {
         symbol_has_js_identity(v.get_safe_symbol());
 }
 
-static inline bool js_is_bigint(Item v) {
-    if (get_type_id(v) != LMD_TYPE_DECIMAL) return false;
-    Decimal* dec = (Decimal*)(v.item & 0x00FFFFFFFFFFFFFFULL);
-    return dec && dec->storage_kind == DECIMAL_BIGINT;
-}
-
 static inline bool js_is_native_bigint_egress(Item v) {
     TypeId type = get_type_id(v);
     return type == LMD_TYPE_INT64 || type == LMD_TYPE_UINT64;
 }
 
 static inline bool js_is_bigint_egress(Item v) {
-    return js_is_bigint(v) || js_is_native_bigint_egress(v);
+    return collection_bigint(v) || js_is_native_bigint_egress(v);
 }
 
 static inline Item js_native_bigint_to_bigint(Item v) {
@@ -230,8 +266,8 @@ static inline Item js_native_bigint_to_bigint(Item v) {
 }
 
 static inline Item js_check_bigint_arithmetic(Item left, Item right) {
-    bool lbig = js_is_bigint(left);
-    bool rbig = js_is_bigint(right);
+    bool lbig = collection_bigint(left);
+    bool rbig = collection_bigint(right);
     if (lbig != rbig) {
         return js_throw_type_error("Cannot mix BigInt and other types, use explicit conversions");
     }
@@ -272,3 +308,7 @@ static inline Item js_property_storage_key(Item key) {
 }
 
 #endif
+
+bool js_runtime_owner_is_current(Context* runtime, const char* boundary);
+extern "C" Item js_vm_swap_global_this(Item next_global);
+extern "C" Item js_bound_function_target(Item func_item);

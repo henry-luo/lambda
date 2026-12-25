@@ -6,6 +6,7 @@
  */
 #pragma once
 #include "lambda/core/api.h"
+#include "js_host_abi.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -111,6 +112,11 @@ LAMBDA_RT_API Item js_to_number(Item value);
 Item js_to_numeric(Item value);
 // ECMAScript ToInt32, used by bitwise operations and Web IDL integer adapters.
 int32_t js_to_int32(double value);
+// Non-allocating scanners shared by ordinary and compiled coercion.
+double js_string_to_number(String* string);
+double js_parse_number_text(String* string, int64_t prefix);
+void js_numeric_string_span(String* string, const char** bytes, size_t* length);
+double js_parse_integer_text(String* value, int64_t radix);
 LAMBDA_RT_API Item js_to_string(Item value);
 // binary web strings expose one UTF-16 code unit for each Latin1 byte.
 LAMBDA_RT_API Item js_string_from_latin1(const unsigned char* bytes, size_t length);
@@ -458,28 +464,10 @@ Item js_call(Item func_item, Item this_val, Item* args, int arg_count,
 // kernel's AST direct instance when the callee's facts allow, else js_call.
 Item js_call_from_ast(Item callee, Item this_val, Item* args, int arg_count,
                       uint64_t* result_home);
-bool lambda_side_root_contains_span(const void* span, size_t item_count);
 LAMBDA_RT_API Item js_call_function(Item func_item, Item this_val, Item* args, int arg_count);
 Item js_call_accessor_getter(Item getter, Item receiver);
 Item js_call_function_into(Item func_item, Item this_val, Item* args,
                            int arg_count, uint64_t* result_home);
-Item js_call_export_into(Function* function, Item* args, int arg_count,
-                         uint64_t* result_home);
-Item js_call_export_0_into(Function* function, uint64_t* result_home);
-Item js_call_export_1_into(Function* function, Item a, uint64_t* result_home);
-Item js_call_export_2_into(Function* function, Item a, Item b, uint64_t* result_home);
-Item js_call_export_3_into(Function* function, Item a, Item b, Item c,
-                           uint64_t* result_home);
-Item js_call_export_4_into(Function* function, Item a, Item b, Item c, Item d,
-                           uint64_t* result_home);
-Item js_call_export_5_into(Function* function, Item a, Item b, Item c, Item d,
-                           Item e, uint64_t* result_home);
-Item js_call_export_6_into(Function* function, Item a, Item b, Item c, Item d,
-                           Item e, Item f, uint64_t* result_home);
-Item js_call_export_7_into(Function* function, Item a, Item b, Item c, Item d,
-                           Item e, Item f, Item g, uint64_t* result_home);
-Item js_call_export_8_into(Function* function, Item a, Item b, Item c, Item d,
-                           Item e, Item f, Item g, Item h, uint64_t* result_home);
 void js_set_stack_size_kb(int64_t kb);
 Item js_apply_function(Item func_item, Item this_val, Item args_array);
 
@@ -634,7 +622,6 @@ typedef struct JsRegExpOps {
     Item (*call)(Item, Item, Item*, int);
     Item (*builtin_exec)(Item, Item, bool);
     Item (*intrinsic_exec)(void);
-    Item (*intrinsic_get)(Item, int);
     Item (*array_new)(int);
     Item (*append)(Item, Item);
     Item (*type_error)(const char*);
@@ -702,9 +689,7 @@ Item js_regexp_match_all_with_ops(Item receiver, Item string,
     const JsRegExpOps* ops, const JsRegExpIteratorOps* iterators);
 Item js_regexp_match_all_next_with_ops(Item receiver,
     const JsRegExpOps* ops, const JsRegExpIteratorOps* iterators);
-Item js_regexp_string_match_all_with_ops(Item receiver, Item regexp, const JsRegExpOps* ops);
 Item js_regexp_exec_with_ops(Item receiver, Item string, const JsRegExpOps* ops, bool test_only);
-Item js_regexp_protocol_with_ops(int builtin_id, Item receiver, Item* args, int argc, const JsRegExpOps* ops);
 int64_t js_regex_advance_string_index_units(String* string, int64_t index, bool full_unicode);
 Item js_str_substring_utf16(Item string, int64_t start, int64_t end);
 struct StrBuf;
@@ -811,8 +796,11 @@ typedef struct JsArrayOps {
     Item (*call)(Item, Item, Item*, int); // caller retains the argument span
 } JsArrayOps;
 extern const JsArrayOps js_array_default_ops;
-Item js_array_method_with_ops(int builtin_id, Item receiver, Item* args, int argc,
-    const JsArrayOps* ops);
+#include "js_array_edits.h"
+#define JS_ARRAY_EDIT_DECLARE(id, token, name, arity) \
+    Item js_array_##token##_with_ops(Item receiver, Item* args, int argc, const JsArrayOps* ops);
+JS_ARRAY_EDITS(JS_ARRAY_EDIT_DECLARE)
+#undef JS_ARRAY_EDIT_DECLARE
 Item js_array_generic_reduce_with_object(Item object, Item callback_object, Item* args,
     int argc, bool from_right, uint64_t* result_home, const JsArrayOps* ops);
 Item js_array_of_with_ops(Item constructor, Item* args, int argc, const JsArrayOps* ops);
@@ -855,7 +843,6 @@ bool js_collection_has_brand(Item object, int kind, bool weak);
 bool js_can_be_held_weakly(Item key);
 Item js_weak_validate_input(bool registry, Item input, const JsCollectionOps* ops);
 Item js_weak_create_with_storage(struct TypeMap* shape, bool registry, Item input, const JsCollectionOps* ops);
-Item js_weak_method_with_ops(int operation, Item receiver, Item* args, int count, const JsCollectionOps* ops);
 // host job boundary only: release kept targets and run pending native cleanup jobs.
 Item js_weak_job_checkpoint(void);
 Item js_collection_add_entries_with_ops(Item collection, Item iterable, bool is_map,
@@ -880,8 +867,6 @@ typedef struct JsCollectionStorageOps {
 extern const JsCollectionStorageOps js_collection_default_storage;
 Item js_collection_for_each_with_ops(Item collection, Item callback, Item this_arg,
     bool is_set, const JsCollectionOps* ops, const JsCollectionStorageOps* storage);
-Item js_set_operation_with_ops(Item receiver, Item other, int operation,
-    const JsCollectionOps* ops, const JsCollectionStorageOps* storage);
 
 
 LAMBDA_RT_API void js_set_prototype(Item object, Item prototype);
@@ -1109,8 +1094,6 @@ LAMBDA_RT_API Item js_throw_error_with_code(const char* code, const char* messag
  * Format: 'The "name" argument must be of type expected. Received type actual'
  */
 LAMBDA_RT_API Item js_throw_invalid_arg_type(const char* name, const char* expected, Item actual);
-LAMBDA_RT_API Item js_throw_invalid_arg_value(const char* name, const char* reason, Item actual);
-LAMBDA_RT_API Item js_throw_out_of_range(const char* name, const char* range, Item actual);
 
 /** Throw a system error (like ENOENT, EACCES) with code, errno, syscall, path. */
 
@@ -1261,11 +1244,10 @@ void js_regexp_mark_virtual_property_overridden(Item regex, const char* name, in
 // Tune6 §3.2: MIR generated-code volume for the last transpile. Drives the
 // MIR-lowering reduction work (§3.3) — identifies which fixtures emit the most MIR.
 typedef struct JsMirVolumeCounters {
-    long functions_discovered;  // JS functions collected (mt->func_count)
+    long functions_discovered;  // finalized functions, including the entry
     long mir_insns_emitted;     // total MIR instructions across all func items
 } JsMirVolumeCounters;
 
-void js_mir_volume_counters_reset(void);
 void js_mir_volume_counters_get(JsMirVolumeCounters* out);
 
 // globalThis / global object
@@ -1564,24 +1546,11 @@ Item js_weakset_new_with_iter(Item iterable);
 // ES6 Proxy
 // =============================================================================
 
-typedef struct JsProxyData {
-    uint64_t target;   // [[ProxyTarget]] — Item stored as uint64_t for C/C++ header compat
-    uint64_t handler;  // [[ProxyHandler]] — Item stored as uint64_t for C/C++ header compat
-    uint64_t private_slots; // engine-private slots attached to the Proxy object itself
-    bool callable;     // immutable [[Call]] capability copied from the target
-    bool constructable; // immutable [[Construct]] capability copied from the target
-    bool revoked;      // true after Proxy.revocable().revoke() called
-} JsProxyData;
-
 Item js_proxy_new(Item target, Item handler);
 // shared physical carrier allocation; guest adapters supply shape and capabilities.
 Item js_proxy_carrier_new(Item target, Item handler, struct TypeMap* shape, bool callable, bool constructable);
 Item js_proxy_revocable(Item target, Item handler);
 
-// Check if an Item is a Proxy
-bool js_is_proxy(Item obj);
-// Get proxy data (returns NULL if not a proxy)
-JsProxyData* js_get_proxy_data(Item obj);
 #ifdef __cplusplus
 Item js_proxy_private_slots(Item proxy, bool create, Item (*allocate)() = nullptr,
     bool allow_revoked = false);
@@ -1728,10 +1697,7 @@ Item js_offscreen_canvas_new(Item width, Item height);
 void js_canvas_ctx_set_font(Item ctx_obj, Item font_val);
 bool js_canvas_property_set_intercept(Item obj, Item key, Item value);
 void js_canvas_cleanup(void);
-bool js_array_runtime_items_release(Array* owner);
-void js_array_runtime_items_cleanup_all(void);
 bool js_array_immortal_props_store(Array* owner, Map* props);
-void js_array_immortal_props_cleanup_all(void);
 
 // Runtime entry points shared by the JIT import registry and JS subsystems.
 
@@ -1793,7 +1759,6 @@ LAMBDA_RT_API Item js_bigint_as_uint_n(Item bits_item, Item bigint_item);
 }
 
 LAMBDA_RT_API Item js_make_number(double value);
-extern int js_dynamic_import_suppress_module_drain;
 
 LAMBDA_RT_API Item make_string_item(const char* str, int len);
 struct JsFunction; struct String;
@@ -1810,10 +1775,7 @@ Item js_set_name_key(Item object, const char* name, int len, Item value);
 Item js_set_name_key(Item object, const char* name, Item value);
 // Native adapters are one overload family; keep declarations in lockstep with
 // the arity-generated implementations in js_runtime_function.cpp.
-#define JS_NATIVE_FIXED_ARITIES(M) \
-    M(0) M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8)
-#define JS_NATIVE_REST_ARITIES(M) \
-    M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8)
+#include "js_native_arities.h"
 #define JS_NATIVE_CLOSURE_ARITIES(M) M(1) M(2) M(3) M(4) M(5)
 #define JS_DECLARE_NATIVE_FACTORY(arity) \
     LAMBDA_RT_API Item js_new_native_function(JsNativeP##arity target); \
@@ -1832,12 +1794,15 @@ JS_NATIVE_FIXED_ARITIES(JS_DECLARE_NATIVE_ADAPTED)
     LAMBDA_RT_API void js_set_native_key(Item object, Item key, JsNativeP##arity target);
 JS_NATIVE_FIXED_ARITIES(JS_DECLARE_NATIVE_PUBLISHER)
 #undef JS_DECLARE_NATIVE_PUBLISHER
-#define JS_DECLARE_NATIVE_INSTALLER(arity) \
-    LAMBDA_RT_API Item js_install_native_method(Item object, const char* name, JsNativeP##arity target); \
-    LAMBDA_RT_API Item js_install_native_method(Item object, const char* name, JsNativeP##arity target, int adapter_arity); \
-    LAMBDA_RT_API Item js_install_native_constructor(Item object, const char* name, JsNativeP##arity target); \
-    LAMBDA_RT_API Item js_install_native_constructor(Item object, const char* name, JsNativeP##arity target, int adapter_arity);
-JS_NATIVE_FIXED_ARITIES(JS_DECLARE_NATIVE_INSTALLER)
+#define JS_DECLARE_NATIVE_INSTALLER(kind, arity) \
+    LAMBDA_RT_API Item js_install_native_##kind(Item object, const char* name, JsNativeP##arity target); \
+    LAMBDA_RT_API Item js_install_native_##kind(Item object, const char* name, JsNativeP##arity target, int adapter_arity);
+#define JS_DECLARE_NATIVE_METHOD(arity) JS_DECLARE_NATIVE_INSTALLER(method, arity)
+#define JS_DECLARE_NATIVE_CONSTRUCTOR(arity) JS_DECLARE_NATIVE_INSTALLER(constructor, arity)
+JS_NATIVE_FIXED_ARITIES(JS_DECLARE_NATIVE_METHOD)
+JS_NATIVE_CONSTRUCTOR_INSTALL_ARITIES(JS_DECLARE_NATIVE_CONSTRUCTOR)
+#undef JS_DECLARE_NATIVE_CONSTRUCTOR
+#undef JS_DECLARE_NATIVE_METHOD
 #undef JS_DECLARE_NATIVE_INSTALLER
 #define JS_DECLARE_NATIVE_REST(arity) \
     Item js_new_native_rest_function(JsNativeP##arity target); \
@@ -1869,8 +1834,6 @@ JS_NATIVE_CLOSURE_ARITIES(JS_DECLARE_NATIVE_CLOSURE)
 JS_NATIVE_CLOSURE_ARITIES(JS_DECLARE_NATIVE_ENV_SCHEDULER)
 #undef JS_DECLARE_NATIVE_ENV_SCHEDULER
 #undef JS_NATIVE_CLOSURE_ARITIES
-#undef JS_NATIVE_REST_ARITIES
-#undef JS_NATIVE_FIXED_ARITIES
 
 // C3.4: native async callbacks all carry their captured values in one traced
 // environment. Keep allocation, population, closure attachment, and enqueue

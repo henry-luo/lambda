@@ -1,4 +1,5 @@
 #include "js_execution_internal.hpp"
+#include "js_state_guards.h"
 #include "lib/host_paths.h"
 #include "js_interp.hpp"
 #include "js_runtime_state.hpp"
@@ -63,7 +64,6 @@ extern "C" int js_is_diagnose_enabled(void) {
     return g_js_diagnose_enabled;
 }
 
-int js_dynamic_import_suppress_module_drain = 0;
 extern "C" int js_batch_execution_mode = 0;
 extern "C" int js_process_current_exit_code(void);
 extern "C" void js_async_hooks_drain_destroy_queue(void);
@@ -81,6 +81,7 @@ static Item js_require_module_not_found(const char* specifier) {
 }
 
 static JsMirPhaseTiming g_last_js_mir_phase_timing;
+static JsMirVolumeCounters g_last_js_mir_volume;
 static JsMirPhaseTiming g_document_js_mir_phase_timing;
 static bool g_document_js_mir_phase_timing_active = false;
 static thread_local JsDocumentSourceLoadObserver g_document_source_load_observer = NULL;
@@ -94,18 +95,25 @@ extern "C" void js_set_document_source_load_observer(
 }
 
 
-static void js_mir_finish_script_turn(Runtime* runtime, Item result) {
-    // D6.4.1: callbacks remain part of the active evaluator turn; marking this
-    // boundary prevents synchronous layout from handing TLS to another realm.
+// D6.3.3, D8.4.4. Preserve the original completion through all callbacks.
+// Body failure takes precedence over module rejection, then queued task errors.
+Item js_complete_script_turn(Runtime* runtime, JsScript* module, Item completion) {
     RuntimeExecutionScope execution_scope(context);
-    bool has_document = runtime && runtime->dom_doc;
-    js_event_loop_drain_script_turn(has_document, js_dynamic_import_suppress_module_drain <= 0);
-    // The document host owns the loop. A module evaluated inside a page task
-    // must leave its active timer and later tasks to that host's drain.
-    if (has_document || js_batch_execution_mode) return;
+    RootFrame roots(2);
+    if (!roots.valid()) return ItemError;
+    uint64_t home = 0;
+    Rooted<Item> result(roots, lambda_item_adopt_scalar_home(completion, &home));
+    Rooted<Item> tasks(roots, js_event_loop_drain_script_turn(runtime && runtime->dom_doc, true));
+    if (module && !item_is_error(result.get())) {
+        Item error = js_interp_es_module_evaluation_error(runtime, module);
+        if (item_is_error(error)) result.set(error);
+    }
+    if (!item_is_error(result.get()) && item_is_error(tasks.get())) result.set(tasks.get());
+    return runtime_publish_result(context, result.get());
+}
 
-    // Process lifecycle is a CLI boundary, not a per-test boundary; batch
-    // workers skip it while direct and cached non-batch entries share it.
+// Process exit is a CLI policy. Documents and batch runners keep their loop.
+static void js_finish_process_turn(Item result) {
     int exit_code = item_is_error(result) ? 1 : js_process_current_exit_code();
     js_async_hooks_drain_destroy_queue();
     (void)js_process_emit_before_exit(exit_code);
@@ -143,14 +151,7 @@ static Item js_mir_execute_retained_ast_script(Runtime* runtime, JsScript* scrip
     // the runtime owner active through the first microtask drain so a nested
     // dynamic import can resume the module carrier after the executor returns.
     RuntimeExecutionScope module_execution_scope;
-    if (module_execution_scope.is_outermost() &&
-            !js_runtime_state.event_loop->callback_running &&
-            js_dynamic_import_suppress_module_drain <= 0) {
-        // This retained-AST entry owns the outer script turn. Initializing the
-        // loop only in js_interp_execute_script misses it because that call
-        // executes under this scope, leaving timer APIs without a uv loop.
-        js_event_loop_init();
-    }
+    bool owns_turn = js_event_loop_begin_script_turn(module_execution_scope.is_outermost());
     uint64_t execution_start = time_now_us();
     RootFrame result_roots(1);
     // D6.3.3: module completion remains live through microtasks and script-turn cleanup.
@@ -158,19 +159,9 @@ static Item js_mir_execute_retained_ast_script(Runtime* runtime, JsScript* scrip
         ? js_interp_execute_es_module_script(runtime, script, result_home)
         : js_interp_execute_script(runtime, script, result_home));
     runtime->js_execution_ms = (double)(time_now_us() - execution_start) / 1000.0;
-    // This is the outer retained-AST module entry. Static imports use their
-    // parent's turn, but the completed module must process its queued TLA
-    // continuation before a Test262 batch returns to its async harness.
-    if (es_module) {
-        js_microtask_flush();
-        Item evaluation_error = js_interp_es_module_evaluation_error(runtime, script);
-        if (item_is_error(evaluation_error)) result.set(evaluation_error);
-    }
-    // A classic script inserted by an executing task leaves its queued jobs
-    // for that task's checkpoint, just like other reentrant JS entries.
-    if (es_module || (module_execution_scope.is_outermost() &&
-            !js_runtime_state.event_loop->callback_running)) {
-        js_mir_finish_script_turn(runtime, result.get());
+    if (owns_turn) {
+        result.set(js_complete_script_turn(runtime, es_module ? script : NULL, result.get()));
+        if (!runtime->dom_doc && !js_batch_execution_mode) js_finish_process_turn(result.get());
     }
     return result.get();
 }
@@ -233,6 +224,7 @@ static void js_mir_publish_compiler_pass_timing(const JsTranspiler* tp) {
 }
 
 extern "C" void js_mir_reset_last_phase_timing(void) {
+    g_last_js_mir_volume = {};
     memset(&g_last_js_mir_phase_timing, 0, sizeof(g_last_js_mir_phase_timing));
 }
 
@@ -282,14 +274,23 @@ extern "C" void js_mir_end_document_phase_timing(JsMirPhaseTiming* out) {
     g_document_js_mir_phase_timing_active = false;
 }
 
-// Tune6 §3.2: MIR generated-code volume for the last transpile.
-static JsMirVolumeCounters g_last_js_mir_volume;
-
-extern "C" void js_mir_volume_counters_reset(void) {
-    g_last_js_mir_volume.functions_discovered = 0;
-    g_last_js_mir_volume.mir_insns_emitted = 0;
+// D8.6.4 measures the selected unit only. The host reads this after the
+// stack worker joins, so publish the completed sample at the entry boundary.
+void js_publish_mir_execution_metrics(const JsTranspiler* frontend, long functions,
+        long instructions, long execute_us) {
+    if (!frontend || !frontend->pass_timing.enabled) return;
+    js_mir_reset_last_phase_timing();
+    js_mir_publish_compiler_pass_timing(frontend);
+    JsMirPhaseTiming& phase = g_last_js_mir_phase_timing;
+    phase.parse_us = phase.parse_build_us;
+    phase.early_us = phase.bind_us + phase.validate_us + phase.index_us;
+    phase.mir_us = phase.collect_us + phase.infer_us + phase.forward_declare_us +
+        phase.mir_lower_us + phase.finalize_us + phase.prelink_us;
+    phase.link_us = (long)frontend->pass_timing.link_us;
+    phase.execute_us = execute_us;
+    phase.total_us = phase.parse_us + phase.early_us + phase.mir_us + phase.link_us + execute_us;
+    g_last_js_mir_volume = {functions, instructions};
 }
-
 
 extern "C" void js_mir_volume_counters_get(JsMirVolumeCounters* out) {
     if (out) *out = g_last_js_mir_volume;
@@ -1711,36 +1712,35 @@ extern "C" Item js_dynamic_import_at(Item specifier, const char* reference) {
     // (`export var x = 42` ends up not on the returned object). Resolve
     // through the module cache and the ESM transpile path directly here so
     // the dynamic import returns the real namespace.
-    js_dynamic_import_suppress_module_drain++;
     Item ns;
-    Item existing = js_module_get(resolved_spec_root.get());
-    if (get_type_id(existing) != LMD_TYPE_NULL) {
-        ns = existing;
-    } else {
-        char path_buf[2048];
-        snprintf(path_buf, sizeof(path_buf), "%s", resolved_path);
-        char* source = js_load_script_source_from_cache(
-            path_buf, "js-dynamic-import", "module", true, NULL,
-            js_current_runtime() ? js_current_runtime()->resource_policy : INPUT_RESOURCE_ALLOW_NETWORK);
-        if (!source) {
-            js_dynamic_import_suppress_module_drain--;
-            char msg[256];
-            snprintf(msg, sizeof(msg), "Cannot find module '%s'", resolved_path);
-            return js_dynamic_import_reject_type_error(msg);
-        }
-        js_track_active_compile(NULL, source);
-        Runtime* runtime = js_current_runtime();
-        if (!runtime) {
+    {
+        JsModuleLoadScope importing;
+        Item existing = js_module_get(resolved_spec_root.get());
+        if (get_type_id(existing) != LMD_TYPE_NULL) {
+            ns = existing;
+        } else {
+            char path_buf[2048];
+            snprintf(path_buf, sizeof(path_buf), "%s", resolved_path);
+            char* source = js_load_script_source_from_cache(
+                path_buf, "js-dynamic-import", "module", true, NULL,
+                js_current_runtime() ? js_current_runtime()->resource_policy : INPUT_RESOURCE_ALLOW_NETWORK);
+            if (!source) {
+                char msg[256];
+                snprintf(msg, sizeof(msg), "Cannot find module '%s'", resolved_path);
+                return js_dynamic_import_reject_type_error(msg);
+            }
+            js_track_active_compile(NULL, source);
+            Runtime* runtime = js_current_runtime();
+            if (!runtime) {
+                js_clear_active_compile(NULL, source);
+                mem_free(source);
+                return js_dynamic_import_reject_type_error("import(): no runtime available");
+            }
+            ns = js_execute_dynamic_import_module(runtime, source, path_buf);
             js_clear_active_compile(NULL, source);
             mem_free(source);
-            js_dynamic_import_suppress_module_drain--;
-            return js_dynamic_import_reject_type_error("import(): no runtime available");
         }
-        ns = js_execute_dynamic_import_module(runtime, source, path_buf);
-        js_clear_active_compile(NULL, source);
-        mem_free(source);
     }
-    js_dynamic_import_suppress_module_drain--;
     Rooted<Item> namespace_root(roots, ns);
     if (js_module_needs_async_settle(resolved_spec_root.get())) {
         js_tla_flush_for_dynamic_import();

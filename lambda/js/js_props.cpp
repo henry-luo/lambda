@@ -8,6 +8,10 @@
 #include "js_property_attrs.h"
 #include "js_function.hpp"
 #include "js_state_guards.h"
+#include "../lambda.hpp"
+#include "js_runtime_state.hpp"
+#include "js_runtime_internal.hpp"
+#include "js_host_hooks.h"
 #include "js_typed_array.h"
 #include "../lambda-data.hpp"
 #include "lambda/core/name_pool.hpp"
@@ -48,7 +52,8 @@ JS_FORWARD_STATIC_EXPRESSION(bool, js_props_key_is_symbol, (Item key),
 extern "C" bool js_property_name_to_array_index(const char* name,
                                                    int name_len,
                                                    uint32_t* out_index) {
-    if (!name || name_len <= 0) return false;
+    // An index-only query need not hash a nonnumeric field name.
+    if (!name || name_len <= 0 || name_len > 10 || (unsigned)(name[0] - '0') > 9) return false;
     NameClassification classification = name_classify_ordinary(
         name, (size_t)name_len);
     if (classification.array_index == NAME_ARRAY_INDEX_NONE) return false;
@@ -201,6 +206,57 @@ static Map* js_props_storage_map_fallback(Item object) {
     return NULL;
 }
 
+extern "C" Item js_read_resolved_data(void* data, ShapeEntry* field) {
+    Item value = map_shape_field_to_item(data, field);
+    if (value.item != ITEM_JS_LAZY_GLOBAL_SENTINEL && field->key_kind == NAME_KEY_STRING &&
+            field->byte_offset >= 0 && !(field->flags & JSPD_IS_ACCESSOR))
+        js_opt_trace_record(JS_OPT_NAMED_FAST_HIT, JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
+    return value;
+}
+
+extern "C" bool js_store_resolved_data(Map* map, Item name, ShapeEntry* field,
+        Item value, bool preserve_storage, bool notify) {
+    if (get_type_id(value) == LMD_TYPE_ERROR) return false;
+    void* previous = map->type;
+    TypeMap* shape = (TypeMap*)map->type;
+    if (!field && map->is_heap && shape && !shape->js_meta && shape->is_private_clone &&
+            !typemap_verified_contract(shape) && !typemap_hash_lookup_key(shape, name.get_string())) {
+        // JS private shapes have one receiver; keep bounded-tree fallback growth linear (D3.4.3).
+        Input* owner = runtime_shape_tree();
+        if (!owner) return false;
+        int64_t length = shape->length;
+        map_put_heap(map, name.get_string(), value, owner);
+        if (((TypeMap*)map->type)->length != length + 1) return false;
+    } else if (!map_shape_set_resolved(map, name.get_string(), field, value, preserve_storage)) return false;
+    if (field && map->type == previous && field->key_kind == NAME_KEY_STRING &&
+            field->byte_offset >= 0 && !(field->flags & JSPD_IS_ACCESSOR))
+        js_opt_trace_record(JS_OPT_NAMED_FAST_HIT, JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
+    // The ordinary Set owner publishes after synchronizing module cells.
+    // Packed callers have no such bridge. Notification can change the shape.
+    if (notify) js_note_event_handler_property_set(Item{.map = map}, name, value);
+    return true;
+}
+// A slot with no live lane needs the owner-specific dictionary or exotic
+// algorithm. Never pass its offset to Lambda's packed-field reader.
+static JsShapeSlotStatus js_resolved_shape_slot(Item object, ShapeEntry* se,
+        Item* out_slot, bool* out_borrowed) {
+    if (!se) return JS_SHAPE_SLOT_ABSENT;
+    if (jspd_is_deleted(se)) return JS_SHAPE_SLOT_DELETED;
+    if (jspd_is_accessor(se)) return JS_SHAPE_SLOT_ACCESSOR;
+    void* data = NULL;
+    int capacity = 0;
+    if (!js_props_storage(object, &data, &capacity) || !data ||
+            !shape_entry_storage_fits_data(se, capacity)) return JS_SHAPE_SLOT_DEFER;
+    // Preallocated constructor storage becomes visible at its first assignment.
+    if (get_type_id(object) == LMD_TYPE_MAP && map_ctor_offset_is_reserved(object.map, se->byte_offset))
+        return JS_SHAPE_SLOT_ABSENT;
+    Item slot = js_read_resolved_data(data, se);
+    if (out_slot) *out_slot = slot;
+    if (js_props_is_deleted_sentinel(slot)) return JS_SHAPE_SLOT_DELETED;
+    if (out_borrowed) *out_borrowed = lambda_item_uses_scalar_home(slot);
+    return JS_SHAPE_SLOT_DATA;
+}
+
 static JsShapeSlotStatus js_own_shape_slot_status_impl(Item object,
         const char* name, int name_len, NameId name_id, bool allow_ext,
         Item* out_slot, ShapeEntry** out_se, bool* out_borrowed) {
@@ -214,26 +270,8 @@ static JsShapeSlotStatus js_own_shape_slot_status_impl(Item object,
         : js_find_shape_entry(object, name, name_len);
     if (out_se) *out_se = se;
 
-    if (se && jspd_is_deleted(se)) return JS_SHAPE_SLOT_DELETED;
-    if (se && jspd_is_accessor(se)) return JS_SHAPE_SLOT_ACCESSOR;
-
-    void* m_data = NULL; int m_cap = 0;
-    if (!js_props_storage(object, &m_data, &m_cap)) return JS_SHAPE_SLOT_ABSENT;
-
-    if (se && m_data && shape_entry_storage_fits_data(se, m_cap)) {
-        if (get_type_id(object) == LMD_TYPE_MAP &&
-                map_ctor_offset_is_reserved(object.map, se->byte_offset)) {
-            // Preallocated constructor storage is not an own property before
-            // its source assignment executes.
-            return JS_SHAPE_SLOT_ABSENT;
-        }
-        Item slot = _map_read_field(se, m_data);
-        if (out_slot) *out_slot = slot;
-        if (js_props_is_deleted_sentinel(slot)) return JS_SHAPE_SLOT_DELETED;
-        if (out_borrowed) *out_borrowed = lambda_item_uses_scalar_home(slot);
-        return JS_SHAPE_SLOT_DATA;
-    }
-
+    JsShapeSlotStatus status = js_resolved_shape_slot(object, se, out_slot, out_borrowed);
+    if (se && status != JS_SHAPE_SLOT_DEFER) return status;
     if (!allow_ext || !name) return JS_SHAPE_SLOT_ABSENT;
     // The extension table is a Map-only structure; a nominal Lambda object has
     // a fixed declared shape and no JS extension slots, and is element-shaped
@@ -1315,4 +1353,270 @@ extern "C" Item js_has_property(Item target, JsPropertyLane lane,
         js_property_lane_bridge_key_or_error(lane, observable_key));
     if (!roots.valid() || key_root.get().item == ItemError.item) return ItemError;
     return js_in(key_root.get(), target_root.get());
+}
+
+extern "C" Item js_define_property_reject_false_type_error(const char* message) {
+    if (js_runtime_state.operations.reflect_define_property_mode) {
+        js_runtime_state.operations.reflect_define_property_failed = true;
+        return (Item){.item = b2it(false)};
+    }
+    return js_throw_type_error(message);
+}
+
+extern "C" bool js_descriptor_compatible(bool extensible, const JsPropertyDescriptor* update,
+        const JsPropertyDescriptor* current, bool (*same_value)(Item, Item)) {
+    if (!current) return extensible;
+    if (js_pd_is_configurable(current)) return true;
+    if (((update->flags & JS_PD_HAS_CONFIGURABLE) && js_pd_is_configurable(update)) ||
+            ((update->flags & JS_PD_HAS_ENUMERABLE) && ((update->flags ^ current->flags) & JS_PD_ENUMERABLE))) return false;
+    bool accessor = js_pd_is_accessor(update), data = js_pd_is_data(update);
+    if (!accessor && !data) return true;
+    if (accessor != js_pd_is_accessor(current)) return false;
+    if (accessor) {
+        return (!(update->flags & JS_PD_HAS_GET) || same_value(update->getter, current->getter)) &&
+            (!(update->flags & JS_PD_HAS_SET) || same_value(update->setter, current->setter));
+    }
+    if (current->flags & JS_PD_WRITABLE) return true;
+    return !((update->flags & JS_PD_HAS_WRITABLE) && (update->flags & JS_PD_WRITABLE)) &&
+        (!(update->flags & JS_PD_HAS_VALUE) || same_value(update->value, current->value));
+}
+
+static bool js_array_has_nonconfigurable_index_from(Item obj, int64_t new_len) {
+    if (get_type_id(obj) != LMD_TYPE_ARRAY || !obj.array) return false;
+    Array* arr = obj.array;
+    int64_t dense_capacity = container_dense_capacity(arr);
+    int64_t dense_limit = arr->length < dense_capacity ? arr->length : dense_capacity;
+    for (int64_t i = new_len; i < dense_limit; i++) {
+        if (arr->items[i].item == JS_DELETED_SENTINEL_VAL) continue;
+        int idx_len = 0;
+        const char* idx_buf = js_property_index_chars(i, &idx_len);
+        if (!idx_buf) return true;
+        if (!js_props_obj_query_configurable(obj, idx_buf, idx_len)) return true;
+    }
+    if (!js_array_has_props(arr)) return false;
+    Map* pm = js_array_props(arr);
+    if (!pm || !pm->type) return false;
+    TypeMap* tm = (TypeMap*)pm->type;
+    Item pm_item = (Item){.map = pm};
+    FOR_EACH_MAP_FIELD(tm, entry) {
+        if (!entry->name) continue;
+        int name_len = (int)entry->name->length;
+        const char* name = entry->name->str;
+        uint32_t index = 0;
+        if (!js_property_name_to_array_index(name, name_len, &index)) continue;
+        if (index < new_len) continue;
+        JsShapeSlotStatus status = js_own_shape_slot_status(pm_item, name, name_len, NULL, NULL);
+        if (status != JS_SHAPE_SLOT_DATA && status != JS_SHAPE_SLOT_ACCESSOR) continue;
+        ShapeEntry* se = js_find_shape_entry(pm_item, name, name_len);
+        if (!js_props_query_configurable(pm, se, name, name_len)) return true;
+    }
+    return false;
+}
+
+static bool js_array_apply_failed_length_shrink(Item obj, int64_t new_len, bool make_length_non_writable) {
+    if (get_type_id(obj) != LMD_TYPE_ARRAY || !obj.array) return false;
+    Array* arr = obj.array;
+    int64_t highest_nonconfig = -1;
+    int64_t old_len = arr->length;
+    int64_t dense_capacity = container_dense_capacity(arr);
+    int64_t dense_limit = old_len < dense_capacity ? old_len : dense_capacity;
+    for (int64_t i = new_len; i < dense_limit; i++) {
+        if (arr->items[i].item == JS_DELETED_SENTINEL_VAL) continue;
+        int idx_len = 0;
+        const char* idx_buf = js_property_index_chars(i, &idx_len);
+        if (!idx_buf) continue;
+        if (!js_props_obj_query_configurable(obj, idx_buf, idx_len)) {
+            if (i > highest_nonconfig) highest_nonconfig = i;
+        } else {
+            arr->items[i] = (Item){.item = JS_DELETED_SENTINEL_VAL};
+        }
+    }
+    if (js_array_has_props(arr)) {
+        Map* pm = js_array_props(arr);
+        if (pm && pm->type) {
+            TypeMap* tm = (TypeMap*)pm->type;
+            Item pm_item = (Item){.map = pm};
+            FOR_EACH_MAP_FIELD(tm, entry) {
+                if (!entry->name) continue;
+                int name_len = (int)entry->name->length;
+                const char* name = entry->name->str;
+                uint32_t index = 0;
+                if (!js_property_name_to_array_index(name, name_len, &index)) continue;
+                if (index < new_len || index >= old_len) continue;
+                JsShapeSlotStatus status = js_own_shape_slot_status(pm_item, name, name_len, NULL, NULL);
+                if (status != JS_SHAPE_SLOT_DATA && status != JS_SHAPE_SLOT_ACCESSOR) continue;
+                ShapeEntry* se = js_find_shape_entry(pm_item, name, name_len);
+                if (!js_props_query_configurable(pm, se, name, name_len)) {
+                    if (index > highest_nonconfig) highest_nonconfig = index;
+                } else {
+                    js_ordinary_delete(pm_item, name, name_len);
+                }
+            }
+        }
+    }
+    if (highest_nonconfig < 0) return false;
+    arr->length = highest_nonconfig + 1;
+    if (make_length_non_writable) {
+        js_attr_set_writable(obj, "length", 6, false);
+    }
+    return true;
+}
+static Item js_define_property_validate_array_exotic(Item obj, Item name,
+                                                     JsPropertyDescriptor* pd,
+                                                     bool is_arguments_exotic) {
+    // ES §9.4.2.1: Array exotic objects — special [[DefineOwnProperty]] for "length"
+    // If obj is an array and name is "length", validate the value as a valid array length.
+    if (get_type_id(obj) != LMD_TYPE_ARRAY || is_arguments_exotic ||
+        get_type_id(name) != LMD_TYPE_STRING) {
+        return (Item){.item = b2it(true)};
+    }
+
+    String* ns = it2s(name);
+    uint32_t index = 0;
+    if (js_property_key_to_array_index(name, &index) && obj.array && index >= obj.array->length &&
+            !js_props_obj_query_writable(obj, "length", 6)) {
+        return js_define_property_reject_false_type_error("Cannot add property: array length is non-writable");
+    }
+    if (!ns || ns->len != 6 || strncmp(ns->chars, "length", 6) != 0) {
+        return (Item){.item = b2it(true)};
+    }
+
+    if (pd->flags & JS_PD_HAS_VALUE) {
+        // ArraySetLength deliberately converts twice. Store the numeric result
+        // so the data write cannot coerce a user object a third time.
+        Item len_val = pd->value;
+        JS_ASSIGN_OR_RETURN(u32_item, js_to_number(len_val));
+        TypeId u32_nt = get_type_id(u32_item);
+        double u32_d = (u32_nt == LMD_TYPE_FLOAT) ? it2d(u32_item) :
+                       (u32_nt == LMD_TYPE_INT) ? (double)it2i(u32_item) :
+                       (u32_nt == LMD_TYPE_INT64) ? (double)it2l(u32_item) : NAN;
+        uint32_t u32 = 0;
+        if (isfinite(u32_d)) {
+            double u32_mod = fmod(u32_d, 4294967296.0);
+            if (u32_mod < 0.0) u32_mod += 4294967296.0;
+            u32 = (uint32_t)u32_mod;
+        }
+
+        JS_ASSIGN_OR_RETURN(num_item, js_to_number(len_val));
+        TypeId nt = get_type_id(num_item);
+        double d = (nt == LMD_TYPE_FLOAT) ? it2d(num_item) :
+                   (nt == LMD_TYPE_INT) ? (double)it2i(num_item) :
+                   (nt == LMD_TYPE_INT64) ? (double)it2l(num_item) : NAN;
+        if ((double)u32 != d) {
+            return js_throw_range_error("Invalid array length");
+        }
+        // J39-7: ES §9.4.2.4 ArraySetLength step 16/17 — if existing
+        // length is non-writable, reject any value change.
+        // Writable→non-writable is allowed
+        // (handled by step-7d below for the writable attribute).
+        bool _nw_len = !js_props_obj_query_writable(obj, "length", 6);
+        if (_nw_len && (uint32_t)obj.array->length != u32) {
+            return js_define_property_reject_false_type_error("Cannot redefine property: length");
+        }
+        if (obj.array && (int64_t)u32 < obj.array->length &&
+            js_array_has_nonconfigurable_index_from(obj, (int64_t)u32)) {
+            bool make_non_writable = (pd->flags & JS_PD_HAS_WRITABLE) && !(pd->flags & JS_PD_WRITABLE);
+            js_array_apply_failed_length_shrink(obj, (int64_t)u32, make_non_writable);
+            return js_define_property_reject_false_type_error(
+                "Cannot shrink array length past non-configurable index");
+        }
+        pd->value = js_make_number((double)u32);
+    }
+    if (js_pd_is_configurable(pd) || (pd->flags & JS_PD_ENUMERABLE) || js_pd_is_accessor(pd) ||
+            ((pd->flags & JS_PD_WRITABLE) && !js_props_obj_query_writable(obj, "length", 6)))
+        return js_define_property_reject_false_type_error("Cannot redefine property: length");
+    return (Item){.item = b2it(true)};
+}
+
+// Read a synthesized descriptor by own fields. An inherited descriptor
+// key on Object.prototype must not affect this internal snapshot.
+static void js_snapshot_own_descriptor(Map* map, JsPropertyDescriptor* out) {
+    bool found = false;
+    auto get = [&](const char* name, int length) {
+        found = false;
+        return js_map_shape_lookup_ext(map, name, length, &found);
+    };
+    out->flags = JS_PD_HAS_CONFIGURABLE | JS_PD_HAS_ENUMERABLE;
+    js_pd_set_configurable(out, js_is_truthy(get("configurable", 12)));
+    if (js_is_truthy(get("enumerable", 10))) out->flags |= JS_PD_ENUMERABLE;
+    out->value = get("value", 5);
+    if (found) {
+        out->flags |= JS_PD_HAS_VALUE | JS_PD_HAS_WRITABLE;
+        if (js_is_truthy(get("writable", 8))) out->flags |= JS_PD_WRITABLE;
+    } else {
+        out->flags |= JS_PD_HAS_GET | JS_PD_HAS_SET;
+        out->getter = get("get", 3);
+        out->setter = get("set", 3);
+    }
+}
+
+// ES ValidateAndApplyPropertyDescriptor. Callers already performed
+// ToPropertyKey and dispatched proxy, host and integer-indexed exotics.
+extern "C" Item js_validate_and_apply_property_descriptor(Item obj, Item key,
+        Item descriptor, bool new_virtual) {
+    RootFrame roots(6);
+    if (!roots.valid()) return ItemError;
+    Rooted<Item> name_root(roots, js_property_storage_key(key));
+    Item name = name_root.get();
+    if (get_type_id(name) != LMD_TYPE_STRING) return ItemError;
+    JsPropertyDescriptor pd = {};
+    uint64_t home = 0;
+    JS_RETURN_IF_ERROR(js_descriptor_from_object_with_reader(descriptor, &pd, NULL, &home));
+    // A descriptor field can be the only owner of a newly returned value.
+    Rooted<Item> value(roots, pd.value), getter(roots, pd.getter), setter(roots, pd.setter);
+    bool is_arguments_exotic = js_is_arguments_exotic_array(obj);
+    JS_ASSIGN_OR_RETURN(valid, js_define_property_validate_array_exotic(obj, name, &pd, is_arguments_exotic));
+    if (!it2b(valid)) return js_status_ok();
+    value.set(pd.value);
+
+    String* nm_s = it2s(name);
+    const char* nm_chars = nm_s->chars;
+    int nm_len = (int)nm_s->len;
+    bool identity_key = property_key_requires_identity(nm_s);
+    JsPropertyDescriptor current = {};
+    // D3.4.7. A virtual RegExp flag is an inherited property. Only an
+    // explicit override can supply an own descriptor.
+    bool present = !new_virtual && (identity_key
+        ? js_get_own_property_descriptor_name_id(obj, property_key_id(nm_s), &current)
+        : js_get_own_property_descriptor(obj, nm_chars, nm_len, &current));
+    Rooted<Item> snapshot(roots, ItemNull);
+    if (!new_virtual && !present) {
+        // Dense array elements, length and lazy function metadata may not
+        // occupy an ordinary slot. A hole is distinct from a present undefined.
+        snapshot.set(js_object_get_own_property_descriptor(obj, name));
+        if (item_is_error(snapshot.get())) return snapshot.get();
+        if (get_type_id(snapshot.get()) == LMD_TYPE_MAP) {
+            js_snapshot_own_descriptor(snapshot.get().map, &current);
+            present = true;
+        }
+    }
+    if (present && !js_descriptor_compatible(true, &pd, &current,
+            [](Item a, Item b) { return it2b(js_object_is(a, b)) != 0; }))
+        return js_define_property_reject_false_type_error("Cannot redefine property");
+    bool is_new_property = !present;
+    bool existing_accessor = present && js_pd_is_accessor(&current);
+    // lazy intrinsic data fields need materialization; accessor updates must never call their getter.
+    if (!existing_accessor && get_type_id(obj) == LMD_TYPE_FUNC &&
+        ((nm_len == 6 && strncmp(nm_chars, "length", 6) == 0) ||
+         (nm_len == 4 && strncmp(nm_chars, "name", 4) == 0) ||
+         (nm_len == 9 && strncmp(nm_chars, "prototype", 9) == 0)) &&
+        (pd.flags & (JS_PD_HAS_VALUE | JS_PD_HAS_GET | JS_PD_HAS_SET)) == 0) {
+        pd.value = js_get_key_default(obj, name);
+        if (item_is_error(pd.value)) return pd.value;
+        pd.flags |= JS_PD_HAS_VALUE;
+    }
+
+    Item define_target = obj;
+    if (is_arguments_exotic && nm_len == 6 && strncmp(nm_chars, "length", 6) == 0) {
+        define_target = (Item){.map = js_array_props(obj.array)};
+    }
+    value.set(pd.value);
+    if (identity_key) {
+        return js_define_own_property_from_descriptor_name_id(define_target,
+            property_key_id(nm_s), &pd,
+            is_new_property, existing_accessor);
+    } else {
+        return js_define_own_property_from_descriptor(define_target, nm_chars, nm_len, &pd,
+            is_new_property, existing_accessor);
+    }
 }

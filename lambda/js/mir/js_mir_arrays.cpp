@@ -224,12 +224,14 @@ extern "C" Item mvp_lmd_array_visit(Item owner, Item* args, int64_t count, int64
     return method == LMD_METHOD_SOME ? Item{.item = ITEM_FALSE} : method == LMD_METHOD_EVERY ? Item{.item = ITEM_TRUE} :
         find_index ? Item{.item = i2it(-1)} : output.get();
 }
-extern "C" Item mvp_lmd_array_edit(Item owner, Item* args, int64_t count, int64_t method) {
-    if (method >= LMD_METHOD_COPY_WITHIN && method <= LMD_METHOD_WITH) {
-        const int methods[] = {JS_BUILTIN_ARR_COPY_WITHIN, JS_BUILTIN_ARR_TO_SORTED,
-            JS_BUILTIN_ARR_TO_SPLICED, JS_BUILTIN_ARR_WITH};
-        return js_array_method_with_ops(methods[method - LMD_METHOD_COPY_WITHIN], owner, args, count, &mvp_lmd_array_ops);
+#define LMD_ARRAY_EDIT(id, token, name, arity) \
+    extern "C" Item mvp_lmd_array_##token(Item owner, Item* args, int64_t count) { \
+        return js_array_##token##_with_ops(owner, args, (int)count, &mvp_lmd_array_ops); \
     }
+JS_ARRAY_EDITS(LMD_ARRAY_EDIT)
+#undef LMD_ARRAY_EDIT
+
+extern "C" Item mvp_lmd_array_edit(Item owner, Item* args, int64_t count, int64_t method) {
     RootFrame roots(3);
     if (!roots.valid()) return ItemError;
     // methods allocate an output only when their result needs one.
