@@ -14,6 +14,63 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-368"></a>
+
+### RI-368 — Standalone native failures after the StateStore link repair
+
+**Fixed, 2026-12-25.** The clean Radiant `12c86ce` control against Input
+`626d0bc` reproduced seven failures and a comment traversal crash on macOS
+arm64 after the StateStore link repair. See
+`temp/radiant-state-ruby/{pre-native-tests,verified-native}.log` and
+`temp/ri368/before.log`. The following changes unblock the native suite
+under **D9.1.1v4 / D9.1.3v2**.
+
+- Two [download tests](../radiant/test/test_radiant_input_value_gtest.cpp)
+  supplied links without a matching stylesheet request. Their shared fixture
+  now connects the links with the correct `rel` and `href`. A regression
+  checks that changed requests still reject late completions. The loader
+  test now passes a file URL because it supplies no base for a relative path.
+- The [video test](../radiant/test/test_video_gtest.cpp) filled 128 of 256
+  route slots. It now fills `AUDIO_ROUTE_REFERENCES` before checking rejection,
+  preservation of the default route and recovery after unbinding.
+- Explicit unavailable voice requests now fail immediately ([RI-016](#ri-016)).
+- A disconnected shadow style had no document list entry to remove.
+  [Stylesheet synchronization](../radiant/radiant/stylesheet_sync.cpp)
+  clears both owner and active sheet links. It can reuse an unexposed parse
+  on reconnection if the document, text and media still match. Exposed CSSOM
+  handles stay detached. See **D5.5.3** for retained presentation state.
+- Input fixed [stale modal state](<Lib_Input_Issue_Ledger (fixed).md#li-094>)
+  and [unsafe comment import](<Lib_Input_Issue_Ledger (fixed).md#li-155>).
+
+Run `make -C radiant -j8 INPUT_ROOT="$PWD/lambda-input" test-native test-native-closure test-layout-smoke`
+with `LAMBDA_TEST_HEADLESS=1` and `LAMBDA_AUDIO_OUTPUT=offline`. The native
+suite reported 1,250 passes and one skip for the live MIDI clock.
+Archive closure and layout smoke passed. Ten focused cases passed in each
+of three fresh runs. The optional loader test checks the absence of a
+process-wide provider before registering it, so an in-process repeat cannot
+recreate that initial state. The rebuilt host baseline had 8,262 passes,
+297 partial results, 20 skips and zero failures. Evidence is in
+`temp/ri368/{fresh,ncheckrun,hostcheck}.log`. No reference outputs changed.
+
+<a id="ri-016"></a>
+
+### RI-016 — Native macOS speech rejects an invalid voice too late
+
+**Fixed, 2026-12-25.** The 2026-11-11 native run failed
+`RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice` after 902
+passes. The 2026-11-22 recheck passed 20 repeats when AVFoundation returned
+nil. See `temp/kianhup-style/baseline-owner-native.log` and
+`temp/radiant-ledger-continuation/{media-repeats.log,voice-probe-sandbox.txt}`.
+
+On the failing system, two unlisted IDs returned non-null voices with
+different identifiers. A listed ID matched. The
+[macOS provider](../radiant/radiant/rdt_speech_avf.mm) now checks the
+returned identifier before submitting an explicit request. A mismatch
+returns `RDT_SPEECH_FAILED` with the existing `no voice` error. Language
+and default voice selection are unchanged (**D9.1.3v2**). The media tests
+passed ten repeats and the [RI-368](#ri-368) suite. See
+`temp/ri368/{voiceprobe,media}.log`. No remaining blocker.
+
 <a id="ri-374"></a>
 
 ### RI-374 — Reverse z-order increases display-list recording cost

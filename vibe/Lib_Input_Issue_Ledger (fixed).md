@@ -6,6 +6,42 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-155"></a>
+
+### LI-155 — Comment traversal reads a spurious DOM header
+
+**Fixed 2026-12-25.** On Input `626d0bc`, run
+`test_css_dom_crud --gtest_filter=DomIntegrationTest.DomComment_DOMTraversal_IncludesComments`.
+Appending a second plain Mark comment crashed in `dom_node_refresh_managed_backing`.
+LLDB showed that the document pointer contained bytes from an earlier string.
+The arena also holds ordinary Mark values, so arena membership alone could
+not establish that the storage before an element held a DOM node.
+
+[MarkEditor](../lambda-input/lambda/io/mark_editor.cpp) now checks the
+document's node registry before reading a candidate header. This preserves
+adopted node identity. Editors building UI trees before a document exists
+can still use their UI arena or an explicitly registered result arena
+(**D5.5.2 / D5.5.3**). The comment, adopted-node and arena ownership tests
+passed. `make -C lambda-input -j8 test-input-baseline` reported 5,328 passes
+and one emoji bitmap skip. See `temp/ri368/{crudtrace,inputcheck,ncheckrun}.log`.
+This clears the crash in [RI-368](<Radiant_Issue_Ledger (fixed).md#ri-368>)
+under **D9.1.1v4 / D9.1.3v2**.
+
+<a id="li-094"></a>
+
+### LI-094 — `:modal` still matches after removal of the dialog's `open` attribute
+
+**Fixed 2026-12-25.** Reproduced on 2026-11-21 with Input `3b18322` and
+Radiant `4871cce`. Since `fe996232` the matcher reads the modal bit directly.
+Removing `open` bypassed `dialog.close()` and left both that bit and the
+top-layer entry live. The [attribute removal hook](../lambda-input/lambda/input/css/dom_element.cpp)
+now clears both for a modal dialog (**D9.1.1v4 / D9.1.3v2**).
+
+[ModalAndPopoverSelectorsUseElementState](../radiant/test/css/test_css_dom_integration.cpp)
+passes, including a subsequent non-modal reopen. The `dom_dialog_close`
+script matches its golden output. See `temp/ri368/{fresh.log,dom_dialog_close.txt}`.
+This clears the modal failure in [RI-368](<Radiant_Issue_Ledger (fixed).md#ri-368>).
+
 <a id="li-154"></a>
 
 ### LI-154 — Native worker wakes need a shared-loop lifetime check

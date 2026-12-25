@@ -83,31 +83,7 @@ and **D9.3.4**. Other Lambda work can continue.
 
 <a id="ri-368"></a>
 
-### RI-368 — Standalone native failures after the StateStore link repair
-
-**Open, 2026-12-24.** On macOS arm64 run
-`make -C radiant -j8 INPUT_ROOT="$PWD/lambda-input" test-native test-native-closure`
-with `LAMBDA_TEST_HEADLESS=1` and `LAMBDA_AUDIO_OUTPUT=offline`. The aggregate
-now links and reaches the remaining tests. The closure test passes, and
-`test-native` exits with failure. Building the five affected test binaries
-from a clean export of Radiant `12c86ce` against Input `626d0bc` and running
-them from the same directory reproduces the following results.
-
-- `test_radiant_input_value_gtest` fails two stylesheet-count checks and a
-  loader registration check.
-- `test_video_gtest` cannot route audio after exhausting named references.
-- `test_radiant_media_backend_gtest` fails the unavailable voice check in
-  [RI-016](#ri-016).
-- `test_css_dom_integration` retains an inline stylesheet after retirement
-  and still matches a closed modal ([LI-094](Lib_Input_Issue_Ledger.md#li-094)).
-- `test_css_dom_crud` crashes during `DomComment_DOMTraversal_IncludesComments`
-  on both builds.
-
-Underlying causes outside existing entries remain unconfirmed. These block
-a clean native aggregate, independently of the StateStore and Ruby changes.
-The native tests and UI belong to Radiant, and selector and DOM provider
-defects belong to Input (**D9.1.1v4**, **D9.1.3v2**). Compare
-`temp/radiant-state-ruby/{pre-native-tests,verified-native}.log`.
+- [RI-368 — Standalone native failures after the StateStore link repair](<Radiant_Issue_Ledger (fixed).md#ri-368>).
 
 <a id="ri-367"></a>
 
@@ -2062,33 +2038,7 @@ review even though its coarse error falls below the automated threshold.
 
 <a id="ri-016"></a>
 
-### RI-016 — Native macOS speech rejects an invalid voice too late
-
-**Status:** OPEN, 2026-11-11. **Lambda task blocker:** no; speech is outside
-the Kian Hup rendering path. Native ownership: **D9.1.1v4 / D9.1.3v2**.
-The root cause is **unconfirmed**.
-
-`make test-native INPUT_ROOT=/Users/henry/Projects/lambda-input -j6` completes
-902 passing tests but fails
-`RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice`. A focused repeat
-also fails: a request for `invalid.lambda.test.voice` returns a job in state 0
-with a null error instead of immediate `RDT_SPEECH_FAILED` and a `no voice`
-error. No audio playback is requested by this check.
-
-Both `radiant/rdt_speech_avf.mm` and
-`test/test_radiant_media_backend_gtest.cpp` are unchanged from HEAD. The
-provider uses `AVSpeechSynthesisVoice voiceWithIdentifier:` and rejects the
-request immediately only if that lookup returns nil. Whether this platform
-returns a fallback voice or another provider state prevents rejection has
-not been isolated. No source or test changes were made for this separate
-failure. Evidence in the sibling Lambda checkout:
-`temp/kianhup-style/baseline-owner-native.log` and `test-owner-speech.log`.
-
-**2026-11-22 recheck.** The freshly built native media executable passed
-both tests on 20 repeats. Direct AVFoundation lookup returned nil for the
-invalid identifier and returned the expected identifier for a listed voice.
-The earlier platform failure remains unexplained. See
-`temp/radiant-ledger-continuation/{media-repeats.log,voice-probe-sandbox.txt}`.
+- [RI-016 — Native macOS speech rejects an invalid voice too late](<Radiant_Issue_Ledger (fixed).md#ri-016>).
 
 <a id="ri-012"></a>
 
