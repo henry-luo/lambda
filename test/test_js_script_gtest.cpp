@@ -239,6 +239,43 @@ TEST(JsTimers, FreezeLoadClockKeepsDeadlinesCancellationRefsAndIntervalCadence) 
     runtime_cleanup(&runtime);
 }
 
+TEST(JsTimers, FirstTimerKeepsItsAsyncResourceAcrossCollection) {
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    ASSERT_FALSE(item_is_error(transpile_js_to_mir(&runtime, "0;", "first-timer-bootstrap.js", NULL)));
+    js_event_loop_init();
+    // only the first stamp of a realm allocates the root resource beside the timer's own.
+    JsAsyncHooksState* hooks = js_async_hooks_state_ensure(js_active_runtime_state);
+    ASSERT_NE(hooks, nullptr);
+    ASSERT_EQ(hooks->root_resource.item, 0u);
+    {
+        RootFrame roots(2);
+        Rooted<Item> callback(roots, js_new_native_function(+[]() -> Item { return make_js_undefined(); }));
+        Rooted<Item> timer(roots, ItemNull);
+        gc_heap_t* gc = runtime.eval_context->heap->gc;
+        gc_set_force_collect_interval(gc, 1);
+        gc_set_poison_freed(gc, 1);
+        timer.set(js_setTimeout(callback.get(), Item{.item = i2it(0)}));
+        gc_set_force_collect_interval(gc, 0);
+        gc_set_poison_freed(gc, 0);
+        ASSERT_FALSE(item_is_error(timer.get()));
+
+        RuntimeResourceTable* resources = js_runtime_resource_table();
+        ASSERT_EQ(runtime_resource_table_slot_count(resources), 1);
+        // the row roots owner, callback, arguments and then the async resource.
+        Item resource = runtime_resource_table_root_value(resources,
+            runtime_resource_table_entry_at(resources, 0), 3);
+        ASSERT_EQ(get_type_id(resource), LMD_TYPE_MAP);
+        // a collected resource gives its slot to the root resource, so both looked alive.
+        EXPECT_NE(resource.item, hooks->root_resource.item);
+        EXPECT_EQ(js_get_key_cstr(resource, "__lambda_async_id__").item, i2it(2));
+        EXPECT_EQ(js_get_key_cstr(hooks->root_resource, "__lambda_async_id__").item, ITEM_JS_UNDEFINED);
+        uv_run(lambda_uv_loop(), UV_RUN_ONCE);
+        EXPECT_EQ(runtime_resource_table_active_count(resources), 0);
+    }
+    runtime_cleanup(&runtime);
+}
+
 class JsComputedStyleTest : public ::testing::Test {
 protected:
     Runtime runtime = {};
@@ -758,6 +795,36 @@ TEST(JsModuleResolution, ClassifiesHttpModuleSourcesForUrlCacheEntries) {
     EXPECT_TRUE(js_path_is_http_url("http://docs.example.test/vite/main.js"));
     EXPECT_FALSE(js_path_is_http_url("/vite/main.js"));
     EXPECT_FALSE(js_path_is_http_url("main.js"));
+}
+
+TEST(JsModuleResolution, MissingModuleErrorKeepsItsFieldsAcrossCollection) {
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    ASSERT_FALSE(item_is_error(js_interp_execute_source(&runtime, "0;", 2, "missing-module-setup.js", nullptr)));
+    {
+        RootFrame roots(3);
+        Rooted<Item> specifier(roots, js_make_string("./temp/no-such-module"));
+        Rooted<Item> error(roots, ItemNull);
+        Rooted<Item> field(roots, ItemNull);
+        gc_heap_t* gc = runtime.eval_context->heap->gc;
+        gc_set_force_collect_interval(gc, 1);
+        gc_set_poison_freed(gc, 1);
+        error.set(js_require(specifier.get()));
+        gc_set_force_collect_interval(gc, 0);
+        gc_set_poison_freed(gc, 0);
+        ASSERT_TRUE(item_is_error(error.get()));
+        error.set(js_error_lane_payload(error.get()));
+        const struct { const char* key; const char* value; } fields[] = {
+            {"name", "Error"}, {"code", "MODULE_NOT_FOUND"},
+            {"message", "Cannot find module './temp/no-such-module'"}
+        };
+        for (const auto& entry : fields) {
+            SCOPED_TRACE(entry.key);
+            field.set(js_get_key_cstr(error.get(), entry.key));
+            EXPECT_TRUE(js_string_equals(field.get(), entry.value));
+        }
+    }
+    runtime_cleanup(&runtime);
 }
 
 TEST(JsModuleResolution, AdmissionPrecedesWarmNamespacesInBothExecutionBackends) {

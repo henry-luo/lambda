@@ -73,11 +73,17 @@ static Item js_require_module_not_found(const char* specifier) {
     const char* name = specifier ? specifier : "";
     char message[640];
     snprintf(message, sizeof(message), "Cannot find module '%s'", name);
-    Item error = js_new_error_with_name(js_make_string("Error"), js_make_string(message));
-    js_set_key_cstr(error, "code", js_make_string("MODULE_NOT_FOUND"));
+    // each string and the error are new objects, and building the next one can
+    // collect the last, so all of them stay rooted until the throw (D6.3.3).
+    JS_ROOTS(roots,
+        message_root, js_make_string(message),
+        code_root, js_make_string("MODULE_NOT_FOUND"),
+        error_root, ItemNull);
+    error_root.set(js_new_error_with_name(js_name_item("Error", 5), message_root.get()));
+    js_set_key_cstr(error_root.get(), "code", code_root.get());
     // the returned error must stay attached to the call result; there is no
     // pending side channel for require callers to recover.
-    return js_throw_value(error);
+    return js_throw_value(error_root.get());
 }
 
 static JsMirPhaseTiming g_last_js_mir_phase_timing;

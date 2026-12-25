@@ -17,6 +17,38 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="first-timer-async-resource"></a>
+
+## First timer in a realm could keep a collected async resource — 2026-12-26
+
+**Fixed.** On `aa1c8b27c`, a document could crash in
+`timer_close_native_handle` when its first timer finished.
+`js_async_hooks_create_resource` passed an unrooted new object to
+`js_async_hooks_stamp_resource`. The first stamp in a realm also creates the
+root resource, and a collection at that allocation freed the new object. The
+timer then rooted and later closed the freed object (**D6.3.3**). The creator
+now roots the object until the stamp returns.
+
+The forced-GC timer gates did not catch it. With a collection at every
+allocation, the root resource reused the freed slot, so the timer and the root
+resource shared one live object.
+`JsTimers.FirstTimerKeepsItsAsyncResourceAcrossCollection` checks that they
+are separate, and fails on the old code. A Homer Chimera page that crashed in
+11 of 17 headless replays on the old build passed 30 of 30 on the fixed one.
+
+<a id="missing-module-error-fields"></a>
+
+## Missing-module error could lose its name and code — 2026-12-26
+
+**Fixed.** `js_require_module_not_found` built the error from two unrooted
+strings, then allocated the `code` string while the error itself was unrooted
+(**D6.3.3**). With a collection at every allocation, a failed `require` threw
+an error with a wrong name and no `code`. With freed memory poisoned as well,
+it threw an unrelated `TypeError`. The strings and the error now stay rooted
+until the throw.
+`JsModuleResolution.MissingModuleErrorKeepsItsFieldsAcrossCollection` checks
+the name, code and message, and fails on the old code.
+
 <a id="interpreter-worker-fault-lifetime"></a>
 
 ## Stack overflow diagnostic outlives the interpreter worker — 2026-12-24
