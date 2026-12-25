@@ -16,7 +16,7 @@
 #include "security_context.h"
 #include "io_file_search.hpp"
 #include "re2_wrapper.hpp"
-#include "../js/js_runtime_state.hpp"
+#include "../js/js_context.hpp"
 #include "lambda/runtime/gc/gc_heap.h"
 #include "lib/log.h"
 #include "lib/memtrack.h"

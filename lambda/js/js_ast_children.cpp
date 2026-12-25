@@ -553,6 +553,27 @@ bool js_ast_any_child(JsAstNode* node, JsAstChildPredicate predicate, void* ctx)
     return walk_child_row(node, row, predicate, ctx);
 }
 
+bool js_ast_simple_array_pattern(AstNode* node, int count) {
+    if (!node || (node->node_type != AST_NODE_ARRAY_PATTERN && node->node_type != AST_NODE_ARRAY)) return false;
+    int length = 0;
+    for (AstNode* child = ((AstArrayNode*)node)->item; child; child = child->next, length++)
+        if (child->node_type != AST_NODE_IDENT) return false;
+    return count < 0 || length == count;
+}
+
+// A lexical pair declaration initializes local slots without observable
+// reference resolution. Defaults, elisions, rest and assignment stay generic.
+AstNode* js_ast_lexical_pair(JsForOfNode* loop) {
+    if (!loop || !loop->declares_binding || loop->is_await || !loop->vars ||
+            loop->node_type != AST_NODE_FOR_OF_STAM || !js_ast_simple_array_pattern(loop->left, 2)) return NULL;
+    AstNode* first = ((AstArrayNode*)loop->left)->item;
+    for (AstNode* node = first; node; node = node->next) {
+        NameEntry* entry = ((JsIdentifierNode*)node)->entry;
+        if (!entry || !entry->is_lexical || entry->scope != loop->vars) return NULL;
+    }
+    return first;
+}
+
 void js_ast_visit_binding_pattern_children(JsAstNode* node,
         JsAstChildVisit visit, void* ctx) {
     if (!visit) return;

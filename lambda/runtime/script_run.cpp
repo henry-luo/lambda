@@ -12,8 +12,7 @@
 #include "concurrency.h"
 #include "shell_pipeline.hpp"
 #include "doc_context.hpp"
-#include "../js/js_runtime.h"
-#include "../js/js_runtime_state.hpp"
+#include "../js/js_context.hpp"
 #include "lib/log.h"
 #include "lib/mem_factory.h"
 #include "lib/url.h"
@@ -39,14 +38,12 @@ static Item interp_worker_run_script(void* opaque) {
     // The large-stack worker has independent JS TLS; bind the shared capsule
     // before an async bridge (for example toPromise) can allocate GC-owned JS
     // values, preserving the owner/thread invariant (D6.3.3).
-    bool js_state_initialized = !js_runtime_state_for(eval) ||
-        js_runtime_state_init(eval);
-    if (!js_state_initialized) {
+    if (!js_context_bind_if_present(eval)) {
         log_error("interp-worker: failed to bind JavaScript runtime state");
         return ItemError;
     }
     Item result = interp_run_script(args->runner, args->run_main);
-    if (js_state_initialized && js_runtime_state_for(eval) &&
+    if (js_context_present(eval) &&
             !js_runtime_state_shutdown(eval)) {
         log_error("interp-worker: failed to release JavaScript runtime state");
     }

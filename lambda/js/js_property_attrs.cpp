@@ -442,19 +442,17 @@ static Map* js_obj_resolve_map(Item obj) {
 typedef bool (*JsPropsQuery)(Map*, ShapeEntry*, const char*, int);
 
 static bool js_props_obj_query(Item obj, const char* name, int name_len,
-        JsPropsQuery query, bool override_array_length, bool array_length_value) {
-    if ((get_type_id(obj) == LMD_TYPE_ARRAY ||
-            js_is_ordinary_numeric_array(obj)) && name_len == 6 &&
-        strncmp(name, "length", 6) == 0) {
-        if (override_array_length) return array_length_value;
-    }
+        JsPropsQuery query) {
+    // Array length is never configurable, but its writability can change.
+    if (query == js_props_query_configurable && name_len == 6 &&
+            memcmp(name, "length", 6) == 0 &&
+            (get_type_id(obj) == LMD_TYPE_ARRAY || js_is_ordinary_numeric_array(obj))) return false;
     ShapeEntry* se = js_find_shape_entry(obj, name, name_len);
     Map* m = js_obj_resolve_map(obj);
     return query(m, se, name, name_len);
 }
-JS_FORWARD_RETURN(bool, js_props_obj_query_enumerable, (Item obj, const char* name, int name_len), js_props_obj_query, (obj, name, name_len, js_props_query_enumerable, true, false))
-JS_FORWARD_RETURN(bool, js_props_obj_query_writable, (Item obj, const char* name, int name_len), js_props_obj_query, (obj, name, name_len, js_props_query_writable, false, false))
-JS_FORWARD_RETURN(bool, js_props_obj_query_configurable, (Item obj, const char* name, int name_len), js_props_obj_query, (obj, name, name_len, js_props_query_configurable, true, false))
+JS_FORWARD_RETURN(bool, js_props_obj_query_writable, (Item obj, const char* name, int name_len), js_props_obj_query, (obj, name, name_len, js_props_query_writable))
+JS_FORWARD_RETURN(bool, js_props_obj_query_configurable, (Item obj, const char* name, int name_len), js_props_obj_query, (obj, name, name_len, js_props_query_configurable))
 
 // =============================================================================
 // Stage A2.6 / A2-T5: attribute write helpers — shape-first, array fallback.

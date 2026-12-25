@@ -1862,6 +1862,26 @@ typedef struct FnPromotionCell {
     bool loop_entered;                  // first handoff logged
 } FnPromotionCell;
 
+// D8.3.1 and D8.4.5 share counters and publication on the owning thread.
+// Admission, thresholds and worker adoption remain language policy.
+static inline uint32_t fn_promotion_count(uint32_t* count, uint64_t increment = 1) {
+    *count += increment > UINT32_MAX - *count ? UINT32_MAX - *count : (uint32_t)increment;
+    return *count;
+}
+
+static inline bool fn_promotion_hot(FnPromotionCell* cell, uint32_t threshold, bool entry) {
+    if (cell->state != FN_PROMOTION_INTERP) return false;
+    if (entry) fn_promotion_count(&cell->call_count);
+    return cell->call_count >= threshold || cell->tail_edge_count >= threshold;
+}
+
+static inline bool fn_promotion_publish(FnPromotionCell* cell, void* entry) {
+    if (!entry || !cell) return false;
+    cell->boxed_entry = entry;
+    cell->state = FN_PROMOTION_COMPILED;
+    return true;
+}
+
 // Native JS bodies can either expose a numeric lane or retain an Item result
 // while still using independently proven numeric locals.
 enum NativeReturnKind : uint8_t {

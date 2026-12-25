@@ -1131,6 +1131,7 @@ test-premake-generator: test-build-summary
 # Node module coverage must stay independent from JavaScript runtime coverage.
 .PHONY: test-js-node-test-separation
 test-js-node-test-separation:
+	@python3 -B utils/test_js_runtime_audits.py
 	@python3 utils/check_js_node_test_separation.py
 
 # N2 fs-pilot gate: readFile/writeFile must keep their session-owned Jube work

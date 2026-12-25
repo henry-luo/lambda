@@ -177,6 +177,18 @@ enum {
 #undef JS_BUILTIN_OWNER
 };
 
+// Atomic read/modify/write methods share the same storage operation across realms.
+#define JS_ATOMIC_OPERATIONS(M) \
+    M(ADD, add, ADD) \
+    M(AND, and, AND) \
+    M(COMPAREEXCHANGE, compareexchange, COMPARE_EXCHANGE) \
+    M(EXCHANGE, exchange, EXCHANGE) \
+    M(LOAD, load, LOAD) \
+    M(OR, or, OR) \
+    M(STORE, store, STORE) \
+    M(SUB, sub, SUB) \
+    M(XOR, xor, XOR)
+
 struct JsBuiltinMethodSpec {
     JsBuiltinOwner owner;
     const char* name;
@@ -233,8 +245,6 @@ const JsBuiltinMethodSpec* js_builtin_method_at(int index);
 struct JsMathConstantSpec { const char* name; double value; };
 extern const JsMathConstantSpec js_math_constants[];
 extern const int js_math_constant_count;
-Item js_math_intrinsic_with_number(JsBuiltinId op, Item* args, int argc,
-    Item (*to_number)(Item) = NULL);
 const JsBuiltinMethodSpec* js_builtin_catalog_find(JsBuiltinOwner owner, const char* name, int len);
 const JsBuiltinGlobalSpec* js_builtin_global_find(const char* name, int len);
 bool js_builtin_global_has_flag(const char* name, int len, int flag);

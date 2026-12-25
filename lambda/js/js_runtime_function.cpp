@@ -879,10 +879,6 @@ static Item js_new_native_function_impl(JsNativeTarget target,
         return js_new_native_fixed_##arity(target, true, true); \
     }
 
-#define JS_NATIVE_FIXED_ARITIES(M) \
-    M(0) M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8)
-#define JS_NATIVE_REST_ARITIES(M) \
-    M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8)
 #define JS_NATIVE_CLOSURE_ARITIES(M) \
     M(0, JsNativeP1, p1) M(1, JsNativeP2, p2) M(2, JsNativeP3, p3) \
     M(3, JsNativeP4, p4) M(4, JsNativeP5, p5)
@@ -920,14 +916,8 @@ JS_NATIVE_REST_ARITIES(JS_DECLARE_DISTINCT_NATIVE_REST)
     Item js_new_native_function(type target, int adapter_arity) { \
         return js_new_native_adapter(target, adapter_arity, false, false); \
     } \
-    static Item js_new_distinct_native_function(type target, int adapter_arity) { \
-        return js_new_native_adapter(target, adapter_arity, false, true); \
-    } \
     Item js_new_native_constructor(type target, int adapter_arity) { \
         return js_new_native_adapter(target, adapter_arity, true, false); \
-    } \
-    static Item js_new_distinct_native_constructor(type target, int adapter_arity) { \
-        return js_new_native_adapter(target, adapter_arity, true, true); \
     }
 
 static Item js_new_native_adapter(JsNativeP0 target, int adapter_arity,
@@ -943,11 +933,9 @@ static Item js_new_native_adapter(JsNativeP0 target, int adapter_arity,
 JS_FORWARD_LOCAL_RETURN(Item, js_new_native_function,
     (JsNativeP0 target, int adapter_arity), js_new_native_adapter,
     (target, adapter_arity, false, false))
-JS_FORWARD_STATIC_ITEM(js_new_distinct_native_function, (JsNativeP0 target, int adapter_arity), js_new_native_adapter, (target, adapter_arity, false, true))
 JS_FORWARD_LOCAL_RETURN(Item, js_new_native_constructor,
     (JsNativeP0 target, int adapter_arity), js_new_native_adapter,
     (target, adapter_arity, true, false))
-JS_FORWARD_STATIC_ITEM(js_new_distinct_native_constructor, (JsNativeP0 target, int adapter_arity), js_new_native_adapter, (target, adapter_arity, true, true))
 
 #define JS_DEFINE_NATIVE_ADAPTER(arity) \
     JS_DEFINE_NATIVE_ADAPTER_FACTORY(arity, JsNativeP##arity)
@@ -956,51 +944,28 @@ JS_NATIVE_REST_ARITIES(JS_DEFINE_NATIVE_ADAPTER)
 
 #undef JS_DEFINE_NATIVE_ADAPTER_FACTORY
 
-#define JS_DEFINE_NATIVE_INSTALLER(name_suffix, factory, arity, type, adapter_param, adapter_arg) \
-    Item js_install_native_##name_suffix(Item object, const char* name, \
-            type target adapter_param) { \
+// Keep the owner and key visible during adapter creation (D6.3.3, D7.2.2).
+#define JS_DEFINE_NATIVE_INSTALLER(kind, arity, constructor) \
+    Item js_install_native_##kind(Item object, const char* name, \
+            JsNativeP##arity target, int adapter_arity) { \
         RootFrame roots(3); \
         Rooted<Item> object_root(roots, object); \
         Rooted<Item> key_root(roots, make_string_item(name)); \
-        /* Function creation can collect before Set owns the key/value. */ \
         Rooted<Item> function_root(roots, \
-            factory(target adapter_arg)); \
+            js_new_native_adapter(target, adapter_arity, constructor, true)); \
         js_set_key_default(object_root.get(), key_root.get(), function_root.get()); \
         return function_root.get(); \
+    } \
+    Item js_install_native_##kind(Item object, const char* name, JsNativeP##arity target) { \
+        return js_install_native_##kind(object, name, target, arity); \
     }
-
-#define JS_DEFINE_NATIVE_METHOD_INSTALLER(arity, type) \
-    JS_DEFINE_NATIVE_INSTALLER(method, js_new_distinct_native_function, arity, type, \
-        JS_COMMA int adapter_arity, JS_COMMA adapter_arity) \
-    Item js_install_native_method(Item object, const char* name, type target) { \
-        return js_install_native_method(object, name, target, arity); \
-    }
-
-#define JS_COMMA ,
-
-#define JS_DEFINE_NATIVE_CONSTRUCTOR_INSTALLER(arity, type) \
-    JS_DEFINE_NATIVE_INSTALLER(constructor, js_new_distinct_native_constructor, arity, \
-        type, JS_COMMA int adapter_arity, JS_COMMA adapter_arity) \
-    Item js_install_native_constructor(Item object, const char* name, \
-            type target) { \
-        return js_install_native_constructor(object, name, target, arity); \
-    }
-
-// D6.2/D7.2.2: all native-method publication uses one exact-rooted shape;
-// argument evaluation order must never decide whether the key survives GC.
-#define JS_DEFINE_NATIVE_METHOD(arity) \
-    JS_DEFINE_NATIVE_METHOD_INSTALLER(arity, JsNativeP##arity)
-#define JS_DEFINE_NATIVE_CONSTRUCTOR(arity) \
-    JS_DEFINE_NATIVE_CONSTRUCTOR_INSTALLER(arity, JsNativeP##arity)
+#define JS_DEFINE_NATIVE_METHOD(arity) JS_DEFINE_NATIVE_INSTALLER(method, arity, false)
+#define JS_DEFINE_NATIVE_CONSTRUCTOR(arity) JS_DEFINE_NATIVE_INSTALLER(constructor, arity, true)
 JS_NATIVE_FIXED_ARITIES(JS_DEFINE_NATIVE_METHOD)
-JS_NATIVE_FIXED_ARITIES(JS_DEFINE_NATIVE_CONSTRUCTOR)
+JS_NATIVE_CONSTRUCTOR_INSTALL_ARITIES(JS_DEFINE_NATIVE_CONSTRUCTOR)
 #undef JS_DEFINE_NATIVE_METHOD
 #undef JS_DEFINE_NATIVE_CONSTRUCTOR
-
-#undef JS_DEFINE_NATIVE_METHOD_INSTALLER
-#undef JS_DEFINE_NATIVE_CONSTRUCTOR_INSTALLER
 #undef JS_DEFINE_NATIVE_INSTALLER
-#undef JS_COMMA
 
 Item js_initialize_native_constructor_prototype(Item constructor,
         Item prototype) {
@@ -1185,8 +1150,6 @@ JS_NATIVE_CLOSURE_ARITIES(JS_DEFINE_NATIVE_CLOSURE_FACTORY)
 
 #undef JS_DEFINE_NATIVE_CLOSURE_FACTORY
 #undef JS_NATIVE_CLOSURE_ARITIES
-#undef JS_NATIVE_REST_ARITIES
-#undef JS_NATIVE_FIXED_ARITIES
 
 #define JS_NATIVE_ENV_ARITIES(M) \
     M(JsNativeP1) M(JsNativeP2) M(JsNativeP3) M(JsNativeP4) M(JsNativeP5)

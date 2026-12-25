@@ -75,6 +75,8 @@ void lambda_recovery_checkpoint_disarm(LambdaRecoveryCheckpoint* checkpoint);
 uint64_t* lambda_side_number_alloc(void);
 void lambda_side_stack_decommit_unused(void);
 
+// True only for a word-aligned range in the current activation's root stack.
+bool lambda_side_root_contains_span(const void* span, size_t item_count);
 LAMBDA_RT_API bool lambda_root_frame_begin(LambdaRootFrame* frame, size_t slot_count);
 uint64_t* lambda_root_frame_slot(LambdaRootFrame* frame, size_t index);
 LAMBDA_RT_API uint64_t* lambda_root_frame_take_slot(LambdaRootFrame* frame);

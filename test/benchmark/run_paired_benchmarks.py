@@ -220,7 +220,8 @@ def compare_row(control, candidate, control_script, candidate_script, pairs, tim
                 language="lambda", tier="jit", expected_stdout_text=None,
                 bootstrap_resamples=DEFAULT_BOOTSTRAP_RESAMPLES,
                 bootstrap_seed=DEFAULT_BOOTSTRAP_SEED,
-                control_js_runtime="formal", candidate_js_runtime="formal", warmups=1):
+                control_js_runtime="formal", candidate_js_runtime="formal", warmups=1,
+                sample_runner=run_once):
     control_samples = []
     candidate_samples = []
     pair_records = []
@@ -235,10 +236,10 @@ def compare_row(control, candidate, control_script, candidate_script, pairs, tim
         first_script = control_script if first_label == "control" else candidate_script
         second_script = candidate_script if second_label == "candidate" else control_script
         runtimes = {"control": control_js_runtime, "candidate": candidate_js_runtime}
-        first = run_once(first_binary, first_script, timeout_s, language, tier,
+        first = sample_runner(first_binary, first_script, timeout_s, language, tier,
                          expected_stdout_text, runtimes[first_label],
                          strict_timing=True, exact_stdout=tier == "interp", capture_output=True)
-        second = run_once(second_binary, second_script, timeout_s, language, tier,
+        second = sample_runner(second_binary, second_script, timeout_s, language, tier,
                           expected_stdout_text, runtimes[second_label],
                           strict_timing=True, exact_stdout=tier == "interp", capture_output=True)
         samples = {first_label: first, second_label: second}

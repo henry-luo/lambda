@@ -9,8 +9,7 @@
 #include <assert.h>
 
 #include "js_interp_env.h"
-#include "mir/js_mir.h"
-#include "mir/js_mir_dynamic.h"
+#include "js_realm.hpp"
 #include "js_state_guards.h"
 #include "js_runtime_state.hpp"
 #include "js_builtin_catalog.hpp"
@@ -136,11 +135,6 @@ static JsFunction* js_interp_function_record(Item function) {
 #define js_get_key_default(owner, key) js_interp_property_read((owner), (key))
 #define js_set_function_name_if_anonymous(function, key) js_interp_named_function((function), (key))
 
-// Static imports execute nested module sources synchronously. Their queued
-// jobs belong to the importing module's host turn, not to the nested load.
-static __thread int js_interp_static_import_depth = 0;
-bool js_activate_runtime_name_pool(void);
-
 enum JsInterpCompletionKind : uint8_t {
     JS_INTERP_NORMAL,
     JS_INTERP_RETURN,
@@ -264,7 +258,7 @@ struct JsInterpLoopHandoff {
 static inline void js_interp_count_backedge(uint32_t* backedges) {
     if (js_active_runtime_state && js_runtime_state.test262_agent &&
             js_runtime_state.test262_agent->member) js_agent_checkpoint();
-    if (backedges && *backedges != UINT32_MAX) (*backedges)++;
+    if (backedges) fn_promotion_count(backedges);
 }
 
 static bool js_interp_loop_handoff_begin(JsInterpFrame* frame,
@@ -2412,7 +2406,7 @@ static Item js_interp_reference_write(JsInterpFrame* frame,
                     js_array_try_set_existing_own_dense_no_gc(object_root.get(), index, value_root.get()))
                 return value_root.get();
             if (get_type_id(object_root.get()) == LMD_TYPE_ARRAY &&
-                    mvp_lmd_owns_properties(object_root.get()))
+                    !js_array_has_host_properties(object_root.get().array))
                 return mvp_lmd_array_index_property(object_root.get(), index, value_root.get(),
                     LMD_PROP_SET | (frame->strict ? LMD_PROP_STRICT : 0));
             // primitive Number keys have no observable conversion; the shared setter rechecks after coercion.
@@ -4690,8 +4684,10 @@ static JsInterpCompletion js_interp_exec_for_of(JsInterpFrame* frame,
         JsForOfNode* loop, bool is_for_in) {
     if (!loop) return js_interp_throw(ItemError);
     bool is_for_await = !is_for_in && loop->is_await;
-
-    RootFrame roots(4);
+    AstNode* pair = js_interp_hosted_bindings() || js_with_depth_active() ? NULL : js_ast_lexical_pair(loop);
+    RootFrame roots(5);
+    Rooted<Item> second_root(roots, ItemNull);
+    uint64_t homes[2] = {};
     Rooted<Item> source_root(roots, ItemNull);
     Rooted<Item> iterator_root(roots, ItemNull);
     Rooted<Item> value_root(roots, ItemNull);
@@ -4735,6 +4731,7 @@ static JsInterpCompletion js_interp_exec_for_of(JsInterpFrame* frame,
         loop->vars->js_iteration_environment == 2;
 
     for (;;) {
+        bool direct_pair = false;
         if (is_for_in) {
             if (key_index == key_count) return js_interp_normal(make_js_undefined());
             // enumeration snapshots are internal, so guest Array iterators are never consulted.
@@ -4756,7 +4753,17 @@ static JsInterpCompletion js_interp_exec_for_of(JsInterpFrame* frame,
             if (item_is_error(raw_value)) return js_interp_throw(raw_value);
             value_root.set(raw_value);
         } else {
-            value_root.set(js_interp_iterator_step(iterator_root.get()));
+            Item first, second;
+            direct_pair = pair && mvp_lmd_take_iterator_pair(iterator_root.get(), &first, &second);
+            if (direct_pair) {
+                // A fresh environment can collect. Own both scalar payloads
+                // and both exact references before any binding is initialized.
+                value_root.set(lambda_item_adopt_scalar_home(first, homes));
+                second_root.set(lambda_item_adopt_scalar_home(second, homes + 1));
+            } else {
+                second_root.set(ItemNull);
+                value_root.set(js_interp_iterator_step(iterator_root.get()));
+            }
             if (item_is_error(value_root.get())) return js_interp_throw(value_root.get());
             if (value_root.get().item == JS_ITER_DONE_SENTINEL) {
                 return js_interp_normal(make_js_undefined());
@@ -4770,8 +4777,13 @@ static JsInterpCompletion js_interp_exec_for_of(JsInterpFrame* frame,
         }
         JsInterpFrame iteration_frame = *frame;
         iteration_frame.env = iteration_env;
+#ifndef NDEBUG
+        if (pair && has_per_iteration_lexical) js_pair_counts.cloned++;
+#endif
         JsInterpCompletion assigned = js_interp_assign_iteration_head(&iteration_frame,
-            (JsAstNode*)loop->left, value_root.get(), loop->declares_binding);
+            direct_pair ? pair : (JsAstNode*)loop->left, value_root.get(), loop->declares_binding);
+        if (direct_pair && assigned.kind == JS_INTERP_NORMAL)
+            assigned = js_interp_assign_iteration_head(&iteration_frame, pair->next, second_root.get(), true);
         if (assigned.kind != JS_INTERP_NORMAL) {
             if (is_for_in) return assigned;
             if (is_for_await) {
@@ -4789,6 +4801,9 @@ static JsInterpCompletion js_interp_exec_for_of(JsInterpFrame* frame,
         if (completion.kind == JS_INTERP_NORMAL ||
                 (completion.kind == JS_INTERP_CONTINUE &&
                  js_interp_completion_targets_active_label(&completion, &iteration_frame))) {
+            // Count completed nested steps. Only the enclosing head can
+            // transfer, after its iterator and lexical environment have left.
+            if (frame->handoff_backedges) js_interp_count_backedge(frame->handoff_backedges);
             continue;
         }
         if (is_for_in) {
@@ -5559,6 +5574,15 @@ bool js_interp_script_is_supported(JsScript* script) {
     return supported;
 }
 
+static bool js_interp_numeric_arguments(Item* args, int count) {
+    for (int i = 0; i < count; i++) {
+        TypeId type = get_type_id(args[i]);
+        // Native 64-bit integers enter JS as BigInt and cannot take a Number-only edge.
+        if (type != LMD_TYPE_INT && type != LMD_TYPE_FLOAT) return false;
+    }
+    return true;
+}
+
 #ifndef LAMBDA_NO_MIR
 // P2 promotion: admission scan, hot-function satellites and loop handoff.
 // All of it lowers through MIR, so a T0-only build compiles the stubs below.
@@ -5779,7 +5803,13 @@ static void js_interp_p2_scan_node(JsAstNode* node,
         if (!scan->method_subtree)
             js_interp_p2_reject(scan, "unplanned syntax");
         break;
-    case AST_NODE_ARRAY_PATTERN:
+    case AST_NODE_ARRAY_PATTERN: {
+        AstNode* parent = ast_index_parent(&scan->script->ast_index, node);
+        if (parent && parent->node_type == AST_NODE_FOR_OF_STAM &&
+                ((JsForOfNode*)parent)->left == node && js_ast_lexical_pair((JsForOfNode*)parent)) break;
+        js_interp_p2_reject(scan, "compound value or pattern");
+        break;
+    }
     case AST_NODE_MAP_PATTERN:
     case AST_NODE_ASSIGN_PATTERN:
     case AST_NODE_REST_ELEMENT:
@@ -5814,7 +5844,7 @@ static void js_interp_p2_scan_node(JsAstNode* node,
         break;
     case AST_NODE_FOR_OF_STAM:
     case AST_NODE_FOR_IN_STAM:
-        // ordinary bodies use the same iterator kernels; the child scan still rejects compound heads.
+        // ordinary bodies use the same iterator kernels. Check the binding pattern separately.
         break;
     default:
         js_interp_p2_reject(scan, "unplanned syntax");
@@ -6022,11 +6052,34 @@ static const char* js_interp_p2_admission_reason(JsFunction* function,
     return NULL;
 }
 
+static bool js_interp_numeric_recursion(JsFunction* function);
+
+// The slab read cannot invoke a getter. Exclude object and eval environments
+// and test the live binding once, before entering a callback-free region.
+static bool js_interp_recursive_entry(JsFunction* function, Item* args, int count) {
+    JsScript* script = js_fn_ast_script(function);
+    if (count != function->code->param_count || !args ||
+            script->module_state_id != lambda_active_module_state_id() ||
+            js_with_depth_active() || !js_interp_numeric_arguments(args, count)) return false;
+    NameEntry* self = js_fn_ast_function(function)->entry;
+    JsInterpFrame frame = {};
+    frame.script = script;
+    frame.env = js_fn_ast(function)->env;
+    if (!js_interp_entry_in_slab(&frame, self) || js_interp_host_global_binding(&frame, self)) return false;
+    Item binding = lambda_active_module_var_at((uint32_t)self->slot);
+    return get_type_id(binding) == LMD_TYPE_FUNC && binding.function == (Function*)function;
+}
+
 static Item js_interp_mvp_body(Item function, Item receiver, Item* arguments,
         int count, uint64_t* result_home) {
     auto* owner = (JsFunction*)function.function;
-    return owner && owner->code ? mvp_lmd_call_function_satellite(owner->code->compiled_body,
-        function, receiver, arguments, count, result_home) : ItemError;
+    if (!owner || !owner->code) return ItemError;
+    // D8.4.5. On a miss T0 receives the already evaluated operands. Neither
+    // the body nor an observable coercion has been executed at this point.
+    if (owner->code->numeric_recursion && !js_interp_recursive_entry(owner, arguments, count))
+        return js_interp_call_function(owner, arguments, count, result_home);
+    return mvp_lmd_call_function_satellite(owner->code->compiled_body,
+        function, receiver, arguments, count, result_home);
 }
 
 bool js_interp_promote_function_if_hot(JsFunction* function) {
@@ -6039,13 +6092,7 @@ bool js_interp_promote_function_if_hot(JsFunction* function) {
     if (!policy || !policy->js_promotion_auto) return false;
     JsCallableCode* code = function->code;
     FnPromotionCell* promotion = &code->p2_promotion;
-    if (promotion->state == FN_PROMOTION_COMPILED ||
-            promotion->state == FN_PROMOTION_PINNED_INTERP ||
-            promotion->state == FN_PROMOTION_COMPILING) {
-        return false;
-    }
-    if (promotion->call_count != UINT32_MAX) promotion->call_count++;
-    if (promotion->call_count < policy->js_promotion_call_threshold) return false;
+    if (!fn_promotion_hot(promotion, policy->js_promotion_call_threshold, true)) return false;
 
     AstFunctionId function_id = AST_FUNCTION_ID_INVALID;
     const char* reason = js_interp_p2_admission_reason(function, &function_id, true);
@@ -6079,8 +6126,9 @@ bool js_interp_promote_function_if_hot(JsFunction* function) {
     JsScript* script = js_fn_ast_script(function);
     RootFrame roots(1);
     if (!roots.valid()) { promotion->state = FN_PROMOTION_PINNED_INTERP; return false; }
+    bool numeric_recursion = js_interp_numeric_recursion(function);
     Rooted<Item> compiled(roots, mvp_lmd_compile_function_satellite(context ? context->runtime : NULL,
-        script, function_id));
+        script, function_id, numeric_recursion));
     if (item_is_error(compiled.get()) || !heap_try_register_gc_root(&code->compiled_body.item)) {
         promotion->state = FN_PROMOTION_PINNED_INTERP;
         log_error("js-p2: satellite compilation failed for %.*s in %s",
@@ -6092,11 +6140,13 @@ bool js_interp_promote_function_if_hot(JsFunction* function) {
     code->compiled_body = compiled.get();
     void* entry = (void*)js_interp_mvp_body;
     if (!js_function_promote_ast_body(function, entry)) {
+        heap_unregister_gc_root(&code->compiled_body.item);
+        code->compiled_body = ItemNull;
         promotion->state = FN_PROMOTION_PINNED_INTERP;
         return false;
     }
-    promotion->boxed_entry = entry;
-    promotion->state = FN_PROMOTION_COMPILED;
+    code->numeric_recursion = numeric_recursion;
+    fn_promotion_publish(promotion, entry);
     log_info("js-p2: promoted definition calls=%u", promotion->call_count);
     return true;
 }
@@ -6104,8 +6154,8 @@ bool js_interp_promote_function_if_hot(JsFunction* function) {
 // D8.4.5 loop-head handoff. A `while`, or a `for (init; test; update)`
 // with a test, that is a direct statement of a function body may hand its
 // running activation to compiled code at the loop-head test. The compiled
-// continuation is a top-level function appended to the satellite clone's
-// source: its parameters are the bindings live at the head, and its body is
+// continuation is an isolated expression. Its parameters are the bindings
+// live at the head, and its body is
 // the source text from the head test to the end of the function body. T0
 // calls it through the ordinary invoke kernel with the frame's `this` and
 // returns its result as this activation's result; nothing is written back.
@@ -6321,14 +6371,10 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
     }
 
     bool strict = (function->flags & JS_FUNC_FLAG_STRICT) != 0;
-    char name[64];
-    snprintf(name, sizeof(name), "__lambda_loop_%u_%u", (unsigned)function_id,
-        (unsigned)ordinal);
-    StrBuf* text = strbuf_new_cap(script->source_length + (end - start) + 256);
-    if (!text) return "out of memory";
-    strbuf_append_str_n(text, script->source, script->source_length);
-    strbuf_append_str(text, "\n;function ");
-    strbuf_append_str(text, name);
+    MvpLmdSelection selection = {script, function_id, start};
+    StrBuf* text = mvp_lmd_select_satellite(&selection);
+    if (!text) return "continuation dependencies";
+    strbuf_append_str(text, "(function");
     // boxed entry parameters are open-world. Guarded primitive copies give
     // MIR real local facts; an unexecuted call outside the cloned body cannot.
     strbuf_append_char(text, '(');
@@ -6371,17 +6417,13 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
         strbuf_append_char(text, ';');
     }
     strbuf_append_str_n(text, script->source + start, end - start);
-    strbuf_append_str(text, "\n}\n");
-    log_debug("js-loop-handoff: continuation source: %s",
-        text->str + script->source_length);
+    strbuf_append_str(text, "\n});\n");
+    log_debug("js-loop-handoff: continuation source: %s", text->str);
     RootFrame roots(1);
     if (!roots.valid()) { strbuf_free(text); return "out of memory"; }
-    Rooted<Item> compiled(roots, mvp_lmd_compile_loop_satellite(context ? context->runtime : NULL,
-        script, text->str, text->length, name));
-    strbuf_free(text);
-    if (item_is_error(compiled.get()) || !heap_try_register_gc_root(&function->code->compiled_loop_body.item))
-        return "continuation compile failed";
-    function->code->compiled_loop_body = compiled.get();
+    Rooted<Item> compiled(roots, mvp_lmd_compile_satellite(context ? context->runtime : NULL,
+        selection, text));
+    if (item_is_error(compiled.get())) return "continuation compile failed";
 
     NameEntry** live = (NameEntry**)pool_calloc(script->pool,
         (sizeof(NameEntry*) + sizeof(uint8_t)) * (size_t)(scan.count > 0 ? scan.count : 1));
@@ -6389,6 +6431,10 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
     memcpy(live, scan.live, sizeof(NameEntry*) * (size_t)scan.count);
     // primitive guards share the continuation's existing live-in allocation.
     memcpy(live + scan.count, input_kinds, (size_t)scan.count);
+    // Register only after all fallible preparation. A pinned loop owns no handle.
+    if (!heap_try_register_gc_root(&function->code->compiled_loop_body.item))
+        return "continuation registration failed";
+    function->code->compiled_loop_body = compiled.get();
     cell->loop_live_ins = live;
     cell->loop_live_in_count = (uint8_t)scan.count;
     cell->loop_ordinal = ordinal;
@@ -6558,6 +6604,8 @@ struct JsParameterLeafScan {
     bool numeric_only;
     bool supported;
     JsScript* predicate_script = NULL;
+    NameEntry* recursive_binding = NULL;
+    int recursive_calls = 0;
 };
 
 static void js_interp_check_parameter_leaf(JsAstNode* node, void* opaque) {
@@ -6576,22 +6624,46 @@ static void js_interp_check_parameter_leaf(JsAstNode* node, void* opaque) {
         JsLiteralNode* literal = (JsLiteralNode*)node;
         scan->supported = !scan->numeric_only ||
             (literal->literal_type == AST_LITERAL_NUMBER && !literal->bigint_str) ||
-            literal->literal_type == AST_LITERAL_BOOLEAN;
+            (!scan->recursive_binding && literal->literal_type == AST_LITERAL_BOOLEAN);
         break;
     }
     case AST_NODE_BINARY:
         if (!scan->numeric_only) break;
+        if (scan->recursive_binding) {
+            Operator op = ((JsBinaryNode*)node)->op;
+            scan->supported = op == OPERATOR_ADD || op == OPERATOR_SUB ||
+                op == OPERATOR_MUL || op == OPERATOR_DIV;
+            break;
+        }
         scan->supported = js_interp_is_numeric_comparison(((JsBinaryNode*)node)->op) ||
             ((JsBinaryNode*)node)->op == OPERATOR_AND || ((JsBinaryNode*)node)->op == OPERATOR_OR;
         break;
     case AST_NODE_UNARY: {
         Operator op = ((JsUnaryNode*)node)->op;
+        if (scan->recursive_binding) {
+            scan->supported = op == OPERATOR_POS || op == OPERATOR_NEG;
+            break;
+        }
         scan->supported = scan->numeric_only ? op == OPERATOR_NOT :
             op != OPERATOR_JS_INCREMENT && op != OPERATOR_JS_DECREMENT &&
             op != OPERATOR_JS_DELETE;
         break;
     }
     case AST_NODE_CONDITIONAL_EXPR:
+        if (scan->recursive_binding) {
+            // Only the condition can produce a Boolean. Every return and
+            // recursive argument must stay in the Number domain.
+            auto* branch = (JsConditionalNode*)node;
+            auto* test = (JsBinaryNode*)branch->test;
+            if (!test || test->node_type != AST_NODE_BINARY || !js_interp_is_numeric_comparison(test->op)) {
+                scan->supported = false;
+                return;
+            }
+            js_ast_visit_children((JsAstNode*)test, js_interp_check_parameter_leaf, scan);
+            js_interp_check_parameter_leaf(branch->consequent, scan);
+            js_interp_check_parameter_leaf(branch->alternate, scan);
+            return;
+        }
         break;
     case AST_NODE_CALL_EXPR: {
         if (!scan->numeric_only) break;
@@ -6604,6 +6676,11 @@ static void js_interp_check_parameter_leaf(JsAstNode* node, void* opaque) {
         scan->supported = !call->optional && scan->predicate_script && entry && !entry->import &&
             entry->scope == scan->predicate_script->global_scope && entry->node &&
             entry->node->node_type == AST_NODE_FUNC;
+        if (scan->recursive_binding) {
+            scan->supported = scan->supported && entry == scan->recursive_binding &&
+                ast_linked_node_count(call->argument) == scan->parameter_count;
+            if (scan->supported) scan->recursive_calls++;
+        }
         if (scan->supported) {
             for (JsAstNode* argument = (JsAstNode*)call->argument; argument && scan->supported;
                     argument = (JsAstNode*)argument->next)
@@ -6622,10 +6699,7 @@ static void js_interp_check_parameter_leaf(JsAstNode* node, void* opaque) {
     if (scan->supported) js_ast_visit_children(node, js_interp_check_parameter_leaf, scan);
 }
 
-static JsAstNode* js_interp_parameter_leaf_expression(JsFunction* function) {
-    JsCallableCode* code = function->code;
-    if (!code || code->parameter_leaf_state == 1) return NULL;
-    AstFuncNode* definition = js_fn_ast_function(function);
+static JsAstNode* js_interp_return_expression(AstFuncNode* definition) {
     JsAstNode* expression = (JsAstNode*)definition->body;
     if (expression && expression->node_type == AST_NODE_BLOCK) {
         JsAstNode* first = (JsAstNode*)((JsBlockNode*)expression)->statements;
@@ -6634,6 +6708,26 @@ static JsAstNode* js_interp_parameter_leaf_expression(JsFunction* function) {
         expression = first && !first->next && first->node_type == AST_NODE_RETURN_STAM
             ? (JsAstNode*)((JsReturnNode*)first)->value : NULL;
     }
+    return expression;
+}
+
+// A duplicate parameter may alias an earlier slot in non-strict code.
+static bool js_interp_parameter_slots_match(AstFuncNode* definition, int expected) {
+    int count = 0;
+    for (JsAstNode* param = (JsAstNode*)definition->params; param; param = (JsAstNode*)param->next) {
+        if (param->node_type != AST_NODE_IDENT) return false;
+        NameEntry* entry = ((JsIdentifierNode*)param)->entry;
+        if (!entry || !entry->is_parameter || entry->scope != definition->vars || entry->slot != count++)
+            return false;
+    }
+    return count == expected;
+}
+
+static JsAstNode* js_interp_parameter_leaf_expression(JsFunction* function) {
+    JsCallableCode* code = function->code;
+    if (!code || code->parameter_leaf_state == 1) return NULL;
+    AstFuncNode* definition = js_fn_ast_function(function);
+    JsAstNode* expression = js_interp_return_expression(definition);
     if (!code->parameter_leaf_state) {
         code->parameter_leaf_state = 1;
         if (!expression || definition->is_async || definition->is_generator ||
@@ -6643,14 +6737,8 @@ static JsAstNode* js_interp_parameter_leaf_expression(JsFunction* function) {
                  ((JsMethodDefinitionNode*)definition)->kind == JsMethodDefinitionNode::JS_METHOD_CONSTRUCTOR) ||
                 code->has_non_simple_params || code->eval_initializer_context || !definition->vars)
             return NULL;
-        int count = 0;
-        for (JsAstNode* param = (JsAstNode*)definition->params; param; param = (JsAstNode*)param->next) {
-            if (param->node_type != AST_NODE_IDENT) return NULL;
-            NameEntry* entry = ((JsIdentifierNode*)param)->entry;
-            if (!entry || !entry->is_parameter || entry->scope != definition->vars || entry->slot != count++)
-                return NULL;
-        }
-        if (count != code->param_count) return NULL;
+        int count = code->param_count;
+        if (!js_interp_parameter_slots_match(definition, count)) return NULL;
         JsParameterLeafScan scan = {definition->vars, count, true, true};
         js_interp_check_parameter_leaf(expression, &scan);
         if (scan.supported) code->parameter_leaf_state = 2;
@@ -6673,6 +6761,24 @@ static JsAstNode* js_interp_parameter_leaf_expression(JsFunction* function) {
 }
 
 #ifndef LAMBDA_NO_MIR
+// Reuse the parameter-expression proof. No free reads except direct
+// self-calls, no default parameters, mutation, callbacks or exposed frames.
+static bool js_interp_numeric_recursion(JsFunction* function) {
+    AstFuncNode* definition = js_fn_ast_function(function);
+    JsScript* script = js_fn_ast_script(function);
+    int count = function->code->param_count;
+    if (definition->node_type != AST_NODE_FUNC || !definition->name || !definition->entry ||
+            definition->entry->scope != script->global_scope || definition->entry->slot < 0 ||
+            script->is_eval_script || definition->is_generator || !definition->vars ||
+            !count || count + 2 > LAMBDA_MAX_FUNCTION_ARGS || function->code->has_non_simple_params ||
+            !js_interp_parameter_slots_match(definition, count)) return false;
+    JsAstNode* expression = js_interp_return_expression(definition);
+    if (!expression) return false;
+    JsParameterLeafScan scan = {definition->vars, count, true, true, script, definition->entry};
+    js_interp_check_parameter_leaf(expression, &scan);
+    return scan.supported && scan.recursive_calls;
+}
+
 // only the P2 admission scan asks this
 static bool js_interp_module_predicate_expression(JsFunction* function) {
     JsAstNode* expression = js_interp_parameter_leaf_expression(function);
@@ -6697,10 +6803,7 @@ static bool js_interp_call_parameter_leaf(JsFunction* function, Item* args,
     AstFuncNode* definition = js_fn_ast_function(function);
     if (arg_count < code->param_count || (code->param_count && !args) || js_with_depth_active()) return false;
     if (code->parameter_leaf_state == 2) {
-        for (int index = 0; index < code->param_count; index++) {
-            TypeId type = get_type_id(args[index]);
-            if (type != LMD_TYPE_INT && type != LMD_TYPE_INT64 && type != LMD_TYPE_FLOAT) return false;
-        }
+        if (!js_interp_numeric_arguments(args, code->param_count)) return false;
     } else if (!(function->flags & JS_FUNC_FLAG_STRICT)) {
         return false;
     }
@@ -6778,7 +6881,9 @@ static bool js_interp_call_planned(JsFunction* function, Item* args, int arg_cou
 
 static Item js_interp_call_function_impl(JsFunction* function, Item* args, int arg_count,
         Item* host_callee, Item* host_receiver, Item* host_target) {
-    if (!js_interp_host || !function || js_fn_body_kind(function) != JS_FUNCTION_BODY_AST ||
+    if (!js_interp_host || !function ||
+            (js_fn_body_kind(function) != JS_FUNCTION_BODY_AST &&
+             !(function->code && function->code->numeric_recursion)) ||
             !js_fn_ast_function(function) || !js_fn_ast_script(function)) return ItemError;
     // D9.3.3/D8.5.1: queued callbacks execute with their defining script's
     // origin, so relative dynamic imports retain the enclosing module path.
@@ -6931,6 +7036,13 @@ Item js_interp_call_function(JsFunction* function, Item* args, int arg_count,
 static Item js_interp_start_async_function_impl(JsFunction*, Item*, int, Item*);
 static Item js_interp_create_generator_impl(JsFunction*, Item*, int, Item*, Item*);
 
+// Hosted dynamic scripts have no module slab. On first resume the callable
+// owns the module binding, just as at entry, independent of the parse unit.
+static bool js_interp_activate_function(RuntimeModuleStateScope* scope, const JsFunction* function) {
+    uint32_t id = js_fn_module_state_id(function);
+    return id == UINT32_MAX || id == lambda_active_module_state_id() || scope->activate(id);
+}
+
 Item js_interp_call_host_function(const JsInterpHostOps* ops, Item wrapper,
         JsFunction* function, Item receiver, Item* args, int count, Item new_target) {
     if (!ops || !function) return ItemError;
@@ -6938,8 +7050,7 @@ Item js_interp_call_host_function(const JsInterpHostOps* ops, Item wrapper,
         return ops->fail(JS_INTERP_HOST_RANGE);
     JsInterpHostScope profile(ops);
     RuntimeModuleStateScope module_state;
-    uint32_t module_id = js_fn_module_state_id(function);
-    if (module_id != UINT32_MAX && !module_state.activate(module_id)) return ItemError;
+    if (!js_interp_activate_function(&module_state, function)) return ItemError;
     JsWithActivation with_scope;
     const JsWithData* captured = js_fn_with(function);
     with_scope.enter(captured->env, captured->depth);
@@ -7137,7 +7248,7 @@ extern "C" Item js_interp_generator_body(Activation* self, Item generator) {
             get_type_id(arguments_root.get()) != LMD_TYPE_ARRAY) return ItemError;
     // first next() can run in an importing helper; subsequent parks retain this module.
     RuntimeModuleStateScope module_state(context);
-    if (!js_interp_activate_outer_script(&module_state, js_fn_ast_script(function))) return ItemError;
+    if (!js_interp_activate_function(&module_state, function)) return ItemError;
     home_class_root.set(js_fn_home_class(function));
     JsBlockNode* body = js_fn_ast_function(function)->body &&
             js_fn_ast_function(function)->body->node_type == AST_NODE_BLOCK
@@ -7299,11 +7410,7 @@ Item js_interp_execute_script(Runtime* runtime, JsScript* script,
     // after the common JS name pool becomes dynamic, as it does on the MIR path.
     if (!js_activate_runtime_name_pool()) return ItemError;
     RuntimeExecutionScope execution_scope;
-    if (execution_scope.is_outermost() &&
-            !js_runtime_state.event_loop->callback_running &&
-            js_dynamic_import_suppress_module_drain <= 0) {
-        js_event_loop_init();
-    }
+    js_event_loop_begin_script_turn(execution_scope.is_outermost());
     RuntimeCurrentFileScope current_file(context, js_interp_script_origin(script));
     // Nested dynamic code (eval, Function constructors) allocates into its
     // caller's Input; a fresh arena per call would grow with every eval.
@@ -7748,10 +7855,12 @@ static Item js_interp_load_static_imports(Runtime* runtime, JsScript* script) {
         char resolved[512];
         js_resolve_script_module_path(runtime, script->reference, source->chars,
             (int)source->len, resolved, (int)sizeof(resolved));
-        js_interp_static_import_depth++;
         bool fetch_failed = false;
-        Item namespace_obj = js_interp_load_es_module(runtime, resolved, &fetch_failed);
-        js_interp_static_import_depth--;
+        Item namespace_obj;
+        {
+            JsModuleLoadScope importing;
+            namespace_obj = js_interp_load_es_module(runtime, resolved, &fetch_failed);
+        }
         if (item_is_error(namespace_obj) || get_type_id(namespace_obj) == LMD_TYPE_NULL) {
             // the document host distinguishes graph fetch failure from a thrown body.
             ModuleDescriptor* importer = module_get_for_runtime(runtime, script->reference);
@@ -7894,11 +8003,7 @@ Item js_interp_execute_es_module_script(Runtime* runtime, JsScript* script,
     // canonical dynamic child rather than mutating the frozen static table.
     if (!js_activate_runtime_name_pool()) return ItemError;
     RuntimeExecutionScope execution_scope;
-    if (execution_scope.is_outermost() &&
-            !js_runtime_state.event_loop->callback_running &&
-            js_dynamic_import_suppress_module_drain <= 0) {
-        js_event_loop_init();
-    }
+    js_event_loop_begin_script_turn(execution_scope.is_outermost());
     // Cross-language namespace construction uses the JS property runtime
     // during linking, before the AST body reaches js_interp_execute_script().
     // Give that shared runtime its document/input owner up front.
@@ -7915,14 +8020,14 @@ Item js_interp_execute_es_module_script(Runtime* runtime, JsScript* script,
     if (!js_interp_script_is_supported(script)) {
         return js_throw_syntax_error(js_make_string("unsupported AST interpreter module"));
     }
-    ModuleDescriptor* module = module_get_for_runtime(runtime, script->reference);
-    if (module && (module->initialized || module->loading)) {
+    bool fresh = false;
+    ModuleDescriptor* module = module_get_or_load_for_runtime(runtime, script->reference, "js", NULL, &fresh);
+    if (!module) return ItemError;
+    if (!fresh && (module->initialized || module->loading)) {
         Item evaluation_error = js_interp_es_module_evaluation_error(runtime, script);
         return item_is_error(evaluation_error) ? evaluation_error : module->namespace_obj;
     }
-    module = module_register_loading_with_namespace_ops_for_runtime(runtime,
-        script->reference, "js", NULL);
-    if (!module) return ItemError;
+    module->loading = true;
     module->specifier_item = js_make_string(script->reference);
 
     RootFrame roots(3);
@@ -7983,20 +8088,8 @@ Item js_interp_execute_es_module_source(Runtime* runtime, const char* source,
     // A static import inherits the importing module's host turn. Runtime
     // execution-depth also includes embedding scopes, so it cannot identify
     // that boundary reliably.
-    bool outermost_entry = js_interp_static_import_depth == 0 &&
-        js_dynamic_import_suppress_module_drain <= 0;
-    // The async module carrier resumes from a microtask scheduled by its first
-    // top-level await. Keep the owner scope active through that host-turn
-    // drain so the callback re-enters the same Runtime rather than being
-    // discarded after the nested module executor has returned.
+    bool owns_turn = !js_active_runtime_state || !js_runtime_state.execution.module_load_depth;
     RuntimeExecutionScope source_execution_scope;
     Item result = js_interp_execute_es_module_script(runtime, script, result_home);
-    if (outermost_entry) {
-        js_microtask_flush();
-        js_event_loop_drain_script_turn(runtime && runtime->dom_doc != NULL,
-            js_dynamic_import_suppress_module_drain <= 0);
-        Item evaluation_error = js_interp_es_module_evaluation_error(runtime, script);
-        if (item_is_error(evaluation_error)) return evaluation_error;
-    }
-    return result;
+    return owns_turn && js_active_runtime_state ? js_complete_script_turn(runtime, script, result) : result;
 }

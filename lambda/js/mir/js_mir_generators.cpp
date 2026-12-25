@@ -1,4 +1,5 @@
 #include "js_mir_runtime.h"
+#include "js_mir_dynamic.h"
 #include "../../runtime/suspended_activation.hpp"
 #include "../../runtime/lambda-root-frame.hpp"
 #include "../../runtime/runtime-state.h"
@@ -9,7 +10,7 @@
 #include "../js_runtime.h"
 #include "../js_runtime_internal.hpp"
 #include "../js_interp.hpp"
-#include "../js_builtin_catalog.hpp"
+#include "../js_builtin_ops.hpp"
 #include "../js_property_attrs.h"
 #include "../js_props.h"
 #include "lib/mem.h"
@@ -136,6 +137,75 @@ static MvpLmdProgram* generator_intrinsic_program(Item method, Item receiver, in
         return ((MvpLmdCallable*)implementation.function)->program;
     return NULL;
 }
+static MvpLmdNativeCallable* sequence_method(Item method) {
+    if (get_type_id(method) != LMD_TYPE_FUNC || !function_has_abi(method.function, FN_ENTRY_ABI_MVP_LMD) ||
+            !method.function->requires_runtime_context || method.function->runtime_context != context ||
+            method.function->ptr != (fn_ptr)sequence_next) return NULL;
+    return (MvpLmdNativeCallable*)method.function;
+}
+
+#ifndef NDEBUG
+thread_local JsPairCounts js_pair_counts = {};
+#endif
+
+// ArrayBindingInitialization calls @@iterator, next and possibly return.
+// Inspect own data only. A replaced link or accessor must take the public
+// path without a speculative getter, callback or cursor advance (D8.4.4).
+static bool intrinsic_pair_binding(MvpLmdLibraryState* library) {
+    if (!library || library->native_callable_values ||
+            (library->default_realm && library->default_realm != library)) return false;
+    Item array_proto = library->values[LMD_LIBRARY_ARRAY_PROTOTYPE];
+    Map* array = mvp_lmd_property_map(array_proto);
+    if (!array || !array->type) return false;
+    ShapeEntry* method = typemap_hash_lookup_key((TypeMap*)array->type, well_known_name_ref(JS_SYMBOL_ITERATOR));
+    if (!method || method->byte_offset < 0 || jspd_is_accessor(method) || jspd_is_deleted(method) ||
+            map_shape_field_to_item(array->data, method).item != library->values[LMD_LIBRARY_SEQUENCE_ITERATOR].item)
+        return false;
+    Item proto = library->values[LMD_LIBRARY_ITERATOR_PROTOTYPE];
+    for (int depth = 0; depth < 3; depth++) {
+        if (get_type_id(proto) != LMD_TYPE_MAP || mvp_lmd_is_proxy(proto) || mvp_lmd_foreign_candidate(proto))
+            return false;
+        Map* map = mvp_lmd_property_map(proto);
+        TypeMap* type = map ? (TypeMap*)map->type : NULL;
+        if (!type || typemap_hash_lookup(type, "return", 6)) return false;
+        if (!depth) {
+            ShapeEntry* next = typemap_hash_lookup(type, "next", 4);
+            if (!next || next->byte_offset < 0 || jspd_is_accessor(next) || jspd_is_deleted(next)) return false;
+            auto* entry = sequence_method(map_shape_field_to_item(map->data, next));
+            if (!entry || entry->state || mvp_lmd_program_library(entry->program) != library) return false;
+        }
+        proto = mvp_lmd_get_prototype_with_library(proto, library);
+        if (proto.item == ITEM_NULL) return true;
+        if (proto.item != library->values[LMD_LIBRARY_OBJECT_PROTOTYPE].item &&
+                (!library->iterator_base_values || proto.item != library->iterator_base_values[1].item))
+            return false;
+    }
+    return false;
+}
+
+extern "C" int64_t mvp_lmd_take_iterator_pair(Item record, Item* first, Item* second) {
+    if (get_type_id(record) != LMD_TYPE_ARRAY || record.array->length != 2) return false;
+    Item receiver = record.array->items[0];
+    auto* next = sequence_method(record.array->items[1]);
+    if (!next || get_type_id(receiver) != LMD_TYPE_MAP || receiver.map->map_kind != MAP_KIND_ITERATOR)
+        return false;
+    auto* family = (MvpLmdClass*)next->state;
+    if (family && ((TypeMap*)receiver.map->type)->nominal != &family->nominal) return false;
+    JsIterData* data = &((JsIteratorMapCarrier*)receiver.map)->payload;
+    if (data->ordered_projection != 6 || !mvp_lmd_is_ordered_map(data->source)) return false;
+    MvpLmdLibraryState* library = mvp_lmd_program_library(next->program);
+    if (library != mvp_lmd_program_library() || !intrinsic_pair_binding(library)) return false;
+    // The iterator itself owns the live-cursor count. Exhaustion and close
+    // still belong to the ordinary next/close operations.
+    JsCollectionCursor cursor = {(uintptr_t)data->index, true};
+    if (!mvp_lmd_collection_storage_ops.next(data->source, &cursor, first, second)) return false;
+    data->index = (int64_t)cursor.position;
+#ifndef NDEBUG
+    js_pair_counts.direct++;
+#endif
+    return true;
+}
+
 extern "C" Item mvp_lmd_iterator_step_read_value(Item record, int64_t read_value) {
     RootFrame roots(2);
     if (!roots.valid()) return ItemError;
@@ -148,11 +218,8 @@ extern "C" Item mvp_lmd_iterator_step_read_value(Item record, int64_t read_value
         return realm.complete(generator_resume_impl(program, receiver,
             Item{.item = ITEM_JS_UNDEFINED}, 0, false, read_value != 0));
     }
-    if (get_type_id(next) == LMD_TYPE_FUNC && function_has_abi(next.function, FN_ENTRY_ABI_MVP_LMD) &&
-            next.function->requires_runtime_context && next.function->runtime_context == context &&
-            next.function->ptr == (fn_ptr)sequence_next) {
-        // cached intrinsic next owns this protocol; its result object cannot escape a value-only step.
-        auto* function = (MvpLmdCallable*)next.function;
+    if (auto* function = sequence_method(next)) {
+        // The cached intrinsic next owns this protocol. Its result cannot escape a value-only step.
         MvpLmdRealmScope realm(function->program);
         bool done = false;
         result.set(sequence_next_value(function->program, next, held.get().array->items[0], &done));
@@ -360,6 +427,9 @@ static Item sequence_next_value(MvpLmdProgram* program, Item self, Item receiver
         int64_t index = mvp_lmd_map_next(data->source, data->index);
         done = index < 0;
         if (!done) {
+#ifndef NDEBUG
+            if (data->ordered_projection == 6) js_pair_counts.materialized++;
+#endif
             value.set(mvp_lmd_map_entry(data->source, index, data->ordered_projection));
             if (item_is_error(value.get())) return value.get();
             data->index = index + 4;
@@ -840,20 +910,35 @@ static Item weak_collection_construct(Context*, MvpLmdProgram* program, Item* ar
     return lifetime ? output.get() : js_collection_add_entries_with_ops(output.get(), input.get(), !set, &mvp_lmd_collection_ops);
 }
 
+template<bool set, int operation>
 static Item weak_collection_method(Context*, MvpLmdProgram*, Item* args, uint64_t count,
-        Item self, Item receiver, Item) {
-    const JsBuiltinMethodSpec* method = (const JsBuiltinMethodSpec*)((MvpLmdNativeCallable*)self.function)->state;
-    if (method->owner == JS_BUILTIN_OWNER_WEAKREF_PROTOTYPE_METHOD ||
-            method->owner == JS_BUILTIN_OWNER_FINALIZATION_REGISTRY_PROTOTYPE_METHOD)
-        return js_weak_method_with_ops(method->builtin_id, receiver, args, count, &mvp_lmd_collection_ops);
-    bool set = method->owner == JS_BUILTIN_OWNER_WEAKSET_PROTOTYPE_METHOD;
+        Item, Item receiver, Item) {
     if (!js_collection_has_brand(receiver, set ? 1 : 0, true)) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
-    int operation = method->builtin_id == JS_BUILTIN_WEAKMAP_SET || method->builtin_id == JS_BUILTIN_WEAKSET_ADD ? 0 :
-        method->builtin_id == JS_BUILTIN_WEAKMAP_GET ? 1 :
-        method->builtin_id == JS_BUILTIN_WEAKMAP_HAS || method->builtin_id == JS_BUILTIN_WEAKSET_HAS ? 2 : 3;
     return js_collection_method_with_ops(receiver, operation,
         count ? args[0] : Item{.item = ITEM_JS_UNDEFINED},
         count > 1 ? args[1] : Item{.item = ITEM_JS_UNDEFINED}, &mvp_lmd_collection_ops);
+}
+
+template<JsBuiltinId operation>
+static Item weak_lifetime_method(Context*, MvpLmdProgram*, Item* args, uint64_t count,
+        Item, Item receiver, Item) {
+    return js_weak_method_with_ops<operation>(receiver, args, count, &mvp_lmd_collection_ops);
+}
+
+static MvpLmdNativeEntry weak_entry(int id) {
+    switch (id) {
+        case JS_BUILTIN_WEAKMAP_SET: return weak_collection_method<false, 0>;
+        case JS_BUILTIN_WEAKMAP_GET: return weak_collection_method<false, 1>;
+        case JS_BUILTIN_WEAKMAP_HAS: return weak_collection_method<false, 2>;
+        case JS_BUILTIN_WEAKMAP_DELETE: return weak_collection_method<false, 3>;
+        case JS_BUILTIN_WEAKSET_ADD: return weak_collection_method<true, 0>;
+        case JS_BUILTIN_WEAKSET_HAS: return weak_collection_method<true, 2>;
+        case JS_BUILTIN_WEAKSET_DELETE: return weak_collection_method<true, 3>;
+        case JS_BUILTIN_WEAKREF_DEREF: return weak_lifetime_method<JS_BUILTIN_WEAKREF_DEREF>;
+        case JS_BUILTIN_FINALIZATION_REGISTER: return weak_lifetime_method<JS_BUILTIN_FINALIZATION_REGISTER>;
+        case JS_BUILTIN_FINALIZATION_UNREGISTER: return weak_lifetime_method<JS_BUILTIN_FINALIZATION_UNREGISTER>;
+        default: return NULL;
+    }
 }
 
 static Item weak_collection_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state) {
@@ -888,7 +973,9 @@ static Item weak_collection_initialize(MvpLmdProgram* program, MvpLmdLibraryStat
             const JsBuiltinMethodSpec* method = js_builtin_method_at(i);
             if (!method) break;
             if (method->owner != mvp_lmd_weak_families[family].prototype_owner) continue;
-            function.set(mvp_lmd_native_function(program, (void*)method, weak_collection_method,
+            MvpLmdNativeEntry entry = weak_entry(method->builtin_id);
+            if (!entry) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
+            function.set(mvp_lmd_native_function(program, NULL, entry,
                 method->param_count, method->display_name ? method->display_name : method->name));
             if (item_is_error(function.get())) return function.get();
             status = mvp_lmd_named_set(cls->values[1], method->name, function.get(), JSPD_NON_ENUMERABLE);
@@ -926,16 +1013,28 @@ const JsCollectionStorageOps mvp_lmd_collection_storage_ops = {
     [](Item owner) { ((OrderedMap*)owner.map)->cursors--; }
 };
 
+template<JsBuiltinId operation>
 static Item collection_observable_method(Context*, MvpLmdProgram*, Item* args, uint64_t count,
-        Item self, Item receiver, Item) {
-    const JsBuiltinMethodSpec* method = (const JsBuiltinMethodSpec*)((MvpLmdNativeCallable*)self.function)->state;
+        Item, Item receiver, Item) {
     Item first = count ? args[0] : Item{.item = ITEM_JS_UNDEFINED};
-    if (method->builtin_id == JS_BUILTIN_MAP_FOREACH || method->builtin_id == JS_BUILTIN_SET_FOREACH)
+    if constexpr (operation == JS_BUILTIN_MAP_FOREACH || operation == JS_BUILTIN_SET_FOREACH)
         return js_collection_for_each_with_ops(receiver, first,
-            count > 1 ? args[1] : Item{.item = ITEM_JS_UNDEFINED}, method->builtin_id == JS_BUILTIN_SET_FOREACH,
+            count > 1 ? args[1] : Item{.item = ITEM_JS_UNDEFINED}, operation == JS_BUILTIN_SET_FOREACH,
             &mvp_lmd_collection_ops, &mvp_lmd_collection_storage_ops);
-    return js_set_operation_with_ops(receiver, first, method->builtin_id,
+    else return js_set_operation_with_ops<operation>(receiver, first,
         &mvp_lmd_collection_ops, &mvp_lmd_collection_storage_ops);
+}
+
+static MvpLmdNativeEntry collection_observable_entry(int id) {
+    switch (id) {
+        case JS_BUILTIN_MAP_FOREACH: return collection_observable_method<JS_BUILTIN_MAP_FOREACH>;
+        case JS_BUILTIN_SET_FOREACH: return collection_observable_method<JS_BUILTIN_SET_FOREACH>;
+#define JS_BIND_SET(tag, token) \
+        case JS_BUILTIN_SET_##tag: return collection_observable_method<JS_BUILTIN_SET_##tag>;
+        JS_SET_OPERATIONS(JS_BIND_SET)
+#undef JS_BIND_SET
+        default: return NULL;
+    }
 }
 
 // Catalog identities select the existing MVP hot operation; new observable
@@ -1148,9 +1247,10 @@ Item mvp_lmd_generator_initialize(MvpLmdProgram* program, MvpLmdLibraryState* st
             if (!method) break;
             if (method->owner != (set ? JS_BUILTIN_OWNER_SET_PROTOTYPE_METHOD : JS_BUILTIN_OWNER_MAP_PROTOTYPE_METHOD)) continue;
             int operation = collection_catalog_operation(method->builtin_id);
-            identity.set(mvp_lmd_native_function(program,
-                operation ? (void*)(intptr_t)(set * 32 + operation) : (void*)method,
-                operation ? (operation <= 5 ? collection_method : sequence_iterator) : collection_observable_method,
+            MvpLmdNativeEntry entry = operation ? (operation <= 5 ? collection_method : sequence_iterator)
+                : collection_observable_entry(method->builtin_id);
+            if (!entry) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
+            identity.set(mvp_lmd_native_function(program, (void*)(intptr_t)(set * 32 + operation), entry,
                 method->param_count, method->display_name ? method->display_name : method->name));
             if (item_is_error(identity.get())) return identity.get();
             result = mvp_lmd_named_set(cls->values[1], method->name, identity.get(), JSPD_NON_ENUMERABLE);

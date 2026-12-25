@@ -7,6 +7,7 @@
 // legacy-name aliases used while the runtime is migrated away from free globals.
 
 #include "js_runtime.h"
+#include "js_context.hpp"
 #include "js_builtin_catalog.hpp"
 #include "js_class.h"
 #include "../lambda-data.hpp"
@@ -763,6 +764,8 @@ struct JsCallActivation {
 };
 
 struct JsExecutionState {
+    // Static dependencies and import() share their importing turn's checkpoint.
+    uint32_t module_load_depth = 0;
     // The base activation remains live outside a JS call and is rooted by the
     // runtime's one growable root primitive. Before a heap exists, the
     // fallback keeps bootstrap bookkeeping valid; it is copied into the
@@ -920,32 +923,54 @@ static inline void js_call_activation_pop(JsCallActivation* activation) {
 // (the private home class above all), which every later resume reinstates.
 class JsOwnedCallActivation {
     RootFrame roots_;
-    JsCallActivation activation_;
+    JsCallActivation activation_ = {};
+    bool initializing_ = js_active_runtime_state->private_field_initializing;
+    bool initializer_eval_ = js_active_runtime_state->eval_initializer_context;
+    bool synchronous_ = false;
 
-public:
-    JsOwnedCallActivation() : roots_(JS_CALL_ACTIVATION_ITEM_COUNT), activation_() {
-        JsCallActivation* current = js_call_activation_current();
+    void inherit(JsCallActivation* current) {
         for (int i = 0; i < JS_CALL_ACTIVATION_ITEM_COUNT; i++) {
-            uint64_t* home = roots_.slot((size_t)i);
+            uint64_t* home = roots_.words() + i;
             *home = current->items[i] ? current->items[i]->item : ItemNull.item;
             activation_.items[i] = (Item*)home;
         }
         activation_.args_is_strict = current->args_is_strict;
+    }
+
+public:
+    JsOwnedCallActivation() : roots_(JS_CALL_ACTIVATION_ITEM_COUNT) {
+        inherit(js_call_activation_current());
         js_call_activation_push(&activation_);
     }
-    ~JsOwnedCallActivation() { js_call_activation_pop(&activation_); }
+
+    // Synchronous calls borrow the argument span until return. A parked
+    // activation never inherits that span or the source pointer (D6.3.3).
+    JsOwnedCallActivation(Item callee, Item self, Item* args, int count, RootFrameLifetime lifetime)
+        : roots_(JS_CALL_ACTIVATION_ITEM_COUNT + 1, lifetime), synchronous_(true) {
+        JsCallActivation* current = js_call_activation_current();
+        inherit(current);
+        *activation_.items[JS_CALL_ACTIVATION_CALLEE] = callee;
+        *activation_.items[JS_CALL_ACTIVATION_SUPER_THIS] = ItemNull;
+        receiver() = self;
+        activation_.args = args;
+        activation_.arg_count = count;
+        activation_.source = current->source;
+        activation_.source_len = current->source_len;
+        js_call_activation_push(&activation_);
+    }
+    Item& receiver() { return ((Item*)(void*)roots_.words())[JS_CALL_ACTIVATION_ITEM_COUNT]; }
+    ~JsOwnedCallActivation() {
+        if (synchronous_) {
+            js_active_runtime_state->private_field_initializing = initializing_;
+            js_active_runtime_state->eval_initializer_context = initializer_eval_;
+        }
+        js_call_activation_pop(&activation_);
+    }
     JsOwnedCallActivation(const JsOwnedCallActivation&) = delete;
     JsOwnedCallActivation& operator=(const JsOwnedCallActivation&) = delete;
 };
-bool js_runtime_state_init(EvalContext* context);
 JsRuntimeState* js_runtime_state_create_agent(EvalContext* owner);
 void js_runtime_state_destroy_agent(JsRuntimeState* state);
-bool js_runtime_state_thread_matches(const EvalContext* context);
-bool js_runtime_state_shutdown(EvalContext* context);
-bool js_runtime_state_ensure_input(EvalContext* context);
-bool js_runtime_context_enter_turn(Runtime* runtime, EvalContext* context);
-void js_runtime_state_release_heap_resources(void);
-void js_runtime_state_destroy_context(void);
 extern "C" bool js_promise_initial_unhandled_rejections_strict(void);
 
 #define js_runtime_state (*js_active_runtime_state)

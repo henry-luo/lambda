@@ -1,6 +1,8 @@
 // module_registry.cpp — Unified cross-language module registry implementation
 #include "../lambda-data.hpp"  // must be first — wraps lambda.h in extern "C" block
 #include "module_registry.h"
+#include "../js/js_runtime.h"
+#include "runtime-state.h"
 #include "ast.hpp"
 #include "transpiler.hpp"
 #include "interp.hpp"
@@ -22,17 +24,8 @@
 #include <string.h>
 #include <stdlib.h>
 
-extern __thread EvalContext* context;
 extern "C" void heap_register_gc_root(uint64_t* slot);
 extern "C" void heap_unregister_gc_root(uint64_t* slot);
-extern "C" uint64_t js_get_heap_epoch(void);
-
-extern "C" Item js_get_key_default(Item object, Item key);
-extern "C" Item js_new_object();
-extern "C" Item js_set_key_default(Item object, Item key, Item value);
-extern "C" int js_function_get_arity(Item fn_item);
-extern "C" void* js_function_get_ptr(Item fn_item);
-
 // C++ linkage — defined in build_ast.cpp
 bool is_sys_func_name(const char* name, int name_len);
 
@@ -206,56 +199,62 @@ ModuleDescriptor* module_registry_next(ModuleDescriptor* module) {
     return module ? module->next : NULL;
 }
 
+// A load only reserves a new identity. A publication fills that same
+// descriptor in place so cycles, live imports and namespace roots agree.
+static ModuleDescriptor* module_access(Runtime* runtime, const char* path,
+        const char* lang, const ModuleNamespaceOps* namespace_ops,
+        const Item* published, void* mir_ctx, bool* created) {
+    if (created) *created = false;
+    if (!path || !*path) return NULL;
+    ModuleRegistry* registry = lang ? module_registry_ensure(runtime) : module_registry_for_runtime(runtime);
+    if (!registry) return NULL;
+    // Linked imports already use registry keys. Avoid path resolution on a hit.
+    RegistryEntry lookup = { .path = path, .desc = NULL };
+    const RegistryEntry* entry = RegistryMap::get(registry->map, lookup);
+    char* canonical = NULL;
+    if (!entry) {
+        canonical = module_registry_key_dup(registry->runtime, path);
+        if (!canonical) return NULL;
+        if (strcmp(path, canonical)) {
+            lookup.path = canonical;
+            entry = RegistryMap::get(registry->map, lookup);
+        }
+    }
+    ModuleDescriptor* desc = entry ? entry->desc : NULL;
+    if (desc || !lang) {
+        if (canonical) mem_free(canonical);
+        if (!published) return desc;
+    } else {
+        desc = (ModuleDescriptor*)mem_calloc(1, sizeof(ModuleDescriptor), MEM_CAT_SYSTEM);
+        if (!desc) { mem_free(canonical); return NULL; }
+        desc->path = canonical;
+    }
+    desc->source_lang = lang;
+    desc->profile = lang_profile_for_name(lang);
+    desc->namespace_ops = namespace_ops ? namespace_ops : &js_namespace_ops;
+    desc->namespace_obj = published ? *published :
+        (desc->namespace_ops->create ? desc->namespace_ops->create() : js_new_object());
+    desc->mir_ctx = mir_ctx;
+    desc->initialized = published != NULL;
+    desc->loading = !published;
+    // A cyclic import can see the loading namespace before its body runs.
+    module_descriptor_ensure_roots(desc);
+    if (!entry) {
+        RegistryEntry row = { .path = desc->path, .desc = desc };
+        RegistryMap::set(registry->map, row);
+        if (registry->last) registry->last->next = desc;
+        else registry->first = desc;
+        registry->last = desc;
+        if (created) *created = true;
+    }
+    return desc;
+}
+
 void module_register_with_namespace_ops_for_runtime(
         Runtime* runtime, const char* path, const char* lang,
         Item namespace_obj, void* mir_ctx,
         const ModuleNamespaceOps* namespace_ops) {
-    if (!path || !lang) return;
-    ModuleRegistry* registry = module_registry_ensure(runtime);
-    if (!registry) {
-        log_error("module_registry: cannot register '%s' without a Runtime", path);
-        return;
-    }
-    char* key_path = module_registry_key_dup(registry->runtime, path);
-    if (!key_path) return;
-
-    // check if already registered — update if so
-    RegistryEntry lookup = { .path = key_path, .desc = NULL };
-    const RegistryEntry* existing = RegistryMap::get(registry->map, lookup);
-    if (existing && existing->desc) {
-        existing->desc->namespace_obj = namespace_obj;
-        existing->desc->mir_ctx = mir_ctx;
-        existing->desc->source_lang = lang;
-        existing->desc->namespace_ops = namespace_ops ? namespace_ops : &js_namespace_ops;
-        existing->desc->profile = lang_profile_for_name(lang);
-        existing->desc->initialized = true;
-        existing->desc->loading = false;
-        module_descriptor_ensure_roots(existing->desc);
-        log_debug("module_registry: updated module '%s' (lang=%s)", key_path, lang);
-        mem_free(key_path);
-        return;
-    }
-
-    ModuleDescriptor* desc = (ModuleDescriptor*)mem_calloc(1, sizeof(ModuleDescriptor), MEM_CAT_SYSTEM);
-    desc->path = key_path;
-    desc->next = NULL;
-    desc->source_lang = lang;  // static string, not owned
-    desc->profile = lang_profile_for_name(lang);
-    desc->namespace_obj = namespace_obj;
-    // Module descriptors live outside the GC heap. Keep their namespace slot
-    // rooted so exact collection cannot reclaim exports between module loads.
-    desc->namespace_ops = namespace_ops ? namespace_ops : &js_namespace_ops;
-    desc->mir_ctx = mir_ctx;
-    desc->initialized = true;
-    desc->loading = false;
-    module_descriptor_ensure_roots(desc);
-
-    RegistryEntry entry = { .path = desc->path, .desc = desc };
-    RegistryMap::set(registry->map, entry);
-    if (registry->last) registry->last->next = desc;
-    else registry->first = desc;
-    registry->last = desc;
-    log_info("module_registry: registered '%s' (lang=%s)", desc->path, lang);
+    if (lang) module_access(runtime, path, lang, namespace_ops, &namespace_obj, mir_ctx, NULL);
 }
 
 void module_register_for_runtime(Runtime* runtime, const char* path, const char* lang,
@@ -271,67 +270,12 @@ void module_descriptor_set_cjs_module(ModuleDescriptor* desc, Item module) {
 }
 
 ModuleDescriptor* module_get_for_runtime(Runtime* runtime, const char* path) {
-    ModuleRegistry* registry = module_registry_for_runtime(runtime);
-    if (!path || !registry) return NULL;
-    // linked imports already use registry keys; resolving every read repeats filesystem IO.
-    RegistryEntry lookup = { .path = path, .desc = NULL };
-    const RegistryEntry* found = RegistryMap::get(registry->map, lookup);
-    if (found) return found->desc;
-    char* key_path = module_registry_key_dup(registry->runtime, path);
-    if (!key_path) return NULL;
-    lookup.path = key_path;
-    found = RegistryMap::get(registry->map, lookup);
-    mem_free(key_path);
-    return found ? found->desc : NULL;
+    return module_access(runtime, path, NULL, NULL, NULL, NULL, NULL);
 }
 
-ModuleDescriptor* module_register_loading_with_namespace_ops_for_runtime(
-        Runtime* runtime, const char* path, const char* lang,
-        const ModuleNamespaceOps* namespace_ops) {
-    if (!path || !lang) return NULL;
-    ModuleRegistry* registry = module_registry_ensure(runtime);
-    if (!registry) {
-        log_error("module_registry: cannot mark '%s' loading without a Runtime", path);
-        return NULL;
-    }
-    char* key_path = module_registry_key_dup(registry->runtime, path);
-    if (!key_path) return NULL;
-
-    // check if already registered
-    RegistryEntry lookup = { .path = key_path, .desc = NULL };
-    const RegistryEntry* existing = RegistryMap::get(registry->map, lookup);
-    if (existing && existing->desc) {
-        existing->desc->loading = true;
-        existing->desc->source_lang = lang;
-        existing->desc->profile = lang_profile_for_name(lang);
-        existing->desc->namespace_ops = namespace_ops ? namespace_ops : &js_namespace_ops;
-        module_descriptor_ensure_roots(existing->desc);
-        mem_free(key_path);
-        return existing->desc;
-    }
-
-    ModuleDescriptor* desc = (ModuleDescriptor*)mem_calloc(1, sizeof(ModuleDescriptor), MEM_CAT_SYSTEM);
-    desc->path = key_path;
-    desc->next = NULL;
-    desc->source_lang = lang;
-    desc->profile = lang_profile_for_name(lang);
-    desc->namespace_obj = namespace_ops && namespace_ops->create
-        ? namespace_ops->create() : js_new_object();
-    // A loading namespace can be observed by cyclic imports before it is
-    // initialized, so its native descriptor must own an exact GC root now.
-    desc->namespace_ops = namespace_ops ? namespace_ops : &js_namespace_ops;
-    desc->mir_ctx = NULL;
-    desc->initialized = false;
-    desc->loading = true;
-    module_descriptor_ensure_roots(desc);
-
-    RegistryEntry entry = { .path = desc->path, .desc = desc };
-    RegistryMap::set(registry->map, entry);
-    if (registry->last) registry->last->next = desc;
-    else registry->first = desc;
-    registry->last = desc;
-    log_info("module_registry: marked '%s' as loading (lang=%s)", desc->path, lang);
-    return desc;
+ModuleDescriptor* module_get_or_load_for_runtime(Runtime* runtime, const char* path,
+        const char* lang, const ModuleNamespaceOps* namespace_ops, bool* created) {
+    return lang ? module_access(runtime, path, lang, namespace_ops, NULL, NULL, created) : NULL;
 }
 
 // =============================================================================

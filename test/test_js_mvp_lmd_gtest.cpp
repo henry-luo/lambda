@@ -1,3 +1,4 @@
+#include "lambda/js/js_runtime_internal.hpp"
 #include "js_execution_modes.hpp"
 #include "lambda/js/js_runtime_state.hpp"
 #include "lambda/js/js_runtime.h"
@@ -22,6 +23,10 @@
 #include "lambda/runtime/transpiler.hpp"
 #include "lambda/runtime/gc/gc_heap.h"
 #include "lambda/runtime/lambda-root-frame.hpp"
+#include "lambda/runtime/collection_runtime.hpp"
+#include "lambda/runtime/collection_key.hpp"
+#include "lambda/runtime/native_collection.hpp"
+#include "lambda/js/js_host_abi.h"
 #include "lambda/runtime/suspended_activation.hpp"
 #include "lambda/jube/jube_registry.h"
 #include "lib/file.h"
@@ -72,6 +77,124 @@ protected:
         runtime_init(&runtime);
     }
 };
+
+TEST_F(JsFormalMir, BoxedArrayGrowthOwnsItsSourceAndReleasesExternalBuffersOnce) {
+    ASSERT_EQ(run("true").item, ITEM_TRUE);
+    RootFrame roots(1);
+    Rooted<Item> owner(roots, js_array_new(0));
+    Array* a = owner.get().array;
+    ASSERT_TRUE(js_array_reserve_runtime_items(a, 24));
+    a->length = 24;
+    ASSERT_TRUE(a->reserved_state & CONTAINER_STATE_JS_RUNTIME_ITEMS);
+    int64_t number = INT64_MAX - 7;
+    ASSERT_TRUE(array_store_boxed(a, 0, Item{.item = l2it(&number)}, NULL));
+    Item hole = {.item = ITEM_JS_DELETED_SENTINEL};
+    int64_t target = a->capacity + 8;
+    ASSERT_TRUE(array_store_boxed(a, target, a->items[0], &hole));
+    ASSERT_EQ(a->length, target + 1);
+    EXPECT_EQ(a->items[target - 1].item, hole.item);
+    EXPECT_EQ(it2l(a->items[target]), number);
+    EXPECT_FALSE(a->reserved_state & CONTAINER_STATE_JS_RUNTIME_ITEMS);
+    EXPECT_FALSE(js_array_runtime_items_release(a));
+    number = INT64_MIN + 5;
+    ASSERT_TRUE(array_store_boxed(a, 0, Item{.item = l2it(&number)}, NULL));
+    EXPECT_EQ(it2l(a->items[0]), number);
+    EXPECT_EQ(it2l(a->items[target]), INT64_MAX - 7);
+    EXPECT_FALSE(array_store_boxed(a, INT64_MAX, ItemNull, &hole));
+    EXPECT_EQ(a->length, target + 1);
+}
+
+TEST_F(JsFormalMir, BoxedArrayGrowthPreservesLambdaAppendHandoffSlot) {
+    ASSERT_EQ(run("true").item, ITEM_TRUE);
+    RootFrame roots(1);
+    Rooted<Item> owner(roots, js_array_new(0));
+    Array* array = owner.get().array;
+    ASSERT_TRUE(array_reserve_append_slots(array, 7));
+    int64_t capacity = array->capacity;
+    for (int64_t i = 0; i < capacity; i++) array_append_one(array, Item{.item = i2it(i)});
+    ASSERT_EQ(array->length, capacity);
+    EXPECT_GT(array->capacity, array->length + array->extra);
+    EXPECT_EQ(it2i(array->items[capacity - 1]), capacity - 1);
+}
+
+TEST_F(JsFormalMir, BoxedArrayGrowthKeepsSparseLengthAndLastDenseValue) {
+    ASSERT_EQ(run("true").item, ITEM_TRUE);
+    RootFrame roots(1);
+    Rooted<Item> owner(roots, js_array_new(0));
+    Array* array = owner.get().array;
+    ASSERT_TRUE(js_array_reserve_runtime_items(array, 24));
+    const int64_t dense = array->capacity - array->extra;
+    array->length = 1000000;
+    array->items[dense - 1] = Item{.item = i2it(42)};
+    int64_t number = INT64_MAX - 8;
+    ASSERT_TRUE(array_store_boxed(array, 0, Item{.item = l2it(&number)}, NULL));
+    EXPECT_EQ(array->length, 1000000);
+    EXPECT_EQ(array->capacity - array->extra, dense);
+    EXPECT_EQ(array->items[dense - 1].item, i2it(42));
+    EXPECT_EQ(it2l(array->items[0]), number);
+    number -= 4;
+    ASSERT_TRUE(array_store_boxed(array, 1, Item{.item = l2it(&number)}, NULL));
+    EXPECT_EQ(array->items[dense - 1].item, i2it(42));
+    EXPECT_EQ(it2l(array->items[0]), number + 4);
+    EXPECT_EQ(it2l(array->items[1]), number);
+}
+
+TEST_F(JsFormalMir, NativeAndOrderedCollectionKeysRespectSameValueZero) {
+    ASSERT_EQ(run("let m=new Map([[NaN,1],[-0,2],[12n,3],[1,4]]);"
+        "m.get(0)===2 && m.get(0/0)===1 && m.get(BigInt('12'))===3 && m.get(1.0)===4").item, ITEM_TRUE);
+    RootFrame roots(4);
+    Rooted<Item> owner(roots, js_map_collection_new());
+    auto* data = native_collection_data(owner.get());
+    ASSERT_NE(data, nullptr);
+    Rooted<Item> first(roots, bigint_from_int64(42)), second(roots, bigint_from_int64(42));
+    ASSERT_TRUE(native_collection_set(data, first.get(), ItemNull));
+    EXPECT_NE(native_collection_find_node(data, second.get()), nullptr);
+    int64_t wide = 42;
+    ASSERT_TRUE(native_collection_set(data, Item{.item = l2it(&wide)}, ItemNull));
+    EXPECT_NE(native_collection_find_node(data, Item{.item = i2it(42)}), nullptr);
+    ASSERT_TRUE(native_collection_set(data, flt2it(-0.0), ItemNull));
+    EXPECT_NE(native_collection_find_node(data, flt2it(0.0)), nullptr);
+    ASSERT_TRUE(native_collection_set(data, flt2it(NAN), ItemNull));
+    EXPECT_NE(native_collection_find_node(data, flt2it(-NAN)), nullptr);
+    EXPECT_FALSE(collection_key_equal(flt2it(-0.0), flt2it(0.0), false, true));
+}
+
+TEST_F(JsFormalMir, ArgumentSpansRespectOwnershipAndFrameBounds) {
+    ASSERT_EQ(run("true").item, ITEM_TRUE);
+    RootSpan incoming(2);
+    ASSERT_TRUE(incoming.valid());
+    incoming.items()[0] = Item{.item = i2it(7)};
+    incoming.items()[1] = Item{.item = i2it(8)};
+    uint64_t* mark = context->side_root_top;
+#ifndef NDEBUG
+    auto before = ArgumentSpan::counts();
+#endif
+    {
+        ArgumentSpan empty(NULL, 0, false);
+        ASSERT_TRUE(empty.valid());
+        EXPECT_EQ(empty.items(), nullptr);
+        ArgumentSpan borrowed(incoming.items(), 2, true);
+        ASSERT_TRUE(borrowed.valid());
+        EXPECT_EQ(borrowed.items(), incoming.items());
+        EXPECT_EQ(context->side_root_top, mark);
+        EXPECT_FALSE(lambda_side_root_contains_span(incoming.items() + 1, 2));
+        ArgumentSpan owned(borrowed.items(), 2, false);
+        ASSERT_TRUE(owned.valid());
+        EXPECT_EQ(context->side_root_top, mark + 2);
+        EXPECT_NE(owned.items(), borrowed.items());
+        EXPECT_EQ(owned.items()[1].item, borrowed.items()[1].item);
+        ArgumentSpan nested(owned.items(), 2, true);
+        EXPECT_EQ(nested.items(), owned.items());
+        EXPECT_EQ(context->side_root_top, mark + 2);
+    }
+    EXPECT_EQ(context->side_root_top, mark);
+#ifndef NDEBUG
+    auto after = ArgumentSpan::counts();
+    EXPECT_EQ(after.empty - before.empty, 1u);
+    EXPECT_EQ(after.borrowed - before.borrowed, 2u);
+    EXPECT_EQ(after.copied - before.copied, 1u);
+#endif
+}
 
 TEST_F(JsFormalMir, PrivateObjectGrowthAfterShapeBudgetDeclinesStaysLinear) {
     ASSERT_EQ(run("var dictionary={},sibling={};true").item, ITEM_TRUE);
@@ -3055,7 +3178,7 @@ TEST_F(JsMvpLmd, FullParityWeakRefCollectionAndKeptObjects) {
     Item result = run("new WeakRef({value:7})");
     RootFrame roots(2);
     ASSERT_TRUE(roots.valid());
-    auto deref = [](Item value) { return js_weak_method_with_ops(JS_BUILTIN_WEAKREF_DEREF, value, NULL, 0, NULL); };
+    auto deref = js_weakref_deref;
     Rooted<Item> owner(roots, result), target(roots, deref(result));
     ASSERT_EQ(get_type_id(target.get()), LMD_TYPE_MAP);
     target.set(ItemNull);
@@ -10806,6 +10929,26 @@ TEST_F(JsFormalMir, PrototypeFunctionsRetainMutationAndLifetime) {
         A=null;B=null;gc();return ok&&read(a)===3&&read(b)===5&&method(a)===3&&method(b)===5;
     })())JS").item, ITEM_TRUE);
 }
+TEST_F(JsFormalMir, BooleanStoresRetypeUndefinedBeforeCallbacks) {
+    EXPECT_EQ(run(R"JS(
+        let o={active:void 0, withActive:function(fn){
+            let old=this.active;
+            this.active=true;
+            let visible=fn(this);
+            this.active=old;
+            return visible;
+        }};
+        let ok=o.withActive(s=>s.active===true)&&o.active===undefined;
+        o.active=false;
+        ok&&o.withActive(s=>s.active===true)&&o.active===false;
+    )JS").item, ITEM_TRUE);
+}
+
+TEST_F(JsFormalMir, ClosedSourceConstructorUsesItsOwnAllocationShape) {
+    EXPECT_EQ(run("function C(a){this.x=a} let x=new C(99),y=new C(42);"
+        "x.x===99&&y.x===42&&x!==y&&x instanceof C;").item, ITEM_TRUE);
+}
+
 TEST_F(JsFormalMir, SourceConstructorLayoutPreservesValuesAndClosureIdentity) {
     EXPECT_EQ(run(R"JS((function(){
         function make(){return function C(a,b,c,d){this.a=a;this.b=b;this.c=c;this.d=d}}

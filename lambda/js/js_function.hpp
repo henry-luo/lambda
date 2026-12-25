@@ -155,6 +155,7 @@ struct JsCallableCode {
     // Script-pool code is shared by all closures from one AST definition and
     // must not be reclaimed when one GC function value dies.
     bool definition_owned;
+    bool numeric_recursion; // guarded private Number edges, with the original AST on a miss
     // precise definition roots retain MVP bodies between closure instances.
     Item compiled_body;
     Item compiled_loop_body;

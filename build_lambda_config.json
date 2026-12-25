@@ -1445,6 +1445,8 @@
         "lambda/runtime/mir/mir_lower.cpp",
         "lambda/runtime/mir.c",
         "lambda/runtime/mir_dump.cpp",
+        "lambda/js/mir/js_mir_plan.cpp",
+        "lambda/js/mir/js_mir_satellite.cpp",
         "lambda/js/mir/js_mir_mir.cpp"
       ],
       "exclude_libraries": [
@@ -2096,6 +2098,7 @@
         "radiant/clipboard_mac_static.cpp",
         "radiant/ime_mac_static.cpp",
         "radiant/pen_mac_static.cpp",
+        "radiant/platform_present_mac_static.cpp",
         "radiant/rdt_video_stub.cpp"
       ],
       "additional_source_files": [],
@@ -2574,6 +2577,8 @@
         "lambda/runtime/mir/mir_lower.cpp",
         "lambda/runtime/mir.c",
         "lambda/runtime/mir_dump.cpp",
+        "lambda/js/mir/js_mir_plan.cpp",
+        "lambda/js/mir/js_mir_satellite.cpp",
         "lambda/js/mir/js_mir_mir.cpp",
         "lambda/io/security_policy.cpp",
         "lambda/runtime/devtools_scratch.cpp"
@@ -3638,7 +3643,7 @@
             "source": "test/test_physics_gtest.cpp",
             "name": "Native Physics Tests",
             "dependencies": [
-              "lambda-lib"
+              "lambda-data"
             ],
             "libraries": [
               "gtest",
@@ -4066,8 +4071,8 @@
           {
             "source": "test_radiant_input_value_gtest.cpp",
             "name": "Native Input Value Tests",
-            "radiant_native_sources_independent": true,
             "dependencies": [
+              "radiant",
               "lambda-data",
               "lambda-lib"
             ],
@@ -4076,17 +4081,7 @@
               "gtest_main"
             ],
             "additional_sources": [
-              "radiant/input_value.cpp",
-              "radiant/input_state.cpp",
-              "radiant/select_options.cpp",
-              "radiant/form_controls.cpp",
-              "radiant/loader_runtime_host.cpp",
-              "radiant/reactive_render_host.cpp",
-              "radiant/stylesheet_sync.cpp",
-              "radiant/dom_inline_stylesheet.cpp",
-              "radiant/resource_css.cpp",
-              "radiant/resource_observer.cpp",
-              "radiant/html_token.cpp"
+              "radiant/input_value.cpp"
             ],
             "binary": "test_radiant_input_value_gtest.exe"
           },
@@ -4749,7 +4744,9 @@
             "name": "Chromium Contenteditable Tests",
             "category": "extended",
             "parallel": false,
-            "dependencies": [],
+            "dependencies": [
+              "lambda-lib"
+            ],
             "binary": "test_chromium_contenteditable_gtest.exe",
             "libraries": [
               "gtest"

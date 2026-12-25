@@ -26,17 +26,54 @@ NON_HELPERS = {
     'js_ast_children.cpp', 'js_c_ast_helpers.cpp', 'js_c_parser.cpp',
     'js_direct_scope.cpp', 'js_early_errors.cpp', 'js_emit_ast_dump.cpp',
     'js_interp.cpp', 'js_module_ast_prebuild.cpp', 'js_scope.cpp',
-    'js_mir_mir.cpp',
+    'js_mir_mir.cpp', 'js_mir_plan.cpp', 'js_mir_satellite.cpp',
 }
 MIXED_SOURCES = {'js_interp.cpp', 'js_mir_mir.cpp'}
 SOURCE_SUFFIXES = {'.cpp', '.c', '.cc', '.cxx', '.h', '.hpp', '.mm', '.def'}
 LEX = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//[^\n]*|/\*.*?\*/''', re.S)
 
 
-def words(text):
+def words(text, candidates=None):
     # Preserve string operands: generated MIR imports name their callees there.
-    clean = LEX.sub(lambda m: ' ' if m[0].startswith(('/',)) else m[0], text)
-    return set(re.findall(r'\b[A-Za-z_]\w*\b', clean))
+    clean = LEX.sub(lambda m: ' ' if m[0].startswith('/') else m[0], text)
+    names = set(re.findall(r'\b[A-Za-z_]\w*\b', clean))
+    if candidates is not None:
+        for prefix, suffix in ARITY_FAMILY.findall(clean):
+            family = re.compile(re.escape(prefix) + r'\d+' + re.escape(suffix))
+            names.update(name for name in candidates if family.fullmatch(name))
+    return names
+
+
+# Named MIR bridges can be selected by arity instead of a literal import.
+ARITY_FAMILY = re.compile(r'\bmir_em_format_name\s*\(\s*\w+\s*,\s*"(\w+)%[du](\w*)"')
+
+
+def referenced_helpers(source, names):
+    return words(source, names) & names
+
+
+def consumer_file(path):
+    if path.suffix not in SOURCE_SUFFIXES:
+        return False
+    # Registry entries and disabled-profile replacements are not liveness roots.
+    if path.as_posix() in ('lambda/runtime/sys_func_registry.c', 'lambda/runtime/no_js_stubs.cpp'):
+        return False
+    return not (path.parts[:2] == ('lambda', 'js') and path.suffix in ('.h', '.hpp'))
+
+
+def consumer_files():
+    inputs, radiant = sibling_roots()
+    # Enumerate each configured checkout from its own root so ignored build
+    # products and owner-local tests cannot be mistaken for production consumers.
+    for root, directories in ((ROOT, ('lambda', 'modules', 'test')),
+                              (inputs, ('lambda', 'lib', 'test')),
+                              (radiant, ('radiant', 'test'))):
+        command = ['rg', '--files', '-g', '!**/tree-sitter*/**', '-g', '!lambda/mir/**',
+                   '-g', '!lib/re2/**', '-g', '!**/node_modules/**', *directories]
+        for filename in subprocess.check_output(command, cwd=root, text=True).splitlines():
+            path = Path(filename)
+            if consumer_file(path):
+                yield root / path, filename.startswith('test/')
 
 
 def lexical_inventory(paths, known):
@@ -53,7 +90,7 @@ rule:
         - { kind: identifier, pattern: $NAME }
         - { kind: field_identifier, pattern: $NAME }
 '''
-    command = ['ast-grep', 'scan', '--inline-rules', rule, '--json=stream']
+    command = ['ast-grep', 'scan', '-c', str(ROOT / 'utils/lint/dead-code/sgconfig.yml'), '--inline-rules', rule, '--json=stream']
     result = subprocess.run(command + [str(project_source_path(path)) for path in paths], cwd=ROOT, capture_output=True, text=True, check=True)
     normalized = {(f, n.lstrip('~').split('<')[0]) for f, n in known}
     missing = []
@@ -95,13 +132,22 @@ VISITOR = c.CFUNCTYPE(c.c_uint, Cursor, Cursor, c.c_void_p)
 
 
 @functools.lru_cache(maxsize=1)
-def clang_configuration():
+def clang_configuration(profile):
     compiler = Path(subprocess.check_output(['xcrun', '--find', 'clang'], text=True).strip())
     sdk = subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip()
     input_root, radiant_root = sibling_roots()
-    args = ['-x', 'c++', '-std=c++17', '-DNDEBUG', '-DUTF8PROC_STATIC', '-Wno-c++11-narrowing',
+    args = ['-x', 'c++', '-std=c++17', '-DUTF8PROC_STATIC', '-Wno-c++11-narrowing',
         '-I' + str(ROOT), '-I' + str(ROOT / 'lambda/mir'), '-I' + str(input_root),
-        '-I' + str(input_root / 'lib/re2'), '-I' + str(radiant_root)]
+        '-I' + str(input_root / 'lib/re2'), '-I' + str(input_root / 'build/deps/thorvg/include'),
+        '-I' + str(radiant_root)]
+    if profile != 'debug':
+        args.append('-DNDEBUG')
+    if profile == 'debug':
+        args += ['-DDEBUG', '-DLAMBDA_JS_EXEC_PROFILE']
+    elif profile == 'nomir':
+        args.append('-DLAMBDA_NO_MIR')
+    elif profile == 'headless':
+        args.append('-DLAMBDA_NO_GUI')
     if shutil.which('brew'):
         prefix = subprocess.check_output(['brew', '--prefix'], text=True).strip()
         args.append('-I' + str(Path(prefix) / 'include'))
@@ -109,8 +155,8 @@ def clang_configuration():
     return str(compiler.parent.parent / 'lib/libclang.dylib'), args
 
 
-def parse(path):
-    library, args = clang_configuration()
+def parse(path, profile):
+    library, args = clang_configuration(profile)
     lib = c.CDLL(library)
     def api(name, result, args):
         fn = getattr(lib, name)
@@ -238,6 +284,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=ROOT / 'temp/js_runtime_helper_audit')
     parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--profile', choices=('release', 'debug', 'nomir', 'headless'), default='release')
     args = parser.parse_args()
     out = args.out.resolve()
     if not out.is_relative_to(ROOT / 'temp'):
@@ -247,25 +294,28 @@ def main():
     sources += sorted(p for p in (JS / 'mir').glob('*.cpp') if p.name not in NON_HELPERS)
     shared_catalog = project_source_path('lambda/core/js_well_known_names.c')
     sources += [shared_catalog]
-    sources += [JS / 'js_interp.cpp', JS / 'mir/js_mir_mir.cpp']
+    sources.append(JS / 'js_interp.cpp')
+    if args.profile != 'nomir':
+        sources.append(JS / 'mir/js_mir_mir.cpp')
     digest = hashlib.sha256()
-    digest.update(json.dumps(clang_configuration()).encode())
-    for path in sorted(p for p in JS.rglob('*') if p.suffix in SOURCE_SUFFIXES):
-        digest.update(str(logical_project_path(path, ROOT)).encode())
-        digest.update(path.read_bytes())
-    for path in (shared_catalog, shared_catalog.with_suffix('.h')):
+    digest.update(json.dumps(clang_configuration(args.profile)).encode())
+    inputs = set(sources)
+    for directory in (JS, ROOT / 'lambda/runtime', shared_catalog.parent, ROOT / 'lib'):
+        inputs.update(p for p in directory.rglob('*') if p.suffix in {'.h', '.hpp', '.inc', '.def'})
+    inputs.update((ROOT / 'lambda').glob('*.h*'))
+    for path in sorted(inputs):
         digest.update(str(logical_project_path(path, ROOT)).encode())
         digest.update(path.read_bytes())
     fingerprint = digest.hexdigest()
     cache = out / 'parsed.json'
-    parser_version = 4
+    parser_version = 5
     if (cache.exists() and json.loads(cache.read_text()).get('fingerprint') == fingerprint
             and json.loads(cache.read_text()).get('parser_version') == parser_version):
         parsed = json.loads(cache.read_text())['files']
     else:
         parsed = []
         with concurrent.futures.ProcessPoolExecutor(max_workers=args.jobs) as pool:
-            for result in pool.map(parse, sources):
+            for result in pool.map(functools.partial(parse, profile=args.profile), sources):
                 parsed.append(result)
                 print(result['file'], len(result['records']), 'records',
                       len(result['diagnostics']), 'errors', flush=True)
@@ -296,7 +346,7 @@ def main():
         node['references'] = []
     source_set = {logical_project_path(p, ROOT).as_posix() for p in sources}
     production, tests = defaultdict(set), defaultdict(set)
-    for path in (JS / 'mir/js_mir_mir.cpp', JS / 'js_interp.cpp'):
+    for path in (p for p in sources if p.name in MIXED_SOURCES):
         source = path.read_text()
         for literal in LEX.finditer(source):
             if not literal[0].startswith('"'):
@@ -306,29 +356,19 @@ def main():
                     table['begin_offset'] <= byte_offset < table['end_offset']
                     for table in import_inventories):
                 continue
-            for name in words(literal[0]) & by_name.keys():
+            for name in referenced_helpers(literal[0], by_name.keys()):
                 for usr in by_name[name]:
                     production[usr].add(str(logical_project_path(path, ROOT)) + ' (string operand)')
-    paths = subprocess.check_output(['rg', '--files', 'lambda', 'radiant', 'lib', 'test'],
-                                    cwd=ROOT, text=True).splitlines()
-    for filename in paths:
-        path = ROOT / filename
-        if path.suffix not in SOURCE_SUFFIXES or filename in source_set:
+    for path, is_test in consumer_files():
+        if path in sources or (args.profile == 'nomir' and path.name in {'js_mir_mir.cpp', 'js_mir_plan.cpp', 'js_mir_satellite.cpp'}):
             continue
-        if filename in ('lambda/runtime/sys_func_registry.c', 'lambda/runtime/no_js_stubs.cpp'):
-            continue
-        if filename.startswith('lambda/js/') and path.suffix in ('.h', '.hpp'):
-            continue  # helper declarations are not consumers
-        if ('/tree-sitter' in filename or filename.startswith('lambda/mir/') or
-                filename.startswith('lib/re2/')):
-            continue
-        target = tests if filename.startswith('test/') else production
-        for name in words(path.read_text(errors='replace')) & by_name.keys():
+        target = tests if is_test else production
+        for name in referenced_helpers(path.read_text(errors='replace'), by_name.keys()):
             for usr in by_name[name]:
-                target[usr].add(filename)
+                target[usr].add(str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path))
     # ABI exports can be loaded from native modules even without a literal call.
     exports = (ROOT / 'lambda/jube/jube_host_exports.txt').read_text()
-    for name in words(exports) & by_name.keys():
+    for name in referenced_helpers(exports, by_name.keys()):
         for usr in by_name[name]:
             production[usr].add('lambda/jube/jube_host_exports.txt')
     # Destruction is implicit at scope exits; there need not be a DeclRefExpr.
@@ -365,11 +405,11 @@ def main():
                 continue
             filename = node['file']
             if filename not in source_bytes:
-                source_bytes[filename] = (ROOT / filename).read_bytes()
+                source_bytes[filename] = project_source_path(filename).read_bytes()
             body = source_bytes[filename][node['begin_offset']:node['end_offset']].decode(errors='replace')
             if not re.search(r'^\s*#\s*(?:if|ifdef|ifndef|elif)\b', body, re.M):
                 continue
-            for name in words(body) & by_name.keys():
+            for name in referenced_helpers(body, by_name.keys()):
                 for target in by_name[name]:
                     if target not in live:
                         production[target].add(f"conditional source in {filename}:{node['start']}")
@@ -397,8 +437,8 @@ def main():
         for p in JS.rglob('*') if p.suffix in ('.h', '.hpp')})
     lexical = lexical_inventory(lexical_paths, {(r['file'], r['name']) for r in rows})
     diagnostics = {u['file']: u['diagnostics'] for u in parsed if u['diagnostics']}
-    report = {'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-        'fingerprint': fingerprint, 'method': __doc__, 'clang': clang_configuration(),
+    report = {'profile': args.profile, 'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+        'fingerprint': fingerprint, 'method': __doc__, 'clang': clang_configuration(args.profile),
         'counts': dict(Counter(r['category'] for r in rows + lexical)), 'diagnostics': diagnostics,
         'sources': sorted(source_set), 'functions': rows, 'conditional_functions': lexical}
     (out / 'audit.json').write_text(json.dumps(report, indent=2))

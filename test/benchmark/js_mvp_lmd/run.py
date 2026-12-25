@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Release-only end-to-end timings; identical kernels and checked outputs."""
 import argparse
+from kernel_oracles import RUN as expected
 import json
 import os
 from pathlib import Path
@@ -20,8 +21,6 @@ assert Path('.lambda_release_build').exists(), 'run make release before timing'
 assert Path('.lambda_release_build').stat().st_mtime >= Path('lambda.exe').stat().st_mtime, \
     'release stamp must postdate the executable; rebuild release before timing'
 rows = []
-expected = {'numeric': 1249999987500000, 'dense_array': 781246875000,
-            'calls': 676500, 'strings': 10000000}
 for name, oracle in expected.items():
     source = (Path(__file__).parent / (name + '.js')).read_text()
     # Full JS and Node print through their normal host console; MVP prints its script result.

@@ -15607,6 +15607,12 @@ static bool container_retype_field(Container* owner, TypeId kind, void** type_sl
 }
 
 // D3.4.3/D3.4.5: share mutation without repeating admission around the resolved-field entry.
+bool map_shape_has_plain_storage(Item owner, const TypeMap* shape, TypeId type) {
+    return !shape->js_meta && shape->type_id == type && !shape->is_shared_constructor_shape &&
+        !shape->slot_entries && shape->slot_count == 0 && !owner.container->has_ctor_reserved &&
+        (type != LMD_TYPE_MAP || owner.map->map_kind == MAP_KIND_PLAIN);
+}
+
 enum MapShapeKeyMode { MAP_SHAPE_RESOLVED, MAP_SHAPE_KEY, MAP_SHAPE_TEXT };
 template<MapShapeKeyMode key_mode>
 static inline bool map_shape_set_impl(Map* map, String* key, Item value, ShapeEntry* field,
@@ -16979,10 +16985,7 @@ static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, It
                 return ItemNull;
             }
             TypeId field_type = entry->type->type_id;
-            bool plain_shape = !map_type->js_meta && map_type->type_id == map_type_id &&
-                !map_type->is_shared_constructor_shape && !map_type->slot_entries &&
-                map_type->slot_count == 0 && !map_item.container->has_ctor_reserved &&
-                (map_type_id != LMD_TYPE_MAP || map_item.map->map_kind == MAP_KIND_PLAIN);
+            bool plain_shape = map_shape_has_plain_storage(map_item, map_type, map_type_id);
             // D3.4.3/D3.4.5: Lambda shared shapes use the context's tree,
             // never the JS constructor path, which requires an active JS realm.
             if (plain_shape && field_type != LMD_TYPE_ANY &&

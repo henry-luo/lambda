@@ -217,6 +217,7 @@ struct MvpLmdProgram {
     uint32_t module_slot_count;
     uint32_t module_eval_slot;
     uint32_t compilation_stage;
+    uint64_t finalized_instructions;  // final emitter counts for this unit only (D8.6.4)
     bool module_realm;
     bool script_published;
     bool script_bindings_pending;
@@ -324,6 +325,7 @@ struct MvpLmdProgram {
     MvpLmdExecution* execution_owner;
     JsScript* satellite_script; // caller-owned module bindings; no second Script evaluation
     JsScript* satellite_source;
+    bool numeric_recursion; // a private declaration and its guarded boxed entry
     AstFunctionId satellite_function_id; // immutable identity, never a closure instance
     uint32_t realm_key;
 };
@@ -402,3 +404,8 @@ struct MvpLmdRetainedScript : Script {
 };
 MvpLmdRetainedScript* mvp_lmd_retain_execution(Runtime* runtime);
 void mvp_lmd_release_unit(MvpLmdProgram* program);
+
+// Compiler stages also used by selected AUTO bodies.
+bool mvp_lmd_compile_unit(MvpLmdProgram*, const char*, size_t, int stage = 2,
+    const char* reference = NULL);
+Item mvp_lmd_instantiate_unit(MvpLmdExecution*, MvpLmdProgram*, const MvpLmdHost*);

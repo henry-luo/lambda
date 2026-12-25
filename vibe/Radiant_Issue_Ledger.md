@@ -20,33 +20,94 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-377"></a>
+
+### RI-377 — Phase 6 PDF golden expects straight fills for a rounded border
+
+**Open, 2026-12-25.** The Lambda baseline fails
+`PdfFileOutput.LambdaPdfOffsetsAndImageStreamsAreValidInBothTiers`
+at object 4, byte 514. Reproduce with `./lambda.exe run test/lambda/pdf/output_phase6.ls`
+then `python3 test/pdf_output_check.py temp/pdf_lambda_phase6.pdf golden test/lambda/pdf/output_phase6.golden.pdf phase6`.
+The script oracle and PDF semantic checks succeed. Object 4 is the only
+remaining difference after the checker's soft-mask comparisons.
+
+The [fixture](../test/html/pdf_lambda_phase6.html) specifies a uniform
+4px solid border and 16px radius. The [boundary painter](../radiant/radiant/render_paint_boundary.cpp)
+emits a centered rounded stroke. The golden uses four straight filled
+sides. Review the intended paint and accepted PDF together under
+**D10.1.6**. The JS refactor leaves both untouched.
+
+Both the `bbe92d21c` and final release produced the same PDF in
+`interp` and `jit` with the MIR cache disabled. The debug baseline
+file has the same SHA-256
+`95a93eddadcb6cef896d6098b1c0cd3dfc89177ce2d729d5b37f72864a9520d2`.
+See `temp/js-runtime-unification/pdf-control/`. The mismatch keeps the
+aggregate Lambda gate red. It does not block JS runtime work.
+
+<a id="ri-376"></a>
+
+### RI-376 — Collapsed table edge differs after SVG round trip
+
+**Open, 2026-12-24.** On a white 512×384 page at 1× with zero body margin,
+use a table with `border-collapse:collapse;margin:24px`. Give its single cell
+`width:144px;height:56px;border:5px dashed red;border-bottom-color:blue`.
+Compare direct PNG to PNG rendered from page SVG. Both Radiant `6dea3c7`
+and the refactored release differ at 110 pixels with maximum channel
+delta 8. The two direct images match each other and the two round trips
+match each other. Ordinary mixed borders pass [RI-371](#ri-371).
+The cause of this difference is unconfirmed. See `tableold.log` and
+`table.html` in `temp/radiant-render-impl/`. This limits exact parity for
+collapsed edges under **D10.1.6**. A separate [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
+differs at 39 pixels by one channel level on both builds. Its cause and
+any connection to collapsed edges are unconfirmed. See `exportcheck.log`
+in the same directory. Lambda work can continue.
+
+<a id="ri-375"></a>
+
+### RI-375 — Some glyphs with text shadows prevent vertical PNG or PDF export
+
+**Open, 2026-12-24.** On macOS arm64 render a 420px wide section containing
+`👩🏽‍🎨` with `font:22px/1.65 serif;letter-spacing:0.3px;text-align:justify`
+and `text-shadow:1px 1px red` at 512×384, 1×. Horizontal PDF exits 1 with
+`PDF_LAMBDA_WALK: cannot record text shadows`. Add
+`writing-mode:vertical-rl;height:340px` and PNG exits 1. Removing the
+shadow or using `2px 3px 4px blue` succeeds for this emoji. The vertical
+PNG also fails for `שלום مرحبا` with either shadow. Latin controls pass.
+The original release at Radiant `6dea3c7` and the refactor agree.
+See `temp/radiant-render-impl/isolate.py`. Both call
+[render_paint_text_shadows](../radiant/radiant/render_text.cpp).
+The exact glyph failure is unconfirmed. This blocks these exports, separate
+from horizontal raster placement. The native painter belongs to Radiant
+under **D9.1.1v4**. The PDF writer remains host-owned under **S2.6.6v3**
+and **D9.3.4**. Other Lambda work can continue.
+
+<a id="ri-374"></a>
+
+- [RI-374 — Reverse z-order increases display-list recording cost](<Radiant_Issue_Ledger (fixed).md#ri-374>).
+
+<a id="ri-373"></a>
+
+- [RI-373 — Overflow clip profiler misses the active scope](<Radiant_Issue_Ledger (fixed).md#ri-373>).
+
+<a id="ri-372"></a>
+
+- [RI-372 — Removed SVG keeps full-frame reuse pending](<Radiant_Issue_Ledger (fixed).md#ri-372>).
+
+<a id="ri-371"></a>
+
+- [RI-371 — Mixed border colors erase dashes in rendered SVG](<Radiant_Issue_Ledger (fixed).md#ri-371>).
+
+<a id="ri-370"></a>
+
+- [RI-370 — Blur loses neighboring source pixels at tile and PNG strip edges](<Radiant_Issue_Ledger (fixed).md#ri-370>).
+
+<a id="ri-369"></a>
+
+- [RI-369 — Failed tile setup returns success and consumes damage](<Radiant_Issue_Ledger (fixed).md#ri-369>).
+
 <a id="ri-368"></a>
 
-### RI-368 — Standalone native failures after the StateStore link repair
-
-**Open, 2026-12-24.** On macOS arm64 run
-`make -C radiant -j8 INPUT_ROOT="$PWD/lambda-input" test-native test-native-closure`
-with `LAMBDA_TEST_HEADLESS=1` and `LAMBDA_AUDIO_OUTPUT=offline`. The aggregate
-now links and reaches the remaining tests. The closure test passes, and
-`test-native` exits with failure. Building the five affected test binaries
-from a clean export of Radiant `12c86ce` against Input `626d0bc` and running
-them from the same directory reproduces the following results.
-
-- `test_radiant_input_value_gtest` fails two stylesheet-count checks and a
-  loader registration check.
-- `test_video_gtest` cannot route audio after exhausting named references.
-- `test_radiant_media_backend_gtest` fails the unavailable voice check in
-  [RI-016](#ri-016).
-- `test_css_dom_integration` retains an inline stylesheet after retirement
-  and still matches a closed modal ([LI-094](Lib_Input_Issue_Ledger.md#li-094)).
-- `test_css_dom_crud` crashes during `DomComment_DOMTraversal_IncludesComments`
-  on both builds.
-
-Underlying causes outside existing entries remain unconfirmed. These block
-a clean native aggregate, independently of the StateStore and Ruby changes.
-The native tests and UI belong to Radiant, and selector and DOM provider
-defects belong to Input (**D9.1.1v4**, **D9.1.3v2**). Compare
-`temp/radiant-state-ruby/{pre-native-tests,verified-native}.log`.
+- [RI-368 — Standalone native failures after the StateStore link repair](<Radiant_Issue_Ledger (fixed).md#ri-368>).
 
 <a id="ri-367"></a>
 
@@ -2001,33 +2062,7 @@ review even though its coarse error falls below the automated threshold.
 
 <a id="ri-016"></a>
 
-### RI-016 — Native macOS speech rejects an invalid voice too late
-
-**Status:** OPEN, 2026-11-11. **Lambda task blocker:** no; speech is outside
-the Kian Hup rendering path. Native ownership: **D9.1.1v4 / D9.1.3v2**.
-The root cause is **unconfirmed**.
-
-`make test-native INPUT_ROOT=/Users/henry/Projects/lambda-input -j6` completes
-902 passing tests but fails
-`RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice`. A focused repeat
-also fails: a request for `invalid.lambda.test.voice` returns a job in state 0
-with a null error instead of immediate `RDT_SPEECH_FAILED` and a `no voice`
-error. No audio playback is requested by this check.
-
-Both `radiant/rdt_speech_avf.mm` and
-`test/test_radiant_media_backend_gtest.cpp` are unchanged from HEAD. The
-provider uses `AVSpeechSynthesisVoice voiceWithIdentifier:` and rejects the
-request immediately only if that lookup returns nil. Whether this platform
-returns a fallback voice or another provider state prevents rejection has
-not been isolated. No source or test changes were made for this separate
-failure. Evidence in the sibling Lambda checkout:
-`temp/kianhup-style/baseline-owner-native.log` and `test-owner-speech.log`.
-
-**2026-11-22 recheck.** The freshly built native media executable passed
-both tests on 20 repeats. Direct AVFoundation lookup returned nil for the
-invalid identifier and returned the expected identifier for a listed voice.
-The earlier platform failure remains unexplained. See
-`temp/radiant-ledger-continuation/{media-repeats.log,voice-probe-sandbox.txt}`.
+- [RI-016 — Native macOS speech rejects an invalid voice too late](<Radiant_Issue_Ledger (fixed).md#ri-016>).
 
 <a id="ri-012"></a>
 

@@ -43,7 +43,7 @@ RATCHET_MAX = {
     "array_receiver_state_references": 0,
     "legacy_invoke_wrapper_references": 0,
     "direct_global_catalog_shortcuts": 0,
-    "direct_global_identity_loads": 1,
+    "direct_global_identity_loads": 0,
     "legacy_class_map_bridge_definitions": 1,
     "legacy_class_map_bridge_references": 2,
     "semantic_catalog_id_reads": 0,
@@ -167,15 +167,16 @@ def quoted_text(value: str) -> str | None:
 
 def catalog_validation_errors(text: str) -> list[str]:
     """Validate the callable target/binding matrix without running Lambda."""
+    text = re.sub(r'^#.*$', '', text, flags=re.M)
     errors: list[str] = []
     owners = {
         row[0] for row in macro_rows(text, "JS_BUILTIN_OWNER") if len(row) == 1
     }
     targets: dict[str, tuple[str, str]] = {}
-    for macro, expected in (("JS_BUILTIN_ID", 3),
+    for macro, expected in (("JS_BUILTIN_ID", 3), ("JS_BUILTIN_MATH", 3),
                             ("JS_BUILTIN_CONSTRUCTOR_TARGET", 4)):
         for row in macro_rows(text, macro):
-            if len(row) != expected:
+            if len(row) != expected or (macro == "JS_BUILTIN_MATH" and row[2] in ("", "NULL")):
                 errors.append(f"{macro}: expected {expected} arguments, got {len(row)}")
                 continue
             target_id = row[0]
@@ -267,6 +268,9 @@ def catalog_validation_errors(text: str) -> list[str]:
 
 
 def source_files() -> list[Path]:
+    for directory in SOURCE_ROOTS:
+        if not directory.is_dir():
+            raise FileNotFoundError(directory)
     return sorted({
         path
         for source_root in SOURCE_ROOTS
@@ -293,6 +297,45 @@ def extract_function(text: str, name: str) -> str:
     return text[start:]
 
 
+def required_text(texts, name):
+    path = JS_ROOT / name
+    if not texts.get(path):
+        raise FileNotFoundError(path)
+    return texts[path]
+
+
+# These pure mappings translate catalog metadata during installation and
+# intrinsic identity checks. Neither can invoke guest or builtin code.
+METADATA_MAPS = ('collection_catalog_operation', 'regexp_symbol_id')
+LEX = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def invocation_cases(text):
+    if 'JS_BUILTIN_' not in text:
+        return 0
+    text = LEX.sub(' ', text)
+    # Only a pointer-valued factory with no call expressions in its
+    # return arms can publish an adapter without invoking it.
+    for match in list(re.finditer(r'\bMvpLmdNativeEntry\s+(\w+)\s*\([^;{}]*\)\s*\{', text)):
+        factory = extract_function(text, match[1])
+        if factory and all(re.fullmatch(r'[\w\s<>,#]+', expr)
+                           for expr in re.findall(r'\breturn\s+([^;]+);', factory)):
+            text = text.replace(factory, '', 1)
+    for name in METADATA_MAPS:
+        if name in text:
+            mapping = extract_function(text, name)
+            if mapping and not re.search(r'\breturn\s+\w+\s*\(', mapping):
+                text = text.replace(mapping, '', 1)
+    cases = len(PATTERNS["builtin_semantic_cases"].findall(text))
+    # A native entry that recovers a spec from the callable state and
+    # reads its ID is a dispatcher even when written with if/else.
+    for match in re.finditer(r'\bItem\s+(\w+)\s*\(\s*Context\s*\*[^;{}]*\)\s*\{', text):
+        body = extract_function(text, match[1])
+        if 'MvpLmdNativeCallable' in body and '->state' in body:
+            cases += len(re.findall(r'->builtin_id\b|->id\s*==\s*JS_BUILTIN_', body))
+    return cases
+
+
 def collect() -> dict[str, object]:
     texts: dict[Path, str] = {
         path: path.read_text(encoding="utf-8", errors="replace")
@@ -302,18 +345,22 @@ def collect() -> dict[str, object]:
         name: sum(len(pattern.findall(text)) for text in texts.values())
         for name, pattern in PATTERNS.items()
     }
-    runtime_text = texts.get(JS_ROOT / "js_runtime.cpp", "")
-    counts["builtin_semantic_cases"] = len(
-        PATTERNS["builtin_semantic_cases"].findall(runtime_text)
-    )
-    constructor = (
-        extract_function(runtime_text, "js_construct_legacy_algorithm")
-        or extract_function(runtime_text, "js_new_from_class_object")
-    )
+    required_text(texts, "js_runtime.cpp")
+    cases = {path: invocation_cases(text) for path, text in texts.items()}
+    counts["builtin_semantic_cases"] = sum(cases.values())
+    constructor = "\n".join(extract_function(text, name)
+        for name in ("js_construct_legacy_algorithm", "js_new_from_class_object")
+        for text in texts.values() if name in text)
     counts["constructor_name_comparisons"] = len(
         re.findall(r"\b(?:strncmp|memcmp)\s*\([^,]+,\s*\"", constructor)
     )
-    lowering_text = texts.get(JS_ROOT / "js_mir_expression_lowering.cpp", "")
+    lowering_text = "\n".join(required_text(texts, path) for path in (
+        "mir/js_mir_mir.cpp", "mir/js_mir_plan.cpp", "mir/js_mir_satellite.cpp"))
+    # A negative admission proof rejects implicit writes to builtins. It
+    # cannot supply an intrinsic or bypass observable global resolution.
+    lowering_text = re.sub(
+        r"js_builtin_global_find\([^()]*\)\s*\)+\s*return\s+false\s*;",
+        "", lowering_text)
     counts["direct_global_catalog_shortcuts"] = len(
         re.findall(r"\bjs_builtin_global_find\s*\(", lowering_text)
     )
@@ -321,7 +368,7 @@ def collect() -> dict[str, object]:
         re.findall(r"\bjs_get_global_builtin_fn_by_id\b", lowering_text)
     )
     catalog_errors = catalog_validation_errors(
-        texts.get(JS_ROOT / "js_builtin_catalog.def", "")
+        required_text(texts, "js_builtin_catalog.def")
     )
     counts["catalog_validation_errors"] = len(catalog_errors)
 
@@ -331,6 +378,7 @@ def collect() -> dict[str, object]:
             name: len(pattern.findall(text))
             for name, pattern in PATTERNS.items()
         }
+        file_counts["builtin_semantic_cases"] = cases[path]
         file_counts = {name: value for name, value in file_counts.items() if value}
         if file_counts:
             by_file[str(logical_project_path(path, ROOT))] = file_counts

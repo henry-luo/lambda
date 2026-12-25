@@ -14,6 +14,147 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-368"></a>
+
+### RI-368 — Standalone native failures after the StateStore link repair
+
+**Fixed, 2026-12-25.** The clean Radiant `12c86ce` control against Input
+`626d0bc` reproduced seven failures and a comment traversal crash on macOS
+arm64 after the StateStore link repair. See
+`temp/radiant-state-ruby/{pre-native-tests,verified-native}.log` and
+`temp/ri368/before.log`. The following changes unblock the native suite
+under **D9.1.1v4 / D9.1.3v2**.
+
+- Two [download tests](../radiant/test/test_radiant_input_value_gtest.cpp)
+  supplied links without a matching stylesheet request. Their shared fixture
+  now connects the links with the correct `rel` and `href`. A regression
+  checks that changed requests still reject late completions. The loader
+  test now passes a file URL because it supplies no base for a relative path.
+- The [video test](../radiant/test/test_video_gtest.cpp) filled 128 of 256
+  route slots. It now fills `AUDIO_ROUTE_REFERENCES` before checking rejection,
+  preservation of the default route and recovery after unbinding.
+- Explicit unavailable voice requests now fail immediately ([RI-016](#ri-016)).
+- A disconnected shadow style had no document list entry to remove.
+  [Stylesheet synchronization](../radiant/radiant/stylesheet_sync.cpp)
+  clears both owner and active sheet links. It can reuse an unexposed parse
+  on reconnection if the document, text and media still match. Exposed CSSOM
+  handles stay detached. See **D5.5.3** for retained presentation state.
+- Input fixed [stale modal state](<Lib_Input_Issue_Ledger (fixed).md#li-094>)
+  and [unsafe comment import](<Lib_Input_Issue_Ledger (fixed).md#li-155>).
+
+Run `make -C radiant -j8 INPUT_ROOT="$PWD/lambda-input" test-native test-native-closure test-layout-smoke`
+with `LAMBDA_TEST_HEADLESS=1` and `LAMBDA_AUDIO_OUTPUT=offline`. The native
+suite reported 1,250 passes and one skip for the live MIDI clock.
+Archive closure and layout smoke passed. Ten focused cases passed in each
+of three fresh runs. The optional loader test checks the absence of a
+process-wide provider before registering it, so an in-process repeat cannot
+recreate that initial state. The rebuilt host baseline had 8,262 passes,
+297 partial results, 20 skips and zero failures. Evidence is in
+`temp/ri368/{fresh,ncheckrun,hostcheck}.log`. No reference outputs changed.
+
+<a id="ri-016"></a>
+
+### RI-016 — Native macOS speech rejects an invalid voice too late
+
+**Fixed, 2026-12-25.** The 2026-11-11 native run failed
+`RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice` after 902
+passes. The 2026-11-22 recheck passed 20 repeats when AVFoundation returned
+nil. See `temp/kianhup-style/baseline-owner-native.log` and
+`temp/radiant-ledger-continuation/{media-repeats.log,voice-probe-sandbox.txt}`.
+
+On the failing system, two unlisted IDs returned non-null voices with
+different identifiers. A listed ID matched. The
+[macOS provider](../radiant/radiant/rdt_speech_avf.mm) now checks the
+returned identifier before submitting an explicit request. A mismatch
+returns `RDT_SPEECH_FAILED` with the existing `no voice` error. Language
+and default voice selection are unchanged (**D9.1.3v2**). The media tests
+passed ten repeats and the [RI-368](#ri-368) suite. See
+`temp/ri368/{voiceprobe,media}.log`. No remaining blocker.
+
+<a id="ri-374"></a>
+
+### RI-374 — Reverse z-order increases display-list recording cost
+
+**Fixed, 2026-12-24.** Reverse 4,000 distinct positive z-indices in the
+[release probe](impl/Radiant_Impl_Rendering_Structure.md#reproduction-and-verification).
+The original insertion sort moved 7,998,000 entries. The
+[shared ordering code](../radiant/radiant/stacking_order.cpp) checks for
+ordered input, then sorts keys by z and rendered rank. A generated layer
+retains priority at equal z. In [nine paired release runs](impl/Radiant_Impl_Rendering_Structure.md#paired-release-measurements),
+median recording and lowering fell from 21.517 to 4.177 ms on the reverse
+input. Ascending order rose from 3.978 to 4.107 ms. The 12,008 commands
+and PNG hashes agreed.
+The [dynamic tests](../radiant/test/test_layout_dynamic_gtest.cpp) cover
+overlapping ties and a positioned SVG entering HTML exactly once. Both
+`svg_smil_layout` and `svg_foreign_object_geometry_mutation` passed after
+the picker consumed the enclosing path before entering `foreignObject`.
+Paint and picking remain native under **D9.1.1v4**.
+
+<a id="ri-373"></a>
+
+### RI-373 — Overflow clip profiler misses the active scope
+
+**Fixed, 2026-12-24.** A rounded 100×80 overflow box with a 140×120 child
+had balanced clips and zero recorded closes. The profiler now times the
+[actual close](../radiant/radiant/render_block.cpp) before positioned layers.
+`CountsOverflowScopeOnce` validates the recording and counts one close
+per children visit under **D9.1.1v4**.
+
+<a id="ri-372"></a>
+
+### RI-372 — Removed SVG keeps full-frame reuse pending
+
+**Fixed, 2026-12-24.** Removing a 50×50 inline SVG between the initial
+paint and capture left a pending entry that prevented all frame hits.
+[SVG layer tracking](../radiant/radiant/render_svg_inline.cpp) commits
+observations on successful, complete document recordings and recycles
+disconnected or stale entries after mutation. `RemovedSvgDoesNotPreventReuse`
+checks the cleared pixels and one full reuse. A failed frame with two live
+SVGs keeps the pending observation until the next successful capture.
+Resource ownership follows **D5.2.2**, **D5.2.5** and **D9.1.2v2**.
+
+<a id="ri-371"></a>
+
+### RI-371 — Mixed border colors erase dashes in rendered SVG
+
+**Fixed, 2026-12-24.** A 144×60 box at (16,16) on a white 240×144 page
+with `border:6px dashed red;border-bottom-color:blue` previously gave
+four solid SVG polygons and 918 different pixels after rendering the SVG.
+[Side emission](../radiant/radiant/render_paint_boundary.cpp) now preserves
+four dashed strokes. Both mixed and uniform round trips match direct PNG
+exactly. See [RI-376](Radiant_Issue_Ledger.md#ri-376) for the distinct
+collapsed-table comparison. Page export follows **D10.1.6**.
+
+<a id="ri-370"></a>
+
+### RI-370 — Blur loses neighboring source pixels at tile and PNG strip edges
+
+**Fixed, 2026-12-24.** The [edge probe](impl/Radiant_Impl_Rendering_Structure.md#reproduction-and-verification)
+at x=257 lost 3,728 pixels at 1× and 14,200 at 2×, with the same
+counts across horizontal strip boundaries. [Replay](../radiant/radiant/render_output.cpp)
+now derives input regions backwards through the recorded effects. The
+[tile job](../radiant/radiant/tile_pool.cpp) copies only its output.
+All 26 original pairs, eight strip comparisons and six automatic-thread
+checks match serial pixels. `BlurAtTileCornerAndDirtyRepaintMatchSerial`
+also covers repeated filters and an 8×8 dirty update on both thread paths.
+Temporary storage follows **D5.5.1** and **D9.1.2v2**.
+
+<a id="ri-369"></a>
+
+### RI-369 — Failed tile setup returns success and consumes damage
+
+**Fixed, 2026-12-24.** With two workers, inject allocation failure after
+four paints of an 80×80 red box on a white 160×120 page. The grid used to
+fail, leaving a white frame marked clean. [Frame replay](../radiant/radiant/render_output.cpp)
+now checks completion, including [worker failures](../radiant/radiant/tile_pool.cpp),
+before saving or admitting a recording. Unavailable clip copies consume
+their paired pops. [Native frame tests](../radiant/test/test_render_frame_gtest.cpp)
+cover retry, preserved output, dirty state, zero workers, grid cleanup
+and a rejected job followed by a successful one. A separate
+[worker startup check](impl/Radiant_Impl_Rendering_Structure.md#verification-results)
+forced zero, partial and complete startup under a ten-second deadline.
+The native boundary is unchanged under **D9.1.1v4** and **D9.1.3v2**.
+
 <a id="ri-365"></a>
 
 ### RI-365 — Deferred generated grid children exceed the earlier child count
