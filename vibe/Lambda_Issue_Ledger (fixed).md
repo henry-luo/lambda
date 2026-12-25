@@ -16,6 +16,16 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+## CLI package lookup from another working directory — 2026-12-25
+
+**Fixed (D9.3.4).** Running `../lambda/lambda.exe view model.glb` from
+a project without `./lmd` failed to open `./lmd/package/scene/document.ls`.
+The CLI now looks beside the executable when neither a nonempty
+`LAMBDA_HOME` nor a working-directory `lmd` exists. It leaves the user
+file base and embedded hosts unchanged. A headless GLB render from Homer
+passed with both absolute and relative input paths. The split host snapshot
+test covers the fallback and the two existing overrides.
+
 <a id="radiant-duplicate-check-split-roots"></a>
 
 ## Radiant duplicate check uses pre-split source paths — 2026-12-23

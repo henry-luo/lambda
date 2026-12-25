@@ -19,6 +19,26 @@ with tempfile.TemporaryDirectory(prefix='split-host-', dir=root / 'temp') as dir
     # Startup must not depend on a developer's dynamic-library search path.
     environment.pop('DYLD_LIBRARY_PATH', None)
     environment.pop('DYLD_FALLBACK_LIBRARY_PATH', None)
+    # D9.3.4: a CLI launched from another directory still owns its packages.
+    environment.pop('LAMBDA_HOME', None)
+    probe = Path(directory) / 'probe.ls'
+    probe.write_text('import color: lambda.color\ncolor.parse("#fff")^[0] == 1.0\n')
+
+    def check_home(expected, **overrides):
+        result = subprocess.run([str(source), '--no-log', probe.name], cwd=directory,
+                                text=True, capture_output=True, timeout=30,
+                                env={**environment, **overrides})
+        if result.returncode or result.stdout.strip() != expected:
+            raise SystemExit(f'package lookup expected {expected}: {result.stdout} {result.stderr}')
+
+    check_home('true')
+    for name, value in [('lmd', 0), ('custom', 1)]:
+        package = Path(directory) / name / 'package'
+        package.mkdir(parents=True)
+        (package / 'color.ls').write_text(f'pub fn parse(text) array^ => [{value}.0]\n')
+    check_home('false')
+    check_home('true', LAMBDA_HOME=str(Path(directory) / 'custom'))
+
     help_result = subprocess.run([str(host), '--help'], cwd=root, text=True,
                                  capture_output=True, check=True, timeout=30, env=environment)
     if 'Lambda Script Runtime' not in help_result.stdout:
