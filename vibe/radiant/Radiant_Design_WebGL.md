@@ -1238,7 +1238,7 @@ corpus, not Three.js execution.
   128 MiB → 512 MiB.** A drawing buffer costs `width × height × (8 × samples + 4)` bytes.
   On a 2× Retina display, a 1280×720 native scene with 4× MSAA needs 132.7 MB, which left
   1.5 MB of the old budget for everything else. The OpenStreetMap city demo
-  (`test/demo/cityscape`, 1.66M vertices, 74.9 MB of buffers) failed with "resource byte
+  (the now-retired cityscape demo, 1.66M vertices, 74.9 MB of buffers) failed with "resource byte
   quota exceeded" and rendered black. The derived per-buffer limits scale with the budget.
 - Whether WebGL1 is ever added as a separate API; it is deferred initially.
 - The Phase II optional-extension manifest and whether advanced asset loaders

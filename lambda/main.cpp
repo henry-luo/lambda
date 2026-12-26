@@ -2555,7 +2555,6 @@ static const char* LAMBDA_DEMO_INDEX = "test/demo/index.ls";
 // one catalog drives both command lookup and the list of launchable demos.
 static const LambdaDemo LAMBDA_DEMOS[] = {
     {"tetris", "test/demo/tetris/tetris.ls"},
-    {"marble-drop", "test/demo/marble-drop/marble-drop.ls"},
     {"sentence-game", "test/demo/sentence-game/sentence-game.ls"},
     {"superlambda", "test/demo/superlambda/superlambda.ls"},
     {"doom", "test/demo/doom/doom.ls"},
@@ -2573,7 +2572,6 @@ static const LambdaDemo LAMBDA_DEMOS[] = {
     {"note", "test/demo/note/note.ls"},
     {"scene", "test/demo/scene3d/index.html"},
     {"chart", "test/demo/chart/index.html"},
-    {"cityscape", "test/demo/cityscape/cityscape.ls"},
     {"photo-album", "test/demo/photo-album/photo-album.ls"},
     {"slides", "test/demo/slides/slides.ls"},
     {"readability", "test/demo/readability/readability.ls"},

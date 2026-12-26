@@ -1,5 +1,9 @@
 # Marble Drop debug interaction performance
 
+**2026-12-26:** The Marble Drop demo and its dedicated tests have been retired.
+This record preserves the renderer work and historical evidence under D10.1.5,
+D5.5.1 and S12.1.3.
+
 ## Scope and acceptance
 
 Optimize the existing `debug_native` build for puzzle-tab hover, page scrolling
@@ -127,8 +131,8 @@ Final aggregate artifacts: `temp/marble-drop/perf/radiant-summary.json` and
 
 ## Gravity motion and fractional thumb dragging
 
-The earlier timings above describe the fixed-duration version. The current demo
-uses `mod_motion.ls`: a rolling solid sphere accelerates with 5/7 of the chosen
+The earlier timings above describe the fixed-duration version. The later demo
+used `mod_motion.ls`: a rolling solid sphere accelerates with 5/7 of the chosen
 gravity along sampled rail length. Gravity is 800 logical units/s². Junctions
 retain 86% of speed, and a spring supplies enough impulse to crest 100 units
 above the higher endpoint. Spring drawing and motion share one exact parabola.

@@ -4,12 +4,11 @@ Run `./lambda.exe demo <name>` from the repository root, or `./lambda demo <name
 from an unpacked release. Each named demo uses the same viewer as `lambda view`.
 Run `lambda demo --list` for the catalog.
 
-With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an app store: a category sidebar beside a Discover page of featured apps and one shelf per category. A click starts that demo as its own `lambda demo <name>` process, so it opens in a window of its own; closing the index also closes the demos it started. The catalog and its categories are in `index.ls`; the tile art and app icons are in `demo_art.ls`. Most tiles show a screenshot of the app from `previews/`, which `sh test/demo/previews/capture.sh [name ...]` recaptures from the repository root; the games, the city film and the photo album stay live drawings. A new named demo needs an entry in `index.ls` and `demo_art.ls` (an icon hue and glyph, plus a capture line or a live drawing) as well as in `LAMBDA_DEMOS` (`lambda/main.cpp`). The document viewer's startup splash is still at `lmd/package/doc/doc_viewer.html`.
+With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an app store: a category sidebar beside a Discover page of featured apps and one shelf per category. A click starts that demo as its own `lambda demo <name>` process, so it opens in a window of its own; closing the index also closes the demos it started. The catalog and its categories are in `index.ls`; the tile art and app icons are in `demo_art.ls`. Most tiles show a screenshot of the app from `previews/`, which `sh test/demo/previews/capture.sh [name ...]` recaptures from the repository root; the games and the photo album stay live drawings. A new named demo needs an entry in `index.ls` and `demo_art.ls` (an icon hue and glyph, plus a capture line or a live drawing) as well as in `LAMBDA_DEMOS` (`lambda/main.cpp`). The document viewer's startup splash is still at `lmd/package/doc/doc_viewer.html`.
 
 | Name | Entry point | Guide |
 | --- | --- | --- |
 | `tetris` | `tetris/tetris.ls` | [Tetris](tetris/TETRIS.md) |
-| `marble-drop` | `marble-drop/marble-drop.ls` | [Marble Drop](marble-drop/README.md) |
 | `sentence-game` | `sentence-game/sentence-game.ls` | [Build Sentence](sentence-game/README.md) |
 | `superlambda` | `superlambda/superlambda.ls` | [Superlambda](superlambda/README.md) |
 | `doom` | `doom/doom.ls` | [DOOM](doom/README.md) |
@@ -25,7 +24,6 @@ With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an 
 | `note` | `note/note.ls` | [Notes](note/README.md) |
 | `scene3d` | `scene3d/index.html` | [Scene3D collection](scene3d/README.md) |
 | `chart` | `chart/index.html` | [Chart collection](chart/README.md) |
-| `cityscape` | `cityscape/cityscape.ls` | [The Rings of a City](cityscape/README.md) |
 | `photo-album` | `photo-album/photo-album.ls` | [Photo album](photo-album/README.md) |
 | `slides` | `slides/slides.ls` | [Slides](slides/README.md) |
 | `readability` | `readability/readability.ls` | [Reader View](readability/README.md) |
@@ -58,13 +56,6 @@ also contains CellScope, Ringworld, Crystal garden, Observatory, and Shared Anim
 thirty-six procedural blocks with lane-keeping traffic, signals, pedestrians, stunt ramps,
 physics props and courier runs, in day, dusk and night looks. Open it with
 `./lambda.exe demo midtown`.
-
-[The Rings of a City](cityscape/README.md) rebuilds Chengdu inside the Third Ring
-Road from OpenStreetMap, then plays its history from 1250 BC to 2022 as one
-150-second native Scene3D clip. **♪ Sound** replays it with an original score composed in
-Lambda and played through the music package's SoundFont. Generate the model with
-`python3 -I test/demo/cityscape/_generate.py --fetch`, then open it with
-`./lambda.exe demo cityscape`.
 
 ## Reader View
 

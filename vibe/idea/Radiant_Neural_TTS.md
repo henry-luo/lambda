@@ -101,8 +101,8 @@ are three ways around it:
    attribution) and, for Supertonic, an archived upstream.
 
 **Chinese** needs a front end of its own: word segmentation, pinyin and tone
-sandhi. Lambda's Chinese content (the cityscape narration) is served well by
-macOS Premium voices such as Han. A sensible split is a neural engine for
+sandhi. The retired cityscape demo's Chinese narration was served well by macOS
+Premium voices such as Han. A sensible split is a neural engine for
 English first, with platform voices for everything else.
 
 ## 4. Fitting the engine into Radiant

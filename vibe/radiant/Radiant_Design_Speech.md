@@ -53,8 +53,8 @@ for the document-owned native resource pattern.
 1. Speak text in a chosen language and voice from Lambda and LambdaJS pages on
    macOS and Windows. Linux is deferred (§9, questions 3–4).
 2. Keep speech on the same clock as music and animation, so narration can be cued
-   to a timeline. The first use case is optional narration for
-   [`test/demo/cityscape`](../../test/demo/cityscape/README.md), cued to its chapters.
+   to a timeline. The first use case was optional narration for the cityscape
+   demo, which was retired on 2026-12-26.
 3. Report word and sentence boundaries, so pages can highlight spoken text.
 4. Render speech offline to samples, for deterministic tests and audio export.
 5. Behave the same way as Radiant's other audio: gated by document origin
@@ -171,7 +171,8 @@ Document sub-mix ── window bus ── miniaudio device, or the offline rende
 
 An utterance either starts as soon as it is queued, or is scheduled at a time
 on its document sub-mix's clock (`at: seconds`). Scheduling lets a page cue
-narration to a timeline exactly, as the cityscape score cues music to chapters. Because synthesis is
+narration to a timeline exactly, as the retired cityscape demo cued its score to
+chapters. Because synthesis is
 asynchronous, scheduled utterances are rendered ahead of time; if rendering
 misses its cue, speech starts late and an event reports the delay.
 
@@ -401,7 +402,7 @@ Recognition (`SpeechRecognition`) stays out of scope.
 |---|---|---|
 | M0 | Decisions on §9 | Rulings recorded here; formal rulings drafted where needed |
 | M1 | macOS: `rdt_speech` over `AVSpeechSynthesizer.write`, the speech service, `dom.speak` with string and `<speak>` element input (§4.2) translated to Apple SSML, `speech_command`/`speech_info`/`speech_voices`, events including `speechmark`, and the fake engine | Fake-engine conformance tests pass; a macOS smoke test speaks zh-CN and en-US with boundaries. **Done 2026-10-19** (§6, Appendix B) |
-| M2 | Document sub-mixes on a window bus: MIDI and speech share one device; each document has one clock; scheduling with `at`; offline render | The music-player tests still pass; a scheduled utterance starts at the expected sample offline; optional cityscape narration cued to chapters. **Done 2026-10-19**, narration included (§6, Appendix B) |
+| M2 | Document sub-mixes on a window bus: MIDI and speech share one device; each document has one clock; scheduling with `at`; offline render | The music-player tests still pass; a scheduled utterance starts at the expected sample offline; optional cityscape narration cued to chapters. **Done 2026-10-19**, narration included in the since-retired demo (§6, Appendix B) |
 | M3 | Windows backend (WinRT, SAPI fallback) | The same conformance and smoke suite on Windows |
 | M4 | *Deferred (USER, 2026-10-19):* Linux backend, possibly a separate implementation | — |
 | M5 | LambdaJS Web Speech API | A Web Speech fixture set passes against the fake engine |
@@ -548,9 +549,9 @@ As built in M2 (2026-10-19):
   `audio_bus_set_offline` in tests) opens no device. Each sub-mix then advances
   on its document's frame tick (`radiant_audio_tick`), and
   `audio_submix_render` renders one for tests.
-- **Demo.** `test/demo/cityscape` gains a narration button, which speaks the
-  remaining Chinese subtitles at their film times on the score's clock. It uses
-  the best installed male Mandarin voice at rate 0.9.
+- **Demo.** The cityscape demo, retired on 2026-12-26, had a narration button
+  which spoke the remaining Chinese subtitles at their film times on the score's
+  clock. It used the best installed male Mandarin voice at rate 0.9.
 - **Voice ranking (macOS).** Voices sort by quality (premium, enhanced, then
   default), then by family:
   - Apple's current voices first (`com.apple.voice.*`);
