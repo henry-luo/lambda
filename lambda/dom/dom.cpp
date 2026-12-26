@@ -1149,11 +1149,17 @@ static bool dom_tick_headless_animation_frame_by(double delta_seconds) {
     // Batch documents have no native frame clock; advance the same scheduler
     // deterministically so transition events cannot remain queued forever.
     bool active = false;
-    if (scheduler && scheduler->has_active_animations) {
+    if (scheduler) {
         double now = scheduler->current_time +
             (delta_seconds >= 0.0 ? delta_seconds : 1.0 / 60.0);
-        active = dom_engine_document_tick_animation(
-            doc, now, &state->dirty_tracker);
+        if (scheduler->has_active_animations) {
+            active = dom_engine_document_tick_animation(
+                doc, now, &state->dirty_tracker);
+        } else if (scheduler->host_time_anchored && delta_seconds >= 0.0) {
+            // Keep the scheduler's epoch aligned across idle virtual frames.
+            // A resumed scene anchors its next driver to elapsed document time.
+            scheduler->current_time = now;
+        }
     }
     if (state->has_active_smooth_scroll) {
         double now = js_event_loop_virtual_clock_enabled()

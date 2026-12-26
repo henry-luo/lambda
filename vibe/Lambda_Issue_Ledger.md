@@ -17,6 +17,28 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## Headless scene resumes late after an idle interval — 2026-12-26
+
+**Fixed in the Lambda host.** Under D9.5.6v2 the document adapter advances
+the host scheduler. Lambda `96bb86efd` with Radiant `902ebcc` counted the
+elapsed virtual time only while animations were active. The scheduler
+stayed at 0.406667 s while the virtual clock reached 4393.333 ms. A scene
+driver created on resume consequently started at scheduler time 4.410 s.
+This blocked the automatic playback check after a cast change.
+
+Reproduce with the Homer Human fixture `python -B human/tests/portrait_clock.py`
+from a Homer checkout, with `LAMBDA_ROOT` pointing to a split release. It
+pauses Rowan at 1.04 s, selects all twelve performers and resumes the same
+take at quarter speed. With 160 ms per switch the old driver held the pose
+for about four simulated seconds. The test keeps the existing pixel check and adds
+playhead samples.
+
+The explicit headless time step now advances an idle, host-anchored
+scheduler without sampling any animation. Playback remained at the held
+pose before Play. At 48, 160 and 240 ms per change, each 173-sample run
+advanced on the next frame, measured 0.250001× and needed zero image
+assertion retries. The normal window clock and Radiant sources are unchanged.
+
 <a id="editing-gate-split-roots"></a>
 
 ## Lambda editing gate has stale source and library references — 2026-12-23
