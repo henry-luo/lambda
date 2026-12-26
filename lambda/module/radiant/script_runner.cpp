@@ -29,7 +29,7 @@
 #include "../../dom/realm/dom_realm.h"
 #include "../../js/js_runtime.h"
 #include "../../js/js_runtime_state.hpp"
-#include "../../js/js_transpiler.hpp"
+#include "../../js/js_execution.hpp"
 #include "../../js/js_host_hooks.h"
 #include "../../dom/dom_xhr.h"
 #include "../../runtime/transpiler.hpp"

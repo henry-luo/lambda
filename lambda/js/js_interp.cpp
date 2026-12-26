@@ -575,7 +575,9 @@ static JsScript* js_interp_prepare_script_mode_here(Runtime* runtime,
     JsScript* cached = NULL;
     InputScriptBuildScope cache_build = {};
     InputScriptBuildClaim claim = INPUT_SCRIPT_BUILD_BYPASS;
+    parse_mode = js_resolve_parse_mode(source, source_length, parse_mode);
     bool module_parse = (parse_mode & JS_PARSE_MODULE) != 0;
+    strict = strict || module_parse;
     if (cacheable) {
         cached = js_common_ast_cache_lookup(runtime, source, source_length,
             filename ? filename : "<inline-js>", strict, false, module_parse);

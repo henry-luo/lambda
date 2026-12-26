@@ -709,8 +709,7 @@ bool js_function_promote_ast_body(JsFunction* fn, void* entry) {
         // P2 proved activation observations absent except this; retain that
         // proof for the ordinary compiled call entries, including sibling values.
         AstFuncNode* definition = js_fn_ast_function(fn);
-        JsAstFunctionFacts facts = js_ast_collect_function_facts(
-            (JsAstNode*)definition->params, (JsAstNode*)definition->body);
+        JsAstFunctionFacts facts = js_ast_definition_facts(definition);
         fn->flags |= JS_FUNC_FLAG_ANALYSIS_KNOWN;
         if (facts.observations & JS_AST_OBSERVES_THIS) fn->flags |= JS_FUNC_FLAG_READS_THIS;
     }

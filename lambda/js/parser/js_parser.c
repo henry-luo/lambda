@@ -31,6 +31,7 @@ typedef struct JsParser {
     JsLexer current_start;
     JsLexer next_start;
     JsParseMode mode;
+    bool* module_syntax;
     const JsParseSink* sink;
     void* sink_context;
     JsParseMetrics* metrics;
@@ -300,7 +301,7 @@ static bool js_parser_parser_reduce(JsParser* parser, JsReductionKind kind,
         introducer, operator_token, flags, child_count, 0);
 }
 
-static bool js_parser_token_is_name(JsTokenKind kind) {
+bool js_parser_token_is_name(JsTokenKind kind) {
     switch (kind) {
     case JS_TOK_IDENTIFIER:
     case JS_TOK_PRIVATE_IDENTIFIER:
@@ -1842,6 +1843,11 @@ static bool js_parser_parse_primary(JsParser* parser, SourceSpan* js_parser_span
     case JS_TOK_IMPORT:
         js_parser_parser_advance(parser);
         if (js_parser_parser_accept(parser, JS_TOK_DOT)) {
+            // import.meta can occur inside any expression, including a template substitution.
+            if (parser->module_syntax &&
+                    parser->current.span.end_byte - parser->current.span.start_byte == 4 &&
+                    memcmp(parser->lexer.source + parser->current.span.start_byte, "meta", 4) == 0)
+                *parser->module_syntax = true;
             ok = js_parser_parse_name(parser, NULL);
             if (ok) {
                 span = js_parser_span_from_start(first, parser->previous.span);
@@ -3208,13 +3214,14 @@ static bool js_parser_parse_export_declaration(JsParser* parser) {
 
 static bool js_parser_parse_ts_declaration(JsParser* parser) {
     JsToken first = parser->current;
+    JsToken name; // retain the name token across type parameters and member reductions
     if (js_parser_parser_accept(parser, JS_TOK_DECLARE)) {
         if (!js_parser_parse_statement(parser)) return false;
         return true;
     }
     if (js_parser_parser_accept(parser, JS_TOK_INTERFACE)) {
         uint32_t type_parameter_count = 0;
-        if (!js_parser_parse_name(parser, NULL) ||
+        if (!js_parser_parse_name(parser, &name) ||
                 !js_parser_parse_type_parameters(parser, &type_parameter_count)) return false;
         uint32_t extends_count = 0;
         if (js_parser_parser_accept(parser, JS_TOK_EXTENDS)) {
@@ -3226,20 +3233,20 @@ static bool js_parser_parse_ts_declaration(JsParser* parser) {
         if (!js_parser_parse_type(parser, JS_BP_SEQUENCE, NULL)) return false;
         return js_parser_parser_reduce(parser, JS_REDUCE_DECLARATION,
             JS_REDUCTION_TYPE, js_parser_span_from_start(first, parser->previous.span),
-            first, (JsToken){0}, 0, extends_count + 1u +
+            first, name, 0, extends_count + 1u +
                 (type_parameter_count ? 1u : 0u));
     } else if (js_parser_parser_accept(parser, JS_TOK_TYPE)) {
         uint32_t type_parameter_count = 0;
-        if (!js_parser_parse_name(parser, NULL) ||
+        if (!js_parser_parse_name(parser, &name) ||
                 !js_parser_parse_type_parameters(parser, &type_parameter_count) ||
                 !js_parser_parser_expect(parser, JS_TOK_EQUAL, "expected '=' in type alias") ||
                 !js_parser_parse_type(parser, JS_BP_SEQUENCE, NULL) || !js_parser_parse_semicolon(parser)) return false;
         return js_parser_parser_reduce(parser, JS_REDUCE_DECLARATION,
             JS_REDUCTION_TYPE, js_parser_span_from_start(first, parser->previous.span),
-            first, (JsToken){0}, 0, 1u +
+            first, name, 0, 1u +
                 (type_parameter_count ? 1u : 0u));
     } else if (js_parser_parser_accept(parser, JS_TOK_ENUM)) {
-        if (!js_parser_parse_name(parser, NULL) || !js_parser_parser_expect(parser, JS_TOK_LBRACE,
+        if (!js_parser_parse_name(parser, &name) || !js_parser_parser_expect(parser, JS_TOK_LBRACE,
                 "expected '{' before enum body")) return false;
         uint32_t member_count = 0;
         while (parser->current.kind != JS_TOK_RBRACE) {
@@ -3262,9 +3269,9 @@ static bool js_parser_parse_ts_declaration(JsParser* parser) {
         if (!js_parser_parser_expect(parser, JS_TOK_RBRACE, "expected '}' after enum body")) return false;
         return js_parser_parser_reduce(parser, JS_REDUCE_DECLARATION,
             JS_REDUCTION_TYPE, js_parser_span_from_start(first, parser->previous.span),
-            first, (JsToken){0}, 0, member_count);
+            first, name, 0, member_count);
     } else if (js_parser_parser_accept(parser, JS_TOK_NAMESPACE) || js_parser_parser_accept(parser, JS_TOK_MODULE)) {
-        if (!js_parser_parse_name(parser, NULL)) return false;
+        if (!js_parser_parse_name(parser, &name)) return false;
         bool saved_in_ts_namespace = parser->in_ts_namespace;
         parser->in_ts_namespace = true;
         bool block_ok = js_parser_parse_block(parser);
@@ -3272,7 +3279,7 @@ static bool js_parser_parse_ts_declaration(JsParser* parser) {
         if (!block_ok) return false;
         return js_parser_parser_reduce(parser, JS_REDUCE_DECLARATION,
             JS_REDUCTION_TYPE, js_parser_span_from_start(first, parser->previous.span),
-            first, (JsToken){0}, 0, 1);
+            first, name, 0, 1);
     } else {
         return js_parser_parser_fail(parser, JS_PARSE_ERROR_UNEXPECTED_TOKEN,
             "expected TypeScript declaration", JS_TOK_IDENTIFIER);
@@ -3569,6 +3576,15 @@ static bool js_parser_parse_statement_list(JsParser* parser, JsTokenKind termina
         uint32_t* count_out) {
     uint32_t count = 0;
     while (parser->status == JS_PARSE_OK && parser->current.kind != terminator) {
+        // only top-level declarations select the Module goal. stop the probe
+        // before reducing the declaration or committing any speculative AST.
+        if (parser->module_syntax && terminator == JS_TOK_EOF &&
+                (*parser->module_syntax || parser->current.kind == JS_TOK_EXPORT ||
+                 (parser->current.kind == JS_TOK_IMPORT &&
+                  parser->next.kind != JS_TOK_LPAREN && parser->next.kind != JS_TOK_DOT))) {
+            *parser->module_syntax = true;
+            return false;
+        }
         if (parser->current.kind == JS_TOK_EOF) {
             return terminator == JS_TOK_EOF || js_parser_parser_fail(parser,
                 JS_PARSE_ERROR_UNEXPECTED_EOF, error_unterminated, terminator);
@@ -3580,9 +3596,9 @@ static bool js_parser_parse_statement_list(JsParser* parser, JsTokenKind termina
     return parser->status == JS_PARSE_OK;
 }
 
-JsParseStatus js_parser_parse_source(const char* source, size_t length,
+static JsParseStatus js_parse_source(const char* source, size_t length,
         JsParseMode mode, const JsParseSink* sink, void* sink_context,
-        JsParseMetrics* metrics, JsParseError* error) {
+        JsParseMetrics* metrics, JsParseError* error, bool* module_syntax) {
     if (metrics) memset(metrics, 0, sizeof(*metrics));
     if (error) memset(error, 0, sizeof(*error));
     if (!source || length > UINT32_MAX) {
@@ -3595,6 +3611,7 @@ JsParseStatus js_parser_parse_source(const char* source, size_t length,
     JsParser parser;
     memset(&parser, 0, sizeof(parser));
     parser.mode = mode;
+    parser.module_syntax = module_syntax;
     parser.sink = sink;
     parser.sink_context = sink_context;
     parser.metrics = metrics;
@@ -3617,4 +3634,17 @@ JsParseStatus js_parser_parse_source(const char* source, size_t length,
             (SourceSpan){0, (uint32_t)length}, (JsToken){0}, (JsToken){0},
             (uint32_t)mode, 0)) return parser.status;
     return JS_PARSE_OK;
+}
+
+JsParseStatus js_parser_parse_source(const char* source, size_t length,
+        JsParseMode mode, const JsParseSink* sink, void* sink_context,
+        JsParseMetrics* metrics, JsParseError* error) {
+    return js_parse_source(source, length, mode, sink, sink_context, metrics, error, NULL);
+}
+
+bool js_parser_has_module_syntax(const char* source, size_t length, JsParseMode profile) {
+    bool found = false;
+    js_parse_source(source, length, (JsParseMode)(profile | JS_PARSE_MODULE),
+        NULL, NULL, NULL, NULL, &found);
+    return found;
 }

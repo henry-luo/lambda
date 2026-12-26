@@ -480,12 +480,11 @@ static void walk(AstNode* n, LmdWalk* state) {
         } else if (state->parent && (state->parent->node_type == AST_NODE_FIELD || state->parent->node_type == JS_AST_NODE_STATIC_BLOCK)) {
             f->object_home = true;
         }
-        JsAstParameterFacts params = js_ast_collect_parameter_facts(ast->params);
-        f->complex_params = params.has_non_simple_params;
-        f->parameter_expressions = params.has_parameter_expressions;
-        f->duplicate_params = params.has_duplicate_param_names;
-        f->formal_length = (uint8_t)(params.formal_length < 0 ? params.parameter_count : params.formal_length);
-        JsAstFunctionFacts facts = js_ast_collect_function_facts(ast->params, ast->body);
+        JsAstFunctionFacts facts = js_ast_definition_facts(ast);
+        f->complex_params = facts.has_non_simple_params;
+        f->parameter_expressions = facts.has_parameter_expressions;
+        f->duplicate_params = facts.has_duplicate_param_names;
+        f->formal_length = (uint8_t)(facts.formal_length < 0 ? facts.parameter_count : facts.formal_length);
         bool arrow = n->node_type == AST_NODE_ARROW_FUNC;
         if (arrow && (facts.observations & (JS_AST_OBSERVES_THIS | JS_AST_OBSERVES_NEW_TARGET))) {
             LmdFunction* parent = f->parent;
@@ -2673,7 +2672,7 @@ void plan_objects(AstNode* node, void* opaque) {
         AstNode* first = ((AstBlockNode*)constructor->ast->body)->statements;
         int count = ast_linked_node_count(first);
         bool exact = count > 0 && count <= 4 &&
-            !js_ast_collect_parameter_facts(constructor->ast->params).has_duplicate_param_names;
+            !js_ast_definition_facts(constructor->ast).has_duplicate_param_names;
         for (AstNode* n = first; exact && n; n = n->next) {
             AstAssignNode* assign = (AstAssignNode*)((AstExprStmtNode*)n)->expression;
             AstNode* seed = assign->right;
@@ -2858,7 +2857,7 @@ LmdObjectPlan* scalar_constructor_plan(MvpLmdProgram* p, AstNode* node,
         factory = direct_target(p, (AstCallNode*)node);
         if (!factory || !factory->closed_calls || factory->owns_captures ||
                 ast_linked_node_count(factory->ast->params) > 32 ||
-                js_ast_collect_parameter_facts(factory->ast->params).has_duplicate_param_names) return NULL;
+                js_ast_definition_facts(factory->ast).has_duplicate_param_names) return NULL;
         node = factory->ast->body;
         if (node->node_type == AST_NODE_BLOCK) {
             node = ((AstBlockNode*)node)->statements;

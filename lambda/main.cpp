@@ -81,7 +81,7 @@
 #include "js/js_event_loop.h"        // v14: event loop drain
 #include "js/js_runtime.h"           // JS result and exception-lane helpers
 #include "dom/dom.h"               // JS DOM document/session bridge
-#include "js/js_transpiler.hpp"      // JsPreambleState for js-test-batch
+#include "js/js_execution.hpp"      // JsPreambleState for js-test-batch
 #include "js/js_interp.hpp"          // retained AST harness execution
 #include "js/js_exec_profile.h"      // profile flush on the batch _exit path
 #include "js/js_context.hpp"
@@ -627,9 +627,8 @@ static Item js_test262_execute_batch_source(Runtime* runtime,
     }
     if (js_execution_auto_requested()) {
         // retain AST harness ownership in AUTO while keeping its normal per-source MIR fallback.
-        return test262_native_harness
-            ? transpile_js_to_mir_test262_native_len(runtime, source, source_len, filename, result_home)
-            : transpile_js_to_mir_len(runtime, source, source_len, filename, result_home);
+        return transpile_js_classic_len(runtime, source, source_len, filename,
+            result_home, test262_native_harness);
     }
     if (js_ast_interpreter_requested()) {
         // The harness and its test body must share the requested execution
@@ -645,7 +644,7 @@ static Item js_test262_execute_batch_source(Runtime* runtime,
         return transpile_js_to_mir_with_preamble_len(runtime, source, source_len,
             filename, preamble, result_home);
     }
-    return transpile_js_to_mir_len(runtime, source, source_len, filename, result_home);
+    return transpile_js_classic_len(runtime, source, source_len, filename, result_home, false);
 }
 
 struct JsBatchLifecycleTiming {
@@ -5533,7 +5532,8 @@ static int lambda_main_impl(int argc, char *argv[]) {
             js_batch_execution_mode = (inline_source || inline_module_source || has_preamble) ? 1 : 0;
             // file entries use the CLI lexical goal. Inline harness records supply an explicit goal.
             bool module_source = inline_module_source ||
-                (!js_batch_execution_mode && js_c_source_is_module(js_source, js_source_len));
+                (!js_batch_execution_mode &&
+                 js_resolve_parse_mode(js_source, js_source_len, JS_PARSE_AUTO) == JS_PARSE_MODULE);
             // The AST selector registers every classic source as a retained
             // JsScript. Raw/native jobs have no harness checkpoint, so capture
             // their own generation before dispatch as well.

@@ -537,8 +537,7 @@ static bool js_interp_p2_is_data_object_property(JsPropertyNode* property) {
 
 static bool js_interp_p2_activation_is_supported(AstFuncNode* definition,
         bool allow_this = true) {
-    JsAstFunctionFacts facts = js_ast_collect_function_facts(
-        (JsAstNode*)definition->params, (JsAstNode*)definition->body);
+    JsAstFunctionFacts facts = js_ast_definition_facts(definition);
     unsigned allowed = allow_this ? JS_AST_OBSERVES_THIS : 0;
     return !(facts.observations & ~allowed) &&
         !facts.has_direct_eval && !facts.has_with &&
@@ -789,7 +788,7 @@ static bool js_interp_p2_has_supported_module_wrapper(AstIndex* index,
             (!allow_suspended && (outer->is_async || outer->is_generator)) ||
             ast_index_function_parent(index, wrapper) != AST_FUNCTION_ID_INVALID) return false;
     // a capture-free callable still inherits its wrapper's dynamic name resolution.
-    JsAstFunctionFacts facts = js_ast_collect_function_facts(outer->params, outer->body);
+    JsAstFunctionFacts facts = js_ast_definition_facts(outer);
     if (facts.has_direct_eval || facts.observes_direct_eval || facts.has_with) return false;
     return true;
 }
@@ -880,7 +879,7 @@ static const char* js_interp_p2_admission_reason(JsFunction* function,
                 !js_interp_p2_has_supported_module_wrapper(index, function_id))
             return "capture wrapper shape";
         auto* wrapper = (AstFuncNode*)index->functions[ast_index_function_parent(index, function_id)].node;
-        JsAstFunctionFacts facts = js_ast_collect_function_facts(wrapper->params, wrapper->body);
+        JsAstFunctionFacts facts = js_ast_definition_facts(wrapper);
         if (!js_interp_p2_simple_parameters(definition) || !js_interp_p2_simple_parameters(wrapper) ||
                 facts.has_direct_eval || facts.observes_direct_eval || facts.has_with)
             return "capture wrapper parameters or dynamic scope";
@@ -969,8 +968,7 @@ bool js_interp_promote_function_if_hot(JsFunction* function) {
             index && source_id < index->function_count ? ast_index_function_parent(index, source_id)
                 : AST_FUNCTION_ID_INVALID,
             ast_function_capture_count(definition),
-            definition ? js_ast_collect_function_facts((JsAstNode*)definition->params,
-                (JsAstNode*)definition->body).observations : 0,
+            definition ? js_ast_definition_facts(definition).observations : 0,
             reason ? reason : "eligible");
     }
     if (reason) {

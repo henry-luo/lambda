@@ -738,7 +738,7 @@ Item mvp_lmd_generator_call(Context*, MvpLmdProgram* program, Item* args, uint64
 }
 bool mvp_lmd_generator_lazy_parameters(const AstFuncNode* definition) {
     return definition && !definition->is_async &&
-        !js_ast_collect_parameter_facts(definition->params).has_non_simple_params;
+        !js_ast_definition_facts(definition).has_non_simple_params;
 }
 Item mvp_lmd_generator_call_source(MvpLmdProgram* program, Item implementation,
         Item source, Item receiver, Item* args, uint64_t count) {

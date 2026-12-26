@@ -502,7 +502,7 @@ static inline int ast_linked_node_count(const AstNode* first) {
 // One identity/index table for all post-parse passes. Language profiles add
 // extension children, while core passes consume these dense IDs.
 typedef void (*AstChildVisitor)(AstNode* child, AstNode* parent, void* ctx);
-typedef bool (*AstBindingChildPredicate)(AstNode* child, void* ctx);
+typedef bool (*AstChildPredicate)(AstNode* child, void* ctx);
 
 typedef struct AstFunctionIndexEntry {
     AstNode* node;
@@ -611,10 +611,12 @@ typedef struct AstIndexPassContext { AstIndex* index; AstNode* root;
 extern "C" {
 #endif
 void ast_visit_core_children(AstNode* node, AstChildVisitor visitor, void* ctx);
+// logical children in source order, excluding the node's own next link.
+bool ast_any_core_child(AstNode* node, AstChildPredicate predicate, void* ctx);
 void ast_visit_binding_pattern_children(AstNode* node, AstChildVisitor visitor,
     void* ctx);
 bool ast_any_binding_pattern_child(AstNode* node,
-    AstBindingChildPredicate predicate, void* ctx);
+    AstChildPredicate predicate, void* ctx);
 bool ast_index_build_profile(AstIndex* index, AstNode* root, const LangProfile* profile);
 // Direct reduction reserves index storage as a node is born. Binding assigns
 // its stable ID in structural preorder after provisional scopes are remapped,
@@ -1490,6 +1492,25 @@ struct FnCapture;
 struct FnAnalysis;
 
 // aligned with AstNamedNode on name
+// packed alongside existing definition flags, keeping the shared node size
+// stable. only validation writes these facts (D8.2.4, D8.2.5).
+struct JsAstFunctionFacts {
+    int parameter_count;
+    int formal_length;
+    uint32_t first_direct_super_call_start;
+    uint8_t observations;
+    bool has_direct_eval : 1;
+    bool observes_direct_eval : 1;  // includes arrows sharing arguments
+    bool has_with : 1;
+    bool has_direct_super_call : 1;
+    bool has_lexical_super_call : 1;
+    bool has_parameter_super_call : 1;
+    bool has_parameter_expressions : 1;
+    bool has_non_simple_params : 1;
+    bool has_duplicate_param_names : 1;
+    bool complete : 1;
+};
+
 typedef struct AstFuncNode : AstNode {
     String* name;
     // Declaration or named-expression binding published by direct scope.
@@ -1502,31 +1523,31 @@ typedef struct AstFuncNode : AstNode {
     NameScope *vars;
     struct FnCapture* captures;
     struct FnAnalysis* analysis;
-    bool is_arrow;
-    bool is_async;
-    bool is_generator;
-    bool has_use_strict_directive;
+    bool is_arrow : 1;
+    bool is_async : 1;
+    bool is_generator : 1;
+    bool has_use_strict_directive : 1;
     // S11.4.11: a `that` body's function; its one parameter is the candidate,
     // which the body reads as `~` (resolver_predicate_begin)
-    bool is_that_predicate;
-    bool is_shell_pipe_stage;
-    // T29-1: number of synthesized place-handle slots in this body
-    uint16_t place_handle_count;
+    bool is_that_predicate : 1;
+    bool is_shell_pipe_stage : 1;
     // D8.3.2: a synthesized loop continuation, whose parameters are the
     // live-in locals of a T0 activation. They arrive from another binding's
     // ownership, so each is snapshot-marked at entry like a written param.
-    bool is_loop_continuation;
+    bool is_loop_continuation : 1;
     // S9.1.2: the parameter retention and return facts are final; set once the
     // defining module is fully built (lambda_ast_decide_cow_borrows), so a
     // caller in another module may rely on them.
-    bool cow_param_effects_final;
+    bool cow_param_effects_final : 1;
     // The resolver saw no explicit return in this source body.
-    bool lambda_no_explicit_return;
+    bool lambda_no_explicit_return : 1;
     // S7.5.5v2: a store can complete this procedure before its normal result.
-    bool lambda_store_error_exit;
-    bool lambda_has_inner_store_outcome;
+    bool lambda_store_error_exit : 1;
+    bool lambda_has_inner_store_outcome : 1;
+    uint16_t place_handle_count;  // T29-1: synthesized place-handle slots
     uint32_t declared_effects;  // carried from syntax until TypeFunc is published
     Type* declared_return_type;
+    JsAstFunctionFacts js_facts;
 } AstFuncNode;
 
 typedef struct AstMethodNode : AstFuncNode {

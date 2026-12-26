@@ -1,4 +1,5 @@
 #include "js_mir_plan.hpp"
+#include "../js_execution.hpp"
 
 using namespace js_mir_plan;
 
@@ -8715,8 +8716,8 @@ MvpLmdExecution* mvp_lmd_execute_with_options(const char* source, size_t length,
 }
 
 Item mvp_lmd_execute_in_runtime(Runtime* runtime, const char* source, size_t length,
-        const char* filename, uint64_t* result_home, bool module, const MvpLmdCode* cached_code,
-        bool typescript, bool native_harness) {
+        const char* filename, uint64_t* result_home, JsParseMode mode, const MvpLmdCode* cached_code,
+        bool namespace_result, bool native_harness) {
     if (!runtime) return ItemError;
     EvalContext* owner = runtime_get_eval_context(runtime);
     if (!owner || (context && context != owner)) return ItemError;
@@ -8740,12 +8741,11 @@ Item mvp_lmd_execute_in_runtime(Runtime* runtime, const char* source, size_t len
     MvpLmdHost host = {0, NULL, stdout};
     host.native_timers = true;
     host.argv = js_process_bootstrap_arguments(&host.argc);
-    // public file entry has always accepted both Script and Module sources;
-    // use the parser's existing lexical goal selection before creating a realm.
-    MvpLmdOptions options = {filename, module || js_c_source_is_module(source, length)};
-    options.namespace_result = module;
+    mode = js_resolve_parse_mode(source, length, mode);
+    MvpLmdOptions options = {filename, (mode & JS_PARSE_MODULE) != 0};
+    options.namespace_result = namespace_result;
     options.cached_code = cached_code;
-    options.typescript = typescript;
+    options.typescript = (mode & JS_PARSE_TYPESCRIPT) != 0;
     options.native_harness = native_harness;
     options.terminal_script = runtime->js_terminal_script;
     options.nested_classic_script = !options.module && !owns_turn;
@@ -8883,7 +8883,7 @@ Item mvp_lmd_execute_script_image(Runtime* runtime, const MvpLmdCode* code) {
         if (item_is_error(initialized)) return initialized;
     }
     return mvp_lmd_execute_in_runtime(runtime, code->source, code->source_length,
-        code->reference, NULL, false, code);
+        code->reference, NULL, JS_PARSE_SCRIPT, code);
 }
 // Source-derived naming and allocation plans are compiler facts; materialization is shared.
 Item mvp_lmd_function_materialize_compiled(Item owner) {

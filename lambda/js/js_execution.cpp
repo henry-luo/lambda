@@ -354,11 +354,7 @@ void js_normalize_path_separators(char* path) {
 static bool js_source_contains_ascii(const char* source, size_t source_len, const char* needle) {
     if (!source || !needle) return false;
     size_t needle_len = strlen(needle);
-    if (needle_len == 0 || source_len < needle_len) return false;
-    for (size_t i = 0; i + needle_len <= source_len; i++) {
-        if (memcmp(source + i, needle, needle_len) == 0) return true;
-    }
-    return false;
+    return needle_len && str_find(source, source_len, needle, needle_len) != STR_NPOS;
 }
 
 JS_FORWARD_STATIC_EXPRESSION(bool, js_is_line_terminator, (char ch),
@@ -487,11 +483,14 @@ static Item transpile_js_to_mir_core_profile_len(Runtime* runtime, const char* j
                                                  size_t js_source_len, const char* filename,
                                                  uint64_t* result_home,
                                                  bool typescript_profile,
-                                                 bool test262_native_harness, bool module = false) {
+                                                 bool test262_native_harness,
+                                                 JsParseMode requested = JS_PARSE_AUTO) {
+    bool module = (requested & JS_PARSE_MODULE) != 0;
+    if (typescript_profile) requested = (JsParseMode)(requested | JS_PARSE_TYPESCRIPT);
 #ifndef LAMBDA_NO_MIR
     if (!js_ast_interpreter_requested() && !js_execution_auto_requested()) {
         return mvp_lmd_execute_in_runtime(runtime, js_source, js_source_len, filename, result_home,
-            module, NULL, typescript_profile, test262_native_harness);
+            requested, NULL, module, test262_native_harness);
     }
 #endif
     // Recovery ownership begins before parsing. The first entry may initialize
@@ -573,12 +572,16 @@ static Item transpile_js_to_mir_core_profile_len(Runtime* runtime, const char* j
         js_source_len += (size_t)off;
     }
 
+    // CommonJS injection changes the source bytes. resolve the final buffer once
+    // for prebuild, cache identity, the direct builder and any AUTO fallback.
+    JsParseMode mode = js_resolve_parse_mode(js_source, js_source_len, requested);
+    module = (mode & JS_PARSE_MODULE) != 0;
     InputScriptBuildScope ast_cache_build = {};
     bool ast_executor_forced = js_ast_interpreter_forced();
     bool ast_executor_requested = js_ast_interpreter_requested() ||
         js_execution_auto_requested();
     bool ast_closure_ready = false;
-    if (ast_executor_requested && filename && filename[0] != '<') {
+    if (module && ast_executor_requested && filename && filename[0] != '<') {
         ast_closure_ready = js_module_ast_prebuild_imports(filename, js_source,
             js_source_len);
     }
@@ -648,8 +651,6 @@ static Item transpile_js_to_mir_core_profile_len(Runtime* runtime, const char* j
 
     // Parse JavaScript source
     long phase_start = js_mir_phase_now_us();
-    JsParseMode mode = module ? JS_PARSE_MODULE : JS_PARSE_AUTO;
-    if (module && typescript_profile) mode = (JsParseMode)(JS_PARSE_MODULE | JS_PARSE_TYPESCRIPT);
     if (!js_transpiler_parse_c(tp, js_source, js_source_len, mode)) {
         int64_t error_row = 0;
         int64_t error_col = 0;
@@ -726,7 +727,7 @@ static Item transpile_js_to_mir_core_profile_len(Runtime* runtime, const char* j
     Item result = ItemError;
 #else
     Item result = mvp_lmd_execute_in_runtime(runtime, owned_source, js_source_len,
-        filename, result_home, execute_module, NULL, typescript_profile, test262_native_harness);
+        filename, result_home, mode, NULL, execute_module, test262_native_harness);
 #endif
     mem_free(owned_source);
     return result;
@@ -751,14 +752,13 @@ Item transpile_js_to_mir(Runtime* runtime, const char* js_source, const char* fi
 Item transpile_js_to_mir_len(Runtime* runtime, const char* js_source, size_t js_source_len,
                              const char* filename, uint64_t* result_home, bool module) {
     return transpile_js_to_mir_core_profile_len(runtime, js_source, js_source_len,
-        filename, result_home, false, false, module);
+        filename, result_home, false, false, module ? JS_PARSE_MODULE : JS_PARSE_AUTO);
 }
 
-Item transpile_js_to_mir_test262_native_len(Runtime* runtime, const char* js_source,
-                                            size_t js_source_len, const char* filename,
-                                            uint64_t* result_home) {
-    return transpile_js_to_mir_core_profile_len(runtime, js_source, js_source_len,
-                                                filename, result_home, false, true);
+Item transpile_js_classic_len(Runtime* runtime, const char* source, size_t length,
+        const char* filename, uint64_t* result_home, bool native_harness) {
+    return transpile_js_to_mir_core_profile_len(runtime, source, length, filename,
+        result_home, false, native_harness, JS_PARSE_SCRIPT);
 }
 
 Item transpile_js_typescript_to_mir_len(Runtime* runtime, const char* js_source,

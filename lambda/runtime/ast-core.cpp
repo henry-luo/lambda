@@ -827,10 +827,169 @@ static AstFunctionId ast_index_parent_function(const AstIndex* index,
     return AST_FUNCTION_ID_INVALID;
 }
 
+// structural consumers see a head per field. logical consumers expand only
+// list-valued fields, and can stop before the next sibling or field.
+template <typename Action>
+static bool ast_apply_core_fields(AstNode* node, Action action) {
+#define AST_VISIT(field) do { if ((field) && action((AstNode*)(field), false)) return true; } while (0)
+#define AST_LIST(field) do { if ((field) && action((AstNode*)(field), true)) return true; } while (0)
+    switch (node->node_type) {
+        case AST_SCRIPT: AST_LIST(((AstScript*)node)->body); break;
+        case AST_NODE_PRIMARY: AST_VISIT(((AstPrimaryNode*)node)->expr); break;
+        case AST_NODE_UNARY: AST_VISIT(((AstUnaryNode*)node)->operand); break;
+        case AST_NODE_SPREAD: AST_VISIT(((AstSpreadNode*)node)->argument); break;
+        case AST_NODE_YIELD: case AST_NODE_AWAIT:
+            AST_VISIT(((AstYieldNode*)node)->argument); break;
+        case AST_NODE_BINARY:
+            AST_VISIT(((AstBinaryNode*)node)->left);
+            AST_VISIT(((AstBinaryNode*)node)->right); break;
+        case AST_NODE_PIPE:
+            AST_VISIT(((AstPipeNode*)node)->left);
+            AST_VISIT(((AstPipeNode*)node)->right);
+            AST_VISIT(((AstPipeNode*)node)->shell_stage); break;
+        case AST_NODE_BINARY_TYPE:
+            AST_VISIT(((AstBinaryNode*)node)->left);
+            AST_VISIT(((AstBinaryNode*)node)->right); break;
+        case AST_NODE_UNARY_TYPE: AST_VISIT(((AstUnaryNode*)node)->operand); break;
+        case AST_NODE_ASSIGN:
+        case AST_NODE_ASSIGN_STAM:
+        case AST_NODE_INDEX_ASSIGN_STAM:
+        case AST_NODE_MEMBER_ASSIGN_STAM:
+        case AST_NODE_ASSIGN_PATTERN:
+            AST_VISIT(((AstAssignNode*)node)->left);
+            AST_VISIT(((AstAssignNode*)node)->right); break;
+        // Tier 3 (PTH60v3). Every child is an ordinary expression evaluated at
+        // the statement, so the generic walk must reach them or the frame
+        // planner never allocates storage for the bindings they read.
+        case AST_NODE_CRUD_STAM:
+            // For CRUD_OP_SEQUENCE `value` is the clause chain, which the
+            // generic walk follows through `next` like any other child list.
+            AST_VISIT(((AstCrudNode*)node)->object);
+            AST_VISIT(((AstCrudNode*)node)->key);
+            AST_LIST(((AstCrudNode*)node)->value); break;
+        case AST_NODE_OPEN_STAM:
+            AST_VISIT(((AstOpenNode*)node)->target);
+            AST_VISIT(((AstOpenNode*)node)->alias_decl);
+            AST_VISIT(((AstOpenNode*)node)->body); break;
+        case AST_NODE_CALL_EXPR: case AST_NODE_NEW_EXPR:
+            AST_VISIT(((AstCallNode*)node)->function);
+            AST_LIST(((AstCallNode*)node)->argument); break;
+        case AST_NODE_MEMBER_EXPR: case AST_NODE_INDEX_EXPR:
+            AST_VISIT(((AstFieldNode*)node)->object);
+            AST_VISIT(((AstFieldNode*)node)->field); break;
+        case AST_NODE_IF_EXPR: case AST_NODE_CONDITIONAL_EXPR:
+            AST_VISIT(((AstIfNode*)node)->cond);
+            AST_VISIT(((AstIfNode*)node)->then);
+            AST_VISIT(((AstIfNode*)node)->otherwise); break;
+        case AST_NODE_ARRAY: case AST_NODE_SEQ: case AST_NODE_CONTENT: case AST_NODE_CONTENT_TYPE:
+        case AST_NODE_ARRAY_PATTERN:
+            AST_LIST(((AstArrayNode*)node)->item); break;
+        case AST_NODE_MAP: case AST_NODE_OBJECT_LITERAL:
+        case AST_NODE_MAP_PATTERN:
+            AST_LIST(((AstMapNode*)node)->item); break;
+        case AST_NODE_REST_ELEMENT: case AST_NODE_REST_PROPERTY:
+            AST_VISIT(((AstSpreadNode*)node)->argument); break;
+        case AST_NODE_LIST_TYPE: case AST_NODE_ARRAY_TYPE:
+            AST_LIST(((AstArrayNode*)node)->item); break;
+        case AST_NODE_MAP_TYPE: case AST_NODE_ELMT_TYPE:
+            AST_LIST(((AstMapNode*)node)->item); break;
+        case AST_NODE_PROPERTY:
+            AST_VISIT(((AstPropertyNode*)node)->key);
+            AST_VISIT(((AstPropertyNode*)node)->value); break;
+        case AST_NODE_KEY_EXPR: {
+            AstNamedNode* named = (AstNamedNode*)node;
+            AST_VISIT(named->key);
+            AST_VISIT(named->as); break;
+        }
+        case AST_NODE_PARAM: case AST_NODE_NAMED_ARG: case AST_NODE_FOR_INDEX:
+        case AST_NODE_STRING_PATTERN: case AST_NODE_SYMBOL_PATTERN:
+            AST_VISIT(((AstNamedNode*)node)->as); break;
+        case AST_NODE_DECOMPOSE: AST_VISIT(((AstDecomposeNode*)node)->as); break;
+        case AST_NODE_MATCH_EXPR:
+            AST_VISIT(((AstMatchNode*)node)->scrutinee);
+            AST_LIST(((AstMatchNode*)node)->first_arm); break;
+        case AST_NODE_MATCH_ARM:
+            AST_VISIT(((AstMatchArm*)node)->pattern);
+            AST_LIST(((AstMatchArm*)node)->body); break;
+        case AST_NODE_BLOCK: case AST_NODE_EXPR_STMT:
+            if (node->node_type == AST_NODE_BLOCK) AST_LIST(((AstBlockNode*)node)->statements);
+            else AST_VISIT(((AstExprStmtNode*)node)->expression);
+            break;
+        case AST_NODE_LOOP: {
+            AstLoopControlNode* loop = (AstLoopControlNode*)node;
+            if (loop->form == LOOP_FORM_DO_WHILE) {
+                AST_VISIT(loop->body); AST_VISIT(loop->cond);
+            } else {
+                AST_VISIT(loop->init); AST_VISIT(loop->test);
+                AST_VISIT(loop->update); AST_VISIT(loop->body);
+            }
+            break;
+        }
+        case AST_NODE_RETURN_STAM: case AST_NODE_RAISE_STAM: case AST_NODE_RAISE_EXPR:
+            AST_VISIT(((AstReturnNode*)node)->value); break;
+        case AST_NODE_VAR_STAM: case AST_NODE_LET_STAM:
+        case AST_NODE_PUB_STAM: case AST_NODE_TYPE_STAM:
+            AST_LIST(((AstVarDeclNode*)node)->declarations); break;
+        case AST_NODE_VARIABLE_DECLARATOR:
+            AST_VISIT(((AstDeclaratorNode*)node)->id); AST_VISIT(((AstDeclaratorNode*)node)->init); break;
+        case AST_NODE_FOR_OF_STAM: case AST_NODE_FOR_IN_STAM:
+            AST_VISIT(((AstForOfNode*)node)->left); AST_VISIT(((AstForOfNode*)node)->init);
+            AST_VISIT(((AstForOfNode*)node)->right); AST_VISIT(((AstForOfNode*)node)->body); break;
+        case AST_NODE_TRY_STAM:
+            AST_VISIT(((AstTryNode*)node)->block); AST_VISIT(((AstTryNode*)node)->handler);
+            AST_VISIT(((AstTryNode*)node)->finalizer); break;
+        case AST_NODE_CATCH_CLAUSE:
+            AST_VISIT(((AstCatchNode*)node)->param); AST_VISIT(((AstCatchNode*)node)->body); break;
+        case AST_NODE_FUNC: case AST_NODE_FUNC_EXPR: case AST_NODE_PROC: case AST_NODE_ARROW_FUNC:
+            AST_LIST(((AstFuncNode*)node)->param); AST_VISIT(((AstFuncNode*)node)->body); break;
+        case AST_NODE_HANDLER_EXPR: case AST_NODE_HANDLER_STAM:
+            AST_VISIT(((AstHandlerNode*)node)->operand); AST_VISIT(((AstHandlerNode*)node)->body);
+            AST_VISIT(((AstHandlerNode*)node)->filter); break;
+        case AST_NODE_START: AST_VISIT(((AstStartNode*)node)->call); break;
+        case AST_NODE_METHOD:
+            AST_VISIT(((AstMethodNode*)node)->key); AST_LIST(((AstMethodNode*)node)->param);
+            AST_VISIT(((AstMethodNode*)node)->body); break;
+        case AST_NODE_CLASS: case AST_NODE_CLASS_EXPR:
+            AST_VISIT(((AstClassNode*)node)->superclass); AST_VISIT(((AstClassNode*)node)->body); break;
+        case AST_NODE_FIELD:
+            AST_VISIT(((AstClassFieldNode*)node)->key); AST_VISIT(((AstClassFieldNode*)node)->value); break;
+        case AST_NODE_IMPORT:
+            AST_LIST(((AstImportNode*)node)->specifiers); break;
+        case AST_NODE_EXPORT:
+            AST_LIST(((AstExportDeclNode*)node)->declaration);
+            AST_LIST(((AstExportDeclNode*)node)->specifiers); break;
+        case AST_NODE_IMPORT_SPECIFIER: case AST_NODE_EXPORT_SPECIFIER: case AST_NODE_IDENT:
+        case AST_NODE_LITERAL: case AST_NODE_BREAK_STAM: case AST_NODE_CONTINUE_STAM:
+        default: break;
+    }
+#undef AST_LIST
+#undef AST_VISIT
+    return false;
+}
+
+void ast_visit_core_children(AstNode* node, AstChildVisitor visitor, void* ctx) {
+    if (!node || !visitor) return;
+    ast_apply_core_fields(node, [&](AstNode* child, bool) {
+        visitor(child, node, ctx);
+        return false;
+    });
+    // physical walks that recurse through one head also follow its next link.
+    if (node->next) visitor(node->next, node, ctx);
+}
+
+bool ast_any_core_child(AstNode* node, AstChildPredicate predicate, void* ctx) {
+    return node && predicate && ast_apply_core_fields(node, [&](AstNode* child, bool list) {
+        for (AstNode* item = child; item; item = list ? item->next : NULL)
+            if (predicate(item, ctx)) return true;
+        return false;
+    });
+}
+
 typedef struct AstIndexEdge {
     AstNode* child;
     AstNode* parent;
     AstFunctionId owner_function;
+    bool sibling;
 } AstIndexEdge;
 
 typedef struct AstIndexWalk {
@@ -848,14 +1007,18 @@ typedef struct AstIndexChildren {
 static void ast_index_collect_child(AstNode* child, AstNode* parent, void* opaque) {
     auto* children = (AstIndexChildren*)opaque;
     AstIndexWalk* walk = children->walk;
-    if (child && !walk->failed && !walk->pending.append({child, parent, children->owner_function}))
+    if (child && !walk->failed && !walk->pending.append({child, parent, children->owner_function, false}))
         walk->failed = true;
 }
 
 static void ast_index_push_children(AstIndexWalk* walk, AstNode* node, AstFunctionId owner) {
     size_t first = walk->pending.size();
     AstIndexChildren children = {walk, owner};
-    ast_visit_core_children(node, ast_index_collect_child, &children);
+    ast_apply_core_fields(node, [&](AstNode* child, bool) {
+        ast_index_collect_child(child, node, &children);
+        return walk->failed;
+    });
+    if (node->next && !walk->pending.append({node->next, node, owner, true})) walk->failed = true;
     if (walk->profile && walk->profile->visit_ext_children)
         walk->profile->visit_ext_children(node, ast_index_collect_child, &children);
     // reverse just these edges so the work list retains depth-first source order.
@@ -869,14 +1032,10 @@ static void ast_index_push_children(AstIndexWalk* walk, AstNode* node, AstFuncti
 static void ast_index_visit(AstIndexWalk* walk, const AstIndexEdge& edge) {
     AstNode* child = edge.child;
     AstNode* parent = edge.parent;
-    // `next` is an intrusive sibling link, not a lexical parent edge. The
-    // child-table visitor presents it as a child of the previous sibling; use
-    // that sibling's published parent so indexed scope projection remains
-    // faithful to the AST ownership contract.
+    // the next link inherits the preceding sibling's structural parent.
     AstFunctionId owner = edge.owner_function;
-    bool sibling_edge = parent && parent->next == child;
     AstNodeId parent_id = ast_index_find(walk->index, parent);
-    if (sibling_edge) {
+    if (edge.sibling) {
         if (parent_id != AST_NODE_ID_INVALID) {
             AstFunctionId sibling_owner = walk->index->owner_functions[parent_id];
             parent_id = walk->index->parent_ids[parent_id];
@@ -903,7 +1062,7 @@ static void ast_index_visit(AstIndexWalk* walk, const AstIndexEdge& edge) {
         bool is_function = ast_index_node_is_function(child);
         AstFunctionId child_owner = is_function
             ? walk->index->owner_functions[existing_id]
-            : (sibling_edge ? owner : edge.owner_function);
+            : owner;
         if ((!is_function && walk->index->owner_functions[existing_id] == child_owner) ||
                 (is_function && child_owner == edge.owner_function)) return;
         if (!is_function) walk->index->owner_functions[existing_id] = child_owner;
@@ -939,7 +1098,7 @@ static void ast_index_visit(AstIndexWalk* walk, const AstIndexEdge& edge) {
         walk->failed = true;
         return;
     }
-    AstFunctionId child_owner = sibling_edge ? owner : edge.owner_function;
+    AstFunctionId child_owner = edge.sibling ? owner : edge.owner_function;
     if (ast_index_node_is_function(child)) {
         owner = ast_index_add_function(walk->index, child,
             ast_index_parent_function(walk->index, parent_id));
@@ -979,155 +1138,9 @@ static bool ast_index_walk_root(AstIndex* index, AstNode* root, AstNode* parent,
     return !walk.failed;
 }
 
-void ast_visit_core_children(AstNode* node, AstChildVisitor visitor, void* ctx) {
-    if (!node || !visitor) return;
-#define AST_VISIT(field) do { if ((field)) visitor((AstNode*)(field), node, ctx); } while (0)
-    switch (node->node_type) {
-        case AST_SCRIPT: AST_VISIT(((AstScript*)node)->body); break;
-        case AST_NODE_PRIMARY: AST_VISIT(((AstPrimaryNode*)node)->expr); break;
-        case AST_NODE_UNARY: AST_VISIT(((AstUnaryNode*)node)->operand); break;
-        case AST_NODE_SPREAD: AST_VISIT(((AstSpreadNode*)node)->argument); break;
-        case AST_NODE_YIELD: case AST_NODE_AWAIT:
-            AST_VISIT(((AstYieldNode*)node)->argument); break;
-        case AST_NODE_BINARY:
-            AST_VISIT(((AstBinaryNode*)node)->left);
-            AST_VISIT(((AstBinaryNode*)node)->right); break;
-        case AST_NODE_PIPE:
-            AST_VISIT(((AstPipeNode*)node)->left);
-            AST_VISIT(((AstPipeNode*)node)->right);
-            AST_VISIT(((AstPipeNode*)node)->shell_stage); break;
-        case AST_NODE_BINARY_TYPE:
-            AST_VISIT(((AstBinaryNode*)node)->left);
-            AST_VISIT(((AstBinaryNode*)node)->right); break;
-        case AST_NODE_UNARY_TYPE: AST_VISIT(((AstUnaryNode*)node)->operand); break;
-        case AST_NODE_ASSIGN:
-        case AST_NODE_ASSIGN_STAM:
-        case AST_NODE_INDEX_ASSIGN_STAM:
-        case AST_NODE_MEMBER_ASSIGN_STAM:
-        case AST_NODE_ASSIGN_PATTERN:
-            AST_VISIT(((AstAssignNode*)node)->left);
-            AST_VISIT(((AstAssignNode*)node)->right); break;
-        // Tier 3 (PTH60v3). Every child is an ordinary expression evaluated at
-        // the statement, so the generic walk must reach them or the frame
-        // planner never allocates storage for the bindings they read.
-        case AST_NODE_CRUD_STAM:
-            // For CRUD_OP_SEQUENCE `value` is the clause chain, which the
-            // generic walk follows through `next` like any other child list.
-            AST_VISIT(((AstCrudNode*)node)->object);
-            AST_VISIT(((AstCrudNode*)node)->key);
-            AST_VISIT(((AstCrudNode*)node)->value); break;
-        case AST_NODE_OPEN_STAM:
-            AST_VISIT(((AstOpenNode*)node)->target);
-            AST_VISIT(((AstOpenNode*)node)->alias_decl);
-            AST_VISIT(((AstOpenNode*)node)->body); break;
-        case AST_NODE_CALL_EXPR: case AST_NODE_NEW_EXPR:
-            AST_VISIT(((AstCallNode*)node)->function);
-            AST_VISIT(((AstCallNode*)node)->argument); break;
-        case AST_NODE_MEMBER_EXPR: case AST_NODE_INDEX_EXPR:
-            AST_VISIT(((AstFieldNode*)node)->object);
-            AST_VISIT(((AstFieldNode*)node)->field); break;
-        case AST_NODE_IF_EXPR: case AST_NODE_CONDITIONAL_EXPR:
-            AST_VISIT(((AstIfNode*)node)->cond);
-            AST_VISIT(((AstIfNode*)node)->then);
-            AST_VISIT(((AstIfNode*)node)->otherwise); break;
-        case AST_NODE_ARRAY: case AST_NODE_SEQ: case AST_NODE_CONTENT: case AST_NODE_CONTENT_TYPE:
-        case AST_NODE_ARRAY_PATTERN:
-            AST_VISIT(((AstArrayNode*)node)->item); break;
-        case AST_NODE_MAP: case AST_NODE_OBJECT_LITERAL:
-        case AST_NODE_MAP_PATTERN:
-            AST_VISIT(((AstMapNode*)node)->item); break;
-        case AST_NODE_REST_ELEMENT: case AST_NODE_REST_PROPERTY:
-            AST_VISIT(((AstSpreadNode*)node)->argument); break;
-        case AST_NODE_LIST_TYPE: case AST_NODE_ARRAY_TYPE:
-            AST_VISIT(((AstArrayNode*)node)->item); break;
-        case AST_NODE_MAP_TYPE: case AST_NODE_ELMT_TYPE:
-            AST_VISIT(((AstMapNode*)node)->item); break;
-        case AST_NODE_PROPERTY:
-            AST_VISIT(((AstPropertyNode*)node)->key);
-            AST_VISIT(((AstPropertyNode*)node)->value); break;
-        case AST_NODE_KEY_EXPR: {
-            AstNamedNode* named = (AstNamedNode*)node;
-            AST_VISIT(named->key);
-            AST_VISIT(named->as); break;
-        }
-        case AST_NODE_PARAM: case AST_NODE_NAMED_ARG: case AST_NODE_FOR_INDEX:
-        case AST_NODE_STRING_PATTERN: case AST_NODE_SYMBOL_PATTERN:
-            AST_VISIT(((AstNamedNode*)node)->as); break;
-        case AST_NODE_DECOMPOSE: AST_VISIT(((AstDecomposeNode*)node)->as); break;
-        case AST_NODE_MATCH_EXPR:
-            AST_VISIT(((AstMatchNode*)node)->scrutinee);
-            AST_VISIT(((AstMatchNode*)node)->first_arm); break;
-        case AST_NODE_MATCH_ARM:
-            AST_VISIT(((AstMatchArm*)node)->pattern);
-            AST_VISIT(((AstMatchArm*)node)->body); break;
-        case AST_NODE_BLOCK: case AST_NODE_EXPR_STMT:
-            if (node->node_type == AST_NODE_BLOCK) AST_VISIT(((AstBlockNode*)node)->statements);
-            else AST_VISIT(((AstExprStmtNode*)node)->expression);
-            break;
-        case AST_NODE_LOOP: {
-            AstLoopControlNode* loop = (AstLoopControlNode*)node;
-            if (loop->form == LOOP_FORM_DO_WHILE) {
-                AST_VISIT(loop->body); AST_VISIT(loop->cond);
-            } else {
-                AST_VISIT(loop->init); AST_VISIT(loop->test);
-                AST_VISIT(loop->update); AST_VISIT(loop->body);
-            }
-            break;
-        }
-        case AST_NODE_RETURN_STAM: case AST_NODE_RAISE_STAM: case AST_NODE_RAISE_EXPR:
-            AST_VISIT(((AstReturnNode*)node)->value); break;
-        case AST_NODE_VAR_STAM: case AST_NODE_LET_STAM:
-        case AST_NODE_PUB_STAM: case AST_NODE_TYPE_STAM:
-            AST_VISIT(((AstVarDeclNode*)node)->declarations); break;
-        case AST_NODE_VARIABLE_DECLARATOR:
-            AST_VISIT(((AstDeclaratorNode*)node)->id); AST_VISIT(((AstDeclaratorNode*)node)->init); break;
-        case AST_NODE_FOR_OF_STAM: case AST_NODE_FOR_IN_STAM:
-            AST_VISIT(((AstForOfNode*)node)->left); AST_VISIT(((AstForOfNode*)node)->init);
-            AST_VISIT(((AstForOfNode*)node)->right); AST_VISIT(((AstForOfNode*)node)->body); break;
-        case AST_NODE_TRY_STAM:
-            AST_VISIT(((AstTryNode*)node)->block); AST_VISIT(((AstTryNode*)node)->handler);
-            AST_VISIT(((AstTryNode*)node)->finalizer); break;
-        case AST_NODE_CATCH_CLAUSE:
-            AST_VISIT(((AstCatchNode*)node)->param); AST_VISIT(((AstCatchNode*)node)->body); break;
-        case AST_NODE_FUNC: case AST_NODE_FUNC_EXPR: case AST_NODE_PROC: case AST_NODE_ARROW_FUNC:
-            AST_VISIT(((AstFuncNode*)node)->param); AST_VISIT(((AstFuncNode*)node)->body); break;
-        case AST_NODE_HANDLER_EXPR: case AST_NODE_HANDLER_STAM:
-            AST_VISIT(((AstHandlerNode*)node)->operand); AST_VISIT(((AstHandlerNode*)node)->body);
-            AST_VISIT(((AstHandlerNode*)node)->filter); break;
-        case AST_NODE_START: AST_VISIT(((AstStartNode*)node)->call); break;
-        case AST_NODE_METHOD:
-            AST_VISIT(((AstMethodNode*)node)->key); AST_VISIT(((AstMethodNode*)node)->param);
-            AST_VISIT(((AstMethodNode*)node)->body); break;
-        case AST_NODE_CLASS: case AST_NODE_CLASS_EXPR:
-            AST_VISIT(((AstClassNode*)node)->superclass); AST_VISIT(((AstClassNode*)node)->body); break;
-        case AST_NODE_FIELD:
-            AST_VISIT(((AstClassFieldNode*)node)->key); AST_VISIT(((AstClassFieldNode*)node)->value); break;
-        case AST_NODE_IMPORT:
-            AST_VISIT(((AstImportNode*)node)->specifiers); break;
-        case AST_NODE_EXPORT:
-            AST_VISIT(((AstExportDeclNode*)node)->declaration);
-            AST_VISIT(((AstExportDeclNode*)node)->specifiers); break;
-        case AST_NODE_IMPORT_SPECIFIER: case AST_NODE_EXPORT_SPECIFIER: case AST_NODE_IDENT:
-        case AST_NODE_LITERAL: case AST_NODE_BREAK_STAM: case AST_NODE_CONTINUE_STAM:
-        default: break;
-    }
-    AST_VISIT(node->next);
-#undef AST_VISIT
-}
-
 // ---------------------------------------------------------------------------
 // Complete Lambda child traversal
 // ---------------------------------------------------------------------------
-
-typedef struct LambdaChildAdapter { AstLambdaChildVisitor visit; void* ctx; } LambdaChildAdapter;
-
-static void ast_visit_lambda_core_child(AstNode* child, AstNode* parent, void* opaque) {
-    LambdaChildAdapter* adapter = (LambdaChildAdapter*)opaque;
-    if (!adapter || !adapter->visit || !child || child == parent->next) return;
-    for (AstNode* item = child; item; item = item->next) {
-        adapter->visit(item, adapter->ctx);
-    }
-}
 
 static bool ast_visit_lambda_extension(AstNode* node, AstLambdaChildVisitor visit, void* ctx) {
 #define V(field) do { AstNode* _c = (AstNode*)(field); if (_c) visit(_c, ctx); } while (0)
@@ -1228,8 +1241,12 @@ static bool ast_visit_lambda_extension(AstNode* node, AstLambdaChildVisitor visi
 
 void ast_visit_lambda_children(AstNode* node, AstLambdaChildVisitor visit, void* ctx) {
     if (!node || !visit || ast_visit_lambda_extension(node, visit, ctx)) return;
-    LambdaChildAdapter adapter = {visit, ctx};
-    ast_visit_core_children(node, ast_visit_lambda_core_child, &adapter);
+    struct Visit { AstLambdaChildVisitor visit; void* ctx; } callback = {visit, ctx};
+    ast_any_core_child(node, [](AstNode* child, void* opaque) {
+        Visit* state = (Visit*)opaque;
+        state->visit(child, state->ctx);
+        return false;
+    }, &callback);
 }
 
 void ast_visit_lambda_index_extensions(AstNode* node, AstChildVisitor visit, void* ctx) {
@@ -1302,7 +1319,7 @@ void ast_visit_binding_pattern_children(AstNode* node, AstChildVisitor visitor,
 }
 
 struct AstBindingChildSearch {
-    AstBindingChildPredicate predicate;
+    AstChildPredicate predicate;
     void* context;
     bool found;
 };
@@ -1314,7 +1331,7 @@ static bool ast_find_binding_pattern_child(AstNode* child, void* opaque) {
 }
 
 bool ast_any_binding_pattern_child(AstNode* node,
-        AstBindingChildPredicate predicate, void* ctx) {
+        AstChildPredicate predicate, void* ctx) {
     if (!predicate) return false;
     AstBindingChildSearch search = {predicate, ctx, false};
     ast_apply_binding_pattern_children(node, ast_find_binding_pattern_child,

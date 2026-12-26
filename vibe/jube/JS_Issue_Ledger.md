@@ -93,6 +93,55 @@ qualification is recorded under JS02-L1. The direct SDK parse and stress
 reductions qualify the parser repair; no SDK lifecycle, page-load performance
 improvement or whole-page clearance is claimed. No full baseline is repeated.
 
+<a id="js02-l3"></a>
+
+### JS02-L3 — Blocks lose TypeScript decorator calls — **RESOLVED**
+
+**Resolved 2026-12-26.** The shared `AstChain` preserves owned chains in programs, blocks and switch
+arms. The [TS golden](../../test/ts/decorator_chains.ts) covers two
+decorators, a final decorated class, a following statement and a nested
+namespace. `DecoratorChainKeepsOneBindingAndOneParent` checks the resulting
+spans, structural parents and references (**D8.2.2**, **D8.2.4**).
+
+**2026-12-26, `4af87445d`, macOS arm64.** Run `./lambda.exe ts` on a
+copy of [decorators.ts](../../test/ts/decorators.ts) with braces around
+the decorated class and the final log statement. Both debug and release
+print only `done` and exit successfully. An invoked function containing
+those statements gives the same result. The top-level control prints
+`sealed called` before `done`.
+
+In `lambda/js/js_c_parser.cpp:272`, `js_c_lower_decorated_class` returns a
+declaration followed by assignments. The block reduction at line 1525
+uses `js_c_link_children` (line 742), which overwrites the head's `next`
+link. The program reduction at line 1900 preserves the chain. Check all
+statement lists before publishing the AST under **D8.2.2** and **D8.2.4**.
+See the [builder plan](../impl/Lambda_Impl_JS_AST_Builder.md#2-preserve-statement-chains-and-bound-list-construction-cost).
+
+<a id="js02-l4"></a>
+
+### JS02-L4 — Division before an export defeats module detection — **RESOLVED**
+
+**Resolved 2026-12-26.** AUTO now asks the C parser to recognize module syntax with the active
+lexical goal. The CLI and both execution tiers forward that mode. The small
+division case and Zod now produce AST dumps. The 603 previously successful
+JS dumps are unchanged (**D8.1.1**, **D8.4.2–D8.4.4**).
+
+**2026-12-26, `4af87445d`, macOS arm64.** For
+`const half = 4 / 2; export {half};`, the C parser succeeds in module
+mode and `./lambda.exe --emit-js-ast-dump` rejects the source in AUTO.
+Replacing the quotient with `2`, putting `export` first, and a regexp in
+place of the quotient all work. Reproduced in the pre-cleanup release
+and the rebuilt debug host.
+
+At `lambda/js/js_c_parser.cpp:98`, `js_c_source_is_module` leaves the lexer
+in its initial regexp goal. The raw lexer returns an error starting at
+the division slash (byte 15) before reaching the export. The same happens
+at byte 23,534 of [zod_esm_bundle.js](../../test/js/zod_esm_bundle.js).
+Compare `js_parser_parser_goal_after` in `lambda/js/parser/js_parser.c:197`.
+Use consistent lexical context for automatic mode selection across
+discovery and execution under **D8.1.1**, **D8.4.4** and **D8.5.1**.
+See the [builder plan](../impl/Lambda_Impl_JS_AST_Builder.md#8-make-mode-pass-completion-and-script-ownership-explicit).
+
 ## 3. Value model, memory & GC interop (JS03)
 
 ### JS03-L3 — Nominal Error instances omit captured stacks — **FIXED FOR LAZY STACK ACCESS**
@@ -625,6 +674,35 @@ clear the page's high-severity classification. Evidence is retained under
 6. **Prototype override fallback.** If a built-in iterator prototype is overridden, construction falls back to a shape-backed iterator object so the user-visible `next` property and custom prototype are honored; the fixed-layout carrier remains the default path.
 
 ## 9. Async, Promises, Event Loop & Modules (JS09)
+
+<a id="js09-l1"></a>
+
+### JS09-L1 — Import discovery reads a root rejected by validation — **RESOLVED**
+
+**Resolved 2026-12-26.** Discovery requires the validated front end before enumerating children.
+Speculative builds defer diagnostics to the execution owner. Adoption and
+cache admission require indexed, error-free results. The same invalid
+importer reports one error with prebuild on and off in debug and release.
+Valid importers still report invalid dependencies (**D8.2.5**, **D8.3.5**).
+
+**2026-12-26, `4af87445d`, macOS arm64.** A module importing
+`{childDuplicate}` from `./dep.mjs` and declaring
+`function f(x = 0) { 'use strict'; }` fails validation. Give the dependency
+two lexical declarations of `childDuplicate` and export the first. With
+`JS_EXEC_BACKEND=auto` and `LAMBDA_MODULE_AST_PREBUILD=1`, both release
+hosts report the child's duplicate binding as well as the importer error.
+With prebuild off only the importer error appears. A binding failure in
+the importer prevents discovery even with prebuild on.
+
+`js_ast_prebuild_discover_imports` at `lambda/js/js_module_ast_prebuild.cpp:34`
+accepts a successful boolean and a root. At `lambda/js/js_c_parser.cpp:2155`,
+`js_transpiler_parse_c_impl` also returns true for a retained diagnostic
+root after validation fails. Require `COMPILER_FACT_VALIDATED` before
+submitting children and give the execution owner responsibility for
+reporting errors. The repro shows speculative child work and duplicate
+diagnostics. It does not establish child execution. See **D8.2.5**,
+**D8.3.5** and the
+[builder plan](../impl/Lambda_Impl_JS_AST_Builder.md#8-make-mode-pass-completion-and-script-ownership-explicit).
 
 ### JS09 known issues
 
@@ -4581,6 +4659,28 @@ TypeMap keeps its `field_index`. For the AST index, instrument probe lengths
 first, then fix the hash or the probing. Re-measure with the doubling series
 above. The success criterion is that `index_ms` and `exec_ms` grow about 2×
 per doubling.
+
+<a id="js15-l2"></a>
+
+### JS15-L2 — Comma expressions repeatedly traverse their prefix — **RESOLVED**
+
+**Resolved 2026-12-26.** The reduction stack now carries the last operand of each active sequence.
+Grouping and TS assertions transfer that tail. A new operand costs one link,
+and the retained array layout stays unchanged. The 8,192-operand test
+checks source order, length, terminal link and bounded scratch. At 16,000
+operands median parse/build time fell from 185.726 to 2.042 ms. See
+[release measurements](../impl/Lambda_Impl_JS_AST_Builder.md#release-measurements)
+for the scaling comparison (**D8.2.3**).
+
+**2026-12-26, `4af87445d`, macOS arm64 release.** In
+`lambda/js/js_c_parser.cpp:1663`, `js_c_reduce` walks from the first
+expression to the last on every append. In an uncalled function returning
+a parenthesized list of zeros, doubling from 8,000 to 16,000 operands
+raised median `parse_build_ms` from 46.688 to 179.134. An equal-byte
+array control took 1.091 and 2.167 ms. The cost occurs before binding
+and indexing. This is independent of JS15-L1. See the
+[builder plan](../impl/Lambda_Impl_JS_AST_Builder.md#2-preserve-statement-chains-and-bound-list-construction-cost)
+for the **D8.2.3** reuse boundary and reproduction protocol.
 
 ### JS15 known issues
 

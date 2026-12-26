@@ -10,7 +10,8 @@
 #include "../lambda/runtime/lambda-root-frame.hpp"
 #include "../lambda/runtime/suspended_activation.hpp"
 #include "../lambda/runtime/interp.hpp"
-#include "../lambda/js/js_transpiler.hpp"
+#include "../lambda/js/js_execution.hpp"
+#include "../lambda/js/js_ast_builder.hpp"
 #include "../lambda/js/js_interp.hpp"
 #include "../lambda/js/mir/js_mir.h"
 #include "../lambda/js/mir/js_mir_dynamic.h"
@@ -1245,7 +1246,7 @@ TEST(JsAstStructure, ParserReductionsDoNotAccumulateInRetainedPool) {
         StrBuf* source = strbuf_new();
         ASSERT_NE(source, nullptr);
         strbuf_append_str(source, "{");
-        // Grow both reduction buffers. Parentheses produce extra reductions
+        // Grow the pending stack. Parentheses produce extra reductions
         // around the same literal nodes and leave the retained allocation equal.
         for (int i = 0; i < 48; i++) {
             strbuf_append_str(source, grouped ? "((((1))));" : "1;");
@@ -1257,7 +1258,6 @@ TEST(JsAstStructure, ParserReductionsDoNotAccumulateInRetainedPool) {
             JS_PARSE_SCRIPT);
         pool_get_mem_stats(builder->pool, NULL, &live_bytes[grouped], NULL);
         EXPECT_EQ(builder->reduction_values, nullptr);
-        EXPECT_EQ(builder->reduction_children, nullptr);
         js_transpiler_destroy(builder);
         strbuf_free(source);
         ASSERT_TRUE(parsed);
@@ -1266,8 +1266,337 @@ TEST(JsAstStructure, ParserReductionsDoNotAccumulateInRetainedPool) {
     EXPECT_EQ(live_bytes[0], live_bytes[1]);
 }
 
+TEST(JsAstStructure, WideListsKeepEveryChildInSourceOrder) {
+    const int width = 8192;
+    for (bool array : {false, true}) {
+        StrBuf* source = strbuf_new();
+        ASSERT_NE(source, nullptr);
+        if (array) strbuf_append_char(source, '[');
+        for (int i = 0; i < width; i++) {
+            if (i) strbuf_append_char(source, ',');
+            strbuf_append_char(source, '1');
+        }
+        if (array) strbuf_append_char(source, ']');
+        JsTranspiler* tp = js_transpiler_create(NULL);
+        ASSERT_TRUE(js_transpiler_parse_c(tp, source->str, source->length, JS_PARSE_SCRIPT));
+        ASSERT_FALSE(tp->has_errors);
+        ASSERT_EQ(tp->reduction_values, nullptr);
+        size_t retained = 0;
+        pool_get_mem_stats(tp->pool, NULL, &retained, NULL);
+        RecordProperty(array ? "array_pool_bytes" : "sequence_pool_bytes", (int)retained);
+        RecordProperty(array ? "array_scratch_bytes" : "sequence_scratch_bytes",
+            (int)tp->reduction_peak_bytes);
+        if (!array) EXPECT_LT(tp->reduction_peak_bytes, (size_t)width);
+        auto statement = (JsExpressionStatementNode*)((JsProgramNode*)tp->ast_root)->body;
+        auto list = (AstArrayNode*)statement->expression;
+        ASSERT_EQ(list->node_type, array ? AST_NODE_ARRAY : AST_NODE_SEQ);
+        ASSERT_EQ(list->length, width);
+        EXPECT_EQ(list->source_span.end_byte, source->length);
+        AstNode* item = list->item;
+        for (int i = 0; i < width; i++) {
+            ASSERT_NE(item, nullptr);
+            EXPECT_EQ(item->source_span.start_byte, (uint32_t)(2 * i + array));
+            item = item->next;
+        }
+        EXPECT_EQ(item, nullptr);
+        js_transpiler_destroy(tp);
+        strbuf_free(source);
+    }
+}
+
+TEST(JsAstStructure, DecoratorChainKeepsOneBindingAndOneParent) {
+    const char source[] = "{ @a @b class C {} C; }";
+    JsTranspiler* tp = js_transpiler_create(NULL);
+    ASSERT_TRUE(js_transpiler_parse_c(tp, source, sizeof(source) - 1, JS_PARSE_TYPESCRIPT));
+    ASSERT_FALSE(tp->has_errors);
+    auto block = (JsBlockNode*)((JsProgramNode*)tp->ast_root)->body;
+    ASSERT_EQ(block->node_type, AST_NODE_BLOCK);
+    JsAstNode* statement = block->statements;
+    ASSERT_NE(statement, nullptr);
+    ASSERT_EQ(statement->node_type, AST_NODE_VAR_STAM);
+    auto declaration = (JsVariableDeclarationNode*)statement;
+    auto item = (JsVariableDeclaratorNode*)declaration->declarations;
+    auto id = (JsIdentifierNode*)item->id;
+    ASSERT_NE(id->entry, nullptr);
+    AstIndex* index = &tp->ast_index;
+    for (int i = 0; i < 3; i++, statement = statement->next) {
+        ASSERT_NE(statement, nullptr);
+        EXPECT_EQ(ast_index_parent(index, statement), block);
+        EXPECT_EQ(statement->source_span.start_byte, 2u);
+        EXPECT_EQ(statement->source_span.end_byte, sizeof("{ @a @b class C {}") - 1);
+    }
+    ASSERT_NE(statement, nullptr);
+    EXPECT_EQ(ast_index_parent(index, statement), block);
+    EXPECT_EQ(statement->next, nullptr);
+
+    // declaration, three references per decoration and the trailing read.
+    int occurrences = 0;
+    for (uint32_t i = 0; i < index->count; i++) {
+        JsAstNode* node = index->nodes[i];
+        if (node->node_type != AST_NODE_IDENT) continue;
+        auto ident = (JsIdentifierNode*)node;
+        if (ident->name != id->name) continue;
+        EXPECT_EQ(ident->entry, id->entry);
+        EXPECT_EQ(ast_index_find(index, node), i);
+        occurrences++;
+    }
+    EXPECT_EQ(occurrences, 8);
+    js_transpiler_destroy(tp);
+}
+
+TEST(JsAstStructure, NestedSequencesHaveIndependentTails) {
+    const char source[] = "(1,2),(3,4),5";
+    JsTranspiler* tp = js_transpiler_create(NULL);
+    ASSERT_TRUE(js_transpiler_parse_c(tp, source, sizeof(source) - 1, JS_PARSE_SCRIPT));
+    auto statement = (JsExpressionStatementNode*)((JsProgramNode*)tp->ast_root)->body;
+    auto outer = (JsSequenceNode*)statement->expression;
+    ASSERT_EQ(outer->node_type, AST_NODE_SEQ);
+    ASSERT_EQ(outer->length, 4);
+    EXPECT_EQ(outer->source_span.start_byte, 0u);
+    EXPECT_EQ(outer->source_span.end_byte, sizeof(source) - 1);
+    auto inner = (JsSequenceNode*)outer->expressions->next->next;
+    ASSERT_EQ(inner->node_type, AST_NODE_SEQ);
+    EXPECT_EQ(inner->length, 2);
+    EXPECT_EQ(inner->expressions->next->next, nullptr);
+    ASSERT_NE(inner->next, nullptr);
+    EXPECT_EQ(inner->next->source_span.start_byte, sizeof(source) - 2);
+    EXPECT_EQ(inner->next->next, nullptr);
+    js_transpiler_destroy(tp);
+}
+
+TEST(JsAstStructure, TypeAssertionsCanReturnTheSecondSequenceChild) {
+    const char source[] = "const n = (<number>(1,2),3);";
+    JsTranspiler* tp = js_transpiler_create(NULL);
+    ASSERT_TRUE(js_transpiler_parse_c(tp, source, sizeof(source) - 1, JS_PARSE_TYPESCRIPT));
+    ASSERT_FALSE(tp->has_errors);
+    int sequences = 0;
+    for (uint32_t i = 0; i < tp->ast_index.count; i++) {
+        AstNode* node = tp->ast_index.nodes[i];
+        if (node->node_type == AST_NODE_SEQ) {
+            sequences++;
+            EXPECT_EQ(((JsSequenceNode*)node)->length, 3);
+        }
+        EXPECT_NE(node->node_type, (JsAstNodeType)TS_AST_NODE_TYPE_FACT);
+    }
+    EXPECT_EQ(sequences, 1);
+    js_transpiler_destroy(tp);
+}
+
+TEST(JsAstStructure, DirectivePrologueUsesExactRawTokens) {
+    const struct { const char* source; bool strict; bool function; } cases[] = {
+        {"'use\\x20strict'; with ({}) {}", false, false},
+        {"#!/usr/bin/env js\n'lead'; /*ok*/ 'use strict';", true, false},
+        {"('use strict');", false, false},
+        {"function f(x=1){('use strict');}", false, true},
+        {"function f(x=1){'lead';; 'use strict';}", false, true},
+        {"function f(){'lead'; /*ok*/ 'use strict';}", true, true},
+        {"function f(){'lead'\n'use strict';}", true, true},
+        {"function f(){'use\\x20strict';}", false, true},
+    };
+    for (const auto& example : cases) {
+        SCOPED_TRACE(example.source);
+        JsTranspiler* tp = js_transpiler_create(NULL);
+        ASSERT_TRUE(js_transpiler_parse_c(tp, example.source, strlen(example.source), JS_PARSE_SCRIPT));
+        EXPECT_FALSE(tp->has_errors);
+        auto program = (JsProgramNode*)tp->ast_root;
+        bool strict = example.function ? ((JsFunctionNode*)program->body)->has_use_strict_directive
+                                       : program->has_use_strict_directive;
+        EXPECT_EQ(strict, example.strict);
+        js_transpiler_destroy(tp);
+    }
+}
+
+TEST(JsAstStructure, OperatorsAreCheckedByTokenAndForm) {
+    const struct {
+        JsReductionForm form;
+        const char* tokens;
+    } groups[] = {
+        {JS_REDUCTION_BINARY, "+ - * / % ** & | ^ << >> >>> && || ?? == === != !== < <= > >= in instanceof"},
+        {JS_REDUCTION_ASSIGNMENT, "= += -= *= /= %= **= &= |= ^= <<= >>= >>>= &&= ||= ?\?="},
+        {JS_REDUCTION_PREFIX, "+ - ! ~ typeof void delete ++ --"},
+        {JS_REDUCTION_POSTFIX, "++ --"},
+    };
+    for (const auto& group : groups) {
+        JsLexer lexer;
+        js_lexer_init(&lexer, group.tokens, strlen(group.tokens));
+        bool expected[JS_TOK_NULLISH_EQUAL + 1] = {};
+        for (;;) {
+            js_lexer_set_goal(&lexer, JS_LEX_DIV);
+            JsToken token = js_lexer_next(&lexer);
+            if (token.kind == JS_TOK_EOF) break;
+            ASSERT_NE(token.kind, JS_TOK_ERROR);
+            expected[token.kind] = true;
+        }
+        for (int i = 0; i <= JS_TOK_NULLISH_EQUAL; i++) {
+            JsOperator op;
+            ASSERT_EQ(js_ast_operator(group.form, (JsTokenKind)i, &op), expected[i]) << i;
+            if (i == JS_TOK_PLUS && expected[i])
+                EXPECT_EQ(op, group.form == JS_REDUCTION_BINARY ? OPERATOR_ADD : OPERATOR_POS);
+            if (i == JS_TOK_MINUS && expected[i])
+                EXPECT_EQ(op, group.form == JS_REDUCTION_BINARY ? OPERATOR_SUB : OPERATOR_NEG);
+        }
+    }
+}
+
+TEST(JsAstStructure, BindingRestoresScopesAndCountsFinalTypesOnce) {
+    const char source[] = "const n = x + 1; const v = p ? 1 : false; "
+        "let f = function rec(a) { if (a) { return rec(false); } };";
+    JsTranspiler* tp = js_transpiler_create(NULL);
+    ASSERT_TRUE(js_transpiler_parse_c(tp, source, sizeof(source) - 1, JS_PARSE_SCRIPT));
+    EXPECT_EQ(tp->current_scope, tp->global_scope);
+    EXPECT_EQ(tp->direct_fixups.reads, nullptr);
+    EXPECT_EQ(tp->direct_fixups.companions, nullptr);
+    EXPECT_EQ(tp->any_census[ANY_JS_BINARY], 1);
+    EXPECT_EQ(tp->any_census[ANY_JOIN], 1);
+    js_transpiler_destroy(tp);
+}
+
+TEST(JsAstStructure, CoreAndGuestPredicatesStopAtFirstMatch) {
+    JsAstNode children[4] = {};
+    children[0].next = &children[1];
+    children[1].next = &children[2];
+    JsBlockNode block = {};
+    block.node_type = AST_NODE_BLOCK;
+    block.statements = children;
+    block.next = &children[3];
+    JsTemplateLiteralNode literal = {};
+    literal.node_type = JS_AST_NODE_TEMPLATE_LITERAL;
+    literal.quasis = children;
+    literal.next = &children[3];
+    JsAstNode* roots[] = {&block, &literal};
+    for (JsAstNode* root : roots) {
+        int calls = 0;
+        EXPECT_TRUE(js_ast_any_child(root, [](JsAstNode*, void* ctx) {
+            EXPECT_EQ(++*(int*)ctx, 1);
+            return true;
+        }, &calls));
+        EXPECT_EQ(calls, 1);
+        JsAstNode* next = children;
+        js_ast_visit_children(root, [](JsAstNode* child, void* ctx) {
+            auto cursor = (JsAstNode**)ctx;
+            EXPECT_EQ(child, *cursor);
+            (*cursor)++;
+        }, &next);
+        EXPECT_EQ(next, children + 3);
+    }
+    // a declaration's sibling is independent of its child, even if they alias.
+    JsBinaryNode pair = {};
+    pair.node_type = AST_NODE_BINARY;
+    pair.left = pair.next = &children[0];
+    pair.right = &children[3];
+    int calls = 0;
+    js_ast_visit_children(&pair, [](JsAstNode*, void* ctx) { ++*(int*)ctx; }, &calls);
+    EXPECT_EQ(calls, 2);
+}
+
+TEST(JsAstStructure, AutomaticGoalUsesParserContext) {
+    const struct { const char* source; bool module; } cases[] = {
+        {"const half = 4 / 2; export {half};", true},
+        {"const $import = 1, exports = 2, import0 = 3, _export = 4;", false},
+        {"let exports = 1; export{exports};", true},
+        {"const import_ = 1; import/* gap */'dep';", true},
+        {"const v = 1\u2028export\u00a0{v};", true},
+        {"const v = /export/.test('x');", false},
+        {"if (ok) /export/.test(x); export {};", true},
+        {"if (ok) {} /import/.test(x);", false},
+        {"const x = {export: 1} / 2\nexport {x};", true},
+        {"const x = `export ${6 / 2}`; import 'x';", true},
+        {"const p = import('./export.mjs');", false},
+        {"function f() { return import.meta.url; }", true},
+        {"const m = `${import.meta.url}`;", true},
+        {"const m = obj.import.meta; /* export */", false},
+        {"const x = 'export'; // import 'm'\nx / 2;", false},
+        {"function f(){ const x = {import:1}; }", false},
+    };
+    for (const auto& example : cases) {
+        SCOPED_TRACE(example.source);
+        size_t n = strlen(example.source);
+        EXPECT_EQ(js_resolve_parse_mode(example.source, n, JS_PARSE_AUTO),
+            example.module ? JS_PARSE_MODULE : JS_PARSE_SCRIPT);
+        EXPECT_EQ(js_resolve_parse_mode(example.source, n, JS_PARSE_SCRIPT), JS_PARSE_SCRIPT);
+        EXPECT_EQ(js_resolve_parse_mode(example.source, n, JS_PARSE_MODULE), JS_PARSE_MODULE);
+    }
+    const char source[] = "const x: number = 4 / 2; export {x};";
+    EXPECT_EQ(js_resolve_parse_mode(source, sizeof(source) - 1,
+        (JsParseMode)(JS_PARSE_AUTO | JS_PARSE_TYPESCRIPT)), JS_PARSE_MODULE | JS_PARSE_TYPESCRIPT);
+}
+
+TEST(JsAstStructure, DiscoveryCannotAdoptAnInvalidImporter) {
+    const char source[] = "import './dependency.mjs'; function bad(a = 1) { 'use strict'; }";
+    JsTranspiler* tp = js_transpiler_create(NULL);
+    ASSERT_FALSE(js_transpiler_parse_c_module_requests(tp, source, sizeof(source) - 1));
+    EXPECT_TRUE(tp->has_errors);
+    EXPECT_NE(tp->ast_root, nullptr);
+    EXPECT_EQ(tp->pass_manager.facts, (uint32_t)(COMPILER_FACT_AST | COMPILER_FACT_BOUND));
+    EXPECT_NE(tp->error_buf, nullptr);
+    EXPECT_EQ(js_script_adopt_transpiler(tp, NULL, "invalid.mjs"), nullptr);
+    js_transpiler_destroy(tp);
+}
+
+TEST(JsAstStructure, DefinitionFactsRespectLexicalBoundaries) {
+    const char source[] =
+        "function outer(a = 0, b) { function hidden(){ eval('x'); } "
+        "return () => arguments[0] || this; }";
+    JsTranspiler* tp = js_transpiler_create(NULL);
+    ASSERT_TRUE(js_transpiler_parse_c(tp, source, sizeof(source) - 1, JS_PARSE_SCRIPT));
+    ASSERT_FALSE(tp->has_errors);
+    ASSERT_EQ(tp->ast_index.function_count, 3u);
+    for (uint32_t i = 0; i < tp->ast_index.function_count; i++) {
+        auto fn = (JsFunctionNode*)tp->ast_index.functions[i].node;
+        const auto& facts = fn->js_facts;
+        EXPECT_TRUE(facts.complete);
+        JsAstFunctionFacts scanned = js_ast_collect_function_facts(fn->params, fn->body);
+        EXPECT_EQ(facts.observations, scanned.observations);
+        EXPECT_EQ(facts.has_direct_eval, scanned.has_direct_eval);
+        EXPECT_EQ(facts.observes_direct_eval, scanned.observes_direct_eval);
+        if (i == 0) {
+            EXPECT_EQ(facts.parameter_count, 2);
+            EXPECT_EQ(facts.formal_length, 0);
+            EXPECT_TRUE(facts.has_parameter_expressions);
+            EXPECT_FALSE(facts.observes_direct_eval);
+            EXPECT_EQ(facts.observations, JS_AST_OBSERVES_ARGUMENTS | JS_AST_OBSERVES_THIS);
+        }
+    }
+    js_transpiler_destroy(tp);
+}
+
 TEST(JsAstStructure, ExtensionChildCatalogIsComplete) {
     EXPECT_TRUE(js_ast_child_catalog_complete());
+}
+
+TEST(JsAstStructure, PublishesOnlyCompletedFrontendPasses) {
+    const uint32_t indexed = COMPILER_FACT_FRONTEND | COMPILER_FACT_INDEXED;
+    const struct {
+        const char* source;
+        bool requests_only;
+        uint32_t facts;
+    } cases[] = {
+        {"let o = {true: 42n, false: 'x', null: null}; o.true;", false, indexed},
+        {"import {x} from './dep.js'; export {x};", true, COMPILER_FACT_FRONTEND},
+        {"function f(x = 0) { 'use strict'; }", false, COMPILER_FACT_AST | COMPILER_FACT_BOUND},
+        {"let x; let x;", false, COMPILER_FACT_AST},
+        {"let x = 1;\nlet y = ;", false, COMPILER_FACT_NONE},
+    };
+    for (const auto& example : cases) {
+        SCOPED_TRACE(example.source);
+        JsTranspiler* tp = js_transpiler_create(NULL);
+        ASSERT_NE(tp, nullptr);
+        size_t length = strlen(example.source);
+        bool parsed = example.requests_only
+            ? js_transpiler_parse_c_module_requests(tp, example.source, length)
+            : js_transpiler_parse_c(tp, example.source, length, JS_PARSE_SCRIPT);
+        // binding publishes the root. A later validation error leaves it available for diagnostics.
+        EXPECT_EQ(parsed, (example.facts & COMPILER_FACT_BOUND) != 0);
+        EXPECT_EQ(tp->ast_root != nullptr, parsed);
+        EXPECT_EQ(tp->has_errors, (example.facts & COMPILER_FACT_VALIDATED) == 0);
+        EXPECT_EQ(tp->pass_manager.facts & indexed, example.facts);
+        if (example.facts == COMPILER_FACT_NONE) {
+            EXPECT_TRUE(tp->parse_error_valid);
+            EXPECT_EQ(tp->parse_error_row, 2);
+            EXPECT_EQ(tp->parse_error_col, 8);
+        }
+        js_transpiler_destroy(tp);
+    }
 }
 
 TEST(JsDirectScope, IndexesLargeUnicodeBindingsWithStableSlots) {

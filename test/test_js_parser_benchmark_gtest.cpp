@@ -131,15 +131,31 @@ static bool bench_c_recognizer(const BenchFixture* fixture) {
         fixture->mode, NULL, NULL, &metrics, &error) == JS_PARSE_OK;
 }
 
-static bool bench_c_frontend(const BenchFixture* fixture) {
+static bool bench_build_frontend(const BenchFixture* fixture, bool report_memory) {
     JsTranspiler* transpiler = js_transpiler_create(NULL);
     if (!transpiler) return false;
     bool ok = js_transpiler_parse_c(transpiler, fixture->source,
         fixture->length, fixture->mode);
-    JsAstNode* ast = ok ? (JsAstNode*)transpiler->ast_root : NULL;
-    if (ok) ok = ast && js_check_early_errors(transpiler, ast) == 0;
+    // a rejected program can retain its AST for diagnostics. Require the completed passes.
+    const uint32_t required = COMPILER_FACT_FRONTEND | COMPILER_FACT_INDEXED;
+    ok = ok && transpiler->ast_root && !transpiler->has_errors &&
+        (transpiler->pass_manager.facts & required) == required &&
+        !transpiler->reduction_values && !transpiler->direct_fixups.reads &&
+        !transpiler->direct_fixups.companions;
+    if (ok && report_memory) {
+        size_t live = 0;
+        pool_get_mem_stats(transpiler->pool, NULL, &live, NULL);
+        GTEST_LOG_(INFO) << "js-c-parser-memory: fixture=" << fixture->label
+            << " nodes=" << transpiler->ast_index.count
+            << " pool_bytes=" << live
+            << " pending_peak_bytes=" << transpiler->reduction_peak_bytes;
+    }
     js_transpiler_destroy(transpiler);
     return ok;
+}
+
+static bool bench_c_frontend(const BenchFixture* fixture) {
+    return bench_build_frontend(fixture, false);
 }
 
 typedef bool (*BenchOperation)(const BenchFixture* fixture);
@@ -236,5 +252,9 @@ TEST(JsParserBenchmark, PreloadedRecognizerAndFrontend) {
         &frontend_js, false));
     ASSERT_TRUE(bench_run("c-frontend-ts", bench_c_frontend,
         &frontend_ts, true));
+    // sample each live AST pool outside the timed intervals.
+    for (const auto& fixture : g_fixtures) {
+        EXPECT_TRUE(bench_build_frontend(&fixture, true)) << fixture.path;
+    }
     bench_free_fixtures();
 }

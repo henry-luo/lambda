@@ -1,6 +1,6 @@
 #include "js_c_ast_helpers.hpp"
+#include "../runtime/ast_construct.hpp"
 #include "lib/string.h"
-#include "../ts/ts_ast.hpp"
 #include "lib/mempool.h"
 #include "lib/mem.h"
 #include "lib/log.h"
@@ -41,118 +41,8 @@ void js_report_any_census(JsTranspiler* tp) {
 #endif
 }
 
-JsOperator js_operator_from_string(const char* op_str, size_t len) {
-    if (len == 1) {
-        switch (op_str[0]) {
-        case '+': return OPERATOR_ADD;
-        case '-': return OPERATOR_SUB;
-        case '*': return OPERATOR_MUL;
-        case '/': return OPERATOR_DIV;
-        case '%': return OPERATOR_MOD;
-        case '<': return OPERATOR_LT;
-        case '>': return OPERATOR_GT;
-        case '!': return OPERATOR_NOT;
-        case '~': return OPERATOR_JS_BIT_NOT;
-        case '&': return OPERATOR_JS_BIT_AND;
-        case '|': return OPERATOR_JS_BIT_OR;
-        case '^': return OPERATOR_JS_BIT_XOR;
-        case '=': return OPERATOR_ASSIGN;
-        }
-    } else if (len == 2) {
-        if (strncmp(op_str, "==", 2) == 0) return OPERATOR_EQ;
-        if (strncmp(op_str, "!=", 2) == 0) return OPERATOR_NE;
-        if (strncmp(op_str, "<=", 2) == 0) return OPERATOR_LE;
-        if (strncmp(op_str, ">=", 2) == 0) return OPERATOR_GE;
-        if (strncmp(op_str, "&&", 2) == 0) return OPERATOR_AND;
-        if (strncmp(op_str, "||", 2) == 0) return OPERATOR_OR;
-        if (strncmp(op_str, "<<", 2) == 0) return OPERATOR_JS_LSHIFT;
-        if (strncmp(op_str, ">>", 2) == 0) return OPERATOR_JS_RSHIFT;
-        if (strncmp(op_str, "**", 2) == 0) return OPERATOR_JS_EXP;
-        if (strncmp(op_str, "++", 2) == 0) return OPERATOR_JS_INCREMENT;
-        if (strncmp(op_str, "--", 2) == 0) return OPERATOR_JS_DECREMENT;
-        if (strncmp(op_str, "+=", 2) == 0) return OPERATOR_JS_ADD_ASSIGN;
-        if (strncmp(op_str, "-=", 2) == 0) return OPERATOR_JS_SUB_ASSIGN;
-        if (strncmp(op_str, "*=", 2) == 0) return OPERATOR_JS_MUL_ASSIGN;
-        if (strncmp(op_str, "/=", 2) == 0) return OPERATOR_JS_DIV_ASSIGN;
-        if (strncmp(op_str, "%=", 2) == 0) return OPERATOR_JS_MOD_ASSIGN;
-        if (strncmp(op_str, "&=", 2) == 0) return OPERATOR_JS_BIT_AND_ASSIGN;
-        if (strncmp(op_str, "|=", 2) == 0) return OPERATOR_JS_BIT_OR_ASSIGN;
-        if (strncmp(op_str, "^=", 2) == 0) return OPERATOR_JS_BIT_XOR_ASSIGN;
-        if (strncmp(op_str, "??", 2) == 0) return OPERATOR_JS_NULLISH_COALESCE;
-        if (strncmp(op_str, "in", 2) == 0) return OPERATOR_IN;
-    } else if (len == 3) {
-        if (strncmp(op_str, "===", 3) == 0) return OPERATOR_JS_STRICT_EQ;
-        if (strncmp(op_str, "!==", 3) == 0) return OPERATOR_JS_STRICT_NE;
-        if (strncmp(op_str, ">>>", 3) == 0) return OPERATOR_JS_URSHIFT;
-        if (strncmp(op_str, "**=", 3) == 0) return OPERATOR_JS_EXP_ASSIGN;
-        if (strncmp(op_str, "<<=", 3) == 0) return OPERATOR_JS_LSHIFT_ASSIGN;
-        if (strncmp(op_str, ">>=", 3) == 0) return OPERATOR_JS_RSHIFT_ASSIGN;
-        if (strncmp(op_str, "?\?=", 3) == 0) return OPERATOR_JS_NULLISH_ASSIGN;
-        if (strncmp(op_str, "&&=", 3) == 0) return OPERATOR_JS_AND_ASSIGN;
-        if (strncmp(op_str, "||=", 3) == 0) return OPERATOR_JS_OR_ASSIGN;
-    } else if (len == 4) {
-        if (strncmp(op_str, "void", 4) == 0) return OPERATOR_JS_VOID;
-        if (strncmp(op_str, ">>>=", 4) == 0) return OPERATOR_JS_URSHIFT_ASSIGN;
-    } else if (len == 6) {
-        if (strncmp(op_str, "typeof", 6) == 0) return OPERATOR_JS_TYPEOF;
-        if (strncmp(op_str, "delete", 6) == 0) return OPERATOR_JS_DELETE;
-    } else if (len == 10) {
-        if (strncmp(op_str, "instanceof", 10) == 0) return OPERATOR_JS_INSTANCEOF;
-    }
-
-    log_error("Unknown JavaScript operator: %.*s", (int)len, op_str);
-    return OPERATOR_ADD;
-}
-
-JsOperator js_unary_operator_from_string(const char* op_str, size_t len) {
-    if (len == 1 && op_str[0] == '+') return OPERATOR_POS;
-    if (len == 1 && op_str[0] == '-') return OPERATOR_NEG;
-    return js_operator_from_string(op_str, len);
-}
-
 static bool js_c_hex_char(char c) {
     return str_hex_val(c) >= 0;
-}
-
-static bool js_c_template_invalid_escape_at(const char* source, size_t length,
-        size_t pos) {
-    if (!source || pos + 1 >= length || source[pos] != '\\') return false;
-    char escaped = source[pos + 1];
-    if (escaped >= '1' && escaped <= '9') return true;
-    if (escaped == '0' && pos + 2 < length && source[pos + 2] >= '0' &&
-            source[pos + 2] <= '9') return true;
-    if (escaped == 'x') {
-        return pos + 3 >= length || !js_c_hex_char(source[pos + 2]) ||
-            !js_c_hex_char(source[pos + 3]);
-    }
-    if (escaped == 'u') {
-        if (pos + 2 < length && source[pos + 2] == '{') {
-            size_t cursor = pos + 3;
-            uint32_t codepoint = 0;
-            if (cursor >= length || !js_c_hex_char(source[cursor])) return true;
-            while (cursor < length && js_c_hex_char(source[cursor])) {
-                codepoint = (codepoint << 4) |
-                    (uint32_t)str_hex_val(source[cursor++]);
-                if (codepoint > 0x10FFFF) return true;
-            }
-            return cursor >= length || source[cursor] != '}';
-        }
-        return pos + 5 >= length || !js_c_hex_char(source[pos + 2]) ||
-            !js_c_hex_char(source[pos + 3]) || !js_c_hex_char(source[pos + 4]) ||
-            !js_c_hex_char(source[pos + 5]);
-    }
-    return false;
-}
-
-static bool js_c_template_has_invalid_escape(const char* source, size_t length) {
-    if (!source) return false;
-    for (size_t pos = 0; pos < length; pos++) {
-        if (js_c_template_invalid_escape_at(source, length, pos)) return true;
-        // The next byte belongs to this escape.  Revisiting it would treat
-        // `\\\\1` as a legacy octal escape instead of a backslash plus `1`.
-        if (source[pos] == '\\' && pos + 1 < length) pos++;
-    }
-    return false;
 }
 
 static size_t js_c_decode_unicode_escape(const char* source, size_t length,
@@ -205,13 +95,14 @@ static size_t js_c_decode_legacy_octal_escape(const char* source,
     return digit_pos;
 }
 
-static String* js_c_decode_identifier_name(JsTranspiler* tp,
+String* js_c_decode_identifier_name(JsTranspiler* tp,
         const char* source, size_t length) {
     if (!tp || !source || !length) return NULL;
     if (!memchr(source, '\\', length)) {
         return name_pool_create_len(tp->name_pool, source, (int)length);
     }
-    char* decoded = (char*)pool_alloc(tp->pool, length + 1);
+    char local[128];
+    char* decoded = length <= sizeof(local) ? local : (char*)pool_alloc(tp->pool, length);
     if (!decoded) return NULL;
     size_t out = 0;
     for (size_t pos = 0; pos < length;) {
@@ -219,33 +110,21 @@ static String* js_c_decode_identifier_name(JsTranspiler* tp,
             decoded[out++] = source[pos++];
             continue;
         }
-        char utf8[4] = {};
         size_t escape_pos = pos + 1;
         size_t written = js_c_decode_unicode_escape(source, length,
-            &escape_pos, utf8);
+            &escape_pos, decoded + out);
         if (!written) return NULL;
-        for (size_t i = 0; i < written; i++) decoded[out++] = utf8[i];
+        out += written;
         pos = escape_pos + 1;
     }
     return name_pool_create_len(tp->name_pool, decoded, (int)out);
 }
 
-// JavaScript has no `\a` escape; the shared C set would decode it to BEL.
-#define js_decode_escape_char escape_decode_js_char
-#define js_template_hex_char js_c_hex_char
-#define js_template_has_invalid_escape js_c_template_has_invalid_escape
-#define wtf8_encode utf8_encode_wtf8
-#define js_decode_unicode_escape js_c_decode_unicode_escape
-#define utf8_encode utf8_encode
-#define js_is_octal_digit js_c_is_octal_digit
-#define js_decode_legacy_octal_escape js_c_decode_legacy_octal_escape
-#define js_decode_identifier_name js_c_decode_identifier_name
-static JsAstNode* js_alloc_ast_node(JsTranspiler* tp,
-        JsAstNodeType node_type, SourceSpan span, size_t size) {
+JsAstNode* alloc_js_ast_node_span(JsTranspiler* tp, JsAstNodeType node_type,
+        SourceSpan span, size_t size) {
     JsAstNode* ast_node = (JsAstNode*)pool_alloc(tp->pool, size);
     memset(ast_node, 0, size);
-    ast_node->node_type = node_type;
-    ast_node->source_span = span;
+    ast_init_node(ast_node, node_type, span);
     if (node_type == AST_NODE_LITERAL && size >= sizeof(JsLiteralNode)) {
         // Synthesized literals share this allocator; only admitted runtime
         // literals receive a cache slot from build_js_literal_from_source.
@@ -254,20 +133,14 @@ static JsAstNode* js_alloc_ast_node(JsTranspiler* tp,
     return ast_node;
 }
 
-JsAstNode* alloc_js_ast_node_span(JsTranspiler* tp, JsAstNodeType node_type,
-        SourceSpan span, size_t size) {
-    return js_alloc_ast_node(tp, node_type, span, size);
-}
-
-JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
+JsAstNode* build_js_literal_from_source(JsTranspiler* tp, JsTokenKind kind,
         StrView source, SourceSpan span) {
     JsLiteralNode* literal = (JsLiteralNode*)alloc_js_ast_node_span(tp,
         AST_NODE_LITERAL, span, sizeof(JsLiteralNode));
 
-    if (strcmp(node_type, "number") == 0) {
+    if (kind == JS_TOK_NUMBER || kind == JS_TOK_BIGINT) {
         literal->literal_type = AST_LITERAL_NUMBER;
-        // Check if source text ends with 'n' (BigInt literal)
-        literal->is_bigint = (source.length > 0 && source.str[source.length - 1] == 'n');
+        literal->is_bigint = kind == JS_TOK_BIGINT;
         // Check if source text contains '.' or 'e'/'E' (fractional/scientific hint)
         literal->has_decimal = false;
         for (size_t i = 0; i < source.length; i++) {
@@ -323,7 +196,7 @@ JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
         if (literal->is_bigint) {
             literal->runtime_literal_slot = tp->runtime_literal_count++;
         }
-    } else if (strcmp(node_type, "string") == 0) {
+    } else if (kind == JS_TOK_STRING) {
         literal->literal_type = AST_LITERAL_STRING;
         // Remove quotes and handle escape sequences
         if (source.length >= 2) {
@@ -356,7 +229,7 @@ JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
                                     char hex[7] = {0};
                                     memcpy(hex, src + hex_start, hex_len);
                                     uint32_t cp = (uint32_t)strtoul(hex, NULL, 16);
-                                    out += wtf8_encode(cp, temp_str + out);
+                                    out += utf8_encode_wtf8(cp, temp_str + out);
                                     i = hex_end; // skip past closing }
                                 } else {
                                     temp_str[out++] = src[i]; // keep as-is
@@ -364,7 +237,7 @@ JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
                             } else if (i + 5 < content_len) {
                                 // \uXXXX — handles surrogate pairs
                                 size_t ui = i + 1; // points at 'u'
-                                out += js_decode_unicode_escape(src, content_len, &ui, temp_str + out);
+                                out += js_c_decode_unicode_escape(src, content_len, &ui, temp_str + out);
                                 i = ui; // skip past consumed chars
                             } else {
                                 temp_str[out++] = src[i]; // keep as-is
@@ -393,9 +266,9 @@ JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
                                        ((unsigned char)src[i + 3] == 0xA8 ||
                                         (unsigned char)src[i + 3] == 0xA9)) {
                                 i += 3; // skip over \<LS> or \<PS>
-                            } else if (js_is_octal_digit(next)) {
+                            } else if (js_c_is_octal_digit(next)) {
                                 uint32_t code = 0;
-                                size_t end_pos = js_decode_legacy_octal_escape(src, content_len, i, &code);
+                                size_t end_pos = js_c_decode_legacy_octal_escape(src, content_len, i, &code);
                                 if (code <= 0x7F) {
                                     temp_str[out++] = (char)code;
                                 } else if (out + 2 < content_len + 1) {
@@ -403,7 +276,8 @@ JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
                                 }
                                 i = end_pos;
                             } else {
-                                temp_str[out++] = js_decode_escape_char(next);
+                                // JavaScript treats \a as the identity escape 'a', never BEL.
+                                temp_str[out++] = escape_decode_js_char(next);
                                 i++; // skip the escaped char
                             }
                         }
@@ -422,17 +296,15 @@ JsAstNode* build_js_literal_from_source(JsTranspiler* tp, const char* node_type,
         }
         literal->type = &TYPE_STRING;
         literal->runtime_literal_slot = tp->runtime_literal_count++;
-    } else if (strcmp(node_type, "true") == 0) {
+    } else if (kind == JS_TOK_TRUE || kind == JS_TOK_FALSE) {
         literal->literal_type = AST_LITERAL_BOOLEAN;
-        literal->value.boolean_value = true;
+        literal->value.boolean_value = kind == JS_TOK_TRUE;
         literal->type = &TYPE_BOOL;
-    } else if (strcmp(node_type, "false") == 0) {
-        literal->literal_type = AST_LITERAL_BOOLEAN;
-        literal->value.boolean_value = false;
-        literal->type = &TYPE_BOOL;
-    } else if (strcmp(node_type, "null") == 0) {
+    } else if (kind == JS_TOK_NULL) {
         literal->literal_type = AST_LITERAL_NULL;
         literal->type = &TYPE_NULL;
+    } else {
+        return NULL;
     }
 
     return (JsAstNode*)literal;
@@ -448,7 +320,7 @@ JsAstNode* build_js_identifier_from_source(JsTranspiler* tp, StrView source,
         return NULL;
     }
 
-    identifier->name = js_decode_identifier_name(tp, source.str, (int)source.length);
+    identifier->name = js_c_decode_identifier_name(tp, source.str, (int)source.length);
 
     if (!identifier->name) {
         log_error("Failed to create identifier name");
@@ -567,10 +439,10 @@ JsAstNode* build_js_binary_from_children(JsTranspiler* tp, SourceSpan span,
         JsOperator op, JsAstNode* left, JsAstNode* right) {
     JsBinaryNode* binary = (JsBinaryNode*)alloc_js_ast_node_span(tp,
         AST_NODE_BINARY, span, sizeof(JsBinaryNode));
-    binary->left = left;
-    binary->right = right;
-    binary->op = op;
-    refresh_js_binary_type(tp, binary);
+    ast_init_binary(binary, op, left, right);
+    // unaries and declaration initializers can inspect this provisional type.
+    // only the bound result contributes to the type census.
+    refresh_js_binary_type(NULL, binary);
 
     return (JsAstNode*)binary;
 }
@@ -580,8 +452,7 @@ JsAstNode* build_js_unary_from_child(JsTranspiler* tp, SourceSpan span,
         JsOperator op, JsAstNode* operand, bool prefix) {
     JsUnaryNode* unary = (JsUnaryNode*)alloc_js_ast_node_span(tp,
         AST_NODE_UNARY, span, sizeof(JsUnaryNode));
-    unary->operand = operand;
-    unary->op = op;
+    ast_init_unary(unary, op, operand);
     unary->prefix = prefix;
 
     refresh_js_unary_type(tp, unary);
@@ -628,32 +499,11 @@ void refresh_js_unary_type(JsTranspiler* tp, JsUnaryNode* unary) {
 
 // build a call from parser-owned callee and argument-list children
 JsAstNode* build_js_call_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* callee, JsAstNode* arguments, bool optional) {
-    if (!callee) {
-        log_error("JavaScript call has no callee");
-        return NULL;
-    }
-    JsCallNode* call = (JsCallNode*)alloc_js_ast_node_span(tp,
-        AST_NODE_CALL_EXPR, span, sizeof(JsCallNode));
-    call->callee = callee;
-    call->arguments = arguments;
+        JsAstNodeType kind, JsAstNode* callee, JsAstNode* arguments, bool optional) {
+    if (!callee) return NULL;
+    JsCallNode* call = (JsCallNode*)alloc_js_ast_node_span(tp, kind, span, sizeof(JsCallNode));
+    ast_init_call(call, callee, arguments);
     call->optional = optional;
-    (void)ast_plan_call_shape(call);
-    call->type = js_set_type_any(tp, ANY_JS_CALL);
-    return (JsAstNode*)call;
-}
-
-// build a constructor call from parser-owned callee and argument children
-JsAstNode* build_js_new_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* callee, JsAstNode* arguments) {
-    if (!callee) {
-        log_error("JavaScript new expression has no constructor");
-        return NULL;
-    }
-    JsCallNode* call = (JsCallNode*)alloc_js_ast_node_span(tp,
-        AST_NODE_NEW_EXPR, span, sizeof(JsCallNode));
-    call->callee = callee;
-    call->arguments = arguments;
     (void)ast_plan_call_shape(call);
     call->type = js_set_type_any(tp, ANY_JS_CALL);
     return (JsAstNode*)call;
@@ -688,9 +538,7 @@ JsAstNode* build_js_regex_from_source(JsTranspiler* tp, StrView source,
 
 static String* js_template_cooked_string(JsTranspiler* tp,
         const char* source, size_t length) {
-    if (!tp || !source || js_template_has_invalid_escape(source, length)) {
-        return NULL;
-    }
+    if (!tp || !source) return NULL;
     char* cooked = (char*)pool_alloc(tp->pool, length + 1);
     if (!cooked) return NULL;
     size_t out = 0;
@@ -717,41 +565,30 @@ static String* js_template_cooked_string(JsTranspiler* tp,
             i += 4;
             continue;
         }
-        if (escaped == 'x' && i + 3 < length &&
-                js_template_hex_char(source[i + 2]) &&
-                js_template_hex_char(source[i + 3])) {
-            int value = (str_hex_val(source[i + 2]) << 4) |
-                str_hex_val(source[i + 3]);
+        // invalid escapes leave tagged templates with a raw quasi and no cooked value.
+        if (escaped >= '1' && escaped <= '9') return NULL;
+        if (escaped == '0' && i + 2 < length &&
+                source[i + 2] >= '0' && source[i + 2] <= '9') return NULL;
+        if (escaped == 'x') {
+            if (i + 3 >= length || !js_c_hex_char(source[i + 2]) ||
+                    !js_c_hex_char(source[i + 3])) return NULL;
+            int value = (str_hex_val(source[i + 2]) << 4) | str_hex_val(source[i + 3]);
             out += utf8_encode((uint32_t)value, cooked + out);
             i += 4;
             continue;
         }
-        if (escaped == 'u' && i + 2 < length && source[i + 2] == '{') {
-            size_t end = i + 3;
-            uint32_t value = 0;
-            while (end < length && source[end] != '}') {
-                value = (value << 4) |
-                    (uint32_t)str_hex_val(source[end]);
-                end++;
-            }
-            out += wtf8_encode(value, cooked + out);
-            i = end < length ? end + 1 : length;
+        if (escaped == 'u') {
+            // template cooking preserves individual fixed-width UTF-16 code units.
+            size_t end = i + 2 < length && source[i + 2] != '{' && length - i > 6
+                ? i + 6 : length;
+            size_t cursor = i + 1;
+            size_t written = js_c_decode_unicode_escape(source, end, &cursor, cooked + out);
+            if (!written) return NULL;
+            out += written;
+            i = cursor + 1;
             continue;
         }
-        if (escaped == 'u' && i + 5 < length &&
-                js_template_hex_char(source[i + 2]) &&
-                js_template_hex_char(source[i + 3]) &&
-                js_template_hex_char(source[i + 4]) &&
-                js_template_hex_char(source[i + 5])) {
-            uint32_t value = (uint32_t)str_hex_val(source[i + 2]);
-            value = (value << 4) | (uint32_t)str_hex_val(source[i + 3]);
-            value = (value << 4) | (uint32_t)str_hex_val(source[i + 4]);
-            value = (value << 4) | (uint32_t)str_hex_val(source[i + 5]);
-            out += wtf8_encode(value, cooked + out);
-            i += 6;
-            continue;
-        }
-        cooked[out++] = js_decode_escape_char(escaped);
+        cooked[out++] = escape_decode_js_char(escaped);
         i += 2;
     }
     return name_pool_create_len(tp->name_pool, cooked, (int)out);
@@ -1016,7 +853,7 @@ JsAstNode* build_js_conditional_from_children(JsTranspiler* tp,
     conditional->test = test;
     conditional->consequent = consequent;
     conditional->alternate = alternate;
-    refresh_js_conditional_type(tp, conditional);
+    refresh_js_conditional_type(NULL, conditional);
     return (JsAstNode*)conditional;
 }
 
@@ -1150,7 +987,7 @@ JsAstNode* build_js_object_from_list(JsTranspiler* tp, SourceSpan span,
 
 // build a variable declarator from parser-owned binding and initializer nodes
 JsAstNode* build_js_declarator_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* id, JsAstNode* init) {
+        JsAstNode* id, JsAstNode* init, Type* declared_type) {
     if (!id) {
         log_error("JavaScript declarator has no binding pattern");
         return NULL;
@@ -1163,20 +1000,8 @@ JsAstNode* build_js_declarator_from_children(JsTranspiler* tp, SourceSpan span,
     declarator->init = init;
     // An initializer with an unset derived type must remain unset; the
     // reference builder distinguishes it from a declaration without init.
-    declarator->type = init ? init->type : &TYPE_NULL;
-    return (JsAstNode*)declarator;
-}
-
-JsAstNode* build_js_declarator_with_type_from_children(JsTranspiler* tp,
-        SourceSpan span, JsAstNode* id, Type* declared_type,
-        JsAstNode* init) {
-    if (!declared_type) return build_js_declarator_from_children(tp, span, id, init);
-    JsVariableDeclaratorNode* declarator =
-        (JsVariableDeclaratorNode*)build_js_declarator_from_children(tp, span,
-            id, init);
-    if (!declarator) return NULL;
     declarator->declared_type = declared_type;
-    if (!init) declarator->type = declared_type;
+    declarator->type = init ? init->type : (declared_type ? declared_type : &TYPE_NULL);
     return (JsAstNode*)declarator;
 }
 
@@ -1195,7 +1020,7 @@ JsAstNode* build_js_variable_declaration_from_list(JsTranspiler* tp,
 
 // build a block from parser-owned statement children
 JsAstNode* build_js_block_from_list(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* statements, uint32_t length) {
+        JsAstNode* statements) {
     JsBlockNode* block = (JsBlockNode*)alloc_js_ast_node_span(tp,
         AST_NODE_BLOCK, span, sizeof(JsBlockNode));
     block->statements = statements;
@@ -1212,8 +1037,7 @@ JsAstNode* build_js_statement_block_from_object(JsTranspiler* tp,
         return NULL;
     }
     JsObjectNode* object_node = (JsObjectNode*)object;
-    JsAstNode* statements = NULL;
-    JsAstNode* previous = NULL;
+    AstChain statements;
     for (JsAstNode* item = object_node->properties; item;
             item = (JsAstNode*)item->next) {
         if (item->node_type != AST_NODE_PROPERTY) return NULL;
@@ -1228,11 +1052,9 @@ JsAstNode* build_js_statement_block_from_object(JsTranspiler* tp,
         JsAstNode* labeled = build_js_labeled_from_child(tp,
             property->source_span, label, expression);
         if (!labeled) return NULL;
-        if (!previous) statements = labeled;
-        else previous->next = labeled;
-        previous = labeled;
+        statements.append(labeled);
     }
-    return build_js_block_from_list(tp, span, statements, 0);
+    return build_js_block_from_list(tp, span, statements.head);
 }
 
 // build an if statement from parser-owned condition and branch nodes
@@ -1253,41 +1075,17 @@ JsAstNode* build_js_if_from_children(JsTranspiler* tp, SourceSpan span,
 
 // build a while statement from parser-owned condition/body nodes
 JsAstNode* build_js_while_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* test, JsAstNode* body) {
-    if (!test) {
-        log_error("JavaScript while statement is missing its condition");
-        return NULL;
-    }
+        LoopForm form, JsAstNode* test, JsAstNode* body) {
+    if (!test) return NULL;
     JsWhileNode* loop = (JsWhileNode*)alloc_js_ast_node_span(tp,
         AST_NODE_LOOP, span, sizeof(JsWhileNode));
-    loop->form = LOOP_FORM_WHILE;
+    loop->form = form;
     loop->test = test;
     loop->body = body;
-    // while statements do not own a header scope; only their body can create
-    // a lexical environment, matching the reference AST builder.
-    loop->vars = NULL;
     loop->type = &TYPE_NULL;
     return (JsAstNode*)loop;
 }
 
-// build a do/while statement from parser-owned body/test nodes
-JsAstNode* build_js_do_while_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* body, JsAstNode* test) {
-    if (!test) {
-        log_error("JavaScript do/while statement is missing its condition");
-        return NULL;
-    }
-    JsDoWhileNode* loop = (JsDoWhileNode*)alloc_js_ast_node_span(tp,
-        AST_NODE_LOOP, span, sizeof(JsDoWhileNode));
-    loop->form = LOOP_FORM_DO_WHILE;
-    loop->test = test;
-    loop->body = body;
-    loop->vars = NULL;
-    loop->type = &TYPE_NULL;
-    return (JsAstNode*)loop;
-}
-
-// build return/throw control nodes from an optional parser-owned child
 JsAstNode* build_js_return_from_child(JsTranspiler* tp, SourceSpan span,
         JsAstNode* argument) {
     JsReturnNode* result = (JsReturnNode*)alloc_js_ast_node_span(tp,
@@ -1315,8 +1113,8 @@ JsAstNode* build_js_break_continue(JsTranspiler* tp, SourceSpan span,
     JsBreakContinueNode* result = (JsBreakContinueNode*)alloc_js_ast_node_span(
         tp, is_continue ? AST_NODE_CONTINUE_STAM :
             AST_NODE_BREAK_STAM, span, sizeof(JsBreakContinueNode));
-    String* name = label.length ? name_pool_create_len(tp->name_pool,
-        label.str, (int)label.length) : NULL;
+    String* name = label.length ? js_c_decode_identifier_name(tp, label.str, label.length) : NULL;
+    if (label.length && !name) return NULL;
     result->label = name ? name->chars : NULL;
     result->label_len = name ? (int)name->len : 0;
     result->type = &TYPE_NULL;
@@ -1330,8 +1128,7 @@ JsAstNode* build_js_labeled_from_child(JsTranspiler* tp, SourceSpan span,
         log_error("JavaScript labeled statement has no label");
         return NULL;
     }
-    String* name = name_pool_create_len(tp->name_pool, label.str,
-        (int)label.length);
+    String* name = js_c_decode_identifier_name(tp, label.str, label.length);
     if (!name) return NULL;
     JsLabeledStatementNode* result =
         (JsLabeledStatementNode*)alloc_js_ast_node_span(tp,
@@ -1375,186 +1172,48 @@ JsAstNode* build_js_expression_statement_from_child(JsTranspiler* tp,
     return (JsAstNode*)statement;
 }
 
-// build a parameter while preserving the runtime's plain-binding shape for
-// unannotated parameters and its assignment/rest nodes for richer forms.
-JsAstNode* build_js_parameter_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* pattern, JsAstNode* default_value, bool optional, bool rest) {
-    if (!pattern || (rest && default_value)) {
-        log_error("JavaScript parameter has invalid children");
-        return NULL;
-    }
-    JsAstNode* parameter = pattern;
-    if (rest) {
-        JsSpreadElementNode* rest_node = (JsSpreadElementNode*)
-            alloc_js_ast_node_span(tp, AST_NODE_REST_ELEMENT, span,
-                sizeof(JsSpreadElementNode));
-        rest_node->argument = pattern;
-        rest_node->type = &TYPE_ARRAY;
-        parameter = (JsAstNode*)rest_node;
-    } else if (default_value) {
-        JsAssignmentPatternNode* assignment = (JsAssignmentPatternNode*)
-            alloc_js_ast_node_span(tp, AST_NODE_ASSIGN_PATTERN, span,
-                sizeof(JsAssignmentPatternNode));
-        assignment->left = pattern;
-        assignment->right = default_value;
-        assignment->op = (JsOperator)0;
-        assignment->type = js_set_type_any(tp, ANY_DECOMPOSE);
-        parameter = (JsAstNode*)assignment;
-    }
-    if (optional && parameter->node_type == AST_NODE_IDENT) {
-        // JS has no optional parameter marker; TS annotations are handled by
-        // the TypeScript reduction lane before this constructor is called.
-        parameter->type = js_set_type_any(tp, ANY_OPEN_PARAM);
-    }
-    return parameter;
-}
-
-JsAstNode* build_js_parameter_with_type_from_children(JsTranspiler* tp,
-        SourceSpan span, JsAstNode* pattern, Type* declared_type,
-        JsAstNode* default_value, bool optional, bool rest) {
-    if (!declared_type) return build_js_parameter_from_children(tp, span, pattern,
-        default_value, optional, rest);
-    if (!pattern || (rest && default_value)) {
-        log_error("JavaScript TypeScript parameter has invalid children");
-        return NULL;
-    }
-    JsAstNode* parameter_pattern = pattern;
-    if (rest) {
-        JsSpreadElementNode* rest_node = (JsSpreadElementNode*)
-            alloc_js_ast_node_span(tp, AST_NODE_REST_ELEMENT, span,
-                sizeof(JsSpreadElementNode));
-        rest_node->argument = pattern;
-        rest_node->type = &TYPE_ARRAY;
-        parameter_pattern = (JsAstNode*)rest_node;
-    }
-    TsParameterNode* parameter = (TsParameterNode*)alloc_js_ast_node_span(tp,
-        (JsAstNodeType)TS_AST_NODE_PARAMETER, span, sizeof(TsParameterNode));
-    parameter->pattern = parameter_pattern;
-    parameter->declared_type = declared_type;
-    parameter->default_value = default_value;
-    parameter->optional = optional;
-    parameter->type = js_set_type_any(tp, ANY_OPEN_PARAM);
-    return (JsAstNode*)parameter;
-}
-
-JsAstNode* build_js_type_expression_from_children(JsTranspiler* tp,
-        SourceSpan span, JsAstNode* inner, JsAstNode* target_type,
-        bool satisfies, bool assertion) {
-    if (!inner || !target_type) {
-        log_error("JavaScript TypeScript expression has invalid children");
-        return NULL;
-    }
-    // Assertions and satisfies are erased at construction time. Keeping a
-    // runtime wrapper forced the retired TS post-pass to walk every JS node.
-    target_type->source_span = (SourceSpan){0, 0};
-    (void)tp;
-    (void)span;
-    (void)satisfies;
-    (void)assertion;
-    return inner;
-}
-
-JsAstNode* build_js_non_null_from_child(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* inner) {
-    if (!inner) {
-        log_error("JavaScript non-null expression has no operand");
-        return NULL;
-    }
-    // Non-null assertions are type-only and have no JavaScript runtime form.
-    (void)tp;
-    (void)span;
-    return inner;
-}
-
-static bool js_ast_string_is_use_strict(JsAstNode* node) {
-    if (!node || node->node_type != AST_NODE_LITERAL) return false;
-    JsLiteralNode* literal = (JsLiteralNode*)node;
-    String* value = literal->literal_type == AST_LITERAL_STRING
-        ? literal->value.string_value : NULL;
-    return value && value->len == 10 &&
-        memcmp(value->chars, "use strict", 10) == 0;
-}
-
-bool js_ast_statement_list_has_use_strict_directive(JsAstNode* statements) {
-    for (JsAstNode* statement = statements; statement;
-            statement = statement->next) {
+// a cooked string alone cannot establish a directive. match each raw token
+// against the retained statement to detect grouping and erased empty statements.
+bool js_ast_has_use_strict_directive(JsTranspiler* tp, JsAstNode* statements, uint32_t start) {
+    if (!tp || !tp->source || !statements) return false;
+    for (JsAstNode* statement = statements; statement; statement = statement->next) {
         JsLiteralNode* literal = js_ast_statement_string_literal(statement);
         if (!literal) return false;
-        if (js_ast_string_is_use_strict((JsAstNode*)literal)) return true;
-    }
-    return false;
-}
-
-bool js_ast_body_has_use_strict_directive(JsAstNode* body) {
-    if (!body || body->node_type != AST_NODE_BLOCK) return false;
-    return js_ast_statement_list_has_use_strict_directive(
-        ((JsBlockNode*)body)->statements);
-}
-
-bool js_ast_body_has_use_strict_directive_source(JsTranspiler* tp,
-        JsAstNode* body) {
-    if (!js_ast_body_has_use_strict_directive(body)) return false;
-    if (!tp || !tp->source || !body || !((JsBlockNode*)body)->statements) {
-        return false;
-    }
-    JsAstNode* first = ((JsBlockNode*)body)->statements;
-    size_t pos = body->source_span.start_byte + 1;
-    size_t end = first->source_span.start_byte;
-    if (end > tp->source_length) end = tp->source_length;
-    while (pos < end) {
-        while (pos < end && (tp->source[pos] == ' ' ||
-                tp->source[pos] == '\t' || tp->source[pos] == '\r' ||
-                tp->source[pos] == '\n')) pos++;
-        if (pos >= end) break;
-        if (tp->source[pos] == '/' && pos + 1 < end &&
-                tp->source[pos + 1] == '/') {
-            pos += 2;
-            while (pos < end && tp->source[pos] != '\r' &&
-                    tp->source[pos] != '\n') pos++;
-            continue;
+        SourceSpan span = literal->source_span;
+        if (span.start_byte < start || span.end_byte <= span.start_byte ||
+                span.end_byte > tp->source_length ||
+                span.start_byte != statement->source_span.start_byte) return false;
+        if (start < span.start_byte) {
+            JsLexer lexer;
+            js_lexer_init(&lexer, tp->source, tp->source_length);
+            lexer.offset = start;
+            JsToken next = js_lexer_next(&lexer);
+            if (!start && next.kind == JS_TOK_HASHBANG) next = js_lexer_next(&lexer);
+            if (next.span.start_byte != span.start_byte) return false;
         }
-        if (tp->source[pos] == '/' && pos + 1 < end &&
-                tp->source[pos + 1] == '*') {
-            pos += 2;
-            while (pos + 1 < end && !(tp->source[pos] == '*' &&
-                    tp->source[pos + 1] == '/')) pos++;
-            if (pos + 1 < end) pos += 2;
-            continue;
-        }
-        return tp->source[pos] != ';';
-    }
-    // The cooked value alone is insufficient here: escaped characters and
-    // line continuations are valid directives, but are not the exact Use
-    // Strict Directive spelling required by the directive-prologue grammar.
-    JsAstNode* statement = first;
-    while (statement) {
-        if (statement->node_type != AST_NODE_EXPR_STMT) return false;
-        JsExpressionStatementNode* expression_statement =
-            (JsExpressionStatementNode*)statement;
-        JsAstNode* expression = expression_statement->expression;
-        if (!expression || expression->node_type != AST_NODE_LITERAL ||
-                ((JsLiteralNode*)expression)->literal_type != AST_LITERAL_STRING) {
-            return false;
-        }
-        SourceSpan expression_span = expression->source_span;
-        if (expression_span.end_byte <= expression_span.start_byte ||
-                expression_span.end_byte > tp->source_length) return false;
-        size_t expression_length = expression_span.end_byte -
-            expression_span.start_byte;
-        const char* raw = tp->source + expression_span.start_byte;
-        if (expression_length == 12 &&
-                (raw[0] == '\'' || raw[0] == '"') &&
-                raw[11] == raw[0] &&
-                memcmp(raw + 1, "use strict", 10) == 0) {
+        const char* raw = tp->source + span.start_byte;
+        if (span.end_byte - span.start_byte == 12 && raw[11] == raw[0] &&
+                (raw[0] == '\'' || raw[0] == '"') && memcmp(raw + 1, "use strict", 10) == 0)
             return true;
-        }
-        statement = statement->next;
+        start = statement->source_span.end_byte;
     }
     return false;
 }
 
-// build a function from parser-owned children after the body has reduced.
-static JsAstNode* build_js_function_from_children_common(
+// methods already embed the function payload. initialize it in its final home.
+static void js_init_function(JsTranspiler* tp, JsFunctionNode* function,
+        JsAstNode* params, JsAstNode* body, bool async, bool generator) {
+    function->type = &TYPE_FUNC;
+    function->params = params;
+    function->body = body;
+    function->is_async = async;
+    function->is_generator = generator;
+    function->has_use_strict_directive = body->node_type == AST_NODE_BLOCK &&
+        js_ast_has_use_strict_directive(tp, ((JsBlockNode*)body)->statements,
+            body->source_span.start_byte + 1);
+}
+
+JsAstNode* build_js_function_from_children(
         JsTranspiler* tp, SourceSpan span, JsAstNode* name, JsAstNode* params,
         JsAstNode* body, Type* return_type, bool async, bool generator,
         bool declaration, bool arrow) {
@@ -1567,65 +1226,14 @@ static JsAstNode* build_js_function_from_children_common(
             AST_NODE_FUNC_EXPR);
     JsFunctionNode* function = (JsFunctionNode*)alloc_js_ast_node_span(tp,
         node_type, span, sizeof(JsFunctionNode));
-    function->type = &TYPE_FUNC;
-    function->params = params;
-    function->body = body;
+    js_init_function(tp, function, params, body, async, generator);
     function->is_arrow = arrow;
-    function->is_async = async;
-    function->is_generator = generator;
-    function->has_use_strict_directive =
-        js_ast_body_has_use_strict_directive_source(tp, body);
     function->name = name ? ((JsIdentifierNode*)name)->name : NULL;
     function->declared_return_type = return_type;
 
     return (JsAstNode*)function;
 }
 
-JsAstNode* build_js_function_from_children(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* name, JsAstNode* params, JsAstNode* body, bool async,
-        bool generator, bool declaration, bool arrow) {
-    return build_js_function_from_children_common(tp, span, name, params, body,
-        NULL, async, generator, declaration, arrow);
-}
-
-JsAstNode* build_js_function_with_return_type_from_children(
-        JsTranspiler* tp, SourceSpan span, JsAstNode* name, JsAstNode* params,
-        JsAstNode* body, Type* return_type, bool async, bool generator,
-        bool declaration, bool arrow) {
-    return build_js_function_from_children_common(tp, span, name, params, body,
-        return_type, async, generator, declaration, arrow);
-}
-
-// transfer the parsed function payload into its owning method node.
-static void js_method_adopt_function_payload(JsMethodDefinitionNode* method, JsAstNode* value) {
-    if (!method) return;
-    if (!value || (value->node_type != AST_NODE_FUNC_EXPR &&
-                   value->node_type != AST_NODE_FUNC &&
-                   value->node_type != AST_NODE_ARROW_FUNC)) {
-        return;
-    }
-    JsFunctionNode* fn = (JsFunctionNode*)value;
-    method->name = fn->name;
-    method->params = fn->params;
-    method->body = fn->body;
-    method->vars = fn->vars;
-    method->captures = fn->captures;
-    method->is_arrow = fn->is_arrow;
-    method->is_async = fn->is_async;
-    method->is_generator = fn->is_generator;
-    method->has_use_strict_directive = fn->has_use_strict_directive;
-    method->declared_return_type = fn->declared_return_type;
-    method->type = fn->type;
-}
-
-// build a class body from parser-owned member nodes
-// A class body is a block of member definitions and carries the same node.
-JsAstNode* build_js_class_body_from_list(JsTranspiler* tp, SourceSpan span,
-        JsAstNode* members, uint32_t length) {
-    return build_js_block_from_list(tp, span, members, length);
-}
-
-// build a class method from its key, parameter, and body reductions
 static String* js_computed_method_name_from_source(JsTranspiler* tp,
         SourceSpan method_span, SourceSpan key_span) {
     if (!tp || !tp->source || key_span.start_byte < method_span.start_byte ||
@@ -1647,20 +1255,13 @@ JsAstNode* build_js_method_from_children(JsTranspiler* tp, SourceSpan span,
         log_error("JavaScript class method has invalid children");
         return NULL;
     }
-    JsAstNode* function = build_js_function_from_children(tp, span, NULL,
-        params, body, (flags & JS_REDUCTION_FLAG_ASYNC) != 0,
-        (flags & JS_REDUCTION_FLAG_GENERATOR) != 0, false, false);
-    if (!function) return NULL;
-    // preserve the method name on the retained function payload for class constructors.
-    if (key->node_type == AST_NODE_IDENT) {
-        ((JsFunctionNode*)function)->name = ((JsIdentifierNode*)key)->name;
-    } else if (flags & JS_REDUCTION_FLAG_COMPUTED) {
-        ((JsFunctionNode*)function)->name =
-            js_computed_method_name_from_source(tp, span, key->source_span);
-    }
-
     JsMethodDefinitionNode* method = (JsMethodDefinitionNode*)alloc_js_ast_node_span(
         tp, AST_NODE_METHOD, span, sizeof(JsMethodDefinitionNode));
+    js_init_function(tp, method, params, body, (flags & JS_REDUCTION_FLAG_ASYNC) != 0,
+        (flags & JS_REDUCTION_FLAG_GENERATOR) != 0);
+    if (key->node_type == AST_NODE_IDENT) method->name = ((JsIdentifierNode*)key)->name;
+    else if (flags & JS_REDUCTION_FLAG_COMPUTED)
+        method->name = js_computed_method_name_from_source(tp, span, key->source_span);
     method->key = key;
     method->computed = (flags & JS_REDUCTION_FLAG_COMPUTED) != 0;
     method->static_method = (flags & JS_REDUCTION_FLAG_STATIC) != 0;
@@ -1669,7 +1270,6 @@ JsAstNode* build_js_method_from_children(JsTranspiler* tp, SourceSpan span,
         : ((flags & JS_REDUCTION_FLAG_SETTER)
             ? JsMethodDefinitionNode::JS_METHOD_SET
             : JsMethodDefinitionNode::JS_METHOD_METHOD);
-    js_method_adopt_function_payload(method, function);
     if (!method->static_method && method->kind == JsMethodDefinitionNode::JS_METHOD_METHOD &&
             key->node_type == AST_NODE_IDENT) {
         String* name = ((JsIdentifierNode*)key)->name;
@@ -1677,33 +1277,6 @@ JsAstNode* build_js_method_from_children(JsTranspiler* tp, SourceSpan span,
             method->kind = JsMethodDefinitionNode::JS_METHOD_CONSTRUCTOR;
         }
     }
-    if (method->kind == JsMethodDefinitionNode::JS_METHOD_CONSTRUCTOR &&
-            body->node_type == AST_NODE_BLOCK) {
-        JsAstNode* assignments = NULL;
-        JsAstNode* assignment_tail = NULL;
-        for (JsAstNode* parameter = params; parameter;
-                parameter = parameter->next) {
-            TsParameterNode* ts_parameter = parameter->node_type ==
-                (JsAstNodeType)TS_AST_NODE_PARAMETER
-                    ? (TsParameterNode*)parameter : NULL;
-            JsAstNode* pattern = ts_parameter ? ts_parameter->pattern : NULL;
-            if (!ts_parameter || !ts_parameter->accessibility || !pattern ||
-                    pattern->node_type != AST_NODE_IDENT) continue;
-            String* name = ((JsIdentifierNode*)pattern)->name;
-            JsAstNode* assignment = build_js_this_assignment_from_name(tp,
-                pattern->source_span, name);
-            if (!assignment) continue;
-            if (!assignments) assignments = assignment;
-            else assignment_tail->next = assignment;
-            assignment_tail = assignment;
-        }
-        if (assignments) {
-            JsBlockNode* block = (JsBlockNode*)body;
-            assignment_tail->next = block->statements;
-            block->statements = assignments;
-        }
-    }
-    method->type = &TYPE_FUNC;
     return (JsAstNode*)method;
 }
 
@@ -2100,11 +1673,9 @@ JsAstNode* build_js_object_method_from_children(JsTranspiler* tp,
         return NULL;
     }
     JsAstNode* function = build_js_function_from_children(tp, span, NULL,
-        params, body, (flags & JS_REDUCTION_FLAG_ASYNC) != 0,
+        params, body, NULL, (flags & JS_REDUCTION_FLAG_ASYNC) != 0,
         (flags & JS_REDUCTION_FLAG_GENERATOR) != 0, true, false);
     if (!function) return NULL;
-    JsFunctionNode* fn = (JsFunctionNode*)function;
-    fn->name = NULL;
     JsPropertyNode* property = (JsPropertyNode*)alloc_js_ast_node_span(tp,
         AST_NODE_PROPERTY, span, sizeof(JsPropertyNode));
     bool computed = (flags & JS_REDUCTION_FLAG_COMPUTED) != 0;
@@ -2130,42 +1701,4 @@ JsAstNode* build_js_object_method_from_children(JsTranspiler* tp,
         key->type = NULL;
     }
     return (JsAstNode*)property;
-}
-
-static JsAstNode* make_named_identifier_from_span(JsTranspiler* tp,
-        SourceSpan span, String* name) {
-    JsIdentifierNode* id = (JsIdentifierNode*)alloc_js_ast_node_span(tp,
-        AST_NODE_IDENT, span, sizeof(JsIdentifierNode));
-    id->name = name;
-    id->type = js_set_type_any(tp, ANY_OPEN_PARAM);
-    return (JsAstNode*)id;
-}
-
-JsAstNode* build_js_this_assignment_from_name(JsTranspiler* tp,
-        SourceSpan span, String* name) {
-    if (!tp || !name) return NULL;
-    String* this_name = name_pool_create_len(tp->name_pool, "this", 4);
-    JsMemberNode* member = (JsMemberNode*)alloc_js_ast_node_span(tp,
-        AST_NODE_MEMBER_EXPR, span, sizeof(JsMemberNode));
-    member->object = make_named_identifier_from_span(tp, span, this_name);
-    member->property = make_named_identifier_from_span(tp, span, name);
-    member->computed = false;
-    member->optional = false;
-    member->type = js_set_type_any(tp, ANY_JS_MEMBER);
-
-    JsAssignmentNode* assign = (JsAssignmentNode*)alloc_js_ast_node_span(tp,
-        AST_NODE_ASSIGN, span, sizeof(JsAssignmentNode));
-    assign->op = OPERATOR_ASSIGN;
-    assign->left = (JsAstNode*)member;
-    assign->right = make_named_identifier_from_span(tp, span, name);
-    assign->type = js_set_type_any(tp, ANY_STATEMENT);
-
-    JsExpressionStatementNode* expr_stmt =
-        (JsExpressionStatementNode*)alloc_js_ast_node_span(tp,
-            AST_NODE_EXPR_STMT, span,
-            sizeof(JsExpressionStatementNode));
-    expr_stmt->expression = (JsAstNode*)assign;
-    expr_stmt->type = &TYPE_NULL;
-
-    return (JsAstNode*)expr_stmt;
 }

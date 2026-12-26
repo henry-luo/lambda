@@ -2,20 +2,21 @@
 #include "js_c_ast_helpers.hpp"
 #include "../ts/ts_ast.hpp"
 #include "lib/mempool.h"
-#include "lib/arraylist.h"
+#include "lib/mem_grow.hpp"
+#include "lib/mem.h"
 
-// The direct parser reduces children before their enclosing function or block
-// exists. This pass reconstructs the binding graph from the retained AST so
-// identifier entries describe lexical reality rather than reduction order.
-
-// B.3.3.1 creates a sloppy block function's var companion at function entry,
-// but this walk validates and defines it only on reaching the block. Reads
-// resolved earlier are recorded here and re-resolved once the walk completes.
-struct JsDirectScopeFixups {
-    ArrayList* unresolved_ids;     // JsIdentifierNode* with no entry
-    ArrayList* unresolved_scopes;  // JsScope* active at each such read
-    ArrayList* annex_b_companions; // function-scope Annex B NameEntry*
+// predeclaration installs NameEntry objects. the lexical walk attaches
+// reads and writes, then each scope receives its final slot layout on exit.
+struct JsDeferredRead {
+    JsIdentifierNode* id;
+    JsScope* scope;
 };
+
+void js_release_binding_scratch(JsTranspiler* tp) {
+    mem_free(tp->direct_fixups.reads);
+    mem_free(tp->direct_fixups.companions);
+    tp->direct_fixups = {};
+}
 
 namespace {
 
@@ -39,10 +40,27 @@ static void direct_predeclare_vars(JsTranspiler* tp, JsAstNode* node);
 static void direct_predeclare_scope(JsTranspiler* tp, JsAstNode* node);
 
 static void direct_plan_scope_slots(JsTranspiler* tp, JsScope* scope) {
-    if (js_scope_plan_binding_slots(scope)) return;
+    if (name_scope_plan_binding_slots(scope)) return;
     log_error("js-direct-scope: lexical slot planning overflowed");
     if (tp) tp->has_errors = true;
 }
+
+// scope links are assigned by js_scope_create. recovery discards the builder
+// and its scratch explicitly, so no retained state depends on stack unwinding.
+struct DirectScope {
+    JsTranspiler* tp;
+    JsScope* previous;
+    JsScope* scope;
+
+    DirectScope(JsTranspiler* tp, JsScope* scope)
+        : tp(tp), previous(tp->current_scope), scope(scope) {
+        if (scope) tp->current_scope = scope;
+    }
+    ~DirectScope() {
+        if (scope) direct_plan_scope_slots(tp, scope);
+        tp->current_scope = previous;
+    }
+};
 
 static void direct_link_interp_import_binding(JsTranspiler* tp,
         String* source, String* local_name, NameEntry* entry) {
@@ -102,10 +120,15 @@ static void direct_set_identifier(JsTranspiler* tp, JsIdentifierNode* id,
         NameEntry* entry) {
     if (!id) return;
     id->entry = entry;
-    JsDirectScopeFixups* fixups = tp ? tp->direct_fixups : NULL;
-    if (!entry && fixups && tp->current_scope) {
-        arraylist_append(fixups->unresolved_ids, id);
-        arraylist_append(fixups->unresolved_scopes, tp->current_scope);
+    // B.3.3.1 can install a var companion later in the same function.
+    if (!entry && tp->current_scope) {
+        JsDirectScopeFixups& fixups = tp->direct_fixups;
+        if (!lam::mem_grow_array(&fixups.reads, &fixups.read_capacity,
+                fixups.read_count + 1, 16, MEM_CAT_TEMP)) {
+            tp->has_errors = true;
+            return;
+        }
+        fixups.reads[fixups.read_count++] = {id, tp->current_scope};
     }
     // A declaration's type describes every read only when the binding cannot
     // be reassigned. `let m = 0; m = "x"; m + 1` otherwise published FLOAT and
@@ -159,7 +182,8 @@ static void direct_walk_pattern(DirectPatternWalk walk, JsAstNode* pattern) {
         JsIdentifierNode* id = (JsIdentifierNode*)pattern;
         if (walk.mode == DIRECT_PATTERN_BIND) {
             // var bindings still pass through hoisting/conflict checks after lexical predeclaration.
-            NameEntry* entry = walk.kind == JS_VAR_VAR ? NULL : js_scope_lookup_current(walk.tp, id->name);
+            NameEntry* entry = walk.kind == JS_VAR_VAR ? NULL :
+                name_scope_lookup_name(walk.tp->current_scope, id->name);
             if (!entry) entry = js_scope_define(walk.tp, id->name,
                 walk.owner ? walk.owner : pattern, walk.kind);
             id->entry = entry;
@@ -222,39 +246,26 @@ static void direct_walk_pattern(DirectPatternWalk walk, JsAstNode* pattern) {
         direct_walk_pattern(child, ((JsSpreadElementNode*)pattern)->argument);
         break;
     }
-    case AST_NODE_ARRAY_PATTERN: {
-        for (JsAstNode* item = ((JsArrayPatternNode*)pattern)->elements;
-                item; item = item->next) {
-            DirectPatternWalk child = walk;
-            child.owner = NULL;
-            if (walk.mode == DIRECT_PATTERN_DEFINE) child.rest_binding = false;
-            direct_walk_pattern(child, item);
-        }
-        break;
-    }
+    case AST_NODE_ARRAY_PATTERN:
     case AST_NODE_MAP_PATTERN: {
-        for (JsAstNode* item = ((JsObjectPatternNode*)pattern)->properties;
-                item; item = item->next) {
-            DirectPatternWalk child = walk;
-            child.owner = NULL;
-            if (walk.mode == DIRECT_PATTERN_DEFINE) child.rest_binding = false;
-            if (item->node_type == AST_NODE_PROPERTY) {
+        walk.owner = NULL;
+        if (walk.mode == DIRECT_PATTERN_DEFINE) walk.rest_binding = false;
+        ast_visit_binding_pattern_children(pattern, [](AstNode* item, AstNode* parent, void* ctx) {
+            DirectPatternWalk child = *(DirectPatternWalk*)ctx;
+            if (parent->node_type == AST_NODE_MAP_PATTERN && item->node_type == AST_NODE_PROPERTY) {
                 JsPropertyNode* property = (JsPropertyNode*)item;
-                if (walk.mode == DIRECT_PATTERN_BIND ||
-                        walk.mode == DIRECT_PATTERN_ASSIGNMENT) {
-                    if (property->computed) direct_walk_node(walk.tp, property->key);
-                    else if (property->key && property->key->node_type ==
-                            AST_NODE_IDENT) {
+                if (child.mode == DIRECT_PATTERN_BIND || child.mode == DIRECT_PATTERN_ASSIGNMENT) {
+                    if (property->computed) direct_walk_node(child.tp, property->key);
+                    else if (property->key && property->key->node_type == AST_NODE_IDENT) {
                         JsIdentifierNode* key = (JsIdentifierNode*)property->key;
                         key->entry = NULL;
                         key->type = &TYPE_ANY;
                     }
                 }
-                direct_walk_pattern(child, property->value);
-            } else {
-                direct_walk_pattern(child, item);
+                item = property->value;
             }
-        }
+            direct_walk_pattern(child, item);
+        }, &walk);
         break;
     }
     default:
@@ -388,8 +399,14 @@ static void direct_define_function(JsTranspiler* tp, JsFunctionNode* function,
     if (outer && !outer->is_parameter) {
         lexical->annex_b_outer_binding = outer;
         // the global companion keeps its established unresolved-name path
-        if (tp->direct_fixups && var_scope->kind == SCOPE_KIND_FUNCTION) {
-            arraylist_append(tp->direct_fixups->annex_b_companions, outer);
+        if (var_scope->kind == SCOPE_KIND_FUNCTION) {
+            JsDirectScopeFixups& fixups = tp->direct_fixups;
+            if (!lam::mem_grow_array(&fixups.companions, &fixups.companion_capacity,
+                    fixups.companion_count + 1, 4, MEM_CAT_TEMP)) {
+                tp->has_errors = true;
+                return;
+            }
+            fixups.companions[fixups.companion_count++] = outer;
         }
     }
 }
@@ -499,28 +516,23 @@ static void direct_walk_function(JsTranspiler* tp, JsFunctionNode* function,
         name_scope = js_scope_create(tp, JS_SCOPE_BLOCK, parent);
         if (!name_scope) return;
         name_scope->is_function_name_scope = true;
-        js_scope_push(tp, name_scope);
+    }
+    DirectScope named(tp, name_scope);
+    if (name_scope) {
         NameEntry* self = js_scope_define_in_scope(tp, name_scope,
             function->name, (JsAstNode*)function, JS_VAR_CONST);
-        if (!self) {
-            js_scope_pop(tp);
-            return;
-        }
+        if (!self) return;
         self->is_mutable = false;
         self->is_function_name_binding = true;
         function->entry = self;
         parent = name_scope;
     }
-        JsScope* scope = js_scope_create(tp, JS_SCOPE_FUNCTION, parent);
-    if (!scope) {
-        if (name_scope) js_scope_pop(tp);
-        return;
-    }
-    scope->strict = parent ? parent->strict : tp->strict_mode;
+    JsScope* scope = js_scope_create(tp, JS_SCOPE_FUNCTION, parent);
+    if (!scope) return;
     scope->has_implicit_arguments = function->node_type != AST_NODE_ARROW_FUNC;
     if (function->has_use_strict_directive) scope->strict = true;
     function->vars = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
 
     // Parameter bindings exist while every default initializer is evaluated;
     // installing them first preserves the parameter TDZ over an outer name
@@ -545,12 +557,6 @@ static void direct_walk_function(JsTranspiler* tp, JsFunctionNode* function,
     } else {
         direct_walk_node(tp, (JsAstNode*)function->body);
     }
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
-    if (name_scope) {
-        direct_plan_scope_slots(tp, name_scope);
-        js_scope_pop(tp);
-    }
 }
 
 static void direct_walk_block(JsTranspiler* tp, JsBlockNode* block,
@@ -560,11 +566,9 @@ static void direct_walk_block(JsTranspiler* tp, JsBlockNode* block,
     if (!scope) return;
     scope->is_function_body = is_function_body;
     block->vars = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     direct_predeclare_scope(tp, block->statements);
     direct_walk_list(tp, block->statements);
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
 }
 
 static void direct_walk_variable(JsTranspiler* tp,
@@ -581,50 +585,39 @@ static void direct_walk_variable(JsTranspiler* tp,
             (JsVarKind)declaration->kind, owner, false, false);
         direct_walk_node(tp, declarator->init);
         direct_walk_pattern_defaults(tp, declarator->id);
-        // The initializer is rebuilt after bindings are attached, so refresh
-        // the declarator type using the same bottom-up result as the generic
-        // declarator walk.
         declarator->type = declarator->init ? declarator->init->type
             : &TYPE_NULL;
     }
 }
 
-static void direct_walk_if_branch(JsTranspiler* tp, JsIfNode* conditional,
+static void direct_walk_if_branch(JsTranspiler* tp,
         JsAstNode* branch, NameScope** scope_out) {
-    if (!branch) {
-        direct_walk_node(tp, branch);
-        return;
-    }
+    if (!branch) return;
     JsScope* scope = js_scope_create(tp, JS_SCOPE_BLOCK, tp->current_scope);
     if (!scope) return;
     if (scope_out) *scope_out = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     direct_predeclare_one(tp, branch);
     direct_walk_node(tp, branch);
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
-    (void)conditional;
 }
 
 static void direct_walk_for(JsTranspiler* tp, JsForNode* loop) {
     JsScope* scope = js_scope_create(tp, JS_SCOPE_BLOCK, tp->current_scope);
     if (!scope) return;
     loop->vars = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     direct_predeclare_one(tp, loop->init);
     direct_walk_node(tp, loop->init);
     direct_walk_node(tp, loop->test);
     direct_walk_node(tp, loop->update);
     direct_walk_node(tp, loop->body);
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
 }
 
 static void direct_walk_for_of(JsTranspiler* tp, JsForOfNode* loop) {
     JsScope* scope = js_scope_create(tp, JS_SCOPE_BLOCK, tp->current_scope);
     if (!scope) return;
     loop->vars = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     if (loop->left && loop->left->node_type == AST_NODE_VAR_STAM) {
         direct_walk_node(tp, loop->left);
     } else if (loop->declares_binding) {
@@ -642,8 +635,6 @@ static void direct_walk_for_of(JsTranspiler* tp, JsForOfNode* loop) {
     direct_walk_node(tp, loop->init);
     direct_walk_node(tp, loop->right);
     direct_walk_node(tp, loop->body);
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
 }
 
 static void direct_walk_catch(JsTranspiler* tp, JsCatchNode* handler) {
@@ -655,14 +646,12 @@ static void direct_walk_catch(JsTranspiler* tp, JsCatchNode* handler) {
         handler->param->node_type == AST_NODE_IDENT;
     scope->is_catch_clause = true;
     handler->vars = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     direct_bind_pattern(tp, handler->param, JS_VAR_LET, NULL, false, false);
     // Catch initializers execute in the catch environment, so resolve their
     // references after the parameter bindings are installed.
     direct_walk_pattern_defaults(tp, handler->param);
     direct_walk_node(tp, handler->body);
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
 }
 
 static void direct_walk_switch(JsTranspiler* tp, JsSwitchNode* switched) {
@@ -671,7 +660,7 @@ static void direct_walk_switch(JsTranspiler* tp, JsSwitchNode* switched) {
     if (!scope) return;
     scope->is_switch_scope = true;
     switched->vars = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     for (JsAstNode* item = switched->cases; item; item = item->next) {
         if (item->node_type != AST_NODE_MATCH_ARM) continue;
         JsSwitchCaseNode* case_node = (JsSwitchCaseNode*)item;
@@ -683,8 +672,6 @@ static void direct_walk_switch(JsTranspiler* tp, JsSwitchNode* switched) {
         direct_walk_node(tp, case_node->test);
         direct_walk_list(tp, case_node->consequent);
     }
-    direct_plan_scope_slots(tp, scope);
-    js_scope_pop(tp);
 }
 
 static void direct_walk_class(JsTranspiler* tp, JsClassNode* class_node) {
@@ -697,14 +684,14 @@ static void direct_walk_class(JsTranspiler* tp, JsClassNode* class_node) {
     // the block scope retains the enclosing this/super and variable owners.
     scope->strict = true;
     class_node->expression_scope = scope;
-    js_scope_push(tp, scope);
+    DirectScope active(tp, scope);
     if (class_node->name) {
         // Every named class has a private immutable name environment for its
         // heritage expression and methods, including class declarations.
         class_node->type = NULL;
         js_scope_define(tp, class_node->name, (JsAstNode*)class_node,
             JS_VAR_CONST);
-        NameEntry* self = js_scope_lookup_current(tp, class_node->name);
+        NameEntry* self = name_scope_lookup_name(tp->current_scope, class_node->name);
         if (self) {
             self->is_mutable = false;
             class_node->entry = self;
@@ -716,10 +703,6 @@ static void direct_walk_class(JsTranspiler* tp, JsClassNode* class_node) {
         // class bodies do not contribute an executable lexical block; method
         // scopes are children of the class-expression scope when one exists.
         direct_walk_list(tp, ((JsBlockNode*)class_node->body)->statements);
-    }
-    if (tp->current_scope != saved) {
-        direct_plan_scope_slots(tp, tp->current_scope);
-        js_scope_pop(tp);
     }
     if (class_expression) class_node->type = saved_class_type;
 }
@@ -778,7 +761,7 @@ static void direct_walk_node(JsTranspiler* tp, JsAstNode* node) {
         JsBinaryNode* binary = (JsBinaryNode*)node;
         direct_walk_node(tp, binary->left);
         direct_walk_node(tp, binary->right);
-        refresh_js_binary_type(tp, (JsBinaryNode*)node);
+        refresh_js_binary_type(tp, binary);
         break;
     }
     case AST_NODE_CONDITIONAL_EXPR: {
@@ -875,9 +858,9 @@ static void direct_walk_node(JsTranspiler* tp, JsAstNode* node) {
         direct_walk_node(tp, conditional->test);
         conditional->consequent_vars = NULL;
         conditional->alternate_vars = NULL;
-        direct_walk_if_branch(tp, conditional, conditional->consequent,
+        direct_walk_if_branch(tp, conditional->consequent,
             &conditional->consequent_vars);
-        direct_walk_if_branch(tp, conditional, conditional->alternate,
+        direct_walk_if_branch(tp, conditional->alternate,
             &conditional->alternate_vars);
         break;
     }
@@ -948,17 +931,16 @@ static void direct_walk_list(JsTranspiler* tp, JsAstNode* node) {
 // the read unresolved exactly as the in-order walk decided.
 static void direct_resolve_annex_b_reads(JsTranspiler* tp,
         JsDirectScopeFixups* fixups) {
-    if (fixups->annex_b_companions->length == 0) return;
+    if (!fixups->companion_count) return;
     JsScope* saved = tp->current_scope;
-    for (int i = 0; i < fixups->unresolved_ids->length; i++) {
-        JsIdentifierNode* id =
-            (JsIdentifierNode*)fixups->unresolved_ids->data[i];
+    for (size_t i = 0; i < fixups->read_count; i++) {
+        JsIdentifierNode* id = fixups->reads[i].id;
         if (id->entry) continue;
-        tp->current_scope = (JsScope*)fixups->unresolved_scopes->data[i];
+        tp->current_scope = fixups->reads[i].scope;
         NameEntry* entry = js_scope_lookup(tp, id->name);
         if (!entry) continue;
-        for (int j = 0; j < fixups->annex_b_companions->length; j++) {
-            if (fixups->annex_b_companions->data[j] == entry) {
+        for (size_t j = 0; j < fixups->companion_count; j++) {
+            if (fixups->companions[j] == entry) {
                 direct_set_identifier(tp, id, entry);
                 break;
             }
@@ -969,7 +951,7 @@ static void direct_resolve_annex_b_reads(JsTranspiler* tp,
 
 }  // namespace
 
-bool js_rebuild_direct_scope_graph(JsTranspiler* tp, JsAstNode* ast) {
+bool js_bind_direct_scopes(JsTranspiler* tp, JsAstNode* ast) {
     if (!tp || !ast || ast->node_type != AST_SCRIPT) return false;
     JsScope* global = js_scope_create(tp,
         tp->is_module ? JS_SCOPE_MODULE : JS_SCOPE_GLOBAL, NULL);
@@ -978,15 +960,9 @@ bool js_rebuild_direct_scope_graph(JsTranspiler* tp, JsAstNode* ast) {
     tp->global_scope = global;
     tp->current_scope = global;
     ((JsProgramNode*)ast)->global_vars = global;
-    JsDirectScopeFixups fixups = {arraylist_new(16), arraylist_new(16),
-        arraylist_new(4)};
-    tp->direct_fixups = &fixups;
     direct_walk_node(tp, ast);
-    tp->direct_fixups = NULL;
-    direct_resolve_annex_b_reads(tp, &fixups);
-    arraylist_free(fixups.unresolved_ids);
-    arraylist_free(fixups.unresolved_scopes);
-    arraylist_free(fixups.annex_b_companions);
+    direct_resolve_annex_b_reads(tp, &tp->direct_fixups);
+    js_release_binding_scratch(tp);
     direct_link_interp_export_bindings(tp);
     direct_plan_scope_slots(tp, global);
     tp->current_scope = global;

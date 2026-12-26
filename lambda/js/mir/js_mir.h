@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../js_realm.hpp"
+#include "../parser/js_parser.h"
 
 struct MvpLmdExecution;
 struct MvpLmdCode;
@@ -39,8 +40,8 @@ MvpLmdExecution* mvp_lmd_execute_with_options(const char* source, size_t length,
     double* execution_ms, const MvpLmdHost* host, const MvpLmdOptions* options);
 // formal MIR entry: the Runtime retains code and the result's original heap.
 Item mvp_lmd_execute_in_runtime(Runtime* runtime, const char* source, size_t length,
-    const char* filename, uint64_t* result_home, bool module = false,
-    const MvpLmdCode* cached_code = NULL, bool typescript = false,
+    const char* filename, uint64_t* result_home, JsParseMode mode = JS_PARSE_AUTO,
+    const MvpLmdCode* cached_code = NULL, bool namespace_result = false,
     bool native_harness = false);
 
 // standalone callers receive an ordinary Runtime owner; destroy retires its

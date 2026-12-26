@@ -1,0 +1,9 @@
+first
+second
+first
+block
+function
+second
+first
+case
+42

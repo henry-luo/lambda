@@ -7,14 +7,10 @@
 // nodes use core values now; JS-only or not-yet-merged variants stay in 1000–1499.
 typedef AstNodeType JsAstNodeType;
 
-static const JsAstNodeType JS_AST_NODE_TEMPLATE_LITERAL = (JsAstNodeType)1002;
-static const JsAstNodeType JS_AST_NODE_TEMPLATE_ELEMENT = (JsAstNodeType)1003;
-static const JsAstNodeType JS_AST_NODE_STATIC_BLOCK = (JsAstNodeType)1006;
-static const JsAstNodeType JS_AST_NODE_FINALLY_CLAUSE = (JsAstNodeType)1009;
-static const JsAstNodeType JS_AST_NODE_LABELED_STATEMENT = (JsAstNodeType)1022;
-static const JsAstNodeType JS_AST_NODE_REGEX = (JsAstNodeType)1023;
-static const JsAstNodeType JS_AST_NODE_WITH_STATEMENT = (JsAstNodeType)1026;
-static const JsAstNodeType JS_AST_NODE_TAGGED_TEMPLATE = (JsAstNodeType)1027;
+#define JS_AST_EXTENSION(name, id, ...) \
+    static const JsAstNodeType JS_AST_NODE_##name = (JsAstNodeType)id;
+#include "js_ast_extensions.def"
+#undef JS_AST_EXTENSION
 
 typedef Operator JsOperator;
 
@@ -159,17 +155,6 @@ typedef bool (*JsAstChildPredicate)(JsAstNode* child, void* ctx);
 
 // Parameter shape is source-owned: interpreter metadata and MIR planning must
 // not independently rediscover default/rest and binding-name semantics.
-struct JsAstParameterFacts {
-    int parameter_count = 0;
-    int formal_length = -1;
-    bool has_default_params = false;
-    bool has_parameter_expressions = false;
-    bool has_duplicate_param_names = false;
-    JsIdentifierNode* first_duplicate_param = NULL;
-    bool has_rest_param = false;
-    bool has_non_simple_params = false;
-};
-
 // Visit every child in source order; list-valued edges walk their ->next chain.
 void js_ast_visit_children(JsAstNode* node, JsAstChildVisit visit, void* ctx);
 // Short-circuiting variant: stops at the first child the predicate accepts.
@@ -192,7 +177,6 @@ JsAstNode* js_ast_parameter_pattern(JsAstNode* parameter);
 JsAstNode* js_ast_parameter_default_value(JsAstNode* parameter);
 // assignment elements resolve this reference before iterator/GetV effects.
 JsAstNode* js_ast_pattern_reference_target(JsAstNode* pattern);
-JsAstParameterFacts js_ast_collect_parameter_facts(JsAstNode* parameters);
 bool js_ast_has_optional_chain(JsAstNode* node);
 // parentheses change the outer expression's start without extending the inner chain.
 static inline bool js_ast_chain_continues(const JsAstNode* site, const JsAstNode* operand) {
@@ -207,19 +191,10 @@ enum JsAstObservation {
     JS_AST_OBSERVES_NEW_TARGET = 1u << 2,
     JS_AST_OBSERVES_SUPER_PROPERTY = 1u << 3,
 };
-struct JsAstFunctionFacts {
-    uint8_t observations = 0;
-    bool has_direct_eval = false;
-    // A direct eval in the body or in a nested arrow. Eval code resolves the
-    // function's `arguments` through its live environment (D8.4.3).
-    bool observes_direct_eval = false;
-    bool has_with = false;
-    bool has_direct_super_call = false;
-    uint32_t first_direct_super_call_start = 0;
-    // A super() written inside a nested arrow. It binds `this` lexically for
-    // this constructor, but at a program point no source-order scan can place.
-    bool has_lexical_super_call = false;
-};
+// validation publishes immutable definition-wide observations before indexing.
+// synthetic definitions can ask for the same result without mutating a shared tree.
+JsIdentifierNode* js_ast_analyze_definition(JsFunctionNode* function);
+JsAstFunctionFacts js_ast_definition_facts(const JsFunctionNode* function);
 // Facts intentionally stop at each semantic function boundary, except that
 // arrows contribute their lexical observations to the enclosing function.
 JsAstFunctionFacts js_ast_collect_function_facts(JsAstNode* params,

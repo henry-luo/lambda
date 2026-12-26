@@ -5,6 +5,7 @@
 #include "type_contract.hpp"
 #include "type_build.hpp"
 #include "ast_build.hpp"
+#include "ast_construct.hpp"
 #include "write_set.hpp"
 #include "parse_type_pattern.hpp"
 #include "grammar/grammar.hpp"
@@ -3529,15 +3530,10 @@ static void* alloc_ast_storage(Transpiler* tp, size_t size) {
     return (char*)bytes + sizeof(LambdaAstBuildState);
 }
 
-static void init_ast_node(AstNode* node, AstNodeType kind, SourceSpan span) {
-    node->node_type = kind;
-    node->source_span = span;
-}
-
 AstNode* alloc_ast_node_from_span(Transpiler* tp, AstNodeType node_type,
         SourceSpan span, size_t size) {
     AstNode* node = (AstNode*)alloc_ast_storage(tp, size);
-    if (node) init_ast_node(node, node_type, span);
+    if (node) ast_init_node(node, node_type, span);
     return node;
 }
 
@@ -4949,7 +4945,7 @@ static void resolve_sys_func_value(Transpiler* tp, AstNode* node, size_t allocat
 }
 
 static void init_identifier_syntax(LambdaAstIdentNode* node, SourceSpan span, String* name) {
-    init_ast_node(node, AST_NODE_IDENT, span);
+    ast_init_node(node, AST_NODE_IDENT, span);
     node->name = name;
     node->type = &TYPE_ANY;  // placeholder until the source-order lookup
     lambda_ast_build_state(node).syntax_form = LSF_IDENT;
@@ -11905,8 +11901,7 @@ static LambdaAstCallNode* build_call_syntax(Transpiler* tp, SourceSpan span,
         AstNode* function, AstNode* arguments, int arg_count, bool pipe_inject) {
     LambdaAstCallNode* call = (LambdaAstCallNode*)alloc_syntax_node(tp, AST_NODE_CALL_EXPR,
         span, sizeof(LambdaAstCallNode), LSF_CALL, 0);
-    call->function = function;
-    call->argument = arguments;
+    ast_init_call(call, function, arguments);
     lambda_ast_build_state(call).syntax_aux = (uint16_t)arg_count;
     if (pipe_inject) lambda_ast_build_state(call).syntax_flags |= LSF_CALL_PIPE_INJECT;
     return call;
@@ -16984,15 +16979,16 @@ static void syntax_detach_tail(LambdaSyntaxSink* sink, AstNode* item) {
     item->next = NULL;
 }
 
-static AstNode* syntax_append(LambdaSyntaxSink* sink, AstNode* first,
-        AstNode* item) {
-    if (!item) return first;
-    syntax_detach_tail(sink, item);
-    if (!first) return item;
-    AstNode* tail = first;
-    while (tail->next) tail = tail->next;
-    tail->next = item;
-    return first;
+static AstNode* syntax_children(LambdaSyntaxSink* sink,
+        const LambdaParseReduction* reduction, uint32_t start) {
+    AstChain list;
+    for (uint32_t i = start; i < reduction->child_count; i++) {
+        AstNode* item = syntax_child(reduction, i);
+        if (!item) continue;
+        syntax_detach_tail(sink, item);
+        list.append(item);
+    }
+    return list.head;
 }
 
 typedef struct DirectAppendTail {
@@ -17979,10 +17975,11 @@ static AstNode* syntax_prefix(LambdaSyntaxSink* sink,
     case LAMBDA_TOK_NOT:
     case LAMBDA_TOK_MINUS:
     case LAMBDA_TOK_PLUS: {
-        AstUnaryNode* unary = (AstUnaryNode*)build_operand_syntax(tp, span,
-            AST_NODE_UNARY, sizeof(AstUnaryNode), LSF_UNARY, operand);
-        unary->op = reduction->detail_token.kind == LAMBDA_TOK_NOT ? OPERATOR_NOT
+        AstUnaryNode* unary = (AstUnaryNode*)alloc_syntax_node(tp, AST_NODE_UNARY,
+            span, sizeof(AstUnaryNode), LSF_UNARY, 0);
+        Operator op = reduction->detail_token.kind == LAMBDA_TOK_NOT ? OPERATOR_NOT
             : reduction->detail_token.kind == LAMBDA_TOK_MINUS ? OPERATOR_NEG : OPERATOR_POS;
+        ast_init_unary(unary, op, operand);
         unary->op_str = direct_token_text(tp, reduction->detail_token);
         // the literal under a prefix `-` may spell a signed 2^(b-1) (`-128i8`)
         AstNode* negated = operand;
@@ -18023,10 +18020,7 @@ static AstNode* syntax_postfix(LambdaSyntaxSink* sink,
             object, syntax_member_field(sink, reduction->detail_token));
     }
     case LAMBDA_REDUCTION_FORM_INDEX: {
-        AstNode* fields = NULL;
-        for (uint32_t i = 1; i < reduction->child_count; i++) {
-            fields = syntax_append(sink, fields, syntax_child(reduction, i));
-        }
+        AstNode* fields = syntax_children(sink, reduction, 1);
         AstNode* path = direct_path_index_step(tp, span, object, fields);
         if (path) return path;
         return (AstNode*)build_field_syntax(tp, span, AST_NODE_INDEX_EXPR,
@@ -18056,10 +18050,7 @@ static AstNode* syntax_postfix(LambdaSyntaxSink* sink,
         return build_operand_syntax(tp, span, AST_NODE_UNARY,
             propagate_node_size, LSF_PROPAGATE, object);
     case LAMBDA_REDUCTION_FORM_CALL: {
-        AstNode* args = NULL;
-        for (uint32_t i = 1; i < reduction->child_count; i++) {
-            args = syntax_append(sink, args, syntax_child(reduction, i));
-        }
+        AstNode* args = syntax_children(sink, reduction, 1);
         return (AstNode*)build_call_syntax(tp, span, object, args,
             (int)reduction->child_count - 1,
             (reduction->flags & LAMBDA_REDUCTION_FLAG_PIPE_INJECT) != 0);
@@ -18276,10 +18267,7 @@ static AstNode* syntax_statement(LambdaSyntaxSink* sink,
         if (reduction->child_count != 1) return NULL;
         return (AstNode*)build_crud_syntax(tp, span, WRITE_OP_DELETE, child0, NULL);
     case LAMBDA_REDUCTION_FORM_CRUD_SEQ: {
-        AstNode* chain = NULL;
-        for (uint32_t i = 0; i < reduction->child_count; i++) {
-            chain = syntax_append(sink, chain, syntax_child(reduction, i));
-        }
+        AstNode* chain = syntax_children(sink, reduction, 0);
         AstCrudNode* node = (AstCrudNode*)alloc_syntax_node(tp,
             AST_NODE_CRUD_STAM, span, sizeof(AstCrudNode), LSF_CRUD_MARK, 0);
         node->write_op = CRUD_OP_SEQUENCE;
@@ -18439,10 +18427,7 @@ static AstNode* syntax_reduce(LambdaSyntaxSink* sink,
         if (reduction->child_count == 1 && !ast_group_child_is_declaration(child0)) {
             return build_primary_wrapper_syntax(tp, span, child0, LSF_GROUP_WRAPPER);
         }
-        AstNode* grouped = NULL;
-        for (uint32_t i = 0; i < reduction->child_count; i++) {
-            grouped = syntax_append(sink, grouped, syntax_child(reduction, i));
-        }
+        AstNode* grouped = syntax_children(sink, reduction, 0);
         AstListNode* list = (AstListNode*)alloc_syntax_node(tp, AST_NODE_LIST,
             span, sizeof(AstListNode), LSF_GROUP_LIST, 0);
         list->item = grouped;
@@ -18461,12 +18446,9 @@ static AstNode* syntax_reduce(LambdaSyntaxSink* sink,
         return (AstNode*)map;
     }
     case LAMBDA_REDUCE_ELEMENT: {
-        AstNode* children = NULL;
         bool computed = reduction->form == LAMBDA_REDUCTION_FORM_COMPUTED_ELEMENT_TAG;
         AstNode* tag_expr = computed ? syntax_child(reduction, 0) : NULL;
-        for (uint32_t i = computed ? 1 : 0; i < reduction->child_count; i++) {
-            children = syntax_append(sink, children, syntax_child(reduction, i));
-        }
+        AstNode* children = syntax_children(sink, reduction, computed ? 1 : 0);
         return build_element_syntax(tp, span, reduction->detail_token.span,
             children, tag_expr);
     }
@@ -18540,10 +18522,10 @@ static AstNode* syntax_reduce(LambdaSyntaxSink* sink,
             syntax_tail((AstNode*)node, sizeof(LambdaAstBinaryNode))[0] = replay;
             lambda_ast_build_state(node).syntax_aux = 1;
         }
-        node->left = child0;
-        node->right = syntax_child(reduction, 1);
+        Operator op;
+        if (!assign_binary_operator(reduction->detail_token.kind, &op)) return NULL;
+        ast_init_binary(node, op, child0, syntax_child(reduction, 1));
         node->op_str = direct_token_text(tp, reduction->detail_token);
-        if (!assign_binary_operator(reduction->detail_token.kind, &node->op)) return NULL;
         return (AstNode*)node;
     }
     case LAMBDA_REDUCE_POSTFIX:
