@@ -17,6 +17,22 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="phase6-jit-diagnostics"></a>
+
+## JIT diagnostics during phase 6 PDF generation — 2026-12-26
+
+**Open.** On macOS arm64 at `eb7b5aeb7`, run
+`LAMBDA_EXEC_BACKEND=jit ./lambda.exe run test/lambda/pdf/output_phase6.ls`.
+The debug host reports 12 live `eval` allocations totaling 263 bytes
+at shutdown (**D5.2.1**). With `LAMBDA_DISABLE_MIR_CACHE=1`, the debug
+and release hosts also report failures to record dependencies for
+`doc/pdf/output.ls` and the importer (**D8.5.1**). The release control
+at `e2dd141b0` reproduces the dependency diagnostic. The interpreter
+reports neither. Causes and any relationship between the two diagnostics
+are unconfirmed. Both tiers return the expected script result and identical
+PDF bytes. This is separate from [RI-377](<Radiant_Issue_Ledger (fixed).md#ri-377>).
+See `temp/ri-377/{default,debug,control}-jit.stderr`.
+
 <a id="first-timer-async-resource"></a>
 
 ## First timer in a realm could keep a collected async resource — 2026-12-26

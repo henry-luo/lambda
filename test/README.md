@@ -745,7 +745,15 @@ make layout suite=wpt-css-box                                  # one layout suit
 node test/test_run.js --target=lambda --category=baseline --exclude-test=test_js_gtest
 ```
 
-**PDF output goldens.** `PdfFileOutput.*` requires each `test/lambda/pdf/output_*.ls` PDF to match its `output_*.golden.pdf` object for object, with Flate streams compared after inflating, so zlib builds that compress differently still match. When a change to the PDF writer is intended, regenerate the PDF and accept it. For `output_phase6` the `accept` step also renders the page with poppler (`pdftoppm`, `pdfinfo`) and checks 14 pixel colours, which is the independent visual check:
+**PDF output goldens.** `PdfFileOutput.*` compares each generated PDF with its
+`output_*.golden.pdf` after inflating Flate streams. It checks page content
+exactly and compares soft-mask images at their premultiplied precision.
+For an intended paint or writer change (**D10.1.6**, **S2.6.6v3**), review
+the changed objects before accepting the output. For `output_phase6`,
+`accept` also uses Poppler (`pdfinfo`, `pdftoppm`) to verify metadata and
+sample the rendered page, including the exterior, stroke and interior of
+all four rounded corners. Run the same visual check without replacing
+the golden by using `phase6-raster` in place of `accept` and its arguments.
 
 ```bash
 ./lambda.exe run test/lambda/pdf/output_phase6.ls && python3 test/pdf_output_check.py temp/pdf_lambda_phase6.pdf accept test/lambda/pdf/output_phase6.golden.pdf phase6

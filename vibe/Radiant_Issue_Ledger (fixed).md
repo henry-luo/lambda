@@ -14,6 +14,34 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-377"></a>
+
+### RI-377 — Phase 6 PDF golden expects straight fills for a rounded border
+
+**Fixed, 2026-12-26.** The Lambda test
+`PdfFileOutput.LambdaPdfOffsetsAndImageStreamsAreValidInBothTiers`
+failed at object 4, byte 514. The [fixture](../test/html/pdf_lambda_phase6.html)
+has a 4px solid border and a 16px outer radius. Radiant `83c773b`
+switched [full boundary painting](../radiant/radiant/render_border.cpp)
+to the [shared side painter](../radiant/radiant/render_paint_boundary.cpp).
+Its stroke follows a 14px centerline radius. The previous golden drew
+four straight sides across the corners (**D10.1.6**, **S2.6.6v3**).
+
+Object 4 contained the only change beyond the existing soft-mask rounding
+allowance. The [Poppler check](../test/pdf_output_check.py) now samples
+white exterior, red border and blue fill along each corner diagonal.
+The old PDF failed at (13, 13). With the MIR cache disabled, Lambda
+`interp` and `jit` produced identical PDFs and passed all 28 samples.
+The [verified golden](../test/lambda/pdf/output_phase6.golden.pdf) has
+SHA-256 `95a93eddadcb6cef896d6098b1c0cd3dfc89177ce2d729d5b37f72864a9520d2`,
+also reproduced before the JS refactors. The renderer, fixture and
+comparison tolerances are unchanged.
+
+Run `./test/test_lambda_runtime_gtest.exe --gtest_filter='PdfFileOutput.*'`.
+Both tests passed, including all nine checker regressions.
+`make test-lambda-baseline` passed with 5,329 passes, 6 skips and zero
+failures. See `temp/ri-377/{before,after,rejected-original,verified,lambda-baseline}.log`.
+
 <a id="ri-368"></a>
 
 ### RI-368 — Standalone native failures after the StateStore link repair

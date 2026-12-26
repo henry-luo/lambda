@@ -15,19 +15,19 @@ live bindings and suspension behavior stay in place. The walker uses
 exact roots and destination-owned scalar homes (**D6.2.1–D6.2.3**,
 **D6.3.3**) and immutable plan facts (**D7.4.1**, **D8.2.4**).
 
-The uncommitted implementation is complete on the main checkout.
+The interpreter changes are in `eb7b5aeb7`.
 The release (`ccb90340b425…`) and debug builds include the consolidated
 closure factory. Both AST and MIR passed the pinned 40,261 Test262
 cases and 584 JS files. All 39 focused checks, forced collection and
-no-MIR tests passed. Radiant passed. The only Lambda failure is
-[RI-377](../Radiant_Issue_Ledger.md#ri-377), reproduced byte for byte
-on the original release. Details are in [verification](#verification).
+no-MIR tests passed. Radiant passed. The one Lambda failure at that
+commit was [RI-377](<../Radiant_Issue_Ledger (fixed).md#ri-377>),
+subsequently resolved by checking and updating the PDF golden.
+Details are in [verification](#verification).
 Local evidence is under `temp/js-interpreter/`.
 
 The [paired release comparison](#release-comparison) measured
 31.1% less execution time on the 12 forced-AST kernels and 5.9% less
 on four Are We Fast Yet programs. This closes the interpreter pass.
-The outstanding PDF review belongs to Radiant.
 
 ## Implementation sequence
 
@@ -176,13 +176,14 @@ macOS media access and offline audio the fixture reached
 `MEDIA_PLAYBACK_DONE`. The HTTP and DOM contracts also used local
 fixture access. No test or expected output was relaxed.
 
-[RI-377](../Radiant_Issue_Ledger.md#ri-377) remains open under
-**D10.1.6**. The phase 6 PDF checks fail at object 4, byte 514.
-The fixture has a rounded border. Its golden has four straight fills.
+[RI-377](<../Radiant_Issue_Ledger (fixed).md#ri-377>) was a mismatch
+at object 4, byte 514 under **D10.1.6**. The fixture has a rounded
+border. Its previous golden had four straight fills.
 Running `test/lambda/pdf/output_phase6.ls` with the MIR cache disabled
 in both Lambda interpreter and JIT modes produced byte-identical
 PDFs for control and final releases (SHA-256 `95a93eddadcb…`,
-`ipdfcheck.log` and `ipdf3.log`). The renderer and golden are unchanged.
+`ipdfcheck.log` and `ipdf3.log`). The interpreter work left the renderer
+and golden unchanged.
 
 ## Release comparison
 
