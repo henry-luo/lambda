@@ -23351,8 +23351,14 @@ extern "C" void js_async_hooks_drain_destroy_queue(void) {
     js_async_hooks_after_gc();
 }
 
-JS_FORWARD_ITEM(js_async_hooks_create_resource, (const char* type_chars, int type_len),
-    js_async_hooks_stamp_resource, (js_new_object(), type_chars, type_len))
+extern "C" Item js_async_hooks_create_resource(const char* type_chars, int type_len) {
+    // stamping allocates, and a realm's first stamp also creates the root resource.
+    // Root the new object here: a collection there would free it, and the timer
+    // that owns it would later close through a dead resource (D6.3.3).
+    RootFrame roots(1);
+    Rooted<Item> resource_root(roots, js_new_object());
+    return js_async_hooks_stamp_resource(resource_root.get(), type_chars, type_len);
+}
 
 extern "C" void js_async_hooks_emit_destroy_resource(Item resource) {
     js_async_resource_emit_destroy(resource);
