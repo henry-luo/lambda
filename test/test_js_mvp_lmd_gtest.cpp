@@ -4629,9 +4629,14 @@ TEST_F(JsMvpLmd, NativeErrorSubclassConstruction) {
         class E extends TypeError{};function Plain(){}
         let plain=Reflect.construct(Plain,[],E),e=new E('x');
         let fake=Reflect.construct(Plain,[],TypeError);
+        // JS03-L3 makes the lazy stack an own accessor only on a genuine Error.
+        let keys=Reflect.ownKeys(e),stack=Object.getOwnPropertyDescriptor(e,'stack');
         Object.prototype.toString.call(plain)==='[object Object]'&&plain instanceof E&&
             Object.prototype.toString.call(fake)==='[object Object]'&&fake instanceof TypeError&&
-            Object.prototype.toString.call(e)==='[object Error]'&&Reflect.ownKeys(e).join(',')==='message'&&
+            !Object.hasOwn(plain,'stack')&&!Object.hasOwn(fake,'stack')&&
+            Object.prototype.toString.call(e)==='[object Error]'&&
+            keys.length===2&&keys.includes('message')&&keys.includes('stack')&&
+            typeof stack.get==='function'&&typeof stack.set==='function'&&!stack.enumerable&&stack.configurable&&
             Object.prototype.toString.call(Object.create(e))==='[object Object]'&&
             Object.prototype.toString.call(new Proxy(e,{}))==='[object Object]'&&
             Object.prototype.toString.call(Error.prototype)==='[object Object]'&&

@@ -208,21 +208,27 @@ See the [capture and its limits](impl/Lambda_Impl_JS_Runtime_Unification.md#qual
 
 ## Hosted suspension and Error subclass control failures
 
-**Partly resolved, 2026-12-25.** The first hosted generator resume
+**Resolved, 2026-12-26.** The first hosted generator resume
 activated its parser unit, even when the callable had no module binding.
 LLDB confirmed the absent binding. Sharing the ordinary entry check
-cleared all 13 suspension failures under **D8.4.4**. The remaining
-`NativeErrorSubclassConstruction` predicate expects only `message`.
-The release control returns `message,stack`. The existing nominal own
-accessor is required by [JS03-L3](jube/JS_Issue_Ledger.md#js03-l3--nominal-error-instances-omit-captured-stacks--fixed-for-lazy-stack-access)
-and the [stack descriptor tests](../test/online/error_stack_fixtures.cjs).
-The expectation and behavior are unchanged. The full-MIR
+cleared all 13 suspension failures under **D8.4.4**. The full-MIR
 `jsi35_eval_ast_semantics` and `tune4_construct_capabilities` fixtures
 now also pass. See `dbgdyn2.log`, `typedtest.log` and `release8e.log`.
 
+The [subclass assertion](../test/test_js_mvp_lmd_gtest.cpp#L4603)
+predated the lazy own `stack` accessor added in `66de8ba915`
+([JS03-L3](jube/JS_Issue_Ledger.md#js03-l3--nominal-error-instances-omit-captured-stacks--fixed-for-lazy-stack-access)).
+LambdaJS reports `message,stack` and Node 24.14.1 reports `stack,message`.
+The corrected test requires exactly those two keys, a configurable,
+non-enumerable getter and setter, and no own stack on ordinary objects
+constructed with an Error subclass as the new target (**D3.1.5**, **D8.4.4**).
+Runtime behavior is unchanged. All 874 MVP tests passed. The three focused
+Error tests passed under forced GC and the five [renderer cases](../test/online/error_stack_fixtures.cjs)
+passed in AST, AUTO and MIR. See `temp/js-error-subclass/`.
+
 The unchanged debug MVP suite at `bbe92d21c`
-failed 14 of 867 tests. Thirteen involve hosted dynamic source or suspension
-(**D8.4.4**, **D6.3.3**). `NativeErrorSubclassConstruction` also fails its
+failed 14 of 867 tests. Thirteen involved hosted dynamic source or suspension
+(**D8.4.4**, **D6.3.3**). `NativeErrorSubclassConstruction` also failed its
 own-key and branding expression (**D3.1.5**). The three selected tests
 also failed in isolation. The initial test-only relink reused that archive.
 Evidence in `temp/js-runtime-unification/{jscontrol,minbase,s1}.log`.

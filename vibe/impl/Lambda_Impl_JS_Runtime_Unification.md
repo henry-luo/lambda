@@ -12,9 +12,9 @@ the same default admission thresholds.
 
 ## Current checkpoint
 
-**Eight stages implemented and checked, 2026-12-25.** Main checkout `master` at
-`bbe92d21c`, Input `3b267f7` and Radiant `289412d`, macOS arm64.
-Changes are in the working tree. The original plan and its
+**Eight stages implemented and checked, updated 2026-12-26.** Main checkout
+`master` at `0bf704345`, control `bbe92d21c`, Input `3b267f7` and Radiant
+`289412d`, macOS arm64. The original plan and its
 [four review issues](../Lambda_Issue_Ledger.md#js-callable-census-20261225)
 were pending when implementation began.
 
@@ -31,8 +31,10 @@ reduced AUTO execution time 96.6% for calls and 76.2% for Map iteration.
 Field reads and Map lookup missed their planning targets. The historical
 compiler timing tests remain unqualified under **D8.6.4**.
 
+The [Error subclass assertion](../Lambda_Issue_Ledger.md#js-hosted-resume-20261225)
+now checks the lazy stack descriptor and exact own keys under **D3.1.5**
+and **D8.4.4**. All 874 MVP tests pass with unchanged runtime code.
 Outstanding results are the [PDF comparison](../Radiant_Issue_Ledger.md#ri-377),
-[Error own keys](../Lambda_Issue_Ledger.md#js-hosted-resume-20261225),
 [missing Node providers](../Lambda_Issue_Ledger.md#js-node-provider-20261225)
 and [failed CommonJS imports](../Lambda_Issue_Ledger.md#js-cjs-partial-exports-20261225).
 Preserve the reported uncaught task error and original expectations.
@@ -54,8 +56,9 @@ Evidence is under `temp/js-runtime-unification/`. Retain the original release
 matched every oracle. `control.json` records source, tests and build
 identities. Review gates passed for exception transport, the runner and
 the three declared module images. Callable dispatch, dependency discovery,
-the original helper graph and the all-images scan required repairs. No
-reference, formal ruling or existing test expectation changed.
+the original helper graph and the all-images scan required repairs.
+The eight-stage change preserved all references, formal rulings and
+existing expectations. The subclass test correction followed on 2026-12-26.
 
 - Stage 1 implemented. Zero Clang errors in release, debug, no-MIR and
   headless. The same 22 signature candidates appeared in every profile.
@@ -202,7 +205,7 @@ Logs in this table are under `temp/js-runtime-unification/`.
 |---|---|
 | Full parity | 81,717 passed. AST and MIR each ran 584 JS and 40,261 Test262. All nine contracts passed in AST, AUTO and MIR, including HTTP and view fixtures. See `finished/parity.json`. |
 | Selected Test262 and JS host | 40,261 passed in mixed mode. The harness excluded 2,652 of 42,913 inputs. Separately, 584 JS and 20 TS passed. See `mixed8j.log` and `js8j.log`. |
-| Focused native JS tests | Coercion 15/15, interpreter 288/288, emission 36/36 and MVP 873/874. The remaining [Error own-key mismatch](../Lambda_Issue_Ledger.md#js-hosted-resume-20261225) reproduces on the control. See `focus8k.log`. |
+| Focused native JS tests | Coercion 15/15, interpreter 288/288 and emission 36/36 in `focus8k.log`. MVP improved from 873/874 to 874/874 after the 2026-12-26 assertion correction. See `temp/js-error-subclass/suiteError.log`. |
 | Memory and code generation | Rooting audit, 368 MIR stress cases, 63 targeted collect-and-poison cases, 122 JS optimization tests and 25 MIR budget tests passed. See `root8j.log`, `stress8k.log` and `opt8k.log`. |
 | Builds and native modules | All 242 native test projects linked. Physics, input value and Chromium passed all 144 cases. All three packaged modules passed the 149-symbol host check. |
 | CLI, headless and no-MIR | CLI without JS matched 101 Lambda expression lines. Headless matched aliased exports in AST, AUTO and MIR. No-MIR matched those exports in AST, plus class and dynamic-evaluation results of 42. The default debug host was rebuilt and checked. See `finalDg.log`, `smokes8l.log` and `lastdebug8.log`. |
