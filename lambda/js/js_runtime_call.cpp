@@ -483,7 +483,7 @@ static inline __attribute__((always_inline)) Item js_call_kernel(Item func_item,
     if (ast_direct) {
         // JC21: the guard proved an AST body, which never returns a pending
         // scalar, so the body-entry dispatch and pending resolve fold away.
-        result = js_interp_call_function(fn, args, arg_count, result_home);
+        result = js_interp_call_function(fn, args, arg_count);
     } else {
 #ifndef NDEBUG
     // The body entry is a finalization product; a metadata writer that skipped

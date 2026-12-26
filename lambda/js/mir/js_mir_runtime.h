@@ -263,7 +263,7 @@ Item mvp_lmd_typed_array_property(Item owner, Item key, Item value, int64_t oper
 Item mvp_lmd_generator_call(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
 Item mvp_lmd_generator_resume(MvpLmdProgram*, Item receiver, Item value, int operation);
 Item mvp_lmd_generator_create_ast(MvpLmdProgram*, Item internal, Item wrapper,
-    Item arguments, Item receiver, bool is_async);
+    Item receiver, bool is_async);
 Item mvp_lmd_function_method(Item owner, String* name);
 Item mvp_lmd_function_source(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
 extern "C" Item mvp_lmd_arguments_new(Item function, Item* values, uint64_t count, Item cells, int64_t unmapped);

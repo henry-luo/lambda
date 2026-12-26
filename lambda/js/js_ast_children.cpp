@@ -401,7 +401,7 @@ static bool js_ast_loop_needs_per_iteration_env(NameScope* scope,
 
 struct JsAstActivationScan {
     NameScope* scopes[64];
-    uint16_t scope_count, slots, binary_depth, scratch;
+    uint16_t scope_count, slots, scratch_used, scratch;
     bool primitive_only, supported, has_loop;
 };
 
@@ -449,13 +449,19 @@ static void js_ast_scan_activation(JsAstNode* node, void* opaque) {
         [[fallthrough]];
     default: scan->supported = false; return;
     }
-    bool binary = node->node_type == AST_NODE_BINARY;
-    if (binary) {
-        scan->binary_depth++;
-        if (scan->binary_depth * 2 > scan->scratch) scan->scratch = scan->binary_depth * 2;
+    // The callee and nested arguments can each use the remaining window.
+    // Unplanned and spread calls reserve their own roots.
+    uint32_t needed = node->node_type == AST_NODE_BINARY ? 2 : 0;
+    if (node->node_type == AST_NODE_CALL_EXPR || node->node_type == AST_NODE_NEW_EXPR) {
+        auto* call = (JsCallNode*)node;
+        if (call->interp_call_shape_planned && !call->interp_has_spread_args)
+            needed = call->interp_source_argc;
     }
+    if (needed + scan->scratch_used > 256) { scan->supported = false; return; }
+    scan->scratch_used += (uint16_t)needed;
+    if (scan->scratch_used > scan->scratch) scan->scratch = scan->scratch_used;
     js_ast_visit_children(node, js_ast_scan_activation, scan);
-    if (binary) scan->binary_depth--;
+    scan->scratch_used -= (uint16_t)needed;
 }
 
 static void js_ast_plan_activation(AstFuncNode* function) {

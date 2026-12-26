@@ -3565,6 +3565,125 @@ TEST(JsInterpreter, NativeAndMirJsonNumbersAndCssNamespaceUseSharedContracts) {
     }
 }
 
+static void js_test_true_across_tiers(const char* source, const char* path, bool await_result = false) {
+    SCOPED_TRACE(source);
+    for (const char* backend : js_test_execution_modes()) {
+        JsExecutionBackendScope selected(backend);
+        SCOPED_TRACE(backend);
+        Runtime runtime = {};
+        runtime_init(&runtime);
+        Item result = transpile_js_to_mir(&runtime, source, path, NULL);
+        if (await_result && !item_is_error(result)) result = js_await_sync(result);
+        EXPECT_EQ(result.item, ITEM_TRUE);
+        runtime_cleanup(&runtime);
+    }
+}
+
+TEST(JsInterpreter, LocalUpdatesRetainReferencesAndScalarHomes) {
+    const char* sources[] = {
+        R"JS(function work(n) {
+            "use strict";
+            let old = n++, before = n;
+            n += (n = 99, gc(), 2.5);
+            let minus = -0, zero = minus++;
+            return old === 1/7 && n === before + 2.5 && Object.is(zero, -0) && minus === 1;
+        } work(1/7))JS",
+        R"JS(function work() {
+            let n = 4, calls = 0;
+            let value = n += {valueOf(){ calls++; n = 10; gc(); return "5"; }};
+            let big = 4n, old = big++;
+            return calls === 1 && value === "45" && n === value && old === 4n && big === 5n;
+        } work())JS",
+        R"JS(function work(v) {
+            let box = {v:7}; with (box) { v++; }
+            arguments[0] = 5;
+            let old = v++;
+            return box.v === 8 && old === 5 && arguments[0] === 6;
+        } work(3))JS",
+        R"JS(function work() {
+            let n = 3;
+            function inner() { n += eval("var n = 20; 2"); return n; }
+            return inner() === 20 && n === 5;
+        } work())JS",
+        R"JS(function work() {
+            let hits = 0, log = "";
+            const fixed = 1;
+            try { fixed += ++hits; } catch (e) { if (e instanceof TypeError) log += "c"; }
+            try { value++; let value = 1; } catch (e) { if (e instanceof ReferenceError) log += "t"; }
+            let object = {get x(){log += "g"; throw 17}, set x(v){log += "s"}};
+            try { object.x++; } catch (e) { if (e === 17) log += "e"; }
+            let v = {valueOf(){log += "n"; throw 19}};
+            try { ++v; } catch (e) { if (e === 19) log += "v"; }
+            return hits === 1 && log === "ctgenv";
+        } work())JS",
+    };
+    for (const char* source : sources) js_test_true_across_tiers(source, "local-updates.js");
+}
+
+TEST(JsInterpreter, NestedCallScratchAndLiveRecursiveBinding) {
+    js_test_true_across_tiers(R"JS(
+        function sum(a,b,c) { gc(); return a.x + b.x + c; }
+        function box(x) { gc(); return {x}; }
+        function work(n) {
+            "use strict";
+            // Keep a local so the single-expression parameter plan cannot bypass the window.
+            let input = n;
+            return sum(box(input), box(2), sum(box(3), box(4), 5));
+        }
+        function rec(n) { return n < 2 ? n : rec(n - 1) + rec(n - 2); }
+        let saved = rec, first = rec(6), calls = 0;
+        rec = n => { calls++; return n + 1; };
+        work(1) === 15 && first === 8 && saved(3) === 5 && calls === 2;
+    )JS", "call-scratch.js");
+}
+
+TEST(JsInterpreter, LoopLabelsFinallyAndIteratorClose) {
+    js_test_true_across_tiers(R"JS(
+        let log = "", saved = [], read;
+        function* items(n) { try { yield n; yield n+1; } finally { log += "c"; } }
+        outer: for (let i=0, keep=()=>i; i<3; i++) {
+            read = keep;
+            for (let v of items(i)) {
+                try { saved.push(()=>i+v); if (i<2) continue outer; break outer; }
+                finally { log += "f"; }
+            }
+        }
+        let count = 0;
+        do { if (++count < 3) continue; } while (count < 3);
+        gc();
+        count === 3 && log === "fcfcfc" && read() === 0 && saved.map(f=>f()).join() === "0,2,4";
+    )JS", "loop-close.js");
+}
+
+TEST(JsInterpreter, SuspendedDeclarationsRetainParametersAndCatchCells) {
+    js_test_true_across_tiers(R"JS(
+        let events = "";
+        function* values(a = (events += "d", 2), read = ()=>a) {
+            function total() { return read() + b; }
+            let b = 3;
+            try { yield total(); } catch (e) {
+                let saved = ()=>e;
+                e += 1;
+                yield saved;
+                gc();
+                return total()+saved();
+            } finally { events += "f"; }
+        }
+        async function run(a = 1, read = ()=>a) {
+            let g = values();
+            if (events !== "d") return false;
+            gc();
+            let first = g.next().value, saved = g.throw(6).value;
+            await Promise.resolve(0);
+            gc();
+            let result = g.next();
+            return first === 5 && saved() === 7 && result.done && result.value === 12 &&
+                read() === 1 && events === "df";
+        }
+        run();
+    )JS", "suspended-cells.js", true);
+}
+
 TEST(JsInterpreter, SharedPrimitiveAndDescriptorSemantics) {
     const char* sources[] = {
         R"JS(let p=Proxy.revocable([],{});p.revoke();
@@ -3591,18 +3710,7 @@ TEST(JsInterpreter, SharedPrimitiveAndDescriptorSemantics) {
         "let a=new Uint8Array(1);a['1e-7']=5;a['-0']=4;a['01']=3;"
         "a[0]===0&&a['1e-7']===undefined&&a['01']===3;",
     };
-    for (const char* backend : js_test_execution_modes()) {
-        JsExecutionBackendScope selected(backend);
-        SCOPED_TRACE(backend);
-        for (const char* source : sources) {
-            SCOPED_TRACE(source);
-            Runtime runtime = {};
-            runtime_init(&runtime);
-            Item result = transpile_js_to_mir(&runtime, source, "shared-primitives.js", NULL);
-            EXPECT_EQ(result.item, ITEM_TRUE);
-            runtime_cleanup(&runtime);
-        }
-    }
+    for (const char* source : sources) js_test_true_across_tiers(source, "shared-primitives.js");
 }
 
 TEST(JsInterpreter, EvalContextUsesBoundFactsAcrossBackends) {
@@ -3621,18 +3729,7 @@ TEST(JsInterpreter, EvalContextUsesBoundFactsAcrossBackends) {
         "class B { constructor(){this.value=42} }"
         "class C extends B { constructor(){eval('super()')} }new C().value===42;"
     };
-    for (const char* backend : js_test_execution_modes()) {
-        JsExecutionBackendScope selected(backend);
-        SCOPED_TRACE(backend);
-        for (const char* source : sources) {
-            SCOPED_TRACE(source);
-            Runtime runtime = {};
-            runtime_init(&runtime);
-            Item result = transpile_js_to_mir(&runtime, source, "eval-context-facts.js", NULL);
-            EXPECT_EQ(result.item, ITEM_TRUE);
-            runtime_cleanup(&runtime);
-        }
-    }
+    for (const char* source : sources) js_test_true_across_tiers(source, "eval-context-facts.js");
 }
 
 TEST(JsInterpreter, DirectEvalRetainsLiveCellsWithoutProjectionJournals) {
@@ -3643,15 +3740,7 @@ TEST(JsInterpreter, DirectEvalRetainsLiveCellsWithoutProjectionJournals) {
         "let rejected=false;try{eval('fixed++')}catch(e){rejected=e instanceof TypeError}"
         "if(!rejected||eval('fixed')!==7)throw 1;return read}"
         "let read=make(33);gc();read()===42&&value===100&&typeof added==='undefined';";
-    for (const char* backend : js_test_execution_modes()) {
-        JsExecutionBackendScope selected(backend);
-        SCOPED_TRACE(backend);
-        Runtime runtime = {};
-        runtime_init(&runtime);
-        Item result = transpile_js_to_mir(&runtime, source, "eval-live-cells.js", NULL);
-        EXPECT_EQ(result.item, ITEM_TRUE);
-        runtime_cleanup(&runtime);
-    }
+    js_test_true_across_tiers(source, "eval-live-cells.js");
 }
 
 TEST(JsInterpreter, EscapedNumericReceiversOwnTheirScalarHomes) {
@@ -8303,17 +8392,17 @@ TEST(JsInterpreter, BorrowsParametersOnlyForUnobservableExpressionBindings) {
     Item load = js_interp_execute_source(&runtime, admitted, sizeof(admitted) - 1,
         "read-parameter-expression.js", NULL);
     ASSERT_EQ(get_type_id(load), LMD_TYPE_FUNC);
-    EXPECT_EQ(((JsFunction*)load.function)->code->parameter_leaf_state, 3);
+    EXPECT_EQ(((JsFunction*)load.function)->code->parameter_leaf_state, JS_PARAMETERS_STRICT);
     const char refused[] = "bump;";
     Item bump = js_interp_execute_source(&runtime, refused, sizeof(refused) - 1,
         "read-parameter-update.js", NULL);
     ASSERT_EQ(get_type_id(bump), LMD_TYPE_FUNC);
-    EXPECT_EQ(((JsFunction*)bump.function)->code->parameter_leaf_state, 1);
+    EXPECT_EQ(((JsFunction*)bump.function)->code->parameter_leaf_state, JS_PARAMETERS_OWNED);
     const char method[] = "Box.prototype.read;";
     Item read = js_interp_execute_source(&runtime, method, sizeof(method) - 1,
         "read-method-expression.js", NULL);
     ASSERT_EQ(get_type_id(read), LMD_TYPE_FUNC);
-    EXPECT_EQ(((JsFunction*)read.function)->code->parameter_leaf_state, 3);
+    EXPECT_EQ(((JsFunction*)read.function)->code->parameter_leaf_state, JS_PARAMETERS_STRICT);
     runtime_cleanup(&runtime);
 }
 
@@ -8713,12 +8802,15 @@ TEST(JsInterpreter, PlansUnobservableLocalsAndOwnsTemporaryRoots) {
         Rooted<Item> functions(roots, transpile_js_to_mir(&runtime, R"JS(
             function numeric(n) {let s=0;for(let i=0;i<n;i++)s+=i;return s}
             function coerce() {gc();return 13}
+            function add(a,b,c) {gc();return a+b+c}
+            function recursive(n) {return n<1?1:recursive(n-1)+1}
             function planned(n) {
                 'use strict';
                 let x=1e300;x+=(x=3e300);
                 let value=({valueOf:coerce})+(gc(),n);
                 for(let i=0;i<3;i++){let local=i;value+=local}
-                return x===4e300 && value===n+16;
+                let nested=add(n,add(1,2,3),4);
+                return x===4e300 && value===n+16 && nested===n+10;
             }
             function captured(n) {let local=n;return ()=>++local}
             function evaluated(n) {return eval('n+1')}
@@ -8728,19 +8820,23 @@ TEST(JsInterpreter, PlansUnobservableLocalsAndOwnsTemporaryRoots) {
             try {tdz()}catch(e){lexical=e instanceof ReferenceError}
             try {constant()}catch(e){immutable=e instanceof TypeError}
             const next=captured(3);gc();
-            if(!planned(4)||numeric(5)!==10||
+            if(!planned(4)||numeric(5)!==10||recursive(4)!==5||
                 numeric({valueOf(){gc();return 4}})!==6||
                 next()!==4||evaluated(3)!==4||!lexical||!immutable)
                 throw new Error('activation planning changed observable behavior');
-            [numeric,planned,captured,evaluated]
+            [numeric,planned,captured,evaluated,recursive]
         )JS", "planned-locals.js", NULL));
         ASSERT_EQ(get_type_id(functions.get()), LMD_TYPE_ARRAY);
-        ASSERT_EQ(functions.get().array->length, 4);
+        ASSERT_EQ(functions.get().array->length, 5);
         for (int i = 0; i < 4; i++) {
             auto* fn = (JsFunction*)functions.get().array->items[i].function;
             ASSERT_NE(js_fn_ast_function(fn), nullptr);
             EXPECT_EQ(js_fn_ast_function(fn)->vars->js_activation_slots != 0, i < 2);
+            // The outer call retains all three slots while its second argument is evaluated.
+            if (i == 1) EXPECT_GE(js_fn_ast_function(fn)->vars->js_activation_scratch, 6u);
         }
+        auto* recursive = (JsFunction*)functions.get().array->items[4].function;
+        EXPECT_EQ(recursive->code->parameter_leaf_state, JS_PARAMETERS_RECURSIVE);
     }
     runtime_cleanup(&runtime);
 }

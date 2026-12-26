@@ -25,10 +25,11 @@ JS = ROOT / 'lambda/js'
 NON_HELPERS = {
     'js_ast_children.cpp', 'js_c_ast_helpers.cpp', 'js_c_parser.cpp',
     'js_direct_scope.cpp', 'js_early_errors.cpp', 'js_emit_ast_dump.cpp',
-    'js_interp.cpp', 'js_module_ast_prebuild.cpp', 'js_scope.cpp',
+    'js_module_ast_prebuild.cpp', 'js_scope.cpp',
     'js_mir_mir.cpp', 'js_mir_plan.cpp', 'js_mir_satellite.cpp',
 }
-MIXED_SOURCES = {'js_interp.cpp', 'js_mir_mir.cpp'}
+# Interpreter modules use ordinary C++ edges. Only emitted MIR has opaque helper names.
+MIXED_SOURCES = {'js_mir_mir.cpp'}
 SOURCE_SUFFIXES = {'.cpp', '.c', '.cc', '.cxx', '.h', '.hpp', '.mm', '.def'}
 LEX = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//[^\n]*|/\*.*?\*/''', re.S)
 
@@ -294,7 +295,6 @@ def main():
     sources += sorted(p for p in (JS / 'mir').glob('*.cpp') if p.name not in NON_HELPERS)
     shared_catalog = project_source_path('lambda/core/js_well_known_names.c')
     sources += [shared_catalog]
-    sources.append(JS / 'js_interp.cpp')
     if args.profile != 'nomir':
         sources.append(JS / 'mir/js_mir_mir.cpp')
     digest = hashlib.sha256()

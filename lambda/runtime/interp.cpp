@@ -15,6 +15,7 @@
 #include <signal.h>
 #include "compiler_worker_stack.h"
 #include "lambda-root-frame.hpp"
+#include "interp_scratch.hpp"
 #include "write_set.hpp"
 #include "runtime-state.h"
 #include "security_context.h"
@@ -697,50 +698,9 @@ public:
     Scratch& operator=(const Scratch&) = delete;
 };
 
-// A bounded Item span borrowed from the activation's prepared root window.
-// Argument values remain live through nested evaluation and the callee entry;
-// unplanned/oversized frames retain the existing dynamically rooted fallback
-// rather than borrowing outside their proven window (D6.3.3).
-class ScratchSpan {
-    InterpFrame* frame_;
-    uint32_t first_;
-    uint32_t count_;
-
-public:
-    ScratchSpan(InterpFrame* frame, uint32_t count)
-            : frame_(frame), first_(0), count_(count) {
-        if (!frame_) return;
-        if (frame_->scratch_top > frame_->slot_count ||
-                count_ > frame_->slot_count - frame_->scratch_top) {
-            log_error("interp: planned argument span exceeds activation window");
-            frame_ = NULL;
-            return;
-        }
-        first_ = frame_->scratch_top;
-        frame_->scratch_top += count_;
-        for (uint32_t index = 0; index < count_; index++) {
-            frame_->slots[first_ + index] = ITEM_NULL;
-        }
-    }
-
-    ~ScratchSpan() {
-        if (!frame_) return;
-        if (frame_->scratch_top != first_ + count_) {
-            log_error("interp: scratch span lifetime is not LIFO");
-            return;
-        }
-        for (uint32_t index = 0; index < count_; index++) {
-            frame_->slots[first_ + index] = ITEM_NULL;
-        }
-        frame_->scratch_top = first_;
-    }
-
-    bool valid() const { return frame_ != NULL; }
-    uint64_t* words() { return frame_ ? frame_->slots + first_ : NULL; }
-
-    ScratchSpan(const ScratchSpan&) = delete;
-    ScratchSpan& operator=(const ScratchSpan&) = delete;
-};
+static inline ScratchWindow interp_scratch_window(InterpFrame* frame) {
+    return frame ? ScratchWindow{frame->slots, &frame->scratch_top, frame->slot_count} : ScratchWindow{};
+}
 
 // ---------------------------------------------------------------------------
 // Forward declarations
@@ -2630,7 +2590,7 @@ static Item eval_call(InterpFrame* f, LambdaAstCallNode* node, const Item* injec
     if (item_is_error(fn_slot.get())) return fn_slot.get();
 
     int dispatch_argc = has_named_args ? named_param_count : argc;
-    ScratchSpan scratch(has_named_args ? NULL : f, (uint32_t)dispatch_argc);
+    ScratchSpan scratch(interp_scratch_window(has_named_args ? NULL : f), (uint32_t)dispatch_argc);
     ArgumentSpan arg_roots(scratch.words(), dispatch_argc);
     if (!arg_roots.valid()) return ItemError;
     uint64_t* words = arg_roots.words();
@@ -5828,7 +5788,7 @@ static __attribute__((noinline)) Item exec_place_assign_body(InterpFrame* f, Ast
 
     if (path.count > 0) {
         // The checked setter borrows keys from the planned root window.
-        ScratchSpan key_span(f, (uint32_t)path.count + 1);
+        ScratchSpan key_span(interp_scratch_window(f), (uint32_t)path.count + 1);
         if (!key_span.valid()) return ItemError;
         Item* keys = (Item*)(void*)key_span.words();
         for (int i = 0; i <= path.count; i++) {

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import sys
 
-from kernel_oracles import OBJECTS, RUN
+from kernel_oracles import INTERPRETER, OBJECTS, RUN
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -28,7 +28,7 @@ def kernel(binary, script, timeout, language, tier, expected, runtime, **options
 
 
 def main():
-    oracles = {**OBJECTS, **RUN}
+    oracles = {**OBJECTS, **RUN, **INTERPRETER}
     parser = argparse.ArgumentParser(description=__doc__)
     for lane in ('control', 'candidate', 'output'):
         parser.add_argument('--' + lane, type=Path, required=True)
@@ -44,7 +44,7 @@ def main():
     for binary in binaries:
         check_release_build(exe_path=str(binary))
         report['binaries'].append({'path': str(binary), 'sha256': sha256_file(binary)})
-    for name in args.bench or [n for n in oracles if n != 'numeric']:
+    for name in args.bench or [n for n in oracles if n != 'numeric' and n not in INTERPRETER]:
         script = HERE / (name + '.js')
         for tier in args.tier or ['auto', 'mir', 'ast']:
             row = compare_row(*map(str, binaries), str(script), str(script), args.pairs, 120,

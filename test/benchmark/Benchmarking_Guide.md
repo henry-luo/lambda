@@ -86,7 +86,7 @@ For the BENG suite, the convention is simpler: `binarytrees.ls` and `js/binarytr
 | -------------- | ---------- | ----------- | ------------------------------------ |
 | **MIR Direct** | `mir`      | JIT         | `./lambda.exe run script.ls`         |
 | **C2MIR**      | `c2mir`    | JIT         | `python3 test/benchmark/run_c2mir_benchmarks.py` |
-| **LambdaJS**   | `lambdajs` | JIT         | `./lambda.exe js script.js`          |
+| **LambdaJS**   | `lambdajs` | AST / MIR   | `./lambda.exe js script.js`          |
 | **QuickJS**    | `quickjs`  | Interpreter | `qjs --std -m wrapper.js`            |
 | **Node.js**    | `nodejs`   | JIT (V8)    | `node script.js`                     |
 | **Go**         | `go`       | Native      | `python3 test/benchmark/run_go_benchmarks.py` |
@@ -95,7 +95,7 @@ For the BENG suite, the convention is simpler: `binarytrees.ls` and `js/binarytr
 
 - **MIR Direct**: Lambda → MIR IR → native. Default compiler path, lowest startup.
 - **C2MIR**: Lambda → C source → MIR. Legacy path, sometimes better optimized.
-- **LambdaJS**: Lambda's built-in JS JIT engine. No `require()` or `fs`.
+- **LambdaJS** defaults to AUTO. Supported units start in the AST interpreter and hot code can promote to MVP-Lmd MIR (**D8.4.2**, **D8.4.5**).
 - **Node.js**: Google V8 with optimizing JIT. Full Node.js API. **Version-pinned**: the
   runner aborts (exit 2) unless `node --version` matches `PINNED_NODE_VERSION` in
   `run_benchmarks.py` (currently `v22.13.0`), because V8 changes across releases make a
@@ -130,7 +130,7 @@ if (typeof process === 'undefined') {
 
 ### AWFY bundle files
 
-AWFY JS benchmarks use `require()` to load official source from `ref/are-we-fast-yet/`. Since LambdaJS and QuickJS don't support `require()`, standalone `*_bundle.js` files inline all dependencies. The runner automatically uses bundles for these two engines and the original `require()`-based file for Node.js.
+AWFY JS benchmarks use `require()` to load official source from `ref/are-we-fast-yet/`. Standalone `*_bundle.js` files inline those dependencies so the measured workload is independent of the host module loader. The runner automatically uses bundles for these two engines and the original `require()`-based file for Node.js.
 
 ### JetStream standardized wrappers
 
@@ -362,6 +362,25 @@ gate. Both input files must already be release binaries; this runner does not
 build or replace them. A candidate/control median ratio below `1.0` is faster,
 and every pair must have matching stdout before the result can be used as a
 performance claim.
+
+### Isolating the LambdaJS interpreter
+
+Use [the checked kernel runner](js_mvp_lmd/paired.py) with `--tier ast`
+to keep both releases in T0 (**D8.4.2**). The three workloads below
+are opt-in. They cover loop control, captured variables and generator
+calls. The [interpreter plan](../../vibe/impl/Lambda_Impl_JS_Interpreter_Structure.md#release-comparison)
+includes the larger set, results and AWFY commands.
+
+```bash
+python3 -B test/benchmark/js_mvp_lmd/paired.py \
+  --control temp/lambda-control-release.exe --candidate ./lambda.exe \
+  --tier ast --pairs 9 --bench loop_control --bench lexical_calls \
+  --bench generator_calls --output temp/interpreter.json
+```
+
+For `run_paired_benchmarks.py --language js`, set `JS_EXEC_BACKEND=ast`
+in the environment. Its `--tier interp` option selects the Lambda Script
+interpreter. Keep AUTO and MIR measurements separate.
 
 ### Archiving the binary (`test/benchmark/exe/`)
 
@@ -684,7 +703,7 @@ prepare scripts  →  run benchmarks  →  report
 - **AWFY Python harness**: AWFY Python benchmarks run via the official AWFY `harness.py` with per-benchmark class name mapping and iteration counts.
 - **JetStream JS wrappers**: Auto-generated in `temp/` for LambdaJS, QuickJS, and Node.js. The standardized report path uses each file's own `Benchmark.runIteration()` count.
 - **Known engine limitations**:
-  - LambdaJS: No `require()`, no `fs`, limited ES6 class support (fails some AWFY).
+  - Forced LambdaJS AST runs reject unsupported units (**D8.4.2**). Keep failures visible and compare only successful pairs with matching outputs.
   - QuickJS: No `fs` module (fails BENG file-reading benchmarks), stack overflow on deep recursion (fails `ack`).
   - MIR: Some `.ls` benchmarks fail due to runtime issues (recorded as `---` in results).
 

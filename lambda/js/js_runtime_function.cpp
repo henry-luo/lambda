@@ -274,7 +274,7 @@ static bool js_function_has_compiled_light_contract(const JsFunction* fn) {
     const JsCallableCode* definition = js_fn_ast_definition(fn);
     bool analyzed = (fn->flags & JS_FUNC_FLAG_ANALYSIS_KNOWN) ||
         ((fn->flags & JS_FUNC_FLAG_STRICT) && definition &&
-         (definition->parameter_leaf_state == 2 || definition->parameter_leaf_state == 4));
+         (definition->parameter_leaf_state == JS_PARAMETERS_NUMERIC || definition->parameter_leaf_state == JS_PARAMETERS_PREDICATE));
     uint32_t required = JS_FUNC_FLAG_COMPILED_BODY;
     uint32_t excluded = JS_FUNC_FLAG_GENERATOR | JS_FUNC_FLAG_ASYNC_GEN |
         JS_FUNC_FLAG_ASYNC | JS_FUNC_FLAG_DERIVED_CTOR | JS_FUNC_FLAG_USES_WITH |

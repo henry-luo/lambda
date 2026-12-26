@@ -90,8 +90,7 @@ Item js_interp_execute_es_module_script(Runtime* runtime, JsScript* script,
 // host turn has drained its top-level-await carrier.
 Item js_interp_es_module_evaluation_error(Runtime* runtime, JsScript* script);
 Item js_complete_script_turn(Runtime* runtime, JsScript* module, Item completion);
-Item js_interp_call_function(JsFunction* function, Item* args, int arg_count,
-                             uint64_t* result_home);
+Item js_interp_call_function(JsFunction* function, Item* args, int arg_count);
 // P2 promotion is attempted only at an ordinary call-entry boundary.
 bool js_interp_promote_function_if_hot(JsFunction* function);
 // Immutable source identity proves ownership; each load uses the current callable's cells.
@@ -102,9 +101,6 @@ extern "C" Item js_interp_capture_read(Item self, AstFuncNode* definition,
 // AST and satellite writes publish the same exported aliases and reexports.
 extern "C" void js_interp_publish_export_bindings(JsScript* script,
     NameEntry* entry, Item value);
-Item js_interp_start_async_function(JsFunction* function, Item* args,
-                                    int arg_count);
-Item js_interp_create_generator(JsFunction* function, Item* args, int arg_count);
 // The bodies a generator or async carrier runs on its activation (RA1).
 struct Activation;
 extern "C" Item js_interp_generator_body(Activation* self, Item generator);
@@ -162,7 +158,7 @@ struct JsInterpHostOps {
     Item (*object_copy)(void*, Item target, Item source, Item* excluded, int count);
     Item (*template_object)(void*, JsScript*, JsTemplateLiteralNode*, Item* cooked, Item* raw, int count);
     Item (*intrinsic_eval)(void*);
-    Item (*generator_create)(void*, Item internal, Item wrapper, Item arguments, Item receiver, bool is_async);
+    Item (*generator_create)(void*, Item internal, Item wrapper, Item receiver, bool is_async);
     Item (*class_method)(void*, Item, AstMethodNode*, Item key, Item function);
     Item (*class_field)(void*, Item, AstClassFieldNode*, Item key, Item value,
         uint32_t field_index, uint32_t initializer_index, bool initialize);

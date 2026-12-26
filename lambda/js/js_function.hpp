@@ -118,6 +118,16 @@ struct JsAstBody {
     Item lexical_new_target;
 };
 
+// Shape proofs are per definition. Invocation checks live values separately.
+enum JsParameterPlan : uint8_t {
+    JS_PARAMETERS_UNCHECKED,
+    JS_PARAMETERS_OWNED,
+    JS_PARAMETERS_NUMERIC,
+    JS_PARAMETERS_STRICT,
+    JS_PARAMETERS_PREDICATE,
+    JS_PARAMETERS_RECURSIVE,
+};
+
 // One JS code record is shared by AST closures and their MVP promotions. Keep
 // definition facts and realm code facts directly on that owner: neither has an
 // independent allocation or identity (D7.2.1, D8.2.3; JSCU52).
@@ -151,7 +161,7 @@ struct JsCallableCode {
     // This synchronous AST definition owns no function/body binding slots or
     // observable lexical activation state, so calls may use their outer env.
     bool elides_function_environment;
-    uint8_t parameter_leaf_state; // 0 unchecked, 1 general, 2 numeric, 3 strict expression, 4 module predicate calls
+    JsParameterPlan parameter_leaf_state;
     // Script-pool code is shared by all closures from one AST definition and
     // must not be reclaimed when one GC function value dies.
     bool definition_owned;

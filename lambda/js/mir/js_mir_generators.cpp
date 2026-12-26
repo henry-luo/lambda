@@ -707,10 +707,10 @@ static Item generator_resume(Context*, MvpLmdProgram* program, Item* args, uint6
         (intptr_t)((MvpLmdNativeCallable*)self.function)->state);
 }
 Item mvp_lmd_generator_create_ast(MvpLmdProgram* program, Item internal, Item wrapper,
-        Item arguments, Item receiver, bool is_async) {
-    RootFrame roots(5);
+        Item receiver, bool is_async) {
+    RootFrame roots(4);
     if (!roots.valid()) return ItemError;
-    Rooted<Item> function(roots, internal), callee(roots, wrapper), args(roots, arguments),
+    Rooted<Item> function(roots, internal), callee(roots, wrapper),
         owner(roots, js_retain_scalar(receiver)), output(roots, ItemNull);
     Item ready = mvp_lmd_function_prepare(callee.get());
     if (item_is_error(ready)) return ready;
@@ -721,7 +721,7 @@ Item mvp_lmd_generator_create_ast(MvpLmdProgram* program, Item internal, Item wr
         ? ((MvpLmdCallable*)callee.get().function)->properties
         : is_async ? library->async_generator : &library->generator;
     output.set(js_generator_create_body(js_interp_generator_body, NULL, NULL, 0, is_async,
-        function.get(), args.get(), owner.get(), &cls->shape));
+        function.get(), ItemNull, owner.get(), &cls->shape));
     if (item_is_error(output.get())) return output.get();
     // parameter defaults run before this live prototype read, including async generators.
     owner.set(iterator_property(callee.get(), "prototype"));

@@ -50,10 +50,6 @@
 #include "../runtime/concurrency.h"
 
 struct JsGeneratorStateRecord;
-// The interpreter's carrier bodies (js_interp.cpp); every carrier names its own.
-extern "C" Item js_interp_generator_body(Activation* self, Item generator);
-extern "C" Item js_interp_async_body(Activation* self, Item unused);
-extern "C" Item js_interp_module_async_body(Activation* self, Item unused);
 
 static thread_local JsExecutionInterruptCheck js_execution_interrupt_check = NULL;
 const char* const js_array_unscopable_names[] = {
@@ -9174,34 +9170,13 @@ Item js_intrinsic_global_print_body(Item callee, Item this_value, Item* args,
     return make_js_undefined();
 }
 
-extern Item js_interp_create_generator(JsFunction*, Item*, int);
-extern Item js_interp_call_function(JsFunction*, Item*, int, uint64_t*);
-extern Item js_interp_start_async_function(JsFunction*, Item*, int);
-extern bool js_interp_promote_function_if_hot(JsFunction*);
-
 // JC14 body entries. Each adapter owns only the ABI conversion its body shape
 // needs; js_function_select_body_entry chooses one per callee at finalization.
 static Item js_body_entry_ast(Item fn_item, Item this_val, Item* args,
         int arg_count, uint64_t* result_home) {
     (void)this_val;
-    return js_interp_call_function((JsFunction*)fn_item.function, args,
-        arg_count, result_home);
-}
-
-static Item js_body_entry_ast_generator(Item fn_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home) {
-    (void)this_val;
     (void)result_home;
-    return js_interp_create_generator((JsFunction*)fn_item.function, args,
-        arg_count);
-}
-
-static Item js_body_entry_ast_async(Item fn_item, Item this_val, Item* args,
-        int arg_count, uint64_t* result_home) {
-    (void)this_val;
-    (void)result_home;
-    return js_interp_start_async_function((JsFunction*)fn_item.function, args,
-        arg_count);
+    return js_interp_call_function((JsFunction*)fn_item.function, args, arg_count);
 }
 
 // A callable with neither a compiled nor a native body completes as a stub.
@@ -9265,13 +9240,7 @@ static Item js_body_entry_hosted(Item fn_item, Item this_val, Item* args,
 
 JsBodyEntry js_function_select_body_entry(const JsFunction* fn) {
     if (!fn) return js_body_entry_absent;
-    if (js_fn_body_kind(fn) == JS_FUNCTION_BODY_AST) {
-        if ((fn->flags & JS_FUNC_FLAG_ASYNC) && !(fn->flags & JS_FUNC_FLAG_GENERATOR)) {
-            return js_body_entry_ast_async;
-        }
-        return (fn->flags & JS_FUNC_FLAG_GENERATOR)
-            ? js_body_entry_ast_generator : js_body_entry_ast;
-    }
+    if (js_fn_body_kind(fn) == JS_FUNCTION_BODY_AST) return js_body_entry_ast;
     const JsNativeCode* native = js_fn_native(fn);
     if (native->call) {
         // Span callbacks declare ownership of the original actual list and
@@ -22130,10 +22099,8 @@ extern "C" Item js_async_context_create_body(ActivationEntry body, void* fn_ptr,
     ctx->module_state_id = lambda_active_module_state_id();
     ctx->ast_function = ast_function;
     ctx->ast_arguments = ast_arguments;
-    ctx->ast_function_env = NULL;
     ctx->ast_body_env = NULL;
     ctx->activation = NULL;
-    ctx->ast_initialized = false;
 
     // Create a pending promise for this async function's result
     JsPromise* p = js_alloc_promise();
