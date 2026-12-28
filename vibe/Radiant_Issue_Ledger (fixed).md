@@ -99,6 +99,41 @@ and default voice selection are unchanged (**D9.1.3v2**). The media tests
 passed ten repeats and the [RI-368](#ri-368) suite. See
 `temp/ri368/{voiceprobe,media}.log`. No remaining blocker.
 
+<a id="ri-376"></a>
+
+### RI-376 — Collapsed table edge differs after SVG round trip
+
+**Fixed, 2026-12-28.** A 5px dashed collapsed border on a 144×56 cell lost precision in the
+[SVG stroke writer](../radiant/radiant/paint_ir.cpp). Writing a gap of
+51/9 as 5.67 moved each subsequent dash. Dash lengths and offsets now
+round-trip the fitted float. On the white 512×384 fixture at 1×, the direct
+PNG and the PNG rendered from page SVG now agree at every pixel. Previously
+110 pixels differed, with a maximum channel difference of 8.
+`CollapsedTablePreservesFractionalDashPeriod` checks the fitted period.
+The separate gradient case remains [RI-378](Radiant_Issue_Ledger.md#ri-378)
+under the page paint contract in **D10.1.6**.
+
+<a id="ri-375"></a>
+
+### RI-375 — Text shadows block vertical PNG and horizontal PDF export
+
+**Fixed, 2026-12-28.** The [shadow painter](../radiant/radiant/render_text.cpp) now uses glyph
+alpha for a sharp shadow when a font supplies bitmap ink without an
+outline. Transformed replay places the color glyph and its mask at the
+same coordinates. [Sideways text](../radiant/radiant/text_metrics.cpp)
+keeps contextual runs together on the selected fallback face using the
+effective letter spacing. The Arabic failure also occurred without shadows.
+
+At 512×384 and 1× on macOS, all 33 export probes passed. For 👩🏽‍🎨 in
+22px serif with 0.3px tracking, a sharp red shadow changed 177 vertical
+PNG pixels and 125 horizontal PDF pixels relative to the unshadowed
+control. The blurred blue shadow changed 745 and 506 respectively.
+Vertical `שלום مرحبا` passes both shadow variants. The native tests
+`VerticalColorGlyphShadowUsesTransformedAlpha` and
+`VerticalGlyphShadowsKeepContextualRuns` cover the two causes. The
+native painter follows **D9.1.1v4**. The host PDF writer remains under
+**S2.6.6v3** and **D9.3.4**.
+
 <a id="ri-374"></a>
 
 ### RI-374 — Reverse z-order increases display-list recording cost
@@ -203,6 +238,17 @@ checks the generated box, the authored item, the positioned item's grid
 area and the generated-only grid. It passes in the updated build.
 [Implementation](impl/Radiant_Impl_Layout_Structure.md#implemented-shared-child-projection) ·
 [Regression](../radiant/test/test_layout_dynamic_gtest.cpp#L1835)
+
+<a id="ri-364"></a>
+
+### RI-364 — Scene3D picture gate expects the earlier four-picture limit
+
+**Fixed, 2026-12-28.** Radiant `ada7170` raised the picture limit to eight. The old five-picture
+rejection therefore succeeded. The [fixture](../radiant/test/fixtures/scene3d/picture.ls)
+now accepts eight pictures and rejects nine with the eight-picture
+diagnostic. `make -C radiant test-scene3d-picture LAMBDA_ROOT=..` passes
+the three positive replays and all five rejection cases, including self
+reference, nesting, camera and size. The host contract remains **D9.5.6v2**.
 
 <a id="ri-363"></a>
 
@@ -1376,6 +1422,28 @@ full 180/180 viewer/event suite pass on executable SHA-256
 Source in the shared renderer changed after that executable was built; recheck
 the final source snapshot before claiming its aggregate gate.
 
+<a id="ri-311"></a>
+
+### RI-311 — Chart dashboard creates an AppKit window on a worker
+
+**Fixed, 2026-12-28.** With `LAMBDA_HEADLESS_GLFW_WINDOW=1`, measuring the chart HTML on
+a worker inherited the request for a hidden GLFW window. AppKit aborted
+the process. [Headless measurement](../radiant/radiant/ui_context.cpp)
+now stays windowless on macOS workers. The platform also checks the
+thread before using its process-wide GLFW state. The HTML-string
+[loader](../radiant/radiant/cmd_layout.cpp) now shares the SVG path's
+ownership of the caller's pool and source URL. The URL remains available
+through layout. This removed six outstanding allocations (287 bytes) also
+observed in the previous ordinary headless run.
+
+`test/lambda/chart/chart_dashboard.ls` loads both with and without
+the forced window. Debug allocation tracking reports zero live allocations.
+`OnlyWindowThreadCanOptInToHiddenGlfw` covers the worker path.
+`SerializedScriptDocumentsPreserveUtf8AndCallerUrl` verifies that
+layout and render can still use the input URL and UTF-8 content. The
+earlier undiagnosed intermittent run has no trace to confirm its cause.
+Ownership follows **D9.1.1v4**, **D9.1.3v2** and **D5.5.1**.
+
 <a id="ri-310"></a>
 
 ### RI-310 — Uploaded inline scene textures remain in the page image cache
@@ -1388,6 +1456,18 @@ now owns its inline image cache through upload and releases it on exit
 (D5.5.1, D9.5.6v2). The projection owns the uploaded textures. The unchanged
 replay passed all 32 assertions, with tracked peak memory down from 1.31 GB
 to 670 MB after both fixes. Evidence: `temp/midtown-memory/`.
+
+<a id="ri-307"></a>
+
+### RI-307 — Speech markup refuses non-ASCII attribute values
+
+**Fixed, 2026-12-28.** The [speech translator](../radiant/radiant/speech_markup.cpp) previously
+decoded each attribute byte separately. A Chinese pronunciation alias
+such as `常` therefore failed with an allocation error. Text and attributes
+now escape complete UTF-8 scalars. Every UTF-16 unit in an attribute
+maps to `SPEECH_NO_CHAR`. `UnicodeAttributesStayOutsideSpokenRanges`
+passes a Chinese alias, a supplementary character and XML metacharacters,
+and checks the spoken offsets after the alias (**D9.1.3v2**).
 
 <a id="ri-306"></a>
 
@@ -1494,6 +1574,22 @@ by an audio edit, and active-audio playback passes seven assertions. Five
 sound-enabled native driving runs averaged 18.47–18.68 ms per driven frame;
 the 95th percentile remained about 33 ms. Broader qualification and evidence
 are recorded in `temp/midtown-20ms/checkpoint.md`.
+
+<a id="ri-298"></a>
+
+### RI-298 — A dynamically replaced Scene3D viewport has no render surface
+
+**Fixed, 2026-12-28.** The [headless event loop](../radiant/radiant/event_sim.cpp) could advance
+a wait after mounting a replacement without painting the new viewport.
+After a timed wait, pending layout now settles and a visible viewport
+without a published frame triggers the pending page paint. Statistics
+remain observational. A wait with only published scenes leaves explicitly
+sized snapshots intact (**D10.1.7**, **D9.5.6v2**).
+
+With `LAMBDA_HEADLESS_GLFW_WINDOW=1`, `ViewportReplacementRenders`
+now passes 3/3 instead of 2/3. The two-viewport isolation replay passes
+19/19. The cube pets and animated robot replays pass 16/16 and 15/15,
+including the retained GPU resource checks.
 
 ### RI-297 — Configured input revision lacks Radiant gradient types
 
@@ -2427,6 +2523,44 @@ and its top edge afterward. Both outside pixels failed before the fix. The
 case passes at 1× and 2× display scale. A headless capture of the default
 `AGENTS.md` viewer confirms that the fill stops at the toolbar boundary.
 [`inline_code_overflow_clip.json`](../test/ui/inline_code_overflow_clip.json).
+
+<a id="ri-245"></a>
+
+### RI-245 — Textarea caret loses its position at a soft wrap
+
+**Fixed, 2026-12-28.** [Editing geometry](../radiant/radiant/editing_geometry.cpp) distinguishes
+the end of one visual line from the beginning of the next at the same
+byte offset. The [state store](../radiant/radiant/state_store.cpp) retains
+the selected side through reflow. Pointer and keyboard operations can
+move between the two positions without changing the HTML selection.
+A value replacement or programmatic selection resets the affinity.
+Editing policy remains in the DOM package under **D10.2.1**.
+
+On `test/ui/test_form_input.html`, End on line two and Home on line three
+both select offset 72. Their captures differ only at the two caret positions
+(56 pixels). Repeated End produces identical images.
+`TextareaCaretAndHitTestingFollowSoftWrap` covers the hit, selection and
+relayout paths. `test_form_textarea_soft_wrap.json` passes 13/13.
+
+<a id="rad19-9"></a>
+
+### RAD19-9 — Flat SVG and PDF omit textarea values
+
+**Fixed, 2026-12-28.** The [render walk](../radiant/radiant/render_walk.cpp) now dispatches
+textarea content through the shared replaced-content path. The
+[form painter](../radiant/radiant/render_form.cpp) shares the displayed
+value, visual line breaks, baseline, scroll offsets and content clip
+across raster and vector paint. Recorded lines own their UTF-8 text.
+An empty live value suppresses the initial markup (**D5.5.1**,
+**D10.1.6**, **D10.2.1**).
+
+On the same 300×150 two-line probe, populated and empty controls
+previously produced identical vector output. They now differ by 1,313
+pixels in both direct PNG and rasterized SVG, and 1,885 pixels in PDF
+rasterized at 96 dpi. A script-cleared field matches an initially
+empty field pixel for pixel in all three formats.
+`TextareaExportsInitialLiveAndClearedValues` checks escaped markup,
+an edit and clearing to the placeholder.
 
 <a id="ri-244"></a>
 

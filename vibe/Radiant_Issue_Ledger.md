@@ -20,46 +20,43 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-379"></a>
+
+### RI-379 — Textarea navigation snapshot omits the focus visibility flag
+
+**Open, 2026-12-28.** Run `./lambda.exe view test/ui/test_form_input.html
+--headless --event-file test/ui/test_form_textarea_caret_navigation.json`.
+All eight value and caret checks pass. The final state comparison expects
+`from_mouse` at line 3, where the dump includes `visible: true`. The same
+mismatch occurs on the earlier December 26 static host. Whether the focus
+state or the shared reference needs correction is unconfirmed. The case
+does not block [RI-245](#ri-245) or Lambda work. See
+`temp/ri-eight/nav-before.native` and `test_form_textarea_caret_navigation.native`
+in the same directory (**D9.1.3v2**, **D10.2.1**).
+
+<a id="ri-378"></a>
+
+### RI-378 — Gradient border image differs by one level after SVG round trip
+
+**Open, 2026-12-28.** Render the [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
+at 512×384 and 1× to PNG and page SVG, then render the SVG to PNG.
+The two PNGs differ at 39 pixels with a maximum channel difference of
+one, unchanged after the [RI-376](#ri-376) dash fix. The cause remains
+unconfirmed. This limits exact page paint parity under **D10.1.6** and
+does not block Lambda work. See `temp/ri-eight/gradient.png` and
+`gradient-rt.png`.
+
 <a id="ri-377"></a>
 
 - [RI-377 — Phase 6 PDF golden expects straight fills for a rounded border](<Radiant_Issue_Ledger (fixed).md#ri-377>).
 
 <a id="ri-376"></a>
 
-### RI-376 — Collapsed table edge differs after SVG round trip
-
-**Open, 2026-12-24.** On a white 512×384 page at 1× with zero body margin,
-use a table with `border-collapse:collapse;margin:24px`. Give its single cell
-`width:144px;height:56px;border:5px dashed red;border-bottom-color:blue`.
-Compare direct PNG to PNG rendered from page SVG. Both Radiant `6dea3c7`
-and the refactored release differ at 110 pixels with maximum channel
-delta 8. The two direct images match each other and the two round trips
-match each other. Ordinary mixed borders pass [RI-371](#ri-371).
-The cause of this difference is unconfirmed. See `tableold.log` and
-`table.html` in `temp/radiant-render-impl/`. This limits exact parity for
-collapsed edges under **D10.1.6**. A separate [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
-differs at 39 pixels by one channel level on both builds. Its cause and
-any connection to collapsed edges are unconfirmed. See `exportcheck.log`
-in the same directory. Lambda work can continue.
+- [RI-376 — Collapsed table edge differs after SVG round trip](<Radiant_Issue_Ledger (fixed).md#ri-376>).
 
 <a id="ri-375"></a>
 
-### RI-375 — Some glyphs with text shadows prevent vertical PNG or PDF export
-
-**Open, 2026-12-24.** On macOS arm64 render a 420px wide section containing
-`👩🏽‍🎨` with `font:22px/1.65 serif;letter-spacing:0.3px;text-align:justify`
-and `text-shadow:1px 1px red` at 512×384, 1×. Horizontal PDF exits 1 with
-`PDF_LAMBDA_WALK: cannot record text shadows`. Add
-`writing-mode:vertical-rl;height:340px` and PNG exits 1. Removing the
-shadow or using `2px 3px 4px blue` succeeds for this emoji. The vertical
-PNG also fails for `שלום مرحبا` with either shadow. Latin controls pass.
-The original release at Radiant `6dea3c7` and the refactor agree.
-See `temp/radiant-render-impl/isolate.py`. Both call
-[render_paint_text_shadows](../radiant/radiant/render_text.cpp).
-The exact glyph failure is unconfirmed. This blocks these exports, separate
-from horizontal raster placement. The native painter belongs to Radiant
-under **D9.1.1v4**. The PDF writer remains host-owned under **S2.6.6v3**
-and **D9.3.4**. Other Lambda work can continue.
+- [RI-375 — Text shadows block vertical PNG and horizontal PDF export](<Radiant_Issue_Ledger (fixed).md#ri-375>).
 
 <a id="ri-374"></a>
 
@@ -135,16 +132,7 @@ and **D5.5.3** and does not block Lambda.
 
 <a id="ri-364"></a>
 
-### RI-364 — Scene3D picture gate expects the earlier four-picture limit
-
-**Open, 2026-12-23.** `make -C radiant test-scene3d-picture LAMBDA_ROOT=..`
-passes both positive replays. The `SCENE3D_PICTURE_TEST=five` rejection case
-then fails the Make target because the scene runs successfully. Radiant
-`ada7170` raised the authored picture limit to eight. The negative fixture
-needs to exceed that capacity and check the corresponding diagnostic under
-the existing Scene3D host contract (**D9.5.6v2**). Radiant `34f89ffef` and the
-cleanup build produce the same results in `scene3d-picture.log` and
-`baseline-scene3d-picture.log` under `temp/radiant-codebase-cleanup/`.
+- [RI-364 — Scene3D picture gate expects the earlier four-picture limit](<Radiant_Issue_Ledger (fixed).md#ri-364>).
 
 <a id="ri-363"></a>
 
@@ -354,25 +342,7 @@ optimization are required.
 
 <a id="ri-311"></a>
 
-### RI-311 — Chart dashboard view fails in the Radiant baseline
-
-**Status:** open; cause and final ownership unconfirmed. **Blocks:** a clean
-Radiant baseline for the GLB/VRM work. On 2026-12-02 the offscreen native
-baseline reported `RadiantViewTest.LoadsLambdaChartDashboardAsHeadlessView`
-as failed, while an immediate isolated replay passed. The aggregate runner
-summary did not retain the individual failure diagnostic in the captured log;
-the trigger must be reproduced before assigning a fix. Expected: the chart
-dashboard loads reliably in both runs. The native host/test boundary follows
-D9.1.1v4 and D9.1.3v2. Evidence: `temp/glb-vrm/radiant-baseline.log` and
-`temp/glb-vrm/chart-dashboard-replay.log`.
-
-On the later `radiant-baseline-many-morph` run the failure reproduced in
-isolation with `LAMBDA_HEADLESS_GLFW_WINDOW=1`: AppKit aborted because an
-`NSWindow` was created off the main thread. The same test passes without that
-forced GLFW setting (`temp/glb-vrm/chart-dashboard-no-forced-glfw.log`); the
-crash trace is in the replay's `stdout.log`, referenced by
-`chart-dashboard-many-morph-replay.log`. This explains that run's failure but
-does not establish the cause of the earlier undocumented intermittent run.
+- [RI-311 — Chart dashboard creates an AppKit window on a worker](<Radiant_Issue_Ledger (fixed).md#ri-311>).
 
 <a id="ri-310"></a>
 
@@ -422,19 +392,7 @@ can still follow any run of slow frames.
 
 <a id="ri-307"></a>
 
-### RI-307 — Speech markup refuses non-ASCII attribute values
-
-**Status:** open. **Owner:** Radiant speech markup
-(`radiant/radiant/speech_markup.cpp`). **Blocks:** nothing; pages can speak a
-homophone as plain text instead. `emit_attr` copies an attribute value one
-byte at a time through `emit`, which decodes each piece as UTF-8, so the first
-byte of a multi-byte character fails to decode and the translation fails with
-the misleading reason `speak markup: out of memory`. Reproduction:
-`dom.speak(owner, <speak lang: "zh-CN", *["绢本设色，", <sub alias: "常", "长">,
-"近十二米。"]>, {})` returns `null` and fires `speecherror` with that reason; the
-same text as a plain string speaks. Expected: attribute values are copied as
-whole UTF-8 sequences (escaping `&`, `<` and `"`), so `<sub alias>` can give a
-Chinese reading for a 多音字.
+- [RI-307 — Speech markup refuses non-ASCII attribute values](<Radiant_Issue_Ledger (fixed).md#ri-307>).
 
 <a id="ri-306"></a>
 
@@ -470,31 +428,7 @@ Chinese reading for a 多音字.
 
 <a id="ri-298"></a>
 
-### RI-298 — A dynamically replaced Scene3D viewport has no render surface
-
-**Status:** open, headless observation timing under investigation. **Owner:**
-Radiant Scene3D / document rendering under D9.1.3v2 and D9.5.6v2. **Blocks:**
-no confirmed native-window blocker from this fixture; see the follow-up below.
-
-In `test/scene3d/events/ViewportReplacementRenders.ls`, the original Scene3D viewport renders a
-box. A click removes it and mounts a second viewport with the same scene. The
-event replay confirms that the first DOM node is gone and the second exists,
-but `assert_render_stats` for the second reports missing `meshes`; the expected
-result is a rendered box and normal viewport statistics. Reproduce with
-`LAMBDA_HEADLESS_GLFW_WINDOW=1 ./lambda.exe view
-test/scene3d/events/ViewportReplacementRenders.ls --headless --event-file
-test/scene3d/events/ViewportReplacementRenders.json`. The observed result was two assertions
-passed and one failed (`temp/midtown-downtown/remount-result.json`). Root cause and ownership of the
-DOM-to-Radiant transition remain to be established; the screenshot can retain
-the previous frame and is not proof that the replacement rendered.
-
-**2026-11-29 follow-up:** The same six-event fixture passes 3/3 in a native
-window. In headless mode, explicitly processing the pending render before the
-last assertion also passes 3/3; querying layout alone still fails. The original
-headless result therefore observes the replacement before it is painted and
-does not establish a native-window defect. Midtown's larger replacement exposed
-separate structured-attribute failures, tracked in LI-133 and RI-305. Evidence:
-`temp/midtown-map-switch/`. The headless observation timing remains open.
+- [RI-298 — A dynamically replaced Scene3D viewport has no render surface](<Radiant_Issue_Ledger (fixed).md#ri-298>).
 
 The concurrent merge renumbered the incoming RI-280–RI-283 as RI-294–RI-297,
 respectively, because those original IDs were already assigned on this branch.
@@ -784,19 +718,7 @@ poisoning (D6.3.3).
 
 <a id="ri-245"></a>
 
-### RI-245 — Textarea caret needs affinity at a soft-wrap boundary
-
-**Status:** Open, observed 2026-11-25. **Owner:** Radiant text-control
-selection and painting (D9.1.3v2). This limits wrapped textarea navigation.
-
-In `test/ui/test_form_input.html`, enter enough text to wrap across three
-lines, click the start of the second line, and press End. The selection offset
-reaches the end of that visual line, but the caret paints at the start of the
-third line. The shared byte offset identifies both visual positions, and the
-selection state currently has no affinity to distinguish them. A fix needs
-to preserve visual affinity through pointer and keyboard selection, redraw,
-and text-control state transitions. Reproduction and capture are in
-`temp/textarea-end-boundary.json` and `temp/textarea-end-boundary.png`.
+- [RI-245 — Textarea caret loses its position at a soft wrap](<Radiant_Issue_Ledger (fixed).md#ri-245>).
 
 <a id="ri-244"></a>
 
@@ -2953,15 +2875,7 @@ Other state-store families and deferred callbacks remain open. See the
 
 <a id="rad19-9"></a>
 
-#### RAD19-9
-
-**Flat SVG and PDF omit textarea values.** Open, 2026-11-18. PNG paint reads
-initial or current control text, including a script-assigned empty value.
-The flat vector walk has no form-content callback. In the focused probe,
-SVG's textarea group contained no text paint and the rasterized PDF was
-identical for empty and populated textareas. Shared paint ownership follows
-**D5.5.1** and control policy follows **D10.2.1**. The missing vector consumer
-does not block independent HTML work.
+- [RAD19-9 — Flat SVG and PDF omit textarea values](<Radiant_Issue_Ledger (fixed).md#rad19-9>).
 
 ### RAD20 — Application Shell, Browsing & Document Loading
 
