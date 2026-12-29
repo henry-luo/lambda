@@ -6175,6 +6175,9 @@ static void* lambda_radiant_match_rebuilt_popover(void* node, void* old_root, vo
 }
 
 static void lambda_radiant_follow_rebuild(DomDocument* document, DomNode* old_root, DomNode* new_root) {
+    // a rebuild can rebind many weak targets. Share the document's ownership
+    // walk until registration or retirement invalidates it (D5.5.1).
+    DomNodeValidationScope owners(document);
     // Rebind event-owned references in the same order as the native rebuild used.
     radiant_frame_requests_follow_rebuild(document, old_root, new_root);
     radiant_pointer_capture_follow_rebuild(document, old_root, new_root);

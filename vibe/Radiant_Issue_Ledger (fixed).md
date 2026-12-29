@@ -14,6 +14,104 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-265"></a>
+
+### RI-265 — Viewer mode changes retain rebuilt presentation storage
+
+**Fixed, 2026-12-30 (D5.5.1–D5.5.3, D8.3.3–D8.3.4).** The unchanged
+[release gate](../temp/ri-perf/literal.xml) completed all 24 rounds in
+197.8 seconds. It reports 850 MiB for the warm median and 886 MiB for
+the late median. Growth was about 36 MiB against the 64 MiB budget.
+A [second process](../temp/ri-perf/recheck.xml) using the same release
+executable completed all 24 rounds in 199.7 seconds. Its reported medians
+were 918 and 963 MiB, about 45 MiB of growth. The test records medians
+in whole MiB and checks the budget in bytes.
+
+**Observed 2026-11-27.** Run `make test-viewer-navigation-memory` to
+replay 14 documents in one release viewer. The replay changes modes, scrolls
+highlighted source, and performs edits. Under the document lifetime and
+incremental presentation rules (D5.5.1–D5.5.3), retired occurrences should
+release their storage once live references are gone. Release allocator
+snapshots between rounds 2 and 4 showed about 29 MiB per round in the
+mixed replay before the validator fix, compared with about 6 MiB per round
+when replaying previews alone. The viewer's layout property pool,
+layout Input pool, and DOM document pool accounted for about 15 MiB per
+round.
+
+**Follow-up, 2026-11-27.** Editing event data now uses GC-owned values
+(D6.3.3). Reactive HTML insertion releases its temporary parse tree after
+publishing the copied occurrences. Copied element types build their field
+index once in the destination owner (D5.2.5). Together with RI-260, these
+changes reduced tracked live storage at the end of mixed round 5 from
+439 MiB to 405 MiB. The revised run still added 71.5 MiB between rounds 2
+and 5 after explicit collection. The active view-property pool gained
+17.2 MiB, the active DOM document pool 12.8 MiB, and the layout Input pool
+12.9 MiB. These are live allocation bytes. Layout retention remains open.
+
+The rich Markdown control traced most of the live view-property growth to
+obsolete editor subtrees pinned by template state. With model-keyed collection
+(S12.1.3v6, D6.3.3), the control adds about 5 KiB of view properties per round,
+down from 4 MiB. The style trace also found old generations referenced only
+by retired synthetic markers. View teardown now drops these bindings and
+releases the marker text. The mixed replay holds four stylesheet pools and
+adds about 0.1 MiB per round in the view-property pool. After the scoped
+Markdown parser change, tracked live growth from rounds 2 through 5 fell from
+25.1 MiB per round to 9.2 MiB, with 334 MiB live at round 5. The layout Input
+pool still adds about 4.3 MiB per round for copied type and field backing, and
+the main document's Input arena adds about 1.7 MiB. Their storage stays with
+the window after its replaced occurrences retire (D5.5.1–D5.5.3).
+The cascade scratch index now uses the subtree being styled instead of the
+window's lifetime allocation count. A focused test retires 512 elements and
+checks that styling the same retained subtree uses the same scratch space.
+The latest full release GTest reached round 21 of 24 before its 900-second
+viewer deadline. Its last process footprint was 202 MiB above the median of
+rounds 4–6. The 64 MiB growth budget remains in effect.
+
+**Follow-up, 2026-12-30 (D5.5.1–D5.5.3).** Radiant now clears weak view
+references and returns retired state records to the arena on replacement,
+subtree teardown and orphan pruning. The [state tests](../radiant/test/test_state_store_gtest.cpp)
+cover reuse and detached owners. The state arena stopped growing in the
+mixed replay. [LI-159](<Lib_Input_Issue_Ledger (fixed).md#li-159>) covers
+the copied markup and [LI-160](<Lib_Input_Issue_Ledger (fixed).md#li-160>)
+covers the font-family scan. The [host](<Lambda_Issue_Ledger (fixed).md#rebuild-target-validation>)
+shares one ownership index across a rebuild. The release GTest completed
+all 24 rounds and all viewer assertions in 202 seconds. Median footprint
+grew from 1,152.2 to 1,309.4 MiB, still 93.2 MiB above the growth budget.
+In a separate release allocation trace from round 5 to round 23, the
+layout pool grew by 576 KiB (32 KiB per round), the main Input arena
+by 13.0 MiB and the DOM document pool by 6.0 MiB. The state arena stayed
+flat. The largest remaining measured increase was in
+[Lambda compiler storage](Lambda_Issue_Ledger.md#viewer-mir-retention).
+
+**Resolution.** In addition to the viewer fixes, the
+[Lambda worker image owner](<Lambda_Issue_Ledger (fixed).md#viewer-mir-retention>)
+now keeps native code, loaded data and literals while releasing the compiler
+context after publication checks. This reduced process growth from
+[157.2 MiB](../temp/ri-perf/replay.xml) to about 36 and 45 MiB in the
+two macOS arm64 runs.
+The result establishes the 24-round budget. Some document storage still
+grows over the replay.
+
+<a id="ri-366"></a>
+
+### RI-366 — Nested flex and plain block layout costs after restructuring
+
+**Fixed, 2026-12-30 (D9.1.1v4 / D5.5.3).** The original 18-pair release
+comparison reported +2.05% for 60 nested flex rows and +1.86% for the
+3,840-box block control. Release profiles showed inherited white-space
+lookups even for ordinary letters and HTML namespace checks on ancestors
+with no applicable UA rule. The inline and bidi paths now check the text
+first, and only applicable UA defaults require namespace resolution.
+The [paired comparison](impl/Radiant_Impl_Layout_Structure.md#white-space-lookup-cost)
+against the original starting executable measured −23.62% and −13.65%.
+The final release host including the RI-265 changes measured −23.46%
+and −13.80%. All 18 pairs per workload were faster on the final host.
+Both complete view trees matched after removing the timestamp.
+The [hosted Radiant baseline](../temp/ri-perf/radiant-final.log) passed
+with 8,279 passes, 288 partial results, 20 skips and no failures. The
+separate extended sizing checks are tracked under
+[RI-388](Radiant_Issue_Ledger.md#ri-388).
+
 <a id="ri-386"></a>
 
 ### RI-386 — Static positions of inline children in right-to-left Ruby

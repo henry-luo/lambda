@@ -4048,7 +4048,7 @@ TEST(DomViewCopyTest, NumericAttributesAreReleasedWithTheirPresentationOccurrenc
     doc.root = lam::up(root);
     DomElement* first = root->first_child->as_element();
     ASSERT_NE(first->occurrence_source, nullptr);
-    Arena* original = first->occurrence_source->numeric_attributes;
+    Arena* original = first->occurrence_source->attribute_storage;
     ASSERT_NE(original, nullptr);
     auto copied = ElementReader(dom_element_to_element(first)).get_attr("positions").asArray();
     ASSERT_EQ(copied.length(), 2);
@@ -4059,7 +4059,7 @@ TEST(DomViewCopyTest, NumericAttributesAreReleasedWithTheirPresentationOccurrenc
 
     // Rebinding or pinning a node can keep it readable across replacement.
     dom_node_set_backing_source(&doc, first, dom_element_to_element(first));
-    EXPECT_EQ(first->occurrence_source->numeric_attributes, original);
+    EXPECT_EQ(first->occurrence_source->attribute_storage, original);
     dom_node_retain_live(first);
     DomElement* second = build_dom_tree_from_element_detached(source.element, &doc, root);
     ASSERT_NE(second, nullptr);
@@ -4072,7 +4072,7 @@ TEST(DomViewCopyTest, NumericAttributesAreReleasedWithTheirPresentationOccurrenc
     ASSERT_NE(doc.resources, nullptr);
     EXPECT_EQ(doc.resources->next, nullptr);
     EXPECT_EQ(doc.resources->data.get(), reinterpret_cast<DomDocumentResourceData*>(
-        second->occurrence_source->numeric_attributes));
+        second->occurrence_source->attribute_storage));
     EXPECT_EQ(static_cast<double*>(typed.array_num->data)[0], samples[0]);
     doc.destroy();
     pool_destroy(pool);

@@ -15,6 +15,14 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-160"></a>
+
+- [LI-160 — Font-family membership scans every document rule](<Lib_Input_Issue_Ledger (fixed).md#li-160>).
+
+<a id="li-159"></a>
+
+- [LI-159 — Retired presentation copies strand field and child storage](<Lib_Input_Issue_Ledger (fixed).md#li-159>).
+
 <a id="li-155"></a>
 
 ### LI-155 — FIXED

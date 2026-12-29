@@ -17,6 +17,14 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="viewer-mir-retention"></a>
+
+- [Published worker images retain complete MIR contexts](<Lambda_Issue_Ledger (fixed).md#viewer-mir-retention>).
+
+<a id="rebuild-target-validation"></a>
+
+- [Event targets repeat the ownership walk on template rebuild](<Lambda_Issue_Ledger (fixed).md#rebuild-target-validation>).
+
 <a id="pdf-column-fragments"></a>
 
 - [PDF export fills the gutter between column fragments](<Lambda_Issue_Ledger (fixed).md#pdf-column-fragments>).

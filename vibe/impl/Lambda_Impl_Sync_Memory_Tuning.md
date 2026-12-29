@@ -189,6 +189,60 @@ images. Pending scratch follows bounded active compilation, not the number of
 already-published functions. Repeated hot-function calls and shutdown remain
 correct; no double generator finish or late lazy call into retired state.
 
+<a id="worker-image-lifetime"></a>
+
+### Follow-up to P3 — Worker image lifetime, 2026-12-30
+
+[RI-265](<../Radiant_Issue_Ledger (fixed).md#ri-265>) exposed the remaining cost of
+private worker contexts. During the 24-round release viewer replay the
+number of retained snapshots increased from 1,355 to 1,658 between rounds
+5 and 23. A separate trace of the MIR allocator measured 464.1 and 568.4
+MiB of live heap at those points. These counts exclude executable pages.
+
+Under D8.3.3–D8.3.4, the worker still compiles in a private context and the
+evaluator still checks the generation before publication. The evaluator
+resolves the module's data symbols and binds the property key suffix before
+transferring ownership. The script keeps the native entries, literal
+backing, loaded sections and compiler-owned symbol and constant pools.
+
+- `jit_snapshot_init` uses the `MIR_init2` allocator interface. It reuses
+  MIR's platform mapping and protection code. Lambda emits references to
+  loaded sections for its BSS, constants and debug name data.
+- `jit_snapshot_detach` reserves space for every executable mapping and
+  records each section head once. Adjacent anonymous data shares its head.
+  For reserved references, MIR's `get_ref_value` can point directly into
+  `MIR_data::u.els`. The image also keeps the owning allocation for each
+  such literal. During `MIR_finish` the private callbacks retain those exact
+  addresses and release the remaining compiler allocations. A failed
+  reservation leaves all releases with the original context.
+- `interp_satellite_image_destroy` releases the transferred sections and
+  mappings before disposing of the image's symbol and constant backing.
+  Stale or cancelled jobs take the original cleanup path. Synchronous
+  lookup contexts, interpreter images and images with pending generator
+  work or `LAMBDA_MIR_KEEP_IR` retain their contexts.
+
+The initial section-only experiment stalled in the LaTeX package's
+`join_rec`. The generated load for the divisor `2.0` read zero from a
+freed literal. The [native regression](../../test/test_lambda_concurrency_gtest.cpp)
+checks thunks, a counter in BSS, a relocated data reference and floating
+literals across later compilations and teardown of other images. With
+`MallocScribble=1` the [section-only run](../../temp/ri-perf/jit-literal-before.log)
+reproduces the bad value and the [corrected run](../../temp/ri-perf/jit-literal-after.log)
+passes. No vendor sources, promotion thresholds or replay limits changed.
+
+The [24-round release viewer](../../temp/ri-perf/literal.xml) reported
+850 MiB warm and 886 MiB late. A [second process](../../temp/ri-perf/recheck.xml)
+reported 918 and 963 MiB. Both passed the 64 MiB growth budget. The
+[concurrency suite](../../temp/ri-perf/jit-safe.log) passed 104 tests with
+`--gtest_death_test_style=threadsafe` on macOS. The default fork mode hit
+Objective-C initialization checks in two document shutdown cases. The
+[local release sync test](../../temp/ri-perf/sync-local.log) confirmed exact
+capture and revision restore across an external edit to a 16 MiB file.
+The [Lambda baseline](../../temp/ri-perf/lambda-baseline.log) passed
+5,329 tests with six skips, including all 368 MIR GC stress checks and
+2,511 Lambda cases. The [promotion suite](../../temp/ri-perf/final-promotion.log)
+also passed all three checks.
+
 ## P4 — Return empty GC regions after collection
 
 **Files:** `lambda/runtime/gc/gc_heap.*`, `gc_data_zone.*`,

@@ -12,6 +12,9 @@
 #include "lib/hashmap_helpers.h"
 #include "mir.h"
 #include "mir-gen.h"
+// reuse MIR's platform-specific executable mapping and protection callbacks.
+#include "../mir/mir-alloc-default.c"
+#include "../mir/mir-code-alloc-default.c"
 #include "lambda/lambda.hpp"
 #include "lambda-error.h"
 #include "runtime-state.h"
@@ -261,9 +264,9 @@ void *import_resolver(const char *name) {
     return NULL;
 }
 
-MIR_context_t jit_init(unsigned int optimize_level, bool native_codegen) {
+static MIR_context_t jit_configure(MIR_context_t ctx, unsigned int optimize_level,
+        bool native_codegen) {
     init_func_map();  // build O(1) import resolution hashmap
-    MIR_context_t ctx = MIR_init();
     if (!native_codegen) {
         log_info("MIR INTERPRETER mode (JIT compilation skipped)");
     } else {
@@ -293,6 +296,109 @@ MIR_context_t jit_init(unsigned int optimize_level, bool native_codegen) {
         }
     }
     return ctx;
+}
+
+MIR_context_t jit_init(unsigned int optimize_level, bool native_codegen) {
+    return jit_configure(MIR_init(), optimize_level, native_codegen);
+}
+
+typedef struct JitRegion {
+    void* address;
+    size_t length;  // zero for an allocator-owned data section
+} JitRegion;
+
+typedef struct JitImageStorage {
+    struct MIR_alloc heap;
+    struct MIR_code_alloc code;
+    size_t map_count;
+    size_t count;
+    JitRegion* regions;
+} JitImageStorage;
+
+static void* snapshot_map(size_t length, void* user) {
+    JitImageStorage* storage = user;
+    void* address = MIR_mem_map(&default_code_alloc, length);
+    if (address != MAP_FAILED) storage->map_count++;
+    return address;
+}
+
+MIR_context_t jit_snapshot_init(unsigned int optimize_level, JitImageStorage** out) {
+    JitImageStorage* storage = mem_calloc(1, sizeof(*storage), MEM_CAT_EVAL);
+    if (!storage) return NULL;
+    storage->heap = default_alloc;
+    storage->heap.user_data = storage;
+    storage->code = default_code_alloc;
+    storage->code.user_data = storage;
+    storage->code.mem_map = snapshot_map;
+    *out = storage;
+    return jit_configure(MIR_init2(&storage->heap, &storage->code), optimize_level, true);
+}
+
+// only MIR_finish sees these two callbacks. Eager thunks and code use the
+// original section addresses, including mutable BSS and relocated constants.
+static void snapshot_free_compiler(void* ptr, void* user) {
+    JitImageStorage* storage = user;
+    for (size_t i = 0; i < storage->count; i++) {
+        if (storage->regions[i].address == ptr) return;
+    }
+    MIR_free(&default_alloc, ptr);
+}
+
+static int snapshot_keep_code(void* address, size_t length, void* user) {
+    JitImageStorage* storage = user;
+    storage->regions[storage->count++] = (JitRegion){address, length};
+    return 0;
+}
+
+bool jit_snapshot_detach(MIR_context_t* context, JitImageStorage* storage) {
+    if (!context || !*context || !storage || MIR_get_alloc(*context) != &storage->heap ||
+            !storage->map_count) return false;
+    // reserve every unmap before changing either callback. On allocation
+    // failure the intact context still owns the whole image (D8.3.4).
+    size_t capacity = 0, count = 0;
+    void* buffer = NULL;
+    if (!mem_grow_array_raw(&buffer, sizeof(JitRegion), &capacity,
+            storage->map_count, 16, MEM_CAT_EVAL)) return false;
+    for (MIR_module_t module = DLIST_HEAD(MIR_module_t, *MIR_get_module_list(*context));
+            module; module = DLIST_NEXT(MIR_module_t, module)) {
+        for (MIR_item_t item = DLIST_HEAD(MIR_item_t, module->items); item;
+                item = DLIST_NEXT(MIR_item_t, item)) {
+            // anonymous data shares its section head. For reserved literals
+            // MIR also embeds &data->u.els directly in native instructions.
+            MIR_data_t data = item->item_type == MIR_data_item ? item->u.data : NULL;
+            void* owners[] = {
+                item->section_head_p ? item->addr : NULL,
+                data && data->name && _MIR_reserved_ref_name_p(*context, data->name) ? data : NULL
+            };
+            for (size_t i = 0; i < sizeof(owners) / sizeof(owners[0]); i++) {
+                if (!owners[i]) continue;
+                if (!mem_grow_array_raw(&buffer, sizeof(JitRegion), &capacity,
+                        storage->map_count + count + 1, 16, MEM_CAT_EVAL)) {
+                    mem_free(buffer);
+                    return false;
+                }
+                ((JitRegion*)buffer)[count++] = (JitRegion){owners[i], 0};
+            }
+        }
+    }
+    storage->regions = buffer;
+    storage->count = count;
+    storage->heap.free = snapshot_free_compiler;
+    storage->code.mem_unmap = snapshot_keep_code;
+    MIR_finish(*context);
+    *context = NULL;
+    return true;
+}
+
+void jit_snapshot_destroy(JitImageStorage* storage) {
+    if (!storage) return;
+    for (size_t i = 0; i < storage->count; i++) {
+        JitRegion region = storage->regions[i];
+        if (region.length) MIR_mem_unmap(&default_code_alloc, region.address, region.length);
+        else MIR_free(&default_alloc, region.address);
+    }
+    mem_free(storage->regions);
+    mem_free(storage);
 }
 
 void print_module_item(MIR_item_t mitem) {

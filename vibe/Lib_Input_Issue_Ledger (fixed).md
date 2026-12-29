@@ -6,6 +6,47 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-160"></a>
+
+### LI-160 — Font-family membership scans every document rule
+
+**Fixed, 2026-12-30 (D9.1.1v4 / D9.1.3v2).** A release sample during
+[RI-265](Radiant_Issue_Ledger.md#ri-265) showed repeated case-insensitive
+family comparisons in `font_resolve`, including on face-cache hits. The
+[font registry](../lambda-input/lib/font/font_face.c) now indexes the
+registered family names once. The ordered descriptor array still selects
+the matching style and Unicode range. Clearing document fonts destroys the
+index. The [native tests](../lambda-input/test/lib/test_font_context_gtest.cpp)
+cover mixed case, duplicate families, document reset, registration after
+reset and last-rule precedence.
+
+<a id="li-159"></a>
+
+### LI-159 — Retired presentation copies strand field and child storage
+
+**Fixed, 2026-12-30 (D3.4.3 / D5.5.1–D5.5.3).** On the release viewer
+navigation replay, the main layout Input pool gained 4.3 MiB per round.
+Sharing plain shapes and releasing data buffers reduced that to 2.7 MiB.
+An allocation trace over two rounds still found 6,907 private element
+types and 29,300 field records in that pool.
+
+[MarkBuilder](../lambda-input/lambda/io/mark_builder.cpp) uses the destination
+transition tree for plain shapes and the existing DOM cache for immutable
+string attributes. A private shape, its field names and lookup index now use
+the occurrence's attribute arena. Shared contracts keep their Input lifetime.
+On an editor transition the destination field owns its name view, so a
+later attribute write cannot read through a retired occurrence. Native-only
+documents without a Mark allocator can wrap a caller-retained source.
+The [DOM](../lambda-input/lambda/input/css/dom_element.cpp) registers inline
+text directly and retires the copied attribute and child buffers with the
+node. It leaves borrowed parser storage alone.
+
+The [native ownership tests](../lambda-input/test/test_input_dom_native_gtest.cpp)
+verify distinct mutable values and source preservation. They repeat the
+pin, edit, detach and retire cycle 32 times and check pool and arena usage.
+The total viewer process budget is tracked separately by
+[RI-265](Radiant_Issue_Ledger.md#ri-265).
+
 <a id="li-158"></a>
 
 ### LI-158 — Document font fallback skips the configured platform family

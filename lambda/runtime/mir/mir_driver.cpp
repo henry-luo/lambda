@@ -263,6 +263,7 @@ static bool mvp_compile_function_image(Runtime* runtime, Script* script,
     // Every satellite owns its code and BSS. Re-linking a published context
     // would invalidate live callable entries (D8.3.4).
     MIR_context_t satellite_context = NULL;
+    JitImageStorage* storage = NULL;
     Pool* compile_pool = script->pool;
     NamePool* compile_name_pool = script->name_pool;
     ArrayList* compile_const_list = script->const_list;
@@ -320,8 +321,12 @@ static bool mvp_compile_function_image(Runtime* runtime, Script* script,
         compile_type_list = snapshot_type_list;
     }
     if (cancel_probe && cancel_probe(cancel_context)) goto fail;
-    satellite_context = jit_init(snapshot ? mir_cold_optimize_level(runtime->optimize_level)
-                                         : runtime->optimize_level, !satellite_interp);
+    if (snapshot && !satellite_interp) {
+        satellite_context = jit_snapshot_init(mir_cold_optimize_level(runtime->optimize_level),
+            &storage);
+    } else {
+        satellite_context = jit_init(runtime->optimize_level, !satellite_interp);
+    }
     if (!satellite_context) {
         log_error("interp-tier: could not create satellite MIR context");
         goto fail;
@@ -441,6 +446,7 @@ static bool mvp_compile_function_image(Runtime* runtime, Script* script,
         MEM_CAT_EVAL);
     if (!image) goto fail;
     image->context = satellite_context;
+    image->storage = storage;
     image->mir_gen_initialized = !satellite_interp;
     image->module_layout = layout;
     image->compiler_pool = snapshot_pool;
@@ -470,6 +476,7 @@ fail:
     if (satellite_context) {
         jit_cleanup_mode(satellite_context, satellite_interp ? 0 : 1);
     }
+    jit_snapshot_destroy(storage);
     if (snapshot_const_list) arraylist_free(snapshot_const_list);
     if (snapshot_type_list) arraylist_free(snapshot_type_list);
     if (snapshot_name_pool) name_pool_release(snapshot_name_pool);
@@ -483,6 +490,7 @@ void interp_satellite_image_destroy(InterpSatelliteImage* image) {
         jit_cleanup_mode(image->context, image->mir_gen_initialized ? 1 : 0);
         image->context = NULL;
     }
+    jit_snapshot_destroy(image->storage);
     if (image->compiler_const_list) arraylist_free(image->compiler_const_list);
     if (image->compiler_type_list) arraylist_free(image->compiler_type_list);
     if (image->compiler_name_pool) name_pool_release(image->compiler_name_pool);
