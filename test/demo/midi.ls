@@ -1,5 +1,5 @@
 // MIDI performance events for dom.midi_open, shared by the demos that compose a soundtrack as code
-// (cityscape, photo-album). Each event is {seconds, status, a, b, order}; `performance` sorts them.
+// (photo-album, Superlambda). Each event is {seconds, status, a, b, order}; `performance` sorts them.
 
 // times snap to whole milliseconds: 27.0 + 2 * 0.1 must equal 27.2, or a tie sorted by
 // `order` could step backwards and the native player rejects the stream.

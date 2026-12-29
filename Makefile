@@ -630,7 +630,7 @@ help:
 	@echo "  test-extended - Run EXTENDED test suites only (HTTP/HTTPS, ongoing features)"
 	@echo "  test-js262-prelim - Run the bounded Test262 runner preflight"
 	@echo "  test-js-opt   - Run JS optimization contract tests with the debug host"
-	@echo "  test-js-parity - Run JS/Test262 AST/MIR parity plus nine AST/MIR/AUTO runtime/DOM contracts"
+	@echo "  test-js-parity - Run JS/Test262 AST/MIR parity plus AST/MIR/AUTO runtime and DOM checks"
 	@echo "  test-library  - Run library tests only"
 	@echo "  test-input    - Run input processing test suite (MIME detection & math)"
 	@echo "  test-validator- Run validator tests only"
@@ -1131,6 +1131,7 @@ test-premake-generator: test-build-summary
 # Node module coverage must stay independent from JavaScript runtime coverage.
 .PHONY: test-js-node-test-separation
 test-js-node-test-separation:
+	@python3 -B utils/test_js_runtime_audits.py
 	@python3 utils/check_js_node_test_separation.py
 
 # N2 fs-pilot gate: readFile/writeFile must keep their session-owned Jube work
@@ -1803,7 +1804,7 @@ test262-baseline: test-js-exception-catalog ensure-test262-gtest
 
 # JS execution-tier parity: file/Test262 baselines in AST and MIR, plus the
 # focused runtime/DOM contracts in AST, MIR and AUTO (D8.4.2/D8.4.4).
-# SUITE=targeted selects those nine contracts; MODE narrows the selected tiers.
+# SUITE=targeted selects the focused contracts; MODE narrows the selected tiers.
 .PHONY: test-js-parity-runner
 test-js-parity-runner:
 	@node --test test/js_parity_runner.test.mjs

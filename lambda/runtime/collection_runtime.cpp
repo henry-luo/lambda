@@ -1,4 +1,6 @@
 #include "type_contract.hpp"
+#include "collection_runtime.hpp"
+#include "../js/js_host_abi.h"
 #include "../lambda-data.hpp"
 #include "lambda-number-runtime.hpp"
 #include "lambda/core/collection_storage.h"
@@ -11,9 +13,6 @@
 
 extern __thread EvalContext* context;
 extern __thread Context* input_context;
-extern "C" bool js_array_runtime_items_release(Array* owner);
-extern "C" bool js_array_immortal_props_store(Array* owner, Map* props);
-
 static Arena* ui_collection_arena(const List* owner) {
     // UI-mode elements are arena-owned and therefore cannot keep a GC data
     // buffer alive. Every buffer reachable from one must use the same arena.
@@ -104,14 +103,12 @@ void expand_list(List* list, Arena* arena) {
     (void)list_reserve_capacity(list, new_capacity, arena);
 }
 
-bool array_reserve_append_slots(Array* array, int64_t append_count) {
-    if (!array || append_count < 0 ||
-            array->length > INT64_MAX - array->extra - append_count - 1) {
-        return false;
-    }
-    // array_push reserves one handoff slot beyond visible and scalar-tail
-    // storage. Matching that invariant avoids a final unnecessary growth.
-    int64_t required_capacity = array->length + array->extra + append_count + 1;
+static bool array_reserve_boxed_slots(Array* array, int64_t visible, int64_t additional) {
+    if (!array || visible < 0 || additional < 0 || array->extra < 0 ||
+            additional >= INT64_MAX - array->extra ||
+            visible > INT64_MAX - array->extra - additional - 1) return false;
+    // Keep one handoff slot between visible items and scalar payloads.
+    int64_t required_capacity = visible + array->extra + additional + 1;
     if (required_capacity <= array->capacity) return true;
     // Appends must amortize like expand_list: an exact reserve made every
     // checked push onto a typed array (`push(nodes, n)` under `Node[]`)
@@ -120,6 +117,94 @@ bool array_reserve_append_slots(Array* array, int64_t append_count) {
     int64_t doubled = array->capacity > INT64_MAX / 2 ? INT64_MAX : array->capacity * 2;
     return list_reserve_capacity((List*)array,
         doubled > required_capacity ? doubled : required_capacity, nullptr);
+}
+
+bool array_reserve_append_slots(Array* array, int64_t append_count) {
+    return array && array_reserve_boxed_slots(array, array->length, append_count);
+}
+
+// D3.2.1, D6.2.1. A scalar borrowed from this same array must survive
+// growth and tail compaction. The rooted Item alone does not own its bits.
+// Sequential append retains the initial eight slots and doubling policy of
+// expand_list. Indexed stores can request a distant slot or compact a wide tail.
+template<bool append>
+static bool array_grow_for_store(Array** owner, int64_t visible, bool wide, Item* value, uint64_t* home) {
+    RootFrame roots(2);
+    if (!roots.valid()) return false;
+    Rooted<Array*> array(roots, *owner);
+    Rooted<Item> source(roots, lambda_item_adopt_scalar_home(*value, home));
+    Array* a = array.get();
+    if constexpr (append) {
+        int64_t previous = a->capacity;
+        expand_list((List*)a, nullptr);
+        if (array.get()->capacity <= previous) return false;
+    } else {
+        // Retyping wide slots leaves retired payloads. Compact only a dense
+        // runtime allocation and only on growth, never while iterating sparse data.
+        if (wide && a->length > 0 && a->extra / 2 > a->length &&
+                a->length <= a->capacity - a->extra && a->is_heap &&
+                !(a->reserved_state & CONTAINER_STATE_JS_RUNTIME_ITEMS) &&
+                !ui_collection_arena((List*)a) && !input_allocation_context) {
+            Item* copy = (Item*)heap_data_alloc_uninit((size_t)a->capacity * sizeof(Item));
+            if (!copy) return false;
+            a = array.get();
+            Item* previous = a->items;
+            memset(copy, 0, (size_t)a->capacity * sizeof(Item));
+            a->items = copy;
+            a->extra = 0;
+            array_copy_owned_items(a, 0, previous, a->length);
+        }
+        if (wide && a->length > a->capacity - a->extra && visible <= a->capacity - a->extra) {
+            // Grow the payload tail alone. Widening the dense range would shadow
+            // sparse properties, and borrowing the last dense slot loses its value.
+            if (a->capacity == INT64_MAX || !list_reserve_capacity(a, a->capacity + 1, NULL)) return false;
+        } else if (!array_reserve_boxed_slots(a, visible, wide ? 1 : 0)) return false;
+    }
+    *owner = array.get();
+    *value = source.get();
+    return true;
+}
+
+template<bool append>
+static inline bool array_store_boxed_slot(Array* array, int64_t index, Item value, const Item* fill) {
+    uint64_t home = 0;
+    int64_t dense = array->capacity - array->extra;
+    if constexpr (append) {
+        // Leave the handoff slot available even for a narrow last element.
+        if (dense - index < 2 && !array_grow_for_store<true>(&array, 0, false, &value, &home))
+            return false;
+    } else {
+        bool wide = lambda_item_uses_scalar_home(value);
+        if (array->items && index < dense && index < array->length && wide && array->extra) {
+            Item previous = array->items[index];
+            // The slot can move independently of its home through a reverse.
+            if (lambda_item_uses_scalar_home(previous)) {
+                uintptr_t pointer = previous.double_ptr;
+                uintptr_t start = (uintptr_t)(array->items + dense);
+                uintptr_t end = (uintptr_t)(array->items + array->capacity);
+                if (pointer >= start && pointer < end && (end - pointer) % sizeof(Item) == 0) {
+                    array->items[index] = lambda_item_adopt_scalar_home(value, (uint64_t*)pointer);
+                    return true;
+                }
+            }
+        }
+        // A sparse logical length is not an allocation request. Only the caller
+        // materializing a dense interval supplies a fill and publishes its length.
+        int64_t visible = index + 1;
+        int64_t existing = array->length < dense ? array->length : dense;
+        if (existing > visible) visible = existing;
+        if (!array->items || index >= dense || (wide && visible >= dense)) {
+            if (!array_grow_for_store<false>(&array, visible, wide, &value, &home)) return false;
+        }
+        if (fill) for (int64_t i = array->length; i < index; i++) array->items[i] = *fill;
+    }
+    array_set(array, index, value);
+    if (append || (fill && index >= array->length)) array->length = index + 1;
+    return true;
+}
+
+bool array_store_boxed_slow(Array* array, int64_t index, Item value, const Item* fill) {
+    return array_store_boxed_slot<false>(array, index, value, fill);
 }
 
 // D3.1.1: a JS array's companion property map now lives in the array's OWN
@@ -182,16 +267,6 @@ bool array_widen_inferred_pointer_lane(Array* array) {
     return true;
 }
 
-static void array_expand_for_item(Array** owner, Item* item, uint64_t* scalar_home) {
-    RootFrame roots(2);
-    Rooted<Array*> rooted_array(roots, *owner);
-    // a tagged root does not own a scalar borrowed from a moving data buffer.
-    Rooted<Item> rooted_item(roots, lambda_item_adopt_scalar_home(*item, scalar_home));
-    expand_list((List*)rooted_array.get(), nullptr);
-    *owner = rooted_array.get();
-    *item = rooted_item.get();
-}
-
 // Store one value as one item: the tail shared by the sequence and verbatim
 // appends (D3.3.1). A native lane stores in place or widens first; every
 // other store goes through array_set, which rehomes 64-bit scalars into the
@@ -200,9 +275,7 @@ void array_append_one(Array* arr, Item item) {
     uint64_t scalar_home = 0;
     if (array_has_native_lane(arr)) {
         if (arr->length >= arr->capacity) {
-            int64_t old_capacity = arr->capacity;
-            array_expand_for_item(&arr, &item, &scalar_home);
-            if (arr->capacity <= old_capacity) return;
+            if (!array_grow_for_store<true>(&arr, 0, false, &item, &scalar_home)) return;
         }
         if (array_native_lane_store(arr, arr->length, item)) {
             arr->length++;
@@ -213,11 +286,8 @@ void array_append_one(Array* arr, Item item) {
             return;
         }
     }
-    if (arr->length + arr->extra + 2 > arr->capacity) {
-        array_expand_for_item(&arr, &item, &scalar_home);
-    }
-    array_set(arr, arr->length, item);
-    arr->length++;
+    if (!array_store_boxed_slot<true>(arr, arr->length, item, NULL))
+        log_error("array-append: cannot reserve boxed destination");
 }
 
 void array_push(Array* arr, Item item) {

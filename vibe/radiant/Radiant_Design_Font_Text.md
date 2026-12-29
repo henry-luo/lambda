@@ -3,7 +3,7 @@
 **Status:** In Progress (Phase 5 complete)  
 **Author:** Lambda Team  
 **Date:** April 2026  
-**Last Updated:** October 8, 2026
+**Last Updated:** December 29, 2026
 
 ---
 
@@ -1340,3 +1340,102 @@ the previous native baselines are each 0.5px larger. The unchanged dashboard
 golden therefore remains a raw core failure. A native retained-reflow control
 protects the browser-confirmed cell rounding; no chart-specific compensation
 or golden/reference change is applied.
+
+## 20. Separators between empty Ruby readings (2026-12-28)
+
+**FT-20 — Follow Chromium for a space between two empty readings.**
+When consecutive `ruby-text` boxes in a Ruby container have no line
+content, use the intervening whitespace as the base of the second
+reading. The source remains in place. The base line collapses, trims or
+preserves its space with surrounding text and supplies any wrap opportunity.
+The second reading shares the used column width and has zero height.
+The base supplies the line's font metrics even when the readings are empty.
+
+For example, with a 20 px Ahem base and 10 px readings,
+`Q<ruby><rt></rt> <rt></rt></ruby>Z` advances 60 px. Both the anonymous
+base and the second reading start at 20 px. They share the next 20 px.
+At 40 px available width, the separator trims at the break before Z.
+
+This compatibility decision applies to empty readings. Keep ordinary
+inter-annotation whitespace on the reading line and keep the source-text
+hiding rule for matching readings. See
+[CSS Ruby §2.3](https://drafts.csswg.org/css-ruby-1/#ruby-pairing),
+[§2.4](https://drafts.csswg.org/css-ruby-1/#visibility) and
+[§2.5](https://drafts.csswg.org/css-ruby-1/#white-space).
+Radiant owns the normalized layout under **D9.1.3v2**. Its temporary
+columns borrow DOM nodes under **D5.5.1 / D5.5.3**. See the
+[controls and measurements](../impl/Radiant_Impl_CSS_Ruby_WPT.md#m40).
+
+## 21. Minimum width at an inline Ruby boundary (2026-12-28)
+
+**FT-21 — Follow Chromium for min-content across scripts.** When ordinary
+text touches an inline Ruby, measure the preceding run with the first
+unbreakable base segment and the following run with the last one. A
+single unbroken segment can join both neighbors. Transparent inline
+wrappers preserve the boundary. Include the appropriate decorations
+and margins once on each edge.
+
+Keep spaces and explicit break opportunities. An applicable
+`overflow-wrap:anywhere` or `line-break:anywhere` permits a break at
+the boundary. A trailing reading leaves the normal break rules of the
+base text in effect at the exit. A reading never supplies a character
+to the base text's break iterator.
+
+The decision concerns the minimum contribution. Keep max-content and
+fixed-width line breaking independent. With 16 px ideographs,
+`前<ruby>一二三四</ruby>後` needs 32 px at min-content. It still
+wraps onto six lines when the author specifies 16 px. Inside Ruby,
+[CSS Ruby §3.4](https://drafts.csswg.org/css-ruby-1/#line-breaks)
+governs breaks between bases and within parallel boxes.
+
+Radiant owns the line and intrinsic measurements under **D9.1.3v2**.
+The edge probes borrow source nodes within that measurement under
+**D5.5.1 / D5.5.3**. See the [RI-367 controls](../impl/Radiant_Impl_CSS_Ruby_WPT.md#m42).
+
+## 22. Leading empty bidi scopes before an atomic inline (2026-12-29)
+
+**FT-22 — Follow Chromium at an allowed wrap before an atomic inline.**
+Apply this rule in ordinary inline flow and Ruby. A leading empty inline
+that establishes a bidi scope contributes directional controls. If the
+next atomic inline overflows and the boundary permits a soft wrap,
+finish the leading empty run at its own aligned cursor. If the run has
+no inline-axis decoration or other line content, its fragments have zero
+width and height. Preserve their positions through subsequent bidi and
+baseline alignment. The first formatted line still owns its indentation
+and available width.
+
+If the atomic inline fits or wrapping is suppressed, include the empty
+inline's font strut on the occupied line under **FT-19**. A plain empty
+inline with `unicode-bidi:normal` supplies no directional controls.
+An inline edge that occupies space keeps a real line at the break.
+
+With a 30 px centered line, an empty 20 px isolate before a 40 px
+inline-block stays at x = 15 px. The inline-block starts at x = 0 px
+at the same block position. In RTL with start alignment the empty cursor
+is at x = 30 px and the inline-block begins at x = −10 px.
+
+Radiant owns line placement under **D9.1.3v2**. The line borrows its
+source fragments under **D5.5.1 / D5.5.3**. See the
+[RI-367 controls](../impl/Radiant_Impl_CSS_Ruby_WPT.md#m44).
+
+<a id="ft-23"></a>
+## 23. Line breaking at inline bidi boundaries (2026-12-29)
+
+**FT-23 — Determine text adjacency in logical order.** Under **D10.1.10**,
+[CSS Text §1.5](https://drafts.csswg.org/css-text-3/#text-processing)
+requires ignoring intervening inline box boundaries when determining
+adjacency. Apply the normal opportunities between adjacent bases under
+[CSS Ruby §3.4.1](https://drafts.csswg.org/css-ruby-1/#break-between).
+[CSS Writing Modes §2.4](https://drafts.csswg.org/css-writing-modes-4/#bidi-algo)
+defines the effect of CSS bidi controls on reordering.
+[CSS Ruby §3.5](https://drafts.csswg.org/css-ruby-1/#bidi)
+applies that reordering after line breaking.
+
+Keep a legal opportunity between adjacent Han characters when an author
+sets `unicode-bidi:isolate` on their inline boxes. Apply the same rule
+to minimum contributions. Honor restrictions such as `word-break:keep-all`
+and spanning annotations. This decision concerns inline boundaries between
+characters. **FT-21** covers the outer edges of Ruby and **FT-22** covers
+empty scopes before atomic inlines. See the [nonempty scope controls](../impl/Radiant_Impl_CSS_Ruby_WPT.md#nonempty-bidi-scopes)
+for the Chromium difference and [M45](../impl/Radiant_Impl_CSS_Ruby_WPT.md#m45)
+for the line-breaking and placement regressions.

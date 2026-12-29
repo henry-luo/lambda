@@ -35,13 +35,12 @@ struct JsSuspendedActivation : DurableActivation {
     Item ast_arguments = {};
     // context-owned interpreter policy follows this body across every park.
     const JsInterpHostOps* ast_host = NULL;
-    JsInterpEnv* ast_function_env = NULL;
+    // The innermost live record traces its parameter and variable records.
     JsInterpEnv* ast_body_env = NULL;
     // stackful bodies run once on their activation and park in place; compact
     // MIR generators use the derived record's heap frame instead (D6.1.1v3).
     Activation* activation = NULL;
     ActivationEntry body = NULL;
-    bool ast_initialized = false;
     // JSCU44: the `with` scopes open where the generator or async function was
     // created; its body enters this captured chain once, on its own stack.
     Item* with_env = NULL;

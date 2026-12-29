@@ -94,12 +94,10 @@ ModuleDescriptor* module_get_for_runtime(Runtime* runtime, const char* path);
 // Stores the CommonJS module object on an existing descriptor and roots it.
 void module_descriptor_set_cjs_module(ModuleDescriptor* desc, Item module);
 
-// Mark a module as currently loading (for circular import detection).
-// Creates a partial entry with loading=true, initialized=false, empty namespace.
-// Returns the descriptor so the caller can set namespace_obj after execution.
-ModuleDescriptor* module_register_loading_with_namespace_ops_for_runtime(
-    Runtime* runtime, const char* path, const char* lang,
-    const ModuleNamespaceOps* namespace_ops);
+// Reserve a rooted namespace on the first load. A hit leaves the provider,
+// evaluation state and live namespace untouched, including cyclic requests.
+ModuleDescriptor* module_get_or_load_for_runtime(Runtime* runtime, const char* path,
+    const char* lang, const ModuleNamespaceOps* namespace_ops, bool* created);
 
 // Build a namespace Item (map) from a compiled Lambda module's public API.
 // Walks the AST for pub functions and variables, wrapping compiled function

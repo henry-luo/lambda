@@ -1497,7 +1497,7 @@ RADIANT_C_API Item fn_radiant_embedding_element(Item node_item) {
 RADIANT_C_API Item fn_radiant_embedded_document_root(Item iframe_item) {
     DomElement* iframe = radiant_dom_element_from_item(iframe_item,
                                                         "EMBEDDED_DOCUMENT_ROOT");
-    if (!iframe || iframe->tag() != MARKUP_NAME_IFRAME || !iframe->embed ||
+    if (!view_is_document_frame(iframe) || !iframe->embed ||
         !iframe->embedp()->doc || !iframe->embedp()->doc->root) {
         return ItemNull;
     }

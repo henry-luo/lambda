@@ -9,10 +9,9 @@
 #include <algorithm>
 #include <unordered_map>
 #include <thread>
-#include <atomic>
-#include "test_process.h"
+#include "test_batch_process.hpp"
 #include "test_baseline_mode.hpp"
-#include "../lambda/runtime/compiler_timing.hpp"
+#include "test_compiler_protocol.hpp"
 #include "test_ast_tune_capture.hpp"
 #include "lib/strbuf.h"
 
@@ -78,37 +77,8 @@ static void parse_js_direct_protocol(const char* output) {
             char record[2048];
             memcpy(record, line + 1, len - 1);
             record[len - 1] = '\0';
-            int schema = 0;
-            unsigned long long parse_us = 0, ast_us = 0, validate_us = 0;
-            unsigned long long imports_us = 0, mir_us = 0, link_us = 0, build_us = 0;
-            if (sscanf(record,
-                    "COMPILER_TIMING schema=%d parse_us=%llu ast_build_us=%llu "
-                    "validate_us=%llu imports_us=%llu mir_lower_us=%llu link_us=%llu "
-                    "build_transpile_us=%llu", &schema, &parse_us, &ast_us,
-                    &validate_us, &imports_us, &mir_us, &link_us, &build_us) == 8 &&
-                    schema == 1) {
-                g_js_direct_timing.parse_us = parse_us;
-                g_js_direct_timing.ast_build_us = ast_us;
-                g_js_direct_timing.validate_us = validate_us;
-                g_js_direct_timing.analysis_us = imports_us;
-                g_js_direct_timing.mir_lower_us = mir_us;
-                g_js_direct_timing.link_us = link_us;
-                g_js_direct_timing.build_transpile_us = build_us;
-                g_js_direct_timing.valid = 1;
-                g_js_direct_has_timing = true;
-            } else {
-                unsigned long long modules = 0, functions = 0, insns = 0;
-                char sample[1024], name[256];
-                if (sscanf(record,
-                        "MIR_VOLUME schema=%d sample_id=%1023s test_name=%255s "
-                        "modules=%llu functions=%llu insns=%llu", &schema, sample, name,
-                        &modules, &functions, &insns) == 6 && schema == 1) {
-                    g_js_direct_timing.mir_module_count = modules;
-                    g_js_direct_timing.mir_function_count = functions;
-                    g_js_direct_timing.mir_insn_count = insns;
-                    g_js_direct_has_volume = true;
-                }
-            }
+            if (parse_js_timing_line(record, &g_js_direct_timing)) g_js_direct_has_timing = true;
+            else if (parse_lambda_volume_line(record, &g_js_direct_timing)) g_js_direct_has_volume = true;
         }
         line = end ? end + 1 : line + len;
     }
@@ -174,8 +144,7 @@ char* execute_js_script(const char* script_path) {
         JS_BACKEND_INHERIT);
 }
 
-int execute_js_script_status(const char* script_path, char* output, size_t output_size) {
-    const char* args[] = {LAMBDA_EXE, "js", script_path, "--no-log", NULL};
+static int execute_js_status(const char** args, char* output, size_t output_size) {
     ShellOptions options = {0};
     options.merge_stderr = true;
     options.timeout_ms = 5000;
@@ -191,6 +160,11 @@ int execute_js_script_status(const char* script_path, char* output, size_t outpu
     int exit_code = shell_result.exit_code;
     shell_result_free(&shell_result);
     return exit_code;
+}
+
+int execute_js_script_status(const char* script_path, char* output, size_t output_size) {
+    const char* args[] = {LAMBDA_EXE, "js", script_path, "--no-log", NULL};
+    return execute_js_status(args, output, output_size);
 }
 
 // Helper function to trim trailing whitespace
@@ -415,48 +389,6 @@ struct JsBatchResult {
     bool has_volume;
 };
 
-static bool parse_js_timing_line(const char* line, LambdaCompilerTiming* out) {
-    if (!line || !out) return false;
-    unsigned long long parse_us = 0, ast_build_us = 0, validate_us = 0;
-    unsigned long long imports_us = 0, mir_lower_us = 0, link_us = 0;
-    unsigned long long build_transpile_us = 0;
-    int schema = 0;
-    int matched = sscanf(line,
-        "COMPILER_TIMING schema=%d parse_us=%llu ast_build_us=%llu "
-        "validate_us=%llu imports_us=%llu mir_lower_us=%llu link_us=%llu "
-        "build_transpile_us=%llu",
-        &schema, &parse_us, &ast_build_us, &validate_us, &imports_us,
-        &mir_lower_us, &link_us, &build_transpile_us);
-    if (matched != 8 || schema != 1) return false;
-    out->parse_us = parse_us;
-    out->ast_build_us = ast_build_us;
-    out->validate_us = validate_us;
-    out->analysis_us = imports_us;
-    out->mir_lower_us = mir_lower_us;
-    out->link_us = link_us;
-    out->build_transpile_us = build_transpile_us;
-    out->valid = 1;
-    return true;
-}
-
-static bool parse_js_volume_line(const char* line, LambdaCompilerTiming* out) {
-    if (!line || !out) return false;
-    unsigned long long modules = 0, functions = 0, insns = 0;
-    int schema = 0;
-    char sample_id[1024], test_name[256];
-    int matched = sscanf(line, "MIR_VOLUME schema=%d sample_id=%1023s test_name=%255s modules=%llu functions=%llu insns=%llu",
-                         &schema, sample_id, test_name, &modules, &functions, &insns);
-    if (matched != 6) {
-        matched = sscanf(line, "MIR_VOLUME schema=%d modules=%llu functions=%llu insns=%llu",
-                         &schema, &modules, &functions, &insns);
-    }
-    if ((matched != 6 && matched != 4) || schema != 1) return false;
-    out->mir_module_count = modules;
-    out->mir_function_count = functions;
-    out->mir_insn_count = insns;
-    return true;
-}
-
 // Max scripts per lambda.exe js-test-batch process
 static const size_t JS_BATCH_CHUNK_SIZE = 50;
 static bool js_baseline_mode = false;
@@ -478,7 +410,9 @@ static void run_js_sub_batch(
 {
     // write manifest for this chunk
     char manifest_path[256];
-    snprintf(manifest_path, sizeof(manifest_path), "./temp/js_batch_%d_%d.txt", (int)getpid(), batch_id);
+    // mixed execution starts both tiers at batch zero in the same process.
+    snprintf(manifest_path, sizeof(manifest_path), "./temp/js_batch_%d_%d_%d.txt",
+        (int)getpid(), (int)backend, batch_id);
     FILE* manifest = fopen(manifest_path, "w");
     if (!manifest) return;
 
@@ -530,7 +464,7 @@ static void run_js_sub_batch(
                 current_has_timing = parse_js_timing_line(buffer + 1, &current_timing) ||
                     current_has_timing;
             } else if (strncmp(buffer + 1, "MIR_VOLUME ", 11) == 0) {
-                current_has_volume = parse_js_volume_line(buffer + 1, &current_timing) ||
+                current_has_volume = parse_lambda_volume_line(buffer + 1, &current_timing) ||
                     current_has_volume;
             } else if (strncmp(buffer + 1, "BATCH_END ", 10) == 0) {
                 int status = atoi(buffer + 11);
@@ -569,10 +503,13 @@ static std::unordered_map<std::string, JsBatchResult> execute_js_batch(
     // run sub-batches in parallel
     std::vector<std::unordered_map<std::string, JsBatchResult>> thread_results(batches.size());
     std::vector<std::thread> threads;
-    for (size_t i = 0; i < batches.size(); i++) {
-        threads.emplace_back([&, i]() {
-            run_js_sub_batch(scripts, batches[i].start, batches[i].end,
-                             batches[i].id, thread_results[i], backend);
+    // a compiler capture uses one child per script. Honor the shared worker budget.
+    size_t workers = test_batch_worker_limit(batches.size());
+    for (size_t worker = 0; worker < workers; worker++) {
+        threads.emplace_back([&, worker]() {
+            for (size_t i = worker; i < batches.size(); i += workers)
+                run_js_sub_batch(scripts, batches[i].start, batches[i].end,
+                                 batches[i].id, thread_results[i], backend);
         });
     }
     for (auto& t : threads) t.join();
@@ -1008,6 +945,29 @@ INSTANTIATE_TEST_SUITE_P(
 // Standalone: command interface smoke test
 // ---------------------------------------------------------------------------
 
+TEST(JavaScriptBasic, CompilerProtocolSharesBatchAndDirectFields) {
+    const char* current =
+        "\x01" "MIR_VOLUME schema=1 sample_id=a.js test_name=a modules=1 functions=2 insns=42\n"
+        "\x01" "COMPILER_TIMING schema=2 parse_us=4 ast_build_us=5 bind_us=6 validate_us=7 "
+        "index_us=8 imports_us=9 collect_us=10 captures_us=11 env_layout_us=12 infer_us=13 "
+        "forward_declare_us=14 mir_lower_us=15 finalize_us=16 prelink_us=17 link_us=18 "
+        "build_transpile_us=165\n";
+    parse_js_direct_protocol(current);
+    EXPECT_TRUE(g_js_direct_has_timing);
+    EXPECT_TRUE(g_js_direct_has_volume);
+    EXPECT_EQ(g_js_direct_timing.mir_insn_count, 42u);
+    EXPECT_EQ(g_js_direct_timing.analysis_us, 9u);
+    EXPECT_EQ(g_js_direct_timing.plan_us, 60u);
+    EXPECT_EQ(g_js_direct_timing.module_finalize_us, 17u);
+    LambdaCompilerTiming parsed = {};
+    EXPECT_TRUE(parse_js_timing_line("COMPILER_TIMING schema=1 parse_us=1 ast_build_us=2 "
+        "validate_us=3 imports_us=4 mir_lower_us=5 link_us=6 build_transpile_us=21", &parsed));
+    EXPECT_FALSE(parse_js_timing_line("COMPILER_TIMING schema=2 parse_us=1 ast_build_us=2 "
+        "validate_us=3 imports_us=4 mir_lower_us=5 link_us=6 build_transpile_us=21", &parsed));
+    EXPECT_EQ(parsed.build_transpile_us, 21u);
+    parse_js_direct_protocol(NULL);
+}
+
 TEST(JavaScriptBasic, CommandInterface) {
     char* output = execute_js_builtin_tests();
     ASSERT_NE(output, nullptr) << "JavaScript command should execute successfully";
@@ -1039,13 +999,13 @@ TEST(JavaScriptBasic, RemovedRuntimeSelectorIsRejected) {
     shell_result_free(&help);
 }
 
-TEST(JavaScriptRegression, ModuleEntryPrelinksOwnAndImportNameTables) {
-    const char* source_path = "test/js/module_main.js";
-    char manifest_path[256];
-    snprintf(manifest_path, sizeof(manifest_path),
-        "./temp/js_module_source_%d.txt", (int)getpid());
-    ASSERT_TRUE(write_module_source_manifest(source_path, "module_main", manifest_path));
+static int js_batch_completion_count(const char* output) {
+    int completed = 0;
+    for (const char* at = output; (at = strstr(at, "\x01" "BATCH_END 0 ")); at++) completed++;
+    return completed;
+}
 
+static void verify_module_batch(const char* manifest_path, bool file_entries) {
     const char* args[] = {LAMBDA_EXE, "js-test-batch", "--timeout=60", NULL};
     ShellOptions options = {};
     options.stdin_path = manifest_path;
@@ -1053,13 +1013,47 @@ TEST(JavaScriptRegression, ModuleEntryPrelinksOwnAndImportNameTables) {
     options.timeout_ms = 65000;
     ShellResult result = shell_exec(LAMBDA_EXE, args, &options);
     unlink(manifest_path);
-
-    ASSERT_EQ(result.exit_code, 0) << (result.stdout_buf ? result.stdout_buf : "");
-    ASSERT_NE(result.stdout_buf, nullptr);
-    ASSERT_NE(strstr(result.stdout_buf, "add: 7"), nullptr) << result.stdout_buf;
-    ASSERT_NE(strstr(result.stdout_buf, "Hello, World!"), nullptr) << result.stdout_buf;
-    ASSERT_NE(strstr(result.stdout_buf, "BATCH_END 0"), nullptr) << result.stdout_buf;
+    const char* out = result.stdout_buf ? result.stdout_buf : "";
+    EXPECT_EQ(result.exit_code, 0) << out;
+    EXPECT_NE(strstr(out, "add: 7"), nullptr) << out;
+    EXPECT_NE(strstr(out, "Hello, World!"), nullptr) << out;
+    if (file_entries) {
+        EXPECT_NE(strstr(out, "USER_TIMING_DONE"), nullptr) << out;
+    }
+    EXPECT_EQ(js_batch_completion_count(out), file_entries ? 2 : 1) << out;
     shell_result_free(&result);
+}
+
+TEST(JavaScriptRegression, ModuleEntryPrelinksOwnAndImportNameTables) {
+    const char* source_path = "test/js/module_main.js";
+    char manifest_path[256];
+    snprintf(manifest_path, sizeof(manifest_path),
+        "./temp/js_module_source_%d.txt", (int)getpid());
+    ASSERT_TRUE(write_module_source_manifest(source_path, "module_main", manifest_path));
+
+    verify_module_batch(manifest_path, false);
+}
+
+TEST(JavaScriptRegression, FileBatchStartsHostTasksAndDetectsModules) {
+    char path[256];
+    snprintf(path, sizeof(path), "./temp/js_file_turn_%d.txt", (int)getpid());
+    FILE* manifest = fopen(path, "wb");
+    ASSERT_NE(manifest, nullptr);
+    // check raw completions before the general file harness can retry an entry.
+    int written = fputs("test/js/performance_user_timing.js\ntest/js/module_main.js\n", manifest);
+    ASSERT_EQ(fclose(manifest), 0);
+    ASSERT_NE(written, EOF);
+    verify_module_batch(path, true);
+}
+
+TEST(JavaScriptRegression, UncaughtTaskFailureReachesCli) {
+    const char* args[] = {LAMBDA_EXE, "js", "--no-log", "-p",
+        "setImmediate(()=>{ console.log('callback ran'); throw new TypeError('task'); }); 'body result'", NULL};
+    char output[1024];
+    ASSERT_EQ(execute_js_status(args, output, sizeof(output)), 1) << output;
+    EXPECT_NE(strstr(output, "callback ran"), nullptr) << output;
+    EXPECT_NE(strstr(output, "Uncaught"), nullptr) << output;
+    EXPECT_EQ(strstr(output, "body result"), nullptr) << output;
 }
 
 TEST(JavaScriptRegression, AutoBatchRestoresHarnessForEveryRealm) {
@@ -1095,9 +1089,7 @@ TEST(JavaScriptRegression, AutoBatchRestoresHarnessForEveryRealm) {
         unlink(path->str); strbuf_free(path);
         ASSERT_EQ(result.exit_code, 0) << (result.stdout_buf ? result.stdout_buf : "");
         ASSERT_NE(result.stdout_buf, nullptr);
-        int completed = 0;
-        for (const char* at = result.stdout_buf; (at = strstr(at, "BATCH_END 0")); at++) completed++;
-        EXPECT_EQ(completed, 3) << result.stdout_buf;
+        EXPECT_EQ(js_batch_completion_count(result.stdout_buf), 3) << result.stdout_buf;
         shell_result_free(&result);
     }
 }

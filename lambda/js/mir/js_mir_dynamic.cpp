@@ -433,8 +433,8 @@ static Item dynamic_intrinsic_eval(void* opaque) {
     Item* intrinsic = root_vector_at(&state->functions, 0);
     return intrinsic ? *intrinsic : dynamic_fail(LMD_MVP_MEMORY);
 }
-static Item dynamic_generator_create(void* opaque, Item internal, Item wrapper, Item arguments, Item receiver, bool asynchronous) {
-    return mvp_lmd_generator_create_ast(((MvpLmdDynamic*)opaque)->program, internal, wrapper, arguments, receiver, asynchronous);
+static Item dynamic_generator_create(void* opaque, Item internal, Item wrapper, Item receiver, bool asynchronous) {
+    return mvp_lmd_generator_create_ast(((MvpLmdDynamic*)opaque)->program, internal, wrapper, receiver, asynchronous);
 }
 static bool dynamic_is_derived_constructor(Item function) {
     MvpLmdClass* cls = mvp_lmd_class_record(function);

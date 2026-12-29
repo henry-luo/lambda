@@ -6,8 +6,6 @@
 #include "../template_registry.h"
 #include "../type_contract.hpp"
 #include "../ast_build.hpp"
-#include "../../js/js_runtime.h"
-#include "../../js/js_runtime_state.hpp"
 #include "lib/log.h"
 #include "lib/memtrack.h"
 #include "lib/mem_factory.h"

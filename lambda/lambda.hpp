@@ -832,6 +832,8 @@ extern "C" {
     Map* map_alloc_for_type(struct TypeMap* map_type, int64_t minimum_capacity);
     bool map_field_store(void* field_ptr, Item value, TypeId value_type);
     void map_field_store_int_as_float(void* field_ptr, Item value);
+    // Only these fields can bypass constructor state and fixed-slot handling.
+    bool map_shape_has_plain_storage(Item owner, const struct TypeMap* shape, TypeId type);
     // neutral packed-field mutation; no descriptors, prototype dispatch, or JS hooks.
     bool map_shape_set(Map* map, String* key, Item value);
     // compiler-proven ordinary string keys bypass Symbol/private-name admission.

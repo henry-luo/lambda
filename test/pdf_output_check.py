@@ -236,6 +236,12 @@ def phase6_raster(path):
                (45, 160): (0, 160, 64), (45, 145): (32, 48, 224), (35, 95): (32, 176, 96),
                (74, 90): (120, 120, 120), (40, 128): (206, 206, 206),
                (202, 87): (127, 104, 0), (236, 105): (255, 208, 0), (225, 142): (255, 0, 0), (225, 160): (0, 0, 255), (240, 195): (0, 0, 0)}
+    # At 96 dpi #rounded covers [10, 78) x [10, 68). Probe each diagonal
+    # outside the 16px radius, on the 4px stroke and inside the 12px radius.
+    for inset, rgb in ((3, (255, 255, 255)), (6, (224, 48, 32)), (9, (32, 64, 224))):
+        for x in (10 + inset, 77 - inset):
+            for y in (10 + inset, 67 - inset):
+                samples[x, y] = rgb
     for position, expected in samples.items():
         actual = ppm_pixel(image, *position)
         assert max(abs(a - b) for a, b in zip(actual, expected)) <= 3, (position, actual, expected)

@@ -15,6 +15,7 @@
 #include <signal.h>
 #include "compiler_worker_stack.h"
 #include "lambda-root-frame.hpp"
+#include "interp_scratch.hpp"
 #include "write_set.hpp"
 #include "runtime-state.h"
 #include "security_context.h"
@@ -30,7 +31,7 @@
 #include "ast_build.hpp"
 #include "lambda-number-types.hpp"
 #include "lambda-number-runtime.hpp"
-#include "../js/js_runtime.h"
+#include "../js/js_host_abi.h"
 #include "module_registry.h"
 #include "template_registry.h"
 #include "template_state.h"
@@ -697,74 +698,9 @@ public:
     Scratch& operator=(const Scratch&) = delete;
 };
 
-// A bounded Item span borrowed from the activation's prepared root window.
-// Argument values remain live through nested evaluation and the callee entry;
-// unplanned/oversized frames retain the existing dynamically rooted fallback
-// rather than borrowing outside their proven window (D6.3.3).
-class ScratchSpan {
-    InterpFrame* frame_;
-    uint32_t first_;
-    uint32_t count_;
-
-public:
-    ScratchSpan(InterpFrame* frame, uint32_t count)
-            : frame_(frame), first_(0), count_(count) {
-        if (!frame_) return;
-        if (frame_->scratch_top > frame_->slot_count ||
-                count_ > frame_->slot_count - frame_->scratch_top) {
-            log_error("interp: planned argument span exceeds activation window");
-            frame_ = NULL;
-            return;
-        }
-        first_ = frame_->scratch_top;
-        frame_->scratch_top += count_;
-        for (uint32_t index = 0; index < count_; index++) {
-            frame_->slots[first_ + index] = ITEM_NULL;
-        }
-    }
-
-    ~ScratchSpan() {
-        if (!frame_) return;
-        if (frame_->scratch_top != first_ + count_) {
-            log_error("interp: scratch span lifetime is not LIFO");
-            return;
-        }
-        for (uint32_t index = 0; index < count_; index++) {
-            frame_->slots[first_ + index] = ITEM_NULL;
-        }
-        frame_->scratch_top = first_;
-    }
-
-    bool valid() const { return frame_ != NULL; }
-    uint64_t* words() { return frame_ ? frame_->slots + first_ : NULL; }
-
-    ScratchSpan(const ScratchSpan&) = delete;
-    ScratchSpan& operator=(const ScratchSpan&) = delete;
-};
-
-class InterpArgumentRoots {
-    ScratchSpan frame_span_;
-    RootSpan fallback_span_;
-    bool uses_frame_span_;
-
-public:
-    InterpArgumentRoots(InterpFrame* frame, uint32_t count,
-            bool use_frame_span)
-            : frame_span_(use_frame_span ? frame : NULL,
-                  use_frame_span ? count : 0),
-              fallback_span_(frame_span_.valid() ? 0 : count),
-              uses_frame_span_(frame_span_.valid()) {}
-
-    bool valid() const {
-        return uses_frame_span_ || fallback_span_.valid();
-    }
-    uint64_t* words() {
-        return uses_frame_span_ ? frame_span_.words() : fallback_span_.words();
-    }
-
-    InterpArgumentRoots(const InterpArgumentRoots&) = delete;
-    InterpArgumentRoots& operator=(const InterpArgumentRoots&) = delete;
-};
+static inline ScratchWindow interp_scratch_window(InterpFrame* frame) {
+    return frame ? ScratchWindow{frame->slots, &frame->scratch_top, frame->slot_count} : ScratchWindow{};
+}
 
 // ---------------------------------------------------------------------------
 // Forward declarations
@@ -2654,8 +2590,8 @@ static Item eval_call(InterpFrame* f, LambdaAstCallNode* node, const Item* injec
     if (item_is_error(fn_slot.get())) return fn_slot.get();
 
     int dispatch_argc = has_named_args ? named_param_count : argc;
-    InterpArgumentRoots arg_roots(f,
-        (uint32_t)(dispatch_argc > 0 ? dispatch_argc : 1), !has_named_args);
+    ScratchSpan scratch(interp_scratch_window(has_named_args ? NULL : f), (uint32_t)dispatch_argc);
+    ArgumentSpan arg_roots(scratch.words(), dispatch_argc);
     if (!arg_roots.valid()) return ItemError;
     uint64_t* words = arg_roots.words();
     NameEntry* borrowed[LAMBDA_MAX_FUNCTION_ARGS];
@@ -5852,7 +5788,7 @@ static __attribute__((noinline)) Item exec_place_assign_body(InterpFrame* f, Ast
 
     if (path.count > 0) {
         // The checked setter borrows keys from the planned root window.
-        ScratchSpan key_span(f, (uint32_t)path.count + 1);
+        ScratchSpan key_span(interp_scratch_window(f), (uint32_t)path.count + 1);
         if (!key_span.valid()) return ItemError;
         Item* keys = (Item*)(void*)key_span.words();
         for (int i = 0; i <= path.count; i++) {
@@ -7155,8 +7091,7 @@ static void interp_note_backedges(InterpFrame* frame, uint64_t trips) {
     if (!cell) return;
     uint32_t* count = &cell->loop_backedges[ast_handoff_ordinal(loop) - 1];
     uint64_t before = *count;
-    uint64_t after = before + trips;
-    *count = after > UINT32_MAX ? UINT32_MAX : (uint32_t)after;
+    uint32_t after = fn_promotion_count(count, trips);
     if (cell->loop_state == FN_LOOP_HANDOFF_NONE) {
         if (after >= interp_jit_backedge_threshold(frame->st)) {
             interp_queue_loop_handoff(frame, loop, cell);
@@ -7265,8 +7200,8 @@ static bool interp_note_tail_call(InterpFrame* frame) {
     FnPromotionCell* cell = interp_promotion_cell(frame->module, frame->fn);
     if (!cell) return false;
     if (cell->state != FN_PROMOTION_INTERP) return false;
-    if (cell->call_count != UINT32_MAX) cell->call_count++;
-    if (cell->tail_edge_count != UINT32_MAX) cell->tail_edge_count++;
+    fn_promotion_count(&cell->call_count);
+    fn_promotion_count(&cell->tail_edge_count);
     return cell->tail_edge_count >= interp_jit_threshold(frame->st);
 }
 
@@ -8422,9 +8357,7 @@ static bool interp_publish_module_function(Script* script, AstFuncNode* def,
     if (!cell) return false;
     if (fn->entry_abi == FN_ENTRY_ABI_LAMBDA_INTERPRETED)
         lambda_function_publish_boxed_entry(fn, def, entry);
-    cell->state = FN_PROMOTION_COMPILED;
-    cell->boxed_entry = entry;
-    return true;
+    return fn_promotion_publish(cell, entry);
 }
 
 bool interp_publish_satellite_member(Script* script, AstFuncNode* def, void* entry) {
@@ -8454,17 +8387,10 @@ static bool interp_promote_function(Function* fn, bool count_entry) {
         lambda_function_publish_boxed_entry(fn, def, cell->boxed_entry);
         return true;
     }
-    if (cell->state == FN_PROMOTION_PINNED_INTERP ||
-            cell->state == FN_PROMOTION_QUEUED ||
-            cell->state == FN_PROMOTION_COMPILING) {
-        return false;
-    }
-    if (count_entry && cell->call_count != UINT32_MAX) cell->call_count++;
     // D8.3.2: entries and self-tail edges promote a definition; a hot loop
     // instead hands its running activation off at the loop head, so owning a
     // loop no longer promotes at the first entry (the retired v7 trigger).
-    uint32_t threshold = interp_jit_threshold(st);
-    if (cell->call_count < threshold && cell->tail_edge_count < threshold) return false;
+    if (!fn_promotion_hot(cell, interp_jit_threshold(st), count_entry)) return false;
     if (const char* refusal = interp_satellite_refusal(script, def)) {
         // A pinned definition is a declared interpreter policy, never a
         // fallback to a different module compilation path (T27-6).

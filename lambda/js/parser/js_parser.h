@@ -245,8 +245,7 @@ typedef enum JsReductionKind {
     JS_REDUCE_EXPRESSION,
     JS_REDUCE_PATTERN,
     JS_REDUCE_TYPE,
-    JS_REDUCE_LIST,
-    JS_REDUCE_BLOCK,
+    JS_REDUCE_BLOCK = 8, // keep reduction IDs stable in parser structural hashes
     JS_REDUCE_CLASS_MEMBER,
 } JsReductionKind;
 
@@ -378,6 +377,10 @@ void js_lexer_init(JsLexer* lexer, const char* source, size_t length);
 void js_lexer_set_goal(JsLexer* lexer, JsLexGoal goal);
 JsToken js_lexer_next(JsLexer* lexer);
 
+// identifier-shaped leaves include contextual keywords. Binding legality is checked separately.
+bool js_parser_token_is_name(JsTokenKind kind);
+// probe only potential modules with the real grammar and no AST sink.
+bool js_parser_has_module_syntax(const char* source, size_t length, JsParseMode profile);
 JsParseStatus js_parser_parse_source(const char* source, size_t length,
         JsParseMode mode, const JsParseSink* sink, void* sink_context,
         JsParseMetrics* metrics, JsParseError* error);

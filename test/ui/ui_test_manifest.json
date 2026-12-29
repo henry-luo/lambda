@@ -32,11 +32,6 @@
       "tags": ["baseline"]
     },
     {
-      "name": "marble-drop",
-      "globs": ["test/ui/marble_drop/*.json"],
-      "tags": ["games"]
-    },
-    {
       "name": "dtna",
       "worker_mb": 1024,
       "globs": ["test/ui/dtna/*.json"],
@@ -107,11 +102,6 @@
       "name": "greetings",
       "globs": ["test/ui/greetings/*.json"],
       "tags": ["greetings"]
-    },
-    {
-      "name": "dreamhome",
-      "globs": ["test/ui/dreamhome/*.json"],
-      "tags": ["dreamhome"]
     },
     {
       "name": "book",

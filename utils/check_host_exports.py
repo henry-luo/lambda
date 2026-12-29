@@ -67,6 +67,9 @@ def main() -> int:
                             "mark its owner declaration with LAMBDA_*_API")
     modules = list(args.module) + (module_images() if args.modules else [])
     for module in modules:
+        # Check even stale binaries. An orphaned output must not justify adding host exports.
+        if args.modules and not (module.parent / "module.json").is_file():
+            problems.append(f"{module} has no sibling module.json, check for retired build outputs")
         for name in sorted(host_imports(module) - listed):
             problems.append(f"{module.name} imports unlisted host symbol {name}: open it "
                             f"case by case in {HOST_EXPORT_LIST.relative_to(ROOT)}")

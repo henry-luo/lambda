@@ -16,7 +16,7 @@
 #include "gc/gc_heap.h"
 #include "concurrency_js.h"
 #include "../js/js_runtime.h"
-#include "../js/js_runtime_state.hpp"
+#include "../js/js_context.hpp"
 #include "../js/js_typed_array.h"
 #include "../js/js_event_loop.h"
 #include "../js/js_class.h"
@@ -30,7 +30,10 @@ static Item no_js_unavailable(const char* entry) {
 
 // --- realm state: never created, so every capsule lookup sees NULL ---
 
+struct JsRuntimeState;
 __thread JsRuntimeState* js_active_runtime_state = NULL;
+bool js_context_present(EvalContext*) { return false; }
+bool js_context_has_input(EvalContext*) { return false; }
 // identity only: no Script ever carries this profile without the JS front end
 LangProfile js_profile = { "js", NULL, NULL };
 // Link compatibility for the standalone Radiant host (D9.1.3v2).

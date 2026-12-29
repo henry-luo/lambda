@@ -33,8 +33,7 @@
 #include "rdb_host.h"
 #include "../jube/jube_interface.h"
 #include "../js/js_runtime.h"
-#include "../js/js_runtime_state.hpp"
-#include "../js/js_transpiler.hpp"
+#include "../js/js_context.hpp"
 #include "../js/js_event_loop.h"
 #include "../js/js_exec_profile.h"
 #include "lambda/input/css/css_style.hpp"
@@ -60,7 +59,6 @@
 #include "security_context.h"
 #include "lib/path_str.h"
 
-extern "C" Item js_get_key_default(Item object, Item key);
 #ifndef LAMBDA_MIR_CACHE_DEFAULT
 #define LAMBDA_MIR_CACHE_DEFAULT 1
 #endif
@@ -1374,7 +1372,7 @@ bool eval_context_transfer_thread(EvalContext* target) {
             return false;
         }
         // EO2: the JS cache is released with the binding it derives from
-        if (js_runtime_state_thread_matches(prev)) js_runtime_state_shutdown(prev);
+        if (js_runtime_state_thread_matches(prev) && !js_runtime_state_shutdown(prev)) return false;
         if (!eval_context_shutdown(prev)) {
             log_error("eval-switch: outgoing context refused release");
             return false;
@@ -2115,7 +2113,7 @@ void transpile_script(Transpiler *tp, Script* script, const char* script_path) {
 #if !defined(LAMBDA_NO_JS) && !defined(LAMBDA_NO_MIR)
 static void register_lambda_script_namespace(Runtime* runtime, Script* script) {
     if (!script || script->is_main || !script->jit_context || !context || !context->heap ||
-            !js_runtime_state_thread_matches(context) || !js_input) return;
+            !js_context_has_input(context)) return;
     ModuleDescriptor* existing = module_get_for_runtime(runtime, script->reference);
     if (existing && existing->initialized) return;
     Item ns = module_build_lambda_namespace(script);
@@ -3785,7 +3783,7 @@ static bool runtime_join_document_tasks(Runtime* runtime, bool wait_for_tasks = 
                 (owner && owner->execution_depth)) return false;
         if (!runtime_heap(runtime)) return true;
         if (!owner || !eval_context_init(owner) || !runtime_context_bind_retained(runtime, owner) ||
-                (js_runtime_state_for(owner) && !js_runtime_state_init(owner))) return false;
+                !js_context_bind_if_present(owner)) return false;
         owner->scheduler = scheduler;
         return wait_for_tasks ? lambda_scheduler_join_document_tasks(scheduler) :
             lambda_scheduler_document_tasks_progress(scheduler) == LAMBDA_DOCUMENT_JOIN_DONE;
@@ -3888,8 +3886,7 @@ void runtime_reset_heap(Runtime* runtime) {
         if (runtime->native_borrows) return;
         cleanup_context->result = ItemNull;
         cleanup_context->scheduler = runtime_scheduler(runtime);
-        if (js_runtime_state_for(cleanup_context) &&
-                !js_runtime_state_init(cleanup_context)) return;
+        if (!js_context_bind_if_present(cleanup_context)) return;
         if (runtime->native_borrows) return;
         runtime->cleanup_destructive = true;
         attempt.destructive = true;
@@ -3916,7 +3913,7 @@ void runtime_reset_heap(Runtime* runtime) {
         // `js_runtime_used` is the cross-language membrane flag, not "JS ran":
         // gating on it left a plain JS batch's constructor cache dangling, and
         // the next js_get_constructor faulted on freed pool memory.
-        if (js_runtime_state_for(cleanup_context)) {
+        if (js_context_present(cleanup_context)) {
             js_batch_reset();
         } else {
             // Lambda DOM imports also allocate Radiant Velmt/VArray wrappers
@@ -4020,14 +4017,13 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
     EvalContext* cleanup_owner = runtime->eval_context;
     if (cleanup_owner) {
         if (!eval_context_init(cleanup_owner)) return RUNTIME_CLEANUP_RETRY;
-        if (js_runtime_state_for(cleanup_owner) &&
-                !js_runtime_state_init(cleanup_owner)) return RUNTIME_CLEANUP_RETRY;
+        if (!js_context_bind_if_present(cleanup_owner)) return RUNTIME_CLEANUP_RETRY;
     }
     EvalContext* cleanup_context = NULL;
     if (runtime_heap(runtime)) {
         cleanup_context = cleanup_owner ? cleanup_owner : runtime_get_eval_context(runtime);
         if (!cleanup_context || !runtime_context_bind_retained(runtime, cleanup_context) ||
-                (js_runtime_state_for(cleanup_context) && !js_runtime_state_init(cleanup_context)))
+                !js_context_bind_if_present(cleanup_context))
             return RUNTIME_CLEANUP_RETRY;
     }
 #ifndef LAMBDA_NO_TASKS
@@ -4076,7 +4072,7 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
         // Cancel native owners while their heap is valid, including Lambda DOM loads.
         runtime_release_tasks_and_resources(runtime, cleanup_context);
 
-        if (js_runtime_state_for(cleanup_context)) js_event_loop_shutdown();
+        if (js_context_present(cleanup_context)) js_event_loop_shutdown();
 #ifndef LAMBDA_NO_TASKS
         if (!runtime->thread_worker && !lambda_uv_is_host_owned()) lambda_uv_cleanup();
 #endif
@@ -4091,14 +4087,13 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
             // Child teardown can leave its evaluator and JS capsule bound here.
             if (!eval_context_matches(cleanup_context) &&
                     !eval_context_transfer_thread(cleanup_context)) return RUNTIME_CLEANUP_INCOMPLETE;
-            if (js_runtime_state_for(cleanup_context) &&
-                    !js_runtime_state_init(cleanup_context)) return RUNTIME_CLEANUP_INCOMPLETE;
+            if (!js_context_bind_if_present(cleanup_context)) return RUNTIME_CLEANUP_INCOMPLETE;
         }
         runtime->dom_ui_context = NULL;
 
         // Intrinsic cache entries own native precise-root slots outside the GC
         // pool; release them while their heap is current and before leak accounting.
-        if (js_runtime_state_for(cleanup_context)) js_intrinsic_state_teardown();
+        if (js_context_present(cleanup_context)) js_intrinsic_state_teardown();
 
         // Jube module globals and interface records are process-global, but
         // their namespace, prototype, and method roots belong to this heap.
@@ -4124,7 +4119,7 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
         }
 
         js_runtime_state_release_heap_resources();
-        if (js_runtime_state_for(cleanup_context)) {
+        if (js_context_present(cleanup_context)) {
             // Full JS capsule destruction can release function-owned module
             // bindings, so keep both the JS realm and its slabs alive until it
             // has completed while the owning heap is still valid.
@@ -4164,7 +4159,7 @@ static RuntimeCleanupResult runtime_try_cleanup_impl(Runtime* runtime, bool reti
         runtime->dom_ui_context = NULL;
     }
     if (!event_loop_cleaned) {
-        if (runtime->eval_context && js_runtime_state_for(runtime->eval_context)) {
+        if (runtime->eval_context && js_context_present(runtime->eval_context)) {
             if (!js_runtime_state_init(runtime->eval_context)) return RUNTIME_CLEANUP_INCOMPLETE;
             js_event_loop_shutdown();
         }

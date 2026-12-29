@@ -1,0 +1,8 @@
+// name, stable node id, field count and source-ordered edges (N single, L list)
+JS_AST_EXTENSION(TEMPLATE_LITERAL, 1002, 2, L(JsTemplateLiteralNode, quasis), L(JsTemplateLiteralNode, expressions))
+JS_AST_EXTENSION(TEMPLATE_ELEMENT, 1003, 0, /* leaf */)
+JS_AST_EXTENSION(STATIC_BLOCK, 1006, 1, N(JsStaticBlockNode, body))
+JS_AST_EXTENSION(LABELED_STATEMENT, 1022, 1, N(JsLabeledStatementNode, body))
+JS_AST_EXTENSION(REGEX, 1023, 0, /* leaf */)
+JS_AST_EXTENSION(WITH_STATEMENT, 1026, 2, N(JsWithStatementNode, object), N(JsWithStatementNode, body))
+JS_AST_EXTENSION(TAGGED_TEMPLATE, 1027, 2, N(JsTaggedTemplateNode, tag), N(JsTaggedTemplateNode, quasi))

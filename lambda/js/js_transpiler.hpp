@@ -130,6 +130,15 @@ struct JsScript : Script {
     const char* dynamic_import_origin;
 };
 
+// pending Annex B reads live only during binding. the tracked builder owns
+// both arrays so a compiler abort can release them without a stack walk.
+struct JsDirectScopeFixups {
+    struct JsDeferredRead* reads;
+    size_t read_count, read_capacity;
+    NameEntry** companions;
+    size_t companion_count, companion_capacity;
+};
+
 // JsTranspiler is an ephemeral builder extending the retained JsScript prefix.
 // Its tail contains only parser, diagnostics, and current-build state; adoption
 // moves the prefix into a runtime-owned JsScript before destroying this tail.
@@ -143,6 +152,7 @@ struct JsTranspiler : JsScript {
     JsCompilerPassTiming pass_timing;
 
     // Error handling
+    bool defer_diagnostics;          // discovery and workers retain errors for their owner
     bool has_errors;                // Error flag
     int binding_error_count;        // direct-scope diagnostics before validation
     StrBuf* error_buf;              // Error messages
@@ -154,33 +164,22 @@ struct JsTranspiler : JsScript {
     // Runtime integration
     Runtime* runtime;               // builder's borrowed runtime
 
-    // Direct-scope rebuild state, live only inside js_rebuild_direct_scope_graph.
-    struct JsDirectScopeFixups* direct_fixups;
-
-    // Parse-only buffers stay with the tracked builder during compiler recovery.
+    JsDirectScopeFixups direct_fixups;
+    // parse-only storage stays with the tracked builder during compiler recovery.
     struct JsCParseValue* reduction_values;
-    JsAstNode** reduction_children;
+    size_t reduction_peak_bytes;
 
 };
 
-// JavaScript type mapping functions
-Type* js_type_to_lambda_type(JsTranspiler* tp, JsAstNode* node);
-TypeId infer_js_expression_type(JsTranspiler* tp, JsAstNode* expr);
-bool is_js_truthy_type(TypeId type_id);
-
 // Scope management functions
 JsScope* js_scope_create(JsTranspiler* tp, JsScopeType scope_type, JsScope* parent);
-void js_scope_push(JsTranspiler* tp, JsScope* scope);
-void js_scope_pop(JsTranspiler* tp);
+void js_release_binding_scratch(JsTranspiler* tp);
 NameEntry* js_scope_lookup(JsTranspiler* tp, String* name);
-NameEntry* js_scope_lookup_current(JsTranspiler* tp, String* name);
 NameEntry* js_scope_define(JsTranspiler* tp, String* name, JsAstNode* node, JsVarKind kind);
 // Define in an already-selected scope. Annex B companions use the enclosing
 // var scope rather than a simple catch parameter's legacy var target.
 NameEntry* js_scope_define_in_scope(JsTranspiler* tp, JsScope* scope,
     String* name, JsAstNode* node, JsVarKind kind);
-// Seal source-owned lexical-cell slot order before any interpreter activation.
-bool js_scope_plan_binding_slots(JsScope* scope);
 void js_record_interp_import(JsTranspiler* tp, String* local, String* source,
     String* export_name, bool namespace_import);
 void js_record_interp_export(JsTranspiler* tp, String* local,
@@ -191,11 +190,9 @@ void js_record_interp_export(JsTranspiler* tp, String* local,
 void js_report_any_census(JsTranspiler* tp);
 int js_check_early_errors(JsTranspiler* tp, JsAstNode* ast);
 
-// AST utility functions shared by direct JS and TypeScript reductions.
-JsOperator js_operator_from_string(const char* op_str, size_t len);
-bool js_rebuild_direct_scope_graph(JsTranspiler* tp, JsAstNode* ast);
+bool js_bind_direct_scopes(JsTranspiler* tp, JsAstNode* ast);
 
-bool js_c_source_is_module(const char* source, size_t length);
+JsParseMode js_resolve_parse_mode(const char* source, size_t length, JsParseMode mode);
 bool js_transpiler_parse_c(JsTranspiler* tp, const char* source, size_t length,
                            JsParseMode mode);
 // Parse and validate module declarations for dependency discovery (D8.3.5).
@@ -238,172 +235,6 @@ bool js_common_ast_cache_admit(Runtime* runtime, JsScript* script, const char* s
                                size_t source_length, const char* reference,
                                bool strict, bool typescript_profile, bool module_parse);
 JsScript* js_script_from_script(Script* script);
-#ifdef __cplusplus
-}
-#endif
-
-// Direct MIR transpilation entry point
-Item transpile_js_to_mir(Runtime* runtime, const char* js_source, const char* filename,
-                          uint64_t* result_home);
-// Execute an admitted Test262 source with the AST tier's realm-local native
-// harness. MIR callers retain their existing lowering interception path.
-Item transpile_js_to_mir_test262_native_len(Runtime* runtime, const char* js_source,
-                                            size_t js_source_len, const char* filename,
-                                            uint64_t* result_home);
-// Compile preprocessed TypeScript with the JS parser while retaining the TS
-// language-profile intrinsics during MIR lowering.
-Item transpile_js_typescript_to_mir_len(Runtime* runtime, const char* js_source,
-                                        size_t js_source_len, const char* filename,
-                                        uint64_t* result_home);
-
-// Batch mode preamble support (two-module MIR split)
-struct MvpLmdCode;
-
-struct JsPreambleState {
-    MvpLmdCode* mvp_code;       // immutable code image; realm metadata is never cached
-    bool mvp_realm;             // declarations belong to the persistent public MVP realm
-    void* mir_ctx;              // MIR_context_t kept alive for harness function objects
-    void* entry_func;           // compiled js_main, reusable with a fresh EvalContext
-    int module_var_count;       // number of harness module vars
-    uint32_t module_state_id;   // live realm slab that retains those harness vars
-    bool owns_compiled_state;   // clones share the immutable MIR context
-};
-
-// A synchronous ES module has no inherited declaration slab, but it still
-// needs a sealed property-name image and module-const snapshot to enter a
-// fresh realm. Its static dependency paths are immutable compiler metadata;
-// every hit reloads those modules into the receiving realm before execution
-// (D8.5.1).
-struct JsModuleMirArtifact {
-    JsPreambleState image;
-    char** static_dependency_paths;
-    int static_dependency_count;
-};
-
-// the returned InputManager scope pins a live module image until its Runtime
-// has destroyed the realm that may hold pointers into that code (D8.5.1).
-const JsModuleMirArtifact* js_module_mir_cache_lookup(const char* source,
-    size_t source_len, const char* filename, struct InputCacheScope** out_scope);
-InputScriptBuildClaim js_module_mir_cache_begin_build(const char* source,
-    size_t source_len, const char* filename, InputScriptBuildScope* build);
-const JsModuleMirArtifact* js_module_mir_cache_adopt_build(
-    InputScriptBuildScope* build, JsModuleMirArtifact* compiled,
-    struct InputCacheScope** out_scope);
-void js_module_mir_cache_complete_build(InputScriptBuildScope* build,
-    bool published, bool poison);
-// Link exact module source generations so a changed static dependency retires
-// every importer before its cached MIR can be reused (D8.5.1).
-bool js_module_mir_cache_record_dependency(const char* importer_source,
-    size_t importer_source_len, const char* importer_filename,
-    const char* dependency_source, size_t dependency_source_len,
-    const char* dependency_filename);
-void js_module_mir_artifact_destroy(JsModuleMirArtifact* artifact);
-Item load_js_module(Runtime* runtime, const char* js_path);
-
-Item transpile_js_to_mir_preamble(Runtime* runtime, const char* js_source, const char* filename,
-                                   JsPreambleState* out_state, uint64_t* result_home);
-Item transpile_js_to_mir_preamble_len(Runtime* runtime, const char* js_source, size_t js_source_len,
-                                      const char* filename, JsPreambleState* out_state,
-                                      uint64_t* result_home);
-Item compile_js_mir_preamble_len(Runtime* runtime, const char* js_source, size_t js_source_len,
-                                 const char* filename, JsPreambleState* out_state);
-Item compile_js_mir_with_preamble_len(Runtime* runtime, const char* js_source,
-                                      size_t js_source_len, const char* filename,
-                                      const JsPreambleState* preamble,
-                                      JsPreambleState* out_state);
-Item execute_compiled_js_in_current_realm(Runtime* runtime,
-                                          const JsPreambleState* base_preamble,
-                                          const JsPreambleState* compiled_state,
-                                          bool retain_unit_state);
-Item transpile_js_to_mir_with_preamble(Runtime* runtime, const char* js_source, const char* filename,
-                                        const JsPreambleState* preamble, uint64_t* result_home);
-Item transpile_js_to_mir_with_preamble_len(Runtime* runtime, const char* js_source, size_t js_source_len,
-                                           const char* filename, const JsPreambleState* preamble,
-                                           uint64_t* result_home);
-bool preamble_state_update_from_eval_snapshot(JsPreambleState* state);
-bool preamble_state_update_from_compiled(JsPreambleState* state,
-                                         const JsPreambleState* compiled_state);
-bool clone_js_preamble_state(const JsPreambleState* source, JsPreambleState* out_state);
-Item instantiate_js_preamble(Runtime* runtime, const JsPreambleState* cached,
-                             JsPreambleState* out_state);
-void preamble_state_destroy(JsPreambleState* state);
-
-// JavaScript runtime function declarations (js_runtime.cpp)
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-// JavaScript runtime functions
-Item js_typeof(Item value);
-Item js_add(Item left, Item right);
-Item js_subtract(Item left, Item right);
-Item js_multiply(Item left, Item right);
-Item js_divide(Item left, Item right);
-Item js_modulo(Item left, Item right);
-Item js_power(Item left, Item right);
-
-// Comparison operators
-Item js_equal(Item left, Item right);
-Item js_strict_equal(Item left, Item right);
-// Tune8 §2.1: js_not_equal / js_strict_not_equal removed (see js_runtime.h).
-Item js_less_than(Item left, Item right);
-Item js_greater_than(Item left, Item right);
-// Tune8 §2.1: js_less_equal / js_greater_equal removed (see js_runtime.h).
-Item js_compare(int64_t op, Item left, Item right);
-
-// Logical operators
-Item js_logical_not(Item operand);
-
-// Bitwise operators
-Item js_bitwise_and(Item left, Item right);
-Item js_bitwise_or(Item left, Item right);
-Item js_bitwise_xor(Item left, Item right);
-Item js_bitwise_not(Item operand);
-Item js_left_shift(Item left, Item right);
-Item js_right_shift(Item left, Item right);
-Item js_unsigned_right_shift(Item left, Item right);
-
-// Unary operators
-
-Item js_unary_minus(Item operand);
-Item js_increment_numeric(Item numeric);
-Item js_decrement_numeric(Item numeric);
-
-// Type conversion functions
-Item js_to_number(Item value);
-Item js_to_string(Item value);
-Item js_to_boolean(Item value);
-Item js_to_object(Item value);
-bool js_is_truthy(Item value);
-
-// Object and property functions
-Item js_new_object();
-Item js_get_reference(Item object, Item key);
-Item js_set_key_default(Item object, Item key, Item value);
-
-// Function call functions
-Item js_call_function(Item func, Item this_binding, Item* args, int arg_count);
-Item js_call_function_into(Item func, Item this_binding, Item* args,
-                           int arg_count, uint64_t* result_home);
-Item js_construct_value(Item callee, Item* args, int arg_count, Item new_target,
-                        uint64_t* result_home, bool args_prerooted);
-
-
-// Array functions
-Item js_elements_get(Item array, Item index);
-Item js_elements_set(Item array, Item index, Item value);
-int64_t js_array_length(Item array);
-Item js_array_push(Item array, Item value);
-
-// Math helpers retained for exact namespace operations.
-
-// Prototype and inheritance
-Item js_prototype_lookup(Item object, Item property);
-Item js_get_prototype(Item object);
-void js_set_prototype(Item object, Item prototype);
-
-// Global object and built-ins
-
 #ifdef __cplusplus
 }
 #endif

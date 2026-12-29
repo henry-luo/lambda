@@ -1,5 +1,4 @@
-// Helpers for the demos whose documents are plain values (Greetings' card,
-// Dreamhome's home): an undo history of whole snapshots and file names.
+// Snapshot history and file names for demos that store documents as plain values.
 
 import shared_history: lambda.editor.core.history
 

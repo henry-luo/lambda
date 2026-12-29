@@ -436,7 +436,7 @@ static Item mvp_lmd_class_property_impl(Item owner, Item name, Item value, int64
                 // a mapped value belongs to its cell, never to a cached Map byte offset.
                 if (get_type_id(cell) == LMD_TYPE_ARRAY) return cell.array->items[0];
             }
-            Item result = found && !presence ? mvp_lmd_read_named_data(map, field) : Item{.item = ITEM_JS_UNDEFINED};
+            Item result = found && !presence ? js_read_resolved_data(map->data, field) : Item{.item = ITEM_JS_UNDEFINED};
             if (!fixed && result.item == ITEM_JS_LAZY_GLOBAL_SENTINEL) {
                 // lazy publication may transition the shape; never cache the marker's field.
                 Item resolved;
@@ -494,7 +494,7 @@ static Item mvp_lmd_class_property_impl(Item owner, Item name, Item value, int64
                 mvp_lmd_class_widen_allocation(cls, name.get_string(), get_type_id(value));
             // the nominal lookup and descriptor checks also serve the physical shape write.
             if (map->map_kind != MAP_KIND_ORDERED)
-                return mvp_lmd_store_named_data(map, name, field, value, !initializing || nullable_initializer)
+                return js_store_resolved_data(map, name, field, value, !initializing || nullable_initializer, true)
                     ? value : mvp_lmd_fail(LMD_MVP_MEMORY, 0);
         }
         owner = Item{.map = map};
@@ -644,15 +644,19 @@ extern "C" Item mvp_lmd_object_from_constructor(Item new_target, MvpLmdClass* fa
         if (!fallback || !fallback->owner || !fallback->allocation_shape)
             return Item{.item = ITEM_JS_UNDEFINED};
     }
-    prototype.set(mvp_lmd_constructor_prototype(target.get(),
-        mvp_lmd_program_library(fallback->program)->values[LMD_LIBRARY_OBJECT_PROTOTYPE]));
+    MvpLmdLibraryState* library = mvp_lmd_program_library(fallback->program);
+    if (!library) {
+        // closed units retain the local constructor's original prototype without a realm library.
+        if (!source_layout) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
+        return mvp_lmd_object_new(fallback->allocation_shape, 0);
+    }
+    prototype.set(mvp_lmd_constructor_prototype(target.get(), library->values[LMD_LIBRARY_OBJECT_PROTOTYPE]));
     if (item_is_error(prototype.get())) return prototype.get();
     MvpLmdClass* actual = mvp_lmd_class_record(target.get());
     // a source subclass can still require its native base's physical carrier.
     // ordinary construction keeps its live prototype without claiming that ancestry.
     // the caller's ordinary allocation class is already admitted; only a different newTarget needs this walk.
     if (actual && actual != fallback) {
-        MvpLmdLibraryState* library = mvp_lmd_program_library(fallback->program);
         for (TypeNominal* nominal = &actual->nominal; nominal; nominal = nominal->base) {
             if (nominal == &library->object.nominal) break;
             if (nominal->extension != &mvp_lmd_class_extension || !nominal->extension_data) {
@@ -670,7 +674,6 @@ extern "C" Item mvp_lmd_object_from_constructor(Item new_target, MvpLmdClass* fa
     if (source_layout) {
         Item cursor = prototype.get();
         int depth = 0;
-        MvpLmdLibraryState* library = mvp_lmd_program_library(fallback->program);
         while (cursor.item != ITEM_NULL) {
             if (++depth > 32 || get_type_id(cursor) != LMD_TYPE_MAP ||
                     cursor.map->map_kind != MAP_KIND_PLAIN || mvp_lmd_foreign_candidate(cursor, true))

@@ -31,6 +31,10 @@ export const TARGETED_SUITES = {
     'JsFormalMir.ClockOriginPrecedesUserCodeAndFirstNowIsNonnegative',
   ]),
   ownership: focusedSuite('test/test_js_script_gtest.exe', [
+    'JsInterpreter.LocalUpdatesRetainReferencesAndScalarHomes',
+    'JsInterpreter.NestedCallScratchAndLiveRecursiveBinding',
+    'JsInterpreter.LoopLabelsFinallyAndIteratorClose',
+    'JsInterpreter.SuspendedDeclarationsRetainParametersAndCatchCells',
     'JsInterpreter.EvalContextUsesBoundFactsAcrossBackends',
     'JsInterpreter.DirectEvalRetainsLiveCellsWithoutProjectionJournals',
     'JsInterpreter.EscapedNumericReceiversOwnTheirScalarHomes',
@@ -93,7 +97,7 @@ export function parseArgs(argv) {
     else if (arg === '--help' || arg === '-h') {
       console.log(`Usage: node test/run_js_parity.mjs [options]
 
-Runs file/Test262 baselines in AST/MIR and nine runtime/DOM contracts in
+Runs file/Test262 baselines in AST/MIR and focused runtime/DOM contracts in
 AST/MIR/AUTO, then reports results and cross-tier divergence.
 
 Options:

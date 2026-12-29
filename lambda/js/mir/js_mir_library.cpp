@@ -168,7 +168,7 @@ static Item primitive_construct(Context*, MvpLmdProgram* program, Item* args, ui
                 count ? mvp_lmd_primitive_to_number(value.get()) : Item{.item = i2it(0)});
         } else if (type == LMD_TYPE_STRING) {
             const char* bytes; size_t length;
-            mvp_lmd_numeric_string_span(value.get().get_string(), &bytes, &length);
+            js_numeric_string_span(value.get().get_string(), &bytes, &length);
             Item parsed = bigint_from_string(bytes, (int)length);
             value.set(item_is_error(parsed) ? mvp_lmd_fail(LMD_MVP_SYNTAX, 0) : parsed);
         } else if (type == LMD_TYPE_BOOL) value.set(bigint_from_int64(value.get().bool_val));
@@ -296,8 +296,8 @@ static Item primitive_static(Context*, MvpLmdProgram*, Item* args, uint64_t coun
     if (item_is_error(result.get())) return result.get();
     value.set(count > 1 && operation == 7 ? mvp_lmd_primitive_to_number(args[1]) : Item{.item = i2it(0)});
     if (item_is_error(value.get())) return value.get();
-    return push_d(operation == 7 ? mvp_lmd_parse_integer(result.get().get_string(), js_to_int32(it2d(value.get()))) :
-        mvp_lmd_parse_number(result.get().get_string(), 1));
+    return push_d(operation == 7 ? js_parse_integer_text(result.get().get_string(), js_to_int32(it2d(value.get()))) :
+        js_parse_number_text(result.get().get_string(), 1));
 }
 
 static Item string_method(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item self, Item receiver, Item) {
@@ -348,7 +348,7 @@ static Item string_method(Context*, MvpLmdProgram*, Item* args, uint64_t count, 
     if (method >= LMD_METHOD_TRIM && method <= LMD_METHOD_TRIM_END) {
         const char* bytes; size_t length;
         String* string = source.get().get_string();
-        mvp_lmd_numeric_string_span(string, &bytes, &length);
+        js_numeric_string_span(string, &bytes, &length);
         size_t first_byte = method == LMD_METHOD_TRIM_END ? 0 : bytes - string->chars;
         size_t end_byte = method == LMD_METHOD_TRIM_START ? string->len : bytes - string->chars + length;
         String* result = heap_strcpy(string->chars + first_byte, end_byte - first_byte);
@@ -549,6 +549,12 @@ static Item error_to_string(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Ite
     return item_is_error(name.get()) ? name.get() : mvp_lmd_string_concat(name.get(), message.get());
 }
 
+Item mvp_lmd_realm_caught_error(Item carrier) {
+    MvpLmdLibraryState* library = mvp_lmd_program_library();
+    return library && library->errors ? mvp_lmd_caught_value(library, carrier)
+        : js_error_as_object(it2err(carrier));
+}
+
 extern "C" Item mvp_lmd_caught_value(MvpLmdLibraryState* state, Item carrier) {
     LambdaError* error = it2err(carrier);
     if (!error || error->code == ERR_NOT_IMPLEMENTED || error->code == ERR_POOL_EXHAUSTED) return carrier;
@@ -716,7 +722,7 @@ static Item json_write(StrBuf* buffer, Item input, const JsonAncestor* parent, i
     } else if (type == LMD_TYPE_INT || type == LMD_TYPE_FLOAT) {
         double value = it2d(input); char bytes[64];
         if (isfinite(value)) {
-            lambda_finite_double_to_shortest(value, bytes, sizeof(bytes));
+            js_double_to_string(value, bytes, sizeof(bytes));
             strbuf_append_str(buffer, bytes);
         } else strbuf_append_str(buffer, "null");
     } else if (type == LMD_TYPE_DECIMAL) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
@@ -1234,9 +1240,9 @@ static Item object_projection(Context*, MvpLmdProgram*, Item* args, uint64_t cou
     }
     return result.get();
 }
+template<JsBuiltinId operation>
 static Item collection_group_by(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item self, Item, Item) {
-    const JsBuiltinMethodSpec* method = (const JsBuiltinMethodSpec*)((MvpLmdNativeCallable*)self.function)->state;
-    if (method->builtin_id == JS_BUILTIN_OBJECT_FROM_ENTRIES) {
+    if (operation == JS_BUILTIN_OBJECT_FROM_ENTRIES) {
         static const JsGroupByOps properties = {
             NULL,
             [](Item object, Item key, Item value) { return mvp_lmd_property_with_receiver(object, key, value, LMD_PROP_CREATE_DATA, object); },
@@ -1273,7 +1279,7 @@ static Item collection_group_by(Context*, MvpLmdProgram*, Item* args, uint64_t c
     };
     return js_group_by_with_ops(count ? args[0] : Item{.item = ITEM_JS_UNDEFINED},
         count > 1 ? args[1] : Item{.item = ITEM_JS_UNDEFINED},
-        method->builtin_id == JS_BUILTIN_MAP_GROUP_BY ? &map_groups : &object_groups, &mvp_lmd_collection_ops);
+        operation == JS_BUILTIN_MAP_GROUP_BY ? &map_groups : &object_groups, &mvp_lmd_collection_ops);
 }
 
 static Item object_same_value(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item, Item, Item) {
@@ -1372,6 +1378,19 @@ static Item array_method(Context*, MvpLmdProgram*, Item* args, uint64_t count, I
     return mvp_lmd_array_visit_method(method) ? mvp_lmd_array_visit(receiver, args, count, method) :
         mvp_lmd_array_edit(receiver, args, count, method);
 }
+static MvpLmdNativeEntry array_entry(int method) {
+    switch (method) {
+#define LMD_ARRAY_EDIT_ENTRY(id, token, name, arity) \
+        case LMD_METHOD_##id: \
+            return [](Context*, MvpLmdProgram*, Item* args, uint64_t count, Item, Item receiver, Item) { \
+                return mvp_lmd_array_##token(receiver, args, count); \
+            };
+        JS_ARRAY_EDITS(LMD_ARRAY_EDIT_ENTRY)
+#undef LMD_ARRAY_EDIT_ENTRY
+        default: return array_method;
+    }
+}
+
 static Item array_of(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item, Item receiver, Item) {
     return js_array_of_with_ops(receiver, args, count, &mvp_lmd_array_ops);
 }
@@ -1469,6 +1488,7 @@ static Item symbol_description(Context*, MvpLmdProgram*, Item*, uint64_t, Item, 
     return get_type_id(value.get()) == LMD_TYPE_SYMBOL ? js_symbol_get_description(value.get())
         : mvp_lmd_fail(LMD_MVP_TYPE, 0);
 }
+template<bool store>
 static Item symbol_registry_method(Context*, MvpLmdProgram*, Item* args, uint64_t count,
         Item self, Item, Item) {
     RootFrame roots(1);
@@ -1484,8 +1504,7 @@ static Item symbol_registry_method(Context*, MvpLmdProgram*, Item* args, uint64_
         [](Item value) { return mvp_lmd_primitive_to_string(value); },
         [](const char*) { return mvp_lmd_fail(LMD_MVP_TYPE, 0); }
     };
-    const JsBuiltinMethodSpec* method = (const JsBuiltinMethodSpec*)((MvpLmdNativeCallable*)self.function)->state;
-    return method->builtin_id == JS_BUILTIN_SYMBOL_FOR ? js_symbol_for_with_ops(argument.get(), &ops)
+    return store ? js_symbol_for_with_ops(argument.get(), &ops)
         : js_symbol_key_for_with_ops(argument.get(), &ops);
 }
 const JsBufferViewOps mvp_lmd_buffer_ops = {
@@ -1730,58 +1749,61 @@ Item mvp_lmd_typed_array_initialize(MvpLmdProgram* program, MvpLmdLibraryState* 
     return status;
 }
 
+template<bool async>
+static Item atomics_wait(MvpLmdProgram* program, Item* values) {
+    RootFrame roots(2);
+    if (!roots.valid()) return ItemError;
+    Rooted<Item> value(roots, ItemNull), result(roots, ItemNull);
+    bool can_suspend = true;
+    if (!async && mvp_lmd_program_library()->test262_host) {
+        value.set(mvp_lmd_dynamic_global_this(program, false));
+        if (item_is_error(value.get())) return value.get();
+        if (value.get().item != ITEM_NULL) {
+            value.set(mvp_lmd_buffer_ops.get(value.get(), "__lambda_can_block"));
+            if (item_is_error(value.get())) return value.get();
+            can_suspend = value.get().item != ITEM_FALSE;
+        }
+    }
+    bool asynchronous = false;
+    value.set(js_atomics_wait_with_ops(values[0], values[1], values[2], values[3],
+        &mvp_lmd_buffer_ops, async, can_suspend, &asynchronous));
+    if (item_is_error(value.get()) || !async) return value.get();
+    result.set(mvp_lmd_object_new(mvp_lmd_program_library()->object_shape, 0));
+    if (item_is_error(result.get())) return result.get();
+    Item status = mvp_lmd_named_set(result.get(), "async", Item{.item = b2it(asynchronous)}, 0);
+    if (!item_is_error(status)) status = mvp_lmd_named_set(result.get(), "value", value.get(), 0);
+    return item_is_error(status) ? status : result.get();
+}
+
+template<JsBuiltinId id, int operation = 0>
 static Item atomics_method(Context*, MvpLmdProgram* program, Item* args, uint64_t count,
-        Item self, Item, Item) {
-    const auto* method = (const JsBuiltinMethodSpec*)((MvpLmdNativeCallable*)self.function)->state;
+        Item, Item, Item) {
     Item values[4];
     for (int i = 0; i < 4; i++) values[i] = (uint64_t)i < count ? args[i] : Item{.item = ITEM_JS_UNDEFINED};
-    int operation;
-    switch (method->builtin_id) {
-    case JS_BUILTIN_ATOMICS_ADD: operation = JS_ATOMICS_OP_ADD; break;
-    case JS_BUILTIN_ATOMICS_AND: operation = JS_ATOMICS_OP_AND; break;
-    case JS_BUILTIN_ATOMICS_COMPAREEXCHANGE: operation = JS_ATOMICS_OP_COMPARE_EXCHANGE; break;
-    case JS_BUILTIN_ATOMICS_EXCHANGE: operation = JS_ATOMICS_OP_EXCHANGE; break;
-    case JS_BUILTIN_ATOMICS_LOAD: operation = JS_ATOMICS_OP_LOAD; break;
-    case JS_BUILTIN_ATOMICS_OR: operation = JS_ATOMICS_OP_OR; break;
-    case JS_BUILTIN_ATOMICS_STORE: operation = JS_ATOMICS_OP_STORE; break;
-    case JS_BUILTIN_ATOMICS_SUB: operation = JS_ATOMICS_OP_SUB; break;
-    case JS_BUILTIN_ATOMICS_XOR: operation = JS_ATOMICS_OP_XOR; break;
-    case JS_BUILTIN_ATOMICS_NOTIFY:
+    if constexpr (id == JS_BUILTIN_ATOMICS_NOTIFY)
         return js_atomics_notify_with_ops(values[0], values[1], values[2], &mvp_lmd_buffer_ops);
-    case JS_BUILTIN_ATOMICS_WAIT:
-    case JS_BUILTIN_ATOMICS_WAIT_ASYNC: {
-        RootFrame roots(2);
-        if (!roots.valid()) return ItemError;
-        Rooted<Item> value(roots, ItemNull), result(roots, ItemNull);
-        bool async = method->builtin_id == JS_BUILTIN_ATOMICS_WAIT_ASYNC;
-        bool can_suspend = true;
-        if (!async && mvp_lmd_program_library()->test262_host) {
-            value.set(mvp_lmd_dynamic_global_this(program, false));
-            if (item_is_error(value.get())) return value.get();
-            if (value.get().item != ITEM_NULL) {
-                value.set(mvp_lmd_buffer_ops.get(value.get(), "__lambda_can_block"));
-                if (item_is_error(value.get())) return value.get();
-                can_suspend = value.get().item != ITEM_FALSE;
-            }
-        }
-        bool asynchronous = false;
-        value.set(js_atomics_wait_with_ops(values[0], values[1], values[2], values[3],
-            &mvp_lmd_buffer_ops, async, can_suspend, &asynchronous));
-        if (item_is_error(value.get()) || !async) return value.get();
-        result.set(mvp_lmd_object_new(mvp_lmd_program_library()->object_shape, 0));
-        if (item_is_error(result.get())) return result.get();
-        Item status = mvp_lmd_named_set(result.get(), "async", Item{.item = b2it(asynchronous)}, 0);
-        if (!item_is_error(status)) status = mvp_lmd_named_set(result.get(), "value", value.get(), 0);
-        return item_is_error(status) ? status : result.get();
-    }
-    case JS_BUILTIN_ATOMICS_ISLOCKFREE:
+    if constexpr (id == JS_BUILTIN_ATOMICS_WAIT || id == JS_BUILTIN_ATOMICS_WAIT_ASYNC)
+        return atomics_wait<id == JS_BUILTIN_ATOMICS_WAIT_ASYNC>(program, values);
+    if constexpr (id == JS_BUILTIN_ATOMICS_ISLOCKFREE)
         return js_atomics_is_lock_free_with_ops(values[0], &mvp_lmd_buffer_ops);
-    case JS_BUILTIN_ATOMICS_PAUSE:
+    if constexpr (id == JS_BUILTIN_ATOMICS_PAUSE)
         return js_atomics_pause_with_ops(values[0], &mvp_lmd_buffer_ops);
-    default:
-        return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
-    }
     return js_atomics_operation_with_ops(operation, values[0], values[1], values[2], values[3], &mvp_lmd_buffer_ops);
+}
+
+static MvpLmdNativeEntry atomics_entry(int id) {
+    switch (id) {
+#define JS_BIND_ATOMIC(tag, token, op) \
+        case JS_BUILTIN_ATOMICS_##tag: return atomics_method<JS_BUILTIN_ATOMICS_##tag, JS_ATOMICS_OP_##op>;
+        JS_ATOMIC_OPERATIONS(JS_BIND_ATOMIC)
+#undef JS_BIND_ATOMIC
+        case JS_BUILTIN_ATOMICS_NOTIFY: return atomics_method<JS_BUILTIN_ATOMICS_NOTIFY>;
+        case JS_BUILTIN_ATOMICS_WAIT: return atomics_method<JS_BUILTIN_ATOMICS_WAIT>;
+        case JS_BUILTIN_ATOMICS_WAIT_ASYNC: return atomics_method<JS_BUILTIN_ATOMICS_WAIT_ASYNC>;
+        case JS_BUILTIN_ATOMICS_ISLOCKFREE: return atomics_method<JS_BUILTIN_ATOMICS_ISLOCKFREE>;
+        case JS_BUILTIN_ATOMICS_PAUSE: return atomics_method<JS_BUILTIN_ATOMICS_PAUSE>;
+        default: return NULL;
+    }
 }
 
 static Item buffer_construct(Context*, MvpLmdProgram*, Item* args, uint64_t count,
@@ -1868,8 +1890,10 @@ Item mvp_lmd_buffer_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state
             if (method->owner != JS_BUILTIN_OWNER_ATOMICS_METHOD) continue;
             RootFrame roots(1);
             if (!roots.valid()) return ItemError;
-            Rooted<Item> function(roots, mvp_lmd_native_function(program, (void*)method,
-                atomics_method, method->param_count, method->name));
+            MvpLmdNativeEntry entry = atomics_entry(method->builtin_id);
+            if (!entry) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
+            Rooted<Item> function(roots, mvp_lmd_native_function(program, NULL,
+                entry, method->param_count, method->name));
             if (item_is_error(function.get())) return function.get();
             result = mvp_lmd_named_set(*state->atomics_value, method->name,
                 function.get(), JSPD_NON_ENUMERABLE);
@@ -2015,20 +2039,19 @@ extern "C" Item mvp_lmd_execution_interrupt_status(void) {
 
 static Item uri_error(const char* message) { return library_throw_error(LMD_ERROR_URI, message); }
 
-static Item uri_call(Context*, MvpLmdProgram*, Item* args, uint64_t count,
-        Item self, Item, Item) {
-    const JsBuiltinGlobalSpec* spec = (const JsBuiltinGlobalSpec*)((MvpLmdNativeCallable*)self.function)->state;
-    bool component = spec->id == JS_BUILTIN_GLOBAL_FN_ENCODE_URICOMPONENT ||
-        spec->id == JS_BUILTIN_GLOBAL_FN_DECODE_URICOMPONENT;
-    bool decode = spec->id == JS_BUILTIN_GLOBAL_FN_DECODE_URI ||
-        spec->id == JS_BUILTIN_GLOBAL_FN_DECODE_URICOMPONENT;
+template<int id>
+static Item uri_call(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item, Item, Item) {
+    constexpr bool component = id == JS_BUILTIN_GLOBAL_FN_ENCODE_URICOMPONENT ||
+        id == JS_BUILTIN_GLOBAL_FN_DECODE_URICOMPONENT;
+    constexpr bool decode = id == JS_BUILTIN_GLOBAL_FN_DECODE_URI ||
+        id == JS_BUILTIN_GLOBAL_FN_DECODE_URICOMPONENT;
     RootFrame roots(1);
     if (!roots.valid()) return ItemError;
     Rooted<Item> text(roots, count ? args[0] : Item{.item = ITEM_JS_UNDEFINED});
     text.set(mvp_lmd_primitive_to_string(text.get()));
     if (item_is_error(text.get())) return text.get();
-    if (spec->id == JS_BUILTIN_GLOBAL_FN_ESCAPE) return js_escape(text.get());
-    if (spec->id == JS_BUILTIN_GLOBAL_FN_UNESCAPE) return js_unescape(text.get());
+    if constexpr (id == JS_BUILTIN_GLOBAL_FN_ESCAPE) return js_escape(text.get());
+    if constexpr (id == JS_BUILTIN_GLOBAL_FN_UNESCAPE) return js_unescape(text.get());
     return js_uri_transform_string(text.get(), component, decode, uri_error);
 }
 
@@ -2222,7 +2245,8 @@ static Item mvp_lmd_ordinary_initialize(MvpLmdProgram* program, MvpLmdLibrarySta
         if (method->owner != JS_BUILTIN_OWNER_SYMBOL_STATIC_METHOD) continue;
         RootFrame roots(1);
         if (!roots.valid()) return ItemError;
-        Rooted<Item> function(roots, mvp_lmd_native_function(program, (void*)method, symbol_registry_method,
+        Rooted<Item> function(roots, mvp_lmd_native_function(program, NULL,
+            method->builtin_id == JS_BUILTIN_SYMBOL_FOR ? symbol_registry_method<true> : symbol_registry_method<false>,
             method->param_count, method->display_name ? method->display_name : method->name));
         if (item_is_error(function.get())) return function.get();
         result = mvp_lmd_named_set(state->values[LMD_LIBRARY_SYMBOL_STATICS], method->name,
@@ -2334,7 +2358,7 @@ static Item mvp_lmd_ordinary_initialize(MvpLmdProgram* program, MvpLmdLibrarySta
         const MvpLmdBuiltinMethod& method = mvp_lmd_builtin_methods[i];
         if (method.owner != LMD_TYPE_ARRAY) continue;
         result = mvp_lmd_named_set(state->values[LMD_LIBRARY_ARRAY_PROTOTYPE], method.name,
-            mvp_lmd_native_function(program, (void*)(intptr_t)method.id, array_method, method.arity, method.name));
+            mvp_lmd_native_function(program, (void*)(intptr_t)method.id, array_entry(method.id), method.arity, method.name));
         if (item_is_error(result)) return result;
     }
     return result;
@@ -2384,15 +2408,22 @@ Item mvp_lmd_library_initialize(MvpLmdProgram* program, MvpLmdLibraryState* stat
     if (item_is_error(result)) return result;
     if (state->errors) for (int i = 0; i < js_builtin_global_count(); i++) {
         const JsBuiltinGlobalSpec* spec = js_builtin_global_at(i);
-        int slot = spec->id == JS_BUILTIN_GLOBAL_FN_DECODE_URI ? LMD_LIBRARY_DECODE_URI :
-            spec->id == JS_BUILTIN_GLOBAL_FN_ENCODE_URI ? LMD_LIBRARY_ENCODE_URI :
-            spec->id == JS_BUILTIN_GLOBAL_FN_DECODE_URICOMPONENT ? LMD_LIBRARY_DECODE_COMPONENT :
-            spec->id == JS_BUILTIN_GLOBAL_FN_ENCODE_URICOMPONENT ? LMD_LIBRARY_ENCODE_COMPONENT :
-            spec->id == JS_BUILTIN_GLOBAL_FN_ESCAPE ? LMD_LIBRARY_ESCAPE :
-            spec->id == JS_BUILTIN_GLOBAL_FN_UNESCAPE ? LMD_LIBRARY_UNESCAPE : -1;
-        if (slot < 0) continue;
+        int slot;
+        MvpLmdNativeEntry entry;
+        switch (spec->id) {
+#define JS_BIND_URI(id, destination) case id: slot = destination; entry = uri_call<id>; break;
+            JS_BIND_URI(JS_BUILTIN_GLOBAL_FN_DECODE_URI, LMD_LIBRARY_DECODE_URI)
+            JS_BIND_URI(JS_BUILTIN_GLOBAL_FN_ENCODE_URI, LMD_LIBRARY_ENCODE_URI)
+            JS_BIND_URI(JS_BUILTIN_GLOBAL_FN_DECODE_URICOMPONENT, LMD_LIBRARY_DECODE_COMPONENT)
+            JS_BIND_URI(JS_BUILTIN_GLOBAL_FN_ENCODE_URICOMPONENT, LMD_LIBRARY_ENCODE_COMPONENT)
+            JS_BIND_URI(JS_BUILTIN_GLOBAL_FN_ESCAPE, LMD_LIBRARY_ESCAPE)
+            JS_BIND_URI(JS_BUILTIN_GLOBAL_FN_UNESCAPE, LMD_LIBRARY_UNESCAPE)
+#undef JS_BIND_URI
+            default: continue;
+        }
         state->values[slot] = state->native_callable_values
-            ? js_get_global_builtin_fn_by_id(Item{.item = i2it(spec->id)}) : mvp_lmd_native_function(program, (void*)spec, uri_call, spec->param_count, spec->name);
+            ? js_get_global_builtin_fn_by_id(Item{.item = i2it(spec->id)})
+            : mvp_lmd_native_function(program, NULL, entry, spec->param_count, spec->name);
         if (item_is_error(state->values[slot])) return state->values[slot];
     }
     if (!item_is_error(result)) result = mvp_lmd_buffer_initialize(program, state);
@@ -2407,7 +2438,10 @@ Item mvp_lmd_library_initialize(MvpLmdProgram* program, MvpLmdLibraryState* stat
                 method->builtin_id != JS_BUILTIN_OBJECT_FROM_ENTRIES) continue;
         RootFrame roots(1);
         if (!roots.valid()) return ItemError;
-        Rooted<Item> function(roots, mvp_lmd_native_function(program, (void*)method, collection_group_by,
+        Rooted<Item> function(roots, mvp_lmd_native_function(program, NULL,
+            method->builtin_id == JS_BUILTIN_OBJECT_FROM_ENTRIES ? collection_group_by<JS_BUILTIN_OBJECT_FROM_ENTRIES> :
+            method->builtin_id == JS_BUILTIN_MAP_GROUP_BY ? collection_group_by<JS_BUILTIN_MAP_GROUP_BY> :
+                collection_group_by<JS_BUILTIN_OBJECT_GROUP_BY>,
             method->param_count, method->display_name ? method->display_name : method->name));
         if (item_is_error(function.get())) return function.get();
         result = mvp_lmd_named_set(method->builtin_id == JS_BUILTIN_MAP_GROUP_BY

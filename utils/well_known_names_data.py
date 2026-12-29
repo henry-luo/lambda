@@ -82,6 +82,17 @@ MARKUP_TRAILING_ENTRIES = [
     ("CSS_MASK_CLIP", "mask-clip"),
     ("CSS_MASK_MODE", "mask-mode"),
     ("CSS_MASK_COMPOSITE", "mask-composite"),
+    ("CSS_RUBY_OVERHANG", "ruby-overhang"),
+    ("CSS_RUBY_MERGE", "ruby-merge"),
+    ("CSS_VIEW_TIMELINE", "view-timeline"),
+    ("CSS_VIEW_TIMELINE_NAME", "view-timeline-name"),
+    ("CSS_VIEW_TIMELINE_AXIS", "view-timeline-axis"),
+    ("CSS_VIEW_TIMELINE_INSET", "view-timeline-inset"),
+    ("CSS_ANIMATION_TIMELINE", "animation-timeline"),
+    ("CSS_ANIMATION_RANGE", "animation-range"),
+    ("CSS_ANIMATION_RANGE_START", "animation-range-start"),
+    ("CSS_ANIMATION_RANGE_END", "animation-range-end"),
+    ("CSS_WHITE_SPACE_COLLAPSE", "white-space-collapse"),
 ]
 MARKUP_ENTRY_SYMBOLS = {
     spelling: symbol for symbol, spelling in MARKUP_TAG_ENTRIES + MARKUP_EXTRA_ENTRIES + MARKUP_TRAILING_ENTRIES
@@ -158,6 +169,9 @@ x y cx cy r rx ry
 shape-outside shape-margin shape-image-threshold
 anchor-name anchor-scope position-anchor position-area color-scheme
 mask mask-position mask-size mask-repeat mask-origin mask-clip mask-mode mask-composite
+ruby-overhang ruby-merge view-timeline view-timeline-name view-timeline-axis view-timeline-inset
+animation-timeline animation-range animation-range-start animation-range-end
+white-space-collapse
 """.split()
 
 CSS_PROPERTY_ENTRIES = [

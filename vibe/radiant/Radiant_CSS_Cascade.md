@@ -799,16 +799,20 @@ sizes, quote/counter changes or new motion timelines. Skipping and activation
 suppress transition creation for the associated style change, while existing
 animation phase/lifetime follows the shared motion owner.
 
-Remembered sizing is independent per physical axis: removing that axis's `auto`
-clears its memory when an eligible box is updated, including a skipped box.
-No box or an unrendered ancestor preserves the old memory. Only final,
-uncontained, non-skipped geometry can replace it; explicit size containment
-must not turn a fallback into remembered content dimensions. These controls
-follow [CSS Sizing 4 §5.2.1](https://drafts.csswg.org/css-sizing-4/#last-remembered)
-and pinned WPT `contain-intrinsic-size/auto-006.html` / `auto-009.html`.
-The current Chromium reference overwrites memory during ordinary size
-containment; retain that difference as qualification evidence against the
-draft instead of making a browser comparison a substitute for the contract.
+Remembered sizing is independent per physical axis. Removing that axis's
+`auto` clears its memory when an eligible box is updated, including a skipped
+box. A missing box or an unrendered ancestor preserves the old memory.
+Only committed geometry from a box that is rendering its contents can
+replace that memory. This includes the used inner dimensions of a visible
+box with `contain: size`. Once the box skips its contents, a change to its
+fallback cannot change its remembered dimensions. On activation the new
+fallback can supply the next committed dimensions.
+
+The 2026-12-28 ruling adopts [CSSWG resolution #7807](https://github.com/w3c/csswg-drafts/issues/7807)
+for this case, superseding the size-containment exclusion in
+[CSS Sizing 4 §5.2.1](https://drafts.csswg.org/css-sizing-4/#last-remembered).
+Check the pinned WPT `contain-intrinsic-size/auto-006.html`, `auto-009.html`
+and `auto-012.html` and the independent-view tests.
 
 Acceptance must exercise visible clipping/BFC/counters, initially offscreen
 placeholders, activation by scroll/focus, remembered-size changes, nested

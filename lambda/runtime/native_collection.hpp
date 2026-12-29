@@ -29,6 +29,12 @@ struct NativeCollectionData {
     NativeCollectionNode* order_tail;
 };
 
+// Deleted nodes retain their links so live cursors can see later inserts.
+static inline NativeCollectionNode* native_collection_live_node(NativeCollectionNode* node) {
+    while (node && node->deleted) node = node->next;
+    return node;
+}
+
 // Collection instances retain ordinary Map shape/data storage for expandos,
 // while this trailing field implements the unobservable [[MapData]]/[[SetData]]
 // internal slot. It must never be represented by a string-keyed shape entry.

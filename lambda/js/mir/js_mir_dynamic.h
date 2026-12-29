@@ -3,9 +3,6 @@
 
 // Dynamic source executes only through the retained shared AST interpreter.
 Item mvp_lmd_dynamic_initialize(MvpLmdProgram*);
-struct JsInterpHostOps;
-const JsInterpHostOps* mvp_lmd_interpreter_ops(Runtime*);
-MvpLmdProgram* mvp_lmd_interpreter_program(const JsInterpHostOps*);
 struct JsGlobalEnvironment;
 JsGlobalEnvironment* mvp_lmd_dynamic_global_environment(MvpLmdProgram*, bool create = true);
 Item mvp_lmd_eval_script(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
@@ -25,14 +22,9 @@ Item mvp_lmd_suspended_intrinsic(MvpLmdDynamicFunctionKind, MvpLmdSuspendedIntri
 Item mvp_lmd_dynamic_function_kind(MvpLmdProgram*, Item*, uint64_t,
     Item new_target, MvpLmdDynamicFunctionKind);
 // adapt Core exports once into the owning module's precise cells.
-Item mvp_lmd_dynamic_import_value(MvpLmdProgram*, Item, bool module_export = false);
-Item mvp_lmd_dynamic_unwrap_function(Item);
 Item mvp_lmd_dynamic_call_native(MvpLmdProgram*, Item callee, Item receiver,
     Item* arguments, uint64_t count, Item new_target);
 extern "C" Item mvp_lmd_dynamic_binary(int operation, Item left, Item right);
-// publish a native host family's lazy descriptor into the canonical global.
-Item mvp_lmd_import_host_property(MvpLmdProgram*, Item owner, Item key,
-    const JsPropertyDescriptor*);
 enum MvpLmdForeignOperation {
     LMD_FOREIGN_GET_PROTOTYPE = 32, LMD_FOREIGN_SET_PROTOTYPE,
     LMD_FOREIGN_EXTENSIBLE, LMD_FOREIGN_PREVENT,
@@ -49,7 +41,6 @@ Item mvp_lmd_dynamic_class(MvpLmdProgram*, AstClassNode*, Item base, Item constr
 // Implemented by the program owner, which owns the actual live global cells.
 extern "C" Item mvp_lmd_dynamic_global(MvpLmdProgram*, Item key, Item value,
     int64_t operation, bool strict);
-Item mvp_lmd_dynamic_global_this(MvpLmdProgram*, bool required = true);
 
 struct JsScript;
 bool mvp_lmd_dynamic_retain_script(MvpLmdProgram*, JsScript*);

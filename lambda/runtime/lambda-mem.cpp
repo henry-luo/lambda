@@ -14,7 +14,8 @@
 #include "mem_factory_rt.h"
 #include "lambda-error.h"
 #include "../jube/jube_registry.h"
-#include "../js/js_runtime.h"
+#include "../js/js_host_abi.h"
+#include "suspended_activation.hpp"
 #include "../js/js_typed_array.h"
 #include "../js/js_typed_array_carrier.hpp"
 #include "lambda/core/lambda-decimal.hpp"
@@ -33,15 +34,10 @@
 #include <string.h>
 
 extern __thread EvalContext* context;
-extern "C" void js_generator_map_gc_trace(Map* map, gc_heap_t* gc);
-extern "C" void js_async_frame_map_gc_trace(Map* map, gc_heap_t* gc);
-extern "C" void js_collection_map_gc_trace(Map* map, gc_heap_t* gc);
-extern "C" void js_iterator_map_gc_trace(Map* map, gc_heap_t* gc);
 
 static void gc_finalize_all_objects(gc_heap_t *gc);
 extern "C" void vmap_gc_destroy(void* obj, void* data);
 
-extern "C" void js_function_gc_destroy(void* data);
 
 void heap_gc_destroy_external_payload(void* obj, uint16_t type_tag) {
     if (!obj) return;
@@ -133,8 +129,6 @@ static JsDataView* gc_dataview_from_map(Map* map) {
     return js_get_dataview_ptr_from_map(map);
 }
 
-extern "C" void js_weak_map_gc_trace(Map* map, gc_heap_t* gc);
-extern "C" void js_weak_map_heap_destroy(Map* map);
 
 static void js_native_map_gc_trace(void* data, gc_heap_t* gc) {
     Map* map = (Map*)data;
@@ -173,10 +167,6 @@ static void gc_finalize_typed_array(JsTypedArray* ta, gc_native_seen_t* seen_nat
     (void)seen_native;
 }
 
-extern "C" void js_regex_map_heap_destroy(Map* map, gc_native_seen_t* seen_native);
-extern "C" void js_generator_map_heap_destroy(Map* map);
-extern "C" void js_iterator_map_heap_destroy(Map* map);
-extern "C" void js_async_frame_map_heap_destroy(Map* map);
 
 static void gc_finalize_js_native_map(Map* map, gc_native_seen_t* seen_native) {
     if (!map) return;
@@ -231,9 +221,6 @@ static void js_native_map_gc_destroy(void* data) {
 extern "C" void vmap_gc_trace(void* data, gc_heap_t* gc);
 extern "C" void err_gc_trace(void* data, gc_heap_t* gc);
 extern "C" void err_gc_destroy(void* data);
-extern "C" int js_function_gc_trace(void* data, gc_heap_t* gc);
-extern "C" int js_function_gc_compact(void* data, gc_heap_t* gc);
-Item js_map_shape_lookup_ext(Map* m, const char* key_str, int key_len, bool* out_found);
 
 // ── Interned single-char ASCII strings (Optimization 4) ──────────────
 // Pre-allocated table of 128 String objects for ASCII chars 0-127.

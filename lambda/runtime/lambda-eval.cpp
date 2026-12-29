@@ -75,30 +75,40 @@ extern __thread EvalContext* context;
 extern "C" void cow_profile_note_mutable_value(void);
 extern "C" void cow_profile_note_map_admit_bytes(uint64_t bytes);
 
-static Item publish_recovery_fault_item(Context* runtime_context,
-                                        uint64_t raw_fault_item) {
-    if (!runtime_context || raw_fault_item == ITEM_ERROR) return ItemError;
-    Item fault_item{.item = raw_fault_item};
-    LambdaError* fallback = it2err(fault_item);
-    if (!fallback) return ItemError;
-    if (context && (Context*)context == runtime_context) {
-        eval_context_set_last_error(context, fallback);
-    }
-    return fault_item;
+static LambdaFaultRecord* recovery_fault_storage(Context* owner) {
+    if (context && context == owner) return &context->published_fault;
+    // the low-level recovery API also accepts a bare Context with no bound evaluator.
+    static __thread LambdaFaultRecord unbound_fault;
+    return &unbound_fault;
+}
+
+extern "C" uint64_t lambda_recovery_frame_static_fault_item(LambdaRecoveryFrame* frame) {
+    if (!frame || !frame->fault.active) return ITEM_ERROR;
+    LambdaFaultRecord* record = recovery_fault_storage(frame->context);
+    *record = frame->fault;
+    return err2it(&record->error).item;
+}
+
+static Item publish_recovery_fault_item(Context* owner, Item fault) {
+    LambdaError* error = it2err(fault);
+    if (!owner || !error) return ItemError;
+    if (context == owner) eval_context_set_last_error(context, error);
+    return fault;
 }
 
 extern "C" Item lambda_recovery_frame_fault_item(
         Context* runtime_context, LambdaRecoveryFrame* frame) {
-    if (!frame || !frame->fault.active) return ItemError;
+    if (!frame || frame->context != runtime_context) return ItemError;
     return publish_recovery_fault_item(runtime_context,
-        lambda_recovery_frame_static_fault_item(frame));
+        Item{.item = lambda_recovery_frame_static_fault_item(frame)});
 }
 
 extern "C" Item lambda_recovery_publish_fault_item(
         Context* runtime_context, LambdaFaultReason reason,
         LambdaErrorCode prior_error_code) {
-    return publish_recovery_fault_item(runtime_context,
-        lambda_recovery_frame_static_fault_item_for(reason, prior_error_code));
+    LambdaFaultRecord* record = recovery_fault_storage(runtime_context);
+    lambda_fault_record_prepare(record, reason, prior_error_code);
+    return publish_recovery_fault_item(runtime_context, err2it(&record->error));
 }
 
 extern "C" void lambda_recovery_publish_fault(
@@ -15597,6 +15607,12 @@ static bool container_retype_field(Container* owner, TypeId kind, void** type_sl
 }
 
 // D3.4.3/D3.4.5: share mutation without repeating admission around the resolved-field entry.
+bool map_shape_has_plain_storage(Item owner, const TypeMap* shape, TypeId type) {
+    return !shape->js_meta && shape->type_id == type && !shape->is_shared_constructor_shape &&
+        !shape->slot_entries && shape->slot_count == 0 && !owner.container->has_ctor_reserved &&
+        (type != LMD_TYPE_MAP || owner.map->map_kind == MAP_KIND_PLAIN);
+}
+
 enum MapShapeKeyMode { MAP_SHAPE_RESOLVED, MAP_SHAPE_KEY, MAP_SHAPE_TEXT };
 template<MapShapeKeyMode key_mode>
 static inline bool map_shape_set_impl(Map* map, String* key, Item value, ShapeEntry* field,
@@ -16969,10 +16985,7 @@ static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, It
                 return ItemNull;
             }
             TypeId field_type = entry->type->type_id;
-            bool plain_shape = !map_type->js_meta && map_type->type_id == map_type_id &&
-                !map_type->is_shared_constructor_shape && !map_type->slot_entries &&
-                map_type->slot_count == 0 && !map_item.container->has_ctor_reserved &&
-                (map_type_id != LMD_TYPE_MAP || map_item.map->map_kind == MAP_KIND_PLAIN);
+            bool plain_shape = map_shape_has_plain_storage(map_item, map_type, map_type_id);
             // D3.4.3/D3.4.5: Lambda shared shapes use the context's tree,
             // never the JS constructor path, which requires an active JS realm.
             if (plain_shape && field_type != LMD_TYPE_ANY &&

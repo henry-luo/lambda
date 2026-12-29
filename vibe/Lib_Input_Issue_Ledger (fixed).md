@@ -6,9 +6,9 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
-<a id="li-156"></a>
+<a id="li-160"></a>
 
-### LI-156 — Local dense GLB fails before native draw partitioning
+### LI-160 — Local dense GLB fails before native draw partitioning
 
 **Fixed 2026-12-29.** Opening Homer's local TRELLIS draft
 `asset/models/homer-world/trellis/drafts/portrait-poc.glb` with Lambda view
@@ -28,9 +28,9 @@ for high indices, remote rejection, out-of-range indices and nonfinite positions
 The rebuilt headless viewer rendered front, three-quarter and side views
 of the same byte-identical portrait. It no longer blocks viewing.
 
-<a id="li-155"></a>
+<a id="li-159"></a>
 
-### LI-155 — GLB import rejects Basis textures and wide morph streams
+### LI-159 — GLB import rejects Basis textures and wide morph streams
 
 **Fixed 2026-12-27.** Homer’s `asset/creature/Fox.glb` was rejected first
 for its required `KHR_texture_basisu` extension, then for its 58 morph targets.
@@ -44,6 +44,118 @@ KTX2 data, and sparse morph admission on either side of the budget. The
 headless viewer renders the Homer asset and uploads new morph poses for Run
 and Pounce. Evidence is in `temp/fox-basisu/view-verified.log`.
 [Model regression](../lambda-input/test/test_input_model_gtest.cpp).
+
+<a id="li-158"></a>
+
+### LI-158 — Document font fallback skips the configured platform family
+
+**Fixed, 2026-12-28, macOS (D9.1.1v4 / D9.1.3v2).** A document subset
+without U+06F1 selected Geeza Pro even when the caller supplied a platform
+family with the glyph. The [resolver](../lambda-input/lib/font/font_fallback.c)
+checked the platform family only for controls. After searching the authored
+list it now uses the configured face when it covers a missing document
+glyph. If it lacks coverage, CoreText still starts from the source face.
+`MissingDocumentGlyphUsesConfiguredPlatformFamilyAfterAuthoredFaces`
+exercises two platform families, reuse and the priority of an authored
+second family with the same subset. The test failed before the change.
+
+Radiant keeps that preference with the inherited default family and clears
+it on explicit family replacement. Both `ruby-bidi-004` pages now match at
+103.9 px wide with 58 px lines. This unblocks those cases of
+[RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+<a id="li-157"></a>
+
+### LI-157 — Input drops the white-space-collapse longhand
+
+**Fixed for four supported values, 2026-12-28.** In the Ruby WPT
+`break-within-bases/break-spaces-crash.html`, Input discarded the declaration
+before cascade. The property table and generated names now admit `collapse`,
+`preserve`, `preserve-breaks` and `break-spaces` (**D9.1.2v2 / D9.1.3v2**).
+`WhiteSpaceRejectsInvalidDeclarationsBeforeTheCascade` checks parsing.
+`RubyBaseSpaceCollapseCompetesWithTheShorthand` checks inheritance and
+shorthand order. The parser no longer blocks that page. Its zero-width RTL
+wrapping remains tracked in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+<a id="li-156"></a>
+
+### LI-156 — Repeated glyph lookups drop side bearings and ink bounds
+
+**Fixed, 2026-12-28.** The ASCII and general caches in
+[`font_glyph.c`](../lambda-input/lib/font/font_glyph.c) stored only the glyph
+ID and advances. The FreeSans U+00E9 control returned a 19 × 31 px ink box
+on the first lookup and 0 × 0 px on the second. The missing leading bearing
+also changed punctuation spacing during retained Ruby layout. Both caches
+now preserve the complete `GlyphInfo`. Replacing the selected face also
+clears its ASCII entries (**D9.1.1v4 / D9.1.3v2**).
+`FontFaceStyleTest.CachedGlyphsRetainInkBoundsAndBearings` covers both
+paths. It failed before the change and passes now. This removes the
+retained-layout blocker in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+<a id="li-153-ruby"></a>
+
+### LI-153 — CSS property tables omit ruby-overhang and ruby-merge
+
+**Fixed, 2026-12-28.** Input registers both properties, their inheritance,
+initial values and accepted keywords (**D9.1.1v4 / D9.1.2v2 / D9.1.3v2**).
+The [parser controls](../lambda-input/test/css/test_css_parser_gtest.cpp)
+exercise valid and invalid declarations. The Input baseline reports 5,330
+passes and one skip. Both standalone overhang pages now match. This closes the descriptor
+gap only. Layout remains tracked in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+This entry uses the anchor `li-153-ruby` to preserve the existing
+[LI-153 container-condition record](#li-153).
+
+#### Earlier observations for LI-153
+
+**Open, 2026-12-24.** Input `626d0bc` owns property decoding under
+**D9.1.1v4** and **D9.1.3v2**. In `lambda-input/lambda/input/css/`, search
+`css_style.hpp` and `css_properties.cpp` for `RUBY_`. They register
+`ruby-align` and `ruby-position`. Neither `ruby-overhang` nor `ruby-merge` has a
+property ID or descriptor. Radiant cannot distinguish authored and inherited
+overhang settings through the normal cascade. The WPT `ruby-overhang`
+fixture exercises an automatic case and two forms of `none`. The automatic
+case differs in width and advance. The missing descriptors do not by
+themselves explain that difference. The `ruby-merge-valid` parsing fixture
+also depends on the browser test harness. See [RI-367](Radiant_Issue_Ledger.md#ri-367).
+This blocks implementing those authored controls through the CSS property
+API. It does not block independent Ruby geometry or other Lambda work.
+
+<a id="li-155"></a>
+
+### LI-155 — Comment traversal reads a spurious DOM header
+
+**Fixed 2026-12-25.** On Input `626d0bc`, run
+`test_css_dom_crud --gtest_filter=DomIntegrationTest.DomComment_DOMTraversal_IncludesComments`.
+Appending a second plain Mark comment crashed in `dom_node_refresh_managed_backing`.
+LLDB showed that the document pointer contained bytes from an earlier string.
+The arena also holds ordinary Mark values, so arena membership alone could
+not establish that the storage before an element held a DOM node.
+
+[MarkEditor](../lambda-input/lambda/io/mark_editor.cpp) now checks the
+document's node registry before reading a candidate header. This preserves
+adopted node identity. Editors building UI trees before a document exists
+can still use their UI arena or an explicitly registered result arena
+(**D5.5.2 / D5.5.3**). The comment, adopted-node and arena ownership tests
+passed. `make -C lambda-input -j8 test-input-baseline` reported 5,328 passes
+and one emoji bitmap skip. See `temp/ri368/{crudtrace,inputcheck,ncheckrun}.log`.
+This clears the crash in [RI-368](<Radiant_Issue_Ledger (fixed).md#ri-368>)
+under **D9.1.1v4 / D9.1.3v2**.
+
+<a id="li-094"></a>
+
+### LI-094 — `:modal` still matches after removal of the dialog's `open` attribute
+
+**Fixed 2026-12-25.** Reproduced on 2026-11-21 with Input `3b18322` and
+Radiant `4871cce`. Since `fe996232` the matcher reads the modal bit directly.
+Removing `open` bypassed `dialog.close()` and left both that bit and the
+top-layer entry live. The [attribute removal hook](../lambda-input/lambda/input/css/dom_element.cpp)
+now clears both for a modal dialog (**D9.1.1v4 / D9.1.3v2**).
+
+[ModalAndPopoverSelectorsUseElementState](../radiant/test/css/test_css_dom_integration.cpp)
+passes, including a subsequent non-modal reopen. The `dom_dialog_close`
+script matches its golden output. See `temp/ri368/{fresh.log,dom_dialog_close.txt}`.
+This clears the modal failure in [RI-368](<Radiant_Issue_Ledger (fixed).md#ri-368>).
 
 <a id="li-154"></a>
 

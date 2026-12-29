@@ -116,6 +116,11 @@ MvpLmdLibraryState* mvp_lmd_program_library(MvpLmdProgram* program) {
     }
     return mvp_lmd_library_slot ? *mvp_lmd_library_slot : NULL;
 }
+MvpLmdProgram* mvp_lmd_active_program() {
+    MvpLmdLibraryState* library = mvp_lmd_program_library();
+    return library ? library->object.program : NULL;
+}
+
 NameRef mvp_lmd_internal_name(MvpLmdInternalName name) {
     static const char* names[] = {"MVP [[Prototype]]", "MVP [[Extensible]]",
         "MVP [[PrimitiveValue]]", "MVP [[DateValue]]", "MVP [[ErrorData]]",
@@ -437,14 +442,6 @@ Item mvp_lmd_dynamic_global(MvpLmdProgram* p, Item key, Item value, int64_t oper
 void mvp_lmd_program_diagnostic(MvpLmdProgram* p, AstNode* n, const char* reason) {
     if (!p->diagnostic[0]) snprintf(p->diagnostic, sizeof(p->diagnostic),
         "MVP scope error at byte %u: %s", n ? n->source_span.start_byte : 0, reason);
-}
-
-static Item math_call(Context*, MvpLmdProgram* program, Item* args, uint64_t count, Item self, Item, Item) {
-    const JsBuiltinMethodSpec* operation = (const JsBuiltinMethodSpec*)((MvpLmdNativeCallable*)self.function)->state;
-    if (operation->builtin_id == JS_BUILTIN_MATH_RANDOM)
-        return push_d(math_splitmix64(&program->random_state));
-    return js_math_intrinsic_with_number((JsBuiltinId)operation->builtin_id, args, count,
-        [](Item value) { return mvp_lmd_primitive_to_number(value); });
 }
 
 void mvp_lmd_nominal_initialize(MvpLmdClass* cls, String* name, MvpLmdProgram* p) {
@@ -1063,7 +1060,7 @@ Item mvp_lmd_instantiate_runtime(MvpLmdExecution* e, MvpLmdProgram* p,
             const JsBuiltinMethodSpec* operation = js_builtin_method_at(i);
             if (operation->owner != JS_BUILTIN_OWNER_MATH_METHOD) continue;
             result = mvp_lmd_named_set(math, operation->name, mvp_lmd_native_function(p,
-                (void*)operation, math_call, operation->param_count, operation->display_name ? operation->display_name : operation->name),
+                NULL, mvp_lmd_math_entry(operation->builtin_id), operation->param_count, operation->display_name ? operation->display_name : operation->name),
                 JSPD_NON_ENUMERABLE);
         }
         for (int i = 0; !existing_global && !item_is_error(result) && i < js_math_constant_count; i++) {

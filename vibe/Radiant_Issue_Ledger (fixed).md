@@ -14,6 +14,647 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-386"></a>
+
+### RI-386 — Static positions of inline children in right-to-left Ruby
+
+**Fixed, 2026-12-29.** In a 300 px RTL block with A and Z around
+a 60 px Ruby column, the right edge of a 5 px absolutely positioned
+inline in the empty centered base was 280 px. It is now 250 px.
+The ordinary bidi cursor lost the column's alignment space.
+[Segment placement](../radiant/radiant/layout_ruby.cpp) now preserves
+the paired readings and resolves the hypothetical inline in its own
+column. Explicit insets remain authoritative.
+
+Under **D10.1.10**, [CSS Ruby §3.5](https://www.w3.org/TR/css-ruby-1/#bidi)
+requires isolation. Horizontal agreement with the original RTL controls
+rose from 12/39 to 30/39. All 39 agree when Chromium 152 applies the
+required container isolation. The nine differences are at segment
+boundaries. All 195 companion x positions still match. See
+[M54](impl/Radiant_Impl_CSS_Ruby_WPT.md#m54) for the unchanged vertical
+differences and the retained test
+`RtlRubyStaticPositionsFollowTheVisualColumnAndResolvedRun`.
+
+<a id="ri-385"></a>
+
+### RI-385 — A forced break inside an isolate can change visual order
+
+**Fixed, 2026-12-29.** In a 320 px RTL block with 20 px Ahem,
+put A before an isolate containing X, a forced break and Y. Follow it
+with Z. The outer paragraph previously treated both lines as one object.
+[Bidi collection](../radiant/radiant/layout_bidi_paragraph.cpp) now
+projects the break and resolves each part in its own paragraph.
+A and X start at 300 and 280 px. Y and Z also start at 300 and 280 px.
+The break with 10 px cloned padding is at 270 px.
+
+Under **D10.1.10**, all 384 [M54](impl/Radiant_Impl_CSS_Ruby_WPT.md#m54)
+controls agree on the five coordinates, up from 255. Both
+`ForcedBreakSplitsTheOuterBidiParagraphThroughIsolates` and
+`RetainedForcedBreaksKeepTheirVisualLineEnd` pass.
+
+<a id="ri-378"></a>
+
+### RI-378 — Gradient border image differs by one level after SVG round trip
+
+**Fixed, 2026-12-29.** Replaying the [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
+through page SVG at 512×384 and 1× changed 39 pixels by one channel level.
+Rounding gradient coordinates accounted for four. Compositing a rounded
+edge through a transparent intermediate surface under rectangular clips
+accounted for 35. The serializer preserves float values and integral
+rectangular clips stay on the vector stack when coverage is binary.
+
+Both hosts now replay the exact direct PNG pixels. The original direct
+PNG is unchanged. See the [implementation and regression tests](impl/Radiant_Impl_Rendering_Structure.md#ri-378)
+under **D10.1.6**. This covers page paint only.
+
+<a id="ri-384"></a>
+
+### RI-384 — Text overlaps a decorated child of an isolated inline
+
+**Fixed, 2026-12-29.** In 20 px Ahem, put X in a child with 10 px
+padding on both sides. Wrap the child in Ruby or a bidi isolate, with
+A before it and Z after it. The child started at x = 10 and Z at 40.
+Both now agree with Chromium at 20 and 60. The enclosing line had
+measured the text without the nested margins, borders or padding.
+An isolate in the opposite direction could also subtract the wrong
+edge from the provisional origin.
+
+Under **D10.1.10**, [line measurement](../radiant/radiant/layout_inline.cpp)
+retains the edges of each fragment and [bidi placement](../radiant/radiant/layout_bidi.cpp)
+uses the actual advance from the block. The native regression
+`IsolatesKeepDecoratedBaseEdgesBetweenNeighbors` checks both directions
+and retained layout. See [M51](impl/Radiant_Impl_CSS_Ruby_WPT.md#m51)
+for the measurements and [RI-385](Radiant_Issue_Ledger.md#ri-385) for
+the remaining forced-break order differences. No host change was required.
+
+<a id="ri-383"></a>
+
+### RI-383 — A left float overlaps earlier text on a line with negative leading
+
+**Fixed, 2026-12-29.** In a flow root with 20 px Ahem and an 8 px
+line height, place a 16 px wide left float between X and Y. The top
+of X sits above the line. The old vertical coordinate check skipped X,
+leaving it behind the float at x = 0 while Y moved to x = 36. The defect
+also affected floats in Ruby bases and readings.
+
+Under **D10.1.10**, [CSS 2 §9.5](https://www.w3.org/TR/CSS22/visuren.html#floats)
+requires earlier text on that line to clear the float. [CSS Ruby §2.1.1](https://drafts.csswg.org/css-ruby-1/#formatting-context)
+identifies the containing block. [Float layout](../radiant/radiant/layout_block.cpp)
+now passes the containing line number and line box to the existing
+[inline shift](../radiant/radiant/layout.cpp). X moves to x = 16, and
+text before a forced break stays put. The [native regression](../radiant/test/test_layout_dynamic_gtest.cpp)
+checks initial and retained layout. [M49](impl/Radiant_Impl_CSS_Ruby_WPT.md#m49)
+records 208 overlaps before and zero after across 480 controls.
+No Lambda change is required.
+
+<a id="ri-382"></a>
+
+### RI-382 — Decorated blocks split across columns at different positions
+
+**Fixed, 2026-12-29.** [RI-367](Radiant_Issue_Ledger.md#ri-367) exposed
+a fragmentation error in an auto-sized block with one line between
+anonymous text runs. The column planner split the block before placing
+the text, then discarded its fragments during mixed layout. The inline
+runs also prevented the creation of overflow columns.
+
+Reproduce with 16 px/1 Ahem in a 320 × 32 px container with three
+columns, a 10 px gap and `column-fill:auto`. Use `A<p><span>X</span></p>B` with
+`margin:1px 3px 5px 7px`, `padding:3px 5px 7px 1px` and a solid border
+of widths `3px 1px 7px 5px` on the paragraph.
+Before the repair, X started at (123, 8) and B at (220, 0). Both now
+match Chromium at (123, 6) and (330, 0). A remains at (0, 0).
+
+Under **D10.1.10** and [CSS Break §§4.1 and 5](https://www.w3.org/TR/css-break-3/#possible-breaks),
+[ordered column layout](../radiant/radiant/layout_multicol.cpp) now
+places the opening decoration, line and closing decoration in source
+order. It truncates the start margin at an unforced break and keeps
+the line whole. The first line borrows only the space available on its
+own fragment. See the [native tests](../radiant/test/test_layout_dynamic_gtest.cpp)
+and [M48](impl/Radiant_Impl_CSS_Ruby_WPT.md#m48). All 192 original
+controls and 1,980 further text-position comparisons agree. All 362
+existing multicolumn scores held. The repair covers this horizontal
+one-line case with sliced edges. General multiline fragmentation,
+cloned edges and vertical layout remain separate.
+[M49](impl/Radiant_Impl_CSS_Ruby_WPT.md#m49) also checks the rectangles
+and background of the opening fragment when it has no border or padding,
+and distinguishes margins from padding during balancing.
+[M50](impl/Radiant_Impl_CSS_Ruby_WPT.md#m50) extends the shared vector
+paint path to simple borders. Each fragment keeps the edges that belong
+to it. A style declared without a color now uses `currentColor` unless
+another rule sets the color. The [PDF walker](<Lambda_Issue_Ledger (fixed).md#pdf-column-fragments>)
+also uses the fragment path when a plain background spans columns.
+
+<a id="ri-381"></a>
+
+### RI-381 — Layout JSON replaces zero text matches with full matches
+
+**Fixed in lambda-test, 2026-12-28.** The category and aggregate JSON
+writers treated a measured zero as a missing comparison. With 100% on
+elements and 0% on text the category correctly counted a failure, but
+the individual JSON entry said it passed with 100% on text. Both writers
+now use the existing score defaults and a single status calculation.
+The aggregate still uses the ordinary thresholds. The category still
+honors scored baseline entries (**D9.1.1v4 / D9.1.3v2**).
+
+Run `node --test test/layout/layout_category_gate.test.js` from Lambda.
+The new cases distinguish zero from missing text, preserve a measured
+zero on spans and check a scored partial pass against the aggregate.
+The unpatched writer reproduced the false pass. The corrected results
+agree with all 212 saved and 212 fresh raw [RI-367](Radiant_Issue_Ledger.md#ri-367)
+comparisons, including five with no text matches. This did not change
+any Ruby pass count or block Lambda. See [M42](impl/Radiant_Impl_CSS_Ruby_WPT.md#m42)
+and `temp/ri-five/json102pre.log`, `json102.log` and `scorecheck102.log`.
+
+<a id="ri-380"></a>
+
+### RI-380 — The reference extractor shadows a named element
+
+**Fixed in lambda-test, 2026-12-28.** Before the parser created the
+`test` div in [ruby-line-breaking-003](../test/layout/data/wpt-css-ruby/css-ruby/ruby-line-breaking-003.html),
+the extractor installed a function under the same name. The first width
+change threw and the capture recorded a 1184 × 98 px div. The callback
+fallbacks now consult Chromium's named properties at access time. An
+explicit script assignment still supersedes the fallback. The new
+[capture test](../test/layout/reference_named_access.test.js) checks
+early and late callbacks, both `id` and `name`, renaming and replacement
+by the harness (**D9.1.3v2 / D10.1.7**).
+
+Two clean Chromium 152 runs and two extracted captures agree on all 23
+element rectangles. The script finishes at 2.5em with a 42 × 170 px div.
+Only this file changed in the 212-page recapture. All 36 earlier verified
+captures remain byte-identical. The refreshed reference still exposes the
+second paragraph's different Ruby roles under [RI-367](Radiant_Issue_Ledger.md#ri-367).
+Evidence includes `temp/ri-five/break61.json`, `browser86/wpt/`,
+`browser86b/wpt/`, `captures86/verification.json` and the before and after
+files under `verified-references/` in the same directory.
+
+<a id="ri-264"></a>
+
+### RI-264 — Nested row subgrids do not share their parent tracks
+
+**Fixed, 2026-12-28.** The Input parser accepts row subgrids with local line
+names. Radiant projects descendant contributions through the occupied parent
+rows, then lays each subgrid out against the final tracks. The shared rows
+account for gaps, edge decoration and line clamping (**D9.1.1v4 /
+D9.1.2v2 / D9.1.3v2**).
+
+The retained Round 248 pricing reduction matches Chromium's full
+`SUBGRID_GEOMETRY` output, including all four cards, sixteen child rectangles,
+and the computed grid rows. The eight row sizes are 32, 50, 30, 85, 20, 80,
+30 and 85 px. Overall height is 580 px. Both independent grid controls are
+472 px. See the [dynamic layout tests](../radiant/test/test_layout_dynamic_gtest.cpp)
+and `temp/ri-five/nested-row-subgrid.out`. Column subgrids remain outside
+this repair.
+
+#### Earlier observations for RI-264
+
+**Open, 2026-11-27.** Figma Pricing uses three nested `subgrid` row axes.
+Its original overlap also exposed the independent flexible-track defect
+fixed by RI-263. With that defect repaired, both ordinary captures have
+legible first-row pricing panels and clear high severity (**D10.1.7**).
+The reduced authored structure still lays out as standalone grids in
+Radiant. Chromium shares eight row tracks and sizes the fixture to 580 px.
+The standalone control measures 472 px in both engines. Parser support,
+projection of intrinsic contributions to the parent, and shared used tracks
+belong to Input and Radiant (**D9.1.1v4 / D9.1.3v2**).
+[CSS Grid Level 2 §9](https://www.w3.org/TR/css-grid-2/#subgrids) ·
+[Round 223](../test/online/comparison/repairs.html#round-223).
+
+<a id="ri-200"></a>
+
+### RI-200 — Legacy frameset layout, border dragging and named navigation
+
+**Fixed, 2026-12-28.** The layout allocates divider space, paints the
+separator and retains drag adjustments across layout. Captured movement
+continues over loaded child documents. A touching `noresize` edge locks its
+divider. The host routes named destinations through nested HTML `frame` and
+`iframe` documents using the existing embedded-document admission rules
+(**D5.5.3 / D6.4.1 / D9.1.3v2 / D9.5.6v2 / D10.2.1**).
+
+Three native controls cover divider paint, reflow and edge locking.
+The initial drag passed over blank space. Moving across a link switched
+the event scope to the child and lost the divider's capture. The host
+now keeps move and release in the resizing document. Cursor and press
+use the local point from hit testing, including the embedding offset.
+
+The [viewer replay](../test/ui/frameset_navigation.json) checks both
+axes, reverse movement and a link from the menu to a named nested pane.
+The [embedded replay](../test/ui/frameset_embedded.json) repeats the
+drags in an iframe at (70, 60) and checks release. All 13 assertions
+passed in each of 12 runs. Eight related replays passed all 55 assertions.
+The [online frameset controls](../test/online/render_frameset.test.cjs)
+also pass. See `temp/ri-five/frame-results106pre.json`,
+`frame-results107a.json`, `frame-results107-*.json`,
+`embedded-results107-*.json` and `ui107-*.json`.
+
+#### Earlier observations for RI-200
+
+**2026-11-22.** Native document rendering belongs to Radiant under
+**D9.1.1v4 / D9.1.3v2 / D9.5.6v2**. Eclipse Help is a real HTML4 frameset:
+its outer rows are 55,24,* and its three frame children load the banner,
+toolbar and navigation/content documents. Chromium displays those panes;
+the retained native capture is blank. The source is preserved at
+temp/online-visual-round2/documents/eclipse_help.html and the current triage
+contact is temp/online-visual-round165/triage-contact.png.
+
+The original frameset branch supplied viewport dimensions alone, so it never
+laid out or loaded its child frames.
+
+**2026-12-22.** Framesets now allocate rows and columns, place nested sets
+and load each pane through the existing same-origin embedded-document path.
+Distinct descendant documents can load while the host has native stack room.
+A URL that repeats an ancestor, including with a different fragment, stops
+at the recursion check (**D5.5.3 / D6.4.1 / D9.1.3v2**). The local grid
+matches Chromium at the pane boundaries, and the separate six-document
+and recursive-URL controls verify admission. Legacy draggable borders and
+named frame navigation remain open.
+[HTML Standard](https://html.spec.whatwg.org/multipage/rendering.html#frames-and-framesets) ·
+[Regression](../test/online/render_frameset.test.cjs).
+
+<a id="ri-122"></a>
+
+### RI-122 — Named view-progress animation timelines are unsupported
+
+**Fixed, 2026-12-28.** Input parses the timeline and attachment range
+declarations. Radiant binds a named subject on the target or its ancestors,
+derives progress from the scrollport, axis, insets and selected range, then
+samples after layout and on scroll. Size changes trigger a layout pass at
+the same sample. The frame clock policy stays unchanged
+(**D9.1.2v2 / D9.1.3v2 / D10.1.7**).
+
+Three [native tests](../radiant/test/test_layout_dynamic_gtest.cpp) cover
+forward and reverse scrolling, horizontal insets, leaving an unfilled range
+and size changes without a timer. The saved Nolla probe at 1200 × 800 starts
+with opacity 1 and identity transform, replacing opacity 0 and a 156.244 px
+translation. The archived page was also sampled with remote dependencies
+blocked at scroll offsets 0, 160, 320, 480, 720, 320 and 0 px. Both native
+runs agreed and both Chromium 152 runs agreed. Across engines the largest
+absolute differences were 0.000042 in opacity and 0.006 px in translation.
+At 720 px the panel had faded out. Returning to zero restored the original
+opacity and transform. See `temp/ri-five/nolla.out`, `nollactl105.js` and
+`nolla-deltas105.json`. The historical live-page error rate has not been
+remeasured.
+
+#### Earlier observations for RI-122
+
+**Status:** OPEN major feature gap, 2026-11-17. Blocks Nolla's visual parity;
+independent native repairs can continue. Ownership follows **D9.1.1v4 /
+D9.1.3v2**; initial capture clocks remain unchanged (**D10.1.7**).
+
+Nolla's script-free hero and following panels declare a named view timeline,
+animation-timeline and a containment/exit animation range. The style registry
+and native animation subsystem do not implement those properties. The ordinary
+animation path samples the parallax end values: the hero wrapper is at opacity
+zero and translated 156.244px while its heading and other geometry exist.
+Chromium's range-bound animation leaves the hero visible at initial scroll.
+This explains the major blank main region on the same HTTP document
+(29.85% mean error). See
+[Scroll-driven Animations §3–§4](https://www.w3.org/TR/scroll-animations-1/#view-timelines).
+
+The earlier comparison was unqualified because its temporary browser driver
+assigned an absolute numeric currentTime to a progress-based timeline. The
+driver now pauses progress timelines at their natural initial scroll position
+and assigns numeric zero only to numeric times; the comparison completes.
+No canonical capture clock, scroll position, style or reference is changed.
+Named timeline lookup, progress/range calculation and sampling require a new
+subsystem, outside this round's bug-fix scope. No fade suppression or native
+timing exception is added.
+
+Evidence in Lambda: temp/online-visual-round77/nolla-comparison.json,
+the exact-source native/browser PNGs and nolla-probe-lambda-output.log.
+The page remains high severity.
+
+<a id="ri-041"></a>
+
+### RI-041 — CSS image masks on inline and paged content and SVG mask references
+
+**Fixed, 2026-12-28.** Inline children and wrapped fragments now share the
+mask compositor, including sliced and cloned decoration geometry. A page
+owns its composited result. Page replay skips the children already included
+in that result. Local and external SVG mask references use the existing SVG
+resource resolver, region and coverage rules. Nested SVG paint owns its
+scratch arena during pagination. View teardown releases prepared surfaces
+(**D5.5.1–D5.5.3 / D9.1.2v2 / D9.1.3v2 / D10.1.7**, CI-18).
+
+Four [frame tests](../radiant/test/test_render_frame_gtest.cpp) and three
+[paged tests](../radiant/test/test_paged_fragmentation_gtest.cpp) cover
+inline ownership, wrapping, SVG units, alpha and luminance, repeatable
+page snapshots and a local SVG mask during page publication. PNG, SVG and
+PDF exports of `temp/ri-five/inline.html` show red at (20, 20) and white at
+(80, 20) in paged and ordinary output. The two-page gradient in
+`temp/ri-five/pages.html` shows red then white at (40, 50). All nine export
+commands exit cleanly. The masked group is rasterized for vector export.
+
+#### Earlier observations for RI-041
+
+**Status:** PARTIAL, 2026-11-26. Ownership **D9.1.1v4 / D9.1.3v2**.
+Effects contract **D5.5.1 / CI-18**.
+
+**2026-11-26.** A single URL image mask now uses the stylesheet’s resource
+base, the existing image cache and computed tile geometry. The renderer
+flattens the subtree, then samples mask alpha or luminance in the owner’s
+coordinate space. An unavailable URL has zero coverage. The paint record
+uses a frame-local image handle, and the existing retained-list check
+rejects live mask payloads. Input shorthand and longhand admission is
+recorded in LI-126 (**D5.5.1 / D9.1.1v4 / D9.1.2v2 / D9.1.3v2**).
+
+The callback fixture covers standalone SVG, WebP, repeat, rotation,
+stylesheet-relative resolution, shorthand priority, a failed request, and
+a live reset. The radial mask UI fixture passes all 30 assertions. Two
+ordinary Craft pairs restore the torn edges at 1.53% mean error. The same
+paint consumer reveals the Acme AE Onboarding panel and photograph in Dock’s
+saved authored DOM. Dock stays high pending a qualifying live frame.
+This iteration covers one URL or radial layer (**D10.1.7 / CI-18**).
+[Regression](../test/online/render_css_image_masks.test.cjs) ·
+[CSS Masking](https://www.w3.org/TR/css-masking-1/#the-mask-image) ·
+[Round 218](../test/online/comparison/repairs.html#round-218).
+
+**2026-11-26, layered image follow-up.** Standalone image and CSS gradient
+layers now use the shared tile and gradient geometry. Each layer computes
+alpha or luminance, and the compositor applies `add`, `subtract`,
+`intersect` or `exclude` from the bottom layer up. A `none` slot supplies
+zero coverage in a list. The layer properties retain their computed
+periods for inheritance (CI-18, **D5.5.1 / D9.1.3v2**).
+
+Both ordinary Draftbit pairs show the gradient confined to its border.
+Mean error falls from 14.36% to 0.75%. Local checks cover the four operators,
+mixed SVG and WebP resources, generated gradients, inheritance, and the
+borrowed display-list and transformed render paths. Chromium omits a leading
+`none` in the reduced intersection and drops an unused inherited mask
+position. Radiant follows the CSS Masking used-value
+rules. Inline and paged clips, and URLs selecting an SVG mask element,
+remain open (**D10.1.7 / CI-18**).
+[CSS Masking](https://www.w3.org/TR/css-masking-1/#layering) ·
+[Round 219](../test/online/comparison/repairs.html#round-219).
+
+**Original report, 2026-11-12.** `MaskProp` retained only a radial gradient.
+Craft's authored CSS used `mask-image:url(/images/decorations/paperSheetMask.svg)`
+and variants for the torn edges. Radiant painted solid paper geometry where
+Chromium used the masks. The inline wordmark outline also used a URL mask.
+RI-040 had restored the heading and product placement, isolating the
+decoration difference from the repaired flex sizing. Evidence includes
+temp/online-visual-round5/craft-static.html, round-six live capture
+temp/online-visual-round6/craft-live.png, and the paired browser reference.
+
+**Additional evidence, 2026-11-21:** Dock's `.hero-scene-foreground` repeats
+the full workspace photograph above its product panel (`z-index:1` on the
+parent layer). An authored URL WebP mask cuts out the center in Chromium.
+The missing image-mask consumer instead paints the photograph across the
+product panel. After LI-091 repairs the panel dimensions, hiding only this
+foreground in a diagnostic copy reveals the real Acme AE Onboarding panel;
+no panel markup or dimensions are replaced. This intervention is evidence,
+not a product fix or canonical capture. Saved DOM, original CSS, the qualified
+renderer image and the diagnostic image are under
+`temp/online-visual-round128/dock-static.html`,
+`temp/online-visual-round127/hero.css`,
+`temp/online-visual-round131/dock-static-fixed/` and
+`temp/online-visual-round132/dock-without-foreground/`. URL image masking
+remains outside this existing-bug milestone (D9.1.1v4 / D5.5.1).
+
+**Additional evidence, 2026-11-16:** Draftbit's border overlay uses two linear
+mask layers, `content-box` and `mask-composite:exclude` (prefixed `xor`). The
+radial-only consumer leaves its full gradient rectangle painted over the hero.
+After RI-094/RI-095, navigation, heading and phone preview render, while this
+large tint remains. Saved unchanged source and before/after PNGs are in Lambda
+`temp/online-visual-round39/`; no mask layer was hidden or replaced. Linear,
+multilayer and composite mask implementation remains outside this bug milestone.
+
+<a id="ri-377"></a>
+
+### RI-377 — Phase 6 PDF golden expects straight fills for a rounded border
+
+**Fixed, 2026-12-26.** The Lambda test
+`PdfFileOutput.LambdaPdfOffsetsAndImageStreamsAreValidInBothTiers`
+failed at object 4, byte 514. The [fixture](../test/html/pdf_lambda_phase6.html)
+has a 4px solid border and a 16px outer radius. Radiant `83c773b`
+switched [full boundary painting](../radiant/radiant/render_border.cpp)
+to the [shared side painter](../radiant/radiant/render_paint_boundary.cpp).
+Its stroke follows a 14px centerline radius. The previous golden drew
+four straight sides across the corners (**D10.1.6**, **S2.6.6v3**).
+
+Object 4 contained the only change beyond the existing soft-mask rounding
+allowance. The [Poppler check](../test/pdf_output_check.py) now samples
+white exterior, red border and blue fill along each corner diagonal.
+The old PDF failed at (13, 13). With the MIR cache disabled, Lambda
+`interp` and `jit` produced identical PDFs and passed all 28 samples.
+The [verified golden](../test/lambda/pdf/output_phase6.golden.pdf) has
+SHA-256 `95a93eddadcb6cef896d6098b1c0cd3dfc89177ce2d729d5b37f72864a9520d2`,
+also reproduced before the JS refactors. The renderer, fixture and
+comparison tolerances are unchanged.
+
+Run `./test/test_lambda_runtime_gtest.exe --gtest_filter='PdfFileOutput.*'`.
+Both tests passed, including all nine checker regressions.
+`make test-lambda-baseline` passed with 5,329 passes, 6 skips and zero
+failures. See `temp/ri-377/{before,after,rejected-original,verified,lambda-baseline}.log`.
+
+<a id="ri-368"></a>
+
+### RI-368 — Standalone native failures after the StateStore link repair
+
+**Fixed, 2026-12-25.** The clean Radiant `12c86ce` control against Input
+`626d0bc` reproduced seven failures and a comment traversal crash on macOS
+arm64 after the StateStore link repair. See
+`temp/radiant-state-ruby/{pre-native-tests,verified-native}.log` and
+`temp/ri368/before.log`. The following changes unblock the native suite
+under **D9.1.1v4 / D9.1.3v2**.
+
+- Two [download tests](../radiant/test/test_radiant_input_value_gtest.cpp)
+  supplied links without a matching stylesheet request. Their shared fixture
+  now connects the links with the correct `rel` and `href`. A regression
+  checks that changed requests still reject late completions. The loader
+  test now passes a file URL because it supplies no base for a relative path.
+- The [video test](../radiant/test/test_video_gtest.cpp) filled 128 of 256
+  route slots. It now fills `AUDIO_ROUTE_REFERENCES` before checking rejection,
+  preservation of the default route and recovery after unbinding.
+- Explicit unavailable voice requests now fail immediately ([RI-016](#ri-016)).
+- A disconnected shadow style had no document list entry to remove.
+  [Stylesheet synchronization](../radiant/radiant/stylesheet_sync.cpp)
+  clears both owner and active sheet links. It can reuse an unexposed parse
+  on reconnection if the document, text and media still match. Exposed CSSOM
+  handles stay detached. See **D5.5.3** for retained presentation state.
+- Input fixed [stale modal state](<Lib_Input_Issue_Ledger (fixed).md#li-094>)
+  and [unsafe comment import](<Lib_Input_Issue_Ledger (fixed).md#li-155>).
+
+Run `make -C radiant -j8 INPUT_ROOT="$PWD/lambda-input" test-native test-native-closure test-layout-smoke`
+with `LAMBDA_TEST_HEADLESS=1` and `LAMBDA_AUDIO_OUTPUT=offline`. The native
+suite reported 1,250 passes and one skip for the live MIDI clock.
+Archive closure and layout smoke passed. Ten focused cases passed in each
+of three fresh runs. The optional loader test checks the absence of a
+process-wide provider before registering it, so an in-process repeat cannot
+recreate that initial state. The rebuilt host baseline had 8,262 passes,
+297 partial results, 20 skips and zero failures. Evidence is in
+`temp/ri368/{fresh,ncheckrun,hostcheck}.log`. No reference outputs changed.
+
+<a id="ri-016"></a>
+
+### RI-016 — Native macOS speech rejects an invalid voice too late
+
+**Fixed, 2026-12-25.** The 2026-11-11 native run failed
+`RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice` after 902
+passes. The 2026-11-22 recheck passed 20 repeats when AVFoundation returned
+nil. See `temp/kianhup-style/baseline-owner-native.log` and
+`temp/radiant-ledger-continuation/{media-repeats.log,voice-probe-sandbox.txt}`.
+
+On the failing system, two unlisted IDs returned non-null voices with
+different identifiers. A listed ID matched. The
+[macOS provider](../radiant/radiant/rdt_speech_avf.mm) now checks the
+returned identifier before submitting an explicit request. A mismatch
+returns `RDT_SPEECH_FAILED` with the existing `no voice` error. Language
+and default voice selection are unchanged (**D9.1.3v2**). The media tests
+passed ten repeats and the [RI-368](#ri-368) suite. See
+`temp/ri368/{voiceprobe,media}.log`. No remaining blocker.
+
+<a id="ri-376"></a>
+
+### RI-376 — Collapsed table edge differs after SVG round trip
+
+**Fixed, 2026-12-28.** A 5px dashed collapsed border on a 144×56 cell lost precision in the
+[SVG stroke writer](../radiant/radiant/paint_ir.cpp). Writing a gap of
+51/9 as 5.67 moved each subsequent dash. Dash lengths and offsets now
+round-trip the fitted float. On the white 512×384 fixture at 1×, the direct
+PNG and the PNG rendered from page SVG now agree at every pixel. Previously
+110 pixels differed, with a maximum channel difference of 8.
+`CollapsedTablePreservesFractionalDashPeriod` checks the fitted period.
+The separate gradient case remains [RI-378](Radiant_Issue_Ledger.md#ri-378)
+under the page paint contract in **D10.1.6**.
+
+<a id="ri-375"></a>
+
+### RI-375 — Text shadows block vertical PNG and horizontal PDF export
+
+**Fixed, 2026-12-28.** The [shadow painter](../radiant/radiant/render_text.cpp) now uses glyph
+alpha for a sharp shadow when a font supplies bitmap ink without an
+outline. Transformed replay places the color glyph and its mask at the
+same coordinates. [Sideways text](../radiant/radiant/text_metrics.cpp)
+keeps contextual runs together on the selected fallback face using the
+effective letter spacing. The Arabic failure also occurred without shadows.
+
+At 512×384 and 1× on macOS, all 33 export probes passed. For 👩🏽‍🎨 in
+22px serif with 0.3px tracking, a sharp red shadow changed 177 vertical
+PNG pixels and 125 horizontal PDF pixels relative to the unshadowed
+control. The blurred blue shadow changed 745 and 506 respectively.
+Vertical `שלום مرحبا` passes both shadow variants. The native tests
+`VerticalColorGlyphShadowUsesTransformedAlpha` and
+`VerticalGlyphShadowsKeepContextualRuns` cover the two causes. The
+native painter follows **D9.1.1v4**. The host PDF writer remains under
+**S2.6.6v3** and **D9.3.4**.
+
+<a id="ri-374"></a>
+
+### RI-374 — Reverse z-order increases display-list recording cost
+
+**Fixed, 2026-12-24.** Reverse 4,000 distinct positive z-indices in the
+[release probe](impl/Radiant_Impl_Rendering_Structure.md#reproduction-and-verification).
+The original insertion sort moved 7,998,000 entries. The
+[shared ordering code](../radiant/radiant/stacking_order.cpp) checks for
+ordered input, then sorts keys by z and rendered rank. A generated layer
+retains priority at equal z. In [nine paired release runs](impl/Radiant_Impl_Rendering_Structure.md#paired-release-measurements),
+median recording and lowering fell from 21.517 to 4.177 ms on the reverse
+input. Ascending order rose from 3.978 to 4.107 ms. The 12,008 commands
+and PNG hashes agreed.
+The [dynamic tests](../radiant/test/test_layout_dynamic_gtest.cpp) cover
+overlapping ties and a positioned SVG entering HTML exactly once. Both
+`svg_smil_layout` and `svg_foreign_object_geometry_mutation` passed after
+the picker consumed the enclosing path before entering `foreignObject`.
+Paint and picking remain native under **D9.1.1v4**.
+
+<a id="ri-373"></a>
+
+### RI-373 — Overflow clip profiler misses the active scope
+
+**Fixed, 2026-12-24.** A rounded 100×80 overflow box with a 140×120 child
+had balanced clips and zero recorded closes. The profiler now times the
+[actual close](../radiant/radiant/render_block.cpp) before positioned layers.
+`CountsOverflowScopeOnce` validates the recording and counts one close
+per children visit under **D9.1.1v4**.
+
+<a id="ri-372"></a>
+
+### RI-372 — Removed SVG keeps full-frame reuse pending
+
+**Fixed, 2026-12-24.** Removing a 50×50 inline SVG between the initial
+paint and capture left a pending entry that prevented all frame hits.
+[SVG layer tracking](../radiant/radiant/render_svg_inline.cpp) commits
+observations on successful, complete document recordings and recycles
+disconnected or stale entries after mutation. `RemovedSvgDoesNotPreventReuse`
+checks the cleared pixels and one full reuse. A failed frame with two live
+SVGs keeps the pending observation until the next successful capture.
+Resource ownership follows **D5.2.2**, **D5.2.5** and **D9.1.2v2**.
+
+<a id="ri-371"></a>
+
+### RI-371 — Mixed border colors erase dashes in rendered SVG
+
+**Fixed, 2026-12-24.** A 144×60 box at (16,16) on a white 240×144 page
+with `border:6px dashed red;border-bottom-color:blue` previously gave
+four solid SVG polygons and 918 different pixels after rendering the SVG.
+[Side emission](../radiant/radiant/render_paint_boundary.cpp) now preserves
+four dashed strokes. Both mixed and uniform round trips match direct PNG
+exactly. See [RI-376](Radiant_Issue_Ledger.md#ri-376) for the distinct
+collapsed-table comparison. Page export follows **D10.1.6**.
+
+<a id="ri-370"></a>
+
+### RI-370 — Blur loses neighboring source pixels at tile and PNG strip edges
+
+**Fixed, 2026-12-24.** The [edge probe](impl/Radiant_Impl_Rendering_Structure.md#reproduction-and-verification)
+at x=257 lost 3,728 pixels at 1× and 14,200 at 2×, with the same
+counts across horizontal strip boundaries. [Replay](../radiant/radiant/render_output.cpp)
+now derives input regions backwards through the recorded effects. The
+[tile job](../radiant/radiant/tile_pool.cpp) copies only its output.
+All 26 original pairs, eight strip comparisons and six automatic-thread
+checks match serial pixels. `BlurAtTileCornerAndDirtyRepaintMatchSerial`
+also covers repeated filters and an 8×8 dirty update on both thread paths.
+Temporary storage follows **D5.5.1** and **D9.1.2v2**.
+
+<a id="ri-369"></a>
+
+### RI-369 — Failed tile setup returns success and consumes damage
+
+**Fixed, 2026-12-24.** With two workers, inject allocation failure after
+four paints of an 80×80 red box on a white 160×120 page. The grid used to
+fail, leaving a white frame marked clean. [Frame replay](../radiant/radiant/render_output.cpp)
+now checks completion, including [worker failures](../radiant/radiant/tile_pool.cpp),
+before saving or admitting a recording. Unavailable clip copies consume
+their paired pops. [Native frame tests](../radiant/test/test_render_frame_gtest.cpp)
+cover retry, preserved output, dirty state, zero workers, grid cleanup
+and a rejected job followed by a successful one. A separate
+[worker startup check](impl/Radiant_Impl_Rendering_Structure.md#verification-results)
+forced zero, partial and complete startup under a ten-second deadline.
+The native boundary is unchanged under **D9.1.1v4** and **D9.1.3v2**.
+
+<a id="ri-365"></a>
+
+### RI-365 — Deferred generated grid children exceed the earlier child count
+
+**Fixed, 2026-12-24.** Give an ancestor `content-visibility: visible` and
+place a `display: contents` wrapper with `::before` inside a grid, ahead of
+authored and positioned siblings. The release host at Radiant `12c86ce`
+aborts in `view_require_block`. The early child count misses boxes that
+appear when the wrapper is initialized. Those boxes can displace authored
+nodes from the fixed array, so later stages encounter a node whose view was
+never initialized. A wrapper with only generated children can also have a
+zero initial count and be skipped.
+
+The collector now grows as it visits the rendered children. Grid uses the
+same pass-local projection for style preparation, sizing, placement and
+positioned layout under **D5.5.1** and **D5.5.3**. The native regression
+checks the generated box, the authored item, the positioned item's grid
+area and the generated-only grid. It passes in the updated build.
+[Implementation](impl/Radiant_Impl_Layout_Structure.md#implemented-shared-child-projection) ·
+[Regression](../radiant/test/test_layout_dynamic_gtest.cpp#L1835)
+
+<a id="ri-364"></a>
+
+### RI-364 — Scene3D picture gate expects the earlier four-picture limit
+
+**Fixed, 2026-12-28.** Radiant `ada7170` raised the picture limit to eight. The old five-picture
+rejection therefore succeeded. The [fixture](../radiant/test/fixtures/scene3d/picture.ls)
+now accepts eight pictures and rejects nine with the eight-picture
+diagnostic. `make -C radiant test-scene3d-picture LAMBDA_ROOT=..` passes
+the three positive replays and all five rejection cases, including self
+reference, nesting, camera and size. The host contract remains **D9.5.6v2**.
+
 <a id="ri-363"></a>
 
 ### RI-363 — Three Scene3D view replays advance the shared clock before manual steps
@@ -57,6 +698,40 @@ snapshot before advancing the clock. All 59 audio units and seven audio UI
 fixtures passed, including 18/18 render and 23/23 cue assertions. See
 `temp/scene3d-baseline-failures/audio-unit-final.log`, `audio-ui-final.log`,
 `clip-side-stack.log` and `host-capacity.log`.
+
+<a id="ri-361"></a>
+
+### RI-361 — Projected column items use an outer width before their first layout
+
+**Fixed, 2026-12-24.** The native regression from [RI-065](#ri-065) failed
+at Radiant `34f89ffef` and `12c86ce`. The first layout produced a 298 px
+column whose last item ended at 334 px. Hiding the break could invert the
+mismatch after recascade. In `flex_measure_intrinsic_max_height` an early
+return skipped the containing-block scope for projected elements that had
+no block view yet. The 100% title then used widths of 1,200 or 560 px, or
+an indefinite basis after recascade. Its flex parent supplied 240 px.
+
+The intrinsic query now installs the parent's percentage basis before
+resolving the child's style, including through `display: contents`. The
+original test passes for initial layout, stretch and start alignment, break
+visibility changes and repeated 120/240 px queries that must preserve the
+selected fragments (**D5.5.3**). All 159 dynamic tests passed.
+[Fix](../radiant/radiant/layout_flex_measurement.cpp#L233) ·
+[Regression](../radiant/test/test_layout_dynamic_gtest.cpp#L2591) ·
+[Results](../temp/radiant-layout-impl/test_layout_dynamic_gtest.log)
+
+<a id="ri-360"></a>
+
+### RI-360 — Native reconcile test uses the previous prepare signature
+
+**Fixed, 2026-12-24.** At Radiant `34f89ffef` the native test still passed
+the two-argument load callback for layout preparation after that interface
+gained a `LayoutContainerBaseline*` output. The native fixture now exercises
+both signatures. It checks that the unavailable host leaves the baseline
+alone and that the registered host can write the result through the adapter
+(**D9.1.3v2**, **D5.5.3**). The production interface is unchanged.
+[Regression](../radiant/test/test_radiant_event_reconcile_host_gtest.cpp) ·
+[Result](../temp/radiant-layout-impl/test_radiant_event_reconcile_host_gtest.log)
 
 <a id="ri-359"></a>
 
@@ -647,6 +1322,26 @@ native aggregate still hits the duplicate-symbol link failure in
 [RI-300](Radiant_Issue_Ledger.md#ri-300). Evidence is in
 `radiant/temp/button-layout/`.
 
+<a id="ri-300"></a>
+
+### RI-300 — Native StateStore and custom layout linked competing providers
+
+**Fixed, 2026-12-24.** The original native custom layout and StateStore
+links reported nine and 61 duplicates respectively. The isolated custom layout
+target needs the shared style and form providers to avoid pulling a second
+layout host out of the archive. All 13 tests pass with those providers.
+
+StateStore's full-archive target now uses the common native link rule. Its
+fixture registers the synthetic focus policy through the event host. Real
+interaction validation requires setting the active target and clearing focus
+before releasing a focused subtree. In the independent source-only build,
+the CSS rule, shadow sheet, client matrix and length-aware clipboard calls
+were unresolved. The isolated host now declares those unavailable services
+and fails on use. Both builds pass all 39 tests. The event host registration
+test also passes. The archive stays independent of Lambda under **D9.1.1v4**
+and **D9.1.3v2**. See `temp/radiant-layout-impl/{custom-why,state-original}.log`
+and `temp/radiant-state-ruby/{state-baseline,test_state_store_gtest,package-state-tests}.log`.
+
 <a id="ri-051"></a>
 
 ### RI-051 — Six PDF/export qualification failures
@@ -1132,6 +1827,28 @@ full 180/180 viewer/event suite pass on executable SHA-256
 Source in the shared renderer changed after that executable was built; recheck
 the final source snapshot before claiming its aggregate gate.
 
+<a id="ri-311"></a>
+
+### RI-311 — Chart dashboard creates an AppKit window on a worker
+
+**Fixed, 2026-12-28.** With `LAMBDA_HEADLESS_GLFW_WINDOW=1`, measuring the chart HTML on
+a worker inherited the request for a hidden GLFW window. AppKit aborted
+the process. [Headless measurement](../radiant/radiant/ui_context.cpp)
+now stays windowless on macOS workers. The platform also checks the
+thread before using its process-wide GLFW state. The HTML-string
+[loader](../radiant/radiant/cmd_layout.cpp) now shares the SVG path's
+ownership of the caller's pool and source URL. The URL remains available
+through layout. This removed six outstanding allocations (287 bytes) also
+observed in the previous ordinary headless run.
+
+`test/lambda/chart/chart_dashboard.ls` loads both with and without
+the forced window. Debug allocation tracking reports zero live allocations.
+`OnlyWindowThreadCanOptInToHiddenGlfw` covers the worker path.
+`SerializedScriptDocumentsPreserveUtf8AndCallerUrl` verifies that
+layout and render can still use the input URL and UTF-8 content. The
+earlier undiagnosed intermittent run has no trace to confirm its cause.
+Ownership follows **D9.1.1v4**, **D9.1.3v2** and **D5.5.1**.
+
 <a id="ri-310"></a>
 
 ### RI-310 — Uploaded inline scene textures remain in the page image cache
@@ -1144,6 +1861,18 @@ now owns its inline image cache through upload and releases it on exit
 (D5.5.1, D9.5.6v2). The projection owns the uploaded textures. The unchanged
 replay passed all 32 assertions, with tracked peak memory down from 1.31 GB
 to 670 MB after both fixes. Evidence: `temp/midtown-memory/`.
+
+<a id="ri-307"></a>
+
+### RI-307 — Speech markup refuses non-ASCII attribute values
+
+**Fixed, 2026-12-28.** The [speech translator](../radiant/radiant/speech_markup.cpp) previously
+decoded each attribute byte separately. A Chinese pronunciation alias
+such as `常` therefore failed with an allocation error. Text and attributes
+now escape complete UTF-8 scalars. Every UTF-16 unit in an attribute
+maps to `SPEECH_NO_CHAR`. `UnicodeAttributesStayOutsideSpokenRanges`
+passes a Chinese alias, a supplementary character and XML metacharacters,
+and checks the spoken offsets after the alias (**D9.1.3v2**).
 
 <a id="ri-306"></a>
 
@@ -1250,6 +1979,22 @@ by an audio edit, and active-audio playback passes seven assertions. Five
 sound-enabled native driving runs averaged 18.47–18.68 ms per driven frame;
 the 95th percentile remained about 33 ms. Broader qualification and evidence
 are recorded in `temp/midtown-20ms/checkpoint.md`.
+
+<a id="ri-298"></a>
+
+### RI-298 — A dynamically replaced Scene3D viewport has no render surface
+
+**Fixed, 2026-12-28.** The [headless event loop](../radiant/radiant/event_sim.cpp) could advance
+a wait after mounting a replacement without painting the new viewport.
+After a timed wait, pending layout now settles and a visible viewport
+without a published frame triggers the pending page paint. Statistics
+remain observational. A wait with only published scenes leaves explicitly
+sized snapshots intact (**D10.1.7**, **D9.5.6v2**).
+
+With `LAMBDA_HEADLESS_GLFW_WINDOW=1`, `ViewportReplacementRenders`
+now passes 3/3 instead of 2/3. The two-viewport isolation replay passes
+19/19. The cube pets and animated robot replays pass 16/16 and 15/15,
+including the retained GPU resource checks.
 
 ### RI-297 — Configured input revision lacks Radiant gradient types
 
@@ -2183,6 +2928,44 @@ and its top edge afterward. Both outside pixels failed before the fix. The
 case passes at 1× and 2× display scale. A headless capture of the default
 `AGENTS.md` viewer confirms that the fill stops at the toolbar boundary.
 [`inline_code_overflow_clip.json`](../test/ui/inline_code_overflow_clip.json).
+
+<a id="ri-245"></a>
+
+### RI-245 — Textarea caret loses its position at a soft wrap
+
+**Fixed, 2026-12-28.** [Editing geometry](../radiant/radiant/editing_geometry.cpp) distinguishes
+the end of one visual line from the beginning of the next at the same
+byte offset. The [state store](../radiant/radiant/state_store.cpp) retains
+the selected side through reflow. Pointer and keyboard operations can
+move between the two positions without changing the HTML selection.
+A value replacement or programmatic selection resets the affinity.
+Editing policy remains in the DOM package under **D10.2.1**.
+
+On `test/ui/test_form_input.html`, End on line two and Home on line three
+both select offset 72. Their captures differ only at the two caret positions
+(56 pixels). Repeated End produces identical images.
+`TextareaCaretAndHitTestingFollowSoftWrap` covers the hit, selection and
+relayout paths. `test_form_textarea_soft_wrap.json` passes 13/13.
+
+<a id="rad19-9"></a>
+
+### RAD19-9 — Flat SVG and PDF omit textarea values
+
+**Fixed, 2026-12-28.** The [render walk](../radiant/radiant/render_walk.cpp) now dispatches
+textarea content through the shared replaced-content path. The
+[form painter](../radiant/radiant/render_form.cpp) shares the displayed
+value, visual line breaks, baseline, scroll offsets and content clip
+across raster and vector paint. Recorded lines own their UTF-8 text.
+An empty live value suppresses the initial markup (**D5.5.1**,
+**D10.1.6**, **D10.2.1**).
+
+On the same 300×150 two-line probe, populated and empty controls
+previously produced identical vector output. They now differ by 1,313
+pixels in both direct PNG and rasterized SVG, and 1,885 pixels in PDF
+rasterized at 96 dpi. A script-cleared field matches an initially
+empty field pixel for pixel in all three formats.
+`TextareaExportsInitialLiveAndClearedValues` checks escaped markup,
+an edit and clearing to the placeholder.
 
 <a id="ri-244"></a>
 

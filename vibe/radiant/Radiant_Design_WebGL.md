@@ -19,8 +19,9 @@ implemented for the selected macOS profile in §8; validation, performance
 and binding limits are recorded in [the Phase III evidence](../impl/Radiant_WebGL_Phase3.md).
 Native metallic-roughness PBR, material maps, procedural/HDR environments,
 directional/spot/point shadows and camera-only cache reuse are implemented
-on macOS as of 2026-10-27. Dreamhome adopts them; acceptance results,
-release frame times and aggregate-gate limits are in the
+on macOS as of 2026-10-27. The [PBR orbit fixture](../../test/scene3d/pbr-orbit.ls)
+checks camera reuse through the native viewer (**D9.5.6v2**). Historical
+acceptance results, release frame times and aggregate limits are in the
 [native PBR implementation record](../impl/Radiant_Scene3d_PBR_Shadows.md).
 On 2026-11-02 the user accepted the [GPU compositor design](Radiant_Design_GPU_Compositor.md)
 for §7's later presentation path; it revises §5's context sharing (Appendix S).
@@ -1237,7 +1238,7 @@ corpus, not Three.js execution.
   128 MiB → 512 MiB.** A drawing buffer costs `width × height × (8 × samples + 4)` bytes.
   On a 2× Retina display, a 1280×720 native scene with 4× MSAA needs 132.7 MB, which left
   1.5 MB of the old budget for everything else. The OpenStreetMap city demo
-  (`test/demo/cityscape`, 1.66M vertices, 74.9 MB of buffers) failed with "resource byte
+  (the now-retired cityscape demo, 1.66M vertices, 74.9 MB of buffers) failed with "resource byte
   quota exceeded" and rendered black. The derived per-buffer limits scale with the budget.
 - Whether WebGL1 is ever added as a separate API; it is deferred initially.
 - The Phase II optional-extension manifest and whether advanced asset loaders

@@ -40,50 +40,6 @@ static inline bool js_number_like_type(TypeId type) {
            type == LMD_TYPE_NUM_SIZED;
 }
 
-char* js_skip_ecma_whitespace(char* start, char* end) {
-    while (start < end) {
-        unsigned char c = (unsigned char)*start;
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
-                c == '\f' || c == '\v') {
-            start++;
-            continue;
-        }
-        if (c == 0xC2 && start + 1 < end &&
-                (unsigned char)start[1] == 0xA0) {
-            start += 2;
-            continue;
-        }
-        if (start + 2 < end) {
-            unsigned char b1 = (unsigned char)start[1];
-            unsigned char b2 = (unsigned char)start[2];
-            if (c == 0xE2 && b1 == 0x80 &&
-                    ((b2 >= 0x80 && b2 <= 0x8A) || b2 == 0xA8 ||
-                     b2 == 0xA9 || b2 == 0xAF)) {
-                start += 3;
-                continue;
-            }
-            if (c == 0xE2 && b1 == 0x81 && b2 == 0x9F) {
-                start += 3;
-                continue;
-            }
-            if (c == 0xE1 && b1 == 0x9A && b2 == 0x80) {
-                start += 3;
-                continue;
-            }
-            if (c == 0xE3 && b1 == 0x80 && b2 == 0x80) {
-                start += 3;
-                continue;
-            }
-            if (c == 0xEF && b1 == 0xBB && b2 == 0xBF) {
-                start += 3;
-                continue;
-            }
-        }
-        break;
-    }
-    return start;
-}
-
 static double js_sized_number_to_double(Item value) {
     switch (value.get_num_type()) {
     case NUM_INT8:    return (double)item_to_i8(value.item);
@@ -137,6 +93,136 @@ static void js_warn_decimal_number_egress_once(uintptr_t site) {
 // Type Conversion Functions
 // =============================================================================
 
+static int radix_digit(unsigned char c) {
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 :
+        c >= 'A' && c <= 'Z' ? c - 'A' + 10 : 36;
+}
+static double parse_radix_digits(const char* text, size_t length, int radix) {
+    if (!length) return NAN;
+    if (radix & (radix - 1)) {
+        double result = 0;
+        for (size_t i = 0; i < length; i++) {
+            int digit = radix_digit((unsigned char)text[i]);
+            if (digit >= radix) return NAN;
+            result = result * radix + digit;
+        }
+        return result;
+    }
+    int width = 0;
+    for (int base = radix; base > 1; base >>= 1) width++;
+    uint64_t significant_bits = 0, prefix = 0;
+    bool sticky = false;
+    for (size_t i = 0; i < length; i++) {
+        int digit = radix_digit((unsigned char)text[i]);
+        if (digit >= radix) return NAN;
+        for (int bit = width - 1; bit >= 0; bit--) {
+            bool one = (digit >> bit) & 1;
+            if (!significant_bits && !one) continue;
+            if (significant_bits < 54) prefix = (prefix << 1) | one;
+            else sticky |= one;
+            significant_bits++;
+        }
+    }
+    if (significant_bits <= 53) return (double)prefix;
+    uint64_t mantissa = prefix >> 1;
+    if ((prefix & 1) && (sticky || (mantissa & 1))) mantissa++;
+    return significant_bits > 1024 ? INFINITY : ldexp((double)mantissa, (int)significant_bits - 53);
+}
+
+extern "C" double js_parse_integer_text(String* string, int64_t radix) {
+    if (radix && (radix < 2 || radix > 36)) return NAN;
+    Utf16Iterator iter = {(const unsigned char*)string->chars, string->len, 0, -1};
+    uint16_t unit; size_t start = 0;
+    while (utf16_iterator_next(&iter, &unit) && js_is_whitespace_cp(unit)) start = iter.pos;
+    const char* text = string->chars + start;
+    size_t length = string->len - start, first = 0;
+    bool negative = length && text[0] == '-';
+    if (length && (text[0] == '+' || text[0] == '-')) first++;
+    if ((!radix || radix == 16) && length - first >= 2 && text[first] == '0' &&
+            (text[first + 1] == 'x' || text[first + 1] == 'X')) { first += 2; radix = 16; }
+    if (!radix) radix = 10;
+    size_t end = first;
+    while (end < length && radix_digit((unsigned char)text[end]) < radix) end++;
+    if (end == first) return NAN;
+    double result;
+    if (radix == 10) {
+        if (!str_to_double(text + first, end - first, &result, NULL)) return NAN;
+    } else result = parse_radix_digits(text + first, end - first, (int)radix);
+    return negative ? -result : result;
+}
+
+void js_numeric_string_span(String* string, const char** bytes, size_t* length) {
+    Utf16Iterator iter = {(const unsigned char*)string->chars, string->len, 0, -1};
+    int64_t start = -1, end = 0;
+    uint16_t unit;
+    while (true) {
+        int64_t before = iter.pos;
+        if (!utf16_iterator_next(&iter, &unit)) break;
+        if (!js_is_whitespace_cp(unit)) {
+            if (start < 0) start = before;
+            end = iter.pos;
+        }
+    }
+    *bytes = string->chars + (start < 0 ? 0 : start);
+    *length = start < 0 ? 0 : (size_t)(end - start);
+}
+extern "C" double js_parse_number_text(String* string, int64_t prefix) {
+    const char* s; size_t n;
+    js_numeric_string_span(string, &s, &n);
+    if (!n) return prefix ? NAN : 0.0;
+    size_t i = 0;
+    if (s[i] == '+' || s[i] == '-') i++;
+    if ((prefix ? n - i >= 8 : n - i == 8) && memcmp(s + i, "Infinity", 8) == 0)
+        return s[0] == '-' ? -INFINITY : INFINITY;
+    if (!prefix && i == 0 && n >= 2 && s[0] == '0') {
+        int radix = s[1] == 'x' || s[1] == 'X' ? 16 :
+            s[1] == 'o' || s[1] == 'O' ? 8 : s[1] == 'b' || s[1] == 'B' ? 2 : 0;
+        if (radix) {
+            return parse_radix_digits(s + 2, n - 2, radix);
+        }
+    }
+    size_t digits = 0;
+    while (i < n && s[i] >= '0' && s[i] <= '9') { i++; digits++; }
+    if (i < n && s[i] == '.') {
+        i++;
+        while (i < n && s[i] >= '0' && s[i] <= '9') { i++; digits++; }
+    }
+    if (!digits) return NAN;
+    if (i < n && (s[i] == 'e' || s[i] == 'E')) {
+        size_t before_exponent = i;
+        i++;
+        if (i < n && (s[i] == '+' || s[i] == '-')) i++;
+        size_t exponent = i;
+        while (i < n && s[i] >= '0' && s[i] <= '9') i++;
+        if (i == exponent) { if (!prefix) return NAN; i = before_exponent; }
+    }
+    if (!prefix && i != n) return NAN;
+    double result;
+    return str_to_double(s, prefix ? i : n, &result, NULL) ? result : NAN;
+}
+
+// preserve the common coercion ABI; prefix parsing shares the same scanner.
+extern "C" double js_string_to_number(String* string) {
+    if (!string || !string->len) return 0;
+    // An unsigned ASCII decimal of at most 15 digits is exactly
+    // representable as Number. Skip the generic scanner for these values; signs,
+    // whitespace, radix prefixes and larger values use the full parser.
+    if (string->is_ascii && string->len <= 15) {
+        uint64_t decimal = 0;
+        bool digits_only = true;
+        for (uint32_t index = 0; index < string->len; index++) {
+            unsigned char digit = (unsigned char)string->chars[index];
+            if (digit < '0' || digit > '9') {
+                digits_only = false;
+                break;
+            }
+            decimal = decimal * 10 + (uint64_t)(digit - '0');
+        }
+        if (digits_only) return (double)decimal;
+    }
+    return js_parse_number_text(string, 0);
+}
+
 extern "C" Item js_to_number(Item value) {
     TypeId type = get_type_id(value);
 
@@ -161,133 +247,8 @@ extern "C" Item js_to_number(Item value) {
     case LMD_TYPE_NUM_SIZED:
         return js_make_number(js_sized_number_to_double(value));
 
-    case LMD_TYPE_STRING: {
-        String* str = it2s(value);
-        if (!str || str->len == 0) {
-            return js_make_number(0.0);  // Empty string -> 0
-        }
-        // An unsigned ASCII decimal of at most 15 digits is exactly
-        // representable as Number. Avoid copying it for strtod; signs,
-        // whitespace, radix prefixes and larger values use the full parser.
-        if (str->is_ascii && str->len <= 15) {
-            uint64_t decimal = 0;
-            bool digits_only = true;
-            for (int index = 0; index < str->len; index++) {
-                unsigned char digit = (unsigned char)str->chars[index];
-                if (digit < '0' || digit > '9') {
-                    digits_only = false;
-                    break;
-                }
-                decimal = decimal * 10 + (uint64_t)(digit - '0');
-            }
-            if (digits_only) return js_make_number((double)decimal);
-        }
-        // v20: Trim whitespace before parsing (ES spec: WhiteSpace + LineTerminator)
-        // Includes full Unicode StrWhiteSpaceChar set
-        const char* start = js_skip_ecma_whitespace(
-            str->chars, str->chars + str->len);
-        const char* end = str->chars + str->len;
-        // Trim trailing whitespace
-        while (end > start) {
-            unsigned char c = (unsigned char)*(end - 1);
-            if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v') { end--; continue; }
-            if (c == 0xA0 && end - 1 > start && (unsigned char)*(end - 2) == 0xC2) { end -= 2; continue; } // U+00A0
-            if (c == 0x80 && end - 2 > start) {
-                unsigned char p2 = (unsigned char)*(end - 3), p1 = (unsigned char)*(end - 2);
-                if (p2 == 0xE1 && p1 == 0x9A) { end -= 3; continue; } // U+1680
-                if (p2 == 0xE3 && p1 == 0x80) { end -= 3; continue; } // U+3000
-            }
-            if (end - 2 > start && (unsigned char)*(end - 3) == 0xE2) {
-                unsigned char p1 = (unsigned char)*(end - 2);
-                if (p1 == 0x80) {
-                    if (c >= 0x80 && c <= 0x8A) { end -= 3; continue; } // U+2000-U+200A
-                    if (c == 0xA8 || c == 0xA9) { end -= 3; continue; } // U+2028, U+2029
-                    if (c == 0xAF) { end -= 3; continue; } // U+202F
-                }
-                if (p1 == 0x81 && c == 0x9F) { end -= 3; continue; } // U+205F
-            }
-            if (c == 0xBF && end - 2 > start && (unsigned char)*(end - 3) == 0xEF && (unsigned char)*(end - 2) == 0xBB) { end -= 3; continue; } // U+FEFF
-            break;
-        }
-        if (start == end) {
-            return js_make_number(0.0);  // Whitespace-only string -> 0
-        }
-        // Copy trimmed portion to null-terminated buffer for parsing
-        int trimmed_len = (int)(end - start);
-        char buf[128];
-        if (trimmed_len < (int)sizeof(buf)) {
-            str_copy(buf, sizeof(buf), start, trimmed_len);
-        } else {
-            // Fallback for very long strings
-            str_copy(buf, sizeof(buf), start, sizeof(buf) - 1);
-        }
-        // v20: Handle binary (0b/0B) and octal (0o/0O) literals
-        if (trimmed_len > 2 && buf[0] == '0' && (buf[1] == 'b' || buf[1] == 'B')) {
-            char* bp = buf + 2;
-            long long val = 0;
-            while (*bp == '0' || *bp == '1') { val = val * 2 + (*bp - '0'); bp++; }
-            if (*bp != '\0' || bp == buf + 2) {
-                return js_make_number(NAN);
-            }
-            return js_make_number((double)val);
-        }
-        if (trimmed_len > 2 && buf[0] == '0' && (buf[1] == 'o' || buf[1] == 'O')) {
-            char* op = buf + 2;
-            long long val = 0;
-            while (*op >= '0' && *op <= '7') { val = val * 8 + (*op - '0'); op++; }
-            if (*op != '\0' || op == buf + 2) {
-                return js_make_number(NAN);
-            }
-            return js_make_number((double)val);
-        }
-        // v29: Handle hex (0x/0X) literals explicitly — ES spec does not allow
-        // a sign prefix on hex literals. strtod() on some platforms (macOS) accepts
-        // "+0x10" which violates the spec. Parse hex ourselves.
-        if (trimmed_len > 2 && buf[0] == '0' && (buf[1] == 'x' || buf[1] == 'X')) {
-            char* hp = buf + 2;
-            long long val = 0;
-            bool has_digits = false;
-            while ((*hp >= '0' && *hp <= '9') || (*hp >= 'a' && *hp <= 'f') || (*hp >= 'A' && *hp <= 'F')) {
-                int d;
-                if (*hp >= '0' && *hp <= '9') d = *hp - '0';
-                else if (*hp >= 'a' && *hp <= 'f') d = *hp - 'a' + 10;
-                else d = *hp - 'A' + 10;
-                val = val * 16 + d;
-                has_digits = true;
-                hp++;
-            }
-            if (*hp != '\0' || !has_digits) {
-                return js_make_number(NAN);
-            }
-            return js_make_number((double)val);
-        }
-        // v29: Reject signed hex/octal/binary — strtod might accept "+0x..." on some platforms
-        if (trimmed_len > 3 && (buf[0] == '+' || buf[0] == '-') && buf[1] == '0' &&
-            (buf[2] == 'x' || buf[2] == 'X' || buf[2] == 'b' || buf[2] == 'B' ||
-             buf[2] == 'o' || buf[2] == 'O')) {
-            return js_make_number(NAN);
-        }
-        // ES spec: only "Infinity" (exact case) is valid; strtod accepts case-insensitive
-        if (trimmed_len >= 3 && (buf[0] == 'i' || buf[0] == 'I')) {
-            if (strncmp(buf, "Infinity", 8) != 0) {
-                return js_make_number(NAN);
-            }
-        }
-        if (trimmed_len >= 4 && (buf[0] == '+' || buf[0] == '-') && (buf[1] == 'i' || buf[1] == 'I')) {
-            if (strncmp(buf + 1, "Infinity", 8) != 0) {
-                return js_make_number(NAN);
-            }
-        }
-        char* endptr;
-        double num = strtod(buf, &endptr);
-        // Check that ALL trimmed characters were consumed
-        if (endptr == buf || *endptr != '\0') {
-            // Not a valid number — NaN
-            return js_make_number(NAN);
-        }
-        return js_make_number(num);
-    }
-
+    case LMD_TYPE_STRING:
+        return js_make_number(js_string_to_number(it2s(value)));
     case LMD_TYPE_DECIMAL: {
         // ES spec: ToNumber(bigint) throws TypeError
         Decimal* _dec = (Decimal*)(value.item & 0x00FFFFFFFFFFFFFF);
@@ -381,7 +342,6 @@ static inline Item js_numeric_operand(Item val) {
     return val;
 }
 
-int32_t js_to_int32(double d);
 
 // All binary numeric operators share the same ToNumeric/error-lane prelude.
 // Keeping that prelude in one helper prevents an operator from accidentally
@@ -482,7 +442,7 @@ static Item js_numeric_binary_slow(Item left, Item right, JsNumericBinaryOp op) 
     if (js_is_symbol(left) || js_is_symbol(right)) {
         return js_throw_type_error("Cannot convert a Symbol value to a number");
     }
-    if (js_is_bigint(left) || js_is_bigint(right)) {
+    if (collection_bigint(left) || collection_bigint(right)) {
         if (op == JS_NUMERIC_UNSIGNED_RIGHT_SHIFT) {
             return js_throw_type_error("Cannot mix BigInt and other types, use explicit conversions");
         }
@@ -707,8 +667,8 @@ extern "C" Item js_to_string(Item value) {
         {
             bool own_pv = false;
             Item pv = js_map_shape_lookup(value.map, "__primitiveValue__", 18, &own_pv);
-            bigint_wrapper = own_pv && js_is_bigint(pv);
-            if (own_pv && !js_is_bigint(pv) && !js_is_symbol(pv)) {
+            bigint_wrapper = own_pv && collection_bigint(pv);
+            if (own_pv && !collection_bigint(pv) && !js_is_symbol(pv)) {
                 bool has_own_vo = false, has_own_ts = false, has_own_tp = false;
                 js_map_shape_lookup(value.map, "valueOf", 7, &has_own_vo);
                 js_map_shape_lookup(value.map, "toString", 8, &has_own_ts);
@@ -969,39 +929,10 @@ bool js_ta_key_canonical_numeric(Item key, double* numeric_index, bool* is_negat
         if (is_negative_zero) *is_negative_zero = true;
         return true;
     }
-    if (len == 3 && strncmp(chars, "NaN", 3) == 0) {
-        if (numeric_index) *numeric_index = NAN;
-        return true;
-    }
-    if (len == 8 && strncmp(chars, "Infinity", 8) == 0) {
-        if (numeric_index) *numeric_index = INFINITY;
-        return true;
-    }
-    if (len == 9 && strncmp(chars, "-Infinity", 9) == 0) {
-        if (numeric_index) *numeric_index = -INFINITY;
-        return true;
-    }
-    char buf[128];
-    str_copy(buf, sizeof(buf), chars, len);
-    char* endptr = NULL;
-    double value = strtod(buf, &endptr);
-    if (!endptr || *endptr != '\0') return false;
-    char canon[128];
-    if (value == 0.0) {
-        snprintf(canon, sizeof(canon), "0");
-    } else if (isnan(value)) {
-        snprintf(canon, sizeof(canon), "NaN");
-    } else if (isinf(value)) {
-        snprintf(canon, sizeof(canon), value > 0 ? "Infinity" : "-Infinity");
-    } else if (fabs(value) >= 0.000001 && fabs(value) < 1000000000000000000000.0) {
-        snprintf(canon, sizeof(canon), "%.15f", value);
-        int canon_len = (int)strlen(canon);
-        while (canon_len > 0 && canon[canon_len - 1] == '0') canon[--canon_len] = '\0';
-        if (canon_len > 0 && canon[canon_len - 1] == '.') canon[--canon_len] = '\0';
-    } else {
-        snprintf(canon, sizeof(canon), "%.15g", value);
-    }
-    if ((int)strlen(canon) != len || strncmp(canon, chars, len) != 0) return false;
+    double value = js_string_to_number(str);
+    char canonical[64];
+    js_double_to_string(value, canonical, sizeof(canonical));
+    if ((int)strlen(canonical) != len || memcmp(canonical, chars, len) != 0) return false;
     if (numeric_index) *numeric_index = value;
     return true;
 }
@@ -1137,7 +1068,7 @@ static Item js_numeric_update(Item numeric, bool decrement) {
     js_opt_trace_record(decrement ? JS_OPT_RUNTIME_DECREMENT_CALL :
         JS_OPT_RUNTIME_INCREMENT_CALL, JS_OPT_REASON_NONE, JS_OPT_OUTCOME_TAKEN);
     if (item_is_error(numeric)) return numeric;
-    if (js_is_bigint(numeric)) return decrement ? bigint_dec(numeric) : bigint_inc(numeric);
+    if (collection_bigint(numeric)) return decrement ? bigint_dec(numeric) : bigint_inc(numeric);
     double value = js_get_number(numeric);
     return js_make_number(value + (decrement ? -1.0 : 1.0));
 }
@@ -1161,7 +1092,7 @@ extern "C" Item js_number_function(Item value) {
         return js_throw_type_error("Cannot convert a Symbol value to a number");
     }
     JS_ASSIGN_OR_RETURN(num, js_to_numeric(value));
-    if (js_is_bigint(num)) {
+    if (collection_bigint(num)) {
         return js_make_number(bigint_to_double(num));
     }
     return num;
@@ -1463,8 +1394,8 @@ extern "C" Item js_equal(Item left, Item right) {
     }
 
     // BigInt == Number: compare values
-    bool left_bigint = js_is_bigint(left);
-    bool right_bigint = js_is_bigint(right);
+    bool left_bigint = collection_bigint(left);
+    bool right_bigint = collection_bigint(right);
     if (left_bigint && js_number_like_type(right_type)) {
         return js_equal_bigint_number(left, right);
     }
@@ -1506,12 +1437,12 @@ extern "C" Item js_equal(Item left, Item right) {
     // ES §7.2.13 Abstract Equality steps 10-11: x is Object & y is primitive (or vice versa)
     // → ToPrimitive(object, "default") then re-compare. Hint default for ==.
     if (js_equal_can_coerce_object(left, right_type) &&
-            (js_is_bigint(right) || js_is_symbol(right) ||
+            (collection_bigint(right) || js_is_symbol(right) ||
              js_number_like_type(right_type) || right_type == LMD_TYPE_STRING)) {
         return js_equal_coerce_object(left, right, true);
     }
     if (js_equal_can_coerce_object(right, left_type) &&
-            (js_is_bigint(left) || js_is_symbol(left) ||
+            (collection_bigint(left) || js_is_symbol(left) ||
              js_number_like_type(left_type) || left_type == LMD_TYPE_STRING)) {
         return js_equal_coerce_object(right, left, false);
     }
@@ -1574,7 +1505,7 @@ extern "C" Item js_strict_equal(Item left, Item right) {
         return (Item){.item = b2it(it2i(left) == it2i(right))};
 
     case LMD_TYPE_DECIMAL:
-        if (js_is_bigint(left) && js_is_bigint(right)) {
+        if (collection_bigint(left) && collection_bigint(right)) {
             return (Item){.item = b2it(bigint_cmp(left, right) == 0)};
         }
         {
@@ -1699,8 +1630,8 @@ static Item js_abstract_relational_lt(Item left, Item right, bool leftFirst) {
     if (js_is_native_bigint_egress(left)) { left = js_native_bigint_to_bigint(left); left_type = get_type_id(left); }
     if (js_is_native_bigint_egress(right)) { right = js_native_bigint_to_bigint(right); right_type = get_type_id(right); }
     // BigInt comparisons
-    bool left_bi = js_is_bigint(left);
-    bool right_bi = js_is_bigint(right);
+    bool left_bi = collection_bigint(left);
+    bool right_bi = collection_bigint(right);
     if (left_bi && right_bi) {
         return (Item){.item = b2it(bigint_cmp(left, right) < 0)};
     }
@@ -1776,7 +1707,7 @@ JS_DEFINE_BITWISE_BINARY(bitwise_xor, BITWISE_XOR)
 extern "C" Item js_bitwise_not(Item operand) {
     JS_ASSIGN_OR_RETURN_INTO(operand, js_numeric_operand(operand));
     if (js_is_symbol(operand)) return js_throw_type_error("Cannot convert a Symbol value to a number");
-    if (js_is_bigint(operand)) {
+    if (collection_bigint(operand)) {
         return bigint_bitwise_not(operand);
     }
     int32_t val = js_to_int32(js_get_number(operand));
@@ -1800,14 +1731,14 @@ JS_DEFINE_SHIFT_BINARY(unsigned_right_shift, UNSIGNED_RIGHT_SHIFT)
 // Returns a BigInt (Decimal with storage_kind == DECIMAL_BIGINT).
 extern "C" Item js_bigint_constructor(Item value) {
     // If already a BigInt, return as-is
-    if (js_is_bigint(value)) return value;
+    if (collection_bigint(value)) return value;
     if (js_is_native_bigint_egress(value)) return js_native_bigint_to_bigint(value);
     TypeId vt = get_type_id(value);
     // ToPrimitive for objects (hint: number) — ES spec §7.1.13
     if (vt == LMD_TYPE_MAP || js_is_js_array(value) || vt == LMD_TYPE_FUNC) {
         JS_ASSIGN_OR_RETURN(prim, js_to_numeric(value));
         // If ToPrimitive returned a BigInt, we're done
-        if (js_is_bigint(prim)) return prim;
+        if (collection_bigint(prim)) return prim;
         // Otherwise recursively convert the primitive result
         return js_bigint_constructor(prim);
     }
@@ -1841,7 +1772,7 @@ extern "C" Item js_bigint_constructor(Item value) {
 }
 
 static Item js_to_bigint_for_bigint_op(Item value) {
-    if (js_is_bigint(value)) return value;
+    if (collection_bigint(value)) return value;
     if (js_is_native_bigint_egress(value)) return js_native_bigint_to_bigint(value);
     TypeId type = get_type_id(value);
     if (type == LMD_TYPE_MAP || js_is_js_array(value) || type == LMD_TYPE_FUNC || type == LMD_TYPE_ELEMENT) {
@@ -1923,7 +1854,7 @@ extern "C" Item js_unary_minus(Item operand) {
     // ToNumeric for objects (unwrap Object(BigInt) etc.)
     JS_ASSIGN_OR_RETURN_INTO(operand, js_numeric_operand(operand));
     // BigInt negation
-    if (js_is_bigint(operand)) {
+    if (collection_bigint(operand)) {
         return bigint_neg(operand);
     }
     // ES spec: ToNumber(Symbol) throws TypeError
@@ -1963,7 +1894,7 @@ extern "C" Item js_typeof(Item value) {
         result = "bigint";
         break;
     case LMD_TYPE_DECIMAL:
-        result = js_is_bigint(value) ? "bigint" : "number";
+        result = collection_bigint(value) ? "bigint" : "number";
         break;
     case LMD_TYPE_STRING:
         result = "string";

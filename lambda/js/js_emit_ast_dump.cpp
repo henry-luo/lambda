@@ -51,7 +51,6 @@ static const char* js_dump_kind_name(int type) {
         case JS_AST_NODE_STATIC_BLOCK: return "JS_AST_NODE_STATIC_BLOCK";
         case AST_NODE_TRY_STAM: return "AST_NODE_TRY_STAM";
         case AST_NODE_CATCH_CLAUSE: return "AST_NODE_CATCH_CLAUSE";
-        case JS_AST_NODE_FINALLY_CLAUSE: return "JS_AST_NODE_FINALLY_CLAUSE";
         case AST_NODE_ASSIGN_PATTERN: return "AST_NODE_ASSIGN_PATTERN";
         case AST_NODE_ARRAY_PATTERN: return "AST_NODE_ARRAY_PATTERN";
         case AST_NODE_MAP_PATTERN: return "AST_NODE_MAP_PATTERN";

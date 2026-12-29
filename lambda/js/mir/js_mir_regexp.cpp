@@ -1,3 +1,4 @@
+#include "../js_builtin_ops.hpp"
 #include "js_mir_runtime.h"
 #include "../js_exec_profile.h"
 #include "../js_regexp_compile.h"
@@ -86,7 +87,7 @@ struct MvpLmdRegExpInput {
 };
 static Item regexp_exec(MvpLmdLibraryState*, Item, Item, bool, const MvpLmdRegExpInput* = NULL);
 static Item regexp_string_native(MvpLmdLibraryState*, Item, Item, Item, int64_t);
-static Item regexp_protocol(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
+static MvpLmdNativeEntry regexp_entry(int id);
 static Item regexp_create(Item pattern, Item flags);
 
 static NameId regexp_symbol_id(int operation) {
@@ -104,8 +105,7 @@ static bool regexp_intrinsic_matches(Item callable, int operation) {
     if (function_has_abi(callable.function, FN_ENTRY_ABI_JS_FUNCTION))
         return js_fn_code((JsFunction*)callable.function)->catalog_id == operation;
     return function_has_abi(callable.function, FN_ENTRY_ABI_MVP_LMD) &&
-        callable.function->ptr == (fn_ptr)regexp_protocol &&
-        (intptr_t)((MvpLmdNativeCallable*)callable.function)->state == operation;
+        callable.function->ptr == (fn_ptr)regexp_entry(operation);
 }
 static bool regexp_ordinary(MvpLmdLibraryState* state, Item value, int symbol_operation = 0,
         bool check_flags = true) {
@@ -183,32 +183,6 @@ static const JsRegExpOps regexp_ops = {
         return test ? js_regex_test(object, string) : js_regex_exec(object, string);
     },
     []() { return mvp_lmd_program_library()->values[LMD_LIBRARY_REGEXP_EXEC]; },
-    [](Item object, int operation) {
-        MvpLmdLibraryState* state = mvp_lmd_program_library();
-        MvpLmdRegExp* native = mvp_lmd_regexp_record(object, state);
-        if (!native) {
-            if (object.item != state->regexp.values[1].item) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
-            return operation == JS_BUILTIN_REGEXP_GET_SOURCE ? Item{.item = s2it(heap_strcpy("(?:)", 4))}
-                : Item{.item = ITEM_JS_UNDEFINED};
-        }
-        if (operation == JS_BUILTIN_REGEXP_GET_SOURCE) {
-            ShapeEntry* field = typemap_hash_lookup_key((TypeMap*)native->type, state->regexp_source_key);
-            return map_shape_field_to_item(native->data, field);
-        }
-        bool flag;
-        switch (operation) {
-            case JS_BUILTIN_REGEXP_GET_GLOBAL: flag = native->flags.global; break;
-            case JS_BUILTIN_REGEXP_GET_IGNORECASE: flag = native->flags.ignore_case; break;
-            case JS_BUILTIN_REGEXP_GET_MULTILINE: flag = native->flags.multiline; break;
-            case JS_BUILTIN_REGEXP_GET_DOTALL: flag = native->flags.dot_all; break;
-            case JS_BUILTIN_REGEXP_GET_UNICODE: flag = native->flags.unicode; break;
-            case JS_BUILTIN_REGEXP_GET_UNICODE_SETS: flag = native->flags.unicode_sets; break;
-            case JS_BUILTIN_REGEXP_GET_STICKY: flag = native->flags.sticky; break;
-            case JS_BUILTIN_REGEXP_GET_HASINDICES: flag = native->flags.has_indices; break;
-            default: return mvp_lmd_fail(LMD_MVP_TYPE, 0);
-        }
-        return Item{.item = b2it(flag)};
-    },
     [](int length) { return mvp_lmd_array_new(length); },
     [](Item array, Item value) { return mvp_lmd_array_store(array, array.array->length, value); },
     [](const char*) { return mvp_lmd_fail(LMD_MVP_TYPE, 0); },
@@ -329,8 +303,28 @@ static const JsRegExpIteratorOps regexp_iterator_ops = {
     [](Item value, bool done) { return mvp_lmd_iterator_result(NULL, value, done); }
 };
 
-static Item regexp_protocol(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item self, Item receiver, Item) {
-    int operation = (intptr_t)((MvpLmdNativeCallable*)self.function)->state;
+template<JsBuiltinId operation>
+static Item regexp_getter(Item object) {
+    MvpLmdLibraryState* state = mvp_lmd_program_library();
+    MvpLmdRegExp* native = mvp_lmd_regexp_record(object, state);
+    if (!native) {
+        if (object.item != state->regexp.values[1].item) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
+        return operation == JS_BUILTIN_REGEXP_GET_SOURCE ? Item{.item = s2it(heap_strcpy("(?:)", 4))}
+            : Item{.item = ITEM_JS_UNDEFINED};
+    }
+    if (operation == JS_BUILTIN_REGEXP_GET_SOURCE) {
+        ShapeEntry* field = typemap_hash_lookup_key((TypeMap*)native->type, state->regexp_source_key);
+        return map_shape_field_to_item(native->data, field);
+    }
+#define JS_FLAG_VALUE(tag, token, property, field) \
+    if constexpr (operation == JS_BUILTIN_REGEXP_GET_##tag) return Item{.item = b2it(native->flags.field)};
+    JS_REGEXP_FLAGS(JS_FLAG_VALUE)
+#undef JS_FLAG_VALUE
+    return mvp_lmd_fail(LMD_MVP_TYPE, 0);
+}
+
+template<JsBuiltinId operation>
+static Item regexp_protocol(Context*, MvpLmdProgram*, Item* args, uint64_t count, Item, Item receiver, Item) {
     MvpLmdLibraryState* state = mvp_lmd_program_library();
     if (operation == JS_BUILTIN_REGEXP_COMPILE)
         return js_regexp_compile_with_ops(receiver, count ? args[0] : Item{.item = ITEM_JS_UNDEFINED},
@@ -343,10 +337,32 @@ static Item regexp_protocol(Context*, MvpLmdProgram*, Item* args, uint64_t count
     if (operation == JS_BUILTIN_REGEXP_TEST && count &&
             get_type_id(args[0]) == LMD_TYPE_STRING && regexp_ordinary(state, receiver, 0, false))
         return regexp_exec(state, receiver, args[0], true);
-    return js_regexp_protocol_with_ops(operation, receiver, args, count, &regexp_ops);
+    if constexpr (
+#define JS_PROTOCOL_TAG(tag) operation == JS_BUILTIN_REGEXP_##tag ||
+        JS_REGEXP_PROTOCOLS(JS_PROTOCOL_TAG) false)
+#undef JS_PROTOCOL_TAG
+        return js_regexp_protocol_with_ops<operation>(receiver, args, count, &regexp_ops);
+    return regexp_getter<operation>(receiver);
 }
 
-bool mvp_lmd_regexp_intrinsic(Item receiver, Item argument, int operation, Item* result, Item second) {
+static MvpLmdNativeEntry regexp_entry(int id) {
+    switch (id) {
+#define JS_REGEXP_ENTRY(tag) case JS_BUILTIN_REGEXP_##tag: return regexp_protocol<JS_BUILTIN_REGEXP_##tag>;
+#define JS_FLAG_ENTRY(tag, token, property, field) JS_REGEXP_ENTRY(GET_##tag)
+        JS_REGEXP_PROTOCOLS(JS_REGEXP_ENTRY)
+        JS_REGEXP_FLAGS(JS_FLAG_ENTRY)
+        JS_REGEXP_ENTRY(GET_SOURCE)
+        JS_REGEXP_ENTRY(COMPILE)
+        JS_REGEXP_ENTRY(SYMBOL_MATCHALL)
+        JS_REGEXP_ENTRY(MATCHALL_ITER_NEXT)
+#undef JS_FLAG_ENTRY
+#undef JS_REGEXP_ENTRY
+        default: return NULL;
+    }
+}
+
+template<JsBuiltinId operation>
+bool mvp_lmd_regexp_intrinsic(Item receiver, Item argument, Item* result, Item second) {
     MvpLmdClass* cls = mvp_lmd_class_record(receiver);
     MvpLmdLibraryState* state = cls ? mvp_lmd_program_library(cls->program) : NULL;
     bool iterator = operation == JS_BUILTIN_REGEXP_MATCHALL_ITER_NEXT;
@@ -358,10 +374,22 @@ bool mvp_lmd_regexp_intrinsic(Item receiver, Item argument, int operation, Item*
             ? js_regexp_compile_with_ops(receiver, argument, second, &regexp_constructor_ops)
         : operation == JS_BUILTIN_REGEXP_EXEC || operation == JS_BUILTIN_REGEXP_TEST
             ? regexp_exec(state, receiver, argument, operation == JS_BUILTIN_REGEXP_TEST)
-        : regexp_ops.intrinsic_get(receiver, operation);
+        : regexp_getter<operation>(receiver);
     *result = realm.complete(value);
     return true;
 }
+
+#define JS_EXPORT_INTRINSIC(tag) \
+    template bool mvp_lmd_regexp_intrinsic<JS_BUILTIN_REGEXP_##tag>(Item, Item, Item*, Item);
+#define JS_EXPORT_FLAG(tag, token, property, field) JS_EXPORT_INTRINSIC(GET_##tag)
+JS_REGEXP_FLAGS(JS_EXPORT_FLAG)
+JS_EXPORT_INTRINSIC(GET_SOURCE)
+JS_EXPORT_INTRINSIC(EXEC)
+JS_EXPORT_INTRINSIC(TEST)
+JS_EXPORT_INTRINSIC(MATCHALL_ITER_NEXT)
+JS_EXPORT_INTRINSIC(COMPILE)
+#undef JS_EXPORT_FLAG
+#undef JS_EXPORT_INTRINSIC
 
 extern "C" Item mvp_lmd_regexp_new(MvpLmdLibraryState* state, Item pattern, Item flags) {
     if (!state) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
@@ -663,9 +691,10 @@ Item mvp_lmd_regexp_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state
         if (method->owner != JS_BUILTIN_OWNER_REGEXP_PROTOTYPE_METHOD &&
                 method->owner != JS_BUILTIN_OWNER_REGEXP_ACCESSOR_INTERNAL && !symbol && !iterator) continue;
         if (symbol && !regexp_symbol_id(method->builtin_id)) continue;
+        MvpLmdNativeEntry entry = regexp_entry(method->builtin_id);
+        if (!entry) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
         function.set(state->native_callable_values ? js_intrinsic_binding_get(method->owner, method->name, method->len)
-            : mvp_lmd_native_function(program, (void*)(intptr_t)method->builtin_id,
-            regexp_protocol, method->param_count, method->display_name ? method->display_name : method->name));
+            : mvp_lmd_native_function(program, NULL, entry, method->param_count, method->display_name ? method->display_name : method->name));
         if (item_is_error(function.get())) return function.get();
         if (method->builtin_id == JS_BUILTIN_REGEXP_EXEC) state->values[LMD_LIBRARY_REGEXP_EXEC] = function.get();
         if (method->property_kind == JS_BUILTIN_PROPERTY_ACCESSOR) {
@@ -857,7 +886,7 @@ static Item regexp_string_native(MvpLmdLibraryState* state, Item source, Item pa
 extern "C" Item mvp_lmd_regexp_string_method(MvpLmdLibraryState* state, Item source, Item pattern,
         Item replacement, int64_t operation) {
     if (source.item == ITEM_NULL || source.item == ITEM_JS_UNDEFINED) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
-    if (operation == 4) return js_regexp_string_match_all_with_ops(source, pattern, &regexp_ops);
+    if (operation == 4) return js_regexp_string_query<JS_STRING_INTRINSIC_MATCH_ALL>(source, pattern, &regexp_ops);
     // primitive string separators have no protocol hook or observable coercion;
     // the shared split kernel roots both strings before allocating its result.
     if (operation == 3 && get_type_id(source) == LMD_TYPE_STRING &&
@@ -874,6 +903,8 @@ extern "C" Item mvp_lmd_regexp_string_method(MvpLmdLibraryState* state, Item sou
         js_opt_trace_regexp_bulk(operation == 1, true);
         return regexp_string_native(state, source, pattern, replacement, operation);
     }
+    if (operation == 0) return js_regexp_string_query<JS_STRING_INTRINSIC_MATCH>(source, pattern, &regexp_ops);
+    if (operation == 2) return js_regexp_string_query<JS_STRING_INTRINSIC_SEARCH>(source, pattern, &regexp_ops);
     RootFrame roots(4);
     if (!roots.valid()) return ItemError;
     uint64_t source_home = 0, pattern_home = 0, replacement_home = 0;
@@ -904,7 +935,7 @@ extern "C" Item mvp_lmd_regexp_string_method(MvpLmdLibraryState* state, Item sou
             if (!mvp_lmd_is_callable(method.get())) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
             Item arguments[] = {string.get(), replace.get()};
             return mvp_lmd_class_invoke(method.get(), regex.get(), arguments,
-                operation == 1 || operation == 3 ? 2 : 1, Item{.item = ITEM_JS_UNDEFINED});
+                2, Item{.item = ITEM_JS_UNDEFINED});
         }
     }
     // GetMethod precedes receiver conversion; fallback string operations retain argument order.
@@ -914,7 +945,8 @@ extern "C" Item mvp_lmd_regexp_string_method(MvpLmdLibraryState* state, Item sou
         regex.set(mvp_lmd_primitive_to_string(regex.get()));
         return item_is_error(regex.get()) ? regex.get() : regexp_string_native(state, string.get(), regex.get(), replace.get(), replace_all ? 2 : 1);
     }
-    if (operation == 3) {
+    // only split remains after the query and replacement paths.
+    {
         method.set(replace.get().item == ITEM_JS_UNDEFINED ? Item{.item = i2it(UINT32_MAX)} :
             mvp_lmd_primitive_to_number(replace.get()));
         if (item_is_error(method.get())) return method.get();
@@ -925,11 +957,4 @@ extern "C" Item mvp_lmd_regexp_string_method(MvpLmdLibraryState* state, Item sou
         if (!limit) return mvp_lmd_array_new(0);
         return mvp_lmd_string_split(string.get(), regex.get(), limit);
     }
-    regex.set(regexp_create(regex.get(), Item{.item = ITEM_JS_UNDEFINED}));
-    if (item_is_error(regex.get())) return regex.get();
-    method.set(mvp_lmd_property_with_receiver(regex.get(), Item{.item = s2it(key)}, ItemNull, LMD_PROP_GET, regex.get()));
-    if (item_is_error(method.get())) return method.get();
-    if (!mvp_lmd_is_callable(method.get())) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
-    Item argument = string.get();
-    return mvp_lmd_class_invoke(method.get(), regex.get(), &argument, 1, Item{.item = ITEM_JS_UNDEFINED});
 }

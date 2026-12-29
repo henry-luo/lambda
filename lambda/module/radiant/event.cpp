@@ -59,7 +59,8 @@
 #include "../../dom/dom_events.h" // dom_dispatch_event + native event factories
 #include "../../dom/dom_history.h"
 #include "../../js/js_runtime.h"   // js_new_object / js_set_key_default / js_array_new / js_array_push
-#include "../../js/js_runtime_state.hpp"
+#include "../../js/js_context.hpp"
+#include "../../js/js_class.h"
 #include "../../js/js_event_loop.h"
 #include "../../dom/dom_platform.h"
 #include "../../dom/dom_observers.h"
@@ -3672,12 +3673,11 @@ static void claim_embedded_evaluators(DomNode* node) {
 }
 
 void radiant_run_behavior_init(DomDocument* doc, BehaviorInitPhaseTiming* timing) {
-    if (doc && doc->embedded_evaluator_pending) {
+    // a static parent may claim an evaluator after initial layout. Keep the
+    // pending bit until its event scopes can actually block lazy child claims.
+    if (doc && doc->embedded_evaluator_pending && dom_document_script_runtime(doc)) {
         doc->embedded_evaluator_pending = false;
-        // a runtime-less parent opens no event scope, so lazy claims already work
-        if (dom_document_script_runtime(doc)) {
-            claim_embedded_evaluators(static_cast<DomNode*>(doc->root));
-        }
+        claim_embedded_evaluators(static_cast<DomNode*>(doc->root));
     }
     if (!doc || !doc->behavior_init_pending) return;
     // Cleared up front: a handler may create a control (and re-arm the gate),
@@ -4377,7 +4377,7 @@ bool radiant_focus_element(DomDocument* doc, View* target) {
     // allocate and dispatch while that retained context owns the thread.
     if (!runtime_context_bind_retained(runtime, focus_ctx)) return false;
     input_context = nullptr;
-    if (js_runtime_state_for(focus_ctx) && !js_runtime_state_init(focus_ctx)) {
+    if (!js_context_bind_if_present(focus_ctx)) {
         input_context = saved_input_ctx;
         return false;
     }
@@ -4398,7 +4398,7 @@ static bool event_document_has_js_runtime(EventContext* evcon) {
     // A direct `lambda.exe js --document` evaluation owns a JS context before
     // the loader can retain it on the document. It is still a real live DOM
     // realm for synchronous re-entry such as execCommand's post-action input.
-    return document && context && js_runtime_state_for(context) &&
+    return document && context && js_context_present(context) &&
         dom_get_document() == document;
 }
 
@@ -8108,7 +8108,7 @@ static bool radiant_js_ctx_enter(JsCtxScope* s, EventContext* evcon) {
     // A queued callback may change the DOM immediately before dispatching a
     // custom event. Its records belong to that callback turn and must survive
     // until the nested dispatch scope reconciles them.
-    if (!s->nested_execution && !js_runtime_state.event_loop->callback_running) {
+    if (!s->nested_execution && !js_event_loop_in_callback()) {
         dom_js_mutation_reset_records(s->doc);
     }
     s->active = true;
@@ -9197,6 +9197,7 @@ struct NativePointerCapture : DomDocumentResourceData {
     DomDocument* document;
     DomNodeRef current,pending;
     DomNodeRef resize_target;
+    FramesetDrag divider;
     float resize_start_x, resize_start_y;
     float resize_width, resize_height;
     CssEnum resize_axes;
@@ -9242,21 +9243,35 @@ static bool native_resize_end(NativePointerCapture* capture) {
     return true;
 }
 
+static bool native_frameset_divider(EventContext* evcon, FramesetDrag* divider) {
+    ViewBlock* block = lam::view_as_block(evcon->target);
+    // hit testing has already crossed the embedding viewports and applied their offsets.
+    return block && block->tag() == MARKUP_NAME_FRAMESET &&
+        layout_frameset_hit(block, {evcon->offset_x, evcon->offset_y}, divider);
+}
+
 static bool native_resize_begin(EventContext* evcon, View* target, float x, float y) {
     for (DomNode* node = target; node; node = node->parent) {
         ViewBlock* block = lam::view_as_block(static_cast<View*>(node));
-        Rect rect;
-        if (!block || !scroll_resize_handle_rect(block, &rect)) continue;
-        RdtLogicalPoint local = view_geometry_block_viewport_to_local(block, {x, y},
-            scroll_state_resolve_view_geometry, nullptr);
-        local.x -= block->x;
-        local.y -= block->y;
-        if (!view_geometry_rect_contains_point(rect, local)) continue;
+        if (!block) continue;
+        bool frameset = block->tag() == MARKUP_NAME_FRAMESET;
+        FramesetDrag divider = {};
+        if (frameset) {
+            if (block != target || !native_frameset_divider(evcon, &divider)) continue;
+        } else {
+            Rect rect;
+            if (!scroll_resize_handle_rect(block, &rect)) continue;
+            RdtLogicalPoint local = view_geometry_block_viewport_to_local(block, {x, y},
+                scroll_state_resolve_view_geometry, nullptr);
+            if (!view_geometry_rect_contains_point(rect, {local.x - block->x, local.y - block->y})) continue;
+        }
         NativePointerCapture* capture = native_pointer_capture(block->doc, true);
         if (!capture) return false;
         capture->resize_target = capture->pending = dom_node_ref(block);
         capture->resize_active = true;
         capture->resize_start_x = x; capture->resize_start_y = y;
+        capture->divider = divider;
+        if (frameset) return true;
         bool border_box = block->block()->box_sizing == CSS_VALUE_BORDER_BOX;
         capture->resize_width = border_box ? block->width
             : layout_content_size_from_border_box(block, block->width, true);
@@ -9274,6 +9289,12 @@ static bool native_resize_move(EventContext* evcon, float x, float y) {
     DomElement* target = native_resize_target(capture);
     // a retired owner consumes the rest of this press without dereferencing it.
     if (!target) return true;
+    if (target->tag() == MARKUP_NAME_FRAMESET) {
+        // keep the original capture across child viewport reflows and cross-pane movement.
+        evcon->need_repaint |= layout_frameset_resize(lam::view_require_block(target), capture->divider,
+            x - capture->resize_start_x, y - capture->resize_start_y);
+        return true;
+    }
     Rect handle;
     if (!scroll_resize_handle_rect(lam::view_require_block(target), &handle)) {
         capture->resize_target = capture->pending = {};
@@ -12631,7 +12652,7 @@ static bool navigation_apply_fragment(UiContext* uicon, DomDocument* document,
 static bool navigation_commit_iframe_document(UiContext* uicon,
                                               DomElement* iframe,
                                               DomDocument* new_doc) {
-    if (!uicon || !iframe || iframe->tag() != MARKUP_NAME_IFRAME ||
+    if (!uicon || !view_is_document_frame(iframe) ||
         !iframe->doc || !iframe->doc->view_tree || !new_doc) {
         return false;
     }
@@ -12694,7 +12715,7 @@ static bool navigation_schedule_async_document(UiContext* uicon,
 static bool navigation_execute_iframe_target(UiContext* uicon,
                                              DomElement* iframe,
                                              const char* url) {
-    if (!uicon || !iframe || iframe->tag() != MARKUP_NAME_IFRAME ||
+    if (!uicon || !view_is_document_frame(iframe) ||
         !iframe->doc || !url || !url[0] ||
         !iframe->set_attribute("src", url)) return false;
     DomDocument* owner = iframe->doc;
@@ -13130,7 +13151,7 @@ bool radiant_execute_pending_navigation(UiContext* uicon, DomDocument* source) {
     char* owned_href = href ? mem_strdup(href, MEM_CAT_LAYOUT) : nullptr;
     RadiantNavigationTargetKind target_kind = request->target_kind;
     DomDocument* target_document = target_elem ? target_elem->doc : nullptr;
-    bool target_is_iframe = target_elem && target_elem->tag() == MARKUP_NAME_IFRAME;
+    bool target_is_iframe = view_is_document_frame(target_elem);
     bool target_is_root = target_elem && target_document &&
                           target_elem == target_document->root;
     DomDocument* destination_document = target_is_iframe && target_elem->embed
@@ -13807,6 +13828,32 @@ static void update_native_cursor(UiContext* uicon, CssEnum keyword,
     }
 }
 
+static NativePointerCapture* native_active_resize(DomDocument* doc) {
+    NativePointerCapture* capture = native_pointer_capture(doc, false);
+    if (capture && capture->resize_active) return capture;
+    // a press in a child records the live frame path on its ancestors.
+    if (!doc || !doc->active_frame_ref.address) return nullptr;
+    DomDocument* active = event_context_find_active_frame_document(doc, nullptr);
+    capture = native_pointer_capture(active, false);
+    return capture && capture->resize_active ? capture : nullptr;
+}
+
+static void target_mouse_event(EventContext* evcon, DomDocument* doc) {
+    if (evcon->event.type != RDT_EVENT_MOUSE_DOWN) {
+        // select the resize owner before entering a different frame's event scope.
+        // a detached owner still consumes the gesture through button release.
+        if (NativePointerCapture* resize = native_active_resize(doc)) {
+            evcon->target_document = resize->document;
+            evcon->iframe_container = dom_document_embedding_element(resize->document);
+            evcon->target = native_resize_target(resize);
+            return;
+        }
+    }
+    target_html_doc(evcon, doc->view_tree);
+    if (DomElement* captured = radiant_relative_mouse_target(evcon->ui_context)) evcon->target = captured;
+    if (!evcon->target) evcon->target = native_pointer_capture_target(doc);
+}
+
 static void handle_event_impl(UiContext* uicon, DomDocument* doc, RdtEvent* event,
                               DomDocument** completed_doc) {
     // host presentation keys use the same gate for native input and event replay.
@@ -13920,12 +13967,7 @@ static void handle_event_impl(UiContext* uicon, DomDocument* doc, RdtEvent* even
             update_dropdown_hover(&evcon, mouse_x, mouse_y);
             break;
         }
-        target_html_doc(&evcon, doc->view_tree);
-        if (DomElement* captured = radiant_relative_mouse_target(uicon)) evcon.target = captured;
-        // Capture must keep receiving pointermove even outside the document.
-        if (!evcon.target) {
-            evcon.target = native_pointer_capture_target(doc);
-        }
+        target_mouse_event(&evcon, doc);
         update_embedding_hover(&evcon, &document_scope);
         document_scope.activate_target(&evcon);
         event_log_hit_target(cascade_log, cascade_id, &evcon);
@@ -14383,6 +14425,11 @@ static void handle_event_impl(UiContext* uicon, DomDocument* doc, RdtEvent* even
             radiant_dispatch_behavior_pointer_drag(&evcon, captured);
         }
 
+        FramesetDrag divider = {};
+        if (native_frameset_divider(&evcon, &divider)) {
+            evcon.new_cursor = divider.line[0] ? CSS_VALUE_COL_RESIZE : CSS_VALUE_ROW_RESIZE;
+            evcon.new_cursor_images = nullptr;
+        }
         update_native_cursor(uicon, evcon.new_cursor, evcon.new_cursor_images);
         break;
     }
@@ -14390,9 +14437,7 @@ static void handle_event_impl(UiContext* uicon, DomDocument* doc, RdtEvent* even
         MouseButtonEvent* btn_event = &event->mouse_button;
         log_debug("Mouse button event (%.1f, %.1f)", btn_event->x, btn_event->y);
         mouse_x = btn_event->x;  mouse_y = btn_event->y; // changed to use btn_event's y
-        target_html_doc(&evcon, doc->view_tree);
-        if (DomElement* captured = radiant_relative_mouse_target(uicon)) evcon.target = captured;
-        if (!evcon.target) evcon.target = native_pointer_capture_target(doc);
+        target_mouse_event(&evcon, doc);
         document_scope.activate_target(&evcon);
         event_log_hit_target(cascade_log, cascade_id, &evcon);
         if (event->type == RDT_EVENT_MOUSE_DOWN) {
@@ -15055,7 +15100,7 @@ static void handle_event_impl(UiContext* uicon, DomDocument* doc, RdtEvent* even
                 if (up_prevented) evcon.default_prevented = true;
             }
 
-            NativePointerCapture* resize_capture = native_pointer_capture(doc, false);
+            NativePointerCapture* resize_capture = native_pointer_capture(event_context_target_document(&evcon), false);
             if (native_resize_end(resize_capture)) {
                 update_active_state(&evcon, evcon.target, false);
                 evcon.need_repaint = true;
@@ -15575,8 +15620,7 @@ static void handle_event_impl(UiContext* uicon, DomDocument* doc, RdtEvent* even
             radiant_audio_note_activation(event_context_target_document(&evcon));
 
         if (key_event->key == RDT_KEY_ESCAPE) {
-            NativePointerCapture* capture = native_pointer_capture(doc, false);
-            if (native_resize_end(capture)) {
+            if (native_resize_end(native_active_resize(doc))) {
                 evcon.need_repaint = true;
                 evcon.default_prevented = true;  // this press is spent: no host Escape
                 break;

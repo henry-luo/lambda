@@ -4,10 +4,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { SUITES, TARGETED_SUITES, parseArgs, parseGtestJson, divergence } from './run_js_parity.mjs';
 
-test('focused parity selects nine logical contracts in all three modes', () => {
+test('focused parity selects thirteen logical contracts in all three modes', () => {
   const opts = parseArgs(['--suite=targeted']);
   assert.deepEqual(opts.suites, Object.keys(TARGETED_SUITES));
-  assert.equal(opts.suites.reduce((count, key) => count + SUITES[key].cases.length, 0), 9);
+  assert.equal(opts.suites.reduce((count, key) => count + SUITES[key].cases.length, 0), 13);
   for (const key of opts.suites) assert.deepEqual(SUITES[key].modes, ['mir', 'ast', 'auto']);
   assert.deepEqual(SUITES.js.modes, ['mir', 'ast']);
   assert.deepEqual(SUITES.test262.modes, ['mir', 'ast']);

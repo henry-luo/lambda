@@ -43,7 +43,7 @@ Most of the execution work can be done and qualified **on macOS**, before touchi
 
 Excluded from phase 1:
 
-- `scene3d`, `cityscape`, `doom`: GPU content (§4.4) or heavy compute.
+- `scene3d`, `doom`: GPU content (§4.4) or heavy compute.
 - `finder`: uses JS.
 - `mail`, `readability`, `archive`: network.
 - `word`, `note`, `slides`: heavy text editing.

@@ -337,6 +337,17 @@ bool lambda_root_frame_begin_for(Context* runtime_context,
     return true;
 }
 
+bool lambda_side_root_contains_span(const void* span, size_t count) {
+    if (!count) return true;
+    Context* owner = (Context*)eval_context_tls_runtime();
+    if (!span || !owner || !owner->side_root_base || !owner->side_root_top) return false;
+    uintptr_t first = (uintptr_t)span;
+    uintptr_t top = (uintptr_t)owner->side_root_top;
+    // Bound by subtraction so a malicious count cannot wrap the end address.
+    return first >= (uintptr_t)owner->side_root_base && first <= top &&
+        first % sizeof(uint64_t) == 0 && count <= (top - first) / sizeof(uint64_t);
+}
+
 bool lambda_root_frame_begin(LambdaRootFrame* frame, size_t slot_count) {
     return lambda_root_frame_begin_for((Context*)eval_context_tls_runtime(),
         frame, slot_count);

@@ -84,6 +84,7 @@ struct JsSourceModuleRecord {
     Item import_meta;                 // lazily registered exact root, never an unowned scalar
     bool import_meta_registered;
     bool linking;
+    bool link_root;  // only this module owns the graph’s finalized MIR dump
     bool evaluation_on_stack;
     uint32_t evaluation_index;
     uint32_t evaluation_ancestor;

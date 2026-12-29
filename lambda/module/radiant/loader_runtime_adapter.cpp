@@ -20,7 +20,7 @@
 #include "../../runtime/lambda-root-frame.hpp"
 #include "../../runtime/heap_api.h"
 #include "../../js/js_runtime.h"
-#include "../../js/js_runtime_state.hpp"
+#include "../../js/js_context.hpp"
 #include "../../js/js_event_loop.h"
 #include "../../dom/dom.h"
 #include "../../dom/dom_events.h"
@@ -557,7 +557,7 @@ static void loader_release_dom(DomDocument* document) {
 }
 
 static void loader_cancel_timers(DomDocument* document, EvalContext* owner) {
-    if (!owner || !js_runtime_state_for(owner)) return;
+    if (!js_context_present(owner)) return;
     // A JS batch owns its loop, so abandon its timers without re-entering it.
     if (script_runner_js_batch_cleanup_unsafe()) js_event_loop_abandon_document_timers(document);
     else js_event_loop_cancel_document_timers(document);
@@ -565,14 +565,12 @@ static void loader_cancel_timers(DomDocument* document, EvalContext* owner) {
 
 static bool loader_prepare_cleanup(EvalContext* timer, EvalContext* state) {
     // Timer and state roots must be accessed through the correct evaluator.
-    return !(timer && js_runtime_state_for(timer) && !js_runtime_state_init(timer)) &&
-        !(state && (!eval_context_matches(state) ||
-            (js_runtime_state_for(state) && !js_runtime_state_init(state))));
+    return js_context_bind_if_present(timer) &&
+        (!state || (eval_context_matches(state) && js_context_bind_if_present(state)));
 }
 
 static bool loader_bind_owner(EvalContext* owner) {
-    return radiant_eval_context_switch(owner) &&
-        (!js_runtime_state_for(owner) || js_runtime_state_init(owner));
+    return radiant_eval_context_switch(owner) && js_context_bind_if_present(owner);
 }
 
 static EvalContext* loader_runtime_owner(Runtime* runtime) { return runtime_get_eval_context(runtime); }

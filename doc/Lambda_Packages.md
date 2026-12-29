@@ -69,7 +69,7 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 | `ui.blade` | `lambda.ui.blade` | Experimental, broad native theme | High-resolution fantasy materials, 64 components/subcomponents, inventory slots, abilities and 18 original vector icons; see [blade UI](Lambda_UI_Blade.md) | `lambda view test/ui/blade_gallery.ls` |
 | `chart` | `lambda.chart.chart`, `lambda.chart.vega`, `lambda.chart.wordcloud` | Library | Declarative SVG charts, scientific analysis and native 3D figures | No command of its own; `lambda render` and `lambda view` display a script whose result is a chart |
 | `map` | `lambda.map` | Library, initial offline subset | Native `<geomap>` viewports with typed GeoJSON, camera interaction, feature queries and vector export | `lambda render` and `lambda view` display a script whose result is a map |
-| `scene` | `lambda.scene` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading and animation, GLSL shader materials and GPU simulations; see [§27](#27-scene--native-scenes) | `lambda view` / `render` on a script; `lambda demo dreamhome` |
+| `scene` | `lambda.scene` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading and animation, GLSL shader materials and GPU simulations; see [§27](#27-scene--native-scenes) | `lambda view` / `render` on a script; `lambda demo scene` |
 | `scene.blender` | `lambda.scene.blender` | Headless modeling and Radiant preview | Blender 4.5-style mesh and scene authoring, evaluated modifier stacks and GLB export. See [Blender scene authoring](#blender-scene-authoring) | `lambda run` on an authoring script |
 | `scene3d.runtime` | `lambda.scene.runtime` | Initial native coordinator | Live scene play/pause, bounded fixed stepping, authored-state seek/reset, time scale and runtime snapshots; see [runtime controls](#live-runtime-controls) | Event handlers in `lambda view` |
 | `scene3d.viewer` | `lambda.scene.viewer` | Native macOS profile | Retained pointer, keyboard and toolbar camera controls over a Scene3D DOM node (**D9.5.6**) | Lambda Scene3D demo views |
@@ -1592,7 +1592,7 @@ A `.ls` script in these directories runs in the Lambda runtime test suite (`test
 | `ui.clay` | `test/lambda/ui_clay/`; native controls/collections/scopes in `test/ui/clay/` and the two galleries (`make test-ui-clay`) |
 | `ui.blade` | `test/lambda/ui_blade/`; native RPG/collection/scope/responsive fixtures in `test/ui/blade/` and two galleries (`make test-ui-blade`) |
 | `map` | `test/lambda/map/`; native rendering and input in `test/test_map_gtest.cpp`; PNG/SVG/PDF fixtures in `test/map/` (`make test-map`, `make test-map-export`) |
-| `scene3d` | `test/lambda/scene3d/`; native viewer/control and unit cases (`make test-scene3d`); Dreamhome model and UI replays in `test/demo/dreamhome/tests/` and `test/ui/dreamhome/` |
+| `scene3d` | `test/lambda/scene3d/`; native viewer/control and unit cases (`make test-scene3d`), including the [PBR camera replay](../test/scene3d/events/PbrOrbitRetainsGeometryEnvironmentAndShadows.json) |
 | `graph` | `test/lambda/graph/mermaid/`, `test/lambda/graph/graphviz/`, `test/lambda/graph/structurizr/`; `test/lambda/graph_layout*.ls` and `test/lambda/graph_transform_*.ls` |
 | `math` | `test/lambda/math/` |
 | `music` | `test/lambda/music/`; score fixtures and viewer example in `test/music/` |
@@ -4875,10 +4875,27 @@ See the
 
 Anisotropy, iridescence, dispersion, cascaded shadows, global illumination/SSAO and
 depth-dependent postprocessing remain follow-on scope. The
-[Dreamhome demo](../test/demo/dreamhome/README.md) combines the implemented
-PBR, room lighting and sun shadows. Its release frame measurement and
-remaining aggregate-gate failures are in the
-[implementation record](../vibe/impl/Radiant_Scene3d_PBR_Shadows.md#11-progress).
+[PBR orbit fixture](../test/scene3d/pbr-orbit.ls) uses `lambda.scene.viewer`
+to move the camera over a material grid lit by a room environment and a
+shadow-casting sun (**D9.5.6v2**). The Scene3D suite replays eight pointer
+moves and checks that the image changes while the projection, environment,
+shadow maps and GPU memory stay stable.
+
+For the optional 120-frame check, run this command from the checkout with a
+release build. Each frame must produce one snapshot without rebuilding the
+projection, environment or shadows. The runner writes frame and camera timings
+to `temp/pbr-orbit-metrics.json`.
+
+```sh
+LAMBDA_HEADLESS_GLFW_WINDOW=1 LAMBDA_SCENE3D_MEASURE_FRAMES=1 LAMBDA_EVENT_SIM_OUTPUT_DIR=temp \
+  ./lambda.exe view test/scene3d/pbr-orbit.ls --headless \
+  --event-file test/scene3d/events/PbrOrbitRetainsGeometryEnvironmentAndShadows.json
+```
+
+The [glTF comparison tool](../test/scene3d/oracle/gltf_samples.py) checks
+imported Khronos samples against Three.js. See the
+[implementation record](../vibe/impl/Radiant_Scene3d_PBR_Shadows.md#11-progress)
+for historical measurements and limits.
 
 ## 28. color — Pure color utilities
 

@@ -4,12 +4,11 @@ Run `./lambda.exe demo <name>` from the repository root, or `./lambda demo <name
 from an unpacked release. Each named demo uses the same viewer as `lambda view`.
 Run `lambda demo --list` for the catalog.
 
-With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an app store: a category sidebar beside a Discover page of featured apps and one shelf per category. A click starts that demo as its own `lambda demo <name>` process, so it opens in a window of its own; closing the index also closes the demos it started. The catalog and its categories are in `index.ls`; the tile art and app icons are in `demo_art.ls`. Most tiles show a screenshot of the app from `previews/`, which `sh test/demo/previews/capture.sh [name ...]` recaptures from the repository root; the games, the city film and the photo album stay live drawings. A new named demo needs an entry in `index.ls` and `demo_art.ls` (an icon hue and glyph, plus a capture line or a live drawing) as well as in `LAMBDA_DEMOS` (`lambda/main.cpp`). The document viewer's startup splash is still at `lmd/package/doc/doc_viewer.html`.
+With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an app store: a category sidebar beside a Discover page of featured apps and one shelf per category. A click starts that demo as its own `lambda demo <name>` process, so it opens in a window of its own; closing the index also closes the demos it started. The catalog and its categories are in `index.ls`; the tile art and app icons are in `demo_art.ls`. Most tiles show a screenshot of the app from `previews/`, which `sh test/demo/previews/capture.sh [name ...]` recaptures from the repository root; the games and the photo album stay live drawings. A new named demo needs an entry in `index.ls` and `demo_art.ls` (an icon hue and glyph, plus a capture line or a live drawing) as well as in `LAMBDA_DEMOS` (`lambda/main.cpp`). The document viewer's startup splash is still at `lmd/package/doc/doc_viewer.html`.
 
 | Name | Entry point | Guide |
 | --- | --- | --- |
 | `tetris` | `tetris/tetris.ls` | [Tetris](tetris/TETRIS.md) |
-| `marble-drop` | `marble-drop/marble-drop.ls` | [Marble Drop](marble-drop/README.md) |
 | `sentence-game` | `sentence-game/sentence-game.ls` | [Build Sentence](sentence-game/README.md) |
 | `superlambda` | `superlambda/superlambda.ls` | [Superlambda](superlambda/README.md) |
 | `doom` | `doom/doom.ls` | [DOOM](doom/README.md) |
@@ -24,10 +23,7 @@ With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an 
 | `finder` | `finder/finder.ls` | [Finder](finder/README.md) |
 | `note` | `note/note.ls` | [Notes](note/README.md) |
 | `scene3d` | `scene3d/index.html` | [Scene3D collection](scene3d/README.md) |
-| `aquarium` | `aquarium/aquarium.ls` | [Aquarium builder](aquarium/README.md) |
-| `hamster` | `hamster/hamster.ls` | [Hamlet hamster habitat studio](hamster/README.md) |
 | `chart` | `chart/index.html` | [Chart collection](chart/README.md) |
-| `cityscape` | `cityscape/cityscape.ls` | [The Rings of a City](cityscape/README.md) |
 | `photo-album` | `photo-album/photo-album.ls` | [Photo album](photo-album/README.md) |
 | `slides` | `slides/slides.ls` | [Slides](slides/README.md) |
 | `readability` | `readability/readability.ls` | [Reader View](readability/README.md) |
@@ -38,7 +34,6 @@ With no name, `lambda demo` opens the demo index (`index.ls`), laid out like an 
 | `soundflow` | `soundflow/soundflow.ls` | [Soundflow](soundflow/README.md) |
 | `greetings` | `greetings/greetings.ls` | [Greetings](greetings/README.md) |
 | `book` | `book/book.ls` | [Books](book/README.md) |
-| `dreamhome` | `dreamhome/dreamhome.ls` | [Dreamhome](dreamhome/README.md) |
 
 Paths in the table are relative to `test/demo/`. Viewer options follow the name:
 
@@ -61,13 +56,6 @@ also contains CellScope, Ringworld, Crystal garden, Observatory, and Shared Anim
 thirty-six procedural blocks with lane-keeping traffic, signals, pedestrians, stunt ramps,
 physics props and courier runs, in day, dusk and night looks. Open it with
 `./lambda.exe demo midtown`.
-
-[The Rings of a City](cityscape/README.md) rebuilds Chengdu inside the Third Ring
-Road from OpenStreetMap, then plays its history from 1250 BC to 2022 as one
-150-second native Scene3D clip. **♪ Sound** replays it with an original score composed in
-Lambda and played through the music package's SoundFont. Generate the model with
-`python3 -I test/demo/cityscape/_generate.py --fetch`, then open it with
-`./lambda.exe demo cityscape`.
 
 ## Reader View
 
@@ -94,10 +82,6 @@ Lambda and played through the music package's SoundFont. Generate the model with
 ## Greetings
 
 `./lambda.exe demo greetings` is a greeting card studio. Thirty-two designs for ten occasions give a front, an inside spread with a verse and a back; text in sixteen fonts, clip art drawn in Lambda, framed photos, papers, patterns and borders change any page. Badges identify animation, music and four pop-up designs. The right inspector offers six animation styles, five original tunes and layered pop-ups with colour and depth controls. The preview plays the effects and unfolds the paper layers as the card opens, and **Print & share** writes flat page images, print sheets, a print-ready PDF or an editable card file with its effect and pop-up choices. See [Greetings](greetings/README.md).
-
-## Dreamhome
-
-`./lambda.exe demo dreamhome` is a home planner in the spirit of Planner 5D and Sweet Home 3D. Draw walls and rooms on a floor plan, furnish them from a catalog of 49 pieces, and see the home in native 3D beside the plan: orbit over it with the walls cut away, or walk through it at eye height with the lamps lit for the evening. Plans export as PNG, PDF or SVG, the home as a glTF binary model or a `.mark` file. See [Dreamhome](dreamhome/README.md).
 
 ## Interactive Tetris
 

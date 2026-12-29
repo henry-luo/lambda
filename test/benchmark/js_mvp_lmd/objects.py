@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Release screen for MVP objects and Map; identical sources, checked outputs."""
 import argparse
+from kernel_oracles import OBJECTS as oracles
 import datetime
 import hashlib
 import json
@@ -55,9 +56,6 @@ record = {'metadata': {'started_at': datetime.datetime.now().astimezone().isofor
     'order': 'one untimed process per engine, then rotating engine order; every sample is a fresh process',
     'mir_definition': 'finalized pre-JIT instruction counts include cold/error paths; frame slots are emitter plans, not executed operation counts',
     'claim': 'cross-engine screen, not a causal before/after optimization result'}, 'rows': []}
-oracles = {'object_fields': 125000750000, 'object_growth': 1990000,
-    'object_retype': 4999950000, 'object_delete': 200030000,
-    'map_lookup': 120000000, 'map_iteration': 200000000}
 for name, expected in oracles.items():
     path = Path(__file__).parent / (name + '.js')
     source = path.read_text()

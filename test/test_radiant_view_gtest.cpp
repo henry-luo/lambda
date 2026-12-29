@@ -536,11 +536,8 @@ TEST(RadiantViewTest, DemoCommandListsNamesAndRejectsUnknownNames) {
         EXPECT_NE(strstr(output, "Usage: lambda demo [name] [view options]"), nullptr) << output;
         EXPECT_NE(strstr(output, "test/demo/tetris/tetris.ls"), nullptr) << output;
         EXPECT_NE(strstr(output, "test/demo/sync/sync.ls"), nullptr) << output;
-        EXPECT_NE(strstr(output, "test/demo/marble-drop/marble-drop.ls"), nullptr) << output;
         EXPECT_NE(strstr(output, "test/demo/sentence-game/sentence-game.ls"), nullptr) << output;
         EXPECT_NE(strstr(output, "test/demo/scene3d/index.html"), nullptr) << output;
-        EXPECT_NE(strstr(output, "test/demo/aquarium/aquarium.ls"), nullptr) << output;
-        EXPECT_NE(strstr(output, "test/demo/hamster/hamster.ls"), nullptr) << output;
         EXPECT_EQ(strstr(output, "asset-gallery"), nullptr) << output;
         EXPECT_EQ(strstr(output, "three-gallery"), nullptr) << output;
         EXPECT_EQ(strstr(output, "cellscope"), nullptr) << output;
@@ -587,11 +584,8 @@ TEST(RadiantViewTest, DemoCommandLaunchesCatalogAndPreservesViewerOptions) {
         // with no name, `lambda demo` opens the demo index (test/demo/index.ls).
         {nullptr, "#demo-index .card[data-demo=tetris]"},
         {"tetris", "#tetris[data-mode=ready]"},
-        {"marble-drop", "#marble-drop[data-level='1']"},
         {"superlambda", "#superlambda[data-mode=ready]"},
         {"scene", ".scene3d-index .demo-tile"},
-        {"aquarium", "#aquarium #tank-scene"},
-        {"hamster", "#hamster #cage-scene"},
         {"sheet", "#sheet-grid"},
         {"readability", "#readability-demo[data-mode=original] #page-frame"},
         {"chart", ".demo-tile"},

@@ -186,7 +186,7 @@ Item mvp_lmd_proxy_property(Item owner, Item name, Item input, Item actual_recei
         update.flags |= JS_PD_HAS_ENUMERABLE | JS_PD_HAS_CONFIGURABLE;
     }
     bool protected_update = (update.flags & JS_PD_HAS_CONFIGURABLE) && !js_pd_is_configurable(&update);
-    if (!mvp_lmd_descriptor_compatible(extensible.item == ITEM_TRUE, &update, exists ? &current : NULL) ||
+    if (!js_descriptor_compatible(extensible.item == ITEM_TRUE, &update, exists ? &current : NULL, mvp_lmd_same_value) ||
             (protected_update && (!exists || js_pd_is_configurable(&current))) ||
             (exists && !js_pd_is_configurable(&current) && js_pd_is_data(&current) && (current.flags & JS_PD_WRITABLE) &&
                 (update.flags & JS_PD_HAS_WRITABLE) && !(update.flags & JS_PD_WRITABLE)))

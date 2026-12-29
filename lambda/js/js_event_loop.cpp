@@ -1106,10 +1106,17 @@ extern "C" int js_event_loop_advance_virtual_time(double delta_ms, int frame_ste
     return virtual_clock_advance(delta_ms, frame_steps, 0);
 }
 
-static uv_loop_t* js_timer_get_loop(const char* name) {
-    uv_loop_t *loop = lambda_uv_loop();
-    if (!loop) {
-        log_error("event_loop: uv loop not initialized for %s", name);
+static uv_loop_t* js_timer_get_loop(const char* name, bool numeric_handle = false) {
+    uv_loop_t* loop = lambda_uv_loop();
+    // an observer or other host task can precede the first guest timer in a lazy realm.
+    // initialize only libuv here so jobs already queued in this turn survive.
+    if (!loop || numeric_handle) {
+        if (!loop && lambda_uv_init() == 0) loop = lambda_uv_loop();
+        if (!loop) {
+            log_error("event_loop: uv loop unavailable for %s", name);
+            return NULL;
+        }
+        lambda_uv_set_microtask_drain(js_microtask_flush);
     }
     return loop;
 }
@@ -1204,14 +1211,8 @@ extern "C" Item js_schedule_timer(Item callback, Item delay, Item args_array,
         if (item_is_error(converted)) return converted;
         delay_root.set(lambda_item_adopt_scalar_home(converted, &delay_home));
     }
-    // lazy host scheduling must preserve Promise jobs already queued in this turn.
-    if (numeric_handle) {
-        if (!lambda_uv_loop() && lambda_uv_init() != 0) return ItemError;
-        lambda_uv_set_microtask_drain(js_microtask_flush);
-    }
-    uv_loop_t *loop = js_timer_get_loop(
-        is_interval ? "setInterval" : "setTimeout");
-    if (!loop) return ItemNull;
+    uv_loop_t* loop = js_timer_get_loop(is_interval ? "setInterval" : "setTimeout", numeric_handle);
+    if (!loop) return ItemError;
 
     uint64_t ms = normalize_timer_delay(delay_root.get());
     if (is_interval && !numeric_handle && ms < 1) ms = 1;
@@ -1235,16 +1236,11 @@ extern "C" Item js_schedule_timer(Item callback, Item delay, Item args_array,
         is_interval ? ms : 0, "Timeout", 7, numeric_handle);
 }
 
-#define JS_TIMER_FORWARD(name, args, has_args, interval) \
+#define JS_TIMER_FORWARD(name, interval) \
 extern "C" Item name(Item callback, Item delay) { \
-    return js_schedule_timer(callback, delay, args, has_args, interval, false); \
+    return js_schedule_timer(callback, delay, ItemNull, false, interval, false); \
 }
-#define JS_TIMER_FORWARD_ARGS(name, interval) \
-extern "C" Item name(Item callback, Item delay, Item args_array) { \
-    return js_schedule_timer(callback, delay, args_array, true, interval, false); \
-}
-JS_TIMER_FORWARD(js_setTimeout, ItemNull, false, false)
-JS_TIMER_FORWARD_ARGS(js_setTimeout_args, false)
+JS_TIMER_FORWARD(js_setTimeout, false)
 
 static Item js_setImmediate_impl(Item callback, Item args_array, bool has_args) {
     if (!js_is_callable(callback)) {
@@ -1298,9 +1294,7 @@ extern "C" Item js_pack_args_span(Item* values, int count) {
     return output.get();
 }
 
-JS_TIMER_FORWARD(js_setInterval, ItemNull, false, true)
-JS_TIMER_FORWARD_ARGS(js_setInterval_args, true)
-#undef JS_TIMER_FORWARD_ARGS
+JS_TIMER_FORWARD(js_setInterval, true)
 #undef JS_TIMER_FORWARD
 
 // =============================================================================
@@ -1569,6 +1563,18 @@ extern "C" void js_event_loop_attach_lambda_scheduler(void) {
             runtime_set_scheduler(runtime, context->scheduler);
         }
     }
+}
+
+extern "C" bool js_event_loop_in_callback(void) {
+    return js_active_runtime_state && js_runtime_state.event_loop &&
+        js_runtime_state.event_loop->callback_running;
+}
+
+extern "C" bool js_event_loop_begin_script_turn(bool outermost) {
+    if (!outermost || !js_active_runtime_state || js_runtime_state.event_loop->callback_running ||
+            js_runtime_state.execution.module_load_depth) return false;
+    js_event_loop_init();
+    return true;
 }
 
 extern "C" void js_event_loop_init(void) {
@@ -2209,6 +2215,15 @@ extern "C" int js_event_loop_drain(void) {
     return js_event_loop_drain_impl(false);
 }
 
+extern "C" Item js_microtask_checkpoint_result(void) {
+    // A bounded queue pass can leave more jobs in this same checkpoint.
+    do {
+        Item status = js_microtask_flush_result();
+        if (item_is_error(status)) return status;
+    } while (js_microtask_pending_count() > 0);
+    return ItemNull;
+}
+
 extern "C" Item js_event_loop_drain_result(bool keep_intervals) {
     if (!js_active_runtime_state) return ItemNull;
     RootFrame roots(1);
@@ -2226,20 +2241,15 @@ extern "C" Item js_event_loop_drain_result(bool keep_intervals) {
     return error.get();
 }
 
-extern "C" void js_event_loop_drain_script_turn(bool has_dom_document,
-                                                  bool drain_timers) {
-    // nested source evaluation belongs to its callback's task; draining here
-    // can re-enter or close the active timer before script load dispatch.
-    if (dom_is_host_driven_loop() ||
-            (js_active_runtime_state && js_runtime_state.event_loop->callback_running)) {
-        js_microtask_flush();
-        return;
+extern "C" Item js_event_loop_drain_script_turn(bool has_dom_document, bool drain_timers) {
+    // A host callback owns its timers. A one-shot page also owns rendering.
+    if (dom_is_host_driven_loop() || js_event_loop_in_callback()) {
+        return js_microtask_checkpoint_result();
     }
-
-    if (drain_timers) {
-        if (has_dom_document) dom_commit_headless_layout();
-        js_event_loop_drain();
-    }
+    if (drain_timers && has_dom_document) dom_commit_headless_layout();
+    RootFrame roots(1);
+    if (!roots.valid()) return ItemError;
+    Rooted<Item> status(roots, drain_timers ? js_event_loop_drain_result(false) : ItemNull);
     if (has_dom_document && !(auto_close_mode && !auto_close_after_load)) {
         // headless documents have no native frame clock; flush queued rAF work
         // before the transient script realm is torn down. Page-load batches
@@ -2247,4 +2257,5 @@ extern "C" void js_event_loop_drain_script_turn(bool has_dom_document,
         // before recurring animations consume rendering opportunities.
         js_animation_frame_drain(64);
     }
+    return status.get();
 }

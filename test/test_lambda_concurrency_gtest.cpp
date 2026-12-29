@@ -3658,8 +3658,8 @@ TEST_F(LambdaConcurrencyRuntime, TaskPollFaultCompletesWithDurableStaticResult) 
     ASSERT_EQ(get_type_id(second_result), LMD_TYPE_ERROR);
     EXPECT_EQ(it2err(second_result)->code, ERR_STACK_OVERFLOW);
     EXPECT_TRUE(it2err(second_result)->is_static);
-    // The second landing reuses the TLS handoff record, but it cannot alter
-    // the first completed task's own static result.
+    // both tasks fault in one evaluator, but their results must remain independent.
+    EXPECT_NE(it2err(first_result), it2err(second_result));
     EXPECT_EQ(it2err(first_result)->code, ERR_STACK_OVERFLOW);
     EXPECT_EQ(lambda_recovery_frame_current(), nullptr);
 }

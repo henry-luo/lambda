@@ -4,6 +4,7 @@
 #include "../js_host_hooks.h"
 #include "lambda/input/input.hpp"
 #include "../../runtime/lambda-root-frame.hpp"
+#include "../../runtime/collection_runtime.hpp"
 #include "../../runtime/lambda-error.h"
 #include "lambda/core/lambda-decimal.hpp"
 #include "../../runtime/ast-core.hpp"
@@ -13,11 +14,7 @@
 #include "lib/mem.h"
 
 extern "C" int64_t mvp_lmd_truthy(Item value) {
-    TypeId type = get_type_id(value);
-    if (type == LMD_TYPE_INT || type == LMD_TYPE_FLOAT) return it2d(value) != 0 && !isnan(it2d(value));
-    if (type == LMD_TYPE_UNDEFINED) return false;
-    if (type == LMD_TYPE_DECIMAL) return !bigint_is_zero(value);
-    return is_truthy(value) == BOOL_TRUE;
+    return js_is_truthy(value);
 }
 
 extern "C" Item mvp_lmd_fail(int64_t kind, int64_t site, const char* detail) {
@@ -41,125 +38,6 @@ extern "C" Item mvp_lmd_fail(int64_t kind, int64_t site, const char* detail) {
     snprintf(message, sizeof(message), "%s at byte %lld", messages[kind], (long long)site);
     LambdaError* error = err_create_heap(codes[kind], detail ? detail : message, &location);
     return error ? err2it(error) : Item{.item = ITEM_ERROR};
-}
-
-static bool number_whitespace(uint16_t c) {
-    return c == 0x20 || (c >= 9 && c <= 13) || c == 0xa0 || c == 0xfeff ||
-        c == 0x1680 || (c >= 0x2000 && c <= 0x200a) || c == 0x2028 ||
-        c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000;
-}
-
-static int radix_digit(unsigned char c) {
-    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 :
-        c >= 'A' && c <= 'Z' ? c - 'A' + 10 : 36;
-}
-static double parse_radix_digits(const char* text, size_t length, int radix) {
-    if (!length) return NAN;
-    if (radix & (radix - 1)) {
-        double result = 0;
-        for (size_t i = 0; i < length; i++) {
-            int digit = radix_digit((unsigned char)text[i]);
-            if (digit >= radix) return NAN;
-            result = result * radix + digit;
-        }
-        return result;
-    }
-    int width = 0;
-    for (int base = radix; base > 1; base >>= 1) width++;
-    uint64_t significant_bits = 0, prefix = 0;
-    bool sticky = false;
-    for (size_t i = 0; i < length; i++) {
-        int digit = radix_digit((unsigned char)text[i]);
-        if (digit >= radix) return NAN;
-        for (int bit = width - 1; bit >= 0; bit--) {
-            bool one = (digit >> bit) & 1;
-            if (!significant_bits && !one) continue;
-            if (significant_bits < 54) prefix = (prefix << 1) | one;
-            else sticky |= one;
-            significant_bits++;
-        }
-    }
-    if (significant_bits <= 53) return (double)prefix;
-    uint64_t mantissa = prefix >> 1;
-    if ((prefix & 1) && (sticky || (mantissa & 1))) mantissa++;
-    return significant_bits > 1024 ? INFINITY : ldexp((double)mantissa, (int)significant_bits - 53);
-}
-
-extern "C" double mvp_lmd_parse_integer(String* string, int64_t radix) {
-    if (radix && (radix < 2 || radix > 36)) return NAN;
-    Utf16Iterator iter = {(const unsigned char*)string->chars, string->len, 0, -1};
-    uint16_t unit; size_t start = 0;
-    while (utf16_iterator_next(&iter, &unit) && number_whitespace(unit)) start = iter.pos;
-    const char* text = string->chars + start;
-    size_t length = string->len - start, first = 0;
-    bool negative = length && text[0] == '-';
-    if (length && (text[0] == '+' || text[0] == '-')) first++;
-    if ((!radix || radix == 16) && length - first >= 2 && text[first] == '0' &&
-            (text[first + 1] == 'x' || text[first + 1] == 'X')) { first += 2; radix = 16; }
-    if (!radix) radix = 10;
-    size_t end = first;
-    while (end < length && radix_digit((unsigned char)text[end]) < radix) end++;
-    if (end == first) return NAN;
-    double result;
-    if (radix == 10) {
-        if (!str_to_double(text + first, end - first, &result, NULL)) return NAN;
-    } else result = parse_radix_digits(text + first, end - first, (int)radix);
-    return negative ? -result : result;
-}
-
-void mvp_lmd_numeric_string_span(String* string, const char** bytes, size_t* length) {
-    Utf16Iterator iter = {(const unsigned char*)string->chars, string->len, 0, -1};
-    int64_t start = -1, end = 0;
-    uint16_t unit;
-    while (true) {
-        int64_t before = iter.pos;
-        if (!utf16_iterator_next(&iter, &unit)) break;
-        if (!number_whitespace(unit)) {
-            if (start < 0) start = before;
-            end = iter.pos;
-        }
-    }
-    *bytes = string->chars + (start < 0 ? 0 : start);
-    *length = start < 0 ? 0 : (size_t)(end - start);
-}
-extern "C" double mvp_lmd_parse_number(String* string, int64_t prefix) {
-    const char* s; size_t n;
-    mvp_lmd_numeric_string_span(string, &s, &n);
-    if (!n) return prefix ? NAN : 0.0;
-    size_t i = 0;
-    if (s[i] == '+' || s[i] == '-') i++;
-    if ((prefix ? n - i >= 8 : n - i == 8) && memcmp(s + i, "Infinity", 8) == 0)
-        return s[0] == '-' ? -INFINITY : INFINITY;
-    if (!prefix && i == 0 && n >= 2 && s[0] == '0') {
-        int radix = s[1] == 'x' || s[1] == 'X' ? 16 :
-            s[1] == 'o' || s[1] == 'O' ? 8 : s[1] == 'b' || s[1] == 'B' ? 2 : 0;
-        if (radix) {
-            return parse_radix_digits(s + 2, n - 2, radix);
-        }
-    }
-    size_t digits = 0;
-    while (i < n && s[i] >= '0' && s[i] <= '9') { i++; digits++; }
-    if (i < n && s[i] == '.') {
-        i++;
-        while (i < n && s[i] >= '0' && s[i] <= '9') { i++; digits++; }
-    }
-    if (!digits) return NAN;
-    if (i < n && (s[i] == 'e' || s[i] == 'E')) {
-        size_t before_exponent = i;
-        i++;
-        if (i < n && (s[i] == '+' || s[i] == '-')) i++;
-        size_t exponent = i;
-        while (i < n && s[i] >= '0' && s[i] <= '9') i++;
-        if (i == exponent) { if (!prefix) return NAN; i = before_exponent; }
-    }
-    if (!prefix && i != n) return NAN;
-    double result;
-    return str_to_double(s, prefix ? i : n, &result, NULL) ? result : NAN;
-}
-
-// preserve the common coercion ABI; prefix parsing shares the same scanner.
-extern "C" double mvp_lmd_string_to_number(String* string) {
-    return mvp_lmd_parse_number(string, 0);
 }
 
 extern "C" Item mvp_lmd_number_to_radix_string(double value, double radix) {
@@ -189,11 +67,8 @@ extern "C" Item mvp_lmd_number_to_string(double value) {
         if (digit) return Item{.item = s2it(digit)};
     }
     char buffer[64];
-    const char* text = buffer;
-    if (isnan(value)) text = "NaN";
-    else if (isinf(value)) text = value < 0 ? "-Infinity" : "Infinity";
-    else lambda_finite_double_to_shortest(value, buffer, sizeof(buffer));
-    String* string = heap_strcpy(text, strlen(text));
+    js_double_to_string(value, buffer, sizeof(buffer));
+    String* string = heap_strcpy(buffer, strlen(buffer));
     return string ? Item{.item = s2it(string)} : mvp_lmd_fail(LMD_MVP_MEMORY, 0);
 }
 
@@ -219,7 +94,7 @@ extern "C" Item mvp_lmd_primitive_to_number(Item value, int64_t explicit_number)
     }
     if (type == LMD_TYPE_INT || type == LMD_TYPE_FLOAT) return value;
     if (type == LMD_TYPE_DECIMAL) return explicit_number ? push_d(bigint_to_double(value)) : mvp_lmd_fail(LMD_MVP_TYPE, 0);
-    if (type == LMD_TYPE_STRING) return push_d(mvp_lmd_string_to_number(value.get_string()));
+    if (type == LMD_TYPE_STRING) return push_d(js_string_to_number(value.get_string()));
     if (type == LMD_TYPE_NULL) return Item{.item = i2it(0)};
     if (type == LMD_TYPE_BOOL) return Item{.item = i2it(value.bool_val)};
     if (type == LMD_TYPE_UNDEFINED) return push_d(NAN);
@@ -554,70 +429,21 @@ extern "C" int64_t mvp_lmd_string_key(String* s, int64_t typed) {
     if (s->len == 6 && memcmp(s->chars, "length", 6) == 0) return -1;
     if (typed) {
         if (s->len == 4 && memcmp(s->chars, "fill", 4) == 0) return -4;
-        if (s->len == 2 && memcmp(s->chars, "-0", 2) == 0) return -3;
-        double value = mvp_lmd_string_to_number(s);
-        char buffer[64];
-        const char* canonical = buffer;
-        if (isnan(value)) canonical = "NaN";
-        else if (isinf(value)) canonical = value < 0 ? "-Infinity" : "Infinity";
-        else lambda_finite_double_to_shortest(value, buffer, sizeof(buffer));
-        if (s->len != strlen(canonical) || memcmp(s->chars, canonical, s->len)) return -2;
+        double value;
+        bool negative_zero;
+        if (!js_ta_key_canonical_numeric(Item{.item = s2it(s)}, &value, &negative_zero)) return -2;
+        if (negative_zero) return -3;
         // canonical but invalid indices must not become ordinary named properties.
         return value >= 0 && value <= INT53_MAX && value == trunc(value) ? (int64_t)value : -3;
     }
-    if (!s->len || s->len > 10 || (s->len > 1 && s->chars[0] == '0')) return -2;
-    uint64_t index = 0;
-    for (uint32_t i = 0; i < s->len; i++) {
-        unsigned char c = (unsigned char)s->chars[i];
-        if (c < '0' || c > '9') return -2;
-        index = index * 10 + c - '0';
-    }
-    return index < UINT32_MAX ? (int64_t)index : -2;
+    uint32_t index;
+    return js_property_name_to_array_index(s->chars, (int)s->len, &index) ? (int64_t)index : -2;
 }
 
-// keep scalar snapshots, stack checks and roots off immediate in-capacity stores.
-__attribute__((noinline))
-static Item array_store_owned(Item owner, uint32_t index, Item value) {
-    RootFrame roots(2);
-    if (!roots.valid()) return Item{.item = ITEM_ERROR};
-    // growth may relocate the source array's scalar tail as well as the destination.
-    uint64_t home = 0;
-    Rooted<Item> a(roots, owner), v(roots, lambda_item_adopt_scalar_home(value, &home));
-    Array* array = (Array*)a.get().item;
-    bool wide = lambda_item_uses_scalar_home(value);
-    if (wide && array->extra > 2 * array->length) {
-        // retyping retires homes; a shared owned copy bounds tail storage with amortized linear work.
-        Item packed = fn_slice(a.get(), Item{.item = i2it(0)}, Item{.item = i2it(array->length)});
-        if (item_is_error(packed)) return packed;
-        array = a.get().array;
-        array->items = packed.array->items;
-        array->capacity = packed.array->capacity;
-        array->extra = packed.array->extra;
-    }
-    int64_t end_offset = 0;
-    if (wide && index < (uint64_t)array->length) {
-        Item previous = array->items[index];
-        if (lambda_item_uses_scalar_home(previous)) {
-            uintptr_t pointer = previous.double_ptr;
-            uintptr_t end = (uintptr_t)(array->items + array->capacity);
-            uintptr_t start = (uintptr_t)(array->items + array->capacity - array->extra);
-            // reverse and shared copies move elements independently of their owned scalar homes.
-            if (pointer >= start && pointer < end && (end - pointer) % sizeof(Item) == 0)
-                end_offset = (end - pointer) / sizeof(Item);
-        }
-    }
-    bool append_home = wide && !end_offset;
-    int64_t growth = index >= (uint64_t)array->length ? (int64_t)index + 1 - array->length : 0;
-    if (!array_reserve_append_slots(array, append_home + growth))
-        return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
-    array = (Array*)a.get().item;
-    for (int64_t i = array->length; i < index; i++) array->items[i].item = ITEM_JS_DELETED_SENTINEL;
-    if (append_home) end_offset = ++array->extra;
-    Item stored = wide ? lambda_item_adopt_scalar_home(v.get(),
-        (uint64_t*)&array->items[array->capacity - end_offset]) : v.get();
-    array->items[index] = stored;
-    if (index >= array->length) array->length = (int64_t)index + 1;
-    return stored;
+static inline Item store_dense_element(Array* array, uint32_t index, Item value) {
+    const Item hole = {.item = ITEM_JS_DELETED_SENTINEL};
+    if (!array_store_boxed(array, index, value, &hole)) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
+    return array->items[index];
 }
 
 extern "C" Item mvp_lmd_array_store(Item owner, uint32_t index, Item value) {
@@ -626,10 +452,7 @@ extern "C" Item mvp_lmd_array_store(Item owner, uint32_t index, Item value) {
     // existing dense slots and an append within capacity require no density scan.
     if (!sparse && index <= (uint64_t)immediate->length &&
             index < (uint64_t)(immediate->capacity - immediate->extra)) {
-        if (lambda_item_uses_scalar_home(value)) return array_store_owned(owner, index, value);
-        immediate->items[index] = value;
-        if (index == immediate->length) immediate->length++;
-        return value;
+        return store_dense_element(immediate, index, value);
     }
     if (sparse ||
             js_array_should_store_sparse_for_index(owner.array, index)) {
@@ -647,5 +470,5 @@ extern "C" Item mvp_lmd_array_store(Item owner, uint32_t index, Item value) {
         js_array_try_promote_sparse_dense(held.get(), true);
         return lambda_item_uses_scalar_home(item.get()) ? push_d(it2d(item.get())) : item.get();
     }
-    return array_store_owned(owner, index, value);
+    return store_dense_element(owner.array, index, value);
 }

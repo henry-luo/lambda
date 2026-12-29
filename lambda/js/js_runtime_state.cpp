@@ -2,8 +2,7 @@
 #include "js_object_meta.h"
 #include "lambda/core/js_well_known_names.h"
 #include "js_exec_profile.h"
-#include "mir/js_mir.h"
-#include "mir/js_mir_runtime.h"
+#include "js_realm.hpp"
 #include "../runtime/lambda-error.h"
 #include "../runtime/lambda-stack.h"
 #include "../runtime/runtime-state.h"
@@ -114,43 +113,38 @@ static const ActivationAmbientHook js_ambient_hook = {
 extern "C" void js_runtime_owned_cache_destroy_context(JsRuntimeState* state);
 extern "C" void js_runtime_prototype_snapshot_destroy_context(JsRuntimeState* state);
 extern "C" void js_runtime_regex_cache_destroy_context(JsRuntimeState* state);
-extern "C" void js_iterator_proto_cache_reset(void);
 extern "C" void js_history_reset(void);
 extern "C" void js_xhr_reset(void);
 extern void js_compile_recovery_state_destroy_context(JsRuntimeState* state);
 
-static void js_reset_cached_realm_objects(void) {
-    // Cached realm objects all point into the batch heap and must be invalidated together.
+static void js_reset_promise_jobs() {
+    js_runtime_state.promises.pending_count = 0;
+    js_runtime_state.promises.live_count = 0;
+    js_runtime_state.promises.peak_live_count = 0;
+    js_runtime_state.promises.domain_current = (Item){0};
+    root_vector_clear(&js_runtime_state.promises.domain_stack);
+    if (js_runtime_state.async_hooks) {
+        js_runtime_state.async_hooks->root_resource = (Item){0};
+        js_runtime_state.async_hooks->current_resource = (Item){0};
+        js_runtime_state.async_hooks->next_id = 2;
+        root_vector_clear(&js_runtime_state.async_hooks->hooks);
+        root_vector_clear(&js_runtime_state.async_hooks->pending_destroy_resources);
+    }
+}
+
+static void js_reset_cached_realm_objects() {
     js_canvas_cleanup();
-    js_reset_math_object();
-    js_reset_json_object();
-    js_reset_intl_object();
-    js_reset_console_object();
-    js_reset_reflect_object();
-    js_reset_atomics_object();
-    js_reset_262_object();
-    js_reset_css_namespace_object();
-    js_reset_proto_key();
+    // The singleton, iterator and host namespace slots form the transient
+    // prefix. Never allocate a lazy slot to clear it during teardown.
+    js_realm_slots_clear_transient(&js_runtime_state.realm_slots);
+    js_262_agent_reset_state();
     js_reset_template_registry();
-    js_iterator_proto_cache_reset();
     js_symbol_registry_batch_reset();
     js_func_cache_reset();
-    js_deep_batch_reset();
+    js_reset_promise_jobs();
     js_reset_constructor_prototypes();
 }
 
-static void js_reset_core_module_caches(void) {
-    // node-core's Buffer caches its namespace and prototype in these host realm
-    // slots; they must not survive a Jube reset.
-    static const JsRealmSlotId buffer_slots[] = {JS_REALM_SLOT_BUFFER_NAMESPACE,
-        JS_REALM_SLOT_BUFFER_PROTOTYPE};
-    for (JsRealmSlotId slot : buffer_slots) {
-        Item* value = js_realm_slot_existing(&js_runtime_state.realm_slots, slot);
-        if (value) *value = (Item){0};
-    }
-    js_fetch_reset();
-    js_history_reset();
-}
 extern "C" void dom_window_dialog_reset(void);
 extern "C" void js_fetch_apply_bootstrap_base_path(void);
 extern "C" void js_atomics_destroy_context(JsRuntimeState* state);
@@ -838,6 +832,14 @@ bool js_runtime_state_init(EvalContext* runtime_context) {
     return true;
 }
 
+bool js_context_present(EvalContext* owner) {
+    return js_runtime_state_for(owner) != NULL;
+}
+
+bool js_context_has_input(EvalContext* owner) {
+    return js_runtime_state_thread_matches(owner) && js_input;
+}
+
 bool js_runtime_state_thread_matches(const EvalContext* runtime_context) {
     JsRuntimeState* state = js_runtime_state_for((EvalContext*)runtime_context);
     return runtime_context && eval_context_matches(runtime_context) &&
@@ -1446,8 +1448,7 @@ extern "C" Item js_error_lane_payload(Item lane) {
     if (error && !error->type) {
         // shared MVP helpers return generic error carriers; native catch must
         // materialize the current realm's Error before exposing its Map lane.
-        MvpLmdLibraryState* library = mvp_lmd_program_library();
-        if (library && library->errors) return mvp_lmd_caught_value(library, lane);
+        return mvp_lmd_realm_caught_error(lane);
     }
     return error ? js_error_as_object(error) : lane;
 }
@@ -1509,29 +1510,36 @@ extern "C" Item js_throw_const_assign(NameId name_id, int name_len) {
     return js_throw_named_error_text("TypeError", buf);
 }
 
-// forward declaration for js_batch_reset (defined near the module runtime)
-// forward declaration for array custom prototype check
-// forward declarations for module namespace cache resets
-extern "C" void js_iterator_proto_cache_reset(void);
-extern "C" void js_cjs_metadata_reset(void);
-extern "C" void js_proto_snapshot_invalidate(void);
-extern "C" void js_process_reset_listeners(void);
+static void js_reset_module_bindings(bool full_reset) {
+    // Namespace descriptors own the JS publication. Drop them before the
+    // provider roots or CommonJS metadata can outlive their module slab.
+    module_registry_cleanup_for_runtime(context->runtime);
+    js_module_cache_reset(full_reset);
+    js_cjs_metadata_reset();
+}
+
+static void js_assert_batch_runtime_state_clear(const char* reason, Input* expected_input);
 
 static void js_batch_reset_runtime_caches(const char* reason, bool full_reset) {
     // Both reset modes must clear the same exception-bearing roots; leaving a
     // promise callback or assertion hook behind leaks the prior ERROR lane.
+    js_reset_module_bindings(full_reset);
     js_eval_state_assert_clear(&js_runtime_state.eval, reason);
+    // Signal recovery can abandon a module load without unwinding its scope.
+    js_runtime_state.execution.module_load_depth = 0;
     js_reset_transient_call_state();
     js_decimal_number_egress_warning_reset();
     // Hot batches retain one heap/input arena across tests. Preserve its Input
     // owner while clearing transient heap-bound state so the intrinsic
     // prototype snapshot can restore mutations in that same realm; full heap
     // teardown must leave the pointer cleared (D7.2.2).
-    Input* retained_input = js_input;
+    Input* retained_input = full_reset ? NULL : js_input;
     // batch realms cannot retain the preceding job's weak targets or cleanup records.
     js_weak_state_destroy(&js_runtime_state);
-    js_reset_heap_bound_runtime_state(full_reset);
-    if (!full_reset) js_input = retained_input;
+    js_cached_object_proto = NULL;
+    js_resolving_object_proto = false;
+    js_private_field_initializing = false;
+    if (full_reset) js_release_input_resources();
     js_reset_cached_realm_objects();
     // A partial hot reset restores the same constructor/prototype snapshot;
     // clearing catalog callables here would lazily create a second
@@ -1550,7 +1558,8 @@ static void js_batch_reset_runtime_caches(const char* reason, bool full_reset) {
     js_event_loop_init();
     js_process_reset_listeners();
     js_strict_mode = false;
-    js_reset_core_module_caches();
+    js_fetch_reset();
+    js_history_reset();
     if (full_reset) {
         js_array_runtime_items_cleanup_all();
         js_array_immortal_props_cleanup_all();
@@ -1563,12 +1572,7 @@ static void js_batch_reset_runtime_caches(const char* reason, bool full_reset) {
         js_realm_slots_clear_transient(&js_runtime_state.realm_slots);
     }
     js_root_vector_reset_all();
-    // Stacks outside the fixed realm catalog keep the same named reset on both
-    // the full and the checkpoint path (super-this and with are cleared by
-    // the transient-call and globals resets above).
-    root_vector_clear(&js_runtime_state.promises.domain_stack);
-    js_cjs_metadata_reset();
-    js_assert_batch_runtime_state_clear(reason, true);
+    js_assert_batch_runtime_state_clear(reason, retained_input);
 }
 
 extern "C" void js_batch_reset() {
@@ -1586,12 +1590,6 @@ extern "C" void js_batch_reset() {
     js_runtime_state.batch_preamble_var_count = 0;
     // reset module variable table and active pointer
     js_reset_module_vars();
-    // clear module registry (cached namespace_obj / mir_ctx are invalid after heap reset)
-    module_registry_cleanup_for_runtime(context ? context->runtime : NULL);
-    // clear JS module cache (specifier String* pointers become dangling after heap reset)
-    js_module_cache_reset(true);
-    // clear CommonJS metadata (filenames/modules are heap Items from the prior script)
-    js_cjs_metadata_reset();
     js_batch_reset_runtime_caches("js_batch_reset pre-cleanup", true);
     mvp_lmd_runtime_reset();
 }
@@ -1639,10 +1637,6 @@ extern "C" void js_batch_reset_to(int checkpoint_var_count) {
     // reset strict mode — prevents strict-mode test from poisoning subsequent non-strict tests
     js_strict_mode = false;
     // clear module registry (frees strdup/calloc per registered module)
-    module_registry_cleanup_for_runtime(context ? context->runtime : NULL);
-    // clear JS module cache counter
-    js_module_cache_reset(false);
-    js_cjs_metadata_reset();
     js_batch_reset_runtime_caches("js_batch_reset_to pre-cleanup", false);
 }
 JS_FORWARD_ITEM(js_new_error, (Item message), js_new_error_with_stack, (message, (Item){.item = ITEM_JS_UNDEFINED}))
@@ -2161,15 +2155,7 @@ static void js_release_input_resources() {
     js_input = NULL;
 }
 
-void js_reset_heap_bound_runtime_state(bool full_reset) {
-    js_cached_object_proto = NULL;
-    js_resolving_object_proto = false;
-    js_private_field_initializing = false;
-    if (full_reset) js_release_input_resources();
-    else js_input = NULL;
-}
-
-void js_assert_batch_runtime_state_clear(const char* reset_name, bool include_heap_bound) {
+static void js_assert_batch_runtime_state_clear(const char* reset_name, Input* expected_input) {
     int leak_count = 0;
     const char* name = reset_name ? reset_name : "js_batch_reset";
 
@@ -2205,7 +2191,7 @@ void js_assert_batch_runtime_state_clear(const char* reset_name, bool include_he
         log_error("js-batch-state: %s left pending arguments state strict=%d callee=%lld",
             name, js_pending_args_is_strict, (long long)js_pending_args_callee.item);
     }
-    if (include_heap_bound) {
+    {
         if (js_cached_object_proto) {
             leak_count++;
             log_error("js-batch-state: %s left cached Object.prototype ptr=%p", name, (void*)js_cached_object_proto);
@@ -2218,9 +2204,9 @@ void js_assert_batch_runtime_state_clear(const char* reset_name, bool include_he
             leak_count++;
             log_error("js-batch-state: %s left private-field init flag enabled", name);
         }
-        if (js_input) {
+        if (js_input != expected_input) {
             leak_count++;
-            log_error("js-batch-state: %s left Input context ptr=%p", name, (void*)js_input);
+            log_error("js-batch-state: %s Input owner=%p expected=%p", name, (void*)js_input, (void*)expected_input);
         }
     }
 

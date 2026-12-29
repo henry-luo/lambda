@@ -29,7 +29,7 @@
 #include "../../dom/realm/dom_realm.h"
 #include "../../js/js_runtime.h"
 #include "../../js/js_runtime_state.hpp"
-#include "../../js/js_transpiler.hpp"
+#include "../../js/js_execution.hpp"
 #include "../../js/js_host_hooks.h"
 #include "../../dom/dom_xhr.h"
 #include "../../runtime/transpiler.hpp"
@@ -701,18 +701,144 @@ static char* load_script_content(const char* resolved_path, bool is_http,
                                  DocumentScriptPhaseTiming* timing) {
     char* content = nullptr;
     if (!is_http && resolved_path && strcmp(resolved_path, "builtin:wpt-testharness.js") == 0) {
-        // Layout snapshots avoid the full harness, but must run synchronous
-        // fixture setup exactly as the browser reference extractor does.
-        return mem_strdup(
-            "window.test=window.test||function(callback){if(typeof callback==='function')callback();};\n"
-            "window.async_test=window.async_test||function(){var t={done:function(){},step_func:function(fn){var self=this;return function(){return fn.apply(self,arguments);};},step_func_done:function(fn){var self=this;return function(){var result=fn.apply(self,arguments);t.done();return result;};}};return t;};\n"
-            "window.promise_test=window.promise_test||function(){};\n"
-            "window.assert_true=window.assert_true||function(){};\n"
-            "window.assert_false=window.assert_false||function(){};\n"
-            "window.assert_equals=window.assert_equals||function(){};\n"
-            // inheritance setup uses inequality before restoring its temporary display values.
-            "window.assert_not_equals=window.assert_not_equals||function(actual,unexpected,description){if(Object.is(actual,unexpected))throw new Error(description||'assert_not_equals: values must differ');};\n",
-            MEM_CAT_JS_RUNTIME);
+        // layout snapshots collect explicit WPT setup and completion without a report DOM.
+        return mem_strdup(R"JS((function() {
+    if (window.setup) return;
+    const tests = [], callbacks = [];
+    let configured = false, loaded = false, explicit = false, finished = false;
+    let active = 0, sequence;
+
+    function finish() {
+        if (finished) return;
+        setup.waitingForDone = explicit || active !== 0;
+        if (!loaded || setup.waitingForDone) return;
+        finished = true;
+        for (const callback of callbacks) callback(tests);
+    }
+
+    function check(valid, description) {
+        if (!valid) throw new Error(description || 'WPT assertion failed');
+    }
+
+    function configure() {
+        if (configured) return;
+        configured = true;
+        loaded = document.readyState === 'complete';
+        if (!loaded) window.addEventListener('load', function() { loaded = true; finish(); });
+        window.assert_true = (v, d) => check(v === true, d);
+        window.assert_false = (v, d) => check(v === false, d);
+        window.assert_equals = (a, b, d) => check(Object.is(a, b), d);
+        window.assert_greater_than_equal = (a, b, d) => check(a >= b, d);
+        window.assert_approx_equals = (a, b, e, d) => check(Math.abs(a - b) <= e, d);
+    }
+
+    function setup(callback, options) {
+        if (arguments.length === 1 && typeof callback !== 'function') options = callback;
+        configure();
+        if (options && options.explicit_done) {
+            explicit = true;
+            setup.waitingForDone = true;
+        }
+        if (typeof callback === 'function') callback();
+    }
+    window.setup = setup;
+    window.done = function() { explicit = false; finish(); };
+    window.add_completion_callback = function(callback) {
+        configure();
+        if (finished) callback(tests);
+        else callbacks.push(callback);
+    };
+
+    function start(name, promiseTest) {
+        const t = {name:name, status:0, message:null};
+        const cleanups = [];
+        let ended = false;
+        tests.push(t);
+        active++;
+        setup.waitingForDone = true;
+        function report(error) {
+            t.status = 1;
+            t.message = String(error);
+            console.error('WPT assertion failed', name, t.message);
+        }
+        function complete() {
+            active--;
+            finish();
+        }
+        t.add_cleanup = callback => { cleanups.push(callback); };
+        t.done = function() {
+            if (ended) return;
+            ended = true;
+            // restore fixture state even on assertion failure. Only promise tests can defer cleanup.
+            const pending = [];
+            for (const cleanup of cleanups) {
+                try {
+                    const value = cleanup();
+                    if (value === undefined) continue;
+                    if (promiseTest && value && typeof value.then === 'function')
+                        pending.push(Promise.resolve(value).then(undefined, report));
+                    else report('invalid WPT cleanup result');
+                } catch (error) { report(error); }
+            }
+            if (pending.length) return Promise.all(pending).then(complete);
+            complete();
+        };
+        t.fail = function(error) {
+            if (ended) return;
+            report(error);
+            return t.done();
+        };
+        function wrap(fn, last) {
+            return function(...args) {
+                if (ended) return;
+                try {
+                    const value = fn.apply(this, args);
+                    if (last) t.done();
+                    return value;
+                } catch (e) { t.fail(e); }
+            };
+        }
+        t.step_func = fn => wrap(fn, false);
+        t.step_func_done = fn => wrap(fn || noop, true);
+        t.step = fn => t.step_func(fn).call(t, t);
+        return t;
+    }
+
+    // without setup the snapshot host only runs synchronous fixture construction.
+    const noop = function() {};
+    window.test = window.test || function(callback, name) {
+        if (!configured) { if (typeof callback === 'function') callback(); return; }
+        const t = start(name);
+        t.step(callback);
+        t.done();
+    };
+    window.async_test = window.async_test || function(callback, name) {
+        if (!configured) {
+            const t = {done:noop};
+            t.step_func = fn => function(...args) { return fn.apply(t, args); };
+            t.step_func_done = fn => function(...args) {
+                const value = fn.apply(this, args);
+                t.done();
+                return value;
+            };
+            return t;
+        }
+        const hasCallback = typeof callback === 'function';
+        const t = start(hasCallback ? name : callback);
+        if (hasCallback) t.step(callback);
+        return t;
+    };
+    window.promise_test = window.promise_test || function(callback, name) {
+        if (!configured) return;
+        const t = start(name, true);
+        if (!sequence) sequence = Promise.resolve();
+        sequence = sequence.then(() => callback(t)).then(t.done, t.fail);
+    };
+    window.assert_true = window.assert_true || noop;
+    window.assert_false = window.assert_false || noop;
+    window.assert_equals = window.assert_equals || noop;
+    window.assert_not_equals = window.assert_not_equals || ((a, b, d) => check(!Object.is(a, b), d));
+})();)JS", MEM_CAT_JS_RUNTIME);
     }
     if (!is_http && resolved_path && strcmp(resolved_path, "builtin:wpt-testharnessreport.js") == 0) {
         return mem_strdup("", MEM_CAT_JS_RUNTIME);
@@ -2544,7 +2670,7 @@ static int script_runner_load_block_timeout_ms(NetworkResourceManager* mgr) {
 static bool script_runner_find_embedded_navigation(DomNode* node, void* context) {
     if (!node->is_element()) return true;
     DomElement* element = node->as_element();
-    if (element->tag() == MARKUP_NAME_IFRAME ||
+    if (view_is_document_frame(element) ||
         (element->tag() == MARKUP_NAME_OBJECT && element->get_attribute("data")))
         *(bool*)context = true;
     return true;
@@ -2868,8 +2994,21 @@ static void collect_document_import_maps(Element* element,Input* input,ArrayBuil
     }
 }
 
+struct DocumentSnapshotWait {
+    DomDocument* document;
+    bool testharness;
+};
+
 static int document_snapshot_ready_predicate(void* user) {
-    return document_snapshot_is_ready((const DomDocument*)user);
+    auto* wait = static_cast<DocumentSnapshotWait*>(user);
+    if (!document_snapshot_is_ready(wait->document)) return 0;
+    if (!wait->testharness) return 1;
+    // explicit_done is a script readiness signal. Keep it out of the rendered DOM.
+    RootFrame roots(1);
+    Rooted<Item> setup(roots, js_get_key_default(js_get_global_this(), js_name_item("setup")));
+    if (get_type_id(setup.get()) != LMD_TYPE_FUNC) return 1;
+    Item pending = js_get_key_default(setup.get(), js_name_item("waitingForDone"));
+    return get_type_id(pending) != LMD_TYPE_BOOL || !it2b(pending);
 }
 
 static bool document_pending_navigation_leaves_current_document(DomDocument* document) {
@@ -3184,17 +3323,19 @@ extern "C" void execute_document_scripts_profiled(Element* html_root, DomDocumen
             log_info("execute_document_scripts: microtasks flushed; timers deferred to host/navigation");
         } else {
             // readiness must finish before the ordinary snapshot drain closes pending timers.
-            if (dom_doc->js.auto_close_event_loop && !document_snapshot_is_ready(dom_doc)) {
+            DocumentSnapshotWait wait = {dom_doc, script_tasks.testharness_seen};
+            if (dom_doc->js.auto_close_event_loop && !document_snapshot_ready_predicate(&wait)) {
                 // explicit readiness can require more frames than the ordinary snapshot sample.
                 RuntimeExecutionScope execution_scope(document_context);
-                // the WPT capture protocol signals the first committed frame before awaiting readiness.
-                if (dom_ensure_geometry_snapshot(dom_doc)) {
+                // only reftests request the TestRendered event before releasing their barrier.
+                bool reftest_wait = !document_snapshot_is_ready(dom_doc);
+                if (dom_ensure_geometry_snapshot(dom_doc) && reftest_wait) {
                     RootFrame roots(2);
                     Rooted<Item> target(roots, dom_wrap_element(dom_doc->root));
                     Rooted<Item> event(roots, js_create_event("TestRendered", true, false));
                     dom_dispatch_event(target.get(), event.get());
                 }
-                int settled = js_event_loop_wait_until(document_snapshot_ready_predicate, dom_doc,
+                int settled = js_event_loop_wait_until(document_snapshot_ready_predicate, &wait,
                     radiant_script_exec_timeout_ms(watchdog_source_len));
                 if (settled < 0) {
                     log_error("script snapshot readiness: explicit wait remains pending after bounded drain");

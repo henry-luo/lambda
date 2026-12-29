@@ -16,16 +16,8 @@ let DEMOS = [
      blurb: "Dashboards, 3D surfaces and graphs, all live."},
     {name: "scene", title: "Scene3D", cat: "science", sub: "Interactive 3D",
      blurb: "Cells, dominoes, planets and robots in native 3D."},
-    {name: "aquarium", title: "Aquarium", cat: "design", sub: "Aquascape studio",
-     blurb: "Build a living tank with fish, plants, rocks and driftwood."},
-    {name: "hamster", title: "Hamlet", cat: "games", sub: "Hamster habitat studio",
-     blurb: "Build a modular home and raise a few tiny virtual neighbors."},
-    {name: "cityscape", title: "The Rings of a City", cat: "media", sub: "Live 3D film",
-     blurb: "3,000 years of Chengdu in one live 3D film."},
     {name: "tetris", title: "Tetris", cat: "games", sub: "Arcade classic",
      blurb: "The falling-block classic, with Auto Play."},
-    {name: "marble-drop", title: "Marble Drop", cat: "games", sub: "Mechanical puzzles",
-     blurb: "Sixteen brass machines, curious devices, and a way home."},
     {name: "superlambda", title: "Superlambda", cat: "games", sub: "Platformer",
      blurb: "Run, jump and stomp to the flag in a red λ cap."},
     {name: "doom", title: "DOOM", cat: "games", sub: "3D shooter",
@@ -50,8 +42,6 @@ let DEMOS = [
      blurb: "Paint with pen pressure and tilt, MyPaint brushes and smudging."},
     {name: "greetings", title: "Greetings", cat: "design", sub: "Card designer",
      blurb: "Design a greeting card, preview it open, print and fold."},
-    {name: "dreamhome", title: "Dreamhome", cat: "design", sub: "Home planner",
-     blurb: "Draw rooms, furnish them, then walk through your home in 3D."},
     {name: "word", title: "Word", cat: "productivity", sub: "Word processor",
      blurb: "A word processor with ribbon, tables and equations."},
     {name: "sheet", title: "Sheet", cat: "productivity", sub: "Spreadsheets",
@@ -84,16 +74,16 @@ let DEMOS = [
 
 // the store's sidebar, in order; each key is also its glyph in mod_demo_art
 let CATEGORIES = [
-    {key: "games", title: "Games", blurb: "Arcade classics, brass puzzle machines, a word game, a city to drive and a cove to fish, all native."},
+    {key: "games", title: "Games", blurb: "Arcade classics, a word game, a city to drive and a cove to fish, all native."},
     {key: "productivity", title: "Productivity", blurb: "Write, plan and present in full editors."},
     {key: "photography", title: "Photography", blurb: "Browse a library, grade a photo, stack layers."},
-    {key: "design", title: "Design", blurb: "Illustrations, paintings, diagrams, greeting cards and homes, ready to share or walk through."},
+    {key: "design", title: "Design", blurb: "Draw diagrams, sketch, paint and design greeting cards."},
     {key: "science", title: "Data & Science", blurb: "Charts, graphs and interactive 3D worlds."},
-    {key: "media", title: "Books & Media", blurb: "Classics to read, scores that play, an instrument you draw, and a city's history as a 3D film."},
+    {key: "media", title: "Books & Media", blurb: "Classics to read, scores that play and an instrument you draw."},
     {key: "utilities", title: "Utilities", blurb: "Files, mail and the web, kept tidy."}
 ]
 // Discover leads with these, then shows a one-row shelf per category
-let FEATURED = ["marble-drop", "scene"]
+let FEATURED = ["midtown", "scene"]
 let SHELF = 3
 
 fn demo_of(key) => [for (d in DEMOS where d.name == key) d][0]

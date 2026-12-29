@@ -30,8 +30,7 @@ and film playback.
 **Related records:** [Finder demo](Lambda_Demo_Finder.md) (viewport-windowed
 rows and the thumbnail scheduler this demo reuses),
 [slide package](Lambda_Pkg_Slides.md) and its [public reference](../doc/Lambda_Slide.md),
-[cityscape README](../test/demo/cityscape/README.md) (fetch-script and
-soundtrack precedent), and the image API in
+and the image API in
 [Lambda_Sys_Func.md](../doc/Lambda_Sys_Func.md) (`load`, `save`,
 `image_process`, `radiant.image_job`).
 
@@ -136,8 +135,8 @@ order, so a rerun with the same configuration picks the same files.
 
 ### 2.3 Download and layout
 
-The preparation command follows the cityscape precedent. It is a Python script
-that uses only the standard library and runs isolated:
+The preparation command is a Python script that uses only the standard library
+and runs isolated:
 
 ```sh
 python3 -I test/demo/photo-album/_fetch.py             # download the pinned selection
@@ -385,8 +384,8 @@ player's seek API cannot drive a continuous scrubber, the gap is fixed in the
 slide package, not worked around in the demo (§5, G4).
 
 **Soundtrack.** An optional score is composed in Lambda and played through the
-`lambda.music` package's SoundFont, as the cityscape film does. The tempo is
-fixed, so shot boundaries align to beats. Audible output follows D11.3.1. Tests
+`lambda.music` package's SoundFont. The tempo is fixed, so shot boundaries
+align to beats. Audible output follows D11.3.1. Tests
 run with the offline audio output.
 
 *As built (M5):* motion uses `keyframes` on each photo; a chapter card's tile
@@ -394,8 +393,7 @@ run with the offline audio output.
 plays in an embedded player with `controls: false`, driven by `slide_command`
 events; the film bar reads the player's published deck clock (G4). The score is
 `mod_score.ls`, composed from the film plan at 120 BPM so every shot starts on a
-beat; the MIDI event helpers it shares with cityscape live in
-`test/demo/midi.ls`.
+beat; the MIDI event helpers it shares with Superlambda live in `test/demo/midi.ls`.
 
 **Video files.** Exporting an MP4 or WebM file is out of scope; the slide
 package also excludes video export. A deterministic frame sequence through the
@@ -515,7 +513,7 @@ acquisition stays in `pn` code (S12.4.1v3).
 | `mod_deck.ls` | Slideshow plan and deck generation, the postcard frame, source resolution for an embedded player, and deck file names (pure) |
 | `photo-album.css` | Visual design, the book's paper and cover textures, collage frames |
 | `_fetch.py`, `_thumbs.ls` | Corpus preparation (§2) |
-| `mod_score.ls` | Film soundtrack composed from the film plan; event helpers from `test/demo/midi.ls`, shared with cityscape |
+| `mod_score.ls` | Film soundtrack composed from the film plan; event helpers from `test/demo/midi.ls`, shared with Superlambda |
 | `world-outline.json` | The coarse hand-drawn land outline Places draws offline (G6) |
 
 The demo is registered in the demo table in `lambda/main.cpp` and listed in

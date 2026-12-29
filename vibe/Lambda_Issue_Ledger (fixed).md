@@ -26,6 +26,54 @@ file base and embedded hosts unchanged. A headless GLB render from Homer
 passed with both absolute and relative input paths. The split host snapshot
 test covers the fallback and the two existing overrides.
 
+<a id="pdf-column-fragments"></a>
+
+## PDF export fills the gutter between column fragments — 2026-12-29
+
+**Fixed (D9.1.3v2 / D10.1.10).** The [PDF walker](../lambda/module/radiant/radiant_pdf_walk.cpp)
+painted the enclosing rectangle of a block split across columns. In the
+first [M50](impl/Radiant_Impl_CSS_Ruby_WPT.md#m50) control the PDF
+covered 11,520 pixels with cyan. Chromium, PNG and SVG covered 8,800.
+The direct rectangle path now handles at most one fragment. For several
+fragments, the walker uses Radiant's shared vector paint operations.
+The same PDF now covers 8,800 pixels and leaves the gutter clear.
+
+The [export test](../test/test_pdf_render_visual_gtest.cpp)
+`ColumnFragmentBackgroundLeavesGutterAndUnusedSpaceClear` checks both
+plain and bordered blocks at two pixel densities. The corresponding
+[Radiant change](<Radiant_Issue_Ledger (fixed).md#ri-382>) slices the
+visible borders. This defect affected output independently of the
+[RI-367](Radiant_Issue_Ledger.md#ri-367) geometry comparisons.
+
+<a id="layout-wpt-setup"></a>
+
+## Local layout scripts stop on WPT setup — 2026-12-28
+
+**Fixed (D9.5.6v2 / D10.1.7).** Both layout executables returned a tree
+after `ReferenceError: setup` in `wpt-css-ruby/css-ruby/line-spacing.html`.
+The [local host](../lambda/module/radiant/script_runner.cpp) now runs
+setup callbacks and waits for explicit completion and pending steps within
+the existing readiness bound. The fixture creates all 12 blocks and matches
+fresh Chromium geometry. All five `LocalWptSetup*` regressions and both
+`ExplicitSnapshotReadiness*` controls pass. See
+[M37](impl/Radiant_Impl_CSS_Ruby_WPT.md#m37) for the 18 sizing pages that
+reach later script states and the independent browser comparisons.
+
+<a id="dom-adoption-journal"></a>
+
+## Source mutation records outlive the provisional iframe document — 2026-12-28
+
+**Fixed (D5.5.1 / D5.5.3 / D9.5.6v2).** The standalone
+`ruby-dynamic-removal-004-crash` test crashed intermittently in
+`dom_node_release_live`. The script host released a provisional iframe
+document before the source journal released its pins on the adopted nodes.
+The main document now retains a cache-owned destination through its existing
+document resources. The [host regression](../test/test_radiant_document_gtest.cpp)
+checks two moves into one destination. It failed before the repair and
+passes now. All 100 consecutive standalone loads completed. The remaining
+geometry difference is tracked in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+See [M36](impl/Radiant_Impl_CSS_Ruby_WPT.md#m36).
+
 <a id="radiant-duplicate-check-split-roots"></a>
 
 ## Radiant duplicate check uses pre-split source paths — 2026-12-23

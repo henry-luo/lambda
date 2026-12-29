@@ -18,7 +18,6 @@
 #include "js_runtime.h"
 #include "js_regexp_compile.h"
 #include "lib/log.h"
-#include "lib/utf.h"
 #include "lib/arraylist.h"
 #include "lib/strbuf.h"
 #include <cstring>
@@ -232,50 +231,6 @@ static void check_private_identifier_valid(EarlyErrorCtx* ctx, JsAstNode* node, 
     }
 }
 
-// ---- unicode escape normalization ------------------------------------------
-// Resolve \uXXXX and \u{XXXX} escapes in an identifier name.
-// Returns true if the name contains escapes and normalized differs from raw.
-// The normalized result is written to `out` (caller must provide >=512 bytes).
-
-static bool normalize_unicode_escapes(const char* src, int src_len, char* out, int out_size) {
-    bool has_escapes = false;
-    int oi = 0;
-    for (int i = 0; i < src_len && oi < out_size - 1; ) {
-        if (src[i] == '\\' && i + 1 < src_len && src[i+1] == 'u') {
-            has_escapes = true;
-            i += 2; // skip \u
-            unsigned int codepoint = 0;
-            if (i < src_len && src[i] == '{') {
-                i++; // skip {
-                while (i < src_len && src[i] != '}') {
-                    char c = src[i++];
-                    codepoint <<= 4;
-                    if (c >= '0' && c <= '9') codepoint |= (c - '0');
-                    else if (c >= 'a' && c <= 'f') codepoint |= (c - 'a' + 10);
-                    else if (c >= 'A' && c <= 'F') codepoint |= (c - 'A' + 10);
-                }
-                if (i < src_len && src[i] == '}') i++; // skip }
-            } else {
-                // \uXXXX — exactly 4 hex digits
-                for (int j = 0; j < 4 && i < src_len; j++, i++) {
-                    char c = src[i];
-                    codepoint <<= 4;
-                    if (c >= '0' && c <= '9') codepoint |= (c - '0');
-                    else if (c >= 'a' && c <= 'f') codepoint |= (c - 'a' + 10);
-                    else if (c >= 'A' && c <= 'F') codepoint |= (c - 'A' + 10);
-                }
-            }
-            // encode as UTF-8
-            if (oi + 4 < out_size)
-                oi += (int)utf8_encode(codepoint, out + oi);
-        } else {
-            out[oi++] = src[i++];
-        }
-    }
-    out[oi] = '\0';
-    return has_escapes;
-}
-
 // ---- Phase 1: assignment target validation ---------------------------------
 
 // Check whether an expression node is a valid simple assignment target.
@@ -392,8 +347,7 @@ static void check_update_target(EarlyErrorCtx* ctx, JsAstNode* node) {
 // ---- Phase 2: reserved word as identifier ----------------------------------
 
 // Check raw source text for unicode escapes in identifiers that resolve
-// to reserved words. Tree-sitter resolves escapes in its AST, so the
-// identifier name may be "break" when the source was "br\u0065ak".
+// to reserved words. the lexer validates escapes and construction interns the decoded name.
 static void check_identifier_reserved(EarlyErrorCtx* ctx, JsAstNode* node,
         bool binding_position) {
     if (!node || node->node_type != AST_NODE_IDENT) return;
@@ -427,38 +381,14 @@ static void check_identifier_reserved(EarlyErrorCtx* ctx, JsAstNode* node,
         }
     }
 
-    // check via raw source text for unicode-escaped reserved words
-    uint32_t start = node->source_span.start_byte;
-    uint32_t end = node->source_span.end_byte;
-    if (end > start && ctx->tp->source) {
-        int slen = (int)(end - start);
-        const char* raw = ctx->tp->source + start;
-        // only check if it contains a backslash (escape sequence)
-        bool has_backslash = false;
-        for (int i = 0; i < slen; i++) {
-            if (raw[i] == '\\') { has_backslash = true; break; }
-        }
-        if (has_backslash) {
-            char normalized[512];
-            bool reserved_hit = false;
-            bool contextual_hit = false;
-            bool normalized_ok = normalize_unicode_escapes(raw, slen, normalized, sizeof(normalized));
-            if (normalized_ok) {
-                reserved_hit = is_reserved_word(normalized, ctx->in_strict);
-                contextual_hit = !reserved_hit &&
-                    (strcmp(normalized, "await") == 0 || strcmp(normalized, "yield") == 0);
-            }
-            if (normalized_ok) {
-                if (reserved_hit) {
-                    ee_error(ctx, node, "'%s' (via unicode escape) is a reserved word", normalized);
-                }
-                // strictness reserves yield, but await references/labels require an async or module context.
-                else if (contextual_hit && (binding_position || (strcmp(normalized, "await") == 0
-                        ? ctx->in_async || ctx->tp->is_es_module : ctx->in_generator || ctx->in_strict))) {
-                    ee_error(ctx, node, "'%s' may not contain escape sequences", normalized);
-                }
-            }
-        }
+    // contextual bindings still need the token's spelling. imported names
+    // may have only a declaration location, represented by an empty span.
+    SourceSpan span = node->source_span;
+    if (binding_position && ctx->tp->source && span.end_byte > span.start_byte &&
+            span.end_byte <= ctx->tp->source_length &&
+            (strcmp(name, "await") == 0 || strcmp(name, "yield") == 0) &&
+            memchr(ctx->tp->source + span.start_byte, '\\', span.end_byte - span.start_byte)) {
+        ee_error(ctx, node, "'%s' may not contain escape sequences", name);
     }
 }
 
@@ -485,43 +415,27 @@ static void check_pattern_rest(EarlyErrorCtx* ctx, JsAstNode* items,
 
 // ---- Phase 5: strict mode --------------------------------------------------
 
-// v17: check if a function has non-simple parameters (defaults, rest, destructuring)
-static bool has_non_simple_params(JsFunctionNode* func) {
-    return js_ast_collect_parameter_facts(func ? func->params : NULL)
-        .has_non_simple_params;
-}
-
-// v17: "use strict" in function with non-simple params is SyntaxError
-static void check_strict_non_simple(EarlyErrorCtx* ctx, JsFunctionNode* func) {
-    if (!func->body) return;
-    if (!func->has_use_strict_directive) return;
-    if (has_non_simple_params(func)) {
-        ee_error(ctx, (JsAstNode*)func,
-            "Illegal 'use strict' directive in function with non-simple parameter list");
+static void check_parameter_rules(EarlyErrorCtx* ctx, JsFunctionNode* func,
+        JsIdentifierNode* duplicate) {
+    const JsAstFunctionFacts& facts = func->js_facts;
+    if (func->has_use_strict_directive) {
+        if (func->body && facts.has_non_simple_params) {
+            ee_error(ctx, (JsAstNode*)func,
+                "Illegal 'use strict' directive in function with non-simple parameter list");
+        }
+        ctx->in_strict = true;
     }
-}
-
-static void check_duplicate_params(EarlyErrorCtx* ctx, JsFunctionNode* func) {
-    // in strict mode or with default/rest/destructuring params, duplicate params are illegal
-    if (!func->params) return;
-
-    JsAstParameterFacts facts = js_ast_collect_parameter_facts(func->params);
-
     if (!ctx->in_strict && !facts.has_non_simple_params) return; // sloppy mode with simple params allows dupes
 
-    if (facts.has_duplicate_param_names && facts.first_duplicate_param &&
-            facts.first_duplicate_param->name) {
-        ee_error(ctx, (JsAstNode*)facts.first_duplicate_param,
+    if (duplicate && duplicate->name) {
+        ee_error(ctx, (JsAstNode*)duplicate,
             "Duplicate parameter name '%s' not allowed",
-            facts.first_duplicate_param->name->chars);
+            duplicate->name->chars);
     }
 }
 
 static void check_binding_pattern_reserved(EarlyErrorCtx* ctx, JsAstNode* node,
-    bool lexical_binding = false);
-
-static void check_binding_pattern_reserved(EarlyErrorCtx* ctx, JsAstNode* node,
-        bool lexical_binding) {
+        bool lexical_binding = false) {
     if (!node) return;
     if (node->node_type == AST_NODE_IDENT) {
         String* name = ((JsIdentifierNode*)node)->name;
@@ -641,17 +555,12 @@ static void walk_function_for_early_errors(EarlyErrorCtx* ctx, JsFunctionNode* f
     bool was_static = ctx->in_static_init;
     int was_function_scope = ctx->names.function_scope;
 
+    JsIdentifierNode* duplicate = js_ast_analyze_definition(fn);
     if (fn->node_type != AST_NODE_ARROW_FUNC) {
-        JsAstFunctionFacts facts = js_ast_collect_function_facts(NULL, fn->body);
-        bool super_call = facts.has_direct_super_call || facts.has_lexical_super_call;
+        const JsAstFunctionFacts& facts = fn->js_facts;
+        bool super_call = facts.has_direct_super_call || facts.has_lexical_super_call ||
+            facts.has_parameter_super_call;
         bool super_property = (facts.observations & JS_AST_OBSERVES_SUPER_PROPERTY) != 0;
-        // parameter roots need their own direct-body observation; the shared
-        // collector otherwise reserves direct-super placement for the body.
-        for (JsAstNode* param = fn->params; param; param = param->next) {
-            JsAstFunctionFacts parameter = js_ast_collect_function_facts(NULL, param);
-            super_call |= parameter.has_direct_super_call || parameter.has_lexical_super_call;
-            super_property |= (parameter.observations & JS_AST_OBSERVES_SUPER_PROPERTY) != 0;
-        }
         if (super_call && !derived_constructor)
             ee_error(ctx, (JsAstNode*)fn, "SuperCall requires a derived constructor");
         if (super_property && !method)
@@ -668,10 +577,7 @@ static void walk_function_for_early_errors(EarlyErrorCtx* ctx, JsFunctionNode* f
         ctx->in_static_init = false;
     }
 
-    // v17: "use strict" with non-simple params is SyntaxError
-    check_strict_non_simple(ctx, fn);
-    if (fn->has_use_strict_directive) ctx->in_strict = true;
-    check_duplicate_params(ctx, fn);
+    check_parameter_rules(ctx, fn, duplicate);
     check_function_name_reserved(ctx, fn);
 
     ctx->in_formal_parameters = true;

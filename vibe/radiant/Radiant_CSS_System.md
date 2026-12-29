@@ -1,5 +1,23 @@
 # Lambda CSS System
 
+## CSS conformance
+
+**D10.1.10** (2026-12-29) governs CSS decisions across Lambda, the input
+library and Radiant. Apply an explicit CSS requirement even when Chromium
+does something different. If CSS permits several outcomes or leaves a
+detail unspecified, use Chromium's behavior unless it conflicts with an
+existing Lambda or Radiant design or ruling. In that case preserve the
+existing decision. Ownership stays with the provider under **D9.1.3v2**.
+
+Identify the relevant specification section and check its scope. For a
+gap, reproduce the behavior in Chromium and check the applicable design
+records. A browser that ignores a declaration can produce a different box
+tree. Compare equivalent boxes before inferring how the browser lays them
+out. Keep observed differences visible in the comparison results.
+
+See [text wrapping across bidi scopes](Radiant_Design_Font_Text.md#ft-23)
+for an application of this rule.
+
 ## Overview
 
 The Lambda CSS system provides complete end-to-end HTML parsing, CSS cascade processing, and layout computation, supporting:

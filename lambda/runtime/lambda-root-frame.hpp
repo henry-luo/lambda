@@ -5,6 +5,8 @@
 #include "lambda-stack.h"
 #include "side_stack.h"
 #include "heap_api.h"
+#include "lib/log.h"
+#include <string.h>
 
 extern "C" Context* eval_context_tls_runtime(void);
 
@@ -88,6 +90,62 @@ public:
 
     RootSpan(const RootSpan&) = delete;
     RootSpan& operator=(const RootSpan&) = delete;
+};
+
+// D6.3.3. Borrow only a contiguous range owned by the enclosing frame.
+// Copying Item words does not extend the lifetime of wide scalar payloads.
+class ArgumentSpan {
+    RootSpan storage_;
+    Item* items_;
+    int count_;
+
+#ifndef NDEBUG
+    struct Counts { uint64_t empty, borrowed, copied, reserved; };
+    static Counts& current_counts() {
+        static thread_local Counts value = {};
+        return value;
+    }
+#endif
+
+public:
+    ArgumentSpan(Item* args, int count, bool borrowed)
+        : storage_(borrowed || count <= 0 ? 0 : (size_t)count),
+          items_(count > 0 && borrowed ? args : storage_.items()), count_(count) {
+        if (count <= 0) {
+#ifndef NDEBUG
+            if (!count) current_counts().empty++;
+#endif
+            return;
+        }
+        if (borrowed) {
+#ifndef NDEBUG
+            if (!lambda_side_root_contains_span(args, (size_t)count)) {
+                log_error("argument-span: borrowed arguments outside live side roots");
+                items_ = NULL;
+                return;
+            }
+            current_counts().borrowed++;
+#endif
+        } else if (items_) {
+            if (args) memcpy(items_, args, (size_t)count * sizeof(Item));
+            else for (int i = 0; i < count; i++) items_[i] = ItemNull;
+#ifndef NDEBUG
+            if (args) current_counts().copied++;
+            else current_counts().reserved++;
+#endif
+        }
+    }
+
+    // The interpreter fills its scratch slots in evaluation order.
+    ArgumentSpan(uint64_t* scratch, int count)
+        : ArgumentSpan((Item*)(void*)scratch, count, scratch != NULL) {}
+
+    bool valid() const { return count_ == 0 || (count_ > 0 && items_ != NULL); }
+    Item* items() { return items_; }
+    uint64_t* words() { return (uint64_t*)(void*)items_; }
+#ifndef NDEBUG
+    static Counts counts() { return current_counts(); }
+#endif
 };
 
 template <typename T>

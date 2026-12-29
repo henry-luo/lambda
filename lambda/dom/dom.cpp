@@ -226,10 +226,10 @@ static void dom_walk_elements(DomNode* node, DomElementVisit visit, void* ctx) {
 static bool dom_subtree_has_frames(DomNode* node) {
     DomElement* element = node ? node->as_element() : nullptr;
     if (!element) return false;
-    bool found = dom_element_is_html_tag(element, MARKUP_NAME_IFRAME);
+    bool found = view_is_document_frame(element);
     dom_walk_elements(element->first_child, [](DomElement* child, void* context) {
         bool* found = (bool*)context;
-        if (!*found) *found = dom_element_is_html_tag(child, MARKUP_NAME_IFRAME);
+        if (!*found) *found = view_is_document_frame(child);
         return !*found;
     }, &found);
     return found;
@@ -3874,7 +3874,12 @@ static bool dom_prepare_cross_document_insertion(DomNode* node,
         destination_state = dom_engine_document_ensure_state(destination, "dom_adopt_range");
         if (!destination_state) return false;
     }
-    if (!dom_transfer_document_storage(source, destination)) return false;
+    // A main-document mutation record can still pin a moved node when the
+    // script cache closes. Its final release reads the new owner's registry.
+    // Keep a provisional destination with the main document in that direction.
+    if (source == _js_main_document) {
+        if (!dom_transfer_document_storage(destination, source)) return false;
+    } else if (!dom_transfer_document_storage(source, destination)) return false;
     if (node->parent && !dom_detach_dom_node(node)) return false;
     if (!dom_adopt_detached_subtree(source, destination, node)) return false;
     if (source->state) dom_engine_range_adopt_subtree(source->state, destination_state, node);
@@ -4588,7 +4593,7 @@ static DomElement* dom_find_iframe_by_name(DomNode* node, const char* target_nam
     while (node) {
         if (node->is_element()) {
             DomElement* elem = node->as_element();
-            if (elem->tag_name() && str_icmp_cstr(elem->tag_name(), "iframe") == 0) {
+            if (view_is_document_frame(elem)) {
                 const char* name = elem->get_attribute("name");
                 if (name && strcmp(name, target_name) == 0) {
                     return elem;
@@ -11206,7 +11211,7 @@ extern "C" Item dom_get_property_impl(Item elem_item, Item prop_name) {
     // iframe.contentDocument / contentWindow — lazy-create a foreign HTML
     // document that backs the iframe's browsing context. Cached per element
     // so identity comparisons (===) work.
-    if ((elem->tag() == MARKUP_NAME_IFRAME || elem->tag() == MARKUP_NAME_OBJECT) &&
+    if ((view_is_document_frame(elem) || elem->tag() == MARKUP_NAME_OBJECT) &&
         (prop_id == JS_DOM_PROP_CONTENT_DOCUMENT || prop_id == JS_DOM_PROP_CONTENT_WINDOW)) {
         extern Item dom_iframe_get_content_document(DomElement* iframe);
         extern Item dom_iframe_get_content_window  (DomElement* iframe);

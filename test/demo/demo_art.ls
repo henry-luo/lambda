@@ -1,7 +1,7 @@
 // Tile art and app icons for the demo index: one 320×180 scene per demo.
 // Most demos show a screenshot of the app itself (previews/, refreshed by
-// previews/capture.sh) in a window on a tint of the demo's tone; the games,
-// the film and the photo album stay live SMIL drawings made from their own
+// previews/capture.sh) in a window on a tint of the demo's tone; the games
+// and the photo album stay live SMIL drawings made from their own
 // art. Every gradient/clip id carries the demo name, since all the scenes
 // share one document.
 
@@ -29,9 +29,8 @@ let TONES = {
     slate: {deep: "#334155", base: "#5b82c4", soft: "#a3bbe0", pale: "#dfe7f4", top: "#f8fafc", bottom: "#eef2f7"},
     // Superlambda's own sky, behind the game's scenery
     sky: {deep: "#20322f", base: "#56b6dd", soft: "#56b6dd", pale: "#56b6dd", top: "#56b6dd", bottom: "#56b6dd"},
-    // the Tetris app's navy, and the city film's night
-    arcade: {deep: "#0b1020", base: "#c084fc", soft: "#26304f", pale: "#131a33", top: "#0f1529", bottom: "#1b2347"},
-    night: {deep: "#fcd34d", base: "#f59e0b", soft: "#fde68a", pale: "#475569", top: "#0b1229", bottom: "#1e2a4a"}
+    // the Tetris app's navy
+    arcade: {deep: "#0b1020", base: "#c084fc", soft: "#26304f", pale: "#131a33", top: "#0f1529", bottom: "#1b2347"}
 }
 
 fn anim(attr: any, values: any, dur: any, more: any = {}) => <animate attributeName:attr, values:values, dur:dur,
@@ -256,25 +255,6 @@ fn doom(t) => canvas("doom", t, <g
             (anim("x", "0;-119;-238;-357;-476;-595;0", "4s", {keyTimes:"0;.7;.73;.77;.82;.87;.92", calcMode:"discrete"}))>>;
     (status_bar())>)
 
-// ---- worlds --------------------------------------------------------------
-
-// blocks laid out on a sunflower spiral, so the city lights up ring by ring at night
-let CITY = [for (i in 1 to 64) (let r = 3 + 10 * math.sqrt(i), let a = i * 2.39996,
-    {x: 160 + r * math.cos(a), y: 90 + r * math.sin(a) * .62, s: 7 - i * .06, t: i / 64 * .7})]
-fn cityscape(t) => canvas("cityscape", t, <g
-    <defs <radialGradient id:"cityscape-glow",
-        <stop offset:0, 'stop-color':t.base, 'stop-opacity':".45">;
-        <stop offset:1, 'stop-color':t.base, 'stop-opacity':"0">>>;
-    <ellipse cx:160, cy:92, rx:130, ry:80, fill:"url(#cityscape-glow)", (anim("opacity", ".6;1;.6", "6s"))>
-    for (r in [26, 52, 78]) <ellipse cx:160, cy:90, rx:r, ry:r * .62, fill:"none", stroke:t.pale,
-        'stroke-width':1, 'stroke-dasharray':"3 4">;
-    <ellipse cx:160, cy:90, fill:"none", stroke:t.soft, 'stroke-width':1.5,
-        (anim("rx", "4;96", "6s")); (anim("ry", "2.5;60", "6s")); (anim("opacity", ".8;0", "6s"))>
-    for (b in CITY) <rect x:n(b.x - b.s / 2), y:n(b.y - b.s), width:n(b.s), height:n(b.s * 1.4), rx:.6, fill:t.deep,
-        opacity:"0", (anim("opacity", "0;0;.95;.95;0", "6s", {keyTimes:"0;" ++ n(b.t) ++ ";" ++ n(b.t + .05) ++ ";.9;1"}))>;
-    (text(22, 30, 7, SOFT, "CHENGDU", {'letter-spacing':2.5, 'font-weight':700}));
-    (text(298, 164, 9, t.soft, "1250 BC → 2022", {'text-anchor':"end", 'letter-spacing':1}))>)
-
 // ---- photo album ---------------------------------------------------------
 
 // The album's library window, its grid cut from the two sample photographs
@@ -317,14 +297,10 @@ fn photo_album(t) => window("photo-album", t, <g
 
 // Strokes on a 24-unit grid: the app glyphs, then the sidebar's category glyphs.
 let GLYPHS = {
-    hamster: "M5 10a7 7 0 0 0 14 0 M5 10a3 3 0 1 1 4-4 M19 10a3 3 0 1 0-4-4 M9 11h.01 M15 11h.01 M10 15l2 2 2-2 M3 21h18",
-    aquarium: "M3 5h18v15H3z M7 12c3-4 6-4 9 0-3 4-6 4-9 0z M16 12l3-3v6z M5 17q2-2 4 0t4 0t4 0",
     chart: "M4 20v-8 M9.3 20V6 M14.6 20v-9 M20 20V4",
     scene3d: "M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z M12 12l8.5-4.7 M12 12v9.5 M12 12L3.5 7.3",
-    cityscape: "M3 21h18 M5 21V11h4v10 M9 21V5h6v16 M15 21v-8h4v8 M11.5 9h1 M11.5 13h1 M11.5 17h1",
     midtown: "M3 16v-3.5l2-1 2.5-4.5h9l2.5 4.5 2 1V16 M3 16h1.5 M10 16h4 M19.5 16H21 M7.5 11.5h9 M7 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4 M17 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
     fishing: "M2.5 13c3-4.2 7.6-5.6 11.8-3.9L19.5 6v13l-5.2-3.1C10.1 17.6 5.5 16.6 2.5 13z M6.6 12.2h.01 M12 3.5v4 M12 3.5q2.5 0 2.5 2",
-    'marble-drop': "M7 3h10l-4 5h-2z M12 8v2c0 3-6 3-6 7v3 M12 10c0 3 6 3 6 7v3",
     'sentence-game': "M4 4h16v12h-9l-5 4v-4H4z M8 8.5h8 M8 12h5",
     'photo-album': "M3 7h14v13H3z M7 3h14v13 M3 17l4-4 3 3 3-3 4 4",
     photo: "M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1 M15 4v4 M9 10v4 M17 16v4",
@@ -333,7 +309,6 @@ let GLYPHS = {
     sketch: "M4 18l5-12 5 12 5-12 M3 21h18",
     paint: "M14.5 4.5l5 5-8 8-5-5z M6.5 12.5c-2 0-3.5 1.6-3.5 3.6 0 1.6-.6 2.8-1.5 3.4 3.4.6 7-.6 7-3.5",
     greetings: "M5 3h14v18H5z M12 16s-4-2.5-4-5.2a2 2 0 0 1 4-1.2 2 2 0 0 1 4 1.2C16 13.5 12 16 12 16z",
-    dreamhome: "M3 11l9-7 9 7 M5 9.5V20h14V9.5 M10 20v-5h4v5 M9 11h2v2H9z",
     word: "M4 5l3 14 5-11 5 11 3-14",
     note: "M6 3h12v18H6z M6 7h12 M9 11h6 M9 15h6",
     sheet: "M3 4h18v16H3z M3 9h18 M3 14h18 M8 4v16 M15 4v16",
@@ -364,11 +339,11 @@ pub fn glyph(key) => <svg class:"line-glyph", viewBox:"0 0 24 24", 'aria-hidden'
         'stroke-linejoin':"round">>
 
 // each icon's hue, top to bottom, and the ink its glyph draws in
-let HUES = {hamster: ["#ddbf8e", "#aa744e"], aquarium: ["#78bda3", "#174c50"], chart: ["#a5b4fc", "#4f46e5"], scene3d: ["#64748b", "#0f172a"], cityscape: ["#1e3a8a", "#0b1229", "#fcd34d"],
-    tetris: ["#8b5cf6", "#3b0764"], 'marble-drop': ["#e8c27a", "#9a6a24"], superlambda: ["#bae6fd", "#38bdf8"],
+let HUES = {chart: ["#a5b4fc", "#4f46e5"], scene3d: ["#64748b", "#0f172a"],
+    tetris: ["#8b5cf6", "#3b0764"], superlambda: ["#bae6fd", "#38bdf8"],
     doom: ["#b91c1c", "#1f0707"], midtown: ["#fb7185", "#9f1239"], fishing: ["#7dd3c8", "#0f5f63"], 'sentence-game': ["#fef08a", "#f59e0b", "#78350f"], 'photo-album': ["#fda4af", "#e11d48"],
     photo: ["#6ee7b7", "#047857"], photos: ["#67e8f9", "#0e7490"], draw: ["#fdba74", "#ea580c"], sketch: ["#b3a0ed", "#65518f"], paint: ["#f9c784", "#c2410c"],
-    greetings: ["#f9a8d4", "#db2777"], dreamhome: ["#93c5fd", "#1d4ed8"], word: ["#60a5fa", "#1e40af"], note: ["#fef9c3", "#facc15", "#854d0e"],
+    greetings: ["#f9a8d4", "#db2777"], word: ["#60a5fa", "#1e40af"], note: ["#fef9c3", "#facc15", "#854d0e"],
     sheet: ["#86cba2", "#217346"], dbench: ["#8cc5df", "#285b79"], slides: ["#fca5a5", "#b91c1c"], finder: ["#93c5fd", "#2563eb"], music: ["#fda4af", "#be123c"],
     soundflow: ["#3f4448", "#0b0b0c", "#5cb8ad"],
     sync: ["#93c5fd", "#2469d5"], chat: ["#8ed8b4", "#08775a"], mail: ["#7dd3fc", "#0369a1"], book: ["#fdba74", "#c2410c"], archive: ["#d6d3d1", "#78716c"], readability: ["#5eead4", "#0f766e"]}
@@ -484,11 +459,11 @@ fn chat(t) => window("chat", t, <g
     <circle cx:303, cy:160, r:12, fill:"#148665">;
     <path d:"M299 155l9 5-9 5 2-5z", fill:"#fff">>)
 
-let LIVE = {chat: chat, paint: paint, tetris: tetris, superlambda: superlambda, doom: doom, cityscape: cityscape, 'photo-album': photo_album}
+let LIVE = {chat: chat, paint: paint, tetris: tetris, superlambda: superlambda, doom: doom, 'photo-album': photo_album}
 
-let TONE_OF = {tetris: "arcade", 'marble-drop': "amber", 'sentence-game': "amber", superlambda: "sky", doom: "clay", midtown: "slate", fishing: "teal",
-    hamster: "amber", aquarium: "sage", scene3d: "slate", cityscape: "night", 'photo-album': "rose", photo: "teal", photos: "cyan",
+let TONE_OF = {tetris: "arcade", 'sentence-game': "amber", superlambda: "sky", doom: "clay", midtown: "slate", fishing: "teal",
+    scene3d: "slate", 'photo-album': "rose", photo: "teal", photos: "cyan",
     draw: "clay", paint: "amber", sketch: "violet", word: "blue", sheet: "sage", dbench: "blue", note: "gold", slides: "rose", chart: "indigo",
-    finder: "blue", chat: "sage", mail: "cyan", book: "amber", music: "violet", soundflow: "teal", archive: "slate", readability: "sage", greetings: "rose", dreamhome: "blue"}
+    finder: "blue", chat: "sage", mail: "cyan", book: "amber", music: "violet", soundflow: "teal", archive: "slate", readability: "sage", greetings: "rose"}
 
 pub fn of(key) any^ => (let t = TONES[TONE_OF[key]], if (LIVE[key] != null) LIVE[key](t) else shot(key, t))

@@ -35,13 +35,12 @@ Item js_load_lambda_module(Runtime* runtime, const char* path) {
     const char* filename = local ? local.get() : path;
     lam::Temp<char> canonical(file_realpath(filename));
     filename = canonical ? canonical.get() : filename;
-    ModuleDescriptor* existing = module_get_for_runtime(runtime, filename);
-    if (existing && existing->initialized) return existing->namespace_obj;
+    ModuleDescriptor* existing = module_get_or_load_for_runtime(runtime, filename, "lambda", NULL, NULL);
+    if (!existing) return ItemError;
+    if (existing->initialized) return existing->namespace_obj;
     runtime->js_runtime_used = true;
     // attach the Lambda scheduler without discarding jobs queued by the JS turn.
     js_event_loop_attach_lambda_scheduler();
-    if (!module_register_loading_with_namespace_ops_for_runtime(runtime, filename, "lambda", NULL))
-        return ItemError;
 #ifdef LAMBDA_NO_MIR
     // the JS membrane calls Lambda exports through MIR-compiled entries; a
     // T0-only build has no export path yet (vibe/Lambda_Design_Mobile.md MB5)
@@ -51,7 +50,8 @@ Item js_load_lambda_module(Runtime* runtime, const char* path) {
         "Importing a Lambda module from JavaScript is excluded from this build"));
 #else
     Script* script = load_script_mir_direct(runtime, filename, NULL, true);
-    ModuleDescriptor* module = script ? module_get_for_runtime(runtime, script->reference) : NULL;
+    ModuleDescriptor* module = !script ? NULL : !strcmp(script->reference, existing->path)
+        ? existing : module_get_for_runtime(runtime, script->reference);
     return module && module->initialized ? module->namespace_obj
         : js_throw_reference_error(js_make_string("Cannot load Lambda module"));
 #endif
@@ -101,11 +101,10 @@ static const ModuleNamespaceOps source_namespace_ops = {
 
 static JsSourceModuleRecord* module_record(Runtime* runtime, const JsSourceModuleOps* ops,
         void* owner, const char* path) {
-    ModuleDescriptor* descriptor = module_get_for_runtime(runtime, path);
-    bool fresh = descriptor == NULL;
+    bool fresh = false;
     bool foreign = jm_path_is_lambda_source(path);
-    if (!descriptor) descriptor = module_register_loading_with_namespace_ops_for_runtime(
-        runtime, path, foreign ? "lambda" : "js", foreign ? NULL : &source_namespace_ops);
+    ModuleDescriptor* descriptor = module_get_or_load_for_runtime(
+        runtime, path, foreign ? "lambda" : "js", foreign ? NULL : &source_namespace_ops, &fresh);
     if (!descriptor) return NULL;
     if (descriptor->source_record) {
         auto* record = (JsSourceModuleRecord*)descriptor->source_record;
@@ -457,6 +456,7 @@ Item js_module_load_link(Runtime* runtime, const JsSourceModuleOps* ops, void* o
     for (int index = 0; index < graph->length && !item_is_error(status.get()); index++) {
         auto* record = (JsSourceModuleRecord*)graph->data[index];
         if (record->status != JS_SOURCE_MODULE_PARSED) continue;
+        record->link_root = record == root;
         status.set(record->foreign_module ? ItemNull : ops->link(owner, record));
         if (!item_is_error(status.get())) record->status = JS_SOURCE_MODULE_LINKED;
     }

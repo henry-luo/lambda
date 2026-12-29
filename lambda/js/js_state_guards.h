@@ -4,6 +4,15 @@
 
 #include "js_runtime_state.hpp"
 
+class JsModuleLoadScope {
+    JsExecutionState* owner_;
+public:
+    JsModuleLoadScope() : owner_(&js_runtime_state.execution) { owner_->module_load_depth++; }
+    ~JsModuleLoadScope() { owner_->module_load_depth--; }
+    JsModuleLoadScope(const JsModuleLoadScope&) = delete;
+    JsModuleLoadScope& operator=(const JsModuleLoadScope&) = delete;
+};
+
 // Private declaration writes alone may bypass the receiver brand check. Class
 // initializer expressions execute outside this scope so nested private access
 // still observes whether the derived class has installed its brand.
