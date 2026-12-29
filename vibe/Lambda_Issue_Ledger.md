@@ -3883,3 +3883,15 @@ The headless viewer reproduced the large local mesh case with Homer's
 `portrait-poc.glb` and rendered three views after the loader change.
 The original file is unchanged. This does not resolve the separate
 rejected-input leak described above.
+
+## AST allocations retained after rejecting the PARC fixture — 2026-12-29
+
+With Lambda checkout cd3dd6f2f on macOS, a rejected Homer Human script
+reports six live AST allocations (8,192 bytes) at shutdown. From the Homer
+human directory, copy tests/parc.ls to temp/parc-rejected.ls with the local
+name final_key replaced by the reserved word last. Run the copy with the
+sibling lambda.exe --no-log run command and memory tracking enabled. E201
+is expected. The subsequent memtrack leak report also appeared on E228
+when the dynamically typed record.times length lacked error propagation.
+The valid fixture passes without a leak report. The workaround is to fix
+the validation errors and continue with the original script.

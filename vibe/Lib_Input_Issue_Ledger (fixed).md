@@ -28,6 +28,23 @@ for high indices, remote rejection, out-of-range indices and nonfinite positions
 The rebuilt headless viewer rendered front, three-quarter and side views
 of the same byte-identical portrait. It no longer blocks viewing.
 
+<a id="li-155"></a>
+
+### LI-155 — GLB import rejects Basis textures and wide morph streams
+
+**Fixed 2026-12-27.** Homer’s `asset/creature/Fox.glb` was rejected first
+for its required `KHR_texture_basisu` extension, then for its 58 morph targets.
+The glTF importer resolves the Basis image and the shared image codec decodes
+it for Radiant (D9.1.1v4 / D9.1.2v2). The importer and renderer admit up to
+4,194,304 scalar components per morph stream. The importer fills the
+destination-owned arrays directly (D5.1.3).
+
+The model suite covers Zstandard UASTC, ETC1S with a PNG fallback, truncated
+KTX2 data, and sparse morph admission on either side of the budget. The
+headless viewer renders the Homer asset and uploads new morph poses for Run
+and Pounce. Evidence is in `temp/fox-basisu/view-verified.log`.
+[Model regression](../lambda-input/test/test_input_model_gtest.cpp).
+
 <a id="li-154"></a>
 
 ### LI-154 — Native worker wakes need a shared-loop lifetime check
