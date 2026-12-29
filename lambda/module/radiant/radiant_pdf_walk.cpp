@@ -276,9 +276,10 @@ void pdf_walk_boundary(RenderContext* base, ViewBlock* view, float x, float y) {
     Rect rect = render_geometry_boundary_rect(view, {x, y, view->width, view->height});
     x = rect.x; y = rect.y;
     ctx->frame.x = x; ctx->frame.y = y;
-    // collapsed winners and table layers require shared emission rather than
-    // the callback's declared border fields (CSS 2.2 §17.6.2).
+    // the direct callback paints one rectangle. Use shared paint for separate
+    // fragments (CSS Break §5.4), table layers and collapsed border winners.
     bool direct = !ctx->effect.active && rect.width == view->width && rect.height == view->height &&
+        view->layout_fragments_count() <= 1 &&
         !render_background_uses_table_layers(view) &&
         !render_paint_boundary_has_collapsed_borders(view) &&
         pdf_walk_simple_boundary(view->boundary(), rect.width, rect.height);

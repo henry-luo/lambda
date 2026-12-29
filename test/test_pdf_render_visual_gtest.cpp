@@ -3741,6 +3741,41 @@ static bool render_fixture_output_image(const char* html_path, const char* png_p
     return load_png_rgba(png_path, image);
 }
 
+TEST(RenderOutputParity, ColumnFragmentBackgroundLeavesGutterAndUnusedSpaceClear) {
+    ASSERT_TRUE(ensure_dir("temp/render_output_parity"));
+    const char* source = "temp/render_output_parity/column_background.html";
+    const char* html = "<!doctype html><style>"
+        "@font-face{font-family:Ahem;src:url('../../test/layout/data/font/Ahem.ttf')}"
+        "body{margin:0;font:16px/1 Ahem;background:white;color:transparent}"
+        "div{columns:3;column-gap:10px;width:320px;height:32px;column-fill:auto}"
+        "ruby{display:block ruby;background:cyan}rt{font:8px/1 Ahem}"
+        ".edge{margin:1px 3px 5px 7px;padding:3px 5px 7px 1px;"
+        "border:solid magenta;border-width:3px 1px 7px 5px}</style>"
+        "<div>A<ruby>X<rt>Y</rt></ruby>B</div>"
+        "<div>A<ruby class=edge>X<rt>Y</rt></ruby>B</div>";
+    const struct { int x, y; uint8_t red, green; } points[] = {
+        // the two fragments occupy y = 16..32 and y = 0..24 on opposite sides of the gutter.
+        {50, 8, 255, 255}, {50, 20, 0, 255}, {105, 20, 255, 255},
+        {160, 20, 0, 255}, {160, 28, 255, 255},
+        // top and bottom borders paint once. Side borders continue past each cut.
+        {50, 50, 255, 0}, {50, 62, 0, 255}, {105, 54, 255, 255}, {120, 40, 255, 0},
+        {160, 33, 0, 255}, {160, 54, 0, 255}, {160, 60, 255, 255},
+        {230, 36, 255, 0}, {260, 33, 0, 255}, {260, 43, 255, 0}, {260, 52, 255, 255}
+    };
+    for (int density : {1, 2}) for (const char* format : {"png", "svg", "pdf"}) {
+        SCOPED_TRACE(format);
+        SCOPED_TRACE(density);
+        char png[PATH_MAX], options[64];
+        str_fmt(png, sizeof(png), "temp/render_output_parity/column_background_%dx_%s.png", density, format);
+        str_fmt(options, sizeof(options), "-vw 320 -vh 96 --pixel-ratio %d", density);
+        ImageData image = {};
+        ASSERT_TRUE(render_fixture_output_image(source, png, html, format, options, density, &image));
+        for (const auto& p : points)
+            expect_preview_pixel(image, p.x * density, p.y * density, p.red, p.green, 255);
+        image_free(image.pixels);
+    }
+}
+
 TEST(RenderOutputParity, ClipMarginOutsetsPreserveSquareAndSmallCornersAcrossOutputs) {
     ASSERT_TRUE(ensure_dir("temp/render_output_parity"));
     char* source = nullptr;
@@ -4700,7 +4735,7 @@ TEST(RenderOutputParity, AllInheritUsesParentComputedBoxAndTextValues) {
     EXPECT_TRUE(file_contains_text(svg_path,
         "x=\"7.00\" y=\"7.00\" width=\"94.00\" height=\"54.00\" fill=\"rgb(0,128,0)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"7.00,7.00 101.00,7.00 99.00,9.00 9.00,9.00\" fill=\"rgb(0,0,255)\""));
+        "<path d=\"M7.00,7.00 L101.00,7.00 L99.00,9.00 L9.00,9.00 Z \" fill=\"rgb(0,0,255)\""));
     expect_html_css_override_output_parity("all_inherit_literal", html,
         "#child{display:block;width:80px;height:40px;padding:5px;border:2px solid blue;"
         "background:green;color:red}#explicit{color:red}");
@@ -4745,9 +4780,9 @@ TEST(RenderOutputParity, LogicalBorderPairsMapByDirectionAndWritingMode) {
         "</style><div id='box'></div>";
     ASSERT_TRUE(render_html_fixture(html_path, svg_path, rtl_html));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"35.00,0.00 38.00,0.00 38.00,20.00 35.00,20.00\" fill=\"rgb(255,0,0)\""));
+        "<path d=\"M35.00,0.00 L38.00,0.00 L38.00,20.00 L35.00,20.00 Z \" fill=\"rgb(255,0,0)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"0.00,0.00 5.00,0.00 5.00,20.00 0.00,20.00\" fill=\"rgb(0,0,255)\""));
+        "<path d=\"M0.00,0.00 L5.00,0.00 L5.00,20.00 L0.00,20.00 Z \" fill=\"rgb(0,0,255)\""));
 
     const char* vertical_html =
         "<!doctype html><style>html,body{margin:0}#box{writing-mode:vertical-rl;"
@@ -4758,13 +4793,13 @@ TEST(RenderOutputParity, LogicalBorderPairsMapByDirectionAndWritingMode) {
         "</style><div id='box'></div>";
     ASSERT_TRUE(render_html_fixture(html_path, svg_path, vertical_html));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"0.00,0.00 36.00,0.00 34.00,3.00 4.00,3.00\" fill=\"rgb(255,0,0)\""));
+        "<path d=\"M0.00,0.00 L36.00,0.00 L34.00,3.00 L4.00,3.00 Z \" fill=\"rgb(255,0,0)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"34.00,3.00 36.00,0.00 36.00,28.00 34.00,23.00\" fill=\"rgb(0,128,0)\""));
+        "<path d=\"M34.00,3.00 L36.00,0.00 L36.00,28.00 L34.00,23.00 Z \" fill=\"rgb(0,128,0)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"4.00,23.00 34.00,23.00 36.00,28.00 0.00,28.00\" fill=\"rgb(0,0,255)\""));
+        "<path d=\"M4.00,23.00 L34.00,23.00 L36.00,28.00 L0.00,28.00 Z \" fill=\"rgb(0,0,255)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"0.00,0.00 4.00,3.00 4.00,23.00 0.00,28.00\" fill=\"rgb(128,0,128)\""));
+        "<path d=\"M0.00,0.00 L4.00,3.00 L4.00,23.00 L0.00,28.00 Z \" fill=\"rgb(128,0,128)\""));
 
     const char* single_html =
         "<!doctype html><style>html,body{margin:0}#box{direction:rtl;"
@@ -4774,10 +4809,11 @@ TEST(RenderOutputParity, LogicalBorderPairsMapByDirectionAndWritingMode) {
         "</style><div id='box'></div>";
     ASSERT_TRUE(render_html_fixture(html_path, svg_path, single_html));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"0.00,0.00 33.00,0.00 33.00,5.00 3.00,5.00\" fill=\"rgb(0,0,0)\""));
+        "<path d=\"M0.00,0.00 L33.00,0.00 L33.00,5.00 L3.00,5.00 Z \" fill=\"rgb(0,0,0)\""));
     EXPECT_TRUE(file_contains_text(svg_path,
-        "points=\"0.00,0.00 3.00,5.00 3.00,25.00 0.00,25.00\" fill=\"rgb(0,255,0)\""));
+        "<path d=\"M0.00,0.00 L3.00,5.00 L3.00,25.00 L0.00,25.00 Z \" fill=\"rgb(0,255,0)\""));
     EXPECT_FALSE(file_contains_text(svg_path, "points=\"33.00,5.00"));
+    EXPECT_FALSE(file_contains_text(svg_path, "<path d=\"M33.00,5.00"));
 }
 
 TEST(RenderOutputParity, ComputedBorderShorthandWidthsMatchLiteralWidthsAcrossOutputs) {
@@ -9679,10 +9715,10 @@ TEST(RenderOutputParity, AnimationPhysicalBoxSidesReachLayoutAndPaint) {
         }
     }
     const char* colored_sides[] = {
-        "points=\"0.00,0.00 44.00,0.00 42.00,2.00 2.00,2.00\" fill=\"rgb(128,0,128)\"",
-        "points=\"182.00,2.00 184.00,0.00 184.00,24.00 182.00,22.00\" fill=\"rgb(128,0,128)\"",
-        "points=\"282.00,22.00 322.00,22.00 324.00,24.00 280.00,24.00\" fill=\"rgb(128,0,128)\"",
-        "points=\"420.00,0.00 422.00,2.00 422.00,22.00 420.00,24.00\" fill=\"rgb(128,0,128)\""
+        "<path d=\"M0.00,0.00 L44.00,0.00 L42.00,2.00 L2.00,2.00 Z \" fill=\"rgb(128,0,128)\"",
+        "<path d=\"M182.00,2.00 L184.00,0.00 L184.00,24.00 L182.00,22.00 Z \" fill=\"rgb(128,0,128)\"",
+        "<path d=\"M282.00,22.00 L322.00,22.00 L324.00,24.00 L280.00,24.00 Z \" fill=\"rgb(128,0,128)\"",
+        "<path d=\"M420.00,0.00 L422.00,2.00 L422.00,22.00 L420.00,24.00 Z \" fill=\"rgb(128,0,128)\""
     };
     for (const char* color : colored_sides) EXPECT_TRUE(file_contains_text(svg, color));
 }

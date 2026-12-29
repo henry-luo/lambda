@@ -41,6 +41,10 @@ rule 17, the formal specs' own headers, and working practice.
   missing, when there is doubt or ambiguity, when documents conflict with each
   other, or when a document conflicts with the code. Never resolve such a
   conflict silently, and never invent a ruling to fill a gap.
+- For CSS, apply [D10.1.10](Lambda_Formal_Design.md#d101-document-formats)
+  first. It resolves the choice between an explicit CSS requirement,
+  a verified Chromium behavior and an existing Lambda or Radiant design.
+  Escalate only a question that the ruling leaves unresolved.
 
 ## 3. The formal specs (root ADRs)
 

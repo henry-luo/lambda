@@ -16,6 +16,25 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+<a id="pdf-column-fragments"></a>
+
+## PDF export fills the gutter between column fragments — 2026-12-29
+
+**Fixed (D9.1.3v2 / D10.1.10).** The [PDF walker](../lambda/module/radiant/radiant_pdf_walk.cpp)
+painted the enclosing rectangle of a block split across columns. In the
+first [M50](impl/Radiant_Impl_CSS_Ruby_WPT.md#m50) control the PDF
+covered 11,520 pixels with cyan. Chromium, PNG and SVG covered 8,800.
+The direct rectangle path now handles at most one fragment. For several
+fragments, the walker uses Radiant's shared vector paint operations.
+The same PDF now covers 8,800 pixels and leaves the gutter clear.
+
+The [export test](../test/test_pdf_render_visual_gtest.cpp)
+`ColumnFragmentBackgroundLeavesGutterAndUnusedSpaceClear` checks both
+plain and bordered blocks at two pixel densities. The corresponding
+[Radiant change](<Radiant_Issue_Ledger (fixed).md#ri-382>) slices the
+visible borders. This defect affected output independently of the
+[RI-367](Radiant_Issue_Ledger.md#ri-367) geometry comparisons.
+
 <a id="layout-wpt-setup"></a>
 
 ## Local layout scripts stop on WPT setup — 2026-12-28

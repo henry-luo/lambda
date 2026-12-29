@@ -20,6 +20,58 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-386"></a>
+
+### RI-386 — Static positions of inline children in right-to-left Ruby
+
+**Open, 2026-12-29.** Reproduced in Radiant `404f44f` with the
+[M53](impl/Radiant_Impl_CSS_Ruby_WPT.md#m53) changes. In a 300 px
+right-to-left block with 20 px Ahem, put a Ruby between A and Z.
+Give its empty base an absolutely positioned inline child 5 px wide
+with automatic insets. Use a centered 60 px reading and disable overhang.
+The column runs from 220 to 280 px. Chromium positions the child's right
+edge at 250 px. Radiant uses 280 px. Cases with mixed text and atomic
+children also differ. Preserve the resolved run direction required by
+`InlineStaticPositionsUseSignedIndentAndResolvedBidiCursor` under
+**D10.1.10**.
+
+In `temp/ri-five/col198.html`, 27 of 39 right-to-left controls differ
+on x before and after M53. See `M53/positions198.csv` in the same
+directory. The interaction with reordering in `layout_bidi.cpp` is
+unconfirmed. These additional controls are outside the 212 imported
+comparisons and do not block Lambda.
+
+<a id="ri-385"></a>
+
+### RI-385 — A forced break inside an isolate can change visual order
+
+**Open, 2026-12-29.** In a 320 px right-to-left block with 20 px
+Ahem, put A before an isolated span containing X, a `br` and Y. Place
+Z after the span. Chromium starts A and X at x = 300 and 280, then Y
+and Z at 300 and 280. Radiant starts A and X at 280 and 300, then Y
+and Z at 280 and 300. A second control adds 10 px of cloned padding
+to each side of the inner inline. Its break is at 260 px instead of
+270. The ordering difference also occurs without decoration.
+
+These are local controls from [M51](impl/Radiant_Impl_CSS_Ruby_WPT.md#m51).
+Across the 384 cases, 255 now agree on the five measured coordinates.
+See `temp/ri-five/col187.html` and `M51/breaks.csv` in the same directory.
+The cause of the remaining order differences is unconfirmed. This does
+not block [RI-367](#ri-367). Preserve the visual line-end requirement
+in `RetainedForcedBreaksKeepTheirVisualLineEnd` under **D10.1.10**.
+
+<a id="ri-384"></a>
+
+- [RI-384 — Text overlaps a decorated child of an isolated inline](<Radiant_Issue_Ledger (fixed).md#ri-384>).
+
+<a id="ri-383"></a>
+
+- [RI-383 — A left float overlaps earlier text on a line with negative leading](<Radiant_Issue_Ledger (fixed).md#ri-383>).
+
+<a id="ri-382"></a>
+
+- [RI-382 — Decorated blocks split across columns at different positions](<Radiant_Issue_Ledger (fixed).md#ri-382>).
+
 <a id="ri-381"></a>
 
 - [RI-381 — Layout JSON replaces zero text matches with full matches](<Radiant_Issue_Ledger (fixed).md#ri-381>).
@@ -98,21 +150,21 @@ does not block Lambda work. See `temp/ri-eight/gradient.png` and
 
 ### RI-367 — Remaining standalone CSS Ruby layout differences
 
-**Open, 2026-12-29.** Radiant matches **154 of 212** saved comparisons,
-up from 119. All previous full matches remain. Seventeen additional pages pass
+**Partial, 2026-12-29.** Radiant matches **155 of 212** saved comparisons,
+up from 119. All previous full matches remain. Eighteen additional pages pass
 against the original data. Another 18 match verified report-free captures,
 including the repaired `line-spacing` script. The
 [standalone command](impl/Radiant_Impl_CSS_Ruby_WPT.md#m34--standalone-geometry-and-annotation-defaults)
-still exits 1 with **58 mismatches**, no skips and no execution errors
+still exits 1 with **57 mismatches**, no skips and no execution errors
 reported by the comparator. Test and reference documents count separately.
 
-Chromium 152 rejects three Ruby display values used across 36 of the 58
+Chromium 152 rejects three Ruby display values used across 35 of the 57
 pages. Substituting browser roles in a separate diagnostic gives matching
-geometry on 14. The other 22 still differ. The remaining 22 cover eight
+geometry on 14. The other 21 still differ. The remaining 22 cover eight
 empty or zero-size bases, four hidden readings, four float cases, two
 parallel breaks and four other spacing or wrapping cases. The old report
 in `rt-display-blockified` remains because the floated annotation also
-differs against fresh Chromium. Keep native requirements and all 58
+differs against fresh Chromium. Keep native requirements and all 57
 comparisons visible.
 
 [M35](impl/Radiant_Impl_CSS_Ruby_WPT.md#m35) through
@@ -141,9 +193,9 @@ minimum sizes across scripts. Both `ruby-intrinsic-isize-001` and
 the advance of a block reading or accumulates the inline margin during
 repeated measurements. The new controls leave fixed-width wrapping intact.
 The [RI-381 reporting repair](<Radiant_Issue_Ledger (fixed).md#ri-381>)
-preserves all pass counts. Replaying raw geometry gives mean text scores
-of 80.91% before and 87.30% now. Six previously failing documents still
-have a lower score on one or more components.
+preserves all pass counts. Replaying raw geometry gave mean text scores
+of 80.91% before and 87.30% at M42. Six previously failing documents then
+had a lower score on one or more components.
 [M43](impl/Radiant_Impl_CSS_Ruby_WPT.md#m43) keeps the breaks of wrapping
 descendants in a nonwrapping parent and preserves internal base spaces
 when measuring an unbroken line. Chromium width matches improve from
@@ -160,8 +212,107 @@ forced breaks retain their aligned positions with RTL margins. All 964
 fixed-width controls retain their geometry. The native gate passed 1,315
 tests. The integrated gate recorded 8,279 full passes, 288 accepted
 partials, 20 skips and zero failures.
-The separate [nonempty scope controls](impl/Radiant_Impl_CSS_Ruby_WPT.md#nonempty-bidi-scopes)
-reproduce the second paragraph of `ruby-line-breaking-003` outside Ruby.
+
+[M45](impl/Radiant_Impl_CSS_Ruby_WPT.md#m45) applies **D10.1.10 / FT-23**.
+Keep legal Han breaks across inline bidi scopes. Both paragraphs of
+`ruby-line-breaking-003` paint like the authored reference. The second
+still differs from Chromium. Fixes cover emergency breaks, punctuation,
+reading floats, RTL atomic children, empty base metrics and link styling.
+The authored pairs with identical pixels increased from **13 to 18 of 39**.
+The 56 separate horizontal controls still agree in both layout and paint.
+
+The 154 full geometry matches are unchanged. In `ruby-float-handling-001`,
+placing the float in its containing block removed 2,754 differing pixels
+against the authored reference. Chromium treats the floated child as an
+inline block. The element score fell from 18.18% to 4.55% and the text
+score from 10% to 0%. Seven previously failing documents now have a lower
+component than at M34. Mean text agreement is 87.26%. The 22 pages with
+both unsupported display values and residual geometry differences still
+need separate analysis. No cases, tolerances or captures changed in M45.
+The existing `ruby-intra-level-whitespace-003` paint difference grew
+from 1,559 pixels to 1,622. The native suite passed 1,324 tests. The
+integrated gate passed with 8,279 full matches, 288 accepted partials,
+20 skips and zero failures.
+
+[M46](impl/Radiant_Impl_CSS_Ruby_WPT.md#m46) fixes missing inline
+backgrounds around Ruby and preserves sliced or cloned edges on wrapped
+lines (**D10.1.10**). The difference in `block-ruby-002` fell from 1,084
+pixels to zero. Radiant matches **19 of 39** authored pairs and Chromium
+matches 12. Eleven pairs match in both engines. The only Chromium-only
+match, `collapse-trailing-whitespace`, depends on showing a reading
+that [CSS Ruby §2.4](https://drafts.csswg.org/css-ruby-1/#autohide)
+requires hiding. The 212 standalone geometry scores are unchanged.
+The native suite passed 1,328 tests. The integrated baseline recorded
+8,279 full passes, 288 accepted partials, 20 skips and zero failures.
+
+[M47](impl/Radiant_Impl_CSS_Ruby_WPT.md#m47) keeps the two text runs
+around a single block in source order across columns. It corrects
+the first trailing line and keeps an oversized line whole. Among 192
+separate column controls, 124 match Chromium, up from 22. All 96
+undecorated rows agree. [RI-382](#ri-382) covers the remaining 68.
+In `block-ruby-001-ref`, element agreement rose from 81.08% to 97.30%
+and text agreement from 65.71% to 97.14%. The other 211 scores held.
+Of the 22 pages with both display and geometry differences, 17 agree
+after further changes to temporary copies. None of those diagnostic
+matches count toward the **154 of 212** raw result.
+The native gate passed 1,330 tests. The integrated Radiant baseline
+recorded 8,279 full passes, 288 accepted partials, 20 skips and zero
+failures. No case, tolerance or reference changed in M47.
+
+[M48](impl/Radiant_Impl_CSS_Ruby_WPT.md#m48) fixes
+[RI-382](<Radiant_Issue_Ledger (fixed).md#ri-382>). The decorated
+paragraph in `block-ruby-001-ref` now spans three columns, with B in
+the fourth. This comparison passes against both saved and fresh browser
+data. All other 211 scores are unchanged. All 192 column controls and
+1,980 additional Ahem cases agree on text positions. The authored
+`block-ruby-001` pair still differs by 76,109 pixels, down from 98,024.
+The block Ruby retains its separate native envelope. Keep the **57**
+raw differences visible under **D10.1.10**. The 35 display differences
+include 21 that still have geometry differences with browser display
+values substituted in diagnostic copies.
+
+[M49](impl/Radiant_Impl_CSS_Ruby_WPT.md#m49) restores the painted
+opening before a Ruby line in a later column and corrects the space
+reserved for a continuing line during column balancing. It also fixes
+[RI-383](<Radiant_Issue_Ledger (fixed).md#ri-383>). In
+`rt-display-blockified` the base now clears the floated reading by
+starting at x = 118 px. Chromium places the reading after the base.
+The 155 matches and all 57 raw differences remain visible.
+
+[M50](impl/Radiant_Impl_CSS_Ruby_WPT.md#m50) fixes the missing borders
+in `block-ruby-001` and the [PDF gutter](<Lambda_Issue_Ledger (fixed).md#pdf-column-fragments>).
+PNG, SVG and the PDF rendered with Cairo agree with Chromium on the
+two-row paint control. The original pair still positions its blocks
+at different heights. Restoring the black borders increased the
+differing pixel count from 76,109 to 88,499. All geometry scores held.
+
+[M51](impl/Radiant_Impl_CSS_Ruby_WPT.md#m51) fixes
+[RI-384](<Radiant_Issue_Ledger (fixed).md#ri-384>). Two diagnostic
+copies of `ruby-bidi-002` now agree with Chromium. In a diagnostic copy
+of `ruby-box-model-001`, the second group no longer overlaps the first
+by 100 px. The original pages still use different Ruby roles. These
+diagnostics add no passes to the raw count.
+
+[M52](impl/Radiant_Impl_CSS_Ruby_WPT.md#m52) corrects zero-font
+baselines, wrapping across repeated spaces and the bounds of decorated
+inline fragments. The element match rate in `ruby-align-space-around-ref`
+rose from 57.14% to 71.43%. All 21 mixed cases now match on at least
+one further diagnostic copy. The last three isolate Han line breaks
+under **FT-23** and the rectangles Chromium exposes for unpainted
+wrappers. Keep those controls separate from the 155 original matches
+under [D10.1.10](../doc/Lambda_Formal_Design.md#d101-document-formats).
+The integrated baseline passed with 8,279 full matches, 288 accepted
+partials, 20 skips and zero failures.
+
+[M53](impl/Radiant_Impl_CSS_Ruby_WPT.md#m53) corrects automatic inline
+positions in horizontal left-to-right Ruby, including empty bases and
+atomic children. The line now reserves space for readings on opposite
+sides in either source order. The tight-line control for
+`ruby-base-container-abs` matches. The original retains the separate
+empty-base gap difference. All 57 originals now have at least one
+matching diagnostic variant. None counts toward the 155 matches.
+Keep the comparisons visible under **D10.1.10**. See [RI-386](#ri-386)
+for a separate right-to-left position difference.
 
 Both the
 [iframe adoption crash](<Lambda_Issue_Ledger (fixed).md#dom-adoption-journal>)

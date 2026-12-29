@@ -17,6 +17,10 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="pdf-column-fragments"></a>
+
+- [PDF export fills the gutter between column fragments](<Lambda_Issue_Ledger (fixed).md#pdf-column-fragments>).
+
 <a id="dom-adoption-journal"></a>
 
 - [Source mutation records outlive the provisional iframe document](<Lambda_Issue_Ledger (fixed).md#dom-adoption-journal>).

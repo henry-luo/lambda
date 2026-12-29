@@ -1417,3 +1417,25 @@ is at x = 30 px and the inline-block begins at x = −10 px.
 Radiant owns line placement under **D9.1.3v2**. The line borrows its
 source fragments under **D5.5.1 / D5.5.3**. See the
 [RI-367 controls](../impl/Radiant_Impl_CSS_Ruby_WPT.md#m44).
+
+<a id="ft-23"></a>
+## 23. Line breaking at inline bidi boundaries (2026-12-29)
+
+**FT-23 — Determine text adjacency in logical order.** Under **D10.1.10**,
+[CSS Text §1.5](https://drafts.csswg.org/css-text-3/#text-processing)
+requires ignoring intervening inline box boundaries when determining
+adjacency. Apply the normal opportunities between adjacent bases under
+[CSS Ruby §3.4.1](https://drafts.csswg.org/css-ruby-1/#break-between).
+[CSS Writing Modes §2.4](https://drafts.csswg.org/css-writing-modes-4/#bidi-algo)
+defines the effect of CSS bidi controls on reordering.
+[CSS Ruby §3.5](https://drafts.csswg.org/css-ruby-1/#bidi)
+applies that reordering after line breaking.
+
+Keep a legal opportunity between adjacent Han characters when an author
+sets `unicode-bidi:isolate` on their inline boxes. Apply the same rule
+to minimum contributions. Honor restrictions such as `word-break:keep-all`
+and spanning annotations. This decision concerns inline boundaries between
+characters. **FT-21** covers the outer edges of Ruby and **FT-22** covers
+empty scopes before atomic inlines. See the [nonempty scope controls](../impl/Radiant_Impl_CSS_Ruby_WPT.md#nonempty-bidi-scopes)
+for the Chromium difference and [M45](../impl/Radiant_Impl_CSS_Ruby_WPT.md#m45)
+for the line-breaking and placement regressions.

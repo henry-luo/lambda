@@ -14,6 +14,83 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-384"></a>
+
+### RI-384 — Text overlaps a decorated child of an isolated inline
+
+**Fixed, 2026-12-29.** In 20 px Ahem, put X in a child with 10 px
+padding on both sides. Wrap the child in Ruby or a bidi isolate, with
+A before it and Z after it. The child started at x = 10 and Z at 40.
+Both now agree with Chromium at 20 and 60. The enclosing line had
+measured the text without the nested margins, borders or padding.
+An isolate in the opposite direction could also subtract the wrong
+edge from the provisional origin.
+
+Under **D10.1.10**, [line measurement](../radiant/radiant/layout_inline.cpp)
+retains the edges of each fragment and [bidi placement](../radiant/radiant/layout_bidi.cpp)
+uses the actual advance from the block. The native regression
+`IsolatesKeepDecoratedBaseEdgesBetweenNeighbors` checks both directions
+and retained layout. See [M51](impl/Radiant_Impl_CSS_Ruby_WPT.md#m51)
+for the measurements and [RI-385](Radiant_Issue_Ledger.md#ri-385) for
+the remaining forced-break order differences. No host change was required.
+
+<a id="ri-383"></a>
+
+### RI-383 — A left float overlaps earlier text on a line with negative leading
+
+**Fixed, 2026-12-29.** In a flow root with 20 px Ahem and an 8 px
+line height, place a 16 px wide left float between X and Y. The top
+of X sits above the line. The old vertical coordinate check skipped X,
+leaving it behind the float at x = 0 while Y moved to x = 36. The defect
+also affected floats in Ruby bases and readings.
+
+Under **D10.1.10**, [CSS 2 §9.5](https://www.w3.org/TR/CSS22/visuren.html#floats)
+requires earlier text on that line to clear the float. [CSS Ruby §2.1.1](https://drafts.csswg.org/css-ruby-1/#formatting-context)
+identifies the containing block. [Float layout](../radiant/radiant/layout_block.cpp)
+now passes the containing line number and line box to the existing
+[inline shift](../radiant/radiant/layout.cpp). X moves to x = 16, and
+text before a forced break stays put. The [native regression](../radiant/test/test_layout_dynamic_gtest.cpp)
+checks initial and retained layout. [M49](impl/Radiant_Impl_CSS_Ruby_WPT.md#m49)
+records 208 overlaps before and zero after across 480 controls.
+No Lambda change is required.
+
+<a id="ri-382"></a>
+
+### RI-382 — Decorated blocks split across columns at different positions
+
+**Fixed, 2026-12-29.** [RI-367](Radiant_Issue_Ledger.md#ri-367) exposed
+a fragmentation error in an auto-sized block with one line between
+anonymous text runs. The column planner split the block before placing
+the text, then discarded its fragments during mixed layout. The inline
+runs also prevented the creation of overflow columns.
+
+Reproduce with 16 px/1 Ahem in a 320 × 32 px container with three
+columns, a 10 px gap and `column-fill:auto`. Use `A<p><span>X</span></p>B` with
+`margin:1px 3px 5px 7px`, `padding:3px 5px 7px 1px` and a solid border
+of widths `3px 1px 7px 5px` on the paragraph.
+Before the repair, X started at (123, 8) and B at (220, 0). Both now
+match Chromium at (123, 6) and (330, 0). A remains at (0, 0).
+
+Under **D10.1.10** and [CSS Break §§4.1 and 5](https://www.w3.org/TR/css-break-3/#possible-breaks),
+[ordered column layout](../radiant/radiant/layout_multicol.cpp) now
+places the opening decoration, line and closing decoration in source
+order. It truncates the start margin at an unforced break and keeps
+the line whole. The first line borrows only the space available on its
+own fragment. See the [native tests](../radiant/test/test_layout_dynamic_gtest.cpp)
+and [M48](impl/Radiant_Impl_CSS_Ruby_WPT.md#m48). All 192 original
+controls and 1,980 further text-position comparisons agree. All 362
+existing multicolumn scores held. The repair covers this horizontal
+one-line case with sliced edges. General multiline fragmentation,
+cloned edges and vertical layout remain separate.
+[M49](impl/Radiant_Impl_CSS_Ruby_WPT.md#m49) also checks the rectangles
+and background of the opening fragment when it has no border or padding,
+and distinguishes margins from padding during balancing.
+[M50](impl/Radiant_Impl_CSS_Ruby_WPT.md#m50) extends the shared vector
+paint path to simple borders. Each fragment keeps the edges that belong
+to it. A style declared without a color now uses `currentColor` unless
+another rule sets the color. The [PDF walker](<Lambda_Issue_Ledger (fixed).md#pdf-column-fragments>)
+also uses the fragment path when a plain background spans columns.
+
 <a id="ri-381"></a>
 
 ### RI-381 — Layout JSON replaces zero text matches with full matches
