@@ -16,6 +16,35 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+<a id="layout-wpt-setup"></a>
+
+## Local layout scripts stop on WPT setup — 2026-12-28
+
+**Fixed (D9.5.6v2 / D10.1.7).** Both layout executables returned a tree
+after `ReferenceError: setup` in `wpt-css-ruby/css-ruby/line-spacing.html`.
+The [local host](../lambda/module/radiant/script_runner.cpp) now runs
+setup callbacks and waits for explicit completion and pending steps within
+the existing readiness bound. The fixture creates all 12 blocks and matches
+fresh Chromium geometry. All five `LocalWptSetup*` regressions and both
+`ExplicitSnapshotReadiness*` controls pass. See
+[M37](impl/Radiant_Impl_CSS_Ruby_WPT.md#m37) for the 18 sizing pages that
+reach later script states and the independent browser comparisons.
+
+<a id="dom-adoption-journal"></a>
+
+## Source mutation records outlive the provisional iframe document — 2026-12-28
+
+**Fixed (D5.5.1 / D5.5.3 / D9.5.6v2).** The standalone
+`ruby-dynamic-removal-004-crash` test crashed intermittently in
+`dom_node_release_live`. The script host released a provisional iframe
+document before the source journal released its pins on the adopted nodes.
+The main document now retains a cache-owned destination through its existing
+document resources. The [host regression](../test/test_radiant_document_gtest.cpp)
+checks two moves into one destination. It failed before the repair and
+passes now. All 100 consecutive standalone loads completed. The remaining
+geometry difference is tracked in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+See [M36](impl/Radiant_Impl_CSS_Ruby_WPT.md#m36).
+
 <a id="radiant-duplicate-check-split-roots"></a>
 
 ## Radiant duplicate check uses pre-split source paths — 2026-12-23

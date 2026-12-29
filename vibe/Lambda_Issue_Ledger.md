@@ -17,6 +17,26 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="dom-adoption-journal"></a>
+
+- [Source mutation records outlive the provisional iframe document](<Lambda_Issue_Ledger (fixed).md#dom-adoption-journal>).
+
+<a id="layout-wpt-setup"></a>
+
+- [Local layout scripts stop on WPT setup](<Lambda_Issue_Ledger (fixed).md#layout-wpt-setup>).
+
+<a id="radiant-duplicate-check-tile-replay"></a>
+
+## Radiant duplicate check still expects the old tile replay switch — 2026-12-28
+
+**Open, Lambda tooling (D9.1.1v4 / D9.1.3v2).** On Lambda `2348c5d0b`
+and Radiant `76b7ed3`, `make check-radiant-dup` exits 2 before scanning.
+The start marker for the `radiant/tile_pool.cpp` switch at
+[`test/dedup/exclude.json`](../test/dedup/exclude.json#L110) is absent
+from the committed file. The tile worker calls `dl_replay_tile` in
+`display_list_replay.cpp`. Review the obsolete exclusion separately.
+This blocks the duplicate check only. See `temp/ri-five/dup-radiant.log`.
+
 <a id="phase6-jit-diagnostics"></a>
 
 ## JIT diagnostics during phase 6 PDF generation — 2026-12-26

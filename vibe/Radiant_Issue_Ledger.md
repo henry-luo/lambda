@@ -20,6 +20,14 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-381"></a>
+
+- [RI-381 — Layout JSON replaces zero text matches with full matches](<Radiant_Issue_Ledger (fixed).md#ri-381>).
+
+<a id="ri-380"></a>
+
+- [RI-380 — The reference extractor shadows a named element](<Radiant_Issue_Ledger (fixed).md#ri-380>).
+
 <a id="ri-379"></a>
 
 ### RI-379 — Textarea navigation snapshot omits the focus visibility flag
@@ -90,21 +98,77 @@ does not block Lambda work. See `temp/ri-eight/gradient.png` and
 
 ### RI-367 — Remaining standalone CSS Ruby layout differences
 
-**Open, 2026-12-24.** Both layout executables pass 119 of 212 cases. An
-earlier run passed 60. No passing file was lost. Run the
-[standalone comparison](impl/Radiant_Impl_CSS_Ruby_WPT.md#m34--standalone-geometry-and-annotation-defaults)
-on the same fixtures with the standard tolerance. It exits with 93 mismatches
-and zero execution errors. The raw comparison includes test and reference
-pages, each scored independently.
+**Open, 2026-12-29.** Radiant matches **154 of 212** saved comparisons,
+up from 119. All previous full matches remain. Seventeen additional pages pass
+against the original data. Another 18 match verified report-free captures,
+including the repaired `line-spacing` script. The
+[standalone command](impl/Radiant_Impl_CSS_Ruby_WPT.md#m34--standalone-geometry-and-annotation-defaults)
+still exits 1 with **58 mismatches**, no skips and no execution errors
+reported by the comparator. Test and reference documents count separately.
 
-Of the 93, 19 browser captures contain a generated WPT report absent in the
-native output, and 42 expose different computed internal display roles.
-The other 32 include alignment, line breaking, overhang, empty bases and
-auto-hidden readings. These are observed differences. Their individual
-causes are not all confirmed. See also [LI-153](Lib_Input_Issue_Ledger.md#li-153).
-This blocks full standalone agreement. It does not block the hosted baseline
-or other Lambda work. Radiant owns layout under **D9.1.1v4** and **D9.1.3v2**.
-Per-file evidence is in `temp/radiant-state-ruby/comparison.json`.
+Chromium 152 rejects three Ruby display values used across 36 of the 58
+pages. Substituting browser roles in a separate diagnostic gives matching
+geometry on 14. The other 22 still differ. The remaining 22 cover eight
+empty or zero-size bases, four hidden readings, four float cases, two
+parallel breaks and four other spacing or wrapping cases. The old report
+in `rt-display-blockified` remains because the floated annotation also
+differs against fresh Chromium. Keep native requirements and all 58
+comparisons visible.
+
+[M35](impl/Radiant_Impl_CSS_Ruby_WPT.md#m35) through
+[M37](impl/Radiant_Impl_CSS_Ruby_WPT.md#m37) record the first eleven gains,
+six documents with a lower component score and the corresponding controls.
+[M38](impl/Radiant_Impl_CSS_Ruby_WPT.md#m38) repairs missing-base advances,
+replaced control placement and container edges.
+[M39](impl/Radiant_Impl_CSS_Ruby_WPT.md#m39) adds anonymous Ruby groups,
+coordinated line breaks and nested and generated readings. All 56 paired
+controls match in layout and paint. The generated whitespace test improves
+from 22.22% to 44.44% on elements.
+[M40](impl/Radiant_Impl_CSS_Ruby_WPT.md#m40) follows Chromium for
+separators between empty readings (**FT-20**). Both dynamic-insertion
+documents now match. Empty annotation containers keep their origin after
+reflow, and text inputs use their own baseline under inline-table display.
+The two internal-box pages now match about 98% of elements, up from 42%.
+[M41](impl/Radiant_Impl_CSS_Ruby_WPT.md#m41) preserves the completed
+separator's position across a wrap, restores the base height for a
+zero-font reading with an atomic child, and corrects preformatted HTML
+defaults and punctuation spacing. The [RI-380 capture repair](<Radiant_Issue_Ledger (fixed).md#ri-380>)
+lets `ruby-line-breaking-003` finish resizing. Its first paragraph agrees.
+The second still wraps differently, also in an ordinary inline control.
+[M42](impl/Radiant_Impl_CSS_Ruby_WPT.md#m42) implements **FT-21** for
+minimum sizes across scripts. Both `ruby-intrinsic-isize-001` and
+`-003` now match on every component. A missing base no longer doubles
+the advance of a block reading or accumulates the inline margin during
+repeated measurements. The new controls leave fixed-width wrapping intact.
+The [RI-381 reporting repair](<Radiant_Issue_Ledger (fixed).md#ri-381>)
+preserves all pass counts. Replaying raw geometry gives mean text scores
+of 80.91% before and 87.30% now. Six previously failing documents still
+have a lower score on one or more components.
+[M43](impl/Radiant_Impl_CSS_Ruby_WPT.md#m43) keeps the breaks of wrapping
+descendants in a nonwrapping parent and preserves internal base spaces
+when measuring an unbroken line. Chromium width matches improve from
+6,392 to 6,929 of 7,642 separate controls. Five control widths lost
+a match. That change preserved all 964 fixed-width rows and all 212
+standalone scores.
+
+[M44](impl/Radiant_Impl_CSS_Ruby_WPT.md#m44) implements **FT-22** for
+empty bidi scopes before overflowing atomic inlines. Both `block-ruby-005`
+documents now score 100% on all components. The 150 targeted reductions
+agree with Chromium and the other 210 standalone scores are unchanged.
+Explicit `wbr` opportunities keep the preceding line. Empty inlines and
+forced breaks retain their aligned positions with RTL margins. All 964
+fixed-width controls retain their geometry. The native gate passed 1,315
+tests. The integrated gate recorded 8,279 full passes, 288 accepted
+partials, 20 skips and zero failures.
+The separate [nonempty scope controls](impl/Radiant_Impl_CSS_Ruby_WPT.md#nonempty-bidi-scopes)
+reproduce the second paragraph of `ruby-line-breaking-003` outside Ruby.
+
+Both the
+[iframe adoption crash](<Lambda_Issue_Ledger (fixed).md#dom-adoption-journal>)
+and [host setup error](<Lambda_Issue_Ledger (fixed).md#layout-wpt-setup>)
+are fixed. The approved `lambda-test` maintenance used two identical
+Chromium captures per page and preserved thresholds, coverage and clocks
+(**D9.1.1v4 / D9.1.2v2 / D9.1.3v2 / D10.1.7**).
 
 <a id="ri-366"></a>
 
@@ -610,19 +674,7 @@ rounds 4–6. The 64 MiB growth budget remains in effect.
 
 <a id="ri-264"></a>
 
-### RI-264 — Nested row subgrids do not share their parent tracks
-
-**Open, 2026-11-27.** Figma Pricing uses three nested `subgrid` row axes.
-Its original overlap also exposed the independent flexible-track defect
-fixed by RI-263. With that defect repaired, both ordinary captures have
-legible first-row pricing panels and clear high severity (**D10.1.7**).
-The reduced authored structure still lays out as standalone grids in
-Radiant. Chromium shares eight row tracks and sizes the fixture to 580 px.
-The standalone control measures 472 px in both engines. Parser support,
-projection of intrinsic contributions to the parent, and shared used tracks
-belong to Input and Radiant (**D9.1.1v4 / D9.1.3v2**).
-[CSS Grid Level 2 §9](https://www.w3.org/TR/css-grid-2/#subgrids) ·
-[Round 223](../test/online/comparison/repairs.html#round-223).
+- [RI-264 — Nested row subgrids do not share their parent tracks](<Radiant_Issue_Ledger (fixed).md#ri-264>).
 
 <a id="ri-263"></a>
 
@@ -913,29 +965,7 @@ source path and remains open under **D9.1.1v4**.
 
 <a id="ri-200"></a>
 
-### RI-200 — Legacy frameset documents have no frame embedding/layout path — **PARTIAL**
-
-**2026-11-22.** Native document rendering belongs to Radiant under
-**D9.1.1v4 / D9.1.3v2 / D9.5.6v2**. Eclipse Help is a real HTML4 frameset:
-its outer rows are 55,24,* and its three frame children load the banner,
-toolbar and navigation/content documents. Chromium displays those panes;
-the retained native capture is blank. The source is preserved at
-temp/online-visual-round2/documents/eclipse_help.html and the current triage
-contact is temp/online-visual-round165/triage-contact.png.
-
-The original frameset branch supplied viewport dimensions alone, so it never
-laid out or loaded its child frames.
-
-**2026-12-22.** Framesets now allocate rows and columns, place nested sets
-and load each pane through the existing same-origin embedded-document path.
-Distinct descendant documents can load while the host has native stack room.
-A URL that repeats an ancestor, including with a different fragment, stops
-at the recursion check (**D5.5.3 / D6.4.1 / D9.1.3v2**). The local grid
-matches Chromium at the pane boundaries, and the separate six-document
-and recursive-URL controls verify admission. Legacy draggable borders and
-named frame navigation remain open.
-[HTML Standard](https://html.spec.whatwg.org/multipage/rendering.html#frames-and-framesets) ·
-[Regression](../test/online/render_frameset.test.cjs).
+- [RI-200 — Legacy frameset layout, border dragging and named navigation](<Radiant_Issue_Ledger (fixed).md#ri-200>).
 
 <a id="ri-199"></a>
 
@@ -1185,34 +1215,7 @@ unconfirmed. See `temp/radiant-ordinary-fixes/ri-192-native-repeat.log`
 
 <a id="ri-122"></a>
 
-### RI-122 — Named view-progress animation timelines are unsupported
-
-**Status:** OPEN major feature gap, 2026-11-17. Blocks Nolla's visual parity;
-independent native repairs can continue. Ownership follows **D9.1.1v4 /
-D9.1.3v2**; initial capture clocks remain unchanged (**D10.1.7**).
-
-Nolla's script-free hero and following panels declare a named view timeline,
-animation-timeline and a containment/exit animation range. The style registry
-and native animation subsystem do not implement those properties. The ordinary
-animation path samples the parallax end values: the hero wrapper is at opacity
-zero and translated 156.244px while its heading and other geometry exist.
-Chromium's range-bound animation leaves the hero visible at initial scroll.
-This explains the major blank main region on the same HTTP document
-(29.85% mean error). See
-[Scroll-driven Animations §3–§4](https://www.w3.org/TR/scroll-animations-1/#view-timelines).
-
-The earlier comparison was unqualified because its temporary browser driver
-assigned an absolute numeric currentTime to a progress-based timeline. The
-driver now pauses progress timelines at their natural initial scroll position
-and assigns numeric zero only to numeric times; the comparison completes.
-No canonical capture clock, scroll position, style or reference is changed.
-Named timeline lookup, progress/range calculation and sampling require a new
-subsystem, outside this round's bug-fix scope. No fade suppression or native
-timing exception is added.
-
-Evidence in Lambda: temp/online-visual-round77/nolla-comparison.json,
-the exact-source native/browser PNGs and nolla-probe-lambda-output.log.
-The page remains high severity.
+- [RI-122 — Named view-progress animation timelines are unsupported](<Radiant_Issue_Ledger (fixed).md#ri-122>).
 
 <a id="ri-121"></a>
 
@@ -1663,80 +1666,7 @@ change was needed (**CSS 2.1 §17.5.3**; ownership **D9.1.3v2**).
 
 <a id="ri-041"></a>
 
-### RI-041 — URL-based CSS image masks have no paint consumer
-
-**Status:** PARTIAL, 2026-11-26. Ownership **D9.1.1v4 / D9.1.3v2**.
-Effects contract **D5.5.1 / CI-18**.
-
-**2026-11-26.** A single URL image mask now uses the stylesheet’s resource
-base, the existing image cache and computed tile geometry. The renderer
-flattens the subtree, then samples mask alpha or luminance in the owner’s
-coordinate space. An unavailable URL has zero coverage. The paint record
-uses a frame-local image handle, and the existing retained-list check
-rejects live mask payloads. Input shorthand and longhand admission is
-recorded in LI-126 (**D5.5.1 / D9.1.1v4 / D9.1.2v2 / D9.1.3v2**).
-
-The callback fixture covers standalone SVG, WebP, repeat, rotation,
-stylesheet-relative resolution, shorthand priority, a failed request, and
-a live reset. The radial mask UI fixture passes all 30 assertions. Two
-ordinary Craft pairs restore the torn edges at 1.53% mean error. The same
-paint consumer reveals the Acme AE Onboarding panel and photograph in Dock’s
-saved authored DOM. Dock stays high pending a qualifying live frame.
-This iteration covers one URL or radial layer (**D10.1.7 / CI-18**).
-[Regression](../test/online/render_css_image_masks.test.cjs) ·
-[CSS Masking](https://www.w3.org/TR/css-masking-1/#the-mask-image) ·
-[Round 218](../test/online/comparison/repairs.html#round-218).
-
-**2026-11-26, layered image follow-up.** Standalone image and CSS gradient
-layers now use the shared tile and gradient geometry. Each layer computes
-alpha or luminance, and the compositor applies `add`, `subtract`,
-`intersect` or `exclude` from the bottom layer up. A `none` slot supplies
-zero coverage in a list. The layer properties retain their computed
-periods for inheritance (CI-18, **D5.5.1 / D9.1.3v2**).
-
-Both ordinary Draftbit pairs show the gradient confined to its border.
-Mean error falls from 14.36% to 0.75%. Local checks cover the four operators,
-mixed SVG and WebP resources, generated gradients, inheritance, and the
-borrowed display-list and transformed render paths. Chromium omits a leading
-`none` in the reduced intersection and drops an unused inherited mask
-position. Radiant follows the CSS Masking used-value
-rules. Inline and paged clips, and URLs selecting an SVG mask element,
-remain open (**D10.1.7 / CI-18**).
-[CSS Masking](https://www.w3.org/TR/css-masking-1/#layering) ·
-[Round 219](../test/online/comparison/repairs.html#round-219).
-
-**Original report, 2026-11-12.** `MaskProp` retained only a radial gradient.
-Craft's authored CSS used `mask-image:url(/images/decorations/paperSheetMask.svg)`
-and variants for the torn edges. Radiant painted solid paper geometry where
-Chromium used the masks. The inline wordmark outline also used a URL mask.
-RI-040 had restored the heading and product placement, isolating the
-decoration difference from the repaired flex sizing. Evidence includes
-temp/online-visual-round5/craft-static.html, round-six live capture
-temp/online-visual-round6/craft-live.png, and the paired browser reference.
-
-**Additional evidence, 2026-11-21:** Dock's `.hero-scene-foreground` repeats
-the full workspace photograph above its product panel (`z-index:1` on the
-parent layer). An authored URL WebP mask cuts out the center in Chromium.
-The missing image-mask consumer instead paints the photograph across the
-product panel. After LI-091 repairs the panel dimensions, hiding only this
-foreground in a diagnostic copy reveals the real Acme AE Onboarding panel;
-no panel markup or dimensions are replaced. This intervention is evidence,
-not a product fix or canonical capture. Saved DOM, original CSS, the qualified
-renderer image and the diagnostic image are under
-`temp/online-visual-round128/dock-static.html`,
-`temp/online-visual-round127/hero.css`,
-`temp/online-visual-round131/dock-static-fixed/` and
-`temp/online-visual-round132/dock-without-foreground/`. URL image masking
-remains outside this existing-bug milestone (D9.1.1v4 / D5.5.1).
-
-**Additional evidence, 2026-11-16:** Draftbit's border overlay uses two linear
-mask layers, `content-box` and `mask-composite:exclude` (prefixed `xor`). The
-radial-only consumer leaves its full gradient rectangle painted over the hero.
-After RI-094/RI-095, navigation, heading and phone preview render, while this
-large tint remains. Saved unchanged source and before/after PNGs are in Lambda
-`temp/online-visual-round39/`; no mask layer was hidden or replaced. Linear,
-multilayer and composite mask implementation remains outside this bug milestone.
-
+- [RI-041 — CSS image masks on inline and paged content and SVG mask references](<Radiant_Issue_Ledger (fixed).md#ri-041>).
 
 <a id="ri-035"></a>
 

@@ -1,0 +1,15 @@
+{
+  "name": "Divider hits inside an offset frame and capture release",
+  "html": "test/ui/frameset_embedded.html",
+  "viewport": { "width": 800, "height": 500 },
+  "events": [
+    { "type": "mouse_drag", "target": { "selector": "#outer", "offset_x": 204, "offset_y": 12 }, "dx": 40, "dy": 0 },
+    { "type": "mouse_drag", "target": { "selector": "#outer", "offset_x": 300, "offset_y": 104 }, "dx": 0, "dy": 35 },
+    { "type": "mouse_move", "target": { "selector": "#outer", "offset_x": 420, "offset_y": 220 } },
+    { "type": "switch_frame", "selector": "#outer" },
+    { "type": "assert_rect", "target": { "selector": "#menu" }, "width": 240, "tolerance": 0.1 },
+    { "type": "assert_rect", "target": { "selector": "#contents" }, "x": 248, "height": 135, "tolerance": 0.1 },
+    { "type": "assert_rect", "target": { "selector": "#footer" }, "x": 248, "y": 143, "tolerance": 0.1 },
+    { "type": "switch_frame" }
+  ]
+}

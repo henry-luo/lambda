@@ -6104,6 +6104,40 @@ TEST_F(RadiantDocumentTest, DataUrlDocumentsDecodeTheirBodyAndSelectHtmlOrXhtmlB
     EXPECT_EQ(load("data:,%3Cdiv%20id='result'%3Enot%20HTML%3C/div%3E"), nullptr);
 }
 
+TEST_F(RadiantDocumentTest, RubyFrameAdoptionOutlivesTheScriptCacheAndSourceJournal) {
+    // a frame without a replaced box gets a provisional document from the script host.
+    DomElement* result = load_script_source(R"HTML(<!doctype html>
+        <style>iframe { display:ruby-text-container }</style>
+        <body onload="moveNodes()"><div id="result"></div>
+        <fieldset id="first"></fieldset><ruby><ul id="second"></ul></ruby>
+        <script>
+        function moveNodes() {
+            const frame = document.createElement('iframe');
+            document.body.appendChild(frame);
+            document.documentElement.offsetHeight;
+            const child = window.frames[0].document;
+            child.body.appendChild(document.getElementById('first'));
+            child.body.appendChild(document.getElementById('second'));
+            document.getElementById('result').setAttribute('data-moved', child.body.children.length);
+        }
+        </script>)HTML");
+    ASSERT_NE(result, nullptr);
+    ASSERT_STREQ(result->get_attribute("data-moved"), "2");
+    EXPECT_EQ(document->js.mutation_record_count, 0);
+    DomDocument* destination = nullptr;
+    for (DomDocumentResource* item = document->resources; item; item = item->next) {
+        if (item->destroy != free_document_resource) continue;
+        auto* owner = static_cast<DomDocument*>(item->data.get());
+        if (!owner->root || !dom_find_element_by_id(owner->root, "first")) continue;
+        EXPECT_EQ(destination, nullptr);
+        destination = owner;
+    }
+    ASSERT_NE(destination, nullptr);
+    DomElement* moved = dom_find_element_by_id(destination->root, "second");
+    ASSERT_NE(moved, nullptr);
+    EXPECT_EQ(moved->doc.get(), destination);
+}
+
 TEST_F(RadiantDocumentTest, CrossDocumentNavigationFinishesMicrotasksWithoutDrainingOldTimers) {
     DomElement* result = load_script_source(R"HTML(<div id="result"></div><script>
         var result=document.getElementById('result');
@@ -22940,6 +22974,168 @@ TEST_F(RadiantTextLayout, ExplicitSnapshotReadinessSettlesLongFrameChains) {
 
 TEST_F(RadiantTextLayout, ExplicitSnapshotReadinessPreservesDelayedTimerChains) {
     expect_snapshot_capture("test/html/layout_snapshot_timers.html", 41.0f);
+}
+
+TEST_F(RadiantTextLayout, LocalWptSetupRunsCallbacksAndCompletesWithoutReportBoxes) {
+    DomElement* result = load_script_source(R"HTML(<!doctype html>
+<body><div id="result"></div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const box = document.getElementById('result');
+setup(() => box.setAttribute('data-setup', 'ready'), {explicit_done:true});
+add_completion_callback(tests => {
+    box.setAttribute('data-results', tests.map(t => t.status).join(','));
+});
+test(() => assert_equals(box.getAttribute('data-setup'), 'ready'), 'synchronous setup');
+test(() => assert_equals(0, 1), 'an assertion failure is reported independently');
+document.fonts.load('16px serif').then(() => {
+    test(() => {
+        box.innerHTML = '<ruby>base<rt>annotation</rt></ruby>';
+        assert_greater_than_equal(box.getBoundingClientRect().height, 1);
+    }, 'asynchronous layout');
+    done();
+});
+</script>)HTML");
+    ASSERT_NE(result, nullptr);
+    EXPECT_STREQ(result->get_attribute("data-setup"), "ready");
+    EXPECT_STREQ(result->get_attribute("data-results"), "0,1,0");
+    EXPECT_EQ(dom_find_element_by_id(document->root, "log"), nullptr);
+}
+
+TEST_F(RadiantTextLayout, LocalWptSetupWaitsForExplicitDoneAcrossFrames) {
+    DomElement* result = load_script_source(R"HTML(<!doctype html>
+<body><div id="result"></div>
+<script src="/resources/testharness.js"></script>
+<script>
+const box = document.getElementById('result');
+setup({explicit_done:true});
+add_completion_callback(tests => {
+    box.setAttribute('data-after', box.getBoundingClientRect().height);
+    box.setAttribute('data-count', tests.length);
+});
+let frames = 0;
+function sample() {
+    if (++frames < 12) { requestAnimationFrame(sample); return; }
+    test(() => { box.style.height = '71px'; }, 'final size');
+    done();
+}
+requestAnimationFrame(sample);
+</script>)HTML");
+    ASSERT_NE(result, nullptr);
+    EXPECT_STREQ(result->get_attribute("data-count"), "1");
+    EXPECT_STREQ(result->get_attribute("data-after"), "71");
+    EXPECT_FALSE(document->root->has_class("reftest-wait"));
+}
+
+TEST_F(RadiantTextLayout, LocalWptSetupKeepsPendingStepsAfterDone) {
+    DomElement* result = load_script_source(R"HTML(<!doctype html>
+<body><div id="result"></div>
+<script src="/resources/testharness.js"></script>
+<script>
+setup({explicit_done:true});
+const result = document.getElementById('result');
+let calls = 0;
+add_completion_callback(tests => {
+    result.setAttribute('data-calls', ++calls);
+    result.setAttribute('data-results', tests.map(t => t.status).join(','));
+});
+async_test(t => {
+    setTimeout(t.step_func_done(() => {
+        assert_equals(result.getAttribute('data-calls'), null);
+        result.setAttribute('data-late', 'yes');
+    }), 75);
+}, 'delayed callback');
+const other = async_test('failure during a step');
+requestAnimationFrame(other.step_func(() => assert_false(true)));
+promise_test(() => Promise.resolve().then(() => {
+    result.setAttribute('data-first', 'complete');
+}), 'promise setup');
+promise_test(() => {
+    assert_equals(result.getAttribute('data-first'), 'complete');
+}, 'promise order');
+done();
+</script>)HTML");
+    ASSERT_NE(result, nullptr);
+    EXPECT_STREQ(result->get_attribute("data-calls"), "1");
+    EXPECT_STREQ(result->get_attribute("data-results"), "0,1,0,0");
+    EXPECT_STREQ(result->get_attribute("data-late"), "yes");
+}
+
+TEST_F(RadiantTextLayout, LocalWptSetupCleansUpBetweenTestsAndBeforeCompletion) {
+    DomElement* result = load_script_source(R"HTML(<!doctype html>
+<body><input id="result">
+<script src="/resources/testharness.js"></script>
+<script>
+setup({explicit_done:true});
+const box = document.getElementById('result');
+let order = '';
+add_completion_callback(tests => {
+    box.setAttribute('data-results', tests.map(t => t.status).join(','));
+    box.setAttribute('data-order', order);
+});
+test(t => {
+    box.style.writingMode = 'vertical-rl';
+    t.add_cleanup(() => { box.removeAttribute('style'); order += 'a'; });
+    t.add_cleanup(() => { order += 'b'; });
+    assert_false(true, 'cleanup after assertion');
+}, 'temporary style');
+test(() => assert_equals(box.getAttribute('style'), null), 'style reset');
+promise_test(t => {
+    t.add_cleanup(() => new Promise(resolve => setTimeout(() => { order += 'c'; resolve(); }, 20)));
+    return Promise.resolve();
+}, 'delayed cleanup');
+promise_test(() => {
+    assert_equals(order, 'abc');
+    order += 'd';
+    return Promise.resolve();
+}, 'next promise');
+done();
+</script>)HTML");
+    ASSERT_NE(result, nullptr);
+    EXPECT_STREQ(result->get_attribute("data-results"), "1,0,0,0");
+    EXPECT_STREQ(result->get_attribute("data-order"), "abcd");
+}
+
+TEST_F(RadiantTextLayout, LocalWptSetupSamplesRememberedSizesAfterVisibilityChanges) {
+    DomElement* result = load_script_source(R"HTML(<!doctype html>
+<style>
+#target {content-visibility:auto;contain-intrinsic-size:auto 80px auto 81px;
+         width:max-content;height:max-content;border:2px solid}
+#target::before {content:'';display:block;width:40px;height:41px}
+</style>
+<body><div id="result"></div><div id="target"></div>
+<script src="/resources/testharness.js"></script>
+<script>
+setup({explicit_done:true});
+const spacer = document.getElementById('result');
+const target = document.getElementById('target');
+const sizes = [];
+async function sample() {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    sizes.push(target.clientWidth + 'x' + target.clientHeight);
+}
+(async () => {
+    await sample();
+    target.style.contain = 'size';
+    await sample();
+    spacer.style.height = '10000vh';
+    await sample();
+    target.style.containIntrinsicSize = 'auto 120px auto 121px';
+    await sample();
+    spacer.style.height = '0px';
+    await sample();
+    spacer.style.height = '10000vh';
+    await sample();
+    target.style.containIntrinsicSize = 'auto 160px auto 161px';
+    await sample();
+    spacer.setAttribute('data-sizes', sizes.join(','));
+    done();
+})();
+</script>)HTML");
+    ASSERT_NE(result, nullptr);
+    EXPECT_STREQ(result->get_attribute("data-sizes"),
+        "40x41,80x81,80x81,80x81,120x121,120x121,120x121");
 }
 
 TEST_F(RadiantTextLayout, PositionedTableDescendantsSkipStaticTableOffsetParents) {

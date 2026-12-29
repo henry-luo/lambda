@@ -1,0 +1,24 @@
+{
+  "name": "Frameset pointer capture and named sibling navigation",
+  "html": "test/ui/frameset_navigation.html",
+  "viewport": { "width": 640, "height": 340 },
+  "events": [
+    { "type": "mouse_drag", "target": { "selector": "#panes", "offset_x": 204, "offset_y": 50 }, "dx": 40, "dy": 0 },
+    { "type": "assert_rect", "target": { "selector": "#menu" }, "width": 240, "tolerance": 0.1 },
+    { "type": "assert_rect", "target": { "selector": "#contents" }, "x": 248, "height": 100, "tolerance": 0.1 },
+    { "type": "mouse_drag", "target": { "selector": "#panes", "offset_x": 300, "offset_y": 104 }, "dx": 0, "dy": 35 },
+    { "type": "assert_rect", "target": { "selector": "#contents" }, "x": 248, "height": 135, "tolerance": 0.1 },
+    { "type": "assert_rect", "target": { "selector": "#footer" }, "x": 248, "y": 143, "tolerance": 0.1 },
+    { "type": "mouse_drag", "target": { "selector": "#panes", "offset_x": 244, "offset_y": 12 }, "dx": -70, "dy": 0 },
+    { "type": "assert_rect", "target": { "selector": "#menu" }, "width": 170, "tolerance": 0.1 },
+    { "type": "assert_rect", "target": { "selector": "#footer" }, "x": 178, "y": 143, "tolerance": 0.1 },
+    { "type": "click", "x": 30, "y": 12 },
+    { "type": "wait", "ms": 100 },
+    { "type": "assert_frame_url", "selector": "#contents", "contains": "test_phase5f_inner.html" },
+    { "type": "assert_frame_url", "selector": "#menu", "contains": "frameset_menu.html" },
+    { "type": "assert_frame_url", "selector": "#footer", "contains": "frameset_menu.html" },
+    { "type": "switch_frame", "selector": "#contents" },
+    { "type": "assert_text", "target": { "selector": "#inner-text" }, "contains": "Hello from iframe" },
+    { "type": "switch_frame" }
+  ]
+}

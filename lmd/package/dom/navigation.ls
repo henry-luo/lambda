@@ -3,16 +3,16 @@
 import dom
 import keyboard: lambda.dom.keyboard
 
-fn is_iframe(node) {
-    node != null and dom.closest(node, "iframe") == node
+fn is_frame(node) {
+    node != null and dom.closest(node, "frame,iframe") == node
 }
 
 fn find_named_frame(node, target_name) any^ {
     if (node == null) { null }
-    else if (is_iframe(node)) {
+    else if (is_frame(node)) {
         if (dom.get_attribute(node, "name") == target_name) { node }
         else {
-            // An iframe's active nested document is a separate browsing
+            // a frame's active nested document is a separate browsing
             // context, not part of its fallback-child DOM traversal.
             let inside = find_named_frame(dom.embedded_document_root(node), target_name);
             if (inside != null) { inside }

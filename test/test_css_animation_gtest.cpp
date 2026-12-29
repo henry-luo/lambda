@@ -3365,7 +3365,16 @@ TEST_F(MotionCascadeTest, RememberedContainmentSizesBelongToCommittedSelectedVie
     containment.value.contain_size = true;
     layout_store_last_remembered_size(&context, block, true);
     ASSERT_TRUE(layout_get_last_remembered_size(&context, &element, false, &size));
-    EXPECT_FLOAT_EQ(size, 120.0f);
+    EXPECT_FLOAT_EQ(size, 60.0f);
+    ASSERT_TRUE(layout_get_last_remembered_size(&context, &element, true, &size));
+    EXPECT_FLOAT_EQ(size, 140.0f);
+    // CSSWG #7807 freezes this size only while skipped, even under explicit containment.
+    containment.value.content_visibility_skipped = true;
+    element.height = 75.0f;
+    layout_store_last_remembered_size(&context, block, true);
+    ASSERT_TRUE(layout_get_last_remembered_size(&context, &element, false, &size));
+    EXPECT_FLOAT_EQ(size, 60.0f);
+    containment.value.content_visibility_skipped = false;
     containment.value.contain_size = false;
     containment.value.contain_intrinsic_height_auto = false;
     layout_store_last_remembered_size(&context, block, true);

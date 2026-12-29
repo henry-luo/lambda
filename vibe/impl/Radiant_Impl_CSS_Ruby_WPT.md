@@ -1,5 +1,8 @@
 # CSS Ruby WPT implementation
 
+**Latest checkpoint, 2026-12-29.** [M44](#m44) records 154 of 212 matches
+and the remaining differences in [RI-367](../Radiant_Issue_Ledger.md#ri-367).
+
 Status: active. Started 2026-11-02 on `codex/css-ruby-wpt`, source base
 `c5e40c521`. The imported suite contains 212 documents. The initial worktree
 run reports 19 full matches, 193 geometry mismatches, and no execution errors.
@@ -2995,8 +2998,11 @@ standalone Radiant executable and the Lambda host produce identical per-case
 element, span and text scores. Thirteen still-failing files have a lower score
 in at least one of those measures. Mean per-document scores change from
 54.72% to 73.51% for elements, 84.05% to 93.78% for spans, and 75.80% to
-87.51% for text. The unchanged comparison includes `ruby-001.xht` under the
-XHTML model in **D10.1.4**.
+87.51% for text in the original report. [RI-381](<../Radiant_Issue_Ledger (fixed).md#ri-381>)
+explains why those legacy text scores overstate the measured matches.
+The M34 replay gives 80.91% for text. M35 onward uses the corrected
+measurements in [M42](#m42). The comparison includes `ruby-001.xht`
+under the XHTML model in **D10.1.4**.
 
 From the Lambda root, with the split runtime and input libraries built, run
 
@@ -3065,3 +3071,1187 @@ zero-font anonymous cases with explicit and missing bases first. Verify
 the line strut, annotation origin and column dimensions independently,
 including both layout passes and a normal-font control. Keep the current
 119 full matches and review each lower component score.
+
+<a id="m35"></a>
+
+## M35 — Ruby spacing, line metrics and comparison controls
+
+**Checkpoint 2026-12-28.** Keep CSS Ruby support and the native requirements
+where Chromium differs. The [M34 command](#m34--standalone-geometry-and-annotation-defaults)
+still runs all 212 documents. Substituting `./lambda.exe` for the standalone
+executable gives identical scores for each document. Neither run changes
+the references, exclusions, timing policy or tolerances (**D10.1.7**).
+
+| Comparison | Full matches | Mismatches | Skipped | Runner errors |
+|---|---:|---:|---:|---:|
+| M34 saved references | 119 | 93 | 0 | 0 |
+| M35 saved references | 128 | 84 | 0 | 0 |
+| M35 fresh Chromium 152 controls | 145 | 67 | 0 | 0 |
+
+All 119 passes remain. Mean per-document element, span and text scores
+against the saved references are 75.00%, 94.07% and 81.97%. The nine new
+full matches are `improperly-contained-annotation-001-ref`,
+`intra-base-white-space-001`, `ruby-line-breaking-001` and its reference,
+`ruby-overhang`, `ruby-overhang-dynamic`,
+`ruby-text-combine-upright-001-ref`, `ruby-whitespace-001` and its reference.
+
+### What changed
+
+- Input registers the Ruby properties and four whitespace collapse values.
+  Both glyph caches preserve the ink metrics needed on a second pass.
+  See [LI-153](<../Lib_Input_Issue_Ledger (fixed).md#li-153-ruby>),
+  [LI-156](<../Lib_Input_Issue_Ledger (fixed).md#li-156>) and
+  [LI-157](<../Lib_Input_Issue_Ledger (fixed).md#li-157>) under
+  **D9.1.1v4 / D9.1.2v2 / D9.1.3v2**.
+- Overhang uses the unused edge of the aligned base, adjacent advance and
+  reading size. A space can accept overhang only when more content follows
+  on the same line. An inherited `none` disables it. Collapsed separators
+  stay collapsed. An inline around a zero-area atom retains its distributed
+  space, including through a `display:contents` ancestor.
+  A preserved space and an empty strut each align to their source line.
+- A Ruby that fits on one line reports the advance of all its columns.
+  The last reading can extend past its base. In the failing Ahem control,
+  the following inline started at 560 px while the Ruby reported 510 px.
+  Both now measure 560 px on initial layout and relayout.
+- A separator between readings belongs to the annotation line under
+  [CSS Ruby §2.5](https://drafts.csswg.org/css-ruby-1/#white-space).
+  Its DOM parent is still the Ruby. The base's alignment and font-box
+  passes now respect that distinction. With a 20 px Ahem base and
+  10 px readings, one space previously displaced the readings by 32 or
+  52 px depending on the leading. Their tops now sit 12 px above the
+  base in both cases. The 20 px separator shares their baseline.
+- Ruby line metrics account for baseline shifts, atomic readings, end
+  padding and break clearance. An author declaration can override the
+  HTML `clear` hint. Text lookahead respects closing punctuation.
+  Adjacent closing and opening punctuation retain pair spacing when an
+  unbreakable run moves across a line boundary. The measured leading
+  bearing also shifts the glyph origin in paint.
+
+### Review of the 84 mismatches
+
+These groups are disjoint. They record observed evidence. More than one
+cause can affect a document.
+
+| Count | Observation and controls |
+|---:|---|
+| 40 | Native computed roles include `ruby-base`, `ruby-base-container` or `ruby-text-container` absent in Chromium. M34 counted 42. Both `ruby-whitespace-001` pages now match despite the role difference. Keep all roles. |
+| 17 | Saved report trees differ. The current browser extractor disables WPT report output. Temporary recaptures now agree, including the three `br-clear-all` pages, `line-break-around-ruby-001` and `ruby-overhang-no-overlap`. |
+| 2 | Two more saved report trees also differ in fresh runs. See the script and float controls below. |
+| 8 | The five `ruby-align-002*` and `ruby-align-space-around*` pages, `empty-ruby-base-container`, `ruby-base-container-abs` and `ruby-base-container-float` expose the M33 gap conflict. An independent Ahem 20/40 control leaves 10 px in Chromium. The native anonymous and missing base controls require zero. |
+| 4 | Chromium exposes readings in `ruby-autohide-004`, `ruby-text-collapse` and both `collapse-trailing-whitespace` pages. Keep CSS Ruby §2.4 and `RubyHiddenAnnotationsRetainPairingWithoutContributingSize`. |
+| 2 | Both `ruby-float-handling-001` pages expose the internal float exclusion. M31–M32 require the 14 px occupied band for the 10 px float with 2 px margins. |
+| 2 | Both `ruby-bidi-004` pages use different fallback faces for U+06F1–U+06F3. The plain control also reaches 69 px with Geeza Pro. Chromium reports Times New Roman and a 58 px line. |
+| 2 | `ruby-intrinsic-isize-001` and `-003` retain the M32 CJK isolate discrepancy. The first control reserves 16 px in native and 32 px in Chromium. M22 verifies that the same Chromium content wraps at 16 px when given a fixed width. |
+| 2 | Both `ruby-intra-level-whitespace-002` pages break the base in Chromium. The first paired reading has no corresponding break opportunity. Preserve the native checks for shared opportunities under CSS Ruby §3.4. |
+| 5 | `break-spaces-crash`, `empty-ruby-text-container-float`, `rbc-rtc-basic-001-ref`, `ruby-bidi-002-ref` and `ruby-inlinize-fieldset-crash` retain wrapping, float, font or separator differences. See the controls below. |
+
+The [host setup error](../Lambda_Issue_Ledger.md#layout-wpt-setup) prevents
+`line-spacing` from creating its samples despite a successful process exit.
+Replaying the fixture with the pinned WPT scripts in a temporary copy yields
+93 visible entries and all 12 block rectangles agree. The two shifted
+controls measure 58 px. In `rt-display-blockified` the floated `rt` is
+a block at x = 8 px in Radiant and an inline block at x = 311.2 px in
+Chromium. The same display difference affects the floated `a` in
+`empty-ruby-text-container-float` (x = 1176 px versus 68.4 px) and both
+`ruby-float-handling-001` pages. Preserve the native float exclusions.
+These diagnostics do not change the reported scores.
+
+Three further controls isolate partial improvements.
+
+- In `rbc-rtc-basic-001-ref`, the first width is now 142.5 px and the
+  next origin is 165.5 px in both engines. The base still differs by
+  6 px vertically. With a 60 px font and normal leading, a bordered
+  Latin control is 92 px high in both. Replacing A with あ gives 92 px
+  in Radiant and 101 px with Times New Roman or 97 px with Ahem in
+  Chromium. All four controls measure 182 px at line-height 3.
+- In `ruby-inlinize-fieldset-crash`, the inline and object now both
+  measure 28.8 px. The next Ruby begins at 34.8 px versus 38.8 px.
+  In a 20 px Ahem control with a space after the Ruby, the following
+  inline starts at 56 px in both engines. Adding a space at the end
+  of the base puts it at 41 px in Radiant and 61 px in Chromium.
+- In `ruby-bidi-002-ref`, the width improved from 209.7 to 225.7 px
+  against 233.8 px. All six Ahem variants with one or two readings
+  per segment and no gap, a space or a newline match in width, reading
+  origins and following inline position. With spaces flanking the
+  readings and a final space, the two segments measure 580 px in
+  Radiant and 620 px in Chromium. Removing the two extra separators
+  brings both to 580 px. Keep M24's shared base whitespace processing
+  under CSS Ruby §2.5 and CSS Text §4.1.2.
+
+The separate native paint comparison covered 39 local `rel=match` pairs
+selected before the separator fix. At 1200 × 800 and pixel ratio 1,
+13 pairs have identical RGBA pixels, including `ruby-bidi-004`,
+`ruby-intra-level-whitespace-002`, `ruby-text-collapse` and three
+`block-ruby` pairs. The other 26 differ. The standalone score compares
+each page with its own Chromium capture. It does not test equivalence
+of the two authored pages. For example, the older line-break suppression
+references remove base breaks too. M5 follows the annotation rule in
+[CSS Ruby §2.2](https://drafts.csswg.org/css-ruby-1/#box-fixup).
+Keep these two diagnostics separate.
+
+Three previously failing documents have a lower component score.
+
+| Document | Change | Evidence |
+|---|---|---|
+| `root-ruby-ref` | Text 50% → 37.5% | Collapsed separators no longer take alignment space between explicit Ruby levels. Chromium ignores those container roles. |
+| `ruby-overhang-no-overlap` | Element 58.33% → 25%, text 63.64% → 27.27% | The fresh report-free capture fully matches. |
+| `break-spaces-crash` | Element 40% → 0%, text 0% → 33.33% | The formerly dropped longhand now preserves both spaces. At zero available width, both engines produce five lines with a plain span or base-only Ruby. Adding an empty reading reduces Chromium to three lines. Native keeps five. Both directions and the shorthand reproduce this difference. |
+
+### Verification and next steps
+
+All 14 native dynamic Ruby controls and all 42 hosted Ruby document tests
+pass. Radiant's native gate passes 1,281 tests, with the live MIDI test
+skipped and two disabled performance tests. The integrated Radiant gate
+reports 8,263 full passes, 296 accepted partials, 20 skips and zero failures.
+The Input baseline passes 5,330 with one skip. The Lambda baseline passes
+5,329 with six skips. The owner and host layout cast checks and generated
+name check pass.
+
+Evidence lives in `temp/ri-five/`. Compare `ruby-start.json`,
+`ruby33.json`, `rubylambda33.json` and `ruby33-fresh.json`.
+`raw33/` and `browser/wpt/` hold the native and fresh trees. The temporary
+`capture.cjs` calls `extractLayoutFromFile` with a separate output directory.
+`compare.cjs` points the standard tester at that directory. Running
+`python3 -B temp/ri-five/report.py` records each file's roles and scores.
+The M35 result is `comparison33.json`. The `adjacent.cjs`, `remainder.cjs` and `bidi.cjs`
+probes vary the adjacent content, fonts and separators independently.
+`controls4.cjs` varies reading separators and line height. See
+`ref.cjs` and `reftest/results.json` for the native image comparisons.
+
+**Resume at [RI-367](../Radiant_Issue_Ledger.md#ri-367).** Keep all 128
+full matches and the native role, hidden-reading, float and zero-size
+controls. Trace the remaining geometry against equivalent computed roles.
+The unmodified standalone command still exits 1.
+
+<a id="m36"></a>
+
+## M36 — Font fallback, document roots and adopted nodes
+
+**Checkpoint 2026-12-28.** Before the Lambda snapshot protocol change,
+both executables matched **130 of 212** saved documents and returned the
+same three scores for every file. The command exited 1 with 82 mismatches,
+zero skips and zero errors. The Chromium 152 control matched 147. All 119
+M34 matches and the nine M35 gains remain. The additional matches are
+`ruby-bidi-004` and its reference. Mean element, span and text scores are
+75.92%, 94.78% and 83.29%. See `temp/ri-five/comparison50.json`,
+`ruby50.json`, `rubylambda50.json`, `ruby50-fresh.json` and `raw50/`.
+
+### Repairs and checks
+
+- **D9.1.1v4 / D9.1.2v2 / D9.1.3v2** assign font fallback to Input and
+  the inherited family choice to Radiant. Chromium's platform font probe
+  reported Times New Roman for U+06F1–U+06F3 where the macOS fallback
+  selected Geeza Pro. Both pages now have 58 px lines. An explicit family
+  change clears the inherited default preference. See
+  [LI-158](<../Lib_Input_Issue_Ledger (fixed).md#li-158>) and `digit.cjs`.
+- The base and reading use the em metrics of the faces that actually supply
+  their glyphs. Normal leading can grow on the descent side while the reading
+  still needs space above. The Ahem and Noto Sans SC control caught a 5 px
+  baseline error. In `rbc-rtc-basic-001-ref`, the body is now 93 px high
+  and the first base starts at y = 31 px in both engines. The reading above
+  the nonbreaking space starts at y = 6 px in Radiant and 0 px in Chromium.
+  Keep M23's adjacency rule for separate Ruby segments. See `cjk.cjs`,
+  `cjks.cjs` and [Blink's font metric calculation](https://chromium.googlesource.com/chromium/src/%2B/763a1c8654fc9d892b0e9559e26c07a01969a125/third_party/blink/renderer/core/layout/inline/ruby_utils.cc).
+- [CSS Ruby §5.1](https://drafts.csswg.org/css-ruby-1/#ruby-overhang)
+  applies the overhang choice at the annotation level. Inline wrappers now
+  expose the actual neighboring run and its font. A directional isolate,
+  adjacent Ruby or changed float exclusion limits the available overlap.
+  An empty reading at the end of a wrapped base no longer moves earlier
+  lines. The zero-width RTL probe previously displaced them by 32 px.
+- [CSS Display §2.8](https://drafts.csswg.org/css-display-3/#root) applies
+  to the root's computed display. Document roots now expose `block ruby`
+  and pair the levels through the block Ruby formatter. A direct level
+  under an ordinary root also keeps its text. A detached style tree has
+  no initial containing block. The CSSOM check for that tree and all
+  187 CSS animation tests pass. See `root-pre.log`, `level-pre.log`,
+  `cssroot-pre.log` and `css51.log`.
+- The [HTML UA stylesheet](https://raw.githubusercontent.com/chromium/chromium/main/third_party/blink/renderer/core/html/resources/html.css)
+  gives `rt` normal line height even outside `ruby`. A 20 px Ahem orphan
+  inherited 10 px in both layout and CSSOM. The default, explicit inheritance,
+  override and removal now agree. The preceding orphan in `block-ruby-004`
+  now starts at y = 10 px in both engines. Total heights still differ by
+  2 px. See `startspace.cjs`, `startmix.cjs` and `orphan-pre.log`.
+- **D5.5.1 / D5.5.3 / D9.5.6v2** govern the
+  [iframe ownership repair](<../Lambda_Issue_Ledger (fixed).md#dom-adoption-journal>).
+  A source mutation pin can outlive the script cache. Releasing that pin
+  needs the destination registry. The provisional document now travels
+  with the main document's resources. `ruby-dynamic-removal-004-crash`
+  crashed on the 16th direct run before the change. All 100 loads in
+  `repeat50.cjs` completed after it. See `adopt-pre.log`, `adopt-post.log`
+  and `repeat50.log`.
+
+### Controls and remaining differences
+
+The 40 saved mismatches with different computed roles include 39 documents
+with comparable source tags. In a separate diagnostic, `roles50.cjs`
+substituted Chromium's display values for the unsupported roles. Thirteen
+then matched fully. This includes all three root documents, both
+`block-ruby-003` documents and the two `ruby-dynamic-removal-001` documents.
+The other 26 still differ. In `ruby-dynamic-removal-004-crash` even the
+visible node lists differ. Keep the three native internal roles. The
+diagnostic style sheets, scores and trees in `roles/` and
+`role50-results.json` do not enter the gate.
+
+The 19 saved report trees and the M35 groups for zero-font gaps (8),
+hidden readings (4), internal floats (2), intrinsic widths (2), parallel
+wrapping (2) and other geometry (5) remain. Of the original 39 local
+`rel=match` pairs, 13 still paint identical pixels. See `ref50.cjs` and
+`reftest50/results.json`. These probes do not establish that every
+remaining discrepancy is a browser difference.
+
+Six already-failing files have a lower component score than M34.
+The previously missing descendants of `root-ruby` and `root-block-ruby`
+are now present and the explicit levels stack. Both improve from 0% to
+25% on text and match fully with the browser roles.
+
+| Document | Saved score change | Control |
+|---|---|---|
+| `block-ruby-003` and reference | Element 91.18% → 70.59% | Both match under the browser's display roles. Their native images agree. |
+| `root-ruby-ref` | Element 12.5% → 0%, text 50% → 25% | The same role control gives full agreement. |
+| `ruby-box-generation-001` | Element 66.30% → 65.22%, text 82.57% → 81.65% | Fallback metrics and mixed roles affect several rows. The remaining displacement is unresolved. |
+| `break-spaces-crash` | Element 40% → 0%, text 0% → 66.67% | The first origin now agrees. The native five lines and Chromium's three reproduce only with an empty reading in the zero-width control. |
+| `ruby-overhang-no-overlap` | Element 58.33% → 25%, text 63.64% → 27.27% | Fully matches the report-free capture. |
+
+The native gate passed 1,289 tests with one live MIDI skip and two disabled
+performance tests. All 22 dynamic Ruby cases and all 43 hosted Ruby cases
+passed. The host snapshot work continues separately under **D10.1.7**.
+
+<a id="m37"></a>
+
+## M37 — Script completion and independent browser captures
+
+**Checkpoint 2026-12-28.** The [M34 command](#m34--standalone-geometry-and-annotation-defaults)
+and the same command with `./lambda.exe` give identical per-document scores.
+The full run still exits 1. All 119 original full matches remain. The 29
+gains comprise 11 layout and font repairs and 18 updated report captures.
+One of those 18, `line-spacing`, also required the host fix below.
+
+| Input | Matched | Mismatched | Skips or execution errors |
+|---|---:|---:|---:|
+| M34 | 119 | 93 | 0 |
+| Current code with original references | 130 | 82 | 0 |
+| Current code with independent Chromium 152 captures | 148 | 64 | 0 |
+| Current code with verified reference maintenance | 148 | 64 | 0 |
+
+The saved element, span and text means are 82.60%, 95.25% and 85.98%.
+Only `rt-display-blockified` has different saved and fresh scores. It
+still fails both comparisons. Its saved report remains in place.
+
+### Lambda host and Radiant layout
+
+- **D9.5.6v2 / D10.1.7**. Previously the local snapshot host stopped at
+  `setup` and returned a tree missing all 12 `line-spacing` samples.
+  The [local harness](../../lambda/module/radiant/script_runner.cpp) runs
+  setup callbacks, explicit completion, async steps and serialized promise
+  tests. Cleanup runs after success or failure. Pending steps and promise
+  cleanup keep the existing bounded readiness wait active. Only an actual
+  reftest barrier requests `TestRendered`. The host does not add a report
+  tree. Unconfigured pages keep the existing synchronous snapshot path.
+  This is a local layout adapter with a subset of the WPT harness API.
+- The [host regressions](../../test/test_radiant_document_gtest.cpp)
+  exercise failed assertions, early `done()`, deferred steps, twelve
+  animation frames, cleanups and a visibility cycle. Both existing explicit
+  readiness tests, all five `LocalWptSetup*` cases and all 43 hosted Ruby
+  controls pass. The three intentional failures reach the result callbacks.
+  `text-input-block-size.optional` ran 28 steps without cleanup support
+  before the fix. Each step previously threw after rotating the input.
+  The writing-modes gate again accepts all 1,980 documents, including
+  156 partials.
+- **D9.1.1v4 / D9.1.3v2**. A space between two readings was flowing once
+  as base content and again in the annotation line. With two hidden empty
+  readings, the base line subtracted the space from the next 20 px Ahem
+  glyph. Its width was zero. The normalized model now assigns the separator
+  to the annotation level alone under [CSS Ruby §2.5](https://drafts.csswg.org/css-ruby-1/#white-space).
+  The new native test verifies a 20 px advance on both layout paths.
+  All 23 dynamic Ruby tests pass, including the visible reading control.
+
+### All 18 CSS sizing changes
+
+Enabling the missing setup protocol exposed later fixture mutations.
+Each row below was compared with the original reference and a separate
+Chromium capture. The approved reference update followed that investigation.
+
+| Pages | Cause and control |
+|---:|---|
+| 16 | The `stretch` inline and block size cases switch to `border-box` on their second pass. This covers both axes for `001`, `002`, `003`, min and max, plus the tentative alias, alias min and alias max cases. All match the final browser rectangles. |
+| 1 | `stretch/block-height-008` runs a second pass with RTL containers. The old capture shows the initial direction. The current element, span and text comparisons are all 100%. |
+| 1 | `contain-intrinsic-size/auto-012` previously stopped at y = 8 px. After reaching `done()` the box was at y = 80,008 px but measured 52 × 53 px. Four assertions failed. Under the approved [CSSWG #7807 ruling](https://github.com/w3c/csswg-drafts/issues/7807) a visible size-contained box updates its memory. While skipped it retains the last committed inner size. The final border box now matches Chromium at 152 × 153 px. All four failures cleared. |
+
+See [Cascade §3.16](../radiant/Radiant_CSS_Cascade.md) and
+[`RememberedContainmentSizesBelongToCommittedSelectedViews`](../../test/test_css_animation_gtest.cpp).
+All 187 CSS animation tests and all 776 sizing comparisons pass.
+
+### Capture provenance and remaining work
+
+With separate permission for `lambda-test` maintenance, ran
+`extractLayoutFromFile` twice into separate directories using Chromium 152
+at 1200 × 800. Each of the 36 updated full JSON files was byte-identical
+between runs. The 18 Ruby captures remove generated report content.
+The 18 sizing captures reflect final script state. The existing resolver
+selected each original for only one WPT document. Regenerated its compact
+sibling with `compactBrowserReference` where present (18 sizing files).
+No Linux or standards overrides, test sources, thresholds, exclusions or
+clock settings changed.
+
+Under `temp/ri-five/`, `verified-references/manifest.json` records input,
+capture and output hashes, with sibling `before/` and `after/` copies.
+`sz54fresh/`, `sz57fresh/` and `sz57-solo.log` separate host readiness,
+size containment and assertion results. Compare `comparison57.json`
+with `comparison58.json` and the independent `ruby58-fresh.json`.
+
+The 64 failures include 40 with differing computed roles, 1 with a report
+and a floated reading, and the 23 M36 cases. The role substitution probe
+still matches 13 of 39 comparable documents, and 13 of the original 39
+local pairs still paint identical pixels. Neither control counts toward
+the 148. Preserve CSS Ruby roles, hidden readings, native zero-size base
+geometry, float exclusion and coordinated breaking where required. Other
+differences remain unresolved.
+
+Six files have a lower component score than M34. Five are in M36's
+table. `ruby-overhang-no-overlap` now passes. The sixth,
+`ruby-box-generation-002`, goes from 75% to 54.95% on elements and from
+84.35% to 80.39% on text. The independent reading separator shifts the
+first two base containers 8 px right to x = 37.5 and 59.7 px, within
+1 px of Chromium. Later mixed-role columns still diverge. The paired image
+differs in 11,645 pixels, previously 11,426. See `raw54/`, `raw58/`,
+`role58-results.json` and `reftest58/results.json`.
+
+<a id="m38"></a>
+
+## M38 — Missing bases, replaced children and level containers
+
+**Checkpoint 2026-12-28.** Both executables still match 148 of 212
+documents. The standalone run against independent Chromium 152 captures
+has the same total. All 119 original matches and the 29 M37 gains remain.
+The comparator reports 64 mismatches, no skips and no execution errors.
+The six documents with lower component scores than M34 remain visible.
+No reference changed in this step.
+
+### Layout and paint
+
+- During bidi reordering, a column with no base text lost its advance
+  before the next real base. For example, in a 20 px Ahem line with two
+  10 px readings separated by a space, the next base started at 50 px
+  instead of 60 px. The line now retains the missing base advances in
+  its layout arena. A separator already placed on the annotation line
+  stays out of the base bidi run (**D5.5.1 / D5.5.3 / D9.1.3v2**).
+  The regression covers initial and retained layout. All 112 combinations
+  of leading and intervening gaps and bidi contexts preserve both edges.
+- [CSS Display §2.4](https://drafts.csswg.org/css-display-3/#layout-specific-display)
+  separates computed internal roles from the inline boxes used by
+  replaced elements. A text control styled as a table header group forced
+  a full-width block inside a base. The first Ruby in
+  `ruby-layout-internal-boxes` now measures 42.9 × 16 px, compared with
+  1200 × 49 px before and 42.88 × 16 px in Chromium. Snapshots and CSSOM
+  retain the computed keyword. The repair covers replaced Ruby internals
+  and native widgets with table-internal display.
+- Applying the table change to embedded content also moved an iframe
+  onto the preceding text line. The baseline and two fresh Chromium
+  runs put it at (8, 26) instead of (244.4, 8). A separate matrix of
+  11 element types and seven display values reproduced the difference
+  between controls and embedded content. Retain the existing table
+  handling for the latter. This limits the scope of the Display §2.4
+  repair. All 57 table comparisons pass.
+- [CSS Ruby §3.3](https://drafts.csswg.org/css-ruby-1/#box-style)
+  excludes margin, border and padding on base and annotation containers.
+  The inline layout and paint paths now consult the same edge applicability
+  rule. `ruby-box-model-001` reports 58 px for the first two level boxes,
+  previously 258 px. The regression switches between the container and
+  unit roles twice, checks computed padding and measures the painted border.
+  Within each of PNG, SVG and PDF the styled level and the undecorated
+  control have identical pixels. The individual units retain the red border.
+
+The three new dynamic tests are
+`RubyBidiPreservesColumnsWithAnonymousEmptyBases`,
+`RubyReplacedChildrenUseInlineBoxesForInternalDisplay` and
+`RubyLevelContainersIgnoreEdgesWithoutChangingUnitStyles`.
+Under `temp/ri-five/`, see `r59pre.log`, `r62pre.log`, `r63pre.log`,
+`r64pre.log`, `r65.log`, `bidi64.log`, `origin64*.log`, `table64.log`
+and `edges64.log`. The diagnostic matrices and renders are separate from
+the imported tests.
+
+### Results and limits
+
+| Document | Element match, M37 → M38 | Text match, M37 → M38 |
+|---|---:|---:|
+| `ruby-bidi-002` | 44.23% → 51.92% | 50% → 55.26% |
+| `ruby-layout-internal-boxes` | 5.77% → 41.87% | 34.01% → 62.54% |
+| `ruby-layout-internal-boxes-ref` | 4.80% → 41.90% | 37.97% → 62.54% |
+| `ruby-dynamic-removal-004-crash` | 16.67% → 33.33% | 100% → 100% |
+
+The mean element, span and text scores across all pages are 83.06%,
+95.64% and 86.25%. In the diagnostic display substitutions, 13 of the 39
+comparable documents match. In a separate set of 39 authored pairs,
+13 still paint identical pixels. Four of the five `ruby-box-generation`
+pairs have fewer pixel differences. The first pair rises from 9,542 to
+10,724 differing pixels and `ruby-bidi-002` from 7,725 to 7,787.
+See `comparison64.json`, `ruby64-fresh.json`, `rubylambda64.json`,
+`raw64/`, `role64-results.json` and `reftest64/results.json`.
+
+The browser extractor shadows a named element on
+[`ruby-line-breaking-003`](../Radiant_Issue_Ledger.md#ri-380).
+Clean Chromium and Radiant both complete the width changes and wrap the
+first paragraph to four lines. The second paragraph with explicit base
+containers measures 96 px in Radiant and 24 px in Chromium. Keep this
+comparison open. The M36 adjacency control also remains significant.
+In `rbc-rtc-basic-001-ref`, the sole element difference is the reading
+over the nonbreaking space. Chromium aligns it with its neighbor even
+when the bases belong to separate Ruby elements. Retain the M23 stacking
+rule, including for atomic neighbors.
+
+The final native run passed 1,293 tests with one live MIDI skip and two
+disabled tests. The integrated Radiant run recorded 8,271 passes, 288
+accepted partial matches, 20 skips and zero failures. The Lambda run
+passed 5,329 tests with six skips. All 28 focused native and 72 hosted
+tests passed. Both dimension checks and the generated name inventory
+passed. The separate duplicate checker is blocked by the
+[missing tile marker](../Lambda_Issue_Ledger.md#radiant-duplicate-check-tile-replay).
+See `native18.log`, `baseline16.log` and `lambda-final4.log` in the same
+evidence directory. The full Ruby comparison remains outside that gate.
+
+<a id="m39"></a>
+
+## M39 — Anonymous Ruby containers
+
+**2026-12-28.** An authored `ruby-text` box could flow directly on the base
+line when its parent had ordinary display. With Ahem at 20 px and line
+height 40 px, the original loose reading started at y = 10 px and the
+wrapped control at −10 px. The six explicit-font pairs in
+`temp/ruby-m33/orphan-leading-probe.html` now agree. The change preserves
+the ordinary UA display of an HTML `rt` outside Ruby.
+
+### Formatting and ownership
+
+- Under **D5.5.1 / D5.5.3 / D9.1.3v2**, the formatter represents the
+  generated box by a source range. The line retains its interval and
+  advance in the pass arena. Normalization and column measurement borrow
+  scratch storage. No generated DOM parent or retained scratch pointer is
+  needed. The document root, block flow, ordinary inlines and complete
+  `display:contents` projections use the same grouping.
+- [CSS Ruby §2.2](https://drafts.csswg.org/css-ruby-1/#box-fixup) governs
+  grouping and discarded spaces. A 20 px base paired with a 40 px reading
+  occupies one 40 px column in both intrinsic and used layout. Font and
+  display changes give 40, 60, 20 and 40 px across four passes. Repairing
+  table structure before collecting level children prevents a stale list
+  of cells in `ruby-inlinize-blocks-003`.
+- [CSS Ruby §3](https://drafts.csswg.org/css-ruby-1/#ruby-layout)
+  governs the separate reading line, common wrap opportunities and bidi
+  isolation. A generated container contributes one advance per line. The
+  line positions the reading against its base even if a taller sibling
+  arrives later. Empty units keep their column origin when bounds are
+  computed again. The earlier extra line-height estimate is removed.
+
+### Reproduction
+
+The focused tests live in
+[test_layout_dynamic_gtest.cpp](../../radiant/test/test_layout_dynamic_gtest.cpp).
+The failing controls are in `temp/ri-five/r67pre.log`, `r69pre.log`,
+`r70pre.log`, `r71pre.log` and `r73pre.log`. They cover initial and
+retained geometry, original node identities, projected children,
+recomputed styles, selected text intervals, an empty base and a reading
+directly under the document root. Both root styles now position the
+reading at −10 px. The iframe adoption page completed another 100
+consecutive loads in `repeat73.log`.
+
+### Nested and generated readings
+
+An outer isolate counted only the 20 px text in a nested 60 px run.
+Its following character overlapped the inner reading. The selected
+line now includes an empty base's allocated width. The inline owner
+also aligns its generated readings before its parent measures the
+stack. In the two-level Ahem control, the outer reading moves from
+y = −30 to −10 px, directly above the inner reading at y = 10 px.
+Both fixes preserve selected source text intervals on retained layout.
+See `r74pre.log`, `r74.log` and `probe74.cjs`, which checks two Chromium
+samples for equality before writing `probe74.json`.
+
+Under [CSS Ruby §2.4](https://drafts.csswg.org/css-ruby-1/#visibility),
+auto-hiding compares paired box text. When a pseudo-element itself
+forms a reading, its generated children supply that text. Previously
+the DOM collector omitted the entire pseudo-element and hid it as
+equal to an empty base. Both `::before` and `::after` now move the
+following character from x = 20 to 60 px. DOM `textContent` remains
+`Q`. See `r76pre.log`, `r77.log` and `pseudo77.json`.
+
+### Results
+
+Both binaries give the same 148 full matches, 64 mismatches and zero
+errors on the 212 documents. The standalone comparison also gives 148
+against the separate fresh captures. No component score fell since M38.
+The means across all documents are 83.68% for elements, 96.18% for spans
+and 86.75% for text. The six documents with lower scores relative to M34
+remain as recorded in M36 and M37. M39 makes no reference changes.
+
+| Page | Element match, M38 → M39 | Text match, M38 → M39 |
+|---|---:|---:|
+| `ruby-layout-internal-boxes` | 41.87% → 96.80% | 62.54% → 98.63% |
+| `ruby-layout-internal-boxes-ref` | 41.90% → 97.04% | 62.54% → 98.63% |
+| `ruby-intra-level-whitespace-003` | 22.22% → 44.44% | 33.33% → 66.67% |
+
+The 56 temporary horizontal controls compare loose children to the
+same content wrapped explicitly. Their visible element rectangles agree
+and their two 1200 × 4800 RGBA images differ by zero pixels. The
+independent Chromium runs agree with one another. Chromium gives
+`inline` to the controls requesting `ruby-base`, `ruby-base-container`
+and `ruby-text-container`. Its own loose and wrapped versions agree in
+19 of the 56 controls. The native tests retain those CSS roles as
+requested. The control counts do not enter the standalone total.
+
+Of the original 39 authored pairs, 13 remain pixel identical.
+`ruby-intra-level-whitespace-003` now differs in 1,559 pixels, up from
+32. The test explicitly gives its generated units Ruby roles, while
+their counterparts in the reference compute to ordinary inline boxes.
+Setting the corresponding roles and inherited reading font on a
+temporary copy of the reference reduces the difference to zero with
+both default and fixture fonts. The original documents are unchanged.
+
+Evidence under `temp/ri-five/` includes `comparison77.json`, `raw77/`,
+`ruby77-fresh.json`, `rubylambda77.json`, `matrix77.json`,
+`paint77-{0,1}.png`, `probe74.json`, `role77-results.json`,
+`reftest77/results.json` and `pseudopair.log`. The 34 focused native,
+72 hosted and 57 CSS table checks all passed. The native gate passed
+1,299 tests with one live MIDI skip and two disabled performance tests
+(`native20.log`). The integrated Radiant baseline passed with 8,271 full
+passes, 288 accepted partials, 20 skips and zero failures out of 8,579
+(`baseline18.log`). Both dimension checks and the generated name check
+passed. The separate duplicate checker still stops at the
+[obsolete tile exclusion](../Lambda_Issue_Ledger.md#radiant-duplicate-check-tile-replay).
+
+### Accounting for the 64 raw mismatches
+
+The following groups partition the files at M39. Each `-ref` is a
+separate comparison. The display experiment uses a temporary sheet and
+leaves the primary result untouched. It changes only roles for which
+Chromium and Radiant have different computed display values. Neither
+that experiment nor a local paint match establishes browser parity.
+
+| Count | Files and evidence |
+|---:|---|
+| 13 | Match after the display substitution. Both `block-ruby-003` files, `rb-display-001`, the three `root-*` files, both `ruby-dynamic-removal-001` files, `ruby-inlinize-blocks-001`, `-004`, `-005`, `ruby-intra-level-whitespace-003-ref` and `ruby-line-break-suppression-002`. |
+| 8 | Both files for each of `block-ruby-001`, `-002`, `-004` and `-005`. After substitution the first block of `-001` is 34 px high versus 26 px. Preserve the complete block envelopes required by `RubyInlineLeadingAndBlockEnvelopesUseTheSameSourceFontBoxes`. Both `-004` and `-005` pairs paint identically within Radiant. Grid, wrapping and empty-level differences remain. |
+| 7 | `ruby-box-generation-001` through `-005` and both `ruby-box-model-001` files. The generation tests still show spacing differences. With substituted roles the first Ruby in `-001` measures 508.4 px versus 532.39 px. Both native box-model images match, including the M38 suppression of decorations on level containers. |
+| 6 | `rbc-rtc-basic-001`, `ruby-001`, `ruby-bidi-002`, both `ruby-dynamic-insertion-001` files and `ruby-intra-level-whitespace-003`. Residuals include font boxes, whitespace across segments, 4 px between two empty readings and the generated-content control above. |
+| 5 | Both `ruby-layout-internal-boxes` files, `ruby-line-break-suppression-001`, `-003` and `ruby-line-breaking-003`. Table/widget geometry and forced break handling still differ. The last capture is also affected by [RI-380](../Radiant_Issue_Ledger.md#ri-380). |
+| 1 | `ruby-dynamic-removal-004-crash` has different visible source trees after iframe adoption. The two lists cannot be paired for the display experiment. |
+| 1 | `rt-display-blockified` has both an old report and a real float difference. Fresh Chromium lays the floated reading out as an inline block. Keep the saved reference. |
+| 23 | [M35](#m35) identifies the eight zero-font base gaps, four hidden readings, two internal floats, two CJK intrinsic sizes, two parallel breaks and five other geometry differences by file. Those groups are unchanged. |
+
+The first six rows cover the 40 computed-role differences. In 26
+comparable documents, matching the display declarations alone still
+leaves geometry differences. Keep those unresolved components visible.
+The formatting work here covers complete horizontal source groups.
+It does not establish equivalence for a range beginning or ending
+partway through a mixed `display:contents` subtree, arbitrary spanning
+columns, or all vertical and bidirectional wrapping.
+
+**Empty reading separators.** The two `ruby-dynamic-insertion-001`
+documents request a space between surrounding letters. In the affected
+rows Chromium assigns the 4 px separator to the second empty `rt`. In
+Radiant, both empty readings pair with empty bases and auto-hide. The
+collapsible separator is then alone on the reading line and trims away.
+The resulting missing gap remains visible in the comparison.
+
+A 20-case Ahem control repeated in Chromium distinguishes this from a
+missing text node. With two visible 10 px readings and a 20 px space,
+Chromium reports a 30 px column group and a 20 px second reading.
+Radiant reports 40 px with the separate 20 px gap required by
+`RubyInterAnnotationSpaceBelongsToTheReadingLine`. With two empty
+readings and surrounding text the group measures 20 px versus 0 px.
+With preserved spaces both groups measure 20 px, but only Chromium
+assigns that width to a reading. A lone group without surrounding
+letters measures zero in both. Keep the native hiding and separate
+level rules. [M40](#m40) resolves the empty-reading case. See
+`empty78.py`, `empty78browser.cjs`,
+`empty78browser.json` and `empty78.json` under the evidence directory.
+
+<a id="m40"></a>
+
+## M40 — Empty readings, retained containers and control baselines
+
+**Checkpoint 2026-12-28.** Both executables now match 150 of the 212
+documents. The standalone run still exits 1 with 62 mismatches, no
+skips and no execution errors. The original 119 passes all remain.
+
+| Comparison of the same layout output | Full | Mismatch |
+|---|---:|---:|
+| Original references, before approved maintenance | 132 | 80 |
+| Saved references after M37 | 150 | 62 |
+| Independent Chromium 152 captures | 150 | 62 |
+
+The original reference check replays the 18 affected files from the
+`before/` archive. It first verifies that replaying each corresponding
+`after/` file reproduces all three recorded scores. See
+`original-scores.cjs`, `original-scores82.log`, `initial-refs-82.json`,
+`comparison82.json`, `ruby82-fresh.json` and `rubylambda82.json` in
+`temp/ri-five/`. No references or comparison settings changed in M40.
+
+### Findings and repairs
+
+- **[FT-20](../radiant/Radiant_Design_Font_Text.md#20-separators-between-empty-ruby-readings-2026-12-28)**.
+  The user chose Chromium's handling of separators between empty readings.
+  Previously the space occupied a reading line by itself and was trimmed.
+  The normalizer and text edge queries now put it on the base line and
+  pair it with the following empty reading. Its source rectangle remains
+  on the base. The column supplies width to the second reading while its
+  height remains zero. Pairing retains the base's font strut on an otherwise
+  empty line. With a 20 px Ahem base, the minimum and maximum widths of the
+  three-character control are 20 and 60 px. A 40 px line wraps before the
+  last letter. See `r81pre.log`, `r82pre.log`, `r82.log` and
+  `RubyEmptyReadingSeparatorSharesTheFollowingColumn`. Both
+  `ruby-dynamic-insertion-001` documents go from 95.56% to 100% on elements.
+- **D5.5.1 / D5.5.3**. Suppressing an entire annotation line left its
+  explicit container with its old 37.8125 × 23 px extent. A fresh empty
+  container had no observable box at its column. Both now keep a zero-size
+  inline at the base edge. Restoring the reading restores its size.
+  See `r80pre2.log` and `RubyEmptyAndCollapsedLevelsKeepTheirSourceOrigin`.
+  The two visible source lists in `ruby-dynamic-removal-004-crash` now
+  include `plaintext`. The document height changes from 171 to 174 px
+  and 100 consecutive standalone loads pass (`repeat82.log`). The body and
+  iframe displays still differ.
+- **D9.1.3v2**. A text input with an inline-table display used its native
+  control for layout and then requested a row baseline during alignment.
+  Both passes now use the same content decision. In the 42 px line control
+  the input starts at y = 12 px in place of 7 px, inside and outside Ruby.
+  See `input79browser.json`, `input79after.json`, `r79pre.log` and
+  `RubyInlinifiedTableInputKeepsItsTextBaseline`. The element rates for
+  `ruby-layout-internal-boxes` and its reference rise from 96.80% and
+  97.04% to 97.78% and 97.83%.
+
+### Remaining comparisons
+
+The [M39 inventory](#accounting-for-the-64-raw-mismatches) still applies
+after removing the two dynamic-insertion documents. Of the 62 remaining,
+38 differ in computed Ruby roles, one has an old report and a float
+difference, and 23 have the other differences identified in M35.
+The temporary display substitutions bring 13 of 38 to a full match.
+The iframe page can now be paired, though its replaced frame still
+uses an inline block. The remaining 25 have additional differences.
+The 39 local paint comparisons have unchanged pixel counts, including
+13 exact pairs. See `roles82.log`, `role82-results.json` and
+`reftest82/results.json`. No component score decreased since M39.
+Mean element, span and text rates are 83.73%, 96.18% and 86.75%.
+
+Two Chromium runs agreed on all 61 additional controls. Of these, 55
+match the containing block size and the Ruby and reading x coordinates,
+widths and heights. The six differences cover three combinations with
+visible text, a matching reading, an atomic child and an explicit level
+whose display Chromium ignores. Keep the native rules for these groups.
+See `sep82.html`, `sep82.cjs`, `sep82browser.json` and `compareSep82.log`.
+These controls are separate from the 212 comparisons.
+
+<a id="m41"></a>
+
+## M41 — Completed line positions, font metrics and browser capture
+
+**Checkpoint 2026-12-28.** The standalone and Lambda runs each match
+**150 of 212** saved references. The same 150 match a new standalone
+comparison with all 212 Chromium 152 captures. The original references
+give 132 matches, including all 119 initial matches. The standalone
+command exits 1 with 62 mismatches, no skips and no execution errors.
+The saved and fresh results differ in component scores only on
+`rt-display-blockified`, which still has its original report and a real
+float difference. The browser controls and temporary display substitutions
+below do not count toward the total.
+
+### Native fixes
+
+- **FT-20 / D9.1.3v2**. In a 40 px row the space between two empty
+  readings finishes on the first line. Closing the inline used the next
+  line's strut and moved its origin from y = 20 to 80 px. Both closing
+  paths now retain the completed fragment. All six narrow or intrinsic
+  widths that exposed this error agree with Chromium on the container's
+  y coordinate. Of the 61 controls in M40, 55 agree on the container
+  rectangle and the readings' widths, heights and x positions. Of those,
+  29 also agree on every empty reading's y coordinate. The native
+  zero-height reading stays anchored at the base edge.
+- A zero-font reading can contain a visible inline block despite having
+  no line height to stack. The content check for line metrics now includes
+  that child. A 50 px child leaves the 20 px physical base intact with
+  zero line height. An empty reading leaves the row at 0 px. This retains
+  the existing native overflow rule. In a separate first-row control
+  Chromium reserves 60 px, Radiant 20 px. Both subtract an adjoining
+  8 px margin from that requirement.
+- [CSS Text §8.5](https://drafts.csswg.org/css-text-4/#text-spacing-trim-property).
+  A closing and opening pair can require an ink offset in the fallback
+  face. Continuous and styled text now use the same offset. An ordinary
+  soft wrap recalculates the opening's advance on its new line. A
+  nonwrapping span retains its pair context. Initial verification found
+  nine regressions from fragmenting every pair. The half-width orientation
+  font needs no offset and the primary Noto face already supplies pair
+  spacing. Only a nonzero fallback offset needs a new paint origin.
+  The three affected suites now meet all 630, 980 and 1,980 requirements.
+- [HTML rendering §15.3](https://html.spec.whatwg.org/multipage/rendering.html#the-css-user-agent-style-sheet-and-presentational-hints).
+  The adopted `plaintext` element was still 13 px too low after matching
+  display roles. The preformatted block defaults now cover `pre`, `listing`,
+  `xmp` and `plaintext` together. Inlinification preserves the monospace
+  font, whitespace and one-em margins. All four controls measure y = 47 px
+  within a row beside a 60 px inline block. In the unmodified adoption
+  page Chromium ignores the requested annotation-container display.
+
+### Capture and remaining differences
+
+The [RI-380 repair](<../Radiant_Issue_Ledger (fixed).md#ri-380>) lets
+Chromium perform the same three width changes as the Lambda host
+(**D9.1.3v2 / D10.1.7**). All 23 element rectangles agree between two
+clean and two extracted captures. Of the 212 recaptured documents, only
+`ruby-line-breaking-003` changed. Its element score rises from 0% to
+52.17% and its text score rises from 0% to 62.5% against the corrected
+capture. The 18 previously refreshed Ruby files and 18 sizing captures
+remain byte-identical on recheck. The reference audit covers 37 pages
+and 55 files including the 18 compact sizing references.
+
+The first paragraph wraps to four lines in both engines. With adjacent
+isolates, Chromium fits the second into one 24 px line by overflowing the
+40 px container. Radiant uses four lines totaling 96 px. Two Chromium runs
+on 12 reductions isolate the same difference with either `isolate` or
+`embed`, even outside Ruby. All four `normal` controls agree at 96 px.
+This result is independent of the unsupported display declarations.
+
+Of the 38 computed-role differences, 14 now match in the display-only
+diagnostic, including the iframe adoption case. The 24 with further
+differences are the eight block pages, seven box-generation and box-model
+pages, four remaining font and whitespace pages and five internal-box or
+line-break pages in the [M39 inventory](#accounting-for-the-64-raw-mismatches).
+The two dynamic-insertion documents already pass without substitutions.
+The other 24 raw mismatches are the 23 cases in M40 and the floated
+reading with the old report. In 192 additional controls, 135 following
+inline origins match. The rest concern separators around readings.
+Keep [CSS Ruby §2.1](https://drafts.csswg.org/css-ruby-1/#box-fixup)
+and [§2.5](https://drafts.csswg.org/css-ruby-1/#white-space) for visible
+readings. FT-20 covers only the empty pair.
+
+The adjusted element, span and text means are 83.98%, 96.18% and 87.04%.
+Six documents have a lower component than at the start, the same six
+recorded in M36–M37. All 56 horizontal
+pairs still agree in layout and paint. Thirteen of the separate 39 authored
+reftest pairs paint identically, with unchanged pixel counts since M40.
+
+### Verification
+
+The native gate passed 1,306 tests, with a live MIDI skip and two disabled
+performance tests. The focused runs passed 63 native and 184 hosted tests.
+The final integrated gate passed with 8,271 full passes, 288 accepted
+partials, 20 skips and zero failures across 8,579 checks, including all
+776 CSS sizing tests (`baseline21.log`). The 212-page standalone Ruby
+suite remains outside the integrated gate.
+All 57 table comparisons passed and 100 repeated iframe adoptions completed.
+The two dimension checks and the generated name check passed. The separate
+[duplicate check](../Lambda_Issue_Ledger.md#radiant-duplicate-check-tile-replay)
+still stops at the obsolete tile exclusion.
+
+Evidence is under `temp/ri-five/`. The following files separate the original
+data, verified maintenance and diagnostics.
+
+| Check | Files |
+|---|---|
+| Saved, fresh and pre-maintenance scores | `comparison89.json`, `ruby89-fresh.json`, `rubylambda89.json`, `initial-refs-89.json`, `raw89/` |
+| Per-page accounting | `verify89.py`, `review89.json`, `role89-results.json`, `reftest89/results.json` |
+| Chromium evidence | `verified-references/manifest.json`, `break61.json`, `browser86/wpt/`, `browser86b/wpt/`, `captures86/verification.json` |
+| Wrap and font controls | `wrap83watch.log`, `sep89-all-diffs.log`, `seam85browser.log`, `pairProbe89-all.log`, `atomic84.log`, `plain88browser.json`, `plain88after.json` |
+| Whitespace and isolates | `trail85browser.json`, `trail85.json`, `isolate90browser.json`, `isolate90.json` |
+| Tests | `r89.log`, `bidi89.log`, `native23.log`, `reg89-*.log`, `table89.json`, `repeat89.log` |
+
+<a id="m42"></a>
+## M42 — Minimum widths and empty base positions
+
+**2026-12-28.** The standalone executable and Lambda each match **152 of
+212** saved pages. The standalone run against fresh Chromium 152 matches
+the same 152 pages. There are 60 mismatches, no skips and no execution
+errors. The comparator still exits 1. Against the original references,
+134 pass, including the original 119. The other 18 gains use the verified
+captures in M36 and M37. No reference, tolerance or exclusion changed here.
+
+### Minimum width across scripts
+
+The two failing minimum widths in `ruby-intrinsic-isize-001` and `-003`
+both involve four Japanese characters with text before and after the
+Ruby. Ordinary inline measurement allowed a break at each ideographic
+boundary. Under [FT-21](../radiant/Radiant_Design_Font_Text.md#21-minimum-width-at-an-inline-ruby-boundary-2026-12-28),
+the first and last segments share their minimum contributions with the
+adjacent unbroken text. With 16 px characters the undecorated minimum is
+32 px. With the two 1 px borders, the measured widths change from 18 to
+34 px and from 58 to 74 px respectively. Both pages reach 100% on all
+three components. These are the only component changes since M41.
+
+The existing boundary walk finds the outer Ruby, a closing reading and
+explicit breaks while it finds the base character. The minimum accumulator
+receives the whole measured group even when the first source is a
+`wbr`. Normal text flow still owns the fixed-width breaks. The font,
+wrapping mode and CSS Ruby roles remain on their original nodes
+(**D5.5.1 / D5.5.3 / D9.1.3v2**).
+
+The table counts independent width controls within 0.1 px of Chromium,
+including the fixed widths where present. Each browser matrix ran twice.
+All 500 fixed-width controls retained their line heights, wrapping and
+relative descendant geometry. A zero-size break marker rooted at the
+document origin stays at that origin when its row moves.
+
+| Controls under `temp/ri-five/` | Before | M42 | Total |
+|---|---:|---:|---:|
+| `iso91` with Ruby, spans, isolates and decorations | 438 | 513 | 616 |
+| `min94` with Japanese and Latin text, readings and break styles | 824 | 1,224 | 1,440 |
+| `edges99` with explicit opportunities and local styles | 1,254 | 1,899 | 1,920 |
+| `styles101` with wrap and bidi declarations on the Ruby | — | 789 | 882 |
+
+The first matrix matches all 28 minimum widths for each of plain Ruby,
+Ruby with `unicode-bidi:normal` and decorated Ruby. Six previously
+matching widths with explicit `unicode-bidi:isolate` now differ.
+Chromium computes ordinary Ruby to `normal`. The native
+`RubyIsolationIsComputedAndInheritedAcrossDisplayChanges` requires
+isolation for both inputs. Six more controls differ when an ideograph
+ends with U+200B inside a local `overflow-wrap:anywhere` run. The
+controls also retain differences involving wide readings, overhang and
+changes of wrapping mode. These controls remain separate from the 212.
+
+### Empty columns and inline struts
+
+- When the first reading supplies the line's source, counting both
+  its run and the absent base's placeholder moves the run by its own
+  width. Both bidi passes now use the same scope decision. All 36
+  affected left-to-right block and grid controls agree with Chromium.
+  Across the whole 168-row matrix, exact rectangles rose from 79 to 126.
+  Mixed right-to-left columns still differ.
+- An empty decorated inline retained its old origin, so each refresh
+  added the margin again. A 27 px edge advanced to 55, 62 and 69 px.
+  Column publication now starts at the allocated edge. Initial placement
+  and final alignment both use the content area for the inherited base.
+  With an empty inline child, its strut anchors the column before the
+  final height becomes available. A `wbr` has no such strut. Keeping
+  that distinction restored `word-space-transform-011` and `-012`.
+  All 120 decorated controls now match on x and width, up from 96.
+  Complete rectangle matches rose from 63 to 96.
+- Two independent matrices tested the outer inline rectangle of a nested
+  reading. In a 20 px Ahem example Chromium reports the union of four
+  fragments, 40 px high. At 19 or 21 px reading size, or with a background
+  on the span, Chromium reports 20 px. With the background, the glyphs
+  remain at the same positions. The native outer inline keeps its own
+  font box. This bears on `ruby-001`, `ruby-intra-level-whitespace-003`
+  and the internal-box pages. It does not establish identical rendering.
+
+<a id="m42-remaining"></a>
+### Remaining comparisons
+
+The [M39 inventory](#accounting-for-the-64-raw-mismatches) now excludes
+both dynamic insertion and both minimum-size pages. In two clean runs,
+Chromium 152.0.7977.42 rejected `ruby-base`, `ruby-base-container` and
+`ruby-text-container` in `CSS.supports`. It accepted `ruby`, `block ruby`
+and `ruby-text`. The following counts partition the raw failures.
+
+| Pages | Observation |
+|---:|---|
+| 14 | All geometry components match with the browser roles in a separate diagnostic. This includes the adopted iframe in `ruby-dynamic-removal-004-crash`. Its replaced inline uses an inline-block box in the native output, and all five rectangles agree. |
+| 24 | The same role diagnostic leaves additional differences on eight block pages, seven box generation or box model pages, four basic, bidi or whitespace pages, two internal-box pages and three line-break pages. See M38–M41 and the nested-reading evidence above. [CSS Ruby §2.2](https://drafts.csswg.org/css-ruby-1/#box-fixup) converts forced breaks inside annotations. The older line-break references also suppress breaks in bases. |
+| 8 | The M33 native envelope test requires contact with the base. Chromium leaves a gap that varies with half-leading. |
+| 4 | `collapse-trailing-whitespace` and its reference, `ruby-autohide-004` and `ruby-text-collapse` expose readings that native tests require hidden. |
+| 4 | Both `ruby-float-handling-001` pages, `empty-ruby-text-container-float` and `rt-display-blockified` disagree on float placement or exclusions. See M31, M32 and M35. |
+| 2 | Both `ruby-intra-level-whitespace-002` pages break without a parallel opportunity in the reading. Keep the shared breaks required by [CSS Ruby §3.4](https://drafts.csswg.org/css-ruby-1/#line-breaks). |
+| 4 | `break-spaces-crash` retains five lines instead of Chromium's three with an empty reading. In `rbc-rtc-basic-001-ref` the reading above the nonbreaking space stays at its own base. `ruby-bidi-002-ref` and `ruby-inlinize-fieldset-crash` differ on separators around visible readings. M35–M41 document the controls. FT-20 covers an empty pair. |
+
+All 56 paired horizontal controls agree in layout and paint. Of 39
+separate authored reftest pairs, 13 paint identically. The two
+minimum-width references use ordinary spans. Following the browser on
+each document changes the differing pixel counts from 4,463 to 4,243
+for `-001` and from 5,192 to 6,625 for `-003`. The standalone test
+compares each document with its own browser capture.
+
+### Empty bidi scope before an atomic inline
+
+Only the empty `rbc` misses the element tolerance in the two
+`block-ruby-005` documents. At x = 8 px Radiant reports a 24 px font
+box starting at y = 169 px. Chromium reports a zero-size box at y = 180 px.
+The discrepancy persists with ordinary inline display and outside Ruby.
+
+In two runs of 2,016 controls Chromium produced this empty box in 150
+cases. A leading undecorated empty span establishes a bidi scope. The
+following atomic inline overflows the available width and a wrap is
+allowed at its start. An empty span with `unicode-bidi:normal` keeps
+its height, as does a span followed by a fitting child or protected by
+`nowrap`. With a centered line the empty box remains at the center
+while the overflowing child begins at the start edge.
+
+Radiant's `has_following_content` checks only `CSS_VALUE_INLINE` when
+deciding whether to contribute a leading empty inline's font metrics.
+In a separate reduction the 20 px strut next to a fitting 10 px
+inline-block leaves the line only 10 px high. Using the shared inline-level
+predicate alone repairs that reduction. It also enlarges the line in
+the overflowing case and lowers both `block-ruby-005` element scores.
+The trial and regression stay separate in
+`temp/ri-five/fitting-strut104.patch`. **FT-19** covers the occupied
+line. The open ruling concerns the empty fragment before a soft wrap
+([CSS Text §5.1](https://www.w3.org/TR/css-text-3/#line-break-details)).
+See `empty103browser.json`, `edge104browser.json`, `r104pre.log`,
+`r104.log` and `ruby104.json`. The R108 rerun reproduces all M42 scores
+without this trial.
+
+### Correcting the per-page scores
+
+The [RI-381 repair](<../Radiant_Issue_Ledger (fixed).md#ri-381>) in
+`lambda-test` preserves a zero text score in both JSON formats. On the
+current outputs the affected pages are `empty-ruby-base-container`,
+`ruby-align-002`, its reference, `ruby-align-002a` and
+`ruby-line-break-suppression-003`. The same five pages failed before
+the repair. They also scored zero on elements.
+
+The replay compared each archived layout tree from M34 through M42 with
+the capture in effect at that milestone. All 1,908 comparisons reproduce
+the old reports after accounting for the zero default. The text means
+above use these measurements. A separate replay of M42 matched all three
+reported components for each saved and fresh comparison. The archived
+JSON reports from before RI-381 retain their original values.
+
+Mean element, span and text scores are now 84.25%, 96.18% and 87.30%.
+Six files have a lower component than M34. The two `block-ruby-003`
+files and `root-ruby-ref` agree with the browser roles in the separate
+control. The other three are `ruby-box-generation-001`, `-002` and
+`break-spaces-crash`. See M36 and M37. No component declined since M37.
+
+### Verification
+
+Four new native regressions exercise initial and retained layout in
+[test_layout_dynamic_gtest.cpp](../../radiant/test/test_layout_dynamic_gtest.cpp).
+The focused runs passed 67 native and 184 hosted tests. All 57 table
+comparisons and 100 consecutive adoptions passed. Both dimension checks
+and the generated name check passed. The native gate passed 1,310 tests
+with one live MIDI skip and two disabled tests.
+
+The host [baseline list](../../test/radiant_baseline_cases.json) now
+includes the iframe adoption test, five snapshot protocol tests and
+two frameset replays (**D9.1.1v4 / D9.1.3v2**). All 207 document tests
+and 339 UI cases passed. Adding these eight cases raised the integrated
+Radiant count from 8,271 to 8,279 full passes, with 288 accepted partial
+matches, 20 skips and zero failures. All 776 sizing cases and 630
+JavaScript layout cases passed. Lambda passed 5,329 tests with six skips
+and lambda-input passed 5,331 with one skip. All 11 layout harness tests
+passed, including both Chromium extraction tests. The 212 standalone
+Ruby comparisons are separate. The independent
+[duplicate check](../Lambda_Issue_Ledger.md#radiant-duplicate-check-tile-replay)
+still has the obsolete tile marker recorded in M41.
+
+The last owner checks also cover the other four ledger repairs. The
+shared grid measures 580 px with all 16 child rectangles matching
+Chromium. Both independent grids measure 472 px. Across seven scroll
+samples on the saved Nolla page the maximum hero opacity difference
+was 0.000042 and the maximum translation difference was 0.006 px.
+The live page was not remeasured. Nine mask exports passed the pixel
+checks. The two [frame replays](<../Radiant_Issue_Ledger (fixed).md#ri-200>)
+passed all 13 assertions in each of 12 runs. All nine online frame
+and mask tests passed. The 55 changed reference files passed the original
+and dual-capture hash audit again.
+
+| Check | Evidence under `temp/ri-five/` |
+|---|---|
+| Before and after | `r95pre.log`, `r96pre.log`, `r97pre.log`, `r99pre.log`, `r100pre.log`, `r101pre.log`, `r101.log`, `bidi101.log` |
+| Controls | `controlstats101.py 101`, `controlstats101.json`, `anno92browser.json`, `rect93browser.json`, `roleSupport101.json` |
+| Saved and fresh | `ruby108.json`, `rubylambda108.json`, `ruby108-fresh.json`, `initial-refs-108.json`, `comparison108.json` |
+| Per-page accounting | `verify102.py`, `review102.json`, `role102-results.json`, `reftest102/results.json`, `M42/remaining.csv`, `M42/comparisons.csv`, `M42/verified-scores.json` |
+| JSON and historical replay | `json102pre.log`, `json102.log`, `scorecheck102.cjs`, `scorecheck102.log`, `history102.cjs`, `history102.json` |
+| Regression gates | `native25.log`, `baseline24.log`, `baseline25.log`, `lambda-final6.log`, `input6.log`, `table108.json`, `repeat108.log`, `layout109.log` |
+| Frames, grid, timeline and mask controls | `online11.log`, `frame-results108.json`, `frame-results108e.json`, `nested-row-subgrid-108.out`, `nolla-108.out`, `nolla-deltas105.json`, `masks108.log` |
+
+<a id="m43"></a>
+## M43 — Wrapping descendants and spaces between annotated words
+
+**2026-12-28.** [RI-367](../Radiant_Issue_Ledger.md#ri-367) remains
+open. Both executables match **152 of 212** saved pages. The standalone
+run also matches 152 fresh captures and 134 original references. The
+60 failures remain visible with zero skips and zero execution errors.
+Every component on every page agrees with M42 in all four comparisons.
+The display diagnostics and all 39 authored paint comparisons also
+have unchanged results. No reference or threshold changed.
+
+### Intrinsic sizes
+
+The minimum run already knew where a descendant could wrap. The final
+`nowrap` override replaced the run with the full unwrapped width even
+when a child restored wrapping. With 20 px Ahem, the row
+`前<ruby style="white-space:normal">一二三四</ruby>後` inside a
+`nowrap` parent needs 40 px at min-content. It previously took 120 px.
+Under [FT-21](../radiant/Radiant_Design_Font_Text.md#21-minimum-width-at-an-inline-ruby-boundary-2026-12-28)
+and [CSS Text §5.5](https://www.w3.org/TR/css-text-3/#line-break-details),
+the common parent still controls the breaks between siblings. A wrapping
+child keeps its internal opportunities. Explicit `wbr` also survives
+under the M12 rule. An unbreakable parallel reading still binds its base.
+
+The base break plan measures a line with trimmed edges. Using those
+edges for every column loses internal spaces on an unbroken line.
+For example, `<ruby>AB <rt>x</rt>CD<rt>y</rt></ruby>` measured 80 px
+at max-content but laid out at 100 px when given enough room. The same
+failure occurred with the space at the start of the second base.
+Intrinsic measurement now checks the surrounding base text and restores
+the surviving separator before comparing the base and reading widths.
+This also prevents subtracting a repeated space from a wider reading.
+Two consecutive spaces separated by a reading collapse once under
+[CSS Ruby §2.5](https://drafts.csswg.org/css-ruby-1/#white-space).
+The source nodes and scratch columns stay local to the measurement
+(**D5.5.1 / D5.5.3 / D9.1.3v2**).
+
+### Independent controls
+
+The table counts widths within 0.1 px of repeated Chromium 152 captures.
+It excludes duplicate markup within each matrix by removing the row ID.
+The two new matrices cover ordinary spans, Ruby, transparent wrappers,
+visible and hidden readings, and spaces on either side of a reading.
+These probes are separate from the 212 standalone documents.
+
+| Matrix | M42 | M43 | Rows |
+|---|---:|---:|---:|
+| Wrap overrides and explicit breaks | 1,431 | 1,716 | 1,848 |
+| Spaces between words | 536 | 698 | 936 |
+| Latin and Japanese text | 1,224 | 1,310 | 1,440 |
+| Local styles | 789 | 793 | 882 |
+| Isolates and decorations | 513 | 513 | 616 |
+| Explicit opportunities and edges | 1,899 | 1,899 | 1,920 |
+| Total | 6,392 | 6,929 | 7,642 |
+
+The 964 fixed-width rows retain every relative element and text rectangle.
+In the word-spacing matrix the measured width also agrees with the end
+of Radiant's own wide line in all 156 max-content cases and all 156
+`nowrap` minima, up from 53 each. Chromium agrees with 115 and 121
+of those widths respectively.
+
+There are 542 newly matching widths and five lost matches. Four involve
+`AB<rt>x</rt> CD<rt>y</rt>` inside a wrapping Ruby with a nonwrapping
+parent and a following ideograph. The old minimum of 100 or 120 px left
+the final 20 px character overflowing. Chromium breaks before that
+character. Radiant now uses 60 px and breaks between the two annotated
+words. The fifth case has two Ruby elements separated by spaces in the
+base text. Chromium keeps both spaces and wraps the last word. Radiant
+collapses them and keeps the outer text together at 180 px. The former
+160 px row gave the second base only 20 px for two letters. Keep the
+M19 common-owner and M24 whitespace rules. The separate 294 controls
+in `edges114` reproduce the effect of moving a space across a reading.
+The [empty bidi fragment](#empty-bidi-scope-before-an-atomic-inline)
+in the two `block-ruby-005` pages still awaits a ruling.
+
+### Verification
+
+The two new [native regressions](../../radiant/test/test_layout_dynamic_gtest.cpp)
+failed before the repairs on both fresh and retained layout. All 69
+focused native and 184 hosted cases passed afterward. All 56 horizontal
+pairs agree in layout and paint. All 57 table comparisons and 100 iframe
+adoptions passed. The native suite passed 1,312 cases with one live MIDI
+skip and two disabled tests. The integrated gate passed with 8,279 full
+matches, 288 accepted partials, 20 skips and zero failures. Both cast
+checks and the generated name check passed.
+
+| Check | Evidence under `temp/ri-five/` |
+|---|---|
+| Before and after | `r110pre.log`, `r111pre.log`, `r112pre.log`, `r113pre.log`, `r113.log`, `bidi113.log` |
+| Repeated controls | `context110browser.json`, `word111browser.json`, `edges114browser.json`, `check113.py 113`, `summary113.json`, `unique114.py`, `unique114.json` |
+| Standalone and host | `ruby113.json`, `ruby113-fresh.json`, `initial-refs-113.json`, `rubylambda113.json`, `role113-results.json`, `reftest113/results.json` |
+| Verification | `native26.log`, `baseline26.log`, `recheck113.log`, `q113.out`, `repeat113.log`, `table113.json` |
+
+<a id="m44"></a>
+## M44 — Empty bidi scopes before an atomic inline
+
+**2026-12-29.** Both `block-ruby-005` and its reference now score 100%
+on elements, spans and text. The element scores were 97.92% and 98.28%.
+The remaining 210 documents retain all three scores. The standalone
+comparison now passes **154 of 212** and exits 1 for 58 differences.
+[RI-367](../Radiant_Issue_Ledger.md#ri-367) remains open. The user chose
+Chromium's behavior in ordinary and Ruby inline flow under
+[FT-22](../radiant/Radiant_Design_Font_Text.md#22-leading-empty-bidi-scopes-before-an-atomic-inline-2026-12-29).
+
+### Line ownership
+
+An empty span skipped its strut when the next sibling was an inline-block.
+The shared inline-level predicate restores that strut when the sibling
+fits. If the atomic margin box overflows at a permitted boundary, the
+line builder checks the closed inline scopes for bidi controls. A visible
+inline edge keeps a real line. Otherwise the empty run keeps its aligned
+position and takes no height. The pending box retains the first line's
+float band and indentation. Open ancestors contribute again on placement.
+
+The bidi passes use the same line membership for empty spans, including
+embeddings and overrides. An isolate with an atomic descendant in RTL
+uses the containing line origin before alignment. Counting its provisional
+RTL placement twice moved a 40 px box to −20 px in a 30 px line. The
+correct x is −10 px. The line and forced-break positions include signed
+margins. An empty decorated box uses the same logical start edge for
+placement and cursor advance.
+
+An explicit `wbr` ends lookahead. It keeps the containing strut and has a
+zero-size DOM rectangle. Treating it as another empty span after an
+overflowing base introduced a third line in `前（<ruby>一<wbr></ruby>`.
+The debugger trace in `post120debug.log` shows the premature break.
+In a nonwrapping run the first text after the opportunity stays with its
+following atomic box. A parallel Ruby keep still suppresses the opportunity.
+These changes belong to Radiant under **D9.1.3v2**. The prefix walk
+borrows live views only during layout under **D5.5.1 / D5.5.3**.
+
+### Independent checks
+
+Chromium 152.0.7977.42 produced identical geometry twice per matrix.
+The comparisons use row heights and descendant element rectangles.
+Boxless `wbr` rectangles use the document origin. Other positions use
+the row origin. The 150 cases are a subset of the 2,016, each with an
+overflowing atomic inline after a leading empty bidi scope, an available
+break and no inline-axis decoration.
+
+| Controls in `temp/ri-five/` | Prior run | Prior matches | M44 matches | Rows |
+|---|---|---:|---:|---:|
+| `edge104` with six container forms | R115 | 849 | 1,815 | 2,016 |
+| FT-22 subset of `edge104` | R115 | 0 | 150 | 150 |
+| `empty103` with empty siblings and readings | R115 | 172 | 246 | 288 |
+| `series116` with nesting and alignment | R116a | 69 | 76 | 76 |
+| `wbr118` with explicit opportunities | R117 | 25 | 60 | 60 |
+| `wbr120` with nonwrapping text and atoms | R119 | 304 | 480 | 480 |
+| `br122` with forced breaks and margins | R121 | 132 | 168 | 168 |
+
+No prior match was lost in these matrices. M43's 7,642 widths retain
+the same matches and all 964 fixed-width controls retain their geometry.
+The [native tests](../../radiant/test/test_layout_dynamic_gtest.cpp)
+check initial and retained layout. See `r116pre.log`, `r117pre.log`,
+`r118pre.log`, `r119pre.log`, `r120pre.log`, `r122pre.log`, `r122.log`,
+`bidi122.log`, `audit122.py 122`, `unique122.json` and `summary122.json`.
+
+### Verification
+
+Both executables agree on the saved scores. Standalone also matches the
+same 154 documents against fresh Chromium. The original references give
+136 matches, including all 119 previous matches and 17 improvements. The
+other 18 gains use the verified captures from M37 and M41. No references,
+thresholds or case lists changed in M44. Mean element, span and text scores
+against the saved captures are 84.27%, 96.18% and 87.30%. The same six
+previously failing documents have a lower component than at M34.
+
+Of 58 mismatches, 36 use display roles Chromium rejects. A separate
+display substitution accounts for 14. The other 22 also differ in
+geometry. The 22 cases outside this group retain the
+[M42 breakdown](#m42-remaining). All 56 paired horizontal
+controls agree in layout and paint. The 39 authored pairs retain the
+same pixel counts, including 13 identical pairs.
+
+The 72 focused native and 184 hosted tests passed. The native gate passed
+1,315 cases, with one live MIDI skip and two disabled tests. The integrated
+gate passed with 8,279 full matches, 288 accepted partials, 20 skips and
+zero failures. All 776 CSS sizing comparisons passed. Both layout cast
+checks, generated names, 11 comparison harness tests, nine mask and
+frameset checks, 57 table cases and 100 iframe adoptions passed.
+
+| Evidence under `temp/ri-five/` | Contents |
+|---|---|
+| `M44/comparisons.csv`, `M44/remaining.csv`, `M44/verified-scores.json`, `M44/controls.csv` | Original and current scores, open differences and controls |
+| `ruby122.json`, `ruby122-fresh.json`, `rubylambda122.json`, `initial-refs-122.json` | Saved, fresh, host and original-reference comparisons |
+| `role122-results.json`, `reftest122/results.json`, `q122.out`, `recheck122.log` | Display and paint diagnostics, grid, timeline and mask checks |
+| `native28.log`, `baseline28.log`, `online122.log`, `layout122.log` | Native, integrated, online fixture and comparison gates |
+
+### Nonempty bidi scopes
+
+The second paragraph of `ruby-line-breaking-003` still differs. Two
+Chromium runs on 1,960 controls isolate the effect of explicit directional
+controls. With eight 16 px ideographs in eight spans and a 40 px line,
+both engines use four lines at `unicode-bidi:normal`. With each of
+`isolate`, `embed`, `bidi-override`, `isolate-override` and `plaintext`,
+Chromium uses one overflowing line. Radiant still uses four. In ordinary
+spans, the respective minimum widths are 128 px and 16 px. In four
+two-character isolates Chromium wraps inside the isolates to five lines.
+The issue concerns the boundary entering a scope.
+
+All 280 `line-break:anywhere` controls agree. A space or `wbr` between
+the single-character runs restores the ordinary breaks in the 40 px
+examples. The same difference occurs with no Ruby box. The M42 fixed
+width decision covers implicit Ruby boundaries. FT-22 covers empty
+scopes. The explicit nonempty case needs a separate ruling under Doc
+Convention §2. See `adjoin123.py`, `adjoin123.cjs`,
+`adjoin123browser.json` and `adjoin123.122.results`.

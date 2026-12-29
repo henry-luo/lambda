@@ -6,6 +6,82 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-158"></a>
+
+### LI-158 — Document font fallback skips the configured platform family
+
+**Fixed, 2026-12-28, macOS (D9.1.1v4 / D9.1.3v2).** A document subset
+without U+06F1 selected Geeza Pro even when the caller supplied a platform
+family with the glyph. The [resolver](../lambda-input/lib/font/font_fallback.c)
+checked the platform family only for controls. After searching the authored
+list it now uses the configured face when it covers a missing document
+glyph. If it lacks coverage, CoreText still starts from the source face.
+`MissingDocumentGlyphUsesConfiguredPlatformFamilyAfterAuthoredFaces`
+exercises two platform families, reuse and the priority of an authored
+second family with the same subset. The test failed before the change.
+
+Radiant keeps that preference with the inherited default family and clears
+it on explicit family replacement. Both `ruby-bidi-004` pages now match at
+103.9 px wide with 58 px lines. This unblocks those cases of
+[RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+<a id="li-157"></a>
+
+### LI-157 — Input drops the white-space-collapse longhand
+
+**Fixed for four supported values, 2026-12-28.** In the Ruby WPT
+`break-within-bases/break-spaces-crash.html`, Input discarded the declaration
+before cascade. The property table and generated names now admit `collapse`,
+`preserve`, `preserve-breaks` and `break-spaces` (**D9.1.2v2 / D9.1.3v2**).
+`WhiteSpaceRejectsInvalidDeclarationsBeforeTheCascade` checks parsing.
+`RubyBaseSpaceCollapseCompetesWithTheShorthand` checks inheritance and
+shorthand order. The parser no longer blocks that page. Its zero-width RTL
+wrapping remains tracked in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+<a id="li-156"></a>
+
+### LI-156 — Repeated glyph lookups drop side bearings and ink bounds
+
+**Fixed, 2026-12-28.** The ASCII and general caches in
+[`font_glyph.c`](../lambda-input/lib/font/font_glyph.c) stored only the glyph
+ID and advances. The FreeSans U+00E9 control returned a 19 × 31 px ink box
+on the first lookup and 0 × 0 px on the second. The missing leading bearing
+also changed punctuation spacing during retained Ruby layout. Both caches
+now preserve the complete `GlyphInfo`. Replacing the selected face also
+clears its ASCII entries (**D9.1.1v4 / D9.1.3v2**).
+`FontFaceStyleTest.CachedGlyphsRetainInkBoundsAndBearings` covers both
+paths. It failed before the change and passes now. This removes the
+retained-layout blocker in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+<a id="li-153-ruby"></a>
+
+### LI-153 — CSS property tables omit ruby-overhang and ruby-merge
+
+**Fixed, 2026-12-28.** Input registers both properties, their inheritance,
+initial values and accepted keywords (**D9.1.1v4 / D9.1.2v2 / D9.1.3v2**).
+The [parser controls](../lambda-input/test/css/test_css_parser_gtest.cpp)
+exercise valid and invalid declarations. The Input baseline reports 5,330
+passes and one skip. Both standalone overhang pages now match. This closes the descriptor
+gap only. Layout remains tracked in [RI-367](Radiant_Issue_Ledger.md#ri-367).
+
+This entry uses the anchor `li-153-ruby` to preserve the existing
+[LI-153 container-condition record](#li-153).
+
+#### Earlier observations for LI-153
+
+**Open, 2026-12-24.** Input `626d0bc` owns property decoding under
+**D9.1.1v4** and **D9.1.3v2**. In `lambda-input/lambda/input/css/`, search
+`css_style.hpp` and `css_properties.cpp` for `RUBY_`. They register
+`ruby-align` and `ruby-position`. Neither `ruby-overhang` nor `ruby-merge` has a
+property ID or descriptor. Radiant cannot distinguish authored and inherited
+overhang settings through the normal cascade. The WPT `ruby-overhang`
+fixture exercises an automatic case and two forms of `none`. The automatic
+case differs in width and advance. The missing descriptors do not by
+themselves explain that difference. The `ruby-merge-valid` parsing fixture
+also depends on the browser test harness. See [RI-367](Radiant_Issue_Ledger.md#ri-367).
+This blocks implementing those authored controls through the CSS property
+API. It does not block independent Ruby geometry or other Lambda work.
+
 <a id="li-155"></a>
 
 ### LI-155 — Comment traversal reads a spurious DOM header
