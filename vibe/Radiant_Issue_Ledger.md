@@ -20,6 +20,20 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-365"></a>
+
+### RI-365 — Headless document load failure leaves layout allocations live
+
+**Open, 2026-12-29.** From Homer's `mirage` directory run
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 HOMER_FLUID_ROOT=/tmp/missing-fluid ../../lambda/lambda.exe view ../fluid/tests/ballet-field.ls --headless --event-file ../fluid/tests/ballet-field.json`
+with no `dress/cut.glsl` under the specified root. While comparing two
+Homer Fluid shaders the viewer correctly rejected the missing source with
+an input error (400). At shutdown memtrack also reported 30 live layout
+allocations (712 bytes). Expected the failed document load to release
+the layout allocations. Ownership of the failing cleanup path is unconfirmed.
+Nonblocking for Lambda and Homer. Providing the complete shader tree
+lets the headless fixture load and pass.
+
 <a id="ri-364"></a>
 
 ### RI-364 — Scene3D picture gate expects the earlier four-picture limit
