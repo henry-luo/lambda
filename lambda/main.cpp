@@ -2717,6 +2717,23 @@ static int run_chat_demo(Runtime* runtime, const char* script_path) {
 #endif
 }
 
+// D9.3.4: when launched outside a checkout, find shipped packages beside
+// the CLI without changing the working directory for user files.
+static void cli_find_package_home(void) {
+    const char* configured = shell_getenv("LAMBDA_HOME");
+    if ((configured && *configured) || file_is_dir(host_path(HOST_PATH_HOME))) return;
+
+    char executable[PATH_MAX];
+    size_t size = sizeof(executable);
+    if (uv_exepath(executable, &size) != 0 || size >= sizeof(executable) - 1) return;
+    char* directory = file_path_dirname(executable);
+    if (!directory) return;
+    char* home = file_path_join(directory, "lmd");
+    if (file_is_dir(home)) host_paths_set(HOST_PATH_HOME, home);
+    mem_free(home);
+    mem_free(directory);
+}
+
 static int lambda_main_impl(int argc, char *argv[]) {
 #ifdef _WIN32
     // Set console to UTF-8 for proper Unicode display on Windows
@@ -2730,6 +2747,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
 
     // Initialize lambda home path (reads LAMBDA_HOME env var if set)
     lambda_home_init();
+    cli_find_package_home();
     apply_lambda_tier_env();
 #ifndef LAMBDA_NO_JUBE
     jube_set_host_executable_path(argc > 0 ? argv[0] : NULL);

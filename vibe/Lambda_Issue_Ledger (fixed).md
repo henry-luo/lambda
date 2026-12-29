@@ -55,6 +55,16 @@ and retirement checks and the existing order for frame, capture, focus,
 navigation and popover targets. The input test
 `BulkWeakValidationRejectsRetirementDuringThePass` checks invalidation.
 
+## CLI package lookup from another working directory — 2026-12-25
+
+**Fixed (D9.3.4).** Running `../lambda/lambda.exe view model.glb` from
+a project without `./lmd` failed to open `./lmd/package/scene/document.ls`.
+The CLI now looks beside the executable when neither a nonempty
+`LAMBDA_HOME` nor a working-directory `lmd` exists. It leaves the user
+file base and embedded hosts unchanged. A headless GLB render from Homer
+passed with both absolute and relative input paths. The split host snapshot
+test covers the fallback and the two existing overrides.
+
 <a id="pdf-column-fragments"></a>
 
 ## PDF export fills the gutter between column fragments — 2026-12-29

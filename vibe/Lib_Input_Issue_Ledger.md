@@ -15,6 +15,14 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-162"></a>
+
+- [LI-162 — Local dense GLB fails before native draw partitioning](<Lib_Input_Issue_Ledger (fixed).md#li-162>).
+
+<a id="li-161"></a>
+
+- [LI-161 — GLB import rejects Basis textures and wide morph streams](<Lib_Input_Issue_Ledger (fixed).md#li-161>).
+
 <a id="li-160"></a>
 
 - [LI-160 — Font-family membership scans every document rule](<Lib_Input_Issue_Ledger (fixed).md#li-160>).

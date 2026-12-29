@@ -57,6 +57,11 @@ The build produces `lambda.exe` in the project root. To select a different
 interpreter, pass `PYTHON` to Make; the value is propagated to the input and
 Radiant submodule builds.
 
+The CLI uses `LAMBDA_HOME` when set. Otherwise it uses `./lmd` if present,
+then looks for `lmd` beside the executable. This keeps shipped packages
+available when you launch Lambda from another project (D9.3.4). User file
+paths still resolve from the working directory.
+
 ---
 
 ## 2. Setting Up Dependencies

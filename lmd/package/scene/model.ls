@@ -5,7 +5,7 @@ import particles: .particles
 // the native per-mesh admission bound; generators must partition larger instance sets.
 pub let INSTANCE_LIMIT = 16384
 // Matches the native per-stream deformation budget.
-pub let MORPH_COMPONENT_LIMIT = 1572864
+pub let MORPH_COMPONENT_LIMIT = 4194304
 
 // the texture maps a standard material may name, beside its base color `texture`
 let STANDARD_MAPS = ["metal-rough-texture", "normal-texture", "occlusion-texture", "emissive-texture"]

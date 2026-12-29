@@ -6,6 +6,45 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-162"></a>
+
+### LI-162 — Local dense GLB fails before native draw partitioning
+
+**Fixed 2026-12-29.** Opening Homer's local TRELLIS draft
+`asset/models/homer-world/trellis/drafts/portrait-poc.glb` with Lambda view
+hit the 64 MiB buffer check. Its 2,073,912 vertices and 9,616,644 indices
+also exceed the decoded accessor limits. This blocked the viewer.
+
+The scene importer now gathers referenced float positions, normals and
+optional UVs from checked local BIN views into bounded native draws.
+The destination Input owns the resulting arrays (D5.1.3). This path covers
+self-contained single-node static triangle meshes with one primitive,
+one material at most, 32-bit unsigned indices and up to 128 MiB of BIN data.
+Views and total encoded images remain bounded at 64 MiB, and emitted numeric
+streams at 256 MiB in total. General decode and network limits stay in place.
+
+All 88 model tests passed, including `SceneAssetStreamsLargeLocalGlbWithCheckedViews`
+for high indices, remote rejection, out-of-range indices and nonfinite positions.
+The rebuilt headless viewer rendered front, three-quarter and side views
+of the same byte-identical portrait. It no longer blocks viewing.
+
+<a id="li-161"></a>
+
+### LI-161 — GLB import rejects Basis textures and wide morph streams
+
+**Fixed 2026-12-27.** Homer’s `asset/creature/Fox.glb` was rejected first
+for its required `KHR_texture_basisu` extension, then for its 58 morph targets.
+The glTF importer resolves the Basis image and the shared image codec decodes
+it for Radiant (D9.1.1v4 / D9.1.2v2). The importer and renderer admit up to
+4,194,304 scalar components per morph stream. The importer fills the
+destination-owned arrays directly (D5.1.3).
+
+The model suite covers Zstandard UASTC, ETC1S with a PNG fallback, truncated
+KTX2 data, and sparse morph admission on either side of the budget. The
+headless viewer renders the Homer asset and uploads new morph poses for Run
+and Pounce. Evidence is in `temp/fox-basisu/view-verified.log`.
+[Model regression](../lambda-input/test/test_input_model_gtest.cpp).
+
 <a id="li-160"></a>
 
 ### LI-160 — Font-family membership scans every document rule

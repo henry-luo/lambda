@@ -25,6 +25,28 @@
 
 - [Event targets repeat the ownership walk on template rebuild](<Lambda_Issue_Ledger (fixed).md#rebuild-target-validation>).
 
+## Headless scene resumes late after an idle interval — 2026-12-26
+
+**Fixed in the Lambda host.** Under D9.5.6v2 the document adapter advances
+the host scheduler. Lambda `96bb86efd` with Radiant `902ebcc` counted the
+elapsed virtual time only while animations were active. The scheduler
+stayed at 0.406667 s while the virtual clock reached 4393.333 ms. A scene
+driver created on resume consequently started at scheduler time 4.410 s.
+This blocked the automatic playback check after a cast change.
+
+Reproduce with the Homer Human fixture `python -B human/tests/portrait_clock.py`
+from a Homer checkout, with `LAMBDA_ROOT` pointing to a split release. It
+pauses Rowan at 1.04 s, selects all twelve performers and resumes the same
+take at quarter speed. With 160 ms per switch the old driver held the pose
+for about four simulated seconds. The test keeps the existing pixel check and adds
+playhead samples.
+
+The explicit headless time step now advances an idle, host-anchored
+scheduler without sampling any animation. Playback remained at the held
+pose before Play. At 48, 160 and 240 ms per change, each 173-sample run
+advanced on the next frame, measured 0.250001× and needed zero image
+assertion retries. The normal window clock and Radiant sources are unchanged.
+
 <a id="pdf-column-fragments"></a>
 
 - [PDF export fills the gutter between column fragments](<Lambda_Issue_Ledger (fixed).md#pdf-column-fragments>).
@@ -4238,3 +4260,51 @@ on click(evt) {
 No S#/D# ruling states where handlers may appear relative to their view.
 Found while writing Homer's `serenity/tests/canyon-sound.ls`, which keeps its
 helper above the view.
+
+## Scene imports emit a module registry error for load — 2026-12-29
+
+While checking Homer Fluid with the Dec 27 Lambda viewer, opening a page
+that imports lambda.scene (Homer's fluid/dress.ls, headless with
+LAMBDA_HEADLESS_GLFW_WINDOW=1) reports "[ERR!] module_registry: pub fn
+'load' shadows system function". The shipped scene package exports load.
+lambda/runtime/module_registry.cpp logs this as an error even though
+registration continues. The example uses qualified scene imports, does
+not call load and renders successfully. Workaround for the replay is to
+check scene projection diagnostics and actual assertions independently.
+
+## GLB vector accessor quota reports a layout error and leaks on rejected input — 2026-12-29
+
+The Dec 27 Lambda viewer rejected the Homer TRELLIS sculpture draft with
+1,075,896 float VEC3 positions and matching normals. The headless GLB
+viewer reported "invalid accessor layout or normalization", followed by
+invalid mesh positions and scene root. The accessors are aligned and
+unnormalized. The count exceeds the 1,048,576 vector limit in
+lambda-input/lambda/input/input-scene3d-gltf.cpp:124. Report the quota
+separately so users can identify the failing count. On this failure path
+memtrack also reports 18 live layout allocations (1,067 bytes) at shutdown.
+Reproduction in Homer uses LAMBDA_HEADLESS_GLFW_WINDOW=1 and Lambda view
+on asset/models/homer-world/trellis/drafts/flowing-bust-solid.glb with
+--headless and --event-file world/.trellis/bust/review.json (local files).
+The workaround uses three primitives with separate accessors in one mesh.
+Every indexed position and normal was checked against the original, and
+the headless renders pass without reducing geometry.
+
+## Local portrait GLB rejected at 64 MiB — 2026-12-29
+
+Fixed in lambda-input, [LI-162](<Lib_Input_Issue_Ledger (fixed).md#li-162>).
+The headless viewer reproduced the large local mesh case with Homer's
+`portrait-poc.glb` and rendered three views after the loader change.
+The original file is unchanged. This does not resolve the separate
+rejected-input leak described above.
+
+## AST allocations retained after rejecting the PARC fixture — 2026-12-29
+
+With Lambda checkout cd3dd6f2f on macOS, a rejected Homer Human script
+reports six live AST allocations (8,192 bytes) at shutdown. From the Homer
+human directory, copy tests/parc.ls to temp/parc-rejected.ls with the local
+name final_key replaced by the reserved word last. Run the copy with the
+sibling lambda.exe --no-log run command and memory tracking enabled. E201
+is expected. The subsequent memtrack leak report also appeared on E228
+when the dynamically typed record.times length lacked error propagation.
+The valid fixture passes without a leak report. The workaround is to fix
+the validation errors and continue with the original script.

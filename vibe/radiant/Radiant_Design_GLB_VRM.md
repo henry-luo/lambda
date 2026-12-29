@@ -232,8 +232,8 @@ includes a bounded set of glTF geometry, materials, skins, morphs and clips.
 The [current export profile](#gltf-and-glb-export)
 supports node transforms, skinning and multiple morph targets, subject to the
 bind and instancing limits below. Scene import and rendering admit up to 2,048
-morph targets per primitive, with at most 1,572,864 scalar components in each
-position or normal delta stream. Targets beyond two are blended per mesh
+morph targets per primitive, with at most 4,194,304 scalar components in each
+position or normal delta stream (16 MiB of native floats per stream). Targets beyond two are blended per mesh
 before drawing, including for shared geometry. Morph tangent targets are
 explicitly rejected by scene import.
 GLB embeds PNG/JPEG data-URI images; external image URIs remain references.
@@ -248,7 +248,7 @@ The shared asset-loading API and other formats are described in [WebGL §15](Rad
 
 | Format | Native scene conversion | Explicit limits / omitted data |
 |---|---|---|
-| glTF 2.0 JSON / GLB v2 | Selected scene, node hierarchy and TRS/matrices, multiple primitives, triangles/strips/fans and selected unlit point/line modes 0/1/3, normals, UV0/UV1, RGB/RGBA colors, perspective/orthographic cameras, standard metallic-roughness factors (glTF defaults both to 1), base-color/metal-rough/normal/occlusion/emissive maps, normal scale, occlusion strength, opaque/blended/masked alpha with cutoff, tangents, skinning, inverse-bind matrices, relative position/normal morph targets, clips and channels. Extensions: `KHR_mesh_quantization`, `KHR_materials_unlit` (basic), `EXT_meshopt_compression`, `KHR_texture_transform` (independent per map, including its `texCoord` override), core `emissiveFactor` with `KHR_materials_emissive_strength`, `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1), `KHR_materials_volume`, and `KHR_lights_punctual` (intensity divided by π). | Other required extensions are rejected; other optional extensions use the core fallback with warnings. UV sets beyond 0/1, line loops and point/line deformation, Draco, Basis/KTX2 and other `KHR_materials_*` shading extensions are unsupported. Unlit materials omit normal/emissive maps with a warning. Camera nodes keep stable occurrence IDs and node transforms; an explicit viewport camera ID overrides their default selection. Omitted perspective `zfar` remains infinite. GLB validates its JSON/BIN chunks and reuses this same conversion profile. Float `COLOR_0` components outside [0,1] are clamped, with one warning per asset, as MTL diffuse colors are (ruled 2026-11-20: exporters write facet multipliers slightly above 1, which Three.js draws unclamped). Application-specific `_NAME` vertex attributes (glTF 2.0 §3.7.2.1) of static triangle primitives import as the geometry's shader `attributes` entry `NAME`, unflipped, at most six (SH9); other primitives, invalid GLSL names, matrices and extra streams stay ignored with a warning. |
+| glTF 2.0 JSON / GLB v2 | Selected scene, node hierarchy and TRS/matrices, multiple primitives, triangles/strips/fans and selected unlit point/line modes 0/1/3, normals, UV0/UV1, RGB/RGBA colors, perspective/orthographic cameras, standard metallic-roughness factors (glTF defaults both to 1), base-color/metal-rough/normal/occlusion/emissive maps, normal scale, occlusion strength, opaque/blended/masked alpha with cutoff, tangents, skinning, inverse-bind matrices, relative position/normal morph targets, clips and channels. Extensions: `KHR_mesh_quantization`, `KHR_materials_unlit` (basic), `EXT_meshopt_compression`, `KHR_texture_transform` (independent per map, including its `texCoord` override), `KHR_texture_basisu` (2D ETC1S and UASTC LDR KTX2), core `emissiveFactor` with `KHR_materials_emissive_strength`, `KHR_materials_clearcoat`, `KHR_materials_sheen`, `KHR_materials_transmission`, `KHR_materials_ior` (IOR ≥1), `KHR_materials_volume`, and `KHR_lights_punctual` (intensity divided by π). | Other required extensions are rejected; other optional extensions use the core fallback with warnings. UV sets beyond 0/1, line loops and point/line deformation, Draco and other `KHR_materials_*` shading extensions are unsupported. Unlit materials omit normal/emissive maps with a warning. Camera nodes keep stable occurrence IDs and node transforms; an explicit viewport camera ID overrides their default selection. Omitted perspective `zfar` remains infinite. GLB validates its JSON/BIN chunks and reuses this same conversion profile. Float `COLOR_0` components outside [0,1] are clamped, with one warning per asset, as MTL diffuse colors are (ruled 2026-11-20: exporters write facet multipliers slightly above 1, which Three.js draws unclamped). Application-specific `_NAME` vertex attributes (glTF 2.0 §3.7.2.1) of static triangle primitives import as the geometry's shader `attributes` entry `NAME`, unflipped, at most six (SH9); other primitives, invalid GLSL names, matrices and extra streams stay ignored with a warning. |
 
 glTF buffer/image URIs resolve against the glTF URL. The VRM loader preserves
 the captured document and resolves core resource URIs in a temporary projection;
@@ -257,7 +257,9 @@ model dependencies are rejected pending a network capability (LI-147). Nested
 local dependencies retain the caller's IO authority (**D11.1.2**, **D11.2.1**).
 The loader uses the existing input and image services, not a second network stack. Data URIs use the shared
 base64 decoder. Images stored in glTF buffer views become image data URIs for
-the existing image acquisition path. Missing dependencies produce input errors
+the existing image acquisition path. For `KHR_texture_basisu`, the shared image
+decoder transcodes KTX2 level zero to straight RGBA (D9.1.1v4). Radiant
+generates mipmaps when the sampler requires them. Missing dependencies produce input errors
 (**D9.1.2v2**).
 
 The glTF decoder supports little-endian signed/unsigned byte/short, unsigned
