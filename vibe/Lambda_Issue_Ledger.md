@@ -3858,3 +3858,28 @@ lambda/runtime/module_registry.cpp logs this as an error even though
 registration continues. The example uses qualified scene imports, does
 not call load and renders successfully. Workaround for the replay is to
 check scene projection diagnostics and actual assertions independently.
+
+## GLB vector accessor quota reports a layout error and leaks on rejected input — 2026-12-29
+
+The Dec 27 Lambda viewer rejected the Homer TRELLIS sculpture draft with
+1,075,896 float VEC3 positions and matching normals. The headless GLB
+viewer reported "invalid accessor layout or normalization", followed by
+invalid mesh positions and scene root. The accessors are aligned and
+unnormalized. The count exceeds the 1,048,576 vector limit in
+lambda-input/lambda/input/input-scene3d-gltf.cpp:124. Report the quota
+separately so users can identify the failing count. On this failure path
+memtrack also reports 18 live layout allocations (1,067 bytes) at shutdown.
+Reproduction in Homer uses LAMBDA_HEADLESS_GLFW_WINDOW=1 and Lambda view
+on asset/models/homer-world/trellis/drafts/flowing-bust-solid.glb with
+--headless and --event-file world/.trellis/bust/review.json (local files).
+The workaround uses three primitives with separate accessors in one mesh.
+Every indexed position and normal was checked against the original, and
+the headless renders pass without reducing geometry.
+
+## Local portrait GLB rejected at 64 MiB — 2026-12-29
+
+Fixed in lambda-input, [LI-156](<Lib_Input_Issue_Ledger (fixed).md#li-156>).
+The headless viewer reproduced the large local mesh case with Homer's
+`portrait-poc.glb` and rendered three views after the loader change.
+The original file is unchanged. This does not resolve the separate
+rejected-input leak described above.

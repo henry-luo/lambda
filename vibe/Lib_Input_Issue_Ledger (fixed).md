@@ -6,6 +6,28 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-156"></a>
+
+### LI-156 — Local dense GLB fails before native draw partitioning
+
+**Fixed 2026-12-29.** Opening Homer's local TRELLIS draft
+`asset/models/homer-world/trellis/drafts/portrait-poc.glb` with Lambda view
+hit the 64 MiB buffer check. Its 2,073,912 vertices and 9,616,644 indices
+also exceed the decoded accessor limits. This blocked the viewer.
+
+The scene importer now gathers referenced float positions, normals and
+optional UVs from checked local BIN views into bounded native draws.
+The destination Input owns the resulting arrays (D5.1.3). This path covers
+self-contained single-node static triangle meshes with one primitive,
+one material at most, 32-bit unsigned indices and up to 128 MiB of BIN data.
+Views and total encoded images remain bounded at 64 MiB, and emitted numeric
+streams at 256 MiB in total. General decode and network limits stay in place.
+
+All 88 model tests passed, including `SceneAssetStreamsLargeLocalGlbWithCheckedViews`
+for high indices, remote rejection, out-of-range indices and nonfinite positions.
+The rebuilt headless viewer rendered front, three-quarter and side views
+of the same byte-identical portrait. It no longer blocks viewing.
+
 <a id="li-154"></a>
 
 ### LI-154 — Native worker wakes need a shared-loop lifetime check
