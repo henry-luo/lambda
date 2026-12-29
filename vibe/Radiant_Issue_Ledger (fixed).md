@@ -14,6 +14,59 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-386"></a>
+
+### RI-386 — Static positions of inline children in right-to-left Ruby
+
+**Fixed, 2026-12-29.** In a 300 px RTL block with A and Z around
+a 60 px Ruby column, the right edge of a 5 px absolutely positioned
+inline in the empty centered base was 280 px. It is now 250 px.
+The ordinary bidi cursor lost the column's alignment space.
+[Segment placement](../radiant/radiant/layout_ruby.cpp) now preserves
+the paired readings and resolves the hypothetical inline in its own
+column. Explicit insets remain authoritative.
+
+Under **D10.1.10**, [CSS Ruby §3.5](https://www.w3.org/TR/css-ruby-1/#bidi)
+requires isolation. Horizontal agreement with the original RTL controls
+rose from 12/39 to 30/39. All 39 agree when Chromium 152 applies the
+required container isolation. The nine differences are at segment
+boundaries. All 195 companion x positions still match. See
+[M54](impl/Radiant_Impl_CSS_Ruby_WPT.md#m54) for the unchanged vertical
+differences and the retained test
+`RtlRubyStaticPositionsFollowTheVisualColumnAndResolvedRun`.
+
+<a id="ri-385"></a>
+
+### RI-385 — A forced break inside an isolate can change visual order
+
+**Fixed, 2026-12-29.** In a 320 px RTL block with 20 px Ahem,
+put A before an isolate containing X, a forced break and Y. Follow it
+with Z. The outer paragraph previously treated both lines as one object.
+[Bidi collection](../radiant/radiant/layout_bidi_paragraph.cpp) now
+projects the break and resolves each part in its own paragraph.
+A and X start at 300 and 280 px. Y and Z also start at 300 and 280 px.
+The break with 10 px cloned padding is at 270 px.
+
+Under **D10.1.10**, all 384 [M54](impl/Radiant_Impl_CSS_Ruby_WPT.md#m54)
+controls agree on the five coordinates, up from 255. Both
+`ForcedBreakSplitsTheOuterBidiParagraphThroughIsolates` and
+`RetainedForcedBreaksKeepTheirVisualLineEnd` pass.
+
+<a id="ri-378"></a>
+
+### RI-378 — Gradient border image differs by one level after SVG round trip
+
+**Fixed, 2026-12-29.** Replaying the [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
+through page SVG at 512×384 and 1× changed 39 pixels by one channel level.
+Rounding gradient coordinates accounted for four. Compositing a rounded
+edge through a transparent intermediate surface under rectangular clips
+accounted for 35. The serializer preserves float values and integral
+rectangular clips stay on the vector stack when coverage is binary.
+
+Both hosts now replay the exact direct PNG pixels. The original direct
+PNG is unchanged. See the [implementation and regression tests](impl/Radiant_Impl_Rendering_Structure.md#ri-378)
+under **D10.1.6**. This covers page paint only.
+
 <a id="ri-384"></a>
 
 ### RI-384 — Text overlaps a decorated child of an isolated inline

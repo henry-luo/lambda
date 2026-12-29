@@ -1,7 +1,7 @@
 # CSS Ruby WPT implementation
 
-**Latest checkpoint, 2026-12-29.** [M53](#m53) repairs static positions
-in Ruby and the extra line spacing for readings on opposite sides.
+**Latest checkpoint, 2026-12-29.** [M54](#m54) repairs forced breaks in
+isolates and horizontal static positions in right-to-left Ruby.
 [RI-367](../Radiant_Issue_Ledger.md#ri-367) retains **155 of 212**
 geometry matches. The original cases and the separate diagnostics are
 reported below under [D10.1.10](#m45).
@@ -5423,3 +5423,92 @@ their verification belong to the owners identified by **D9.1.3v2**.
 | Fresh controls and comparison replay | `ext195.log`, `ext196.log`, `recheck202.log`, `replay53.log`, `controls53.log`, `checked53.log` |
 | Focused verification | `r202.log`, `bidi202.log`, `break202.log`, `pdf202.log`, `layout202.log`, `online202.log` |
 | Native and integrated results | `native46.log`, `baseline46.log`, `lambda-final13.log`, `ruby202.json`, `ruby202-fresh.json`, `rubylambda202.json` |
+
+<a id="m54"></a>
+
+## M54 — Forced breaks and right-to-left static positions
+
+**Completed 2026-12-29.** Tested the working changes on Radiant
+`c3a23e1`, Lambda `66d18b4fb`, input `a7fdfc4` and test data `59991c1d0`.
+Native code and tests belong to Radiant under **D9.1.3v2**.
+
+### Forced breaks
+
+[RI-385](<../Radiant_Issue_Ledger (fixed).md#ri-385>) arose because the
+outer bidi paragraph treated the entire isolate as one object even when
+it contained a forced break. The source collector now projects one object
+per uninterrupted part and carries the paragraph boundary through nested
+isolates. The inner paragraph index selects the correct object across
+line wrapping. The visual line end includes the break, and each inline
+supplies its own start and end decoration widths. See
+[CSS Writing Modes §2.2](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi).
+
+Both hosts match all five measured coordinates on **384 of 384** M51
+controls, up from 255. The regression
+`ForcedBreakSplitsTheOuterBidiParagraphThroughIsolates` covers a preserved
+newline, nested isolates, sliced decoration and cloned padding.
+
+### Right-to-left Ruby
+
+[RI-386](<../Radiant_Issue_Ledger (fixed).md#ri-386>) concerned the
+inline axis of a positioned child with automatic insets. The ordinary
+bidi cursor lost the space allocated to an empty or expanded base.
+The hypothetical inline now uses the segment's measured advances and
+alignment space. Its resolved bidi level selects the physical margin
+edge. Readings can affect a hypothetical neutral's direction in source
+order. They supply no base advance. Real readings keep their separate
+formatting context and follow the visual order of the paired bases.
+An outer isolate moves an already resolved cursor with its contents.
+See [CSS Position, static-position rectangle](https://www.w3.org/TR/css-position-3/#staticpos-rect).
+
+**D10.1.10** requires the isolation and segment order in
+[CSS Ruby §3.5](https://www.w3.org/TR/css-ruby-1/#bidi). In Chromium
+152.0.7977.42 the original M53 page places consecutive Latin bases
+left to right between A and Z. Applying only `ruby { unicode-bidi: isolate }`
+orders the segments right to left. Both browser runs were repeated.
+For two 60 px segments starting at x = 160, the first reading now
+occupies x = 220–280 and the second x = 160–220. A 5 px child before
+the second base starts at 215. With an empty centered base in a single
+60 px column at x = 220, its right edge is 250.
+
+| M53 horizontal controls | Before | After | With explicit container isolation in Chromium |
+|---|---:|---:|---:|
+| Right-to-left | 12/39 | 30/39 | 39/39 |
+| Other | 195/195 | 195/195 | 195/195 |
+
+All nine original differences are at the next base or after the last
+reading. All 104 further isolated numeric, punctuation and atomic
+controls agree. `RtlRubyStaticPositionsFollowTheVisualColumnAndResolvedRun`
+checks initial and retained layouts. The 18 pre-existing empty-base
+vertical differences in `col198` are unchanged. The other M53 controls
+retain their vertical scores. On the isolated horizontal controls,
+`col200` and `col201` match 660/660 and 825/825 respectively.
+
+One text node can supply visual runs on both sides of the cursor. For
+Hebrew alef followed by Latin X, assigning the full advance to the first
+source character moved the cursor from 268 to 220 px when an unstyled
+span around X was removed. Splitting the measured advance by embedding
+level preserves the glyph widths and the total. All 12 pairs now agree
+with and without that span. See
+`RtlRubyStaticCursorCanFallBetweenRunsOfOneTextNode` and `retest.log`.
+Absolute fallback glyph metrics can still differ between hosts and
+Chromium. In separate probes, two entirely empty columns and two
+centered bases with punctuation-only readings also differ from Chromium.
+These cases lie outside the 39 M53 controls.
+
+All 212 original Ruby scores are identical to M53. The independent
+suite still exits 1 with 155 matches and 57 differences under
+[RI-367](../Radiant_Issue_Ledger.md#ri-367). No reference or tolerance
+changed. The 62 hosted document checks include
+`RetainedForcedBreaksKeepTheirVisualLineEnd` and
+`InlineStaticPositionsUseSignedIndentAndResolvedBidiCursor`. All passed.
+Local evidence under `temp/ri-four/` includes `final/col187.csv`,
+`final/col198.csv`, `col198-rubybrowser.json`, `final/isoscore`,
+`host-final/ctrl.log`, `hostctrl-final.log` and `ruby-final.log`.
+
+The native suite passed 1,351 tests. Live MIDI skipped and two
+performance tests were disabled. The integrated Radiant gate passed
+with 8,279 full matches, 288 accepted partials, 20 skips and zero
+failures. [RI-387](../Radiant_Issue_Ledger.md#ri-387) records the six
+pre-existing static failures in the separate standalone gate. See
+`gateowner.log`, `gatehost.log` and `origlayout.log` under `temp/ri-four/`.

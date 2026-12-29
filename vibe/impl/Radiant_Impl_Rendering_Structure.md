@@ -82,6 +82,35 @@ Radiant has 436 fewer production source lines. The native suites gain 14 tests.
   on both builds. Certain emoji and bidi combinations still fail to export
   ([RI-375](../Radiant_Issue_Ledger.md#ri-375)).
 
+<a id="ri-378"></a>
+
+### Gradient border image follow-up, 2026-12-29
+
+[RI-378](<../Radiant_Issue_Ledger (fixed).md#ri-378>) concerned page
+paint under **D10.1.6**. On Radiant `c3a23e1`, the 512×384 fixture at
+1× differed by one channel level at 39 pixels on replay. Preserving
+float precision for gradient vectors removed four differences. The
+same serializer handles path coordinates, gradient focal points and
+dash lengths.
+
+The remaining 35 pixels were on the rounded green rectangle. Replaying
+the same shape without its fully enclosing clips reproduced the direct
+pixels. An intermediate transparent surface rounded edge coverage before
+compositing it onto the backdrop. A single rectangular clip with
+integral device edges now stays on the vector clip stack. Fractional
+edges, masks, filters, isolation and group opacity retain the coverage
+path.
+
+`SvgGradientCoordinatesRoundTripAtFloatPrecision` checks the coordinates.
+`SvgRectangularClipsPreserveCoverageAgainstTheBackdrop` checks nested
+clipping and verifies that paint outside the clip remains excluded.
+The final direct PNG is byte-identical to the original direct PNG.
+The standalone and Lambda hosts each give **zero differing pixels**
+after SVG replay. All 180 PNG, SVG and PDF checks in
+`test/svg/test_svg_export.cjs` passed across 28 fixtures at 1× and 2×.
+See `temp/ri-four/{before,grad,chip,final,host-final}/` and
+`temp/ri-four/exports.log`.
+
 ### Paired release measurements
 
 Times are median milliseconds for the same 512×384 inputs, one render

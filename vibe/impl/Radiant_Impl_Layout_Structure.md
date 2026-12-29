@@ -167,6 +167,24 @@ The existing cache keys and invalidation rules remain in force.
 [Control sizing](../../radiant/radiant/layout_form.cpp#L909) ·
 [Preservation test](../../radiant/test/test_layout_dynamic_gtest.cpp#L2068)
 
+<a id="rad08-3"></a>
+
+### Flex distribution follow-up, 2026-12-29
+
+[RAD08-3](../Radiant_Issue_Ledger.md#rad08-3) reproduced on Radiant
+`c3a23e1` with an 8192 px line. Successive maximum widths froze one
+item per pass. A ten-pass ceiling left the last item at 0 px with 8 px
+still available. A second exit discarded remainders below 2 px.
+Under **D10.1.10** and [CSS Flexbox §9.7](https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths),
+each unfinished iteration freezes at least one item. The line's item
+count therefore bounds the loop. A balanced pass finishes immediately.
+
+`FlexFreezesEveryConstrainedItemBeforeSharingTheRemainder` checks
+redistribution to two remaining items at 4 px and 0.5 px each. The
+three original controls now finish at 16, 8 and 4 px in both hosts.
+See `temp/ri-four/final/flex.json` and `temp/ri-four/host-final/flex.json`.
+This change leaves the independent nesting safeguard in place.
+
 ## Stage 3 — Block, inline and fragmented layout
 
 - Block dispatch separates replaced content, normal flow, flex and grid,

@@ -20,45 +20,38 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-387"></a>
+
+### RI-387 — Six static comparisons fail in the standalone layout gate
+
+**Open, 2026-12-29.** On macOS arm64, run
+`make -C radiant PROFILE=debug LAMBDA_ROOT=.. test-layout-baseline`.
+The static smoke test passes. The standalone comparison reports 3,846
+static matches, six skips and the following six element mismatches.
+All 630 script cases pass.
+
+| Fixture | Element match |
+|---|---:|
+| `control-chars-008`, `control-chars-01D` | 25.0% each |
+| `text-indent-intrinsic-003`, `text-indent-intrinsic-004` | 97.0% each |
+| `block-in-inline-nested-002` | 80.0% |
+| `dom_view_role_nested` | 44.4% |
+
+The [same runner](../radiant/test/layout/test_radiant_layout.js) with
+the pre-change Lambda executable and the same flags gives the identical
+six names and scores. See `temp/ri-four/layout.log` and `origlayout.log`
+on Lambda `66d18b4fb`, Radiant `c3a23e1`, test data `59991c1d0`.
+Causes are unconfirmed. Check the individual layouts under **D10.1.10**.
+These results keep the standalone gate red. Lambda's integrated inventory
+excludes the raw static suite and is independent of this issue.
+
 <a id="ri-386"></a>
 
-### RI-386 — Static positions of inline children in right-to-left Ruby
-
-**Open, 2026-12-29.** Reproduced in Radiant `404f44f` with the
-[M53](impl/Radiant_Impl_CSS_Ruby_WPT.md#m53) changes. In a 300 px
-right-to-left block with 20 px Ahem, put a Ruby between A and Z.
-Give its empty base an absolutely positioned inline child 5 px wide
-with automatic insets. Use a centered 60 px reading and disable overhang.
-The column runs from 220 to 280 px. Chromium positions the child's right
-edge at 250 px. Radiant uses 280 px. Cases with mixed text and atomic
-children also differ. Preserve the resolved run direction required by
-`InlineStaticPositionsUseSignedIndentAndResolvedBidiCursor` under
-**D10.1.10**.
-
-In `temp/ri-five/col198.html`, 27 of 39 right-to-left controls differ
-on x before and after M53. See `M53/positions198.csv` in the same
-directory. The interaction with reordering in `layout_bidi.cpp` is
-unconfirmed. These additional controls are outside the 212 imported
-comparisons and do not block Lambda.
+- [RI-386 — Static positions of inline children in right-to-left Ruby](<Radiant_Issue_Ledger (fixed).md#ri-386>).
 
 <a id="ri-385"></a>
 
-### RI-385 — A forced break inside an isolate can change visual order
-
-**Open, 2026-12-29.** In a 320 px right-to-left block with 20 px
-Ahem, put A before an isolated span containing X, a `br` and Y. Place
-Z after the span. Chromium starts A and X at x = 300 and 280, then Y
-and Z at 300 and 280. Radiant starts A and X at 280 and 300, then Y
-and Z at 280 and 300. A second control adds 10 px of cloned padding
-to each side of the inner inline. Its break is at 260 px instead of
-270. The ordering difference also occurs without decoration.
-
-These are local controls from [M51](impl/Radiant_Impl_CSS_Ruby_WPT.md#m51).
-Across the 384 cases, 255 now agree on the five measured coordinates.
-See `temp/ri-five/col187.html` and `M51/breaks.csv` in the same directory.
-The cause of the remaining order differences is unconfirmed. This does
-not block [RI-367](#ri-367). Preserve the visual line-end requirement
-in `RetainedForcedBreaksKeepTheirVisualLineEnd` under **D10.1.10**.
+- [RI-385 — A forced break inside an isolate can change visual order](<Radiant_Issue_Ledger (fixed).md#ri-385>).
 
 <a id="ri-384"></a>
 
@@ -96,15 +89,7 @@ in the same directory (**D9.1.3v2**, **D10.2.1**).
 
 <a id="ri-378"></a>
 
-### RI-378 — Gradient border image differs by one level after SVG round trip
-
-**Open, 2026-12-28.** Render the [gradient border image](../test/render/page/enhance5_spec_border_image_gradient_01.html)
-at 512×384 and 1× to PNG and page SVG, then render the SVG to PNG.
-The two PNGs differ at 39 pixels with a maximum channel difference of
-one, unchanged after the [RI-376](#ri-376) dash fix. The cause remains
-unconfirmed. This limits exact page paint parity under **D10.1.6** and
-does not block Lambda work. See `temp/ri-eight/gradient.png` and
-`gradient-rt.png`.
+- [RI-378 — Gradient border image differs by one level after SVG round trip](<Radiant_Issue_Ledger (fixed).md#ri-378>).
 
 <a id="ri-377"></a>
 
@@ -311,8 +296,8 @@ sides in either source order. The tight-line control for
 `ruby-base-container-abs` matches. The original retains the separate
 empty-base gap difference. All 57 originals now have at least one
 matching diagnostic variant. None counts toward the 155 matches.
-Keep the comparisons visible under **D10.1.10**. See [RI-386](#ri-386)
-for a separate right-to-left position difference.
+Keep the comparisons visible under **D10.1.10**. See [M54](impl/Radiant_Impl_CSS_Ruby_WPT.md#m54)
+for the right-to-left repair and the separate isolation controls.
 
 Both the
 [iframe adoption crash](<Lambda_Issue_Ledger (fixed).md#dom-adoption-journal>)
@@ -2520,7 +2505,20 @@ Authority: **D5.5 / D9.1.1v4 / D9.1.3v2**.
 
 #### RAD08-3
 
-**Correctness caps.** `MAX_ITERATIONS = 10` (`layout_flex.cpp:4194`), `MAX_FLEX_DEPTH = 16` (`layout.hpp`), and `MAX_MEASURE_DEPTH = 32` (`layout_flex_measurement.cpp:436`) are hard caps added for fuzzer-found blowups. They protect against pathological trees but silently truncate genuinely deep or genuinely slow-converging layouts rather than reporting a limit hit.
+**Partial, 2026-12-29. Flex distribution fixed.** On Radiant
+`c3a23e1` the ten-pass cap left a flexible item at 0 px with 8 px
+available. The 2 px early exit also discarded fractional remainders.
+[Flexible length resolution](../radiant/radiant/layout_flex.cpp)
+now follows **D10.1.10** and [CSS Flexbox §9.7](https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths).
+The item count bounds the passes. The 8 px control and both native
+subpixel and whole-pixel checks pass. See the
+[implementation record](impl/Radiant_Impl_Layout_Structure.md#rad08-3).
+
+The independent `MAX_FLEX_DEPTH = 16` guard in
+[flex layout](../radiant/radiant/layout_flex_multipass.cpp) still logs
+and skips deeper layouts. The former `MAX_MEASURE_DEPTH = 32` symbol
+is absent in this revision. Deep nesting remains separate and does
+not block the sizing loop repair.
 
 <a id="rad08-4"></a>
 
