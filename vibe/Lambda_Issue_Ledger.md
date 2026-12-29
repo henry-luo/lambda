@@ -3847,3 +3847,14 @@ on click(evt) {
 No S#/D# ruling states where handlers may appear relative to their view.
 Found while writing Homer's `serenity/tests/canyon-sound.ls`, which keeps its
 helper above the view.
+
+## Scene imports emit a module registry error for load — 2026-12-29
+
+While checking Homer Fluid with the Dec 27 Lambda viewer, opening a page
+that imports lambda.scene (Homer's fluid/dress.ls, headless with
+LAMBDA_HEADLESS_GLFW_WINDOW=1) reports "[ERR!] module_registry: pub fn
+'load' shadows system function". The shipped scene package exports load.
+lambda/runtime/module_registry.cpp logs this as an error even though
+registration continues. The example uses qualified scene imports, does
+not call load and renders successfully. Workaround for the replay is to
+check scene projection diagnostics and actual assertions independently.
