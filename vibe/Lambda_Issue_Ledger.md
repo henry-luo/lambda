@@ -4300,3 +4300,16 @@ is expected. The subsequent memtrack leak report also appeared on E228
 when the dynamically typed record.times length lacked error propagation.
 The valid fixture passes without a leak report. The workaround is to fix
 the validation errors and continue with the original script.
+
+## Large skinned portraits still hit the 64 MiB buffer limit — 2026-12-30
+
+On macOS at fa228e02d, loading Homer's local
+`asset/models/homer-human/hsr0040.lod0.glb` (81,246,108 bytes) through
+`lambda.scene.asset.load` reports error 407, “buffer byteLength must be no
+greater than 64 MiB”. The LI-160 streaming path excludes skins and animation.
+This portrait has one skinned draw with 902,249 vertices, an idle clip and a
+5,056 × 4,608 base colour atlas. The other HSRD-100 scan portraits have the
+same limitation. Homer Human works around it by partitioning the triangles
+into smaller animated draws with cropped texture tiles, then binding them
+to the first part's skeleton. All four pass headless playback and level
+switching via `./homer_human.sh hsr0040 test` and the other three scan IDs.
