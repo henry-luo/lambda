@@ -20,9 +20,9 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
-<a id="ri-388"></a>
+<a id="ri-389"></a>
 
-### RI-388 — Headless document load failure leaves layout allocations live
+### RI-389 — Headless document load failure leaves layout allocations live
 
 **Open, 2026-12-29.** From Homer's `mirage` directory run
 `LAMBDA_HEADLESS_GLFW_WINDOW=1 HOMER_FLUID_ROOT=/tmp/missing-fluid ../../lambda/lambda.exe view ../fluid/tests/ballet-field.ls --headless --event-file ../fluid/tests/ballet-field.json`
@@ -33,6 +33,25 @@ allocations (712 bytes). Expected the failed document load to release
 the layout allocations. Ownership of the failing cleanup path is unconfirmed.
 Nonblocking for Lambda and Homer. Providing the complete shader tree
 lets the headless fixture load and pass.
+
+<a id="ri-388"></a>
+
+### RI-388 — Eight extended sizing checks fail in the Lambda host
+
+**Open, 2026-12-30.** Run `./test/test_radiant_core_gtest.exe` on macOS
+arm64. One `RadiantCoreTest` and seven `IncrementalCssTest` cases fail
+in [the extended suite](../test/test_radiant_core_gtest.cpp). For example,
+`IntrinsicFlowReusesOnlyGeometryIndependentSubtrees` reports a maximum
+content width of 4 for a 50% child at containing widths 200 and 400.
+The test expects 104 and 204. Other failures involve provisional intrinsic
+queries, vertical flex pairs, height constraints and percentage rebinding.
+
+The [current run](../temp/ri-perf/core-again.log) passes 194 of 202 cases.
+Relinking the host tests with the original affected translation units from
+Radiant `4dcb0c3` and lambda-input `a7fdfc4` reproduces the
+[same eight failures](../temp/ri-perf/control.log). The cause is unconfirmed.
+These failures predate the RI-366 and RI-265 changes and do not block
+their release measurements.
 
 <a id="ri-387"></a>
 
@@ -322,23 +341,7 @@ Chromium captures per page and preserved thresholds, coverage and clocks
 
 <a id="ri-366"></a>
 
-### RI-366 — Nested flex and plain block layout costs after restructuring
-
-**Open, 2026-12-24.** In the macOS arm64 release comparison of layout
-stages 1–3, the nested flex workload took 2.05% longer across 18 alternating
-pairs and the block control took 1.86% longer. The goal is to preserve or
-reduce the time for these cases. In `temp/radiant-layout-impl/` use
-`python3 -B benchmark.py flex block-only` with the two release hosts described in the
-[implementation record](impl/Radiant_Impl_Layout_Structure.md#release-measurements).
-The starting release contains the first grid and projection milestone.
-
-The nested case uses 60 rows, each with a wrapped text column and 18 grid
-items. All 18 pairs were slower despite identical counts of measured and
-reused completed flex flows. The 3,840-box block control was slower in
-14 pairs. The cause remains unconfirmed. View trees and the host baseline
-are unchanged. This is a Radiant performance follow-up under **D9.1.1v4**
-and **D5.5.3** and does not block Lambda.
-[Measurements](../temp/radiant-layout-impl/verification-summary.log)
+- [RI-366 — Nested flex and plain block layout costs after restructuring](<Radiant_Issue_Ledger (fixed).md#ri-366>).
 
 <a id="ri-365"></a>
 
@@ -581,6 +584,19 @@ about 8 fps; this does not satisfy the target. A profiling-instrumented replay
 also faulted in the Lambda interpreter; its ownership and trigger are still
 unconfirmed. Continue profiling and preserve the failing result.
 
+**Renderer follow-up, 2026-12-30 (D9.1.1v4 / D9.1.3v2).** Moving a mesh or
+group in a scene with an environment recompiled the projection even when
+the environment did not move. The retained pose pass now updates these
+transforms and the capture key includes the resulting lights and geometry.
+A scoped transform-only change also avoids compiling physics for an
+independent visual pose. Service-dependent poses still take the conservative
+path. The [motion replay](../radiant/test/fixtures/scene3d/environment-motion.json)
+passed 12/12 checks, including light movement and recovery from invalid input.
+A local 49-tile test went from 116 rebuilds to zero in 120 mixed movement
+frames. The [measurement record](radiant/Radiant_Design_Scene3D_Update.md#mixed-motion-with-an-environment)
+separates this result from the open 30 fps application target. The Homer
+checkout and walking harness were unavailable for a new full walk.
+
 <a id="ri-308"></a>
 
 ### RI-308 — A Scene3D runtime faulted by pacing debt never recovers on its own
@@ -780,47 +796,7 @@ acquired and no spatial draw batching was implemented.
 
 <a id="ri-265"></a>
 
-### RI-265 — Viewer mode changes retain rebuilt presentation storage
-
-**Open, observed 2026-11-27.** Run `make test-viewer-navigation-memory` to
-replay 14 documents in one release viewer. The replay changes modes, scrolls
-highlighted source, and performs edits. Under the document lifetime and
-incremental presentation rules (D5.5.1–D5.5.3), retired occurrences should
-release their storage once live references are gone. Release allocator
-snapshots between rounds 2 and 4 showed about 29 MiB per round in the
-mixed replay before the validator fix, compared with about 6 MiB per round
-when replaying previews alone. The viewer's layout property pool,
-layout Input pool, and DOM document pool accounted for about 15 MiB per
-round.
-
-**Follow-up, 2026-11-27.** Editing event data now uses GC-owned values
-(D6.3.3). Reactive HTML insertion releases its temporary parse tree after
-publishing the copied occurrences. Copied element types build their field
-index once in the destination owner (D5.2.5). Together with RI-260, these
-changes reduced tracked live storage at the end of mixed round 5 from
-439 MiB to 405 MiB. The revised run still added 71.5 MiB between rounds 2
-and 5 after explicit collection. The active view-property pool gained
-17.2 MiB, the active DOM document pool 12.8 MiB, and the layout Input pool
-12.9 MiB. These are live allocation bytes. Layout retention remains open.
-
-The rich Markdown control traced most of the live view-property growth to
-obsolete editor subtrees pinned by template state. With model-keyed collection
-(S12.1.3v6, D6.3.3), the control adds about 5 KiB of view properties per round,
-down from 4 MiB. The style trace also found old generations referenced only
-by retired synthetic markers. View teardown now drops these bindings and
-releases the marker text. The mixed replay holds four stylesheet pools and
-adds about 0.1 MiB per round in the view-property pool. After the scoped
-Markdown parser change, tracked live growth from rounds 2 through 5 fell from
-25.1 MiB per round to 9.2 MiB, with 334 MiB live at round 5. The layout Input
-pool still adds about 4.3 MiB per round for copied type and field backing, and
-the main document's Input arena adds about 1.7 MiB. Their storage stays with
-the window after its replaced occurrences retire (D5.5.1–D5.5.3).
-The cascade scratch index now uses the subtree being styled instead of the
-window's lifetime allocation count. A focused test retires 512 elements and
-checks that styling the same retained subtree uses the same scratch space.
-The latest full release GTest reached round 21 of 24 before its 900-second
-viewer deadline. Its last process footprint was 202 MiB above the median of
-rounds 4–6. The 64 MiB growth budget remains in effect.
+- [RI-265 — Viewer mode changes retain rebuilt presentation storage](<Radiant_Issue_Ledger (fixed).md#ri-265>).
 
 <a id="ri-264"></a>
 

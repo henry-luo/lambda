@@ -209,3 +209,34 @@ Viewport-local attribute writes now publish scene source coverage with their lay
 Camera pose and lens writes now carry the target and exact attribute through the mutation observer. A live projection with continuous camera-only coverage skips source fingerprint scanning and refreshes the camera with its existing readers. The interval resets after any other recorded mutation or coverage gap. A document owner handoff, an invalidated projection or a rejected frame retains the normal path. The 7×7 replay verifies zero source nodes hashed and stable GPU bytes for a camera move and reversal. It also checks that mixed visibility and camera edits still reconcile and that a metadata gap triggers a conservative scan. The release passed 262 assertions across seven focused native replays, including LOD context recovery and retained physics. Papertrails passed crossing and resize in ordinary and forced-collection modes and all 13 dense-display assertions. Ordinary walking batches also edit scene objects and remain on the general branch reconciliation path.
 
 The remaining work includes batches of geometry or material replacements with surviving draws, ownership changes that also rebind a surviving material, mixed resource and draw transactions beyond the supported resource shapes and render-only branches, dormant fixed-material bindings and retirement of other scene-cached assets, broader mutation and service coverage, transactional full recovery, and qualifying the full walk against the 33.3 ms frame budget. [Renderer implementation](../../radiant/radiant/scene3d/scene3d.cpp)
+
+### Mixed motion with an environment
+
+RI-309, 2026-12-30. The previous pose check rejected every transform change
+when the scene contained an environment. The capture already keys the
+resolved light and geometry transforms. The renderer can update the current
+poses before comparing that key. Moving an unrelated actor reuses the
+capture. Moving a light inside the environment refreshes it. A transform
+change alone does not recompile independent physics services. A change
+with service dependencies still requires validation.
+
+Run `make -C radiant test-scene3d-environment-motion` with the release
+`LAMBDA_HOST`, `LAMBDA_ROOT` and `INPUT_ROOT` set. The
+[fixture](../../radiant/test/fixtures/scene3d/environment-motion.json) checks
+rendered positions, projection generation, physics compilation, capture
+invalidation and recovery from invalid transforms. The prior build failed
+two of twelve assertions.
+
+A separate release measurement at 1280 × 800 used a 7 × 7 grid of boxes
+with shared geometry and material, one camera and one point light in the
+environment. Each frame moved the camera and rotated one column. After ten
+warmup frames, 120 scene snapshots gave the following results.
+
+| Release | Projection rebuilds | Median frame | p95 frame |
+| --- | ---: | ---: | ---: |
+| Before | 116 | 5.17 ms | 5.63 ms |
+| Retained poses | 0 | 3.65 ms | 4.10 ms |
+
+Both runs kept GPU storage and the environment capture stable. This measures
+renderer work in isolation. Papertrails' 30 fps target still needs the
+full application walk with audio, life and wind enabled.

@@ -343,8 +343,14 @@ bool interp_satellite_image_retain(Script* script, InterpSatelliteImage* image) 
     if (!script->interp_satellite_images) {
         script->interp_satellite_images = arraylist_new(4);
     }
-    return script->interp_satellite_images &&
-        arraylist_append(script->interp_satellite_images, image);
+    if (!script->interp_satellite_images ||
+            !arraylist_append(script->interp_satellite_images, image)) return false;
+    // the evaluator has bound the last BSS symbol. Keep the context on a
+    // failed transfer, or when the generator / IR still has a consumer.
+    if (image->storage && image->module_state_prepared && !image->mir_gen_initialized) {
+        jit_snapshot_detach(&image->context, image->storage);
+    }
+    return true;
 }
 
 static bool interp_satellite_publish_image(Script* script,

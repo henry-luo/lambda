@@ -18,8 +18,8 @@ Each formatter retains its own placement rules.
   [RI-360](<../Radiant_Issue_Ledger (fixed).md#ri-360>). The subsequent
   [RI-300 repair](<../Radiant_Issue_Ledger (fixed).md#ri-300>) restores
   both StateStore links. Each runs all 39 tests successfully.
-  Host and release verification is complete. The remaining performance
-  findings are in [RI-366](../Radiant_Issue_Ledger.md#ri-366). The starting
+  Host and release verification is complete. The [white-space lookup follow-up](#white-space-lookup-cost)
+  resolves [RI-366](<../Radiant_Issue_Ledger (fixed).md#ri-366>). The starting
   diff for this comparison is `temp/radiant-layout-impl/starting.patch`.
 - The later stages build on the existing
   [retained-layout record](Radiant_Impl_Retained_Layout.md) and
@@ -299,6 +299,45 @@ depend on workload and do not establish an overall page speedup.
 [Round one](../../temp/radiant-layout-impl/final-benchmark.log) ·
 [Round two](../../temp/radiant-layout-impl/final-repeat.log) ·
 [Sorting stress](../../temp/radiant-layout-impl/order-large.log)
+
+### White-space lookup cost
+
+On 30 December 2026 the arm64 release samples showed repeated ancestry
+walks from the paragraph collector and the inline whitespace predicate.
+For each code point the collector looked up inherited white-space before
+testing for a tab or newline. The inline predicate resolved styles for
+runs that already contained non-space text. A UA lookup could also walk
+the namespace chain on every ancestor, including tags with no white-space
+default. These paths now test whether the lookup can affect the result.
+The preformatted, form-control and namespace rules are unchanged
+(**D10.1.10**, **D5.5.3**).
+
+The [same runner](../../temp/ri-perf/benchmark.py) checked the entire
+serialized view tree after excluding only the timestamp. The two starting
+hosts and the layout candidate produced identical trees. Each comparison
+used a warmup and 18 alternating release pairs. Columns show the median
+root times and the median change within pairs.
+
+| Baseline | Workload | Starting ms | Candidate ms | Change | Faster pairs |
+|---|---|---:|---:|---:|---:|
+| [First milestone](../../temp/ri-perf/legacy.json) | Nested flex | 67.45 | 51.57 | −23.62% | 18/18 |
+| First milestone | Block control | 130.62 | 112.61 | −13.65% | 17/18 |
+| [Current checkout before fixes](../../temp/ri-perf/layoutcompare.json) | Nested flex | 71.77 | 52.30 | −27.16% | 18/18 |
+| Current checkout before fixes | Block control | 139.93 | 113.21 | −18.56% | 18/18 |
+
+These comparisons isolate the layout candidate before the RI-265 ownership
+work. Two more runs compared the first milestone with successive release
+builds. All serialized view trees matched, excluding the timestamp.
+
+| Release build | Workload | Starting ms | Candidate ms | Change | Faster pairs |
+|---|---|---:|---:|---:|---:|
+| [Viewer ownership](../../temp/ri-perf/final.json) | Nested flex | 69.73 | 53.13 | −23.77% | 17/18 |
+| Viewer ownership | Block control | 133.60 | 116.03 | −12.97% | 18/18 |
+| [Viewer and JIT ownership](../../temp/ri-perf/shipped-pairs.json) | Nested flex | 69.52 | 53.29 | −23.46% | 18/18 |
+| Viewer and JIT ownership | Block control | 137.16 | 118.00 | −13.80% | 18/18 |
+
+The timing evidence does not isolate which restructuring change introduced
+the original difference.
 
 ## First milestone verification
 

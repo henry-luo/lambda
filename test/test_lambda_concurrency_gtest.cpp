@@ -222,6 +222,76 @@ TEST(LambdaJitDebugInfo, FinalFunctionRangeUsesJitAllocationFrontier) {
     MIR_finish(ctx);
 }
 
+TEST(LambdaJitImage, BoundWorkerEntriesKeepPrivateCodeAndData) {
+    // D8.3.3–D8.3.4. Each image has an independent counter and a relocated
+    // increment. The third image still has a generator at retention time.
+    Script script = {};
+    using Entry = int64_t (*)();
+    using Literal = double (*)();
+    Entry entries[3] = {};
+    Literal literals[3] = {};
+    const char* keep = getenv("LAMBDA_MIR_KEEP_IR");
+    bool keep_ir = keep && *keep && strcmp(keep, "0") != 0;
+    for (int i = 0; i < 3; i++) {
+        auto* image = (InterpSatelliteImage*)mem_calloc(1, sizeof(InterpSatelliteImage), MEM_CAT_EVAL);
+        ASSERT_NE(image, nullptr);
+        MIR_context_t ctx = image->context = jit_snapshot_init(0, &image->storage);
+        ASSERT_NE(ctx, nullptr);
+        image->mir_gen_initialized = true;
+        MIR_module_t module = MIR_new_module(ctx, "counter");
+        MIR_item_t counter = MIR_new_bss(ctx, "count", sizeof(int64_t));
+        int64_t step = i + 1;
+        MIR_item_t increment = MIR_new_data(ctx, "step", MIR_T_I64, 1, &step);
+        MIR_item_t pointer = MIR_new_ref_data(ctx, "increment", increment, 0);
+        MIR_type_t type = MIR_T_I64;
+        MIR_item_t fn = MIR_new_func(ctx, "advance", 1, &type, 0);
+        MIR_reg_t ptr = MIR_new_func_reg(ctx, fn->u.func, type, "ptr");
+        MIR_reg_t value = MIR_new_func_reg(ctx, fn->u.func, type, "value");
+        MIR_op_t address = MIR_new_reg_op(ctx, ptr);
+        MIR_op_t operand = MIR_new_mem_op(ctx, type, 0, ptr, 0, 1);
+        MIR_op_t result = MIR_new_reg_op(ctx, value);
+        MIR_append_insn(ctx, fn, MIR_new_insn(ctx, MIR_MOV, address, MIR_new_ref_op(ctx, pointer)));
+        MIR_append_insn(ctx, fn, MIR_new_insn(ctx, MIR_MOV, address, operand));
+        MIR_append_insn(ctx, fn, MIR_new_insn(ctx, MIR_MOV, result, operand));
+        MIR_append_insn(ctx, fn, MIR_new_insn(ctx, MIR_MOV, address, MIR_new_ref_op(ctx, counter)));
+        MIR_append_insn(ctx, fn, MIR_new_insn(ctx, MIR_ADD, result, result, operand));
+        MIR_append_insn(ctx, fn, MIR_new_insn(ctx, MIR_MOV, operand, result));
+        MIR_append_insn(ctx, fn, MIR_new_ret_insn(ctx, 1, result));
+        MIR_finish_func(ctx);
+        // the generator can address a floating literal directly in MIR_data.
+        MIR_type_t number = MIR_T_D;
+        MIR_item_t literal = MIR_new_func(ctx, "literal", 1, &number, 0);
+        MIR_op_t dst = MIR_new_reg_op(ctx, MIR_new_func_reg(ctx, literal->u.func, number, "dst"));
+        MIR_append_insn(ctx, literal, MIR_new_insn(ctx, MIR_DMOV, dst, MIR_new_double_op(ctx, 2.0 + i)));
+        MIR_append_insn(ctx, literal, MIR_new_ret_insn(ctx, 1, dst));
+        MIR_finish_func(ctx);
+        MIR_finish_module(ctx);
+        MIR_load_module(ctx, module);
+        MIR_link(ctx, MIR_set_gen_interface, nullptr);
+        entries[i] = (Entry)fn->addr;
+        literals[i] = (Literal)literal->addr;
+        ASSERT_NE(entries[i], nullptr);
+        ASSERT_NE(literals[i], nullptr);
+        ASSERT_EQ(literals[i](), 2.0 + i);
+        if (i < 2) EXPECT_EQ(jit_seal_generated_context(ctx, &image->mir_gen_initialized), !keep_ir);
+        // model the evaluator's final BSS write before handing off the image.
+        *(int64_t*)counter->addr = 10;
+        image->module_state_prepared = true;
+        ASSERT_TRUE(interp_satellite_image_retain(&script, image));
+        EXPECT_EQ(image->context == nullptr, i < 2 && !keep_ir);
+        EXPECT_EQ(literals[i](), 2.0 + i);
+        EXPECT_EQ(entries[i](), 10 + step);
+    }
+    EXPECT_EQ(entries[0](), 12);
+    EXPECT_EQ(entries[1](), 14);
+    for (int i = 2; i >= 0; i--) {
+        EXPECT_EQ(literals[0](), 2.0);
+        EXPECT_EQ(entries[0](), 15 - i);
+        interp_satellite_image_destroy((InterpSatelliteImage*)arraylist_pop(script.interp_satellite_images));
+    }
+    arraylist_free(script.interp_satellite_images);
+}
+
 TEST(LambdaValidator, TypeMismatchSuggestionsAreAttachedAndReported) {
     Pool* pool = pool_create();
     ASSERT_NE(pool, nullptr);

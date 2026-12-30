@@ -16,6 +16,45 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+<a id="viewer-mir-retention"></a>
+
+## Published worker images retain complete MIR contexts — 2026-12-30
+
+**Fixed, 2026-12-30.** Reproduce [RI-265](<Radiant_Issue_Ledger (fixed).md#ri-265>) with
+`make test-viewer-navigation-memory`. With the viewer ownership changes
+alone, the release process added 157.2 MiB between the two windows, with
+a 64 MiB budget. In a separate diagnostic replay, allocator callbacks on
+MIR contexts measured 464.1 MiB of live heap at round 5 and 568.4 MiB at
+round 23, excluding executable mappings. The number of private snapshots
+grew from 1,355 to 1,658 in the same interval. This accounts for live heap
+allocations independently of the process footprint measurement.
+
+Eager worker images released the generator and IR and kept the whole
+context for code and loaded sections. Under D8.3.3–D8.3.4 the callable
+entries, module state and property metadata must survive publication.
+
+**Resolution (D8.3.3–D8.3.4).** The evaluator now retires the compiler
+after binding each sealed worker image. The script keeps its executable
+mappings, loaded sections and reserved literals. See the
+[ownership and regression evidence](impl/Lambda_Impl_Sync_Memory_Tuning.md#worker-image-lifetime).
+The unchanged viewer gate passed all 24 rounds in two fresh processes
+with about 36 MiB and 45 MiB of growth.
+The native image test passes under allocator scribbling and keep-IR mode.
+All 104 concurrency tests pass with GoogleTest's thread-safe death tests.
+
+<a id="rebuild-target-validation"></a>
+
+## Event targets repeat the ownership walk on template rebuild — 2026-12-30
+
+**Fixed (D5.5.1 / D9.1.3v2).** In the release
+[viewer replay](../test/viewer_navigation_memory.py), CPU sampling showed
+the rebuild hook walking the document once for each uncached target.
+The [Lambda adapter](../lambda/module/radiant/radiant_module.cpp) now uses one
+`DomNodeValidationScope` across the event hooks. It preserves registration
+and retirement checks and the existing order for frame, capture, focus,
+navigation and popover targets. The input test
+`BulkWeakValidationRejectsRetirementDuringThePass` checks invalidation.
+
 ## CLI package lookup from another working directory — 2026-12-25
 
 **Fixed (D9.3.4).** Running `../lambda/lambda.exe view model.glb` from

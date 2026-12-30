@@ -252,9 +252,14 @@ int detect_ndim_literal(AstNode* node, int64_t* shape_out, int max_ndim,
                         ArrayNumElemType* elem_type_out, bool disqualify_assign = false);
 bool ast_expr_has_widened_dependency(AstNode* node);
 
+typedef struct JitImageStorage JitImageStorage;
 #ifndef LAMBDA_NO_MIR
 extern"C" {
 MIR_context_t jit_init(unsigned int optimize_level, bool native_codegen);
+MIR_context_t jit_snapshot_init(unsigned int optimize_level, JitImageStorage** storage);
+// only after eager sealing and evaluator-side module binding (D8.3.3–D8.3.4).
+bool jit_snapshot_detach(MIR_context_t* context, JitImageStorage* storage);
+void jit_snapshot_destroy(JitImageStorage* storage);
 void lambda_mir_enable_interp_diagnostic(void);
 bool lambda_mir_interp_requested(void);
 void jit_log_code_addresses(MIR_context_t ctx);
@@ -304,6 +309,7 @@ Input* run_lambda_document_transform_with_options(Runtime* runtime,
 enum { INTERP_SATELLITE_CLUSTER_CAP = 64 };
 typedef struct InterpSatelliteImage {
     MIR_context_t context;
+    JitImageStorage* storage;
     bool mir_gen_initialized;
     bool module_state_prepared;
     // Snapshot-only compiler allocations outlive MIR's copied symbol table

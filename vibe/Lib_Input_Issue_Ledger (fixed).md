@@ -6,9 +6,9 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
-<a id="li-160"></a>
+<a id="li-162"></a>
 
-### LI-160 — Local dense GLB fails before native draw partitioning
+### LI-162 — Local dense GLB fails before native draw partitioning
 
 **Fixed 2026-12-29.** Opening Homer's local TRELLIS draft
 `asset/models/homer-world/trellis/drafts/portrait-poc.glb` with Lambda view
@@ -28,9 +28,9 @@ for high indices, remote rejection, out-of-range indices and nonfinite positions
 The rebuilt headless viewer rendered front, three-quarter and side views
 of the same byte-identical portrait. It no longer blocks viewing.
 
-<a id="li-159"></a>
+<a id="li-161"></a>
 
-### LI-159 — GLB import rejects Basis textures and wide morph streams
+### LI-161 — GLB import rejects Basis textures and wide morph streams
 
 **Fixed 2026-12-27.** Homer’s `asset/creature/Fox.glb` was rejected first
 for its required `KHR_texture_basisu` extension, then for its 58 morph targets.
@@ -44,6 +44,47 @@ KTX2 data, and sparse morph admission on either side of the budget. The
 headless viewer renders the Homer asset and uploads new morph poses for Run
 and Pounce. Evidence is in `temp/fox-basisu/view-verified.log`.
 [Model regression](../lambda-input/test/test_input_model_gtest.cpp).
+
+<a id="li-160"></a>
+
+### LI-160 — Font-family membership scans every document rule
+
+**Fixed, 2026-12-30 (D9.1.1v4 / D9.1.3v2).** A release sample during
+[RI-265](Radiant_Issue_Ledger.md#ri-265) showed repeated case-insensitive
+family comparisons in `font_resolve`, including on face-cache hits. The
+[font registry](../lambda-input/lib/font/font_face.c) now indexes the
+registered family names once. The ordered descriptor array still selects
+the matching style and Unicode range. Clearing document fonts destroys the
+index. The [native tests](../lambda-input/test/lib/test_font_context_gtest.cpp)
+cover mixed case, duplicate families, document reset, registration after
+reset and last-rule precedence.
+
+<a id="li-159"></a>
+
+### LI-159 — Retired presentation copies strand field and child storage
+
+**Fixed, 2026-12-30 (D3.4.3 / D5.5.1–D5.5.3).** On the release viewer
+navigation replay, the main layout Input pool gained 4.3 MiB per round.
+Sharing plain shapes and releasing data buffers reduced that to 2.7 MiB.
+An allocation trace over two rounds still found 6,907 private element
+types and 29,300 field records in that pool.
+
+[MarkBuilder](../lambda-input/lambda/io/mark_builder.cpp) uses the destination
+transition tree for plain shapes and the existing DOM cache for immutable
+string attributes. A private shape, its field names and lookup index now use
+the occurrence's attribute arena. Shared contracts keep their Input lifetime.
+On an editor transition the destination field owns its name view, so a
+later attribute write cannot read through a retired occurrence. Native-only
+documents without a Mark allocator can wrap a caller-retained source.
+The [DOM](../lambda-input/lambda/input/css/dom_element.cpp) registers inline
+text directly and retires the copied attribute and child buffers with the
+node. It leaves borrowed parser storage alone.
+
+The [native ownership tests](../lambda-input/test/test_input_dom_native_gtest.cpp)
+verify distinct mutable values and source preservation. They repeat the
+pin, edit, detach and retire cycle 32 times and check pool and arena usage.
+The total viewer process budget is tracked separately by
+[RI-265](Radiant_Issue_Ledger.md#ri-265).
 
 <a id="li-158"></a>
 

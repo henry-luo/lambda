@@ -17,6 +17,14 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="viewer-mir-retention"></a>
+
+- [Published worker images retain complete MIR contexts](<Lambda_Issue_Ledger (fixed).md#viewer-mir-retention>).
+
+<a id="rebuild-target-validation"></a>
+
+- [Event targets repeat the ownership walk on template rebuild](<Lambda_Issue_Ledger (fixed).md#rebuild-target-validation>).
+
 ## Headless scene resumes late after an idle interval — 2026-12-26
 
 **Fixed in the Lambda host.** Under D9.5.6v2 the document adapter advances
@@ -4283,7 +4291,7 @@ the headless renders pass without reducing geometry.
 
 ## Local portrait GLB rejected at 64 MiB — 2026-12-29
 
-Fixed in lambda-input, [LI-160](<Lib_Input_Issue_Ledger (fixed).md#li-160>).
+Fixed in lambda-input, [LI-162](<Lib_Input_Issue_Ledger (fixed).md#li-162>).
 The headless viewer reproduced the large local mesh case with Homer's
 `portrait-poc.glb` and rendered three views after the loader change.
 The original file is unchanged. This does not resolve the separate
