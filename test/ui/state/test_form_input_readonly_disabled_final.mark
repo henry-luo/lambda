@@ -8,7 +8,7 @@
   }, editing: {
     active_surface: true
   },
-  <html flags: ['hover'],
+  <html index: 1, flags: ['hover'],
     <body index: 2, flags: ['hover'],
       <form index: 3, id: "the-form", flags: ['hover'],
         <div index: 1,

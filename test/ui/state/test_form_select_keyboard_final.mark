@@ -12,7 +12,7 @@
     repaint: true,
     rects: 1
   },
-  <html flags: ['hover', 'focus-within'],
+  <html index: 1, flags: ['hover', 'focus-within'],
     <body index: 2, flags: ['hover', 'focus-within'],
       <div index: 7, flags: ['hover', 'focus-within'],
         <div index: 5, flags: ['hover', 'focus-within'],

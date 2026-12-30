@@ -14,6 +14,255 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-387"></a>
+
+### RI-387 — Six static comparisons fail in the standalone layout gate
+
+**Reported, 2026-12-29.** On macOS arm64, run
+`make -C radiant PROFILE=debug LAMBDA_ROOT=.. test-layout-baseline`.
+The static smoke test passes. The standalone comparison reports 3,846
+static matches, six skips and the following six element mismatches.
+All 630 script cases pass.
+
+| Fixture | Element match |
+|---|---:|
+| `control-chars-008`, `control-chars-01D` | 25.0% each |
+| `text-indent-intrinsic-003`, `text-indent-intrinsic-004` | 97.0% each |
+| `block-in-inline-nested-002` | 80.0% |
+| `dom_view_role_nested` | 44.4% |
+
+The [same runner](../radiant/test/layout/test_radiant_layout.js) with
+the pre-change Lambda executable and the same flags gives the identical
+six names and scores. See `temp/ri-four/layout.log` and `origlayout.log`
+on Lambda `66d18b4fb`, Radiant `c3a23e1`, test data `59991c1d0`.
+Causes are unconfirmed. Check the individual layouts under **D10.1.10**.
+These results keep the standalone gate red. Lambda's integrated inventory
+excludes the raw static suite and is independent of this issue.
+
+**Rechecked 2026-12-30.** The [RI-338](#ri-338-standalone) link verification on
+Lambda `8ae8a50a3` and Radiant `137ab6e` reproduced all six names and
+scores with 3,846 static matches, six skips and 630 script matches.
+The rerun after [RI-390](#ri-390) gave the same results. See
+`temp/ri-verify/standalone.log` and `standalone-final.log`.
+
+**Fixed, 2026-12-30 (D10.1.10, D9.1.3v2).** All six comparisons now
+score 100% for elements, text and applicable spans. The four causes were
+verified independently.
+
+- **Control characters.** Chromium 152.0.7977.42 and Radiant both give
+  U+0008 and U+001D a 96 px box. The saved references had 74 px.
+  Two runs of the official browser extractor gave identical results,
+  confirmed by a separate DOM measurement. In `lambda-test`, refreshed
+  only the height fields for the div and its ancestors and regenerated
+  the compact copies. The glyph rendering is unchanged.
+- **Negative indentation.** A preserved newline restored the full
+  first-line width after indentation. [Intrinsic sizing](../radiant/radiant/intrinsic_sizing.cpp)
+  now combines the first line before applying the indent and measures
+  later lines separately, including interior lines. Both preformatted
+  boxes measure 30 px wide, down from 66 px.
+  See [CSS Text §8.1](https://www.w3.org/TR/css-text-3/#text-indent-property).
+- **Nested split inlines.** [Inline layout](../radiant/radiant/layout_inline.cpp)
+  now includes decorated child continuations in the ancestor's fragment
+  bounds. The outer span is 64 px tall, up from 54 px. A zero-width
+  continuation alone adds no vertical decoration.
+- **Table inside flex and grid.** The first measurement read zero row
+  spacing before table layout resolved the two 6 px gaps. Intrinsic and
+  final layout now [resolve both axes together](../radiant/radiant/layout.cpp).
+  A specified cell height acts as a minimum, and flex content measurement
+  counts the table border once. The table is 38 px tall, up from 26 px.
+  See [CSS 2 §17.5.3](https://www.w3.org/TR/CSS2/tables.html#height-layout)
+  and [§17.6.1](https://www.w3.org/TR/CSS2/tables.html#separated-borders).
+
+Three [native regression tests](../radiant/test/test_layout_dynamic_gtest.cpp)
+cover the layout fixes. The standalone gate passed 3,852 static and
+630 script cases, with six static skips and zero failures. No tolerance
+or case selection changed. Native tests passed 1,356 with one live MIDI
+skip. The integrated Radiant gate passed with 8,279 passes, 288 partial
+results and 20 skips. Layout integer-cast lint passed.
+Local evidence under `temp/ri387/` includes `original/`, `capture-a/`,
+`capture-b/`, `official.log`, `browser.json`, `native-browser.json`,
+`focused/`, `standalone-final.log`, `native-full.log` and
+`integrated-final.log`. A separate collapsed-border control is tracked
+in [RI-392](Radiant_Issue_Ledger.md#ri-392).
+
+<a id="ri-390"></a>
+
+### RI-390 — Early form value reads bypass HTML defaults and validation
+
+**Fixed, 2026-12-30 (D9.1.3v2, D10.2.1).** See the
+[behavior initialization design](Lambda_Design_DOM_State.md) §3.13.
+The two drag replays and the scrolled textarea replay on `form_state.html`
+lost `valid` on three inputs and `placeholder-shown` on the two empty ones.
+Only 11 of 14 controls had the valid flag in the state dump. Removing the
+`:placeholder-shown` selector from a temporary copy restored all 14.
+
+Selector matching materialized each input's current value before HTML
+style resolution. [HTML defaults](../radiant/radiant/resolve_htm_style.cpp)
+now distinguish the first HTML pass from storage allocation, queue the
+control for behavior initialization and refresh placeholder state when
+the attribute becomes available. The DOM package still owns validation.
+The [native regression](../radiant/test/test_layout_dynamic_gtest.cpp)
+checks an input and textarea read before layout, including their state,
+validation queue, initial text and selection.
+
+The unmodified page now reports 14/14 in auto, interpreter and JIT runs.
+All original validity and placeholder flags remain in the references.
+Chromium confirmed the source paths, 3745.5 and 4295.5 px scroll limits,
+2288.5 px textarea top, focus visibility and zero layouts during either
+selection drag. The dumps retain repaint and omit the idle reflow flag.
+All 36 `test_form_*` replays passed. The integrated Radiant baseline
+exited 0 with 8,279 passes, 288 partial results and 20 skips.
+The separate click discrepancy
+[RI-391](Radiant_Issue_Ledger.md#ri-391) does not block Lambda.
+See `temp/ri-verify/{probe.log,probe-after.log,drag.json,forms-final.log,integrated.log}`.
+
+<a id="ri-379"></a>
+
+### RI-379 — Textarea navigation snapshot omits the focus visibility flag
+
+**Fixed, 2026-12-30 (D10.1.10, D10.2.1).** The snapshot predates the
+focus behavior in `323d1a3cc`. [Selectors 4 §9.4](https://www.w3.org/TR/selectors-4/#the-focus-visible-pseudo)
+recommends indicating focus for keyboard input surfaces after a click.
+Chromium 152.0.7977.42 matched `:focus-visible` on the clicked textarea
+before typing and through all seven offsets (5, 2, 5, 3, 5, 4, 5).
+The clicked submit button did not match. The doctype occupies child zero
+of the document, so the root element has index 1 in the state dump.
+
+The [navigation replay](../test/ui/test_form_textarea_caret_navigation.json)
+now checks the selector after the click and before the first edit. It passed **10/10**
+including the eight original value and caret assertions and the full dump.
+The related snapshots now reflect the verified focus and root fields.
+The keyboard navigation code is unchanged. See `temp/ri-verify/` for
+`chromium.json`, `nav-before.json` (8/9) and `nav-final.json` (10/10).
+
+**Reported, 2026-12-28.** Run `./lambda.exe view test/ui/test_form_input.html
+--headless --event-file test/ui/test_form_textarea_caret_navigation.json`.
+All eight value and caret checks pass. The final state comparison expects
+`from_mouse` at line 3, where the dump includes `visible: true`. The same
+mismatch occurs on the earlier December 26 static host. Whether the focus
+state or the shared reference needs correction is unconfirmed. The case
+does not block [RI-245](#ri-245) or Lambda work. See
+`temp/ri-eight/nav-before.native` and `test_form_textarea_caret_navigation.native`
+in the same directory (**D9.1.3v2**, **D10.2.1**).
+
+<a id="ri-338-standalone"></a>
+
+### RI-338 — Standalone host link omits the connectivity libraries
+
+**Fixed, verified 2026-12-30 (D9.1.1v4, D9.1.3v2).** Radiant
+`6dea3c7` added `LAMBDA_CONNECTIVITY_LIBS` to the
+[standalone link](../radiant/Makefile). A fresh link with the original
+command on macOS arm64 included libdatachannel, libjuice and libusrsctp
+without overrides. Static smoke and 630/630 script comparisons passed.
+The aggregate target exited 2 with the same six static failures tracked
+in [RI-387](Radiant_Issue_Ledger.md#ri-387). See
+`temp/ri-verify/standalone.log` (Lambda `8ae8a50a3`, Radiant `137ab6e`).
+
+**Reported, 2026-12-23.** Radiant executable build under D9.1.1v4 and D9.1.3v2.
+With Lambda `7e13765e6` and Radiant based on `2278090` on macOS arm64,
+`make PROFILE=debug LAMBDA_ROOT=.. test-layout-baseline` fails at the
+`radiant.exe` link with unresolved `rtcCreatePeerConnection` and other RTC
+calls from `liblambda-rt-cpp.a(io_connectivity.o)`. The standalone host
+should link with the configured runtime. Supplying the existing
+`libdatachannel.a`, `libjuice.a` and `libusrsctp.a` from
+`../build/deps/connectivity/lib` to the executable link for this run
+allowed both layout suites to execute. The default standalone build remains
+affected. This does not block the Lambda host, native archive or audio tests.
+See `radiant/temp/expand-baseline.log` and `radiant/temp/expand-layout.log`.
+
+The default standalone link still reports unresolved RTC symbols on Lambda
+`acc506381`, Radiant based on `34f89ffef`, and Input `626d0bc79`.
+See `temp/radiant-codebase-cleanup/final-standalone-layout.log`.
+
+<a id="ri-215"></a>
+
+### RI-215 — Two expanded document-editor replays fail on the current checkout
+
+**Fixed, verified 2026-12-30 (D9.1.1v4, D10.1.2, S12.1.3v6).**
+Lambda `9d907361f` restored the tracked
+[graph test](../test/test_graph_parser_gtest.cpp) at the path used by
+the editor. All **52/52** `doc_editor_*` replays passed on `8ae8a50a3`,
+including tree alignment (9/9) and markup formats (8/8). The original
+paths and assertions are unchanged. See `temp/ri-verify/editors.log`
+and `editors-final.log`.
+
+**Reported, 2026-11-22.** Run `test_ui_automation_gtest.exe --suite baseline
+--test 'doc_editor_*'`. The tree-alignment replay looks for
+`test/test_graph_parser_gtest.cpp`. Its source belongs to lambda-input at
+`lambda-input/test/test_graph_parser_gtest.cpp` (**D9.1.1v4**).
+The markup-formats replay expects the AsciiDoc title in the first preview
+heading and receives “Section 1”. The heading mismatch remains unassigned
+between input and the preview (**D10.1.2 / S12.1.3v6**).
+
+Both assertion outcomes reproduce with the original editor source and the
+pre-fix viewer. Evidence is under
+`temp/radiant-ten-under-five/doc-regression-control/`.
+
+**2026-11-28 update.** The markup-formats preview mismatch is fixed. The
+editor preview now renders the top-level Mark `meta.title` before the body,
+and `doc_editor_markup_formats` passes all 8 assertions. The tree-alignment
+replay still points to the input-owned test
+source path and remains open under **D9.1.1v4**.
+
+<a id="ri-192"></a>
+
+### RI-192 — Two Scene3dTest units in one process crash the scene3d unit binary
+
+**Closed, no longer reproducible, 2026-12-30 (D5.5.1, D9.1.3v2).**
+On Lambda `8ae8a50a3` and Radiant `137ab6e` the two named particle tests
+and both `AnimationNumericStream*` cases passed **40/40** in a single
+macOS arm64 process with `--gtest_repeat=10`. A second process with
+`--gtest_shuffle --gtest_random_seed=192 --gtest_repeat=10` passed
+another **40/40**. The full integrated Scene3D suite passed **682/682**.
+The original crash cause remains unknown. Reopen with a failing order
+and a backtrace if it recurs. See `temp/ri-verify/scene-pairs.log` and
+`scene-shuffle.log`.
+
+**Reported, 2026-11-21.** `test/test_scene3d_unit_gtest.exe` exits with SIGSEGV
+(139) when any two `Scene3dTest` cases run in one process. Examples are
+`ParticlesMotionLifetimeCurvesAndNearZeroDragMatchAnalyticalControls` followed by
+`ParticlesCpuBillboardsFaceRotatedCamerasWithoutAdvancingMotion`, and the two
+`AnimationNumericStream*` cases. Each case passes alone. The crash reproduces
+without the RI-180 repair, so it predates it. The cause is unconfirmed:
+suspected fixture teardown or shared native state between cases. It does not
+block Lambda work. Workaround: run each case in its own process with
+`--gtest_filter`. RI-191 was verified that way (87 animation, motion and clip
+cases).
+
+**Recheck, 2026-11-22.** A fresh debug build at Lambda `3bed8e86ad` with
+Radiant `7ca2432` passes both original pairs together in one process, repeated
+ten times with native macOS graphics access. The historical cause remains
+unconfirmed. See `temp/radiant-ordinary-fixes/ri-192-native-repeat.log`
+(**D5.5.1 / D9.1.3v2**).
+
+<a id="ri-035"></a>
+
+### RI-035 — Unavailable-voice native provider test stays pending on this macOS session
+
+**Closed as a duplicate of [RI-016](#ri-016), 2026-12-30
+(D9.1.1v4, D9.1.3v2).** Radiant `289412d` checks the identifier
+returned by [AVFoundation](../radiant/radiant/rdt_speech_avf.mm) for an
+explicit voice request. The unavailable-voice case passed **20/20**
+repeats on macOS arm64, followed by both native media cases. The full
+native gate also passed this case (1,353 passed, live MIDI skipped). The test
+requires a job in `RDT_SPEECH_FAILED` with a `no voice` error immediately
+after the request. See `temp/ri-verify/voice.log` and `native.log`.
+
+**Reported, 2026-11-12.** **Lambda blocker:** no;
+this limits the native aggregate qualification, not the online page captures.
+Ownership **D9.1.1v4 / D9.1.3v2**. Running
+`./build/test/test_radiant_media_backend_gtest --gtest_filter=RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice`
+in the owner checkout returns a non-null speech job for
+`invalid.lambda.test.voice`, but `rdt_speech_job_state` remains pending (0),
+not failed (2), and the error is null. It fails in the native gate and three
+isolated repeats. No speech implementation or test was changed by the online
+rendering repairs. The cause and any dependency on the macOS provider/service
+state remain unisolated; no assertion or skip was added. Evidence: Lambda
+`temp/online-visual-round4/{native-gate-final.log,speech-1.log,speech-2.log,speech-3.log}`.
+
+The current macOS replay and its platform lookup control are recorded at
+[RI-016](#ri-016). Both reports describe the same native test.
+
 <a id="ri-265"></a>
 
 ### RI-265 — Viewer mode changes retain rebuilt presentation storage

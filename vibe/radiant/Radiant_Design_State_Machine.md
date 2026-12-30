@@ -207,7 +207,7 @@ SubdocumentFocused
 - If focus changes away from a text-editable control, any uncommitted form change is finalized before blur events are dispatched.
 - `:focus` applies only to the focused element.
 - `:focus-within` applies exactly to ancestors of the focused element.
-- `:focus-visible` is derived from input modality or explicit focus options.
+- `:focus-visible` depends on input modality and the focused surface. A pointer click on an enabled text entry surface can set both `from_mouse` and `focus_visible` (**D10.1.10**, [RI-379](../Radiant_Issue_Ledger.md#ri-379)).
 - Key events route to the focused DOM anchor, falling back to body/document only through a single function.
 - `focus.current == NULL || (view_is_alive(focus.current) && view_is_focusable(focus.current))` — checked at end of every cascade.
 

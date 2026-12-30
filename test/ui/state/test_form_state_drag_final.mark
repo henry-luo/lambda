@@ -1,29 +1,28 @@
 <doc caret: {
-    target: "html.body.2.div.27.p.3",
+    target: "#document.html.1.body.2.div.27.p.3",
     offset: 15
   }, selection: {
     anchor: {
-      node: "html.body.2.div.27.p.3",
+      node: "#document.html.1.body.2.div.27.p.3",
       offset: 5
     },
     focus: {
-      node: "html.body.2.div.27.p.3",
+      node: "#document.html.1.body.2.div.27.p.3",
       offset: 15
     }
-  }, hover: "html.body.2.div.27.p.3", active: "html.body.2.div.27.p.3", scroll: {
+  }, hover: "#document.html.1.body.2.div.27.p.3", active: "#document.html.1.body.2.div.27.p.3", scroll: {
     y: 72
   }, render: {
     dirty: true,
-    reflow: true,
     repaint: true,
     rects: 1
   }, editing: {
     pointer_selecting: true,
     autoscroll: true
   },
-  <html flags: ['hover', 'active'], scroll: {
+  <html index: 1, flags: ['hover', 'active'], scroll: {
       y: 72,
-      max_y: 3732
+      max_y: 3745.5
     },
     <body index: 2, flags: ['hover', 'active'],
       <div index: 23,

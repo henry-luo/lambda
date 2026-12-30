@@ -303,7 +303,7 @@ In [radiant/render_form.cpp](../../radiant/radiant/render_form.cpp):
 2. **Placeholder** — show only when `current_value_len == 0` *and* not composing. Use the resolved `::placeholder` color or fallback `#75757580`.
 3. **Caret blink** — animation timer (`form->caret_blink_t`) toggled at 530 ms; in headless rendering set `caret_on = true`.
 4. **Selection rectangle** — already glyph-precise; for `<textarea>` extend per visual line.
-5. **Focus ring** — 2 px `#005FCC` outline when `:focus-visible`; suppressed for mouse-only focus (set `:focus-visible` only when focus arrived via Tab / keyboard or programmatic).
+5. **Focus ring** — 2 px `#005FCC` outline when `:focus-visible`. A text entry surface indicates focus even after a pointer click. Clicking a normal button does not request the keyboard indicator. The state store records the input source separately from visibility (**D10.1.10**, [RI-379](../Radiant_Issue_Ledger.md#ri-379)).
 6. **Auto-scroll** — call `te_caret_into_view` before draw.
 7. **Read-only** — render text in normal color but suppress caret (still allow selection).
 8. **Disabled** — gray text, no caret, ignore events.
@@ -414,8 +414,8 @@ test/ui/form/
   textarea_wrap_soft.json         — visual-line vs logical-line caret motion
 
   focus_tab_order.json            — Tab / Shift+Tab walks focusables in DOM order
-  focus_visible_keyboard.json     — :focus-visible only after Tab
-  focus_visible_mouse.json        — :focus-visible suppressed after mouse focus
+  focus_visible_keyboard.json     — :focus-visible after Tab
+  focus_visible_mouse.json        — click a text control and an ordinary button
   context_menu_basic.json         — right-click → menu items, Paste activates
   ime_compose_commit.json         — preedit shown, commit replaces
   ime_cancel.json                 — Esc cancels composition

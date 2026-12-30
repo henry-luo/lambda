@@ -20,6 +20,53 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-392"></a>
+
+### RI-392 — A stretched table with collapsed cell borders loses 1 px in intrinsic height
+
+**Open, 2026-12-30 (D10.1.10).** In a grid with a 300 px track and
+10 px padding, place a flex row with 8 px padding. Its only item is
+a borderless 113 px table with `border-collapse: collapse`. Use a
+single row with two cells, each `box-sizing: border-box; height: 22px;
+border: 1px solid`. At 1200 × 800, both the original and updated
+Radiant builds measure the table at 22 px and the grid at 58 px.
+Chromium 152.0.7977.42 measures 23 px and 59 px.
+
+The row starts 0.5 px below the table top and is 22 px tall.
+[Intrinsic row measurement](../radiant/radiant/intrinsic_sizing.cpp)
+omits the outer halves of the collapsed cell borders in this case.
+Verify the winning perimeter borders during sizing under
+[CSS 2 §17.6.2](https://www.w3.org/TR/CSS2/tables.html#collapsing-borders).
+This predates the separated-border fix in [RI-387](#ri-387) and does
+not block Lambda or the standalone gate. See `temp/ri387/collapsed.html`,
+`collapsed.json` and the `g7` and `t7` results in `variants-original.json`,
+`variants-result.json` and `variants-browser.json` in the same directory.
+
+<a id="ri-391"></a>
+
+### RI-391 — Clicking below the text in a scrolled textarea places the caret on its last line
+
+**Open, 2026-12-30 (D10.1.10, D10.2.1).** The
+[scrolled click replay](../test/ui/test_form_textarea_scrolled_hit_test.json)
+sets `asdf\nasdf` in `.focus-textarea` at 628 × 460, scrolls it into
+view and clicks (58, 45). Radiant passes the existing assertion at
+offset 5. Chromium 152.0.7977.42 places the caret at offset 5 at y=43
+and at the end of the value (9) at y=44 and y=45, at both 1× and 2×.
+
+[Painting](../radiant/radiant/render_form.cpp) and
+[hit testing](../radiant/radiant/editing_geometry.cpp) use 1.4 times
+the font size (19.6 px here). Setting that line height in Chromium also
+gives 5 at y=45. At y=52 and 56 Chromium gives 9 even with that explicit
+height. Radiant continues to use the click's x position on the last
+line once the iterator finishes. Check the used line height and the
+below-text boundary together before revising the existing assertion.
+Independent of [RI-379](#ri-379) and nonblocking for Lambda.
+See `temp/ri-verify/{positions.json,line-height.json,line-height.log}`.
+
+<a id="ri-390"></a>
+
+- [RI-390 — Early form value reads bypass HTML defaults and validation](<Radiant_Issue_Ledger (fixed).md#ri-390>).
+
 <a id="ri-389"></a>
 
 ### RI-389 — Headless document load failure leaves layout allocations live
@@ -55,28 +102,7 @@ their release measurements.
 
 <a id="ri-387"></a>
 
-### RI-387 — Six static comparisons fail in the standalone layout gate
-
-**Open, 2026-12-29.** On macOS arm64, run
-`make -C radiant PROFILE=debug LAMBDA_ROOT=.. test-layout-baseline`.
-The static smoke test passes. The standalone comparison reports 3,846
-static matches, six skips and the following six element mismatches.
-All 630 script cases pass.
-
-| Fixture | Element match |
-|---|---:|
-| `control-chars-008`, `control-chars-01D` | 25.0% each |
-| `text-indent-intrinsic-003`, `text-indent-intrinsic-004` | 97.0% each |
-| `block-in-inline-nested-002` | 80.0% |
-| `dom_view_role_nested` | 44.4% |
-
-The [same runner](../radiant/test/layout/test_radiant_layout.js) with
-the pre-change Lambda executable and the same flags gives the identical
-six names and scores. See `temp/ri-four/layout.log` and `origlayout.log`
-on Lambda `66d18b4fb`, Radiant `c3a23e1`, test data `59991c1d0`.
-Causes are unconfirmed. Check the individual layouts under **D10.1.10**.
-These results keep the standalone gate red. Lambda's integrated inventory
-excludes the raw static suite and is independent of this issue.
+- [RI-387 — Six static comparisons fail in the standalone layout gate](<Radiant_Issue_Ledger (fixed).md#ri-387>).
 
 <a id="ri-386"></a>
 
@@ -108,17 +134,7 @@ excludes the raw static suite and is independent of this issue.
 
 <a id="ri-379"></a>
 
-### RI-379 — Textarea navigation snapshot omits the focus visibility flag
-
-**Open, 2026-12-28.** Run `./lambda.exe view test/ui/test_form_input.html
---headless --event-file test/ui/test_form_textarea_caret_navigation.json`.
-All eight value and caret checks pass. The final state comparison expects
-`from_mouse` at line 3, where the dump includes `visible: true`. The same
-mismatch occurs on the earlier December 26 static host. Whether the focus
-state or the shared reference needs correction is unconfirmed. The case
-does not block [RI-245](#ri-245) or Lambda work. See
-`temp/ri-eight/nav-before.native` and `test_form_textarea_caret_navigation.native`
-in the same directory (**D9.1.3v2**, **D10.2.1**).
+- [RI-379 — Textarea navigation snapshot omits the focus visibility flag](<Radiant_Issue_Ledger (fixed).md#ri-379>).
 
 <a id="ri-378"></a>
 
@@ -373,23 +389,7 @@ Chromium captures per page and preserved thresholds, coverage and clocks
 
 <a id="ri-338"></a>
 
-### RI-338 — Standalone host link omits the connectivity libraries
-
-**Open, 2026-12-23.** Radiant executable build under D9.1.1v4 and D9.1.3v2.
-With Lambda `7e13765e6` and Radiant based on `2278090` on macOS arm64,
-`make PROFILE=debug LAMBDA_ROOT=.. test-layout-baseline` fails at the
-`radiant.exe` link with unresolved `rtcCreatePeerConnection` and other RTC
-calls from `liblambda-rt-cpp.a(io_connectivity.o)`. The standalone host
-should link with the configured runtime. Supplying the existing
-`libdatachannel.a`, `libjuice.a` and `libusrsctp.a` from
-`../build/deps/connectivity/lib` to the executable link for this run
-allowed both layout suites to execute. The default standalone build remains
-affected. This does not block the Lambda host, native archive or audio tests.
-See `radiant/temp/expand-baseline.log` and `radiant/temp/expand-layout.log`.
-
-The default standalone link still reports unresolved RTC symbols on Lambda
-`acc506381`, Radiant based on `34f89ffef`, and Input `626d0bc79`.
-See `temp/radiant-codebase-cleanup/final-standalone-layout.log`.
+- [RI-338 — Standalone host link omits the connectivity libraries](<Radiant_Issue_Ledger (fixed).md#ri-338-standalone>).
 
 <a id="ri-337"></a>
 
@@ -1013,25 +1013,7 @@ to the destination surface. See the
 
 <a id="ri-215"></a>
 
-### RI-215 — Two expanded document-editor replays fail on the current checkout
-
-**Open, 2026-11-22.** Run `test_ui_automation_gtest.exe --suite baseline
---test 'doc_editor_*'`. The tree-alignment replay looks for
-`test/test_graph_parser_gtest.cpp`. Its source belongs to lambda-input at
-`lambda-input/test/test_graph_parser_gtest.cpp` (**D9.1.1v4**).
-The markup-formats replay expects the AsciiDoc title in the first preview
-heading and receives “Section 1”. The heading mismatch remains unassigned
-between input and the preview (**D10.1.2 / S12.1.3v6**).
-
-Both assertion outcomes reproduce with the original editor source and the
-pre-fix viewer. Evidence is under
-`temp/radiant-ten-under-five/doc-regression-control/`.
-
-**2026-11-28 update.** The markup-formats preview mismatch is fixed. The
-editor preview now renders the top-level Mark `meta.title` before the body,
-and `doc_editor_markup_formats` passes all 8 assertions. The tree-alignment
-replay still points to the input-owned test
-source path and remains open under **D9.1.1v4**.
+- [RI-215 — Two expanded document-editor replays fail on the current checkout](<Radiant_Issue_Ledger (fixed).md#ri-215>).
 
 <a id="ri-214"></a>
 
@@ -1184,24 +1166,7 @@ builds. The earlier five-case measurements include the retired editor.
 
 <a id="ri-192"></a>
 
-### RI-192 — Two Scene3dTest units in one process crash the scene3d unit binary
-
-**Open, 2026-11-21.** `test/test_scene3d_unit_gtest.exe` exits with SIGSEGV
-(139) when any two `Scene3dTest` cases run in one process. Examples are
-`ParticlesMotionLifetimeCurvesAndNearZeroDragMatchAnalyticalControls` followed by
-`ParticlesCpuBillboardsFaceRotatedCamerasWithoutAdvancingMotion`, and the two
-`AnimationNumericStream*` cases. Each case passes alone. The crash reproduces
-without the RI-180 repair, so it predates it. The cause is unconfirmed:
-suspected fixture teardown or shared native state between cases. It does not
-block Lambda work. Workaround: run each case in its own process with
-`--gtest_filter`. RI-191 was verified that way (87 animation, motion and clip
-cases).
-
-**Recheck, 2026-11-22.** A fresh debug build at Lambda `3bed8e86ad` with
-Radiant `7ca2432` passes both original pairs together in one process, repeated
-ten times with native macOS graphics access. The historical cause remains
-unconfirmed. See `temp/radiant-ordinary-fixes/ri-192-native-repeat.log`
-(**D5.5.1 / D9.1.3v2**).
+- [RI-192 — Two Scene3dTest units in one process crash the scene3d unit binary](<Radiant_Issue_Ledger (fixed).md#ri-192>).
 
 <a id="ri-191"></a>
 
@@ -1796,22 +1761,7 @@ change was needed (**CSS 2.1 §17.5.3**; ownership **D9.1.3v2**).
 
 <a id="ri-035"></a>
 
-### RI-035 — Unavailable-voice native provider test stays pending on this macOS session
-
-**Status:** OPEN, cause unconfirmed, 2026-11-12. **Lambda blocker:** no;
-this limits the native aggregate qualification, not the online page captures.
-Ownership **D9.1.1v4 / D9.1.3v2**. Running
-`./build/test/test_radiant_media_backend_gtest --gtest_filter=RadiantNativeMedia.SpeechProviderReportsAnUnavailableVoice`
-in the owner checkout returns a non-null speech job for
-`invalid.lambda.test.voice`, but `rdt_speech_job_state` remains pending (0),
-not failed (2), and the error is null. It fails in the native gate and three
-isolated repeats. No speech implementation or test was changed by the online
-rendering repairs. The cause and any dependency on the macOS provider/service
-state remain unisolated; no assertion or skip was added. Evidence: Lambda
-`temp/online-visual-round4/{native-gate-final.log,speech-1.log,speech-2.log,speech-3.log}`.
-
-The current macOS replay and its platform lookup control are recorded at
-[RI-016](#ri-016). Both reports describe the same native test.
+- [RI-035 — Unavailable-voice native provider test stays pending on this macOS session](<Radiant_Issue_Ledger (fixed).md#ri-035>).
 
 <a id="ri-034"></a>
 
