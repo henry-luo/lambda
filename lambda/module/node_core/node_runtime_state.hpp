@@ -13,21 +13,6 @@ struct JsCjsState {
     RootVector module_stack = {};
 };
 
-struct JsDiagnosticsChannelState : RootVector {
-    Item namespace_object = {};
-    // Each entry is a GC-owned [name, channel] pair. Keeping the pair in one
-    // record prevents independently sized name/channel root arrays.
-    Item channel_entries = {};
-    Item channel_prototype = {};
-    Item tracing_channel_prototype = {};
-    Item bounded_channel_prototype = {};
-    Item channel_constructor = {};
-    Item tracing_channel_constructor = {};
-    Item bounded_channel_constructor = {};
-    Item deferred_errors = {};
-    uint64_t namespace_epoch = UINT64_MAX;
-};
-
 struct JsCommonJsCompileCacheState {
     char* directory = NULL;
     bool enabled = false;

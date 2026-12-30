@@ -23,7 +23,7 @@ Other `js` options: `--input-type=module` (read a module from stdin), `--unhandl
 | Suite | Baseline | Where |
 |---|---|---|
 | TC39 test262, ES2024 scope | **40,261 passing** of 42,889 (2,628 skipped as ES2025+ or out of scope), 0 failing | `test/js262/test262_baseline.txt` |
-| Node.js official tests | no current figure: the committed baseline (3,450 entries) was recorded in July 2026, before the built-in module set was reduced (see [Node.js Compatibility](#nodejs-compatibility)) | `test/node/official_baseline.txt` |
+| Node.js official tests | Optional historical replay under D9.4.5v2 | `test/node/official_baseline.txt` |
 | Web Platform Tests | 9 baselines: DOM nodes, DOM ranges, CSSOM view, CSS transitions, forms, HTML reflection, input events, intersection observer, resize observer | `test/wpt/*_baseline.txt` |
 | Lambda's own JS scripts | 416 script/expected-output pairs | `test/test_js_gtest.cpp` |
 
@@ -165,14 +165,17 @@ The design record is [Lambda_Design_DOM_API.md](../vibe/Lambda_Design_DOM_API.md
 
 ## Node.js Compatibility
 
-`lambda js` runs a script the way `node` would for a core subset of Node.js. The built-ins ship as native modules beside the executable (`node-core` and `node-fs` in the standard set; **D9.4.1**).
+Lambda runs Test262 directly under **D9.4.5v2**. The standard bundle
+also ships an optional subset of Node APIs. The [node-core](../modules/node-core/module.json)
+and [node-fs](../modules/node-fs/module.json) manifests list the available
+names and aliases (**D9.4.1**).
 
 - **Module loading**: CommonJS `require()` and ES `import` of relative and absolute files, JSON, and directories with a `package.json` `main` or an `index.js`; `module.exports`, `__filename`, `__dirname`, and the `node:` prefix. Bare package names are not resolved: there is no `node_modules` lookup, no `package.json` `exports`, and no package installer.
-- **Built-in modules that load**: `fs` and `fs/promises`, `path`, `os`, `url`, `querystring`, `string_decoder`, `punycode`, `buffer`, `timers` and `timers/promises`, `module`, `constants`, `perf_hooks`, `v8`, `tty`, `worker_threads`, and a small `util` (`promisify`, `format`, `inspect`, `inherits`, `types`).
+- **Built-in modules that load**: `fs` and `fs/promises`, `path`, `os`, `url`, `events`, `readline`, `readline/promises`, `querystring`, `string_decoder`, `punycode`, `buffer`, `timers` and `timers/promises`, `module`, `constants`, `perf_hooks`, `v8`, `tty`, `worker_threads`, and a small `util` (`promisify`, `format`, `inspect`, `inherits`, `types`).
 - **Globals**: `process` (reports `v20.0.0`), `console`, `Buffer`, timers and `setImmediate`, `performance`, `fetch`, `URL`, `TextEncoder`/`TextDecoder`, `AbortController`, `structuredClone`.
-- **Not available**: `crypto`, `events`, `stream`, `http`, `https`, `net`, `tls`, `zlib`, `child_process`, `assert`, `readline`, `cluster`, `dns`, `vm`, `async_hooks` and `node:test`. `require()` of any of them throws "Cannot find module". The wider Node compatibility layer was removed in September 2026; `node-crypto` and `node-net` were retired in November 2026.
+- **Not available**: `crypto`, `stream`, `http`, `https`, `net`, `tls`, `zlib`, `child_process`, `assert`, `cluster`, `dns`, `vm`, `async_hooks` and `node:test`. `require()` of any of them throws "Cannot find module". The wider Node compatibility layer was removed in September 2026; `node-crypto` and `node-net` were retired in November 2026.
 
-Tests: `test/node/` (200 scripts).
+The retained fixtures live in `test/node/`.
 
 ## Performance
 

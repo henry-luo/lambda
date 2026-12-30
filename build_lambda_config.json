@@ -481,7 +481,6 @@
         "lambda/module/node_core/node_readline.cpp",
         "lambda/module/node_core/node_string_decoder.cpp",
         "lambda/module/node_core/node_timers.cpp",
-        "lambda/module/node_core/node_trace_events.cpp",
         "lambda/module/node_core/node_tty.cpp",
         "lambda/module/node_core/node_util.cpp",
         "lambda/module/node_core/node_v8.cpp",
@@ -6784,20 +6783,6 @@
             "icon": "\u23f1\ufe0f"
           },
           {
-            "source": "test/test_node_prelim_gtest.cpp",
-            "name": "Node.js Preliminary Tests",
-            "dependencies": [
-              "lambda-lib"
-            ],
-            "binary": "test_node_prelim_gtest.exe",
-            "libraries": [
-              "gtest",
-              "gtest_main"
-            ],
-            "parallel": false,
-            "icon": "\ud83d\udce6"
-          },
-          {
             "source": "test/test_js_test262_gtest.cpp",
             "name": "Test262 Runner Preflight",
             "category": "extended",
@@ -7261,6 +7246,22 @@
             ],
             "requires_lambda_exe": true,
             "icon": "\ud83d\udccb"
+          },
+          {
+            "source": "test/test_node_prelim_gtest.cpp",
+            "name": "Retained Node compatibility tests",
+            "category": "extended",
+            "requires_lambda_exe": true,
+            "dependencies": [
+              "lambda-lib"
+            ],
+            "binary": "test_node_prelim_gtest.exe",
+            "libraries": [
+              "gtest",
+              "gtest_main"
+            ],
+            "parallel": false,
+            "icon": "\ud83d\udce6"
           },
           {
             "source": "test/test_node_gtest.cpp",

@@ -140,7 +140,6 @@ struct NodeRuntimeSession {
     NodeTraceState* trace;
     JsCjsState cjs;
     JsCommonJsCompileCacheState* commonjs_compile_cache;
-    JsDiagnosticsChannelState* diagnostics_channels;
     JsPermissionPolicy* permission_policy;
 };
 
@@ -237,11 +236,6 @@ static void jube_node_session_state_clear(NodeRuntimeSession* session) {
         mem_free(session->commonjs_compile_cache->directory);
         mem_free(session->commonjs_compile_cache);
         session->commonjs_compile_cache = NULL;
-    }
-    if (session->diagnostics_channels) {
-        root_vector_unbind_external(session->diagnostics_channels);
-        mem_free(session->diagnostics_channels);
-        session->diagnostics_channels = NULL;
     }
     if (session->permission_policy) {
         js_permission_policy_destroy(session->permission_policy);
@@ -2294,9 +2288,7 @@ static void jube_close_dynamic_handle(void* handle) {
 static bool jube_specifier_normalize(const char* name, char* out, size_t out_size) {
     if (!name || !*name || !out || out_size == 0) return false;
     const char* cursor = name;
-    // node:test is prefix-only in the current compatibility dispatcher; do
-    // not make a bare `test` package resolve as a builtin while migrating it.
-    if (strncmp(cursor, "node:", 5) == 0 && strcmp(cursor, "node:test") != 0) {
+    if (strncmp(cursor, "node:", 5) == 0) {
         cursor += 5;
     }
     size_t length = strlen(cursor);
@@ -3912,22 +3904,6 @@ JsCommonJsCompileCacheState* jube_node_commonjs_compile_cache_state(void* sessio
                 MEM_CAT_SYSTEM);
     }
     return node_session->commonjs_compile_cache;
-}
-
-JsDiagnosticsChannelState* jube_node_diagnostics_channel_state(void* session) {
-    NodeRuntimeSession* node_session = jube_node_live_session(session);
-    if (!node_session) return NULL;
-    if (!node_session->diagnostics_channels) {
-        JsDiagnosticsChannelState* state =
-            (JsDiagnosticsChannelState*)mem_calloc(1, sizeof(JsDiagnosticsChannelState),
-                MEM_CAT_SYSTEM);
-        if (!state) return NULL;
-        root_vector_bind_external(state, (Context*)context,
-            &state->namespace_object, 9, "diagnostics channel state");
-        state->namespace_epoch = UINT64_MAX;
-        node_session->diagnostics_channels = state;
-    }
-    return node_session->diagnostics_channels;
 }
 
 JsPermissionPolicy* jube_node_permission_policy(void* session) {

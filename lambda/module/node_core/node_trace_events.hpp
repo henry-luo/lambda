@@ -4,8 +4,6 @@
 
 struct NodeTraceCategory {
     char* name;
-    int refs;
-    bool from_exec_argv;
 };
 
 struct NodeTraceEvent {
@@ -24,16 +22,12 @@ struct NodeTraceState {
     ArrayList* events;
     bool initialized;
     bool file_written;
-    JubePersistentValueSlots namespace_values;
-    Item namespace_items[1];
 };
 
 int node_trace_events_init(const JubeHostAPI* host);
 void node_trace_events_shutdown(void);
 void node_trace_events_runtime_reset(void* session);
 void node_trace_events_runtime_detach(void* session);
-Item node_trace_events_namespace(void);
-Item node_trace_events_internal_binding(void);
 void node_trace_events_emit_async_hooks_init(const char* type_chars, int type_len,
                                              int64_t async_id, int64_t trigger_id);
 void node_trace_events_flush(void);

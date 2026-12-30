@@ -1,4 +1,7 @@
-const assert = require('assert');
+function checkIds(ids) {
+  if (ids.length !== 3 || ids[0] !== 1 || ids[1] !== 2 || ids[2] !== 3)
+    throw new Error('iteration captured the wrong binding');
+}
 
 const starts = [{ id: 1 }, { id: 2 }, { id: 3 }];
 const completes = [{ id: 1 }, { id: 2 }, { id: 3 }];
@@ -9,7 +12,7 @@ for (const complete of completes) {
   seen.push(match.id);
 }
 
-assert.deepStrictEqual(seen, [1, 2, 3]);
+checkIds(seen);
 
 async function runAsync() {
   await Promise.resolve();
@@ -18,7 +21,7 @@ async function runAsync() {
     const match = starts.find((start) => start.id === complete.id);
     asyncSeen.push(match.id);
   }
-  assert.deepStrictEqual(asyncSeen, [1, 2, 3]);
+  checkIds(asyncSeen);
 }
 
 async function main() {

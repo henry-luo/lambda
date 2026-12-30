@@ -1,11 +1,13 @@
 'use strict';
 
-const assert = require('assert');
+const checkError = (error, validator) => {
+    if (error.name !== validator.name) throw error;
+};
 
 function expectsError(validator) {
-    const assertion = assert;
+    const assertion = checkError;
     return function(error) {
-        assertion.throws(function() { throw error; }, validator);
+        assertion(error, validator);
         return true;
     };
 }

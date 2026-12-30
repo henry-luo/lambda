@@ -44,28 +44,11 @@ extern "C" {
     #define LAMBDA_EXE "./lambda.exe"
 #endif
 
-static bool node_test_requires_permission(const char* script_path) {
-    FILE* file = fopen(script_path, "r");
-    if (!file) return false;
-    char line[160];
-    bool required = fgets(line, sizeof(line), file) &&
-        strstr(line, "// @test-permission") != nullptr;
-    fclose(file);
-    return required;
-}
+#include "test_js_fixture.hpp"
 
-// Helper function to execute a JavaScript file with lambda js and capture output
-static char* execute_js_script(const char* script_path) {
-    const char* normal_args[] = {LAMBDA_EXE, "js", script_path, "--no-log", NULL};
-    const char* permission_args[] = {
-        LAMBDA_EXE, "js", "--permission", script_path, "--no-log", NULL
-    };
-    // Permission-marked fixtures must run in Node's permission model; keeping
-    // them out of the shared batch also prevents one policy from leaking into
-    // unrelated scripts in the same process.
-    const char** args = node_test_requires_permission(script_path)
-        ? permission_args : normal_args;
-    ShellResult shell_result = shell_exec(LAMBDA_EXE, args, NULL);
+static char* execute_js_script(const char* script_path, const JsFixtureOptions& options) {
+    ShellResult shell_result = run_js_fixture(script_path, options.permission,
+        options.module_path, options.html_path, NULL);
     if (shell_result.exit_code != 0) {
         fprintf(stderr, "Error: lambda.exe js exited with code %d for script: %s\n",
                 shell_result.exit_code, script_path);
@@ -229,7 +212,7 @@ static std::unordered_map<std::string, NodeBatchResult> execute_node_batch(
 // Dynamic test discovery
 // ---------------------------------------------------------------------------
 
-struct NodeTestParam {
+struct NodeTestParam : JsFixtureOptions {
     std::string script_path;
     std::string expected_path;
     std::string test_name;
@@ -274,6 +257,7 @@ static std::vector<NodeTestParam> discover_node_tests_in_dir(const char* dir_pat
             if (!isalnum((unsigned char)c)) c = '_';
         }
 
+        read_js_fixture_options(dir_path, base.c_str(), p.script_path.c_str(), &p);
         params.push_back(p);
 
 #ifdef _WIN32
@@ -318,7 +302,7 @@ public:
         auto all = discover_all_node_tests();
         std::vector<std::string> batch_scripts;
         for (const auto& t : all) {
-            if (!node_test_requires_permission(t.script_path.c_str())) {
+            if (!t.needs_process()) {
                 batch_scripts.push_back(t.script_path);
             }
         }
@@ -339,7 +323,7 @@ TEST_P(NodeFileTest, Run) {
     auto it = batch_results.find(p.script_path);
     if (it == batch_results.end()) {
         // fallback to single-script execution
-        char* actual_output = execute_js_script(p.script_path.c_str());
+        char* actual_output = execute_js_script(p.script_path.c_str(), p);
         ASSERT_NE(actual_output, nullptr) << "Could not execute: " << p.script_path;
         trim_trailing_whitespace(actual_output);
 
@@ -372,7 +356,7 @@ TEST_P(NodeFileTest, Run) {
     // Batch mode is a throughput optimization; retry in a fresh process before
     // reporting load-sensitive timeouts or async output races as test failures.
     if (br.status != 0 || strcmp(expected_output, actual.c_str()) != 0) {
-        char* retry_output = execute_js_script(p.script_path.c_str());
+        char* retry_output = execute_js_script(p.script_path.c_str(), p);
         if (retry_output) {
             trim_trailing_whitespace(retry_output);
             if (strcmp(expected_output, retry_output) == 0) {

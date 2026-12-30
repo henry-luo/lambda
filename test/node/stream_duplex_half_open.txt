@@ -1,1 +1,0 @@
-stream duplex half open ok

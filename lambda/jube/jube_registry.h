@@ -7,7 +7,6 @@
 typedef struct NodeTraceState NodeTraceState;
 typedef struct JsCjsState JsCjsState;
 typedef struct JsCommonJsCompileCacheState JsCommonJsCompileCacheState;
-typedef struct JsDiagnosticsChannelState JsDiagnosticsChannelState;
 typedef struct JsPermissionPolicy JsPermissionPolicy;
 
 #ifdef __cplusplus
@@ -64,11 +63,10 @@ uint32_t jube_node_resource_add_with_close(void* session, Item value, const char
                                            JubeNodeResourceCloseCallback close_callback,
                                            void* close_user);
 LAMBDA_RT_API void* jube_node_runtime_current_session(void);
-LAMBDA_RT_API NodeTraceState* jube_node_trace_state(void* session);
-LAMBDA_RT_API NodeTraceState* jube_node_trace_state_ensure(void* session);
+NodeTraceState* jube_node_trace_state(void* session);
+NodeTraceState* jube_node_trace_state_ensure(void* session);
 JsCjsState* jube_node_cjs_state(void* session);
 JsCommonJsCompileCacheState* jube_node_commonjs_compile_cache_state(void* session);
-JsDiagnosticsChannelState* jube_node_diagnostics_channel_state(void* session);
 JsPermissionPolicy* jube_node_permission_policy(void* session);
 JsPermissionPolicy* jube_node_permission_policy_ensure(void* session);
 int jube_static_module_count(void);

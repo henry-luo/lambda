@@ -34,8 +34,7 @@ compiler timing tests remain unqualified under **D8.6.4**.
 The [Error subclass assertion](../Lambda_Issue_Ledger.md#js-hosted-resume-20261225)
 now checks the lazy stack descriptor and exact own keys under **D3.1.5**
 and **D8.4.4**. All 874 MVP tests pass with unchanged runtime code.
-Outstanding results are the [PDF comparison](../Radiant_Issue_Ledger.md#ri-377),
-[missing Node providers](../Lambda_Issue_Ledger.md#js-node-provider-20261225)
+Outstanding results are the [PDF comparison](../Radiant_Issue_Ledger.md#ri-377)
 and [failed CommonJS imports](../Lambda_Issue_Ledger.md#js-cjs-partial-exports-20261225).
 Preserve the reported uncaught task error and original expectations.
 
@@ -45,9 +44,10 @@ releases are `finished/{lambda,candidate}.exe`. See
 checks passed. The normal debug host is restored. Its 149-symbol export
 check passed for all three declared modules. No migration flag remains.
 
-The next independent compatibility work is to restore module-owned
-providers and handle failed CommonJS loads consistently. Compare the
-same Node inventory before changing any expectations (**D9.4.1–D9.4.6**).
+**2026-12-30, D9.4.5v2.** [Unsupported Node providers](../jube/JS_Issue_Ledger.md#js14-node-retirement)
+were retired. The Lambda Test262 baseline passed all 40,261 selected cases.
+The optional Node replay kept all 80 previous local passes. Failed CommonJS
+loads remain independent work under D8.4.4 and D8.4.6.
 
 ## Implementation and control history
 
