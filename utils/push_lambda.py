@@ -37,10 +37,10 @@ def is_ancestor(repo, older, newer):
 
 
 def detached_target(repo):
-    # A detached submodule often still has a local tracking branch at its base.
+    # Several local branches at the detached commit's base can share an upstream.
     local_refs = git(repo, "for-each-ref", "--format=%(refname) %(objectname)",
                      "refs/heads/").splitlines()
-    configured = []
+    configured = set()
     for line in local_refs:
         ref, commit = line.split()
         branch = ref.removeprefix("refs/heads/")
@@ -51,9 +51,9 @@ def detached_target(repo):
                 and git(repo, "rev-parse", "--verify", "--quiet",
                         "refs/remotes/origin/" + merge.removeprefix("refs/heads/"),
                         check=False)):
-            configured.append(merge)
+            configured.add(merge)
     if len(configured) == 1:
-        return configured[0]
+        return next(iter(configured))
     if len(configured) > 1:
         raise ValueError(f"cannot select a unique configured origin branch for detached checkout: {repo}")
 
@@ -139,10 +139,28 @@ def integrate(node, message):
     print(f"Integrated {upstream} into {repo}", flush=True)
 
 
-def publish(node, message):
+def sync_gitlinks(node):
     repo, children = node
     for child in children:
-        publish(child, message)
+        child_repo, _ = child
+        path = child_repo.relative_to(repo).as_posix()
+        entry = git(repo, "ls-tree", "HEAD", "--", f":(literal){path}")
+        if not entry.startswith("160000 "):
+            continue
+        _, _, revision = entry.split("\t", 1)[0].split()
+        # A parent merge can advance a pin after the child has been integrated.
+        # Fast-forward the checkout so a retry cannot stage the previous pin.
+        if revision != git(child_repo, "rev-parse", "HEAD"):
+            if not is_ancestor(child_repo, "HEAD", revision):
+                raise ValueError(f"cannot fast-forward {child_repo} to {revision}; reconcile the checkout before retrying")
+            git(child_repo, "merge", "--ff-only", revision)
+        sync_gitlinks(child)
+
+
+def publish(node):
+    repo, children = node
+    for child in children:
+        publish(child)
     branch = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
     dirty = bool(git(repo, "status", "--porcelain", "--untracked-files=normal",
                      "--ignore-submodules=none"))
@@ -152,7 +170,6 @@ def publish(node, message):
     remote = git(repo, "config", "--get", f"branch.{branch}.remote") if branch else "origin"
     target = git(repo, "config", "--get", f"branch.{branch}.merge") if branch else detached_target(repo)
     print(f"Publishing {repo} ({branch or 'detached'} -> {remote}/{target})", flush=True)
-    commit_changes(repo, message)
     git(repo, "push", remote, f"HEAD:{target}")
 
 
@@ -163,7 +180,8 @@ def main():
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
     tree = collect(root)
     integrate(tree, message)
-    publish(tree, message)
+    sync_gitlinks(tree)
+    publish(tree)
 
 
 if __name__ == "__main__":
