@@ -1,3 +1,6 @@
 [1, "move", "LINEAR", "translation", binary]
 [1, [0.25], "weights"]
 binary
+[1, 1, [1], true, 25, 1, true]
+[3, [0, 1, 0, 2], [1, 1, 1]]
+[2, [0, 1, 0], [0, 2]]
