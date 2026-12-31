@@ -13,6 +13,7 @@ import fnmatch
 import shlex
 import platform
 import copy
+import hashlib
 import shutil
 import subprocess
 from datetime import datetime
@@ -939,6 +940,32 @@ class PremakeGenerator:
             '    cdialect "C11"',
             '    warnings "Extra"',
             '    ',
+        ])
+
+        # Fixed archive paths must never contain objects from another source selection.
+        identity = hashlib.sha256(json.dumps({
+            'config': self.config, 'variant': self.variant,
+            'roots': [str(Path(__file__).resolve().parent.parent),
+                      *(str(root) for root in sibling_roots())],
+            'architecture': self.target_architecture,
+            'platform': [self.use_macos_config, self.use_linux_config, self.use_windows_config],
+        }, sort_keys=True).encode()).hexdigest()
+        checker = Path(__file__).resolve().with_name('check_host_build_identity.py').as_posix()
+        check = ('LAMBDA_BUILD_IDENTITY := $(shell ' + shlex.quote(sys.executable) + ' ' +
+                 shlex.quote(checker) + ' --objects "$(OBJDIR)" --target "$(TARGET)" --identity ' + identity + '-$(config))')
+        self.premake_content.extend([
+            'do',
+            '    local gmake = require("gmake")',
+            '    local scope = gmake.cpp or gmake',
+            '    if not scope.cleanRules then error("gmake cleanRules hook unavailable") end',
+            '    premake.override(scope, "cleanRules", function(base, ...)',
+            '        base(...)',
+            '        premake.outln(' + json.dumps(check) + ')',
+            '        premake.outln("ifneq ($(LAMBDA_BUILD_IDENTITY),ok)")',
+            '        premake.outln("$(error host build identity check failed)")',
+            '        premake.outln("endif")',
+            '    end)',
+            'end',
         ])
 
         debug_platform = self.config.get('platforms', {}).get('debug', {})

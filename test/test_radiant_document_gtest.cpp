@@ -1,4 +1,5 @@
 #include "../lambda/module/radiant/loader_runtime_adapter.hpp"
+#include "../lambda/module/radiant/event_sim_script_adapter.hpp"
 #include "../lambda/module/radiant/radiant_runtime_init.hpp"
 // in-process Radiant document, layout, controls, media and frame integration checks.
 #include <gtest/gtest.h>
@@ -38,6 +39,9 @@
 #include "../lambda/dom/dom_engine.h"
 #include "../lambda/dom/dom_observers.h"
 #include "lambda/core/mark_reader.hpp"
+#include "lambda/io/mark_builder.hpp"
+#include "lambda/io/mark_editor.hpp"
+#include "lambda/format/format.h"
 #include "../lambda/runtime/transpiler.hpp"
 #include "../lambda/runtime/value_builder.hpp"
 #include "radiant/tagged.hpp"
@@ -1185,6 +1189,87 @@ TEST_F(RadiantDocumentTest, NativeEditRetiresDetachedTextOnlyOnCommit) {
     EXPECT_EQ(text->rect, nullptr);
     EXPECT_EQ(dom_element_backing(parent)->length, 0);
     dom_js_mutation_records_reset(document);
+}
+
+TEST_F(RadiantDocumentTest, ReplaceChildPreservesNestedBackingAndSnapshots) {
+    ASSERT_NE(load_script_source(R"HTML(<div id=result>
+        <div id=p0><span>old</span><i>tail</i></div><aside id=s0><b>new</b></aside>
+        <div id=p1>old<i>tail</i></div><aside id=s1><b>new</b></aside>
+        <div id=p2><span>old</span><i>tail</i></div><aside id=s2>new</aside>
+        <div id=p3>old<i>tail</i></div><aside id=s3>new</aside>
+        </div>)HTML"), nullptr);
+    MarkBuilder builder(document->input);
+    for (unsigned index = 0; index < 4; index++) {
+        SCOPED_TRACE(index);
+        char parent_id[] = "p0", source_id[] = "s0";
+        parent_id[1] += index;
+        source_id[1] += index;
+        DomElement* parent = dom_find_element_by_id(document->root->as_element(), parent_id);
+        DomElement* source = dom_find_element_by_id(document->root->as_element(), source_id);
+        ASSERT_NE(parent, nullptr);
+        ASSERT_NE(source, nullptr);
+        DomNode* old_child = parent->first_child;
+        DomNode* tail = parent->last_child;
+        DomNode* new_child = source->first_child;
+        ASSERT_NE(old_child, nullptr);
+        ASSERT_NE(new_child, nullptr);
+        Element* backing = dom_element_backing(parent);
+        ASSERT_EQ(backing->length, 2);
+        Item old_item = backing->items[0];
+        Item inner = builder.array().append(old_item).final();
+        Item outer = builder.array().append(inner).final();
+        MarkEditor editor(document, EDIT_MODE_INLINE);
+        ASSERT_EQ(editor.dom_replace_backing_child({.element = backing}, 0, outer).element, backing);
+        ASSERT_EQ(dom_backed_node_index(parent, old_child), -1);
+        // S2.6.4/D5.5.2: live wrappers and old array snapshots share document-owned values.
+        char script[1024];
+        snprintf(script, sizeof(script),
+            "var p=document.getElementById('%s'), s=document.getElementById('%s');"
+            "var old=p.firstChild, replacement=s.firstChild;"
+            "var observer=new MutationObserver(function(){});observer.observe(p,{childList:true});"
+            "var removed=p.replaceChild(replacement,old);var records=observer.takeRecords();"
+            "removed===old && old.parentNode===null && old.textContent==='old' && "
+            "p.firstChild===replacement && p.childNodes.length===2 && "
+            "records.length===1 && records[0].removedNodes[0]===old && "
+            "records[0].addedNodes[0]===replacement", parent_id, source_id);
+        ASSERT_TRUE(lambda_event_sim_evaluate(&ui, script, true));
+        ASSERT_TRUE(lambda_event_sim_collect_gc(&ui, 2));
+        ASSERT_TRUE(lambda_event_sim_evaluate(&ui,
+            "old.textContent==='old' && replacement.textContent==='new'", true));
+        ASSERT_EQ(parent->first_child, new_child);
+        EXPECT_EQ(new_child->next_sibling, tail);
+        EXPECT_EQ(tail->prev_sibling, new_child);
+        EXPECT_EQ(old_child->parent, nullptr);
+        EXPECT_EQ(source->first_child, nullptr);
+        EXPECT_EQ(dom_element_backing(source)->length, 0);
+        ASSERT_EQ(backing->length, 2);
+        ASSERT_EQ(get_type_id(backing->items[0]), LMD_TYPE_ARRAY);
+        Array* updated_outer = backing->items[0].array;
+        ASSERT_EQ(updated_outer->length, 1);
+        ASSERT_EQ(get_type_id(updated_outer->items[0]), LMD_TYPE_ARRAY);
+        Array* updated_inner = updated_outer->items[0].array;
+        ASSERT_EQ(updated_inner->length, 1);
+        EXPECT_NE(updated_outer, outer.array);
+        EXPECT_NE(updated_inner, inner.array);
+        EXPECT_EQ(inner.array->length, 1);
+        EXPECT_EQ(inner.array->items[0].item, old_item.item);
+        EXPECT_EQ(outer.array->items[0].array, inner.array);
+        String* serialized = format_html(document->input->pool, {.element = backing});
+        ASSERT_NE(serialized, nullptr);
+        EXPECT_NE(strstr(serialized->chars, "new"), nullptr);
+        EXPECT_EQ(strstr(serialized->chars, "old"), nullptr);
+        DomDocument* rebuilt_document = dom_document_create(document->input);
+        ASSERT_NE(rebuilt_document, nullptr);
+        dom_document_borrow_input_resources(rebuilt_document);
+        DomElement* rebuilt = build_dom_tree_from_element(backing, rebuilt_document, nullptr);
+        ASSERT_NE(rebuilt, nullptr);
+        rebuilt_document->root = lam::up(rebuilt);
+        ASSERT_NE(rebuilt->first_child, nullptr);
+        EXPECT_EQ(rebuilt->first_child->node_type, new_child->node_type);
+        EXPECT_NE(rebuilt->first_child->next_sibling, nullptr);
+        EXPECT_EQ(rebuilt->last_child->next_sibling, nullptr);
+        dom_document_destroy(rebuilt_document);
+    }
 }
 
 TEST_F(RadiantDocumentTest, NativeRemovalRelocatesRangesAndClearsFocus) {

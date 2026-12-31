@@ -948,6 +948,29 @@ static const TierParityFixture kTune27TierParity[] = {
 
 };
 
+// D5.2.1/D8.5.1: exercise a transitive import graph in a fresh process.
+// A correct result alone cannot detect stale linker names or rejected edges.
+TEST(LambdaTierParityTests, JitImportGraphReleasesLinkState) {
+    const char* modes[] = {"0", "1"};
+    for (const char* disabled : modes) {
+        SCOPED_TRACE(disabled);
+        const ShellEnvEntry env[] = {{"LAMBDA_EXEC_BACKEND", "jit"},
+            {"LAMBDA_DISABLE_MIR_CACHE", disabled}, {"MEMTRACK_MODE", "DEBUG"},
+            {"VIEW_MEM_STAGES", "1"}, {"LAMBDA_LOG_LEVEL", "ERROR"}, {NULL, NULL}};
+        const char* args[] = {LAMBDA_EXE, "test/lambda/scene3d/transforms.ls", NULL};
+        ShellOptions options = {};
+        options.env = env;
+        options.timeout_ms = 30000;
+        ShellResult result = lambda_test_shell_exec(LAMBDA_EXE, args, &options);
+        const char* diagnostics = result.stderr_buf ? result.stderr_buf : "";
+        EXPECT_FALSE(result.timed_out);
+        EXPECT_EQ(result.exit_code, 0) << diagnostics;
+        EXPECT_EQ(strstr(diagnostics, "could not record dependency"), nullptr) << diagnostics;
+        EXPECT_NE(strstr(diagnostics, "[MEMTRACK_LIVE] bytes=0 count=0"), nullptr) << diagnostics;
+        shell_result_free(&result);
+    }
+}
+
 TEST(LambdaTierParityTests, UnannotatedIndexWriteStopsMain) {
     const char* tiers[] = {"interp", "jit", "auto"};
     for (const char* tier : tiers) {

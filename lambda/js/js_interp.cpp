@@ -840,7 +840,7 @@ Item js_interp_execute_module_source(Runtime* runtime, const char* source,
         JS_INTERP_SOURCE_MODULE, strict, false, result_home);
 }
 
-static Item js_interp_module_descriptor_error(ModuleDescriptor* module) {
+Item js_interp_module_descriptor_error(ModuleDescriptor* module) {
     if (!module || get_type_id(module->evaluation_error) == LMD_TYPE_NULL) return ItemNull;
     return item_is_error(module->evaluation_error)
         ? module->evaluation_error : js_throw_value(module->evaluation_error);

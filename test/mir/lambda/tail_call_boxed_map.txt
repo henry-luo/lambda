@@ -1,0 +1,7 @@
+[{
+    value: 200,
+    previous: 199
+  }, {
+    value: 0,
+    previous: -1
+  }, [110, 101]]

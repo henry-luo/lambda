@@ -20,6 +20,7 @@
 #include "../lambda-data.hpp"
 #include "lambda/core/name_pool.hpp"
 
+ModuleDescriptor* js_module_find(Item specifier);
 Item js_iterator_close_preserve_exception(Item iterator, Item original);
 
 

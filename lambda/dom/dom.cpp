@@ -15008,111 +15008,17 @@ extern "C" Item dom_replace_child_bridge(void* parent_ptr, Item new_child_arg,
         if (!dom_remove_backed_child(elem, new_child)) return ItemNull;
     }
 
-    // Replacing a backed CharacterData node with a backed Element must update
-    // the Lambda child list too; the generic DOM-only fallback leaves the
-    // source tree stale and the next reconciliation walks a different shape.
-    if (new_child->is_element() && old_child->is_text() && elem->doc &&
-        elem->doc->input) {
-        DomElement* new_elem = new_child->as_element();
-        int64_t old_index = dom_backed_node_index(elem, old_child);
-        if (new_elem && !new_elem->is_synthetic() && old_index >= 0) {
-            if (new_child->parent && new_child->parent != (DomNode*)elem) {
-                dom_pre_remove(new_child);
-                if (!new_child->parent->is_element() ||
-                    !dom_remove_backed_child(new_child->parent->as_element(), new_child)) {
-                    return ItemNull;
-                }
-            }
-            dom_pre_remove(old_child);
-            if (!dom_node_replace_in_parent(elem, old_child, new_child)) return ItemNull;
-            MarkEditor editor(elem->doc, EDIT_MODE_INLINE);
-            Item result = editor.dom_replace_child(
-                {.element = dom_element_to_element(elem)}, (int)old_index,
-                {.element = dom_element_to_element(new_elem)});
-            if (get_type_id(result) != LMD_TYPE_ELEMENT ||
-                result.element != dom_element_to_element(elem)) {
-                log_error("dom_replace_child: text-element replace changed backing identity");
-                return ItemNull;
-            }
-            dom_post_insert((DomNode*)elem, new_child);
-            dom_observers_child_replace_notify((DomNode*)elem, new_child, old_child);
-            dom_mutation_notify();
-            return old_child_arg;
-        }
-    }
-
-    // The highlight renderer also unwraps a backed Element back into its text
-    // child. Move that text out of its old backing parent before replacing the
-    // element, otherwise the old span remains in the Lambda child list and a
-    // later relink traverses a different tree from the live DOM.
-    if (new_child->is_text() && old_child->is_element() && elem->doc &&
-        elem->doc->input) {
-        DomText* new_text = new_child->as_text();
-        DomElement* old_elem = old_child->as_element();
-        String* replacement_string = new_text ? new_text->native_string : nullptr;
-        int64_t old_index = dom_backed_node_index(elem, old_elem);
-        if (new_text && replacement_string && old_elem && old_index >= 0) {
-            if (new_child->parent && new_child->parent != (DomNode*)elem) {
-                dom_pre_remove(new_child);
-                if (!new_child->parent->is_element() ||
-                    !dom_remove_backed_child(new_child->parent->as_element(), new_child)) {
-                    return ItemNull;
-                }
-            }
-            if (!new_text->native_string) new_text->native_string = lam::up(replacement_string);
-            dom_pre_remove(old_child);
-            if (!dom_node_replace_in_parent(elem, old_child, new_child)) return ItemNull;
-            MarkEditor editor(elem->doc, EDIT_MODE_INLINE);
-            Item result = editor.dom_replace_child(
-                {.element = dom_element_to_element(elem)}, (int)old_index,
-                {.item = s2it(replacement_string)});
-            if (get_type_id(result) != LMD_TYPE_ELEMENT ||
-                result.element != dom_element_to_element(elem)) {
-                log_error("dom_replace_child: element-text replace changed backing identity");
-                return ItemNull;
-            }
-            dom_post_insert((DomNode*)elem, new_child);
-            dom_observers_child_replace_notify((DomNode*)elem, new_child, old_child);
-            dom_mutation_notify();
-            return old_child_arg;
-        }
-    }
-
-    if (new_child->is_element() && old_child->is_element() && elem->doc &&
-        elem->doc->input) {
-        DomElement* new_elem = new_child->as_element();
-        DomElement* old_elem = old_child->as_element();
-        int64_t old_index = dom_backed_node_index(elem, old_elem);
-        if (new_elem && old_elem && old_index >= 0) {
-            if (new_child->parent && new_child->parent != (DomNode*)elem) {
-                dom_pre_remove(new_child);
-                if (!new_child->parent->is_element() ||
-                    !dom_remove_backed_child(new_child->parent->as_element(), new_child)) {
-                    return ItemNull;
-                }
-            }
-            dom_pre_remove(old_child);
-            if (!dom_node_replace_in_parent(elem, old_child, new_child)) return ItemNull;
-            MarkEditor editor(elem->doc, EDIT_MODE_INLINE);
-            Item result = editor.dom_replace_child({.element = dom_element_to_element(elem)},
-                old_index, {.element = dom_element_to_element(new_elem)});
-            if (get_type_id(result) != LMD_TYPE_ELEMENT ||
-                result.element != dom_element_to_element(elem)) {
-                // The DOM link is committed first so the UI relink keeps the
-                // removed wrapper out of a later Mark-backed reconstruction.
-                log_error("dom_replace_child: inline replace changed backing identity");
-                return ItemNull;
-            }
-            dom_post_insert((DomNode*)elem, new_child);
-            dom_observers_child_replace_notify((DomNode*)elem, new_child, old_child);
-            dom_mutation_notify();
-            return old_child_arg;
-        }
-    }
-    ((DomNode*)elem)->insert_before(new_child, old_child);
-    dom_post_insert((DomNode*)elem, new_child);
+    // replacement uses the same backing-aware insertion/removal as other DOM
+    // edits, including copied nested-array paths (S2.6.4, D5.5.2).
+    dom_pre_remove_for_move(elem, new_child);
     dom_pre_remove(old_child);
-    ((DomNode*)elem)->remove_child(old_child);
+    bool inserted = new_child->is_element()
+        ? dom_insert_backed_element(elem, new_child, old_child)
+        : new_child->is_text()
+            ? dom_insert_backed_text(elem, new_child->as_text(), old_child)
+            : ((DomNode*)elem)->insert_before(new_child, old_child);
+    if (!inserted || !dom_remove_backed_child(elem, old_child)) return ItemNull;
+    dom_post_insert((DomNode*)elem, new_child);
     // A replacement is one childList record containing both nodes; split
     // records leave observers unable to update a replaced editor root.
     dom_observers_child_replace_notify((DomNode*)elem, new_child, old_child);

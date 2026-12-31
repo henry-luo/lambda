@@ -4610,8 +4610,8 @@ in Buffer, util and session state (D9.4.3). The optional upstream harness
 and its historical pass inventory remain available with `ref/node`.
 
 **Historical evidence (2026-12-25).** The common shim loaded the removed
-`assert` namespace. [Failed CommonJS evaluation](../Lambda_Issue_Ledger.md#js-cjs-partial-exports-20261225)
-remains a separate tier-consistency issue under D8.4.4 and D8.4.6.
+`assert` namespace. The separate [CommonJS evaluation failure](<../Lambda_Issue_Ledger (fixed).md#js-cjs-partial-exports-20261225>)
+was fixed on 2026-12-31 under D8.4.4 and D8.4.6. The comparison below predates that fix.
 
 The original `bbe92d21c` release passed 18 and failed 2,443 of 2,461
 selected Node tests. The final release passed 17 and failed

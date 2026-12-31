@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "description": "D6.3.1–4: open Item arguments can be replaced on self-tail edges while preserving precise roots and parallel argument evaluation.",
+  "checks": [
+    {
+      "in_func": "mvp_#_walk",
+      "forbid": ["call\tmvp_{{n}}_walk_dp"],
+      "expect": ["fn_member", "jmp\t"]
+    },
+    {
+      "in_func": "mvp_#_rotate",
+      "forbid": ["call\tmvp_{{n}}_rotate_dp"],
+      "expect": ["fn_member", "jmp\t"]
+    }
+  ]
+}

@@ -3174,6 +3174,78 @@ protected:
     }
 };
 
+TEST_F(RuntimeMemoryLifetimeTest, MapSpreadReadsRelocatedWideFields) {
+    runtime.name_pool = runtime_shape_tree()->name_pool;
+    int64_t signed_value = 9007199254740993LL;
+    uint64_t unsigned_value = UINT64_MAX - 1;
+    double cold_value = 1.0e-310;
+    Item scalars[] = {{.item = l2it(&signed_value)}, {.item = u2it(&unsigned_value)},
+        lambda_float_ptr_to_item(&cold_value)};
+    gc_set_poison_freed(runtime.heap->gc, 1);
+    // cover insertion, prefix copy/cache reuse, and spreads into a populated map.
+    for (Item scalar : scalars) for (int count = 1; count <= 5; count += 4)
+    for (int seeded = 0; seeded <= 1; seeded++) for (int replay = 0; replay < 2; replay++) {
+        RootFrame roots(3);
+        Rooted<Item> source(roots, map_literal_begin());
+        Rooted<Item> target(roots, map_literal_begin());
+        Rooted<Item> key(roots, ItemNull);
+        // fill the destination's initial 32-byte buffer so even one inserted field grows it.
+        for (int i = 0; i < seeded * 4; i++) {
+            key.set({.item = s2it(heap_create_name(&"wxyz"[i], 1))});
+            ASSERT_EQ(get_type_id(map_literal_put(target.get(), key.get(), scalar)), LMD_TYPE_MAP);
+        }
+        for (int i = 0; i < count; i++) {
+            key.set({.item = s2it(heap_create_name(&"abcde"[i], 1))});
+            // put the final buffer at the nursery start so reuse overwrites stale borrows.
+            if (i + 1 == count) heap_gc_collect();
+            ASSERT_EQ(get_type_id(map_literal_put(source.get(), key.get(), scalar)), LMD_TYPE_MAP);
+        }
+        void* previous = source.get().map->data;
+        gc_set_force_collect_interval(runtime.heap->gc, 1);
+        Item result = map_literal_spread(target.get(), source.get());
+        gc_set_force_collect_interval(runtime.heap->gc, 0);
+        ASSERT_EQ(result.map, target.get().map);
+        EXPECT_NE(previous, source.get().map->data);
+        EXPECT_EQ(target.get().map->type ? ((TypeMap*)target.get().map->type)->length : 0,
+            count + seeded * 4);
+        // each projection must own the exact payload, including cold double bits (D6.2.2).
+        FOR_EACH_MAP_FIELD((TypeMap*)source.get().map->type, field) {
+            key.set({.item = s2it(heap_create_name(field->name->str, field->name->length))});
+            Item value = fn_index(target.get(), key.get());
+            ASSERT_EQ(get_type_id(value), get_type_id(scalar));
+            uint64_t actual = 0, expected = 0;
+            lambda_item_adopt_scalar_home(value, &actual);
+            lambda_item_adopt_scalar_home(scalar, &expected);
+            EXPECT_EQ(actual, expected) << count << ":" << seeded << ":" << replay;
+        }
+    }
+}
+
+TEST_F(RuntimeMemoryLifetimeTest, NestedArraySpreadSurvivesCollectionDuringGrowth) {
+    RootFrame roots(4);
+    Rooted<Array*> inner(roots, array());
+    Rooted<Array*> source(roots, array());
+    Rooted<Array*> target(roots, array());
+    Rooted<Item> text(roots, {.item = s2it(heap_strcpy("spread", 6))});
+    int64_t wide = 9007199254740993LL;
+    array_push_verbatim(inner.get(), {.item = l2it(&wide)});
+    array_push_verbatim(inner.get(), text.get());
+    inner.get()->is_spreadable = 1;
+    source.get()->is_spreadable = 1;
+    for (int i = 0; i < 32; i++) array_push_verbatim(source.get(), {.array = inner.get()});
+    Item* previous = source.get()->items;
+    gc_set_poison_freed(runtime.heap->gc, 1);
+    gc_set_force_collect_interval(runtime.heap->gc, 1);
+    array_push_spread(target.get(), {.array = source.get()});
+    gc_set_force_collect_interval(runtime.heap->gc, 0);
+    EXPECT_NE(previous, source.get()->items);
+    ASSERT_EQ(target.get()->length, 64);
+    for (int i = 0; i < 64; i += 2) {
+        EXPECT_EQ(array_item_read(target.get(), i).get_int64(), wide);
+        EXPECT_EQ(array_item_read(target.get(), i + 1).item, text.get().item);
+    }
+}
+
 TEST_F(RuntimeMemoryLifetimeTest, TemplateStateFollowsReachableModelIdentity) {
     struct StateCleanup {
         ~StateCleanup() { tmpl_state_destroy(); }
@@ -3389,6 +3461,190 @@ TEST_F(RuntimeMemoryLifetimeTest, MarkdownParseReleasesInputAndKeepsParsedConten
     Item rendered = fn_format2(value.get(), type.get());
     ASSERT_EQ(get_type_id(rendered), LMD_TYPE_STRING);
     EXPECT_NE(strstr(rendered.get_safe_string()->chars, "A **bold** word."), nullptr);
+}
+
+TEST_F(RuntimeMemoryLifetimeTest, GeneralAndAutomaticParsesReleaseInputsAndKeepValues) {
+    struct ParseCase { const char* format; const char* source; };
+    const ParseCase cases[] = {
+        {nullptr, "{\"key\":\"value\",\"count\":3}"},
+        {"auto", "{\"key\":\"value\",\"count\":3}"},
+        {"json", "{\"key\":\"value\",\"count\":3}"},
+        {"mark", "{key: \"value\", count: 3}"},
+        {"markdown", "## Heading\n\nA **bold** word.\n"},
+        {"yaml", "key: value\ncount: 3\n"},
+        {"toml", "key = \"value\"\ncount = 3\n"},
+        {"ini", "[section]\nkey=value\n"},
+        {"csv", "key,count\nvalue,3\n"},
+        {"xml", "<root key=\"value\"><child>content</child></root>"},
+        {"html", "<p key=\"value\">content</p>"},
+        {"binary", "value"},
+    };
+    for (const ParseCase& sample : cases) {
+        SCOPED_TRACE(sample.format ? sample.format : "implicit auto");
+        RootFrame roots(5);
+        Rooted<Item> source(roots, {.item = s2it(heap_strcpy(sample.source, strlen(sample.source)))});
+        Rooted<Item> format(roots, sample.format
+            ? (Item){.item = y2it(heap_create_symbol(sample.format, strlen(sample.format)))} : ItemNull);
+        Rooted<Item> value(roots, fn_parse2(source.get(), format.get()));
+        ASSERT_FALSE(item_is_error(value.get()));
+        Rooted<Item> rendered(roots, fn_format1(value.get()));
+        ASSERT_EQ(get_type_id(rendered.get()), LMD_TYPE_STRING);
+        Rooted<Item> again(roots, ItemNull);
+        size_t before_count, before_used, after_count, after_used;
+        memory_test_input_owners(&before_count, &before_used);
+        gc_set_force_collect_interval(runtime.heap->gc, 1);
+        for (int i = 0; i < 8; i++) {
+            value.set(fn_parse2(source.get(), format.get()));
+            ASSERT_FALSE(item_is_error(value.get()));
+            heap_gc_collect();
+            again.set(fn_format1(value.get()));
+            ASSERT_EQ(get_type_id(again.get()), LMD_TYPE_STRING);
+            EXPECT_STREQ(again.get().get_chars(), rendered.get().get_chars());
+        }
+        gc_set_force_collect_interval(runtime.heap->gc, 0);
+        memory_test_input_owners(&after_count, &after_used);
+        EXPECT_EQ(after_count, before_count);
+        EXPECT_EQ(after_used, before_used);
+    }
+}
+
+TEST_F(RuntimeMemoryLifetimeTest, ScopedXmlKeepsNamespacesFlavorsAndDiagnostics) {
+    // qualified fields use the context's private-shape allocator.
+    runtime.pool = runtime.heap->pool;
+    const char* xml = "<p:root xmlns:p=\"urn:root\" xmlns:q=\"urn:attr\" q:key=\"value\"> x </p:root>";
+    RootFrame roots(5);
+    Rooted<Item> source(roots, {.item = s2it(heap_strcpy(xml, strlen(xml)))});
+    Rooted<Item> options(roots, map_literal_begin());
+    map_literal_put(options.get(), {.item = y2it(heap_create_symbol("type", 4))},
+        {.item = y2it(heap_create_symbol("xml", 3))});
+    map_literal_put(options.get(), {.item = y2it(heap_create_symbol("flavor", 6))},
+        {.item = y2it(heap_create_symbol("strict", 6))});
+    Rooted<Item> value(roots, fn_parse2(source.get(), options.get()));
+    ASSERT_EQ(get_type_id(value.get()), LMD_TYPE_ELEMENT);
+    heap_gc_collect();
+    ASSERT_EQ(value.get().element->length, 1);
+    ASSERT_EQ(get_type_id(value.get().element->items[0]), LMD_TYPE_ELEMENT);
+    TypeElmt* shape = (TypeElmt*)value.get().element->items[0].element->type;
+    ASSERT_NE(shape->ns, nullptr);
+    EXPECT_STREQ(shape->ns->original, "urn:root");
+    EXPECT_STREQ(shape->ns->name_prefix, "p");
+    Rooted<Item> rendered(roots, fn_format2(value.get(), {.item = y2it(heap_create_symbol("xml", 3))}));
+    ASSERT_EQ(get_type_id(rendered.get()), LMD_TYPE_STRING);
+    EXPECT_NE(strstr(rendered.get().get_chars(), "q:key=\"value\""), nullptr);
+    size_t before_count, before_used, after_count, after_used;
+    memory_test_input_owners(&before_count, &before_used);
+    const char invalid[] = "<p:root/>";
+    source.set({.item = s2it(heap_strcpy(invalid, sizeof(invalid) - 1))});
+    Rooted<Item> failure(roots, fn_parse2(source.get(), options.get()));
+    ASSERT_TRUE(item_is_error(failure.get()));
+    heap_gc_collect();
+    ASSERT_NE(it2err(failure.get()), nullptr);
+    EXPECT_GT(it2err(failure.get())->message_length, 0u);
+    memory_test_input_owners(&after_count, &after_used);
+    EXPECT_EQ(after_count, before_count);
+    EXPECT_EQ(after_used, before_used);
+}
+
+#include "lambda/io/fs_node.hpp"
+
+TEST_F(RuntimeMemoryLifetimeTest, ParsedArchiveDescendantsOwnLazyInputsUntilLastWrapperDies) {
+    const char* json = "{\"key\":\"value\"}";
+    ZipOutputEntry entry = {"data.json", (const uint8_t*)json, strlen(json), 0100644, 0, false};
+    ArrayList* entries = arraylist_new(1);
+    arraylist_append(entries, &entry);
+    StrBuf* bytes = strbuf_new();
+    ZipError error = {};
+    ASSERT_TRUE(zip_write_entries(entries, nullptr, bytes, &error));
+    RootFrame roots(6);
+    Rooted<Item> source(roots, heap_binary_value_from_bytes(bytes->str, bytes->length));
+    strbuf_free(bytes);
+    arraylist_free(entries);
+    Rooted<Item> format(roots, {.item = y2it(heap_create_symbol("zip", 3))});
+    Rooted<Item> archive(roots, ItemNull);
+    Rooted<Item> children(roots, ItemNull);
+    Rooted<Item> member(roots, ItemNull);
+    Rooted<Item> value(roots, ItemNull);
+    // warm shared shapes before comparing retained parser owners.
+    archive.set(fn_parse2(source.get(), format.get()));
+    children.set(fn_content(archive.get()));
+    member.set(varray_get(children.get().varray, 0));
+    value.set(fn_parse2(member.get(), ItemNull));
+    archive.set(ItemNull); children.set(ItemNull); member.set(ItemNull); value.set(ItemNull);
+    heap_gc_collect();
+    size_t before_count, before_used, after_count, after_used;
+    memory_test_input_owners(&before_count, &before_used);
+    size_t external_before = gc_heap_get_external_stats(runtime.heap->gc).live_bytes;
+    gc_set_force_collect_interval(runtime.heap->gc, 1);
+    for (int i = 0; i < 8; i++) {
+        archive.set(fn_parse2(source.get(), i & 1 ? format.get() : ItemNull));
+        ASSERT_EQ(get_type_id(archive.get()), LMD_TYPE_VELMT);
+        ASSERT_TRUE(fs_node_is(archive.get()));
+        EXPECT_GT(gc_heap_get_external_stats(runtime.heap->gc).live_bytes, external_before);
+        children.set(fn_content(archive.get()));
+        ASSERT_EQ(get_type_id(children.get()), LMD_TYPE_VARRAY);
+        archive.set(ItemNull);
+        heap_gc_collect();
+        member.set(varray_get(children.get().varray, 0));
+        ASSERT_EQ(get_type_id(member.get()), LMD_TYPE_VELMT);
+        children.set(ItemNull);
+        heap_gc_collect();
+        value.set(fn_parse2(member.get(), ItemNull));
+        ASSERT_EQ(get_type_id(value.get()), LMD_TYPE_MAP);
+        member.set(ItemNull);
+        heap_gc_collect();
+        Item field = fn_index(value.get(), {.item = s2it(heap_strcpy("key", 3))});
+        ASSERT_EQ(get_type_id(field), LMD_TYPE_STRING);
+        EXPECT_STREQ(field.get_chars(), "value");
+        value.set(ItemNull);
+        heap_gc_collect();
+        memory_test_input_owners(&after_count, &after_used);
+        EXPECT_EQ(after_count, before_count);
+        EXPECT_EQ(after_used, before_used);
+        EXPECT_EQ(gc_heap_get_external_stats(runtime.heap->gc).live_bytes, external_before);
+    }
+    gc_set_force_collect_interval(runtime.heap->gc, 0);
+}
+
+TEST_F(RuntimeMemoryLifetimeTest, HtmlFragmentValuesOutliveTheirScopedParser) {
+    RootFrame roots(2);
+    const char* html = "<p class=\"value\">content</p>";
+    Rooted<Item> source(roots, {.item = s2it(heap_strcpy(html, strlen(html)))});
+    Rooted<Item> value(roots, fn_parse_html_fragment1(source.get()));
+    ASSERT_EQ(get_type_id(value.get()), LMD_TYPE_ELEMENT);
+    size_t before_count, before_used, after_count, after_used;
+    memory_test_input_owners(&before_count, &before_used);
+    gc_set_force_collect_interval(runtime.heap->gc, 1);
+    for (int i = 0; i < 8; i++) {
+        value.set(fn_parse_html_fragment1(source.get()));
+        ASSERT_EQ(get_type_id(value.get()), LMD_TYPE_ELEMENT);
+        heap_gc_collect();
+    }
+    gc_set_force_collect_interval(runtime.heap->gc, 0);
+    memory_test_input_owners(&after_count, &after_used);
+    EXPECT_EQ(after_count, before_count);
+    EXPECT_EQ(after_used, before_used);
+    ASSERT_EQ(value.get().element->length, 1);
+    ASSERT_EQ(get_type_id(value.get().element->items[0]), LMD_TYPE_ELEMENT);
+}
+
+TEST_F(RuntimeMemoryLifetimeTest, ScopedYamlCopyPreservesAliasSharing) {
+    const char* yaml = "node: &value {key: value}\nagain: *value\n";
+    RootFrame roots(5);
+    Rooted<Item> source(roots, {.item = s2it(heap_strcpy(yaml, strlen(yaml)))});
+    Rooted<Item> format(roots, {.item = y2it(heap_create_symbol("yaml", 4))});
+    gc_set_force_collect_interval(runtime.heap->gc, 1);
+    Rooted<Item> value(roots, fn_parse2(source.get(), format.get()));
+    ASSERT_EQ(get_type_id(value.get()), LMD_TYPE_MAP);
+    Rooted<Item> node(roots, fn_index(value.get(), {.item = s2it(heap_strcpy("node", 4))}));
+    Rooted<Item> again(roots, fn_index(value.get(), {.item = s2it(heap_strcpy("again", 5))}));
+    ASSERT_EQ(get_type_id(node.get()), LMD_TYPE_MAP);
+    EXPECT_EQ(node.get().map, again.get().map);
+    value.set(ItemNull);
+    heap_gc_collect();
+    Item field = fn_index(again.get(), {.item = s2it(heap_strcpy("key", 3))});
+    ASSERT_EQ(get_type_id(field), LMD_TYPE_STRING);
+    EXPECT_STREQ(field.get_chars(), "value");
+    gc_set_force_collect_interval(runtime.heap->gc, 0);
 }
 
 struct MemoryTestSharedStorage {
