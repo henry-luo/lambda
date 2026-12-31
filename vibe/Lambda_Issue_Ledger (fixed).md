@@ -156,6 +156,11 @@ NO_GC imports and 230 call graph nodes. The root hazard audit checked 18,046
 native functions without findings. See `utils/check_gc_effects.py` and
 `utils/check_gc_root_hazards.py`.
 
+**Requalified 2027-01-01 at `ac641a08a`.** Both scripts pass under D6.3.2
+and D6.3.3: `python3 utils/check_gc_effects.py` verifies 72 `NO_GC` imports
+and 230 project call-graph nodes; `python3 utils/check_gc_root_hazards.py`
+checks 18,059 migrated native functions without findings.
+
 ### Original report
 
 **Status:** PARTIAL, 2026-12-23 (D6.3.2, D6.3.3). The effect audit
