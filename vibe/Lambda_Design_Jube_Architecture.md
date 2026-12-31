@@ -44,7 +44,7 @@
 | JA6 | Value/memory boundary: `Item` is the only value currency; native structs cross as VMap projections; system resources as integer rids; precise rooting via host APIs only | adopted direction |
 | JA7 | Async boundary: modules are shielded from the async substrate — micro-kernel bridge + host-owned socket/process/signal ops; no loop escape hatch, ever | adopted direction (2026-07-26 review) |
 | JA8 | Dependency direction: core never links modules; core→module calls exist only as registered hooks with absent defaults; inter-module deps declared in manifests | adopted direction |
-| JA9 | Conformance mapping: every module kind names its gate — core=Test262, web modules=WPT slices, node modules=node-baseline, languages=their corpus; no module lands without its gate | **adopted** (review 2026-07-26) |
+| JA9 | Conformance mapping: every module kind names its gate — core=Test262, web modules=WPT slices, optional Node modules retain passing regression cases, languages=their corpus | **D9.4.5v2** (2026-12-30) |
 | JA10 | Trust tiers: system modules are in-process native, verified by static/binary conformance checks; **third-party native modules never share the runtime process** — they run out-of-process, and IO isolation is enforced by an OS sandbox on that process plus a brokered IO channel (the process boundary alone gives memory isolation, not IO isolation) | **revised twice** in review 2026-07-26 |
 | JA16 | One central IO API over `./lib` and OS services: it is the **sole** IO door for Lambda, Radiant, and all Jube modules, and it carries IO policy (safety, privacy, realm/domain isolation) as well as IO mechanism | adopted direction (review 2026-07-26) |
 | JA11 | Lifecycle & evolution: process-lifetime load, transactional registration, `runtime_reset`/`heap_cleanup` hooks; additive-only struct evolution behind `struct_size` gates | adopted (landed ABI) |
@@ -214,7 +214,7 @@ kinds 1 and 2 are Lambda-domain.
 |---|---|---|---|---|
 | 1 hosted language | `JubeLanguageDef` + runtime-import catalog | CLI lang/extension dispatch; import bridge | language's own corpus (e.g. the Python suite) | `lang-python` |
 | 2a web-platform | namespaces/types; installs globals lazily | global/namespace touch; `import` | **WPT slice imported with the module** | `web-crypto`, `web-streams` |
-| 2b node-compat | namespaces/types; specifier index | `require`/`import` fallback | `make node-baseline` | `node-core`, `node-fs` |
+| 2b node-compat | namespaces/types; specifier index | `require`/`import` fallback | optional regression replay | `node-core`, `node-fs` |
 | 3 radiant DOM | `interface_decl` + type bindings over VMaps | document/page bring-up | editor + UI-automation suites; WPT DOM infra | `radiant-dom` |
 | 4 data pack | kind-2 code + manifest `resources` | first API use; lazy pack load | pack-specific corpus + integrity checks | spellcheck (planned) |
 
@@ -407,14 +407,18 @@ in `vibe/impl/Radiant_Impl_CSS_Support.md` §9.
 
 ## JA9. Conformance mapping — every module kind names its gate
 
-**Decision.** A surface is gated by the suite that owns its spec, and **a
-module may not land without its gate wired into CI**:
+**D9.4.5v2 (2026-12-30).** Run Test262 under Lambda. The native harness
+provides its own assertions. It does not depend on Node's `assert` package.
+The optional compatibility modules advertise only specifiers with a provider
+in the selected build (D9.4.1, D9.4.2). Preserve passing Node tests for
+regression checks. The upstream Node test inventory remains available for
+historical comparisons.
 
 | Surface | Spec authority | Gate |
 |---|---|---|
 | core runtime | ECMA-262 (+402 as implemented) | Test262 via `test/js262` |
 | web-platform modules (2a) | W3C / WHATWG | **imported WPT slice** (e.g. `WebCryptoAPI/`, `streams/`), shipped/updated with the module |
-| node-compat modules (2b) | Node.js documented behavior | `make node-baseline` (no-regress) |
+| node-compat modules (2b) | published Jube subset | optional local and upstream Node regressions |
 | hosted languages (1) | the language's own spec/tests | the language corpus (e.g. the Python suite + goldens) |
 | radiant DOM (3) | DOM/CSSOM specs | editor + UI-automation baselines; WPT DOM infra |
 | data packs (4) | pack-specific | pack corpus + integrity/loading tests |

@@ -77,7 +77,7 @@ RADIANT_TEST_CONFIG ?= debug_native
 PDF_TEST_CONFIG ?= debug_native
 # Derive builds from the execution selection so newly added suites cannot run
 # stale binaries. The concurrency and Node preliminary suites stay excluded.
-LAMBDA_BASELINE_SELECTION = --target=lambda,validator --category=baseline --lambda-owned --exclude-test=test_node_prelim_gtest --exclude-test=test_lambda_concurrency_gtest
+LAMBDA_BASELINE_SELECTION = --target=lambda,validator --category=baseline --lambda-owned --exclude-test=test_lambda_concurrency_gtest
 LAMBDA_BASELINE_TEST_PROJECTS = $(shell node test/test_run.js $(LAMBDA_BASELINE_SELECTION) --list-build-targets)
 LAMBDA_FULL_EXTRA_TESTS = test_js_c_parser_gtest,test_js_regex_router_poc_gtest,test_js_coerce_gtest,test_js_mir_emission_gtest,test_js_script_gtest,test_js_opt_gtest,test_js_bt_regex_gtest,test_js_mvp_lmd_gtest,test_js_test262_prelim_gtest,test_lambda_std_gtest
 LAMBDA_FULL_EXTRA_SELECTION = --target=lambda --lambda-owned --include-test=$(LAMBDA_FULL_EXTRA_TESTS)
@@ -1280,33 +1280,16 @@ test-jube-node-core-leaves: build
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_tty_registry.js --no-log | diff -u test/node/jube_tty_registry.txt -
 	@./lambda.exe js test/node/jube_module_registry.js --no-log | diff -u test/node/jube_module_registry.txt -
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_module_registry.js --no-log | diff -u test/node/jube_module_registry.txt -
-	@./lambda.exe js test/node/jube_vm_registry.js --no-log | diff -u test/node/jube_vm_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_vm_registry.js --no-log | diff -u test/node/jube_vm_registry.txt -
-	@./lambda.exe js test/node/jube_runtime_services_registry.js --no-log | diff -u test/node/jube_runtime_services_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_runtime_services_registry.js --no-log | diff -u test/node/jube_runtime_services_registry.txt -
-	@./lambda.exe js test/node/jube_domain_registry.js --no-log | diff -u test/node/jube_domain_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_domain_registry.js --no-log | diff -u test/node/jube_domain_registry.txt -
-	@./lambda.exe js test/node/jube_cluster_registry.js --no-log | diff -u test/node/jube_cluster_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_cluster_registry.js --no-log | diff -u test/node/jube_cluster_registry.txt -
 	@./lambda.exe js test/node/jube_readline_test_registry.js --no-log | diff -u test/node/jube_readline_test_registry.txt -
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_readline_test_registry.js --no-log | diff -u test/node/jube_readline_test_registry.txt -
 	@./lambda.exe js test/node/jube_buffer_registry.js --no-log | diff -u test/node/jube_buffer_registry.txt -
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_buffer_registry.js --no-log | diff -u test/node/jube_buffer_registry.txt -
 	@./lambda.exe js test/node/jube_util_registry.js --no-log | diff -u test/node/jube_util_registry.txt -
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_util_registry.js --no-log | diff -u test/node/jube_util_registry.txt -
-	@./lambda.exe js test/node/jube_assert_registry.js --no-log | diff -u test/node/jube_assert_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_assert_registry.js --no-log | diff -u test/node/jube_assert_registry.txt -
-	@./lambda.exe js test/node/jube_stream_registry.js --no-log | diff -u test/node/jube_stream_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_stream_registry.js --no-log | diff -u test/node/jube_stream_registry.txt -
-	@./lambda.exe js test/node/jube_repl_registry.js --no-log | diff -u test/node/jube_repl_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_repl_registry.js --no-log | diff -u test/node/jube_repl_registry.txt -
-	@./lambda.exe js test/node/jube_diagnostics_channel_registry.js --no-log | diff -u test/node/jube_diagnostics_channel_registry.txt -
-	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_diagnostics_channel_registry.js --no-log | diff -u test/node/jube_diagnostics_channel_registry.txt -
 	@./lambda.exe js test/node/jube_host_globals_registry.js --no-log | diff -u test/node/jube_host_globals_registry.txt -
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_host_globals_registry.js --no-log | diff -u test/node/jube_host_globals_registry.txt -
 	@./lambda.exe js test/node/jube_process_registry.js --no-log | diff -u test/node/jube_process_registry.txt -
 	@LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_process_registry.js --no-log | diff -u test/node/jube_process_registry.txt -
-	@./lambda.exe js test/node/jube_cluster_online_hook.js --no-log | diff -u test/node/jube_cluster_online_hook.txt -
 	@./lambda.exe js test/node/jube_console_formatter_hook.js --no-log | diff -u test/node/jube_console_formatter_hook.txt -
 	@JUBE_MODULE_PATH=./temp/no-node-profile ./lambda.exe js test/node/jube_console_minimal_formatter.js --no-log | diff -u test/node/jube_console_minimal_formatter.txt -
 
@@ -1320,8 +1303,6 @@ test-jube-node-error-lane: build
 
 # Static-to-dynamic parity gate. The isolated root deliberately has no
 # module-set file, so node-core cannot be registered from the executable.
-# Host-namespace parity imports fs, whose dynamic provider is node-fs; stage
-# the dependency so this isolated core image cannot silently fall back static.
 test-jube-node-core-dynamic: build-node-core build-node-fs
 	@mkdir -p temp/node-core-dynamic/node-core temp/node-core-dynamic/node-fs
 	@cp modules/node-core/module.json temp/node-core-dynamic/node-core/module.json
@@ -1340,33 +1321,16 @@ test-jube-node-core-dynamic: build-node-core build-node-fs
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_tty_registry.js --no-log | diff -u test/node/jube_tty_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_module_registry.js --no-log | diff -u test/node/jube_module_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_module_registry.js --no-log | diff -u test/node/jube_module_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_vm_registry.js --no-log | diff -u test/node/jube_vm_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_vm_registry.js --no-log | diff -u test/node/jube_vm_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_runtime_services_registry.js --no-log | diff -u test/node/jube_runtime_services_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_runtime_services_registry.js --no-log | diff -u test/node/jube_runtime_services_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_domain_registry.js --no-log | diff -u test/node/jube_domain_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_domain_registry.js --no-log | diff -u test/node/jube_domain_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_cluster_registry.js --no-log | diff -u test/node/jube_cluster_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_cluster_registry.js --no-log | diff -u test/node/jube_cluster_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_readline_test_registry.js --no-log | diff -u test/node/jube_readline_test_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_readline_test_registry.js --no-log | diff -u test/node/jube_readline_test_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_buffer_registry.js --no-log | diff -u test/node/jube_buffer_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_buffer_registry.js --no-log | diff -u test/node/jube_buffer_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_util_registry.js --no-log | diff -u test/node/jube_util_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_util_registry.js --no-log | diff -u test/node/jube_util_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_assert_registry.js --no-log | diff -u test/node/jube_assert_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_assert_registry.js --no-log | diff -u test/node/jube_assert_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_stream_registry.js --no-log | diff -u test/node/jube_stream_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_stream_registry.js --no-log | diff -u test/node/jube_stream_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_repl_registry.js --no-log | diff -u test/node/jube_repl_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_repl_registry.js --no-log | diff -u test/node/jube_repl_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_diagnostics_channel_registry.js --no-log | diff -u test/node/jube_diagnostics_channel_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_diagnostics_channel_registry.js --no-log | diff -u test/node/jube_diagnostics_channel_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_host_globals_registry.js --no-log | diff -u test/node/jube_host_globals_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_host_globals_registry.js --no-log | diff -u test/node/jube_host_globals_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_process_registry.js --no-log | diff -u test/node/jube_process_registry.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1 ./lambda.exe js test/node/jube_process_registry.js --no-log | diff -u test/node/jube_process_registry.txt -
-	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_cluster_online_hook.js --no-log | diff -u test/node/jube_cluster_online_hook.txt -
 	@JUBE_MODULE_PATH=./temp/node-core-dynamic ./lambda.exe js test/node/jube_console_formatter_hook.js --no-log | diff -u test/node/jube_console_formatter_hook.txt -
 
 release-jube: package-jube
@@ -1882,12 +1846,12 @@ node-shim-restore:
 		echo "No backup found — nothing to restore."; \
 	fi
 
-# Node.js official test suite: run official Node.js tests from ref/node/test/parallel/
+# Optional historical Node compatibility replay. Test262 owns JS conformance (D9.4.5v2).
 node-baseline: build-test node-shim
 	@echo "Running Node.js official test suite..."
 	@./test/test_node_gtest.exe --baseline-only
 
-# Node.js official: fast regression gate for currently locked passing tests
+# Retain the historical regression command for manual comparisons.
 node-regression-gate: build-test node-shim
 	@echo "Running Node.js official regression gate..."
 	@./test/test_node_gtest.exe --baseline-only --gtest_brief=1

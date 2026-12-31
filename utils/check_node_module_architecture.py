@@ -17,8 +17,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULE_ROOT = ROOT / "lambda" / "module"
-NODE_MODULE_NAMES = ("node_core", "node_fs",
-                     "node_child_process", "node_http", "node_tls")
+NODE_MODULE_NAMES = ("node_core", "node_fs")
 SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp"}
 FORBIDDEN_TOKENS = (
     '"../../js/', '"../js/', '"../../runtime/', '"../runtime/',

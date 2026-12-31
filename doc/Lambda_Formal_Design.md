@@ -1,6 +1,6 @@
 # Lambda Formal Design — Specification
 
-**Spec version:** 73.1.0 (2026-12-29)
+**Spec version:** 74.0.0 (2026-12-30)
 
 **Status:** normative. This document is the single source of truth for the
 design decisions that implement
@@ -1567,10 +1567,11 @@ loosely.
   never links the symbols of another module; it uses manifest dependencies or
   a script re-export. The manifest can be read without `dlopen`. It mirrors
   the C descriptor table, which is the ground truth. [JA8, NM §7]
-- **D9.4.5 — Every module kind names its conformance gate.** Each module kind
-  has a gate in CI. The core uses Test262. Web-platform modules use their WPT
-  slice. Node-compat modules use the node baseline. Languages use their own
-  corpus. Data packs use the pack corpus and integrity checks. [JA9]
+- **D9.4.5v2 — Each supported surface has a conformance gate in CI.** The
+  core runs Test262 under Lambda. Node compatibility is optional. Retain
+  passing Node tests for regression checks. The upstream Node suite does
+  not gate Lambda. Web-platform modules use their WPT slice. Languages use
+  their own corpus. Data packs use the pack corpus and integrity checks. [JA9]
 - **D9.4.6* — The host exports only an allowlist.** Host code compiles with
   hidden visibility by default. The dynamic export table of the host is
   exactly the checked-in allowlist; a loaded module can resolve only those

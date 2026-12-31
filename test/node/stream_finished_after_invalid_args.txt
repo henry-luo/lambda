@@ -1,1 +1,0 @@
-stream finished after invalid args ok

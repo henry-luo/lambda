@@ -1,11 +1,12 @@
 <doc focus: {
-    target: "html.body.2.div.23.div.5.textarea.5",
+    target: "#document.html.1.body.2.div.23.div.5.textarea.5",
+    visible: true,
     from_mouse: true
   }, caret: {
-    target: "html.body.2.div.23.div.5.textarea.5",
+    target: "#document.html.1.body.2.div.23.div.5.textarea.5",
     offset: 5
-  }, hover: "html.body.2.div.23.div.5.textarea.5", scroll: {
-    y: 2278
+  }, hover: "#document.html.1.body.2.div.23.div.5.textarea.5", scroll: {
+    y: 2288.5
   }, render: {
     dirty: true,
     repaint: true,
@@ -13,16 +14,16 @@
   }, editing: {
     active_surface: true
   },
-  <html flags: ['hover', 'focus-within'], scroll: {
-      y: 2278,
-      max_y: 4282
+  <html index: 1, flags: ['hover', 'focus-within'], scroll: {
+      y: 2288.5,
+      max_y: 4295.5
     },
     <body index: 2, flags: ['hover', 'focus-within'],
       <div index: 23, flags: ['hover', 'focus-within'],
         <div index: 5, flags: ['hover', 'focus-within'],
           <input index: 1, flags: ['placeholder-shown', 'valid']>
           <input index: 3, flags: ['placeholder-shown', 'valid']>
-          <textarea index: 5, flags: ['hover', 'focus', 'focus-within', 'valid'], form: {
+          <textarea index: 5, flags: ['hover', 'focus', 'focus-visible', 'focus-within', 'valid'], form: {
               sel: [5, 5]
             }>>>
       <div index: 27,

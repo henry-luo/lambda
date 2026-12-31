@@ -47,6 +47,8 @@ extern "C" {
 #define LAMBDA_EXE "./lambda.exe"
 #endif
 
+#include "test_js_fixture.hpp"
+
 static LambdaCompilerTiming g_js_direct_timing = {};
 static bool g_js_direct_has_timing = false;
 static bool g_js_direct_has_volume = false;
@@ -87,30 +89,9 @@ static void parse_js_direct_protocol(const char* output) {
 // Helper function to execute a JavaScript file with lambda js and capture output
 static char* execute_js_script_configured(const char* script_path,
         bool permission, const char* module_path,
-        JsExecutionBackend backend = JS_BACKEND_INHERIT) {
-    const char* args[7] = {LAMBDA_EXE, "js", script_path, NULL, NULL, NULL, NULL};
-    int arg_count = 3;
-    if (permission) args[arg_count++] = "--permission";
-    args[arg_count++] = "--no-log";
-    args[arg_count] = NULL;
-
-    ShellEnvEntry env[3] = {};
-    ShellOptions options = {};
-    size_t env_count = 0;
-    const char* backend_value = js_backend_env_value(backend);
-    if (backend_value) {
-        env[env_count].key = "JS_EXEC_BACKEND";
-        env[env_count].value = backend_value;
-        env_count++;
-    }
-    if (module_path && module_path[0]) {
-        env[env_count].key = "JUBE_MODULE_PATH";
-        env[env_count].value = module_path;
-        env_count++;
-    }
-    if (env_count > 0) options.env = env;
-    ShellResult shell_result = shell_exec(LAMBDA_EXE, args,
-        options.env ? &options : NULL);
+        JsExecutionBackend backend = JS_BACKEND_INHERIT, const char* html_path = NULL) {
+    ShellResult shell_result = run_js_fixture(script_path, permission, module_path,
+        html_path, js_backend_env_value(backend));
     g_js_direct_status = shell_result.exit_code;
     char* full_output = shell_result.stdout_buf ? strdup(shell_result.stdout_buf) : strdup("");
     parse_js_direct_protocol(full_output);
@@ -307,47 +288,7 @@ char* execute_js_builtin_tests() {
 // Helper function to execute a JavaScript file with --document flag and capture output
 char* execute_js_script_with_doc(const char* script_path, const char* html_path,
         JsExecutionBackend backend = JS_BACKEND_INHERIT) {
-    const char* args[] = {
-        LAMBDA_EXE, "js", script_path, "--document", html_path, "--no-log", NULL,
-    };
-    ShellEnvEntry env[2] = {};
-    ShellOptions options = {};
-    const char* backend_value = js_backend_env_value(backend);
-    if (backend_value) {
-        env[0].key = "JS_EXEC_BACKEND";
-        env[0].value = backend_value;
-        options.env = env;
-    }
-    ShellResult shell_result = shell_exec(LAMBDA_EXE, args,
-        options.env ? &options : NULL);
-    g_js_direct_status = shell_result.exit_code;
-    char* full_output = shell_result.stdout_buf ? strdup(shell_result.stdout_buf) : strdup("");
-    parse_js_direct_protocol(full_output);
-    if (shell_result.exit_code != 0) {
-        fprintf(stderr, "Error: lambda.exe js exited with code %d for script: %s --document %s\n",
-                shell_result.exit_code, script_path, html_path);
-        free(full_output);
-        shell_result_free(&shell_result);
-        return nullptr;
-    }
-    shell_result_free(&shell_result);
-
-    // Extract result from "##### Script" marker (same as Lambda tests)
-    if (!full_output) {
-        return nullptr;
-    }
-    char* marker = strstr(full_output, "##### Script");
-    if (marker) {
-        char* result_start = strchr(marker, '\n');
-        if (result_start) {
-            result_start++; // Skip the newline
-            char* result = strdup(result_start);
-            free(full_output);
-            return result;
-        }
-    }
-
-    return full_output;
+    return execute_js_script_configured(script_path, false, NULL, backend, html_path);
 }
 
 // Helper function to test JavaScript DOM script against expected output file
@@ -528,13 +469,10 @@ static std::unordered_map<std::string, JsBatchResult> execute_js_batch(
 // Dynamic test discovery — std::string/vector used here for GTest API only
 // ---------------------------------------------------------------------------
 
-struct JsTestParam {
+struct JsTestParam : JsFixtureOptions {
     std::string script_path;
     std::string expected_path;
-    std::string html_path;   // non-empty → DOM test (has matching .html)
     std::string test_name;   // sanitised for GTest (alphanumeric + underscore)
-    bool permission;         // true → execute with the permission sandbox enabled
-    char module_path[512];   // optional isolated Jube module profile
 };
 
 static const char* JS_MIR_LIST_FILE = "test/js/mir_list.txt";
@@ -627,38 +565,6 @@ static bool js_baseline_excludes_library_test(const JsTestParam& test) {
     return false;
 }
 
-static void read_js_test_metadata(const char* script_path, JsTestParam* test,
-        char* fixture_name, size_t fixture_name_size) {
-    if (!script_path || !test || !fixture_name || fixture_name_size == 0) return;
-    fixture_name[0] = '\0';
-    FILE* file = fopen(script_path, "r");
-    if (!file) return;
-    char line[512];
-    const char* document_prefix = "// @document ";
-    const char* module_prefix = "// @test-module-path ";
-    for (int line_count = 0; line_count < 8 && fgets(line, sizeof(line), file); line_count++) {
-        if (strncmp(line, document_prefix, strlen(document_prefix)) == 0) {
-            const char* value = line + strlen(document_prefix);
-            size_t value_len = strcspn(value, "\r\n");
-            if (value_len > 0 && value_len < fixture_name_size) {
-                memcpy(fixture_name, value, value_len);
-                fixture_name[value_len] = '\0';
-            }
-        } else if (strncmp(line, "// @test-permission", 19) == 0) {
-            test->permission = true;
-        } else if (strncmp(line, module_prefix, strlen(module_prefix)) == 0) {
-            const char* value = line + strlen(module_prefix);
-            size_t value_len = strcspn(value, "\r\n");
-            if (value_len > 0 && value_len < sizeof(test->module_path)) {
-                memcpy(test->module_path, value, value_len);
-                test->module_path[value_len] = '\0';
-            }
-        }
-    }
-    fclose(file);
-}
-
-// Discover .js test files in a single directory (one level, no recursion).
 // Convention: foo.js + foo.txt = test case.  foo.js + foo.html + foo.txt = DOM test.
 static std::vector<JsTestParam> discover_js_tests_in_dir(const char* dir_path) {
     std::vector<JsTestParam> params;
@@ -702,27 +608,7 @@ static std::vector<JsTestParam> discover_js_tests_in_dir(const char* dir_path) {
             if (!isalnum((unsigned char)c)) c = '_';
         }
 
-        char fixture_name[256] = {};
-        read_js_test_metadata(p.script_path.c_str(), &p,
-            fixture_name, sizeof(fixture_name));
-
-        // matching .html → DOM test
-        std::string html = dir_str + "/" + base + ".html";
-        if (access(html.c_str(), F_OK) == 0) {
-            p.html_path = html;
-        } else {
-            if (fixture_name[0]) {
-                char shared_html[1024];
-                int shared_len = snprintf(shared_html, sizeof(shared_html), "%s/%s",
-                    dir_path, fixture_name);
-                // DOM library probes intentionally share one document; without
-                // the explicit fixture directive they were batched without a DOM.
-                if (shared_len > 0 && shared_len < (int)sizeof(shared_html) &&
-                    access(shared_html, F_OK) == 0) {
-                    p.html_path = shared_html;
-                }
-            }
-        }
+        read_js_fixture_options(dir_path, base.c_str(), p.script_path.c_str(), &p);
 
         // These browser-library probes are extended coverage; exclude them only
         // from the fast baseline gate while keeping ordinary JS runs comprehensive.
@@ -741,7 +627,7 @@ static std::vector<JsTestParam> discover_js_tests_in_dir(const char* dir_path) {
 }
 
 // Collect JavaScript runtime fixtures; Node/Jube compatibility tests use the
-// dedicated test_node_gtest runner and must not enter this suite.
+// Jube runners for local fixtures and the optional upstream corpus.
 static std::vector<JsTestParam> discover_all_js_tests() {
     static const char* dirs[] = {
         "test/js",
@@ -798,7 +684,7 @@ public:
         for (const auto& t : all) {
             // Batch workers share one CLI and environment; profile-sensitive
             // scripts must run alone or they silently exercise the wrong host.
-            if (t.html_path.empty() && !t.permission && !t.module_path[0]) {
+            if (!t.needs_process()) {
                 if (!js_mixed_mode) {
                     batch_scripts.push_back(t.script_path);
                 } else if (js_backend_for_test(t) == JS_BACKEND_MIR) {
@@ -847,10 +733,10 @@ TEST_P(JsFileTest, Run) {
     const auto& p = GetParam();
     JsExecutionBackend backend = js_backend_for_test(p);
 
-    if (!p.html_path.empty()) {
+    if (p.html_path[0]) {
         // DOM tests: use subprocess fallback (--document flag)
         test_dom_script_against_file(
-            p.script_path.c_str(), p.html_path.c_str(), p.expected_path.c_str(), backend);
+            p.script_path.c_str(), p.html_path, p.expected_path.c_str(), backend);
         return;
     }
 

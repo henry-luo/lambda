@@ -121,36 +121,8 @@ the name, code and message, and fails on the old code.
 
 <a id="js-node-provider-20261225"></a>
 
-## Node baseline still requires removed host factories
-
-**Open, 2026-12-25.** `node-core` advertises `assert`, `http` and
-`cluster`. The corresponding factories in
-[the provider](../lambda/module/node_core/node_core_module.cpp)
-delegate to [the host](../lambda/jube/jube_registry.cpp).
-Commit `bc68bf228` removed these host entries. Only `module`, `url`
-and `events` remain in that host table. The host export check verifies
-native symbols and cannot establish that a JS specifier returns a
-namespace. The old binaries without manifests did not provide these
-entries. Both hosts return an object for `require("path")` and fail
-on `require("assert")`. Restoring compatibility needs module-owned
-implementations and provider tests under **D9.4.1–D9.4.2**,
-**D9.4.5–D9.4.6**.
-
-The original `bbe92d21c` release passed 18 and failed 2,443 of 2,461
-selected Node tests. The final release passed 17 and failed
-2,444, reproducing the first comparison. The same 520 were skipped. There were no crashes or timeouts.
-The isolated runs used the same inventories because the official runner
-can add successful slow files to its slow list. Compare
-`temp/js-runtime-unification/node-{original,rechecked}/temp/node_official_times.tsv`.
-Only `test-timers-immediate-unref-nested-once.js` changed status.
-The common shim requires `assert`, and its partial exports lack
-`mustNotCall`. The outer callback fails before it can unref an inner
-immediate. The control suppressed that task error in AST and AUTO.
-The unified drain propagates it as MIR already did (**D8.4.4**).
-Each result repeated 28 times (`immediate8i.log`). The independent
-`JavaScriptRegression.UncaughtTaskFailureReachesCli` check verifies
-an uncaught callback changes the exit status. No baseline, provider
-allowlist or test expectation was relaxed.
+The unsupported Node providers were retired under **D9.4.5v2**.
+[Scope, retained tests and historical comparison](jube/JS_Issue_Ledger.md#js14-node-retirement).
 
 <a id="js-cjs-partial-exports-20261225"></a>
 
@@ -3472,14 +3444,9 @@ and points at the generator that actually conflicts.
   mutation) vs per-shape counters (+8 B per TypeMap; recommended). Companion:
   re-key duplicate-class-name deopt by constructor/`TypeMap` identity rather than
   class-name strings.
-- **OI-7 · Node compatibility gaps · RE-SCOPED 2026-09-14.** `vm` is
-  intentionally absent: `require('vm')` / `require('node:vm')` return
-  `MODULE_NOT_FOUND`, after the non-isolating implementation was retired. It is
-  therefore not an outstanding sandboxing defect. The remaining compatibility
-  work is that callback-style `fs` operations can run synchronously and invoke
-  callbacks inline; stream internals remain partial (K27 shared stream core is
-  the settled fix); and crypto lacks asymmetric primitives and complete
-  Node-style error behavior. See JS14 in `vibe/jube/JS_Issue_Ledger.md`.
+- **OI-7 · Node compatibility scope settled (D9.4.5v2).** Lambda runs
+  Test262 directly. The optional Jube subset retains regression coverage.
+  [JS14](jube/JS_Issue_Ledger.md#js14-node-retirement) records its limits.
 - **OI-8 · DOM fidelity.** No on-read layout flush, so mutate-then-read
   `offsetWidth` sees stale pixels; framework-blocking API gaps fail as silent
   `undefined`; O(n) listener/wrapper storage degrades quadratically; no text
@@ -3515,7 +3482,7 @@ No new decisions needed; each has an owning design doc.
 | Work | Design doc | Unblocks |
 |---|---|---|
 | Unified AST Phases 0–5 | `Lambda_Design_Unified_AST.md` (U1–U26) | shared emitter/inference and guest ports; Lambda MIR Direct OI-5 is resolved |
-| K27 shared stream core | `Lambda_Design_Concurrency.md` §11 | OI-7 streams, fs/event-loop integration |
+| K27 shared stream core | `Lambda_Design_Concurrency.md` §11 | shared stream processing and file event delivery |
 | De-pointered MIR P1–P5 | `Lambda_Design_MIR_Cache.md` (MC1–MC8) | OI-6 artifact caching |
 | JS threading P1–P3 | `Lambda_Js_Thread.md` (JT1–JT7) | worker isolation/watchdog; feeds `vm` realm isolation |
 | Concurrency Stage A/B | concurrency v3 (K11–K18) | real suspension; actor/mailbox K20 |

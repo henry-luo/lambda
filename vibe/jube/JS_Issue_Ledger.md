@@ -4581,22 +4581,53 @@ establish script admission as the shared cause of all four omissions.
 
 ## 14. Node.js Compatibility Layer (JS14)
 
-### JS14 known issues
+<a id="js14-node-retirement"></a>
 
-1. **Event loop not fully integrated for `fs`.** libuv is wired for TCP/spawn/timers and drained by `js_event_loop_drain` (`js_event_loop.cpp:1197`), but `fs` "async" methods run the operation synchronously and invoke the callback inline (`js_fs_mkdir_async`, `js_fs.cpp:368`) — they never yield to the loop, so ordering relative to timers/microtasks diverges from Node.
-2. **Stream internals are stubs.** Subclasses that don't override `_write`/`_transform` throw "The _write() method is not implemented" / "The _transform() method is not implemented" (`js_stream.cpp:447`, `:629`); backpressure, `highWaterMark`, and many state transitions are not modeled. Stream-heavy libraries will not behave correctly.
-3. **Crypto coverage is hash/cipher only.** No asymmetric primitives (`createSign`/`createVerify`/`generateKeyPair`/Diffie-Hellman/ECDH); unsupported algorithms generally `log_error` and return `ItemNull` rather than throwing a proper Node `Error`, so callers see `null` instead of a thrown exception. WebCrypto `subtle` remains partial: digest/encrypt/decrypt plus branded `CryptoKey` raw HMAC import/export/sign/verify (SHA-1/256/384/512). HMAC material and usage permissions live in private, precisely rooted records (D6.3.3, D6.3.5); metadata getters return snapshots, and failures reject with the original exception payload (D7.4.3). Explicit HMAC import lengths, asymmetric keys and other key algorithms are unsupported. `CryptoKey` is a lazy browser global backed by node-crypto, with reviewed host ports only (D9.4.6).
-4. **No `fs.watch`/`watchFile`.** The watch APIs are absent from `js_fs.cpp`; code that calls them gets `undefined` and will fail when it tries to use the (nonexistent) watcher.
-5. **`ERR_*` error codes are incomplete.** A curated set is centralized in `js_error_codes.h` (e.g. `ERR_INVALID_ARG_TYPE`, `ERR_OUT_OF_RANGE`, `ERR_STREAM_DESTROYED`), but many Node code paths either omit the `code` property or surface a plain string/`log_error` instead of a coded `Error`, so `err.code` checks are unreliable.
-6. **No `vm` module.** `vm` is not provided: `require('vm')` and `require('node:vm')` raise `MODULE_NOT_FOUND`. It was retired because its contexts were never isolated — code ran against the host's own global and lexical bindings, so the sandboxing guarantee callers rely on did not hold. Code needing dynamic evaluation must use `eval` / indirect `eval`, which are explicit about sharing the caller's realm.
-7. **`child_process.fork()` is unimplemented.** Only `exec`/`execSync`/`spawn`/`spawnSync` exist (`js_child_process.cpp`); there is no IPC-channel child-process spawn.
-8. **Hand-written `memcmp` dispatch chain.** `js_module_get` is a long linear `if`/`memcmp` ladder (`js_runtime.cpp:31550`+) with three spelling variants per module — adding a module means editing both this chain and `jm_resolve_module_path`'s `builtin_names[]` table, and the two lists can drift out of sync.
-9. **External package support.** Installed external packages and `node_modules`
-   resolution are outside the `lambda.exe` host build.
-10. **No `zlib` module.** `zlib` is not provided: `require('zlib')` and
-   `require('node:zlib')` raise `MODULE_NOT_FOUND`. The `node-zlib` Jube module
-   was removed on 2026-10-07; it could no longer initialize because the Node
-   `stream` Transform services it was built on were gone from the host.
+### JS14 · Optional compatibility subset — 2026-12-30
+
+**D9.4.5v2** requires Test262 under Lambda. The upstream Node suite is
+optional. The [node-core manifest](../../modules/node-core/module.json)
+and [node-fs manifest](../../modules/node-fs/module.json) list the supported
+names. A namespace can implement a subset of a Node API.
+
+**Retired.** After `bc68bf228`, 35 specifiers in node-core still delegated
+to absent host factories. The provider and manifest now agree on 26 names.
+Only `module`, `url` and `events` use the host namespace bridge. The host
+still handles CLI event tracing. The JS `trace_events` namespace and the
+unused diagnostics-channel roots are gone (D9.4.1, D9.4.4, D9.4.6).
+Test262 has its own native and JS assertion helpers.
+
+**Local replay.** The original 80 passing Node cases remain unchanged.
+Retiring 84 fixtures for unsupported APIs left 107 cases. Five mixed
+fixtures now exercise their surviving contracts without importing removed
+modules. Launching the browser fixtures with their declared documents
+restored 12 more passes. The local run passed 97. Existing failures cover
+console formatting, async and permission-related file reads, BigInt file
+positions, TTY constructors, Date identification, worker transfer and
+three browser fixtures (`dom_bootstrap`, `lib_tabulator`, `lib_tippy`).
+The source architecture audit still reports 64 uses of private dependencies
+in Buffer, util and session state (D9.4.3). The optional upstream harness
+and its historical pass inventory remain available with `ref/node`.
+
+**Historical evidence (2026-12-25).** The common shim loaded the removed
+`assert` namespace. [Failed CommonJS evaluation](../Lambda_Issue_Ledger.md#js-cjs-partial-exports-20261225)
+remains a separate tier-consistency issue under D8.4.4 and D8.4.6.
+
+The original `bbe92d21c` release passed 18 and failed 2,443 of 2,461
+selected Node tests. The final release passed 17 and failed
+2,444, reproducing the first comparison. The same 520 were skipped. There were no crashes or timeouts.
+The isolated runs used the same inventories because the official runner
+can add successful slow files to its slow list. Compare
+`temp/js-runtime-unification/node-{original,rechecked}/temp/node_official_times.tsv`.
+Only `test-timers-immediate-unref-nested-once.js` changed status.
+The common shim requires `assert`, and its partial exports lack
+`mustNotCall`. The outer callback fails before it can unref an inner
+immediate. The control suppressed that task error in AST and AUTO.
+The unified drain propagates it as MIR already did (**D8.4.4**).
+Each result repeated 28 times (`immediate8i.log`). The independent
+`JavaScriptRegression.UncaughtTaskFailureReachesCli` check verifies
+an uncaught callback changes the exit status. No baseline, provider
+allowlist or test expectation was relaxed.
 
 ## 15. Performance (JS15)
 

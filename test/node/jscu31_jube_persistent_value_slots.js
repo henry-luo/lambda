@@ -1,4 +1,4 @@
-const assert = require('assert');
+const sameValue = require('./_same_value');
 const events = require('events');
 
 const first = new events.EventEmitter();
@@ -8,28 +8,28 @@ gc();
 first.emit('value');
 
 const second = require('events');
-assert.strictEqual(second, events);
-assert.strictEqual(count, 1);
+sameValue(second, events);
+sameValue(count, 1);
 
 const module_names = [
   'string_decoder', 'constants', 'tty', 'os', 'punycode', 'path',
-  'perf_hooks', 'querystring', 'trace_events', 'url', 'worker_threads', 'v8', 'timers',
+  'perf_hooks', 'querystring', 'url', 'worker_threads', 'v8', 'timers',
   'timers/promises',
 ];
 const namespaces = [];
 for (const name of module_names) {
   const namespace_item = require(name);
-  assert.strictEqual(require(name), namespace_item);
+  sameValue(require(name), namespace_item);
   namespaces.push(namespace_item);
 }
 gc();
 for (let index = 0; index < module_names.length; index++) {
-  assert.strictEqual(require(module_names[index]), namespaces[index]);
+  sameValue(require(module_names[index]), namespaces[index]);
 }
 
 process.setUncaughtExceptionCaptureCallback(() => {});
 gc();
-assert.strictEqual(process.hasUncaughtExceptionCaptureCallback(), true);
+sameValue(process.hasUncaughtExceptionCaptureCallback(), true);
 process.setUncaughtExceptionCaptureCallback(null);
-assert.strictEqual(process.hasUncaughtExceptionCaptureCallback(), false);
+sameValue(process.hasUncaughtExceptionCaptureCallback(), false);
 console.log('jube persistent value slots ok');

@@ -142,88 +142,12 @@ static Item node_core_inherits_namespace(void) {
     return node_core_namespace_property(node_util_namespace(), "inherits");
 }
 
-static Item node_core_assert_namespace(void) { return node_core_host_namespace("assert"); }
-static Item node_core_assert_strict_namespace(void) {
-    return node_core_namespace_property(node_core_host_namespace("assert"), "strict");
-}
-static Item node_core_stream_namespace(void) { return node_core_host_namespace("stream"); }
-static Item node_core_stream_promises_namespace(void) {
-    return node_core_host_namespace("stream/promises");
-}
-static Item node_core_stream_web_namespace(void) {
-    return node_core_host_namespace("stream/web");
-}
-static Item node_core_stream_consumers_namespace(void) {
-    return node_core_host_namespace("stream/consumers");
-}
-static Item node_core_stream_iter_namespace(void) {
-    return node_core_host_namespace("stream/iter");
-}
-static Item node_core_repl_namespace(void) { return node_core_host_namespace("repl"); }
-static Item node_core_diagnostics_channel_namespace(void) {
-    return node_core_host_namespace("diagnostics_channel");
-}
-
-// These public names remain host-implemented until their leaf modules move,
-// but node-core owns their profile-gated Jube descriptors now. Keeping the
-// bridge here removes their parallel js_runtime dispatcher ownership.
-#define NODE_CORE_HOST_NAMESPACE(function_name, host_specifier) \
-    static Item function_name(void) { return node_core_host_namespace(host_specifier); }
-
-NODE_CORE_HOST_NAMESPACE(node_core_internal_fs_promises_namespace, "internal/fs/promises")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_fs_utils_namespace, "internal/fs/utils")
-NODE_CORE_HOST_NAMESPACE(node_core_child_process_namespace, "child_process")
-NODE_CORE_HOST_NAMESPACE(node_core_tls_namespace, "tls")
-NODE_CORE_HOST_NAMESPACE(node_core_http_namespace, "http")
-NODE_CORE_HOST_NAMESPACE(node_core_https_namespace, "https")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_errors_namespace, "internal/errors")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_assert_myers_diff_namespace, "internal/assert/myers_diff")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_async_hooks_namespace, "internal/async_hooks")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_async_context_frame_namespace, "internal/async_context_frame")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_stream_add_abort_signal_namespace, "internal/streams/add-abort-signal")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_stream_end_of_stream_namespace, "internal/streams/end-of-stream")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_stream_state_namespace, "internal/streams/state")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_util_namespace, "internal/util")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_util_inspect_namespace, "internal/util/inspect")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_repl_namespace, "internal/repl")
-NODE_CORE_HOST_NAMESPACE(node_core_internal_test_binding_namespace, "internal/test/binding")
-
-#undef NODE_CORE_HOST_NAMESPACE
-
-static Item node_core_async_hooks_namespace(void) {
-    // Async-resource bookkeeping is shared with the event loop and remains a
-    // runtime service until its owning state can move as one unit.
-    return node_core_host_namespace("async_hooks");
-}
-
-static Item node_core_trace_events_namespace(void) {
-    // Trace buffers are runtime-global, so node-core exposes this host service
-    // without importing its event-loop state directly.
-    return node_core_host_namespace("trace_events");
-}
-
-static Item node_core_domain_namespace(void) {
-    // Domains are entered by host event-loop delivery, so their active-stack
-    // state remains runtime-owned behind this namespace bridge.
-    return node_core_host_namespace("domain");
-}
-
-static Item node_core_cluster_namespace(void) {
-    // Cluster process selection and IPC are owned by the host process layer.
-    return node_core_host_namespace("cluster");
-}
-
 static Item node_core_readline_namespace(void) {
     return node_readline_namespace();
 }
 
 static Item node_core_readline_promises_namespace(void) {
     return node_readline_promises_namespace();
-}
-
-static Item node_core_test_namespace(void) {
-    // The test runner is integrated with host process exit handling.
-    return node_core_host_namespace("test");
 }
 
 static Item node_core_global_namespace(const char* name) {
@@ -361,53 +285,12 @@ static const char* const node_core_perf_hooks_specifiers[] = { "perf_hooks" };
 static const char* const node_core_workers_specifiers[] = { "worker_threads" };
 static const char* const node_core_tty_specifiers[] = { "tty" };
 static const char* const node_core_module_specifiers[] = { "module" };
-static const char* const node_core_async_hooks_specifiers[] = { "async_hooks" };
-static const char* const node_core_trace_events_specifiers[] = { "trace_events" };
-static const char* const node_core_domain_specifiers[] = { "domain" };
-static const char* const node_core_cluster_specifiers[] = { "cluster" };
 static const char* const node_core_readline_specifiers[] = { "readline" };
 static const char* const node_core_readline_promises_specifiers[] = { "readline/promises" };
-static const char* const node_core_test_specifiers[] = { "node:test" };
 static const char* const node_core_buffer_specifiers[] = { "buffer" };
 static const char* const node_core_util_specifiers[] = { "util", "sys" };
 static const char* const node_core_util_types_specifiers[] = { "util/types" };
 static const char* const node_core_inherits_specifiers[] = { "inherits" };
-static const char* const node_core_assert_specifiers[] = { "assert" };
-static const char* const node_core_assert_strict_specifiers[] = { "assert/strict" };
-static const char* const node_core_stream_specifiers[] = { "stream" };
-static const char* const node_core_stream_promises_specifiers[] = { "stream/promises" };
-static const char* const node_core_stream_web_specifiers[] = { "stream/web" };
-static const char* const node_core_stream_consumers_specifiers[] = { "stream/consumers" };
-static const char* const node_core_stream_iter_specifiers[] = { "stream/iter" };
-static const char* const node_core_repl_specifiers[] = { "repl" };
-static const char* const node_core_diagnostics_channel_specifiers[] = { "diagnostics_channel" };
-static const char* const node_core_internal_fs_promises_specifiers[] = { "internal/fs/promises" };
-static const char* const node_core_internal_fs_utils_specifiers[] = { "internal/fs/utils" };
-static const char* const node_core_child_process_specifiers[] = { "child_process" };
-static const char* const node_core_tls_specifiers[] = { "tls" };
-static const char* const node_core_http_specifiers[] = {
-    "http", "_http_agent", "_http_common", "_http_server", "_http_outgoing",
-};
-static const char* const node_core_https_specifiers[] = { "https" };
-static const char* const node_core_internal_errors_specifiers[] = { "internal/errors" };
-static const char* const node_core_internal_assert_myers_diff_specifiers[] = {
-    "internal/assert/myers_diff",
-};
-static const char* const node_core_internal_async_hooks_specifiers[] = { "internal/async_hooks" };
-static const char* const node_core_internal_async_context_frame_specifiers[] = {
-    "internal/async_context_frame",
-};
-static const char* const node_core_internal_stream_add_abort_signal_specifiers[] = {
-    "internal/streams/add-abort-signal",
-};
-static const char* const node_core_internal_stream_end_of_stream_specifiers[] = {
-    "internal/streams/end-of-stream",
-};
-static const char* const node_core_internal_stream_state_specifiers[] = { "internal/streams/state" };
-static const char* const node_core_internal_util_specifiers[] = { "internal/util" };
-static const char* const node_core_internal_util_inspect_specifiers[] = { "internal/util/inspect" };
-static const char* const node_core_internal_repl_specifiers[] = { "internal/repl" };
-static const char* const node_core_internal_test_binding_specifiers[] = { "internal/test/binding" };
 
 static const JubeNamespaceDef node_core_namespaces[] = {
     {node_core_path_specifiers, 2, node_core_path_namespace, NULL, 0},
@@ -428,43 +311,12 @@ static const JubeNamespaceDef node_core_namespaces[] = {
     {node_core_workers_specifiers, 1, node_core_workers_namespace, NULL, 0},
     {node_core_tty_specifiers, 1, node_core_tty_namespace, NULL, 0},
     {node_core_module_specifiers, 1, node_core_module_namespace, NULL, 0},
-    {node_core_async_hooks_specifiers, 1, node_core_async_hooks_namespace, NULL, 0},
-    {node_core_trace_events_specifiers, 1, node_core_trace_events_namespace, NULL, 0},
-    {node_core_domain_specifiers, 1, node_core_domain_namespace, NULL, 0},
-    {node_core_cluster_specifiers, 1, node_core_cluster_namespace, NULL, 0},
     {node_core_readline_specifiers, 1, node_core_readline_namespace, NULL, 0},
     {node_core_readline_promises_specifiers, 1, node_core_readline_promises_namespace, NULL, 0},
-    {node_core_test_specifiers, 1, node_core_test_namespace, NULL, 0},
     {node_core_buffer_specifiers, 1, node_core_buffer_namespace, NULL, 0},
     {node_core_util_specifiers, 2, node_core_util_namespace, NULL, 0},
     {node_core_util_types_specifiers, 1, node_core_util_types_namespace, NULL, 0},
     {node_core_inherits_specifiers, 1, node_core_inherits_namespace, NULL, 0},
-    {node_core_assert_specifiers, 1, node_core_assert_namespace, NULL, 0},
-    {node_core_assert_strict_specifiers, 1, node_core_assert_strict_namespace, NULL, 0},
-    {node_core_stream_specifiers, 1, node_core_stream_namespace, NULL, 0},
-    {node_core_stream_promises_specifiers, 1, node_core_stream_promises_namespace, NULL, 0},
-    {node_core_stream_web_specifiers, 1, node_core_stream_web_namespace, NULL, 0},
-    {node_core_stream_consumers_specifiers, 1, node_core_stream_consumers_namespace, NULL, 0},
-    {node_core_stream_iter_specifiers, 1, node_core_stream_iter_namespace, NULL, 0},
-    {node_core_repl_specifiers, 1, node_core_repl_namespace, NULL, 0},
-    {node_core_diagnostics_channel_specifiers, 1, node_core_diagnostics_channel_namespace, NULL, 0},
-    {node_core_internal_fs_promises_specifiers, 1, node_core_internal_fs_promises_namespace, NULL, 0},
-    {node_core_internal_fs_utils_specifiers, 1, node_core_internal_fs_utils_namespace, NULL, 0},
-    {node_core_child_process_specifiers, 1, node_core_child_process_namespace, NULL, 0},
-    {node_core_tls_specifiers, 1, node_core_tls_namespace, NULL, 0},
-    {node_core_http_specifiers, 5, node_core_http_namespace, NULL, 0},
-    {node_core_https_specifiers, 1, node_core_https_namespace, NULL, 0},
-    {node_core_internal_errors_specifiers, 1, node_core_internal_errors_namespace, NULL, 0},
-    {node_core_internal_assert_myers_diff_specifiers, 1, node_core_internal_assert_myers_diff_namespace, NULL, 0},
-    {node_core_internal_async_hooks_specifiers, 1, node_core_internal_async_hooks_namespace, NULL, 0},
-    {node_core_internal_async_context_frame_specifiers, 1, node_core_internal_async_context_frame_namespace, NULL, 0},
-    {node_core_internal_stream_add_abort_signal_specifiers, 1, node_core_internal_stream_add_abort_signal_namespace, NULL, 0},
-    {node_core_internal_stream_end_of_stream_specifiers, 1, node_core_internal_stream_end_of_stream_namespace, NULL, 0},
-    {node_core_internal_stream_state_specifiers, 1, node_core_internal_stream_state_namespace, NULL, 0},
-    {node_core_internal_util_specifiers, 1, node_core_internal_util_namespace, NULL, 0},
-    {node_core_internal_util_inspect_specifiers, 1, node_core_internal_util_inspect_namespace, NULL, 0},
-    {node_core_internal_repl_specifiers, 1, node_core_internal_repl_namespace, NULL, 0},
-    {node_core_internal_test_binding_specifiers, 1, node_core_internal_test_binding_namespace, NULL, 0},
 };
 
 static const JubeModuleRequirements node_core_requirements = {

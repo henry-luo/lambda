@@ -140,8 +140,6 @@ jube_modules_runtime_attach               # node-core
 jube_node_current_module_state            # node-core,node-fs
 jube_node_runtime_current_session         # node-core
 jube_node_session_module_state_get        # node-core,node-fs
-jube_node_trace_state                     # node-core
-jube_node_trace_state_ensure              # node-core
 jube_specifier_resolve                    # node-core
 
 ## lambda/module/node_core/node_events.cpp
