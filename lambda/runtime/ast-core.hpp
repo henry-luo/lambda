@@ -245,6 +245,7 @@ struct NameEntry {
     bool is_mutable : 1;
     // S9.1.4v2: this fn-local binding owns one traced home shared by confined pns.
     bool lambda_shared_local : 1;
+    bool interp_string_local : 1; // private T0 slot with snapshot reads
     bool is_var_param : 1;
     bool is_parameter : 1;
     // JS var declarations may reuse a parameter identity but own a separate body cell.
@@ -398,6 +399,7 @@ typedef struct FnFramePlan {
     uint16_t scratch_depth;   // max Items live across a child eval / MAY_GC call
     uint16_t total_slots;     // params + locals + vargs? + 1 (signal) + scratch
     bool planned;
+    uint32_t string_outputs;  // private append-only var parameters, by slot
     InterpBoundaryPlan* return_boundary;
 } FnFramePlan;
 
@@ -894,6 +896,7 @@ struct LambdaAstBinaryNode : AstBinaryNode {
     uint32_t pipe_effect_guard; // for arbitrary whole-value pipe callables
     bool interp_int_arithmetic; // predicted operands; runtime tags still guard the kernel
     bool interp_int_comparison;
+    bool interp_string_append; // consuming join on a private string output
 };
 
 typedef LambdaAstBinaryNode AstPipeNode;
@@ -925,7 +928,8 @@ struct LambdaAstIdentNode : AstIdentNode {
     // The planner proved this occurrence reads a plain frame slot of the
     // function it was planned in (not a capture, import, object field,
     // binder, type or pattern name).
-    bool interp_frame_slot_read;
+    bool interp_frame_slot_read : 1;
+    bool interp_string_borrow : 1;
     // Lambda can rewrite an identifier to a member and back in place.
     uint8_t member_rewrite_storage[sizeof(void*) - sizeof(uint16_t)];
 };

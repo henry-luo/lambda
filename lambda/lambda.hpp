@@ -534,6 +534,7 @@ Item seq_spread_value(Item item);
 Item seq_spread_item(Item item);
 Item array_end(Array* arr);  // finalize and return array as Item
 Item array_end_flat(Array* arr);  // pack scalar lanes while retaining nested row owners
+Item array_end_pointers(Array* arr, ArrayRepCert* cert, int64_t pack_rows);
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -1450,6 +1451,7 @@ extern "C" {
 
     String* fn_string(Item item);
     String *fn_strcat(String *left, String *right);
+    Item fn_strcat_chr(Item prefix, Item code);
     String *str_repeat(String *str, int64_t times);
     String *fn_strcat3(String *part0, String *part1, String *part2);
     String *fn_strcat4(String *part0, String *part1, String *part2, String *part3);
@@ -1799,8 +1801,7 @@ extern "C" {
     void cow_profile_note_vmap_snapshot(void);
     void cow_profile_note_vmap_rejection(void);
     void cow_profile_dump(void);
-    // MIR Direct's opt-in executed call census. IDs are registered while
-    // lowering and incremented only by diagnostic MIR (D6.4.4).
+    // MIR Direct's opt-in call and satellite census (D6.4.4).
     enum LambdaExecCallKind {
         LAMBDA_EXEC_CALL_HELPER = 1,
         LAMBDA_EXEC_CALL_RAW = 2,
@@ -1816,11 +1817,16 @@ extern "C" {
         LAMBDA_EXEC_FIELD_FAST = 12,
         LAMBDA_EXEC_LAYOUT_ITEMS_RELOAD = 13,
         LAMBDA_EXEC_LAYOUT_LENGTH_RELOAD = 14,
+        LAMBDA_EXEC_SATELLITE_BODY,
+        LAMBDA_EXEC_SATELLITE_INSNS,
+        LAMBDA_EXEC_SATELLITE_PUBLISH_US,
+        LAMBDA_EXEC_KIND_COUNT,
     };
     bool lambda_exec_profile_enabled(void);
     uint64_t lambda_exec_profile_register_call(const char* name,
         uint64_t kind);
     uint64_t lambda_exec_profile_note_call(uint64_t id);
+    void lambda_exec_profile_add(const char* name, enum LambdaExecCallKind kind, uint64_t count);
     // LambdaJS realm-slot reservation census row (exec profile)
     void cow_profile_count_js_realm_reservation(void);
     Item array_set_cow(Item owner, Item key, Item value);

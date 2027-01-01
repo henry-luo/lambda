@@ -221,8 +221,52 @@ static void mir_satellite_cluster_visit(AstNode* node, void* opaque) {
     ast_visit_lambda_children(node, mir_satellite_cluster_visit, opaque);
 }
 
+// The indexed body size bounds compilation work before lowering. Do not
+// expand through procedures, closures or synthetic (unindexed) bodies.
+static uint32_t mir_satellite_body_cost(const AstIndex* index, const AstFuncNode* fn) {
+    if (fn->node_type != AST_NODE_FUNC || fn->captures || fn->is_async || fn->is_generator)
+        return UINT32_MAX;
+    AstNodeId start = ast_index_find(index, fn->body);
+    return start < index->count ? ast_index_subtree_end(index, start) - start : UINT32_MAX;
+}
+
+// D8.3.2: only the hot entry is published. Prefer a direct callee that
+// calls it back, so a recursive walk stays inside one native image.
+static bool mir_satellite_prioritize_cycle(MirSatelliteClusterScan* scan, uint32_t budget) {
+    const AstIndex* index = &scan->script->ast_index;
+    const AstFuncNode* target = scan->members[0];
+    AstBindingId binding = ast_index_find_binding_entry(index, target->analysis->decl_entry);
+    uint32_t count = 0;
+    const AstNodeId* calls = ast_index_callee_calls(index, binding, &count);
+    for (uint32_t i = 0; i < count; i++) {
+        AstFunctionId owner = index->owner_functions[calls[i]];
+        if (owner >= index->function_count) continue;
+        const AstNode* caller = index->functions[owner].node;
+        for (int j = 1; j < scan->count; j++) {
+            const AstFuncNode* peer = scan->members[j];
+            if (caller != peer || mir_satellite_body_cost(index, peer) > budget) continue;
+            scan->members[j] = scan->members[1];
+            scan->members[1] = peer;
+            return true;
+        }
+    }
+    return false;
+}
+
 int lambda_mvp_collect_satellite_members(Script* script, const AstFuncNode* target,
-        const AstFuncNode** members, int capacity, bool include_compiled) {
+        const AstFuncNode** members, MirSatelliteKind kind) {
+    // keep the two-definition policy for large dispatchers. Their cold
+    // branches can delay every later publication on the codegen lock.
+    uint32_t budget = 384;
+    int capacity = kind == MIR_SATELLITE_SYNC ? INTERP_SATELLITE_CLUSTER_CAP :
+        kind == MIR_SATELLITE_LOOP ? 3 : 2;
+    if (kind == MIR_SATELLITE_ENTRY && target->analysis && target->analysis->decl_entry) {
+        uint32_t cost = mir_satellite_body_cost(&script->ast_index, target);
+        if (cost < budget) {
+            budget -= cost;
+            capacity = 8;
+        }
+    }
     // diagnostics: LAMBDA_SATELLITE_CLUSTER_CAP=N bounds the cluster (1 = the
     // old one-definition image); LAMBDA_SATELLITE_CLUSTER_SKIP=a,b keeps the
     // named definitions out of it (they stay dynamic targets)
@@ -230,11 +274,25 @@ int lambda_mvp_collect_satellite_members(Script* script, const AstFuncNode* targ
     int requested = cap_env ? atoi(cap_env) : 0;
     if (requested > 0 && requested < capacity) capacity = requested;
     MirSatelliteClusterScan scan = {(AstScript*)script->ast_root, script, members,
-        getenv("LAMBDA_SATELLITE_CLUSTER_SKIP"), 0, capacity, include_compiled};
+        getenv("LAMBDA_SATELLITE_CLUSTER_SKIP"), 0, capacity, kind == MIR_SATELLITE_LOOP};
     members[scan.count++] = target;
     // worklist: members appended while scanning are scanned in turn
     for (int i = 0; i < scan.count; i++) {
+        int keep = scan.count;
         if (members[i]->body) mir_satellite_cluster_visit(members[i]->body, &scan);
+        if (kind != MIR_SATELLITE_ENTRY || capacity <= 2) continue;
+        if (i == 0 && !mir_satellite_prioritize_cycle(&scan, budget)) {
+            if (scan.count > 2) scan.count = 2;
+            break;
+        }
+        // charge newly discovered bodies once, before visiting their callees.
+        for (int j = keep; j < scan.count; j++) {
+            uint32_t cost = mir_satellite_body_cost(&script->ast_index, members[j]);
+            if (cost > budget) continue;
+            members[keep++] = members[j];
+            budget -= cost;
+        }
+        scan.count = keep;
     }
     // keep source order stable for generated names and diagnostic receipts.
     for (int i = 1; i < scan.count; i++) {
@@ -544,7 +602,7 @@ bool lambda_mvp_compile_function(Runtime* runtime, Script* script,
     uint32_t sequence = ++script->interp_satellite_count;
     const AstFuncNode* members[INTERP_SATELLITE_CLUSTER_CAP];
     int member_count = lambda_mvp_collect_satellite_members(script, fn, members,
-        INTERP_SATELLITE_CLUSTER_CAP);
+        MIR_SATELLITE_SYNC);
     if (!mvp_compile_function_image(runtime, script, fn, sequence,
             false, members, member_count, NULL, NULL, NULL, &image) || !image) {
         return false;

@@ -1916,6 +1916,7 @@ JitImport jit_runtime_imports[] = {
     {"seq_spread_item", FPTR(seq_spread_item)},
     {"array_end", FPTR(array_end)},
     {"array_end_flat", FPTR(array_end_flat)},
+    {"array_end_pointers", FPTR(array_end_pointers)},
     // These addresses must leave the symbol table with the disabled PDF backend.
 #ifndef LAMBDA_NO_PDF
     {"pdf_parse_content_stream", FPTR(pdf_parse_content_stream)},
@@ -2500,6 +2501,7 @@ JitImport jit_runtime_imports[] = {
     // String operations (non-sys-func entries)
     // ========================================================================
     {"fn_strcat", FPTR(fn_strcat)},
+    {"fn_strcat_chr", FPTR(fn_strcat_chr)},
     {"fn_strcat3", FPTR(fn_strcat3)},
     {"fn_strcat4", FPTR(fn_strcat4)},
     {"fn_strcat5", FPTR(fn_strcat5)},

@@ -16,6 +16,40 @@
 > Semantic and design rulings remain cited by S# / D#; where no formal ruling
 > covers a point, the original vibe ledger ID is retained.
 
+## Result56 Prettier copies during AUTO warm-up — 2027-01-02
+
+Fixed under D8.3.2–D8.3.4, D5.4.6, D6.3.3 and S10.6.1v3. The original
+profiles showed 187–203 MB copied versus 4.86 MB with synchronous
+publication. T0 sent each append to the generic join, copying the entire
+prefix. The interpreter now uses the rooted string builder for proven
+append-only outputs, including direct recursive reborrows. The optimized
+formatter copied 20,978 bytes per interpreted document, down from
+7,600,379. Five paired AUTO profiles put median copying at 4.90 MB versus
+162.61 MB. See the [release comparison](impl/Lambda_Benchmark_Result56_Prettier_P10.md#auto-string-copying-during-warm-up).
+
+## Borrowed string snapshots and repeated Unicode appends — 2027-01-02
+
+Fixed under S9.1.1, S9.1.2, S9.1.3v4, S9.3.1 and D5.4.6. MIR missed
+ownership acquired through a borrowed home when the caller never directly
+appended to it. A later borrow changed a saved 261-character string to
+269 characters. Tracked bindings now freeze ordinary reads and untracked
+projected writes freeze before publication. The character builder also
+passed an append expression to the twice-evaluated tagging macro, yielding
+`Aλλλλ` for two Unicode appends. It now stages the result before tagging.
+The [fixture](../test/lambda/mvp/mir_mvp_string_outputs.ls) covers both
+failures in T0, eager JIT and AUTO, including promotion within a borrow.
+
+## Result56 promoted self-tail calls miss the source definition — 2027-01-01
+
+**Resolved 2027-01-02** under D8.3.3, D8.3.4 and S9.1.2. The MIR satellite
+copies the function header while source calls keep the original pointer.
+Both tail conversion and the sibling-edge exclusion now compare planned
+identities via `mvp_function`. In `mir_mvp_text_queries.ls` the promoted
+private `roll` loop enters once and allocates one record for ten steps.
+The sibling read in `lag` still requires ten records, and `remember` preserves
+the aliased value across a second edge. The [P11–P15 report](impl/Lambda_Benchmark_Result56_Prettier_P10.md#p11p15-implementation)
+records the tier, GC and performance checks.
+
 <a id="js-cjs-partial-exports-20261225"></a>
 
 ## Failed CommonJS evaluation exposes partial exports in AST

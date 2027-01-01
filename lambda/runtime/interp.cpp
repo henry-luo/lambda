@@ -37,6 +37,7 @@
 #include "template_state.h"
 #include "edit_bridge.h"
 #include "lib/log.h"
+#include "lib/time_util.h"
 #include "lib/hashmap_helpers.h"
 #include "lib/memtrack.h"
 #include "lib/mem_factory.h"
@@ -135,6 +136,7 @@ typedef struct InterpSatelliteJob {
     InterpSatelliteQueue* queue;
     uint64_t generation;
     uint32_t sequence;
+    uint64_t queued_ns;  // diagnostic queue-to-publication latency
     InterpSatelliteImage* image;
     int member_count;
     const AstFuncNode* members[INTERP_SATELLITE_CLUSTER_CAP];
@@ -282,11 +284,12 @@ static bool interp_satellite_enqueue(Runtime* runtime, Script* script,
     job->continuation = continuation;
     job->loop_inputs = loop_inputs;
     job->queue = queue;
+    if (lambda_exec_profile_enabled()) job->queued_ns = time_now_ns();
     // Freeze membership on the evaluator: the worker must never consult
     // another definition's changing promotion cell (D8.3.4).
     job->member_count = lambda_mvp_collect_satellite_members(script,
-        continuation ? continuation : def, job->members, continuation ? 3 : 2,
-        continuation != NULL);
+        continuation ? continuation : def, job->members,
+        continuation ? MIR_SATELLITE_LOOP : MIR_SATELLITE_ENTRY);
 
     // a continuation is keyed by the loop state, not the definition's entry
     // state: the definition may itself be compiled while an older activation
@@ -422,6 +425,9 @@ static void interp_satellite_publish_ready(Script* script) {
             interp_satellite_publish_image(script, job->image);
         if (published) {
             job->image = NULL;  // Script now owns the private MIR context.
+            if (job->queued_ns)
+                lambda_exec_profile_add(job->def->name ? job->def->name->chars : "<anonymous>",
+                    LAMBDA_EXEC_SATELLITE_PUBLISH_US, time_elapsed_us(job->queued_ns, time_now_ns()));
             log_debug("interp-tier: published queued satellite function='%s' image=%u",
                 job->def->name ? job->def->name->chars : "<anonymous>",
                 (unsigned)job->sequence);
@@ -1053,6 +1059,19 @@ static Item interp_read_binding_at_capture_slot(InterpFrame* f, NameEntry* entry
         // reads it, so the Item is taken as-is (immortal) rather than re-homed.
         return owned_item_slot_read(f->env, f->env_count, cap, true);
     }
+    // Capturing a selection reads its declaring frame. A nested read
+    // must prefer the closure slot above, even with a local binder at
+    // the same position (S11.4.8v2).
+    if (entry->is_binder && lambda_binding_fields(entry).binder) {
+        if (!f->binder_env || lambda_binding_fields(entry).binder_slot >= f->binder_count) {
+            log_error("interp-binder: unresolved binder '%.*s'", entry->name
+                ? (int)entry->name->len : 0, entry->name ? entry->name->chars : "");
+            return ItemError;
+        }
+        // an empty nested binder has no encountered value to select from.
+        Type* selected = f->binder_env[lambda_binding_fields(entry).binder_slot];
+        return lambda_type_value_from_contract(selected ? selected : lambda_binding_fields(entry).binder->bound);
+    }
     if (!entry->storage_assigned) {
         log_error("interp: identifier '%.*s' has no frame-plan storage",
             entry->name ? (int)entry->name->len : 0,
@@ -1098,14 +1117,21 @@ static Item interp_read_binding(InterpFrame* f, NameEntry* entry) {
     return interp_read_binding_at_capture_slot(f, entry, -1);
 }
 
+static inline void interp_freeze_string(Item value) {
+    if (get_type_id(value) == LMD_TYPE_STRING) fn_string_freeze(value.get_string());
+}
+
 static Item interp_read_identifier(InterpFrame* f, const LambdaAstIdentNode* ident) {
     int capture_slot = -1;
     if (f && f->fn && ident && ident->interp_capture_owner ==
             (const AstNode*)f->fn) {
         capture_slot = (int)ident->interp_capture_slot;
     }
-    return interp_read_binding_at_capture_slot(f, ident ? ident->entry : NULL,
-        capture_slot);
+    NameEntry* entry = ident ? ident->entry : NULL;
+    Item value = interp_read_binding_at_capture_slot(f, entry, capture_slot);
+    if (entry && entry->interp_string_local && !ident->interp_string_borrow)
+        interp_freeze_string(value);
+    return value;
 }
 
 static void interp_write_binding(InterpFrame* f, NameEntry* entry, Item value) {
@@ -1731,6 +1757,13 @@ static Item eval_binary(InterpFrame* f, LambdaAstBinaryNode* node) {
     rhs.set(right_value);
     Item left = lhs.get();
     Item right = rhs.get();
+    // The ordinary scratch homes keep both operands live across growth.
+    // Dynamic suffixes still use the full join dispatch (S10.6.1v3).
+    if (node->interp_string_append && f->st->mode == EvalMode::RUNTIME &&
+            get_type_id(left) == LMD_TYPE_STRING && get_type_id(right) == LMD_TYPE_STRING) {
+        String* joined = fn_strcat(left.get_string(), right.get_string());
+        return {.item = s2it(joined)};
+    }
     if (node->interp_int_comparison) {
         int64_t a, b;
         bool result;
@@ -1782,6 +1815,15 @@ static bool interp_parameter_rejects_error(const AstNamedNode* parameter,
 static Item interp_call_with_borrowed(Function* fn, const Item* args, int argc,
         InterpFrame* caller, NameEntry* const* borrowed_entries,
         uint64_t* const* borrow_homes);
+
+// The caller must freeze every observing read or forward the same
+// append-only parameter. All other homes are publication boundaries.
+static bool interp_keeps_string_buffer(InterpFrame* caller, const AstFuncNode* callee,
+        NameEntry* entry, int index) {
+    return caller && entry && (entry->interp_string_local ||
+        (callee && caller->fn == callee && entry->is_var_param && entry->slot == index &&
+         index < 32 && (caller->plan->string_outputs & (1u << index))));
+}
 
 // CW33 (COW §11.10): the address of a binding's Item home, when plain stores
 // through it fully update the binding. View-state overlays are excluded
@@ -2773,6 +2815,9 @@ static Item eval_call(InterpFrame* f, LambdaAstCallNode* node, const Item* injec
                 dispatch_argc ? &args : NULL, true);
             for (int index = 0; index < dispatch_argc; index++) {
                 transport->mir_var_homes[index] = NULL;
+                // A promoted writer can return a buffer to a T0 reader.
+                if (borrow_homes[index] && !interp_keeps_string_buffer(f, direct_fn, borrowed[index], index))
+                    interp_freeze_string({.item = *borrow_homes[index]});
             }
             if (capture_result) cow_mark_shared(result);
             return interp_check_contract_return(f, node, publish_places(result), fn_slot);
@@ -6007,16 +6052,7 @@ static Item eval_expr(InterpFrame* f, AstNode* node) {
         // An unresolved identifier is an error value, not null: MIR emits the
         // same ItemError carrier so a surrounding handler can recover it.
         if (!entry) return ItemError;
-        if (entry->is_binder && lambda_binding_fields(entry).binder) {
-            if (!f->binder_env || lambda_binding_fields(entry).binder_slot >= f->binder_count) {
-                log_error("interp-binder: unresolved binder '%.*s'", entry->name
-                    ? (int)entry->name->len : 0, entry->name ? entry->name->chars : "");
-                return ItemError;
-            }
-            // an empty nested binder has no encountered value to select from.
-            Type* selected = f->binder_env[lambda_binding_fields(entry).binder_slot];
-            return lambda_type_value_from_contract(selected ? selected : lambda_binding_fields(entry).binder->bound);
-        }
+        if (entry->is_binder && lambda_binding_fields(entry).binder) return interp_read_identifier(f, ident);
         // A name bound by `type T = …` is a compile-time binding: it denotes
         // the Type* its declaration built, not a slab slot (which a type
         // declaration never writes). Lowering makes the same distinction in
@@ -7370,6 +7406,7 @@ static Item interp_call_internal(Function* fn, const Item* args, int argc,
         InterpFrame* frame = guard.frame();
         InterpContextGuard activation_context(st);
         uint16_t params = fn_node->analysis->frame_plan.param_count;
+        uint32_t external_strings = frame->plan->string_outputs;
         if (borrowed) {
             // LR12-10: which `var` params can publish a replaced root at return
             for (int index = 0; index < (int)params && index < 32; index++) {
@@ -7412,6 +7449,15 @@ static Item interp_call_internal(Function* fn, const Item* args, int argc,
                 }
                 *borrowed->homes[index] = prepared.item;
                 value = prepared;
+            }
+            if (external_strings && index < 32 && (external_strings & (1u << index))) {
+                if (borrowed && borrowed->homes[index] &&
+                        interp_keeps_string_buffer(borrowed->caller, fn_node, borrowed->entries[index], index))
+                    external_strings &= ~(1u << index);
+                else interp_freeze_string(value);
+            } else if (borrowed && borrowed->entries[index] && borrowed->entries[index]->interp_string_local) {
+                // A less restricted callee can publish the input immediately.
+                interp_freeze_string(value);
             }
             frame->slots[index] = value.item;
         }
@@ -7532,6 +7578,8 @@ static Item interp_call_internal(Function* fn, const Item* args, int argc,
             for (int index = 0; index < (int)params; index++) {
                 if (!borrowed->entries[index] && !borrowed->homes[index]) continue;
                 Item value = (Item){.item = frame->slots[index]};
+                if (external_strings && index < 32 && (external_strings & (1u << index)))
+                    interp_freeze_string(value);
                 borrowed_scratch.values[index] = lambda_item_adopt_scalar_home(value,
                     &borrowed_scratch.scalar_payloads[index]);
             }

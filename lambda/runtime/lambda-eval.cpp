@@ -198,7 +198,10 @@ static void publish_runtime_diagnostic(LambdaError* error) {
 
     eval_context_set_last_error(context, error);
 
-    log_error("runtime error [%d]: %s", error->code, error->message);
+    // S7.4.4: an ordinary value can still be handled. The entry boundary
+    // reports an escaping error. Keep legacy diagnostic-only failures visible.
+    if (error->is_heap) log_debug("runtime error value [%d]: %s", error->code, error->message);
+    else log_error("runtime error [%d]: %s", error->code, error->message);
 }
 
 void set_runtime_error(LambdaErrorCode code, const char* format, ...) {
@@ -469,9 +472,8 @@ extern "C" void set_runtime_error_no_trace(LambdaErrorCode code, const char* mes
 }
 
 /**
- * The rich error Item every constructed error returns: a diagnostic copy in
- * last_error plus a GC-heap payload carrying code, message, file and cause
- * (S7.4.4). Falls back to the payload-less sentinel only without a GC heap.
+ * The diagnostic stabilizes message bytes across GC. Once allocated, the
+ * payload is itself the rooted context mirror and owns the sole raw trace.
  */
 static Item runtime_error_payload(LambdaError* diagnostic, LambdaError* cause) {
     if (!diagnostic) return ItemError;
@@ -482,9 +484,9 @@ static Item runtime_error_payload(LambdaError* diagnostic, LambdaError* cause) {
         payload = err_create_heap_n(diagnostic->code, diagnostic->message, diagnostic->message_length,
             &diagnostic->location);
         if (payload) {
-            payload->raw_stack_trace = err_capture_raw_stack_trace(context->debug_info,
-                LAMBDA_ERROR_STACK_TRACE_DEFAULT_MAX_FRAMES);
             err_set_cause(payload, cause);
+            err_free(diagnostic);
+            diagnostic = payload;
         }
     }
     publish_runtime_diagnostic(diagnostic);
@@ -702,6 +704,40 @@ static String* string_buffer_join(String* const* parts, int variable_count, bool
 String *fn_strcat(String *left, String *right) {
     String* parts[] = {left, right};
     return string_buffer_join<2>(parts, 2, true);
+}
+
+Item fn_strcat_chr(Item prefix, Item code) {
+    String* left = get_type_id(prefix) == LMD_TYPE_STRING ? prefix.get_string() : NULL;
+    gc_header_t* header = NULL;
+    uint64_t point = code.item - ITEM_INT;
+    // Only the consuming assignment may append. A byte, including NUL,
+    // preserves the existing ASCII flag and needs no temporary String.
+    if (left && point < 128) {
+        if (string_is_owned_buffer(left, &header) &&
+                left->len < header->alloc_size - sizeof(String) - 1) {
+            left->chars[left->len++] = (char)point;
+            left->chars[left->len] = 0;
+            string_profile_append(2, 1, true);
+            return prefix;
+        }
+        if (String* byte = get_ascii_char_string((unsigned char)point)) {
+            String* parts[] = {left, byte};
+            // Reserve one short run on the first append. Later growth
+            // follows the same geometric policy as ordinary concatenation.
+            size_t size = (size_t)left->len + 1;
+            // s2it tests its argument before tagging it. Append exactly once.
+            String* joined = size <= 16
+                ? string_buffer_copy_join(parts, 2, 16, size, left->is_ascii, true)
+                : fn_strcat(left, byte);
+            return {.item = s2it(joined)};
+        }
+    }
+    RootFrame roots(1);
+    Rooted<Item> saved(roots, prefix);
+    Item suffix = fn_chr(code);
+    if (get_type_id(saved.get()) != LMD_TYPE_STRING || item_is_error(suffix)) return fn_join(saved.get(), suffix);
+    String* joined = fn_strcat(saved.get().get_string(), suffix.get_string());
+    return {.item = s2it(joined)};
 }
 
 // The MIR owner path knows its exact arity. These entries retain the shared
@@ -8069,6 +8105,19 @@ Item fn_parse2(Item str_item, Item type) {
     if (!str && !binary) {
         return runtime_error_itemf(ERR_INVALID_STATE, "parse: string value is unavailable");
     }
+    // Only a complete canonical unsigned JSON integer in the immediate
+    // domain needs no Input. Leave -0, promotion, options and diagnostics
+    // to the JSON reader (including leading zeroes and trailing bytes).
+    if (str && str->len && is_text_type_id(type_id) && type_str &&
+            str_eq_const(type_str->chars, type_str->len, "json") &&
+            str->chars[0] >= '0' && str->chars[0] <= '9' &&
+            (str->len == 1 || str->chars[0] != '0')) {
+        const char* end = nullptr;
+        int64_t number;
+        if (str_to_int64(str->chars, str->len, &number, &end) &&
+                end == str->chars + str->len && number <= INT53_MAX)
+            return {.item = i2it(number)};
+    }
     if (type_str && (!strcmp(type_str->chars, "tex") || !strcmp(type_str->chars, "latex") ||
             !strcmp(type_str->chars, "latex-ts"))) {
         return parse_tex_script(parse_source_root.get(), parse_options_root.get(), type_str->chars, parse_options.tex_base);
@@ -12973,13 +13022,15 @@ static void lambda_exec_profile_dump(void) {
     static const char* kinds[] = {"unknown", "helper", "raw", "boxed",
         "indirect", "unknown", "root_store", "root_reload", "frame_entry",
         "dense_attempt", "dense_fast", "field_attempt", "field_fast",
-        "layout_items_reload", "layout_length_reload"};
+        "layout_items_reload", "layout_length_reload", "satellite_body",
+        "satellite_insns", "satellite_publish_us"};
+    static_assert(sizeof(kinds) / sizeof(kinds[0]) == LAMBDA_EXEC_KIND_COUNT);
     for (size_t i = 0; i < 8192; i++) {
         LambdaExecCallRow* row = &g_lambda_exec_calls[i];
         if (__atomic_load_n(&row->state, __ATOMIC_ACQUIRE) != 2) continue;
         uint64_t count = __atomic_load_n(&row->count, __ATOMIC_RELAXED);
         if (!count) continue;
-        const char* kind = row->kind <= LAMBDA_EXEC_LAYOUT_LENGTH_RELOAD
+        const char* kind = row->kind < LAMBDA_EXEC_KIND_COUNT
             ? kinds[row->kind] : kinds[0];
         strbuf_append_format(output, "%s\t%s\t%llu\n", kind,
             row->name ? row->name : "<unnamed>",
@@ -13027,7 +13078,7 @@ extern "C" uint64_t lambda_exec_profile_register_call(const char* name,
         uint64_t kind) {
     if (!lambda_exec_profile_enabled() || !name || !name[0] ||
             kind < LAMBDA_EXEC_CALL_HELPER ||
-            kind > LAMBDA_EXEC_LAYOUT_LENGTH_RELOAD) return 0;
+            kind >= LAMBDA_EXEC_KIND_COUNT) return 0;
     uint64_t hash = UINT64_C(1469598103934665603) ^ kind;
     for (const unsigned char* p = (const unsigned char*)name; *p; p++) {
         hash = (hash ^ *p) * UINT64_C(1099511628211);
@@ -13061,14 +13112,22 @@ extern "C" uint64_t lambda_exec_profile_register_call(const char* name,
     return 0;
 }
 
-extern "C" uint64_t lambda_exec_profile_note_call(uint64_t id) {
+static void lambda_exec_profile_increment(uint64_t id, uint64_t count) {
     if (id == 0 || id > 8192) {
-        __atomic_fetch_add(&g_lambda_exec_call_overflow, 1,
+        __atomic_fetch_add(&g_lambda_exec_call_overflow, count,
             __ATOMIC_RELAXED);
     } else {
-        __atomic_fetch_add(&g_lambda_exec_calls[id - 1].count, 1,
+        __atomic_fetch_add(&g_lambda_exec_calls[id - 1].count, count,
             __ATOMIC_RELAXED);
     }
+}
+
+extern "C" void lambda_exec_profile_add(const char* name, LambdaExecCallKind kind, uint64_t count) {
+    lambda_exec_profile_increment(lambda_exec_profile_register_call(name, kind), count);
+}
+
+extern "C" uint64_t lambda_exec_profile_note_call(uint64_t id) {
+    lambda_exec_profile_increment(id, 1);
     return 0;
 }
 
@@ -14001,13 +14060,17 @@ static bool map_extend_open_shape(Item map_item, Item key, Item value) {
     return true;
 }
 
+static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, Item key, Item value,
+    const TypeMap* expected_shape, ShapeEntry* resolved_field);
+
 static Item lambda_map_set_checked_impl(Item owner, Item key, Item value, Type* expected,
         const char* boundary, bool publish_in_place) {
     // The open `map` annotation admits every map, so a write needs no field or
     // post-state check and therefore no cloned transaction: it is the untyped
     // COW write. The transactional path cloned the whole map per store, which
     // made a counting loop over a `var m: map` quadratic.
-    if (runtime_boundary_unwrap_type(expected) == &TYPE_MAP) {
+    Type* contract = runtime_boundary_unwrap_type(expected);
+    if (contract == &TYPE_MAP) {
         TypeId owner_type = get_type_id(owner);
         if (owner_type == LMD_TYPE_MAP || owner_type == LMD_TYPE_VMAP) {
             return map_set_cow(owner, key, value);
@@ -14015,29 +14078,28 @@ static Item lambda_map_set_checked_impl(Item owner, Item key, Item value, Type* 
     }
     // A declared field write preserves every other field's established proof;
     // admit only the replacement, including T[] fields (D4.2.5/D4.3.3).
-    Type* proven_contract = runtime_boundary_unwrap_type(expected);
-    ShapeEntry* proven_field = runtime_named_map_field(proven_contract, key);
-    if (proven_field && lambda_map_rep_proves_contract(owner,
-            (TypeMap*)runtime_boundary_nonnull_map_arm(proven_contract))) {
+    ShapeEntry* field = runtime_named_map_field(contract, key);
+    TypeMap* shape = field ? (TypeMap*)runtime_boundary_nonnull_map_arm(contract) : NULL;
+    if (field && lambda_map_rep_proves_contract(owner, shape)) {
         RootFrame roots(3);
         Rooted<Item> rooted_owner(roots, owner);
         Rooted<Item> rooted_key(roots, key);
         Rooted<Item> rooted_value(roots, value);
-        if (!lambda_value_rep_proves_contract(rooted_value.get(), proven_field->type)) {
-            rooted_value.set(lambda_type_check(rooted_value.get(), proven_field->type, boundary));
+        if (!lambda_value_rep_proves_contract(rooted_value.get(), field->type)) {
+            rooted_value.set(lambda_type_check(rooted_value.get(), field->type, boundary));
             if (get_type_id(rooted_value.get()) == LMD_TYPE_ERROR) return rooted_value.get();
         }
         if (!publish_in_place) rooted_owner.set(cow_prepare_write(rooted_owner.get()));
         if (get_type_id(rooted_owner.get()) == LMD_TYPE_ERROR) return rooted_owner.get();
-        Item status = fn_map_set(rooted_owner.get(), rooted_key.get(), rooted_value.get());
+        // After detachment the writer rechecks exact layout identity before
+        // reusing this field. Structural conformance alone is insufficient.
+        Item status = map_set_impl(rooted_owner.get(), rooted_key.get(), rooted_value.get(), shape, field);
         return get_type_id(status) == LMD_TYPE_ERROR ? status : rooted_owner.get();
     }
     // Typed map writes are transactional at the root boundary. Clone first,
     // then validate/store on the private candidate; a failed field check or
     // post-state check therefore cannot corrupt the original map or a COW
     // snapshot that still observes it.
-    Type* contract = runtime_boundary_unwrap_type(expected);
-    ShapeEntry* field = runtime_named_map_field(contract, key);
     Item checked_value = field ? lambda_type_check(value, field->type, boundary) : value;
     if (get_type_id(checked_value) == LMD_TYPE_ERROR) return checked_value;
 
@@ -15022,9 +15084,6 @@ Item member_set_cow(Item owner, Item key, Item value) {
     if (get_type_id(result) == LMD_TYPE_ERROR) return result;
     return replacement;
 }
-
-static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, Item key, Item value,
-    const TypeMap* expected_shape, ShapeEntry* resolved_field);
 
 Item map_set_cow(Item owner, Item key, Item value) {
     Item replacement = cow_prepare_write(owner);
@@ -16979,6 +17038,7 @@ static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, It
     if (get_type_id(key) == LMD_TYPE_STRING) {
         String* name = key.get_string();
         if (!utf8_key_is_canonical(name->chars, name->len)) {
+            resolved_field = NULL;
             name = heap_create_name(name->chars, name->len);
             if (!name) return ItemError;
             key.item = s2it(name);

@@ -119,7 +119,7 @@ static MirValue read_binder_type(MvpCompiler* c, NameEntry* entry, AstNode* sour
     // optional normalization can copy the site's descriptor. Lexical ownership,
     // not pointer equality, identifies this activation's stable slot.
     if (c->binder_env && signature && lambda_binding_fields(entry).binder_slot < signature->binder_count &&
-            ast_scope_function(entry->scope) == c->function->ast)
+            mvp_owns_binder(c->module, c->function, entry))
         return value(c, em_binder_type_value(&c->em, c->binder_env, lambda_binding_fields(entry).binder_slot, lambda_binding_fields(entry).binder->bound),
             LMD_TYPE_TYPE, VALUE_REP_ITEM, &TYPE_TYPE, source);
     int index = 0;
@@ -347,7 +347,8 @@ static MirValue mvp_lower_value(void* owner, AstNode* node, uint32_t demand) {
 static MirValue read_binding(MvpCompiler*, MvpBinding*, AstNode*, bool);
 static MirValue literal(MvpCompiler* c, AstPrimaryNode* node);
 static MirValue array_literal(MvpCompiler* c, AstArrayNode* node, Type* destination = NULL);
-static MirValue map_literal(MvpCompiler* c, AstMapNode* node, TypeMap* destination = NULL);
+static MirValue map_literal(MvpCompiler* c, AstMapNode* node, TypeMap* destination = NULL,
+    MvpBinding* tail_owner = NULL);
 static MirValue string_concat(MvpCompiler* c, AstNode* node, MvpBinding* owner = NULL,
     MvpBinding* replacement = NULL, AstNode* initializer = NULL);
 enum MvpSequenceMode { MVP_BLOCK_RESULTS, MVP_LIST_RESULTS, MVP_CONTENT_RESULTS };
@@ -1164,8 +1165,13 @@ static MIR_reg_t capture_item(MvpCompiler* c, MIR_reg_t item, Type* contract) {
     // capture returns its argument. Keep its register so scalar-home liveness
     // sees later uses of the same payload in compact code (D6.2.3).
     if (c->em.compact_code) {
+        MIR_label_t done = label(c);
+        // Compact bodies only need the tag test. The helper already checks
+        // the live sharing state of every container that reaches it.
+        branch(c, MIR_BNE, done, reg(c, operation(c, MIR_URSH, reg(c, item), imm(c, 56))), imm(c, 0));
         em_call_1(&c->em, cow_import("cow_capture_value", "cow_capture_value_profiled"),
             MIR_T_I64, MIR_T_I64, reg(c, item), true);
+        mark(c, done);
         return item;
     }
     // capture only marks container headers and returns the original Item.
@@ -1961,11 +1967,37 @@ static MirValue checked_join_parts(MvpCompiler* c, AstNode* node, MirValue* part
         MIR_T_I64, reg(c, right.reg), true), LMD_TYPE_ANY, VALUE_REP_ITEM, &TYPE_ANY, node);
 }
 
+static AstNode* unary_builtin_argument(AstNode* node, int function) {
+    AstNode* source = ast_unwrap_primary_to_leaf(node);
+    if (!source || source->node_type != AST_NODE_CALL_EXPR) return NULL;
+    LambdaAstCallNode* call = (LambdaAstCallNode*)source;
+    if (call->pipe_inject || call->propagate || !call->argument || call->argument->next ||
+            ast_call_has_named_args(call)) return NULL;
+    AstNode* target = ast_unwrap_primary_to_leaf(call->function);
+    SysFuncInfo* info = target && target->node_type == AST_NODE_SYS_FUNC ? ((AstSysFuncNode*)target)->fn_info : NULL;
+    return info && info->fn == function ? call->argument : NULL;
+}
+
 static MirValue string_concat(MvpCompiler* c, AstNode* node, MvpBinding* owner,
         MvpBinding* replacement, AstNode* initializer) {
     AstNode* leaves[LAMBDA_STRING_CONCAT_MAX_PARTS]; int count = 0;
     if (!ast_collect_join_leaves(node, leaves, &count) || !count) return {};
     if (owner && mvp_local_binding(c->module, leaves[0]) != owner) return {};
+    if (owner && !replacement && count == 2 && owner->contract == &TYPE_STRING) {
+        // Evaluate once in join order. The helper consumes only a private
+        // string and delegates errors and Unicode to chr and join (S10.6.1v3).
+        AstNode* code = unary_builtin_argument(leaves[1], SYSFUNC_CHR);
+        if (code) {
+            MirValue prefix = convert(c, read_binding(c, owner, leaves[0], false), VALUE_REP_ITEM);
+            MirValue point = convert(c, expression(c, code), VALUE_REP_ITEM);
+            MIR_reg_t result = em_call_2(&c->em, "fn_strcat_chr", MIR_T_I64,
+                MIR_T_I64, reg(c, prefix.reg), MIR_T_I64, reg(c, point.reg), true);
+            MirValue joined = value(c, result, LMD_TYPE_ANY, VALUE_REP_ITEM,
+                mvp_value_contract(c->module, leaves[1]), node);
+            joined.admitted_success_contract = &TYPE_STRING;
+            return joined;
+        }
+    }
     bool has_string = false, dynamic = false;
     for (int i = 0; i < count; i++) {
         bool optional = false;
@@ -2380,18 +2412,22 @@ static MirValue array_read(MvpCompiler* c, LambdaAstFieldNode* node,
         // arm; an admitted integer success can use the ordinary native reader.
         MirValue original_owner = convert(c, owner, VALUE_REP_ITEM);
         MirValue original_key = convert(c, key, VALUE_REP_ITEM);
-        MIR_label_t checked = label(c), done = label(c);
+        MIR_label_t done = NULL;
         MIR_reg_t joined = em_new_reg(&c->em, "index_outcome", MIR_T_I64);
-        em_guard_container(&c->em, original_owner.reg, LMD_TYPE_RAW_POINTER, checked);
-        MIR_reg_t index = em_guard_finite_int(&c->em, key, checked);
-        owner.semantic_contract = owner_contract; owner.semantic_type = owner_contract->type_id;
-        MirValue fast = array_read_values(c, node, binding, owner,
-            value(c, index, LMD_TYPE_INT, VALUE_REP_INT_LANE, &TYPE_INT, node->field), pure_key, NULL, false);
-        fast = convert(c, fast, VALUE_REP_ITEM);
-        move(c, joined, reg(c, fast.reg)); jump(c, done); mark(c, checked);
+        if (!c->scalar_read_fallback) {
+            MIR_label_t checked = label(c);
+            done = label(c);
+            em_guard_container(&c->em, original_owner.reg, LMD_TYPE_RAW_POINTER, checked);
+            MIR_reg_t index = em_guard_finite_int(&c->em, key, checked);
+            owner.semantic_contract = owner_contract; owner.semantic_type = owner_contract->type_id;
+            MirValue fast = array_read_values(c, node, binding, owner,
+                value(c, index, LMD_TYPE_INT, VALUE_REP_INT_LANE, &TYPE_INT, node->field), pure_key, NULL, false);
+            fast = convert(c, fast, VALUE_REP_ITEM);
+            move(c, joined, reg(c, fast.reg)); jump(c, done); mark(c, checked);
+        }
         move(c, joined, reg(c, em_call_2(&c->em, "fn_index", MIR_T_I64,
             MIR_T_I64, reg(c, original_owner.reg), MIR_T_I64, reg(c, original_key.reg), true)));
-        mark(c, done);
+        if (done) mark(c, done);
         Type* success = mvp_nullable_contract(c->module, element);
         Type* contract = owner_outcome || lambda_type_accepts_error(key.semantic_contract)
             ? lambda_type_union_normalized(c->module->tp->pool, success, &TYPE_ERROR) : success;
@@ -2865,6 +2901,48 @@ static void boolean_branch(MvpCompiler* c, AstNode* source, MIR_label_t target, 
     if (done) mark(c, done);
 }
 
+static LambdaAstCallNode* compared_call(AstNode* source) {
+    AstNode* node = ast_unwrap_primary_to_leaf(source);
+    if (!node || node->node_type != AST_NODE_BINARY) return NULL;
+    LambdaAstBinaryNode* op = (LambdaAstBinaryNode*)node;
+    if (op->op != OPERATOR_LT && op->op != OPERATOR_LE && op->op != OPERATOR_GT &&
+            op->op != OPERATOR_GE) return NULL;
+    AstNode* operand = ast_unwrap_primary_to_leaf(op->left);
+    if (!operand || operand->node_type != AST_NODE_CALL_EXPR)
+        operand = ast_unwrap_primary_to_leaf(op->right);
+    return operand && operand->node_type == AST_NODE_CALL_EXPR ? (LambdaAstCallNode*)operand : NULL;
+}
+
+// S12.1.1v5: two bounds on the same pure scalar query may share its
+// successful result. Scope this fact to the selected short-circuit edge.
+static bool predicate_calls(MvpCompiler* c, LambdaAstBinaryNode* op, MvpPredicateCall* pair) {
+    LambdaAstCallNode* first = compared_call(op->left);
+    if (!first || mvp_call_argument_count(first) != 1 || !mvp_closed_pure_function(c->function))
+        return false;
+    AstFuncNode* target = ast_direct_call_function(first);
+    MvpFunction* f = mvp_function(c->module, target);
+    TypeParam* param = target && target->param ? lambda_type_param(target->param->type) : NULL;
+    if (!mvp_closed_pure_function(f) || f->imported || f->interp_binding || f->abi.param_count != 1 ||
+            !param || param->is_optional || param->is_var_param ||
+            f->abi.params[0].canonical_rep != VALUE_REP_RAW_GC_POINTER ||
+            f->abi.result.normal.abi_rep != VALUE_REP_INT_LANE ||
+            (f->abi.effects.may_return_error && !em_error_lane_in_register(f->abi.result.companion)))
+        return false;
+    AstNode* right = ast_unwrap_primary_to_leaf(op->right);
+    LambdaAstCallNode* wrapper = NULL;
+    if (right && right->node_type == AST_NODE_CALL_EXPR) {
+        wrapper = (LambdaAstCallNode*)right;
+        MvpFunction* test = mvp_function(c->module, ast_direct_call_function(wrapper));
+        if (!mvp_closed_pure_function(test) || test->imported || test->interp_binding) return false;
+        right = mvp_function_result_expression(test);
+    }
+    LambdaAstCallNode* second = compared_call(right);
+    if (!second || ast_direct_call_function(second) != target || mvp_call_argument_count(second) != 1)
+        return false;
+    *pair = {first, second, wrapper, c->inlining};
+    return true;
+}
+
 static void boolean_branch_body(MvpCompiler* c, AstNode* source, MIR_label_t target, bool when_true) {
     AstNode* node = ast_unwrap_primary_to_leaf(source);
     bool optional = false;
@@ -2896,6 +2974,8 @@ static void boolean_branch_body(MvpCompiler* c, AstNode* source, MIR_label_t tar
             (((LambdaAstBinaryNode*)node)->op == OPERATOR_AND || ((LambdaAstBinaryNode*)node)->op == OPERATOR_OR)) {
         LambdaAstBinaryNode* binary = (LambdaAstBinaryNode*)node;
         bool conjunction = binary->op == OPERATOR_AND;
+        MvpPredicateCall pair = {}, *outer = c->predicate_call;
+        if (predicate_calls(c, binary, &pair)) c->predicate_call = &pair;
         // branch demand needs truth, not the selected Item. Each leaf still
         // propagates an encountered error and preserves short circuiting (S3.4).
         if (conjunction != when_true) {
@@ -2907,6 +2987,7 @@ static void boolean_branch_body(MvpCompiler* c, AstNode* source, MIR_label_t tar
             boolean_branch(c, binary->right, target, when_true);
             mark(c, skipped);
         }
+        c->predicate_call = outer;
         return;
     }
     if (node && node->node_type == AST_NODE_BINARY && contract && contract->type_id == LMD_TYPE_BOOL) {
@@ -3602,9 +3683,10 @@ static MirValue binary(MvpCompiler* c, LambdaAstBinaryNode* n) {
     if (MIR_reg_t masked = zero_residue(c, n))
         return value(c, operation(c, n->op == OPERATOR_EQ ? MIR_EQ : MIR_NE, reg(c, masked), imm(c, 0)),
             LMD_TYPE_BOOL, VALUE_REP_I64, &TYPE_BOOL, n);
-    MirValue a = c->consuming_array_join == (AstNode*)n
-        ? observed_expression(c, n->left) : binary_operand(c, n->left, n->right, n->op);
     if (n->op == OPERATOR_AND || n->op == OPERATOR_OR) {
+        MvpPredicateCall pair = {}, *outer = c->predicate_call;
+        if (predicate_calls(c, n, &pair)) c->predicate_call = &pair;
+        MirValue a = expression(c, n->left);
         MIR_reg_t r = em_new_reg(&c->em, "logical", MIR_T_I64);
         // the right producer can retain an Error Item despite its planned
         // normal Bool domain. Join actual outcomes before selecting a lane (S3.4).
@@ -3615,6 +3697,7 @@ static MirValue binary(MvpCompiler* c, LambdaAstBinaryNode* n) {
             reg(c, operation(c, MIR_URSH, reg(c, r), imm(c, 56))), imm(c, LMD_TYPE_ERROR));
         branch(c, n->op == OPERATOR_AND ? MIR_BEQ : MIR_BNE, done, reg(c, truth(c, a)), imm(c, 0));
         MirValue b = expression(c, n->right);
+        c->predicate_call = outer;
         b = convert(c, b, VALUE_REP_ITEM);
         move(c, r, reg(c, b.reg)); mark(c, done);
         // selection preserves both complete operand domains, including their
@@ -3627,6 +3710,8 @@ static MirValue binary(MvpCompiler* c, LambdaAstBinaryNode* n) {
         return selected->type_id == LMD_TYPE_BOOL && !lambda_type_accepts_error(selected)
             ? convert(c, result, VALUE_REP_I64) : result;
     }
+    MirValue a = c->consuming_array_join == (AstNode*)n
+        ? observed_expression(c, n->left) : binary_operand(c, n->left, n->right, n->op);
     MirValue b = binary_operand(c, n->right, n->left, n->op);
     LambdaNumericKind left_wide = numeric_kind(a), right_wide = numeric_kind(b);
     if ((n->op == OPERATOR_ADD || n->op == OPERATOR_SUB || n->op == OPERATOR_MUL) &&
@@ -3819,6 +3904,15 @@ static MirValue binary(MvpCompiler* c, LambdaAstBinaryNode* n) {
     // directly, including null == null, without boxed dispatch (S5.1).
     bool booleans = left == LMD_TYPE_BOOL && right == LMD_TYPE_BOOL &&
         (n->op == OPERATOR_EQ || n->op == OPERATOR_NE);
+    // Keep the integer success proof through the boxed helper. A following
+    // typed lookup still needs to distinguish absence from a key error.
+    bool checked_int = c->scalar_read_fallback && numeric && boxed_helper &&
+        (a.admitted_success_contract || b.admitted_success_contract) &&
+        (a.admitted_success_contract ? a.admitted_success_contract : a.semantic_contract) == &TYPE_INT &&
+        (b.admitted_success_contract ? b.admitted_success_contract : b.semantic_contract) == &TYPE_INT &&
+        (n->op == OPERATOR_ADD || n->op == OPERATOR_SUB || n->op == OPERATOR_MUL ||
+         n->op == OPERATOR_IDIV || n->op == OPERATOR_MOD);
+    if (checked_int) numeric = false;
     if (!numeric && !booleans) {
         if (!boxed_helper) {
             mvp_reject(c->module, n, "comparison requires proven numeric or bool contracts"); return null_value(c);
@@ -3878,6 +3972,7 @@ static MirValue binary(MvpCompiler* c, LambdaAstBinaryNode* n) {
         else result = checked;
         if (done) mark(c, done);
         MirValue computed = value(c, result, LMD_TYPE_ANY, VALUE_REP_ITEM, &TYPE_ANY, n);
+        if (checked_int) computed.admitted_success_contract = &TYPE_INT;
         // comparison helpers return bool or Error; ordered comparisons can
         // additionally return null. Keep the normal domain through a caret
         // instead of redispatching truth through is_truthy (S5.1, S7.9.3).
@@ -4431,14 +4526,14 @@ static MirValue admitted_field_input(MvpCompiler* c, ShapeEntry* field,
     }
     bool optional = false;
     Type* normal = lambda_type_nullable_lane_base(input.semantic_contract, &optional);
-    if (optional) {
+    bool pointer = shape_entry_storage(field)->kind == LANE_STORAGE_POINTER;
+    if (optional && !(pointer && lambda_type_accepts_null(field->type))) {
         // reject absence before changing any owner; the checked writer retains
         // its admission error and transactional behavior (S11.4.1v5).
         branch_null(c, input, miss);
         input.semantic_contract = normal;
         input.semantic_type = normal->type_id;
     }
-    bool pointer = shape_entry_storage(field)->kind == LANE_STORAGE_POINTER;
     return convert(c, input, pointer ? VALUE_REP_RAW_GC_POINTER : mvp_rep(field->type));
 }
 
@@ -4951,9 +5046,11 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
         if (p->function == f) recursive_depth++;
     // cold wrappers share the checked callee. Keep closed kernels and
     // var forwarding eligible for expansion to reuse their witnesses.
-    bool expand = !c->em.compact_code || has_var_actual;
+    MvpPredicateCall* pair = c->predicate_call;
+    bool wrapper = pair && pair->wrapper == call && pair->frame == c->inlining && pair->result;
+    bool expand = !c->em.compact_code || has_var_actual || wrapper;
     bool inlined = output_destination || (recursive ? recursive_depth < 2 && f->inline_cost <= MVP_INLINE_COST_LIMIT :
-        dense_call || scalar_closed || (expand && inline_eligible(c, f, discard)));
+        dense_call || scalar_closed || (expand && inline_eligible(c, f, discard, wrapper)));
     MIR_reg_t span = 0;
     MIR_reg_t homes[LAMBDA_MAX_FUNCTION_ARGS] = {};
     int active = c->argument_active;
@@ -5021,7 +5118,31 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
         MirCallOptions options = {true, environment != 0, environment};
         FnVariantAnalysis abi = f->abi;
         if (recursive) abi.effects.may_gc = abi.effects.may_return_error = false;
+        // Both sets of actuals have run and crossed their parameter checks.
+        // Compare the admitted pointers, never source spellings. A changed
+        // argument or failed first call retains the real invocation.
+        MIR_label_t hit = NULL, complete = NULL;
+        if (pair && pair->second == call && pair->result && !environment && !has_var_actual &&
+                (pair->wrapper ? c->inlining && c->inlining->parent == pair->frame :
+                    c->inlining == pair->frame)) {
+            MIR_label_t miss = label(c);
+            hit = label(c); complete = label(c);
+            if (pair->error) branch(c, MIR_BNE, miss, reg(c, pair->error), imm(c, ITEM_NULL));
+            branch(c, MIR_BEQ, hit, reg(c, pair->input), ops[0]);
+            mark(c, miss);
+        }
         result = em_call_direct(&c->em, f->name, f->target, &abi, call_count, types, ops, &options);
+        if (hit) {
+            jump(c, complete); mark(c, hit);
+            move(c, result.normal.reg, reg(c, pair->result));
+            if (result.error.reg) move(c, result.error.reg, imm(c, ITEM_NULL));
+            mark(c, complete);
+        } else if (pair && pair->first == call && c->inlining == pair->frame &&
+                !failure.done && !environment && !has_var_actual && ops[0].mode == MIR_OP_REG) {
+            pair->input = ops[0].u.reg;
+            pair->result = result.normal.reg;
+            pair->error = result.error.reg;
+        }
     }
     bool projected_writeback = false;
     for (int n = 0; n < i; n++) projected_writeback |= borrowed[n] && places[n].root && !dense_call;
@@ -5038,6 +5159,17 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
             em_load_at(&c->em, homes[n], 0, MIR_T_I64, "var_reloaded"),
             mvp_contract(param)->type_id,
             VALUE_REP_ITEM, mvp_contract(param));
+        // S9.1.2: projected and erased homes lack the snapshot reads of a
+        // tracked string binding. Seal these values before publication.
+        if (mvp_contract(param) == &TYPE_STRING && borrowed[n]->entry != param->entry &&
+                !(borrowed[n]->string_buffer_owned && borrowed[n]->rep == VALUE_REP_RAW_GC_POINTER)) {
+            MIR_label_t done = label(c);
+            branch(c, MIR_BEQ, done,
+                reg(c, em_exact_item_type_test(&c->em, updated.reg, LMD_TYPE_STRING)), imm(c, 0));
+            MirValue text = convert(c, updated, VALUE_REP_RAW_GC_POINTER);
+            em_call_1(&c->em, "fn_string_freeze", MIR_T_P, MIR_T_P, reg(c, text.reg), true);
+            mark(c, done);
+        }
         updated = convert(c, updated, borrowed[n]->rep);
         move(c, borrowed[n]->reg, reg(c, updated.reg), updated.mir_type);
         if (inlined && witnesses[n].native && borrowed[n]->array_native) {
@@ -5327,7 +5459,8 @@ static MirValue mutate_collection(MvpCompiler* c, LambdaAstCallNode* node, SysFu
         bool typed = lambda_array_contract_element(contract) != NULL;
         bool native = info->fn == SYSPROC_PUSH && mvp_array_element(contract) == &TYPE_INT &&
             lambda_array_contract_is_plain(contract) && !lambda_type_counts_array_length(contract) &&
-            first.rep == VALUE_REP_INT_LANE && mvp_boundary_proven(first.semantic_contract, &TYPE_INT);
+            (first.rep == VALUE_REP_ITEM || (first.rep == VALUE_REP_INT_LANE &&
+                mvp_boundary_proven(first.semantic_contract, &TYPE_INT)));
         Type* normal = first.admitted_success_contract ? first.admitted_success_contract :
             lambda_type_remove_error(c->module->tp->pool, first.semantic_contract);
         bool optional_string = false;
@@ -5337,14 +5470,16 @@ static MirValue mutate_collection(MvpCompiler* c, LambdaAstCallNode* node, SysFu
         MIR_reg_t fast = appended ? em_new_reg(&c->em, "appended_owner", MIR_T_I64) : 0;
         if (native) {
             MIR_label_t cold = label(c);
+            // A boxed input must prove the int tag as well as the finite
+            // range. A miss still admits or splices the original Item.
+            MIR_reg_t lane = em_guard_finite_int(&c->em, first, cold);
             MIR_reg_t array = em_guard_container(&c->em, owner.reg, LMD_TYPE_ARRAY_NUM, cold);
             em_array_num_elem_guard(&c->em, array, ELEM_INT, cold);
             em_array_rep_cert_guard(&c->em, array, contract, cold);
             em_container_cow_guard(&c->em, array, cold, true);
-            em_branch_int53_outside(&c->em, first.reg, cold);
             // spare capacity needs one lane store; growth, snapshots and
             // unproven values keep the checked append's error path.
-            em_array_num_append(&c->em, array, first.reg, ELEM_INT, cold);
+            em_array_num_append(&c->em, array, lane, ELEM_INT, cold);
             move(c, fast, reg(c, owner.reg)); jump(c, appended); mark(c, cold);
         }
         if (string_push) {
@@ -6075,16 +6210,32 @@ static bool copy_literal_array(MvpCompiler* c, AstArrayNode* node, MIR_reg_t arr
     return true;
 }
 
+static ArrayRepCert* pointer_literal_cert(MvpCompiler* c, Type* destination) {
+    if (!destination || !lambda_array_contract_is_plain(destination) ||
+            lambda_type_is_constrained(type_field_unwrap_simple_decl(destination)) ||
+            lambda_type_is_constrained(lambda_array_contract_element(destination)) ||
+            lambda_type_contract_has_binder(destination, true)) return NULL;
+    LambdaArrayContractInfo info = {};
+    if (!lambda_array_contract_info(destination, &info) || info.rank != 1 || info.counted_axes ||
+            !info.has_leaf_lane || info.leaf_lane.kind != LANE_STORAGE_POINTER ||
+            info.leaf_lane.nullable) return NULL;
+    // The carrier alone cannot establish a refined string or a structural
+    // map contract. Require an exact descriptor on each stored record.
+    Type* element = info.leaf_element;
+    if (element != &TYPE_STRING && (!lambda_type_is_concrete_attr_shape(element) ||
+            element->type_id != LMD_TYPE_MAP ||
+            !((TypeMap*)element)->is_trusted_contract)) return NULL;
+    return lambda_array_rep_cert_create(c->module->tp->pool, destination);
+}
+
 static MirValue array_literal(MvpCompiler* c, AstArrayNode* node, Type* destination) {
     if (!destination) destination = mvp_contextual_contract(c->module, (AstNode*)node);
     MirValue nullable = nullable_array_literal(c, node, destination);
     if (nullable.reg) return nullable;
-    Type* empty_element = node->item ? NULL : mvp_array_element(destination);
-    if (!node->item && !empty_element) return value(c, em_call_0(&c->em, "array_plain", MIR_T_I64, true),
-        LMD_TYPE_ARRAY, VALUE_REP_ITEM, &TYPE_ARRAY, node);
     // typed empty arrays and implicit array results use the same certified
     // allocation as nonempty literals, avoiding a second admission/rebuild.
-    TypeId tid = empty_element ? empty_element->type_id : mvp_value_contract(c->module, node->item)->type_id;
+    Type* element_contract = node->item ? mvp_value_contract(c->module, node->item) : mvp_array_element(destination);
+    TypeId tid = element_contract ? element_contract->type_id : LMD_TYPE_ANY;
     bool packed = tid == LMD_TYPE_INT || tid == LMD_TYPE_FLOAT || tid == LMD_TYPE_BOOL;
     for (AstNode* item = node->item; packed && item; item = item->next) {
         bool optional = false;
@@ -6095,7 +6246,7 @@ static MirValue array_literal(MvpCompiler* c, AstArrayNode* node, Type* destinat
     if (!packed) {
         // canonicalize unless the planner proves that row representation has
         // no observer; scalar-only private reads can avoid allocated row views.
-        bool finalize_numeric = mvp_prefers_packed_tensor(c->module, (AstNode*)node);
+        bool finalize_numeric = node->item && mvp_prefers_packed_tensor(c->module, (AstNode*)node);
         MIR_reg_t array = em_call_0(&c->em, "array_plain", MIR_T_P, true);
         MirValue result = value(c, array, LMD_TYPE_ARRAY, VALUE_REP_ITEM, &TYPE_ARRAY, node);
         for (AstNode* item = node->item; item; item = item->next) {
@@ -6105,6 +6256,15 @@ static MirValue array_literal(MvpCompiler* c, AstArrayNode* node, Type* destinat
             em_call_void_2(&c->em, "array_push", MIR_T_P, reg(c, array),
                 MIR_T_I64, reg(c, member.reg), true);
         }
+        if (ArrayRepCert* cert = pointer_literal_cert(c, destination)) {
+            MIR_reg_t finished = em_call_3(&c->em, "array_end_pointers", MIR_T_I64,
+                MIR_T_P, reg(c, array), MIR_T_P, imm(c, (intptr_t)cert),
+                MIR_T_I64, imm(c, finalize_numeric), true);
+            // only the empty sequence is guaranteed never to take the
+            // checked finalizer's fallback after a splice (S11.4.10).
+            return value(c, finished, LMD_TYPE_ARRAY, VALUE_REP_ITEM, node->item ? &TYPE_ARRAY : destination, node);
+        }
+        if (!node->item) return result;
         // dynamic and literal rows share the runtime's canonical finalizer.
         result = value(c, em_call_1(&c->em, finalize_numeric ? "array_end" : "array_end_flat", MIR_T_I64,
             MIR_T_P, reg(c, array), true), LMD_TYPE_ARRAY, VALUE_REP_ITEM, &TYPE_ARRAY, node);
@@ -6243,7 +6403,8 @@ static MirValue copy_scalar_map_literal(MvpCompiler* c, AstMapNode* node) {
     return value(c, result, LMD_TYPE_MAP, VALUE_REP_ITEM, node->type, node);
 }
 
-static MirValue map_literal(MvpCompiler* c, AstMapNode* node, TypeMap* destination) {
+static MirValue map_literal(MvpCompiler* c, AstMapNode* node, TypeMap* destination,
+        MvpBinding* tail_owner) {
     // inferred field types describe layout, not admission: a homogeneous
     // array may retain its first literal's type (D4.3.1).
     if (destination == &TYPE_MAP || destination == &TYPE_OBJECT ||
@@ -6338,9 +6499,31 @@ static MirValue map_literal(MvpCompiler* c, AstMapNode* node, TypeMap* destinati
         if (ordered) prepared_field = typemap_next_field(shape, prepared_field);
         if (!native) members[n] = reg(c, staged[n].reg);
     }
+    // Only reuse the previous allocation of this exact tail site. The
+    // caller's initial record is borrowed, even if its shared bit is clear.
+    MIR_reg_t scratch = 0;
+    MIR_label_t ready = NULL;
+    if (tail_owner && native && destination == shape) {
+        MIR_insn_t saved = c->em.insert_after;
+        c->em.insert_after = c->em.frame.anchor;
+        scratch = em_new_reg(&c->em, "tail_record", MIR_T_P);
+        move(c, scratch, imm(c, 0));
+        c->em.insert_after = saved;
+        value(c, scratch, LMD_TYPE_MAP, VALUE_REP_RAW_GC_POINTER, shape);
+        MIR_label_t allocate = label(c);
+        ready = label(c);
+        branch(c, MIR_BEQ, allocate, reg(c, scratch), imm(c, 0));
+        branch(c, MIR_BNE, allocate, reg(c, scratch), reg(c, tail_owner->reg));
+        em_container_cow_guard(&c->em, scratch, allocate, true);
+        jump(c, ready); mark(c, allocate);
+    }
     MIR_reg_t map = em_call_2(&c->em, "map_alloc_for_type", MIR_T_P,
         MIR_T_P, imm(c, (intptr_t)shape), MIR_T_I64, imm(c, 0), true);
     value(c, map, LMD_TYPE_MAP, VALUE_REP_RAW_GC_POINTER, shape);
+    if (scratch) {
+        move(c, scratch, reg(c, map)); mark(c, ready);
+        map = scratch;
+    }
     MIR_reg_t filled = map;
     if (native) {
         ShapeEntry* field = shape->shape;
@@ -6726,6 +6909,42 @@ static MirValue member_shape_value(MvpCompiler* c, LambdaAstFieldNode* node,
     return member;
 }
 
+// Only the first operand dominates both outcomes of a short-circuit test.
+static LambdaAstFieldNode* dispatch_field(AstNode* test) {
+    test = ast_unwrap_primary_to_leaf(test);
+    while (test && test->node_type == AST_NODE_BINARY) {
+        LambdaAstBinaryNode* op = (LambdaAstBinaryNode*)test;
+        test = ast_unwrap_primary_to_leaf(op->left);
+        if (op->op == OPERATOR_AND || op->op == OPERATOR_OR) continue;
+        if (op->op != OPERATOR_EQ && op->op != OPERATOR_NE) break;
+        AstNode* key = test && test->node_type == AST_NODE_MEMBER_EXPR
+            ? ast_unwrap_primary_to_leaf(((LambdaAstFieldNode*)test)->field) : NULL;
+        if (key && key->node_type == AST_NODE_IDENT && op->right->type &&
+                op->right->type->type_id == LMD_TYPE_STRING && op->right->type->is_literal)
+            return (LambdaAstFieldNode*)test;
+        break;
+    }
+    return NULL;
+}
+
+static bool dispatch_series(MvpCompiler* c, AstIfNode* node, MvpDispatchRead* read) {
+    AstNode* next = ast_unwrap_primary_to_leaf(node->otherwise);
+    if (!next || next->node_type != AST_NODE_IF_EXPR || !mvp_closed_pure_function(c->function))
+        return false;
+    LambdaAstFieldNode* first = dispatch_field(node->cond);
+    LambdaAstFieldNode* second = dispatch_field(((AstIfNode*)next)->cond);
+    if (!first || !second || first->optional || second->optional) return false;
+    MvpBinding* owner = mvp_local_binding(c->module, first->object);
+    if (!private_register_binding(c, owner) || owner != mvp_local_binding(c->module, second->object) ||
+            owner->rep != VALUE_REP_ITEM || owner->rebound || owner->projected_write ||
+            !mvp_binding_node(owner) || mvp_binding_node(owner)->node_type != AST_NODE_PARAM) return false;
+    String* name = ((LambdaAstIdentNode*)ast_unwrap_primary_to_leaf(first->field))->name;
+    if (!string_eq(name, ((LambdaAstIdentNode*)ast_unwrap_primary_to_leaf(second->field))->name))
+        return false;
+    *read = {first, owner, name, c->inlining};
+    return true;
+}
+
 static MirValue member_read(MvpCompiler* c, LambdaAstFieldNode* node) {
     if (int wildcard = ast_member_wildcard(node))
         return value(c, em_wildcard_step(&c->em, node, wildcard),
@@ -6760,6 +6979,12 @@ static MirValue member_read(MvpCompiler* c, LambdaAstFieldNode* node) {
     ValueRep rep = mvp_rep(contract);
     MIR_reg_t joined = em_new_reg(&c->em, "member", em_mir_type_for_rep(rep));
     MIR_label_t slow = label(c), done = label(c);
+    MvpDispatchRead* read = c->dispatch_read;
+    if (read && read->item && speculative && binding == read->owner && read->frame == c->inlining &&
+            rep == VALUE_REP_ITEM && name && !node->optional && string_eq(name, read->name)) {
+        move(c, joined, reg(c, read->item));
+        branch(c, MIR_BNE, done, reg(c, read->available), imm(c, 0));
+    }
     MirValue fast = member_shape_value(c, node, binding, owner, shape, field, contract, speculative, slow);
     if (fast.reg && !speculative && shape->is_trusted_contract &&
             mvp_admission_proven(c->module, owner.semantic_contract, shape))
@@ -6802,6 +7027,26 @@ static MirValue member_read(MvpCompiler* c, LambdaAstFieldNode* node) {
     MirValue member = convert(c, value(c, result, contract->type_id, VALUE_REP_ITEM, contract, node), rep);
     move(c, joined, reg(c, member.reg), member.mir_type); mark(c, done);
     MirValue result_value = value(c, joined, contract->type_id, rep, contract, node);
+    if (read && node == read->first && c->inlining == read->frame && rep == VALUE_REP_ITEM) {
+        // S9.1.1, D7.4.1: reuse only an immutable plain map's text value.
+        // Virtual reads, spreads and JS accessors keep ordinary dispatch.
+        read->item = joined;
+        read->available = constant(c, 0);
+        MIR_label_t skip = label(c);
+        branch(c, MIR_BNE, skip, reg(c, operation(c, MIR_URSH, reg(c, joined), imm(c, 56))),
+            imm(c, LMD_TYPE_STRING));
+        MIR_reg_t map = em_guard_container(&c->em, owner.reg, LMD_TYPE_MAP, skip);
+        MIR_reg_t layout = em_load_at(&c->em, map, LAMBDA_GC_OFF_MAP_TYPE, MIR_T_P, "dispatch_shape");
+        branch(c, MIR_BEQ, skip, reg(c, layout), imm(c, 0));
+        branch(c, MIR_BEQ, skip, reg(c, layout), imm(c, (intptr_t)&TYPE_MAP));
+        branch(c, MIR_BEQ, skip, reg(c, layout), imm(c, (intptr_t)&TYPE_OBJECT));
+        branch(c, MIR_BNE, skip, reg(c, em_load_at(&c->em, layout, MIR_SHAPE_HAS_SPREAD,
+            MIR_T_U8, "spread")), imm(c, 0));
+        branch(c, MIR_BNE, skip, reg(c, em_load_at(&c->em, layout, MIR_SHAPE_JS_META,
+            MIR_T_P, "js_meta")), imm(c, 0));
+        move(c, read->available, imm(c, 1));
+        mark(c, skip);
+    }
     if (!speculative && field && rep == VALUE_REP_ITEM && lambda_type_has_proven_error(owner.semantic_contract)) {
         bool optional = false;
         lambda_type_nullable_lane_base(lambda_type_remove_error(c->module->tp->pool,
@@ -6815,9 +7060,6 @@ static MirValue member_read(MvpCompiler* c, LambdaAstFieldNode* node) {
 static void member_write(MvpCompiler* c, AstAssignStamNode* node) {
     MvpBinding* binding = mvp_local_binding(c->module, node->object);
     LambdaAstIdentNode* key = (LambdaAstIdentNode*)ast_unwrap_primary_to_leaf(node->key);
-    MIR_reg_t name = em_load_const(&c->em, em_add_const(&c->em, key->name), MIR_T_P);
-    MirValue key_value = convert(c, value(c, name, LMD_TYPE_STRING,
-        VALUE_REP_RAW_GC_POINTER, &TYPE_STRING), VALUE_REP_ITEM);
     MirValue input = assignment_value(c, node);
     input = capture_projection(c, input, node->value);
     LambdaAstFieldNode access = {}; access.object = node->object; access.field = node->key;
@@ -6828,17 +7070,25 @@ static void member_write(MvpCompiler* c, AstAssignStamNode* node) {
     ShapeEntry* member = candidate ? find_shape_read_field_by_name(candidate,
         key->name->chars, key->name->len) : NULL;
     MIR_label_t slow = label(c), done = label(c);
+    MIR_label_t detach = NULL;
     MirValue checked_input = input;
     if (field && shape->is_trusted_contract && shape_entry_storage_fits_data(field, shape->byte_size) &&
             field_input_proven(field, input)) {
         const LaneStorageDesc* storage = shape_entry_storage(field);
         input = admitted_field_input(c, field, input, slow);
         MIR_reg_t pointer = binding->reg;
-        if (binding->record_writable) branch(c, MIR_BEQ, slow, reg(c, binding->record_writable), imm(c, 0));
-        else {
+        // The field and its incoming value have both been admitted. A
+        // shared owner needs detachment, but no further boundary check.
+        if (!open && storage->kind == LANE_STORAGE_POINTER && lambda_type_nonnull_map_contract(field->type) &&
+                lambda_type_nonnull_map_contract(binding->admission_contract) == shape)
+            detach = label(c);
+        if (binding->record_writable) {
+            if (detach) branch(c, MIR_BEQ, slow, reg(c, binding->record_readable), imm(c, 0));
+            branch(c, MIR_BEQ, detach ? detach : slow, reg(c, binding->record_writable), imm(c, 0));
+        } else {
             pointer = em_guard_map_shape(&c->em, binding->reg, constant(c, (intptr_t)shape), slow,
                 lambda_type_nonnull_map_contract(binding->contract) != NULL, true);
-            em_container_cow_guard(&c->em, binding->reg, slow, true);
+            em_container_cow_guard(&c->em, pointer, detach ? detach : slow, true);
         }
         MirValue member = input;
         MIR_reg_t data = em_load_at(&c->em, pointer, LAMBDA_GC_OFF_MAP_DATA, MIR_T_P, "member_write_data");
@@ -6858,7 +7108,23 @@ static void member_write(MvpCompiler* c, AstAssignStamNode* node) {
         em_store_at(&c->em, data, member->byte_offset, native_field_storage_type(shape_entry_storage(member)), lane.reg);
         jump(c, done);
     }
+    auto store_resolved = [&](TypeMap* layout, ShapeEntry* slot, MirValue boxed) {
+        return em_call_5(&c->em, cow_import("map_set_cow_resolved", "map_set_cow_resolved_profiled"),
+            MIR_T_I64, MIR_T_I64, reg(c, binding->reg), MIR_T_I64, reg(c, property_key(c, key->name)),
+            MIR_T_I64, reg(c, boxed.reg), MIR_T_P, imm(c, (intptr_t)layout), MIR_T_P, imm(c, (intptr_t)slot), true);
+    };
+    MIR_label_t publish = NULL;
+    MIR_reg_t detached = 0;
+    if (detach) {
+        mark(c, detach);
+        publish = label(c);
+        detached = store_resolved(shape, field, convert(c, checked_input, VALUE_REP_ITEM));
+        jump(c, publish);
+    }
     mark(c, slow);
+    MIR_reg_t name = em_load_const(&c->em, em_add_const(&c->em, key->name), MIR_T_P);
+    MirValue key_value = convert(c, value(c, name, LMD_TYPE_STRING,
+        VALUE_REP_RAW_GC_POINTER, &TYPE_STRING), VALUE_REP_ITEM);
     input = convert(c, checked_input, VALUE_REP_ITEM);
     MIR_reg_t result;
     if (open) {
@@ -6866,11 +7132,7 @@ static void member_write(MvpCompiler* c, AstAssignStamNode* node) {
         // Its member writes use ordinary COW, without a transactional clone.
         // named result contracts describe prepared prefixes, rather than an
         // exact anonymous construction shape for the resolved setter.
-        if (member && !candidate->is_trusted_contract) result = em_call_5(&c->em,
-            cow_import("map_set_cow_resolved", "map_set_cow_resolved_profiled"), MIR_T_I64,
-            MIR_T_I64, reg(c, binding->reg), MIR_T_I64, reg(c, property_key(c, key->name)),
-            MIR_T_I64, reg(c, input.reg), MIR_T_P, imm(c, (intptr_t)candidate),
-            MIR_T_P, imm(c, (intptr_t)member), true);
+        if (member && !candidate->is_trusted_contract) result = store_resolved(candidate, member, input);
         else result = em_call_3(&c->em, "index_assign_cow", MIR_T_I64,
             MIR_T_I64, reg(c, binding->reg), MIR_T_I64, reg(c, key_value.reg),
             MIR_T_I64, reg(c, input.reg), true);
@@ -6880,6 +7142,11 @@ static void member_write(MvpCompiler* c, AstAssignStamNode* node) {
             MIR_T_I64, reg(c, binding->reg), MIR_T_I64, reg(c, key_value.reg),
             MIR_T_I64, reg(c, input.reg), MIR_T_P, reg(c, type),
             MIR_T_P, imm(c, (intptr_t)"typed map member assignment"), true);
+    }
+    if (publish) {
+        move(c, detached, reg(c, result));
+        result = detached;
+        mark(c, publish);
     }
     check_store_result(c, result, binding, node);
     move(c, binding->reg, reg(c, result));
@@ -6939,12 +7206,44 @@ static MirValue propagated_value(MvpCompiler* c, MirValue v, AstNode* node) {
         lambda_type_remove_error(c->module->tp->pool, node ? node->type : v.semantic_contract);
     return convert(c, value(c, v.reg, success->type_id, VALUE_REP_ITEM, success, node), mvp_rep(success));
 }
+
+static bool mvp_self_call(MvpCompiler* c, AstNode* node) {
+    // a satellite copies the declaration header. Match the planned body
+    // both for loop conversion and for excluding sibling back edges.
+    return node && node->node_type == AST_NODE_CALL_EXPR &&
+        mvp_function(c->module, ast_direct_call_function((LambdaAstCallNode*)node)) == c->function;
+}
+
+static MirValue tail_record_argument(MvpCompiler* c, LambdaAstCallNode* call,
+        AstNamedNode* parameter, MvpBinding* owner, AstNode* argument, int position) {
+    AstNode* source = ast_unwrap_primary_to_leaf(argument);
+    if (!source || source->node_type != AST_NODE_MAP || c->inlining || !mvp_closed_pure_function(c->function) ||
+            owner->rep != VALUE_REP_RAW_GC_POINTER || !private_register_binding(c, owner))
+        return {};
+    TypeMap* shape = mvp_record_contract(owner->contract, true);
+    if (!shape || !mvp_parameter_borrowable(c->module, parameter) ||
+            !ast_map_literal_keys_follow_contract((AstMapNode*)source, shape)) return {};
+    // Another back edge could carry this allocation into a sibling parameter.
+    AstIndex* index = &c->module->tp->ast_index;
+    AstNodeId root = ast_index_find(index, c->function->ast->body);
+    for (AstNodeId id = root; id < ast_index_subtree_end(index, root); id++) {
+        AstNode* use = index->nodes[id];
+        if (use != (AstNode*)call && mvp_self_call(c, use)) return {};
+    }
+    // S9.1.2: all fields are staged before any write. Exclude even a
+    // read-only sibling alias, which could still need the old record.
+    MirBindingUseCount uses = {owner->entry, 0};
+    for (int i = 0; i < mvp_call_argument_count(call); i++)
+        if (i != position) walk_lambda_ast(mvp_call_argument(call, i), mir_count_binding_uses, &uses, true);
+    if (uses.count) return {};
+    return map_literal(c, (AstMapNode*)source, shape, owner);
+}
+
 static bool tail_call(MvpCompiler* c, AstNode* node) {
     if (c->cleanups) return false;
     node = ast_unwrap_primary_to_leaf(node);
     MvpFunction* f = c->function;
-    if (!c->tail_entry || !node || node->node_type != AST_NODE_CALL_EXPR ||
-            ast_direct_call_function((LambdaAstCallNode*)node) != f->ast || f->ast->captures || f->method_owner ||
+    if (!c->tail_entry || !mvp_self_call(c, node) || f->ast->captures || f->method_owner ||
             f->ast->is_async || f->ast->is_generator || f->owns_open_scopes || mvp_function_binder_count(f) ||
             (f->ast->analysis && (f->ast->analysis->lambda_uses_shared_homes || f->ast->analysis->owns_task_scopes))) return false;
     bool erased_return = f->abi.result.normal.abi_rep == VALUE_REP_ITEM;
@@ -7010,9 +7309,9 @@ static bool tail_call(MvpCompiler* c, AstNode* node) {
         TypeParam* parameter = lambda_type_param(p->type);
         // unchanged read-only owners remain in the same precise root frame;
         // only scalar arguments change, so storage witnesses stay valid (D6.3.1).
-        MirValue appended = i == f->abi.param_count - 1 && b->string_buffer_owned && b->contract == &TYPE_STRING
-            ? string_concat(c, a, b) : MirValue{};
-        values[i] = admit_parameter_argument(c, p, appended.reg ? appended : mvp_array_contract(b->contract) ||
+        MirValue staged = i == f->abi.param_count - 1 && b->string_buffer_owned && b->contract == &TYPE_STRING
+            ? string_concat(c, a, b) : tail_record_argument(c, call, p, b, a, i);
+        values[i] = admit_parameter_argument(c, p, staged.reg ? staged : mvp_array_contract(b->contract) ||
                 (parameter && parameter->is_var_param)
             ? read_binding(c, b, a, false) : expression(c, a), NULL, (AstNode*)call);
         // source admission may box an untyped operand; the backedge receives
@@ -7869,6 +8168,9 @@ static MirValue expression(MvpCompiler* c, AstNode* node, bool discard, bool tai
     }
     case AST_NODE_IF_EXPR: {
         AstIfNode* n = (AstIfNode*)node;
+        MvpDispatchRead* outer = c->dispatch_read;
+        MvpDispatchRead read = {};
+        if (!outer && dispatch_series(c, n, &read)) c->dispatch_read = &read;
         MIR_label_t otherwise = label(c), done = label(c);
         bool optional_condition = false;
         Type* condition_outcome = mvp_value_contract(c->module, n->cond);
@@ -7917,6 +8219,7 @@ static MirValue expression(MvpCompiler* c, AstNode* node, bool discard, bool tai
         else no = output_destination ? output_expression(c, n->otherwise, output_destination)
             : expression(c, n->otherwise, false, tail, item_position);
         select_null_branch(&domain, -1);
+        c->dispatch_read = outer;
         if (!discard) {
             // select the join from emitted carriers: a call's checked actuals
             // may add an error arm absent from its inferred result (D2.3.5).
@@ -8471,6 +8774,90 @@ static AstNode* discharged_declaration(MvpCompiler* c, AstNode* first) {
     return first->next;
 }
 
+// A short run of independent typed reads can have native consumers even
+// when the rest of the iteration allocates (D4.2.4, S7.7.2v2).
+static MIR_label_t scalar_read_block(MvpCompiler* c, AstNode** first) {
+    if (!c->control || c->dense_arrays || c->dense_callee || c->loop_array ||
+            c->scalar_read_fallback || !c->function->ast) return NULL;
+    LambdaMvpModule* m = c->module;
+    AstIndex* index = &m->tp->ast_index;
+    struct Read { MvpBinding* local; LambdaAstFieldNode* source; MirValue input; };
+    constexpr unsigned max_reads = 8;
+    Read reads[max_reads] = {};
+    unsigned count = 0;
+    AstNode* rest = *first;
+    for (; rest && count < max_reads && (rest->node_type == AST_NODE_VAR_STAM ||
+            rest->node_type == AST_NODE_LET_STAM); rest = rest->next) {
+        AstNode* decl = ((AstVarDeclNode*)rest)->declarations;
+        if (!decl || decl->next || decl->node_type != AST_NODE_VARIABLE_DECLARATOR) return NULL;
+        LambdaAstDeclaratorNode* d = (LambdaAstDeclaratorNode*)decl;
+        if (!d->declared_type || !d->init) return NULL;
+        AstNode* init = ast_unwrap_primary_to_leaf(d->init);
+        MvpBinding* b = mvp_binding(m, d->entry);
+        if (!init || init->node_type != AST_NODE_INDEX_EXPR ||
+                !private_register_binding(c, b) || b->rep != VALUE_REP_ITEM ||
+                !b->entry->admission_may_fail || ast_body_may_write_entry(rest->next, b->entry, true)) return NULL;
+        LambdaAstFieldNode* read = (LambdaAstFieldNode*)init;
+        MvpBinding* array = mvp_local_binding(m, read->object);
+        if (!array || !array->array_native || array->entry->lambda_shared_local || !read->field || read->field->next ||
+                !b->admission_contract || mvp_array_element(array->contract) != b->admission_contract ||
+                !mvp_pure_key(read->field) || !mvp_index_key(m, read->field)) return NULL;
+        // Stage no effects or references to earlier, still unadmitted locals.
+        AstNodeId key = ast_index_find(index, read->field);
+        for (AstNodeId i = key; i < ast_index_subtree_end(index, key); i++) {
+            AstNode* part = index->nodes[i];
+            if (part->node_type != AST_NODE_IDENT) continue;
+            MvpBinding* input = mvp_local_binding(m, part);
+            if (!input || input->rep != VALUE_REP_INT_LANE || input->entry->lambda_shared_local) return NULL;
+        }
+        reads[count++] = {b, read, {}};
+    }
+    if (!count || !rest) return NULL;
+    // Bound code growth and keep the locals entirely inside this block.
+    uint32_t cost = 0;
+    for (AstNode* n = rest; n; n = n->next) {
+        if (n->node_type != AST_NODE_ASSIGN_STAM && n->node_type != AST_NODE_INDEX_ASSIGN_STAM) return NULL;
+        AstNodeId id = ast_index_find(index, n);
+        cost += ast_index_subtree_end(index, id) - id;
+        if (cost > MVP_INLINE_COST_LIMIT) return NULL;
+    }
+    MvpBinding* saved = snapshot_bindings(m);
+    if (!saved) return NULL;
+    bool native = true;
+    for (unsigned i = 0; i < count; i++) {
+        Read& r = reads[i];
+        r.input = array_read(c, r.source);
+        native &= r.input.rep == mvp_rep(r.local->admission_contract);
+    }
+    MIR_label_t done = NULL;
+    if (native) {
+        MIR_label_t checked = label(c);
+        done = label(c);
+        for (unsigned i = 0; i < count; i++) {
+            Read& r = reads[i];
+            branch_null(c, r.input, checked);
+            r.local->reg = r.input.reg;
+            r.local->rep = r.input.rep;
+            r.local->contract = r.local->admission_contract;
+        }
+        uint32_t inline_cost = c->inline_cost;
+        statements(c, rest, true);
+        c->inline_cost = inline_cost;
+        jump(c, done);
+        mark(c, checked);
+    }
+    restore_bindings(m, saved);
+    mem_free(saved);
+    // On absence retain each deferred error in declaration order. The
+    // original consumers run with the usual boxed outcomes, without rereads.
+    for (unsigned i = 0; i < count; i++) {
+        reads[i].local->scope = c->scope;
+        store_binding(c, reads[i].local, reads[i].input);
+    }
+    *first = rest;
+    return done;
+}
+
 static MirValue statements(MvpCompiler* c, AstNode* node, bool discard, bool tail,
         bool item_position, MvpSequenceMode mode, AstNode* declarations, MIR_reg_t output_destination) {
     MvpScope scope = {c->scope, {}}; c->scope = &scope;
@@ -8500,6 +8887,12 @@ static MirValue statements(MvpCompiler* c, AstNode* node, bool discard, bool tai
     MIR_reg_t collected = !output_destination && !procedural && values > 1
         ? em_call_0(&c->em, "list", MIR_T_P, true) : 0;
     if (collected) value(c, collected, LMD_TYPE_ARRAY, VALUE_REP_ITEM, &TYPE_LIST);
+    MIR_label_t scalar_done = discard && mode == MVP_BLOCK_RESULTS && !output_destination && !cleanup.record
+        ? scalar_read_block(c, &node) : NULL;
+    // Only a missing element reaches this arm. Share the boxed helpers
+    // instead of compiling another graph of speculative numeric operations.
+    bool compact = c->em.compact_code;
+    if (scalar_done) c->scalar_read_fallback = c->em.compact_code = true;
     for (; node && !c->module->failed; node = node->next) {
         if (output_destination) {
             if (is_declaration_node(node)) expression(c, node, true);
@@ -8528,6 +8921,11 @@ static MirValue statements(MvpCompiler* c, AstNode* node, bool discard, bool tai
             em_call_void_2(&c->em, mode == MVP_CONTENT_RESULTS ? "list_push_spread" : "array_push_spread",
                 MIR_T_P, reg(c, collected), MIR_T_I64, reg(c, current.reg), true);
         } else if (node == last) result = current;
+    }
+    if (scalar_done) {
+        c->em.compact_code = compact;
+        c->scalar_read_fallback = false;
+        mark(c, scalar_done);
     }
     if (collected) result = value(c, em_call_1(&c->em, item_position ? "list_end_item" : "list_end",
         MIR_T_I64, MIR_T_P, reg(c, collected), true), LMD_TYPE_ANY, VALUE_REP_ITEM, &TYPE_ANY);
@@ -9036,6 +9434,9 @@ struct MvpIterationPlan {
     MvpBinding* hoisted[16];
     MvpBinding* scalar_outcomes[16];
     MIR_reg_t outcome_items[16];
+    MvpBinding* advancing[16];
+    unsigned advancing_count;
+    bool allow_advancing;
     unsigned array_count, key_count, hoisted_count, access_count;
     unsigned outcome_count;
     unsigned dynamic_arrays;
@@ -9263,15 +9664,31 @@ static bool loop_key_slope(MvpCompiler* c, AstNode* source, MvpIterationPlan* pl
         MvpBinding* b = mvp_local_binding(c->module, n);
         if (!b) return false;
         if (b == counter) { *slope = 1; return true; }
+        for (unsigned j = 0; j < plan->advancing_count; j++)
+            if (plan->advancing[j] == b) { *slope = 1; return true; }
         AstIndex* index = &c->module->tp->ast_index;
         uint32_t count = 0;
         const AstNodeId* uses = ast_index_binding_uses(index, ast_index_find_binding_entry(index, b->entry), &count);
-        for (uint32_t i = 0; i < count; i++)
-            if (index->nodes[uses[i]]->node_type == AST_NODE_ASSIGN_STAM &&
-                    ast_index_node_descends(index, uses[i], plan->root)) return false;
+        bool advances = false;
+        for (uint32_t i = 0; i < count; i++) {
+            AstNode* use = index->nodes[uses[i]];
+            if (use->node_type != AST_NODE_ASSIGN_STAM || !ast_index_node_descends(index, uses[i], plan->root)) continue;
+            // A second induction variable must advance exactly once after
+            // all accesses, unconditionally and in lockstep with the test.
+            if (!plan->allow_advancing || advances || !private_register_binding(c, b) ||
+                    ast_index_parent_id(index, uses[i]) != plan->root || use->source_span.start_byte < plan->last_access ||
+                    !mvp_unit_step(c->module, (AstAssignStamNode*)use, 1)) return false;
+            advances = true;
+        }
         if (!ast_index_node_descends(index, ast_index_find(index, mvp_binding_node(b)), plan->root)) {
+            if (advances) {
+                if (plan->advancing_count == 16) return false;
+                plan->advancing[plan->advancing_count++] = b;
+                *slope = 1; return true;
+            }
             *slope = 0; return true;
         }
+        if (advances) return false;
         // iteration_key already proved these declarations unconditional and pure.
         for (unsigned i = 0; i < plan->hoisted_count; i++) if (plan->hoisted[i] == b)
             return loop_key_slope(c, ((LambdaAstDeclaratorNode*)mvp_binding_node(b))->init, plan, counter, slope, depth + 1);
@@ -9388,10 +9805,13 @@ static bool strided_array_loop_version(MvpCompiler* c, AstLoopControlNode* loop,
         iteration_key(c, test->right, &plan) && loop_key_slope(c, test->right, &plan, counter, &slope) && slope == 0 &&
         iteration_key(c, update->value, &plan) && loop_key_slope(c, update->value, &plan, counter, &slope) && slope == 1;
     bool enclosing_endpoint = true;
+    plan.allow_advancing = !descending && mvp_unit_step(m, update, 1);
     for (unsigned k = 0; eligible && k < plan.key_count; k++) {
         eligible = loop_key_slope(c, plan.keys[k], &plan, counter, &slope);
         if (slope && !mvp_same_integer_expression(m, plan.keys[k], test->left)) enclosing_endpoint = false;
     }
+    for (unsigned j = 0; eligible && j < plan.advancing_count; j++)
+        eligible = saved[plan.advancing[j] - m->bindings].rep == VALUE_REP_INT_LANE;
     MIR_label_t checked = NULL;
     if (eligible) {
         checked = label(c);
@@ -9424,7 +9844,7 @@ static bool strided_array_loop_version(MvpCompiler* c, AstLoopControlNode* loop,
         // an offset key can cross the owner at an unvisited endpoint. Keep
         // the exact last counter for those guards; direct counters can use
         // the enclosing interval without a division (S7.1.1v3).
-        if (!descending && (!enclosing_endpoint || !bound.finite ||
+        if (!descending && !plan.allow_advancing && (!enclosing_endpoint || !bound.finite ||
                 bound.lower - strict < range.lower || bound.upper - strict > range.upper)) {
             MIR_reg_t distance = operation(c, MIR_SUB, reg(c, end), reg(c, first));
             MIR_reg_t remainder = operation(c, MIR_MOD, reg(c, distance), reg(c, step));
@@ -9437,8 +9857,16 @@ static bool strided_array_loop_version(MvpCompiler* c, AstLoopControlNode* loop,
         // affine keys stay between the checked endpoints even when a stride
         // does not divide the limit. Check both before effects (S7.1.1v3).
         MIR_reg_t endpoints[] = {first, final};
+        MIR_reg_t span = plan.advancing_count ? operation(c, MIR_SUB, reg(c, final), reg(c, first)) : 0;
         for (unsigned e = 0; e < 2; e++) {
             counter->reg = endpoints[e];
+            for (unsigned j = 0; j < plan.advancing_count; j++) {
+                MvpBinding* b = plan.advancing[j];
+                if (e) b->reg = operation(c, MIR_ADD, reg(c, b->reg), reg(c, span));
+                // Both ends must be finite with room for the exit update.
+                branch(c, MIR_UBGE, checked, reg(c, b->reg), imm(c, INT53_MAX));
+                b->range = {true, 0, INT53_MAX};
+            }
             for (unsigned h = 0; h < plan.hoisted_count; h++) {
                 MvpBinding* b = plan.hoisted[h];
                 move(c, b->reg, reg(c, expression(c, ((LambdaAstDeclaratorNode*)mvp_binding_node(b))->init).reg));
@@ -9449,6 +9877,10 @@ static bool strided_array_loop_version(MvpCompiler* c, AstLoopControlNode* loop,
             }
         }
         counter->reg = first;
+        for (unsigned j = 0; j < plan.advancing_count; j++) {
+            MvpBinding* b = plan.advancing[j];
+            b->reg = saved[b - m->bindings].reg;
+        }
         for (unsigned a = 0; a < plan.array_count; a++) {
             MvpBinding* b = plan.arrays[a];
             b->dense_items = b->contract->type_id == LMD_TYPE_STRING ? b->reg :
@@ -9474,7 +9906,93 @@ static bool strided_array_loop_version(MvpCompiler* c, AstLoopControlNode* loop,
     return eligible;
 }
 
+// A predicate scan has no body writes except a unit step. Guard its
+// whole interval, then use the normal comparisons (including NaN).
+static MIR_label_t array_scan_loop(MvpCompiler* c, AstLoopControlNode* loop) {
+    if (c->dense_arrays || c->dense_callee || c->loop_array || loop->form != LOOP_FORM_WHILE ||
+            !loop->body || loop->body->node_type != AST_NODE_CONTENT) return NULL;
+    AstNode* step = ((AstListNode*)loop->body)->item;
+    if (!step || step->next || step->node_type != AST_NODE_ASSIGN_STAM) return NULL;
+    auto binary = [](AstNode* source) -> LambdaAstBinaryNode* {
+        AstNode* n = ast_unwrap_primary_to_leaf(source);
+        return n && n->node_type == AST_NODE_BINARY ? (LambdaAstBinaryNode*)n : NULL;
+    };
+    LambdaAstBinaryNode* test = binary(loop->cond);
+    if (!test || test->op != OPERATOR_AND) return NULL;
+    LambdaAstBinaryNode* bound = binary(test->left);
+    LambdaAstBinaryNode* match = binary(test->right);
+    if (!bound || !match || (match->op != OPERATOR_EQ && match->op != OPERATOR_NE)) return NULL;
+    LambdaMvpModule* m = c->module;
+    bool reverse = bound->op == OPERATOR_GE;
+    MvpBinding* counter = mvp_local_binding(m, bound->left);
+    AstAssignStamNode* update = (AstAssignStamNode*)step;
+    if (!private_register_binding(c, counter) || counter->rep != VALUE_REP_INT_LANE || counter->contract != &TYPE_INT ||
+            update->target_entry != counter->entry || !mvp_unit_step(m, update, reverse ? -1 : 1)) return NULL;
+    MvpBinding* extent = NULL;
+    if (reverse) {
+        int64_t lower;
+        if (!mir_decimal_int_literal(m->tp->source, bound->right, &lower) || lower != 0) return NULL;
+    } else {
+        AstNode* length = unary_builtin_argument(bound->right, SYSFUNC_LEN);
+        extent = length ? mvp_local_binding(m, length) : NULL;
+        if (bound->op != OPERATOR_LT || !extent || !extent->array_length ||
+                !mvp_array_element(extent->contract) || extent->entry->lambda_shared_local) return NULL;
+    }
+    MvpBinding* arrays[2], *bases[2] = {};
+    AstNode* operands[] = {match->left, match->right};
+    for (int i = 0; i < 2; i++) {
+        AstNode* n = ast_unwrap_primary_to_leaf(operands[i]);
+        if (!n || n->node_type != AST_NODE_INDEX_EXPR) return NULL;
+        LambdaAstFieldNode* read = (LambdaAstFieldNode*)n;
+        arrays[i] = mvp_local_binding(m, read->object);
+        if (!arrays[i] || !arrays[i]->array_native || !arrays[i]->array_length ||
+                mvp_array_element(arrays[i]->contract) != &TYPE_INT || !read->field || read->field->next)
+            return NULL;
+        if (mvp_local_binding(m, read->field) == counter) continue;
+        LambdaAstBinaryNode* sum = binary(read->field);
+        if (!sum || sum->op != OPERATOR_ADD || mvp_local_binding(m, sum->right) != counter) return NULL;
+        bases[i] = mvp_local_binding(m, sum->left);
+        if (!private_register_binding(c, bases[i]) || bases[i] == counter ||
+                bases[i]->rep != VALUE_REP_INT_LANE || bases[i]->contract != &TYPE_INT) return NULL;
+    }
+    MvpBinding* saved = snapshot_bindings(m);
+    if (!saved) return NULL;
+    MIR_label_t checked = label(c), done = label(c);
+    // Unsigned limits reject negatives and special lanes. Two half-range
+    // operands prove the sum and final increment stay finite (D2.5.2).
+    int64_t half = INT53_MAX / 2;
+    branch(c, MIR_UBGT, checked, reg(c, counter->reg), imm(c, half));
+    // Forward scans already have an exclusive end. Compare lengths directly
+    // without materializing a last index. Reverse scans include the start.
+    MIR_reg_t limit = extent ? extent->array_length : counter->reg;
+    if (extent) {
+        branch(c, MIR_UBGT, checked, reg(c, extent->array_length), imm(c, half));
+        branch(c, MIR_BGE, done, reg(c, counter->reg), reg(c, extent->array_length));
+    }
+    counter->range = {true, reverse ? -1 : 0, half};
+    for (int i = 0; i < 2; i++) {
+        MvpBinding* b = arrays[i];
+        branch(c, MIR_BEQ, checked, reg(c, b->array_native), imm(c, 0));
+        MIR_reg_t end = limit;
+        if (bases[i]) {
+            branch(c, MIR_UBGT, checked, reg(c, bases[i]->reg), imm(c, half));
+            bases[i]->range = {true, 0, half};
+            end = operation(c, MIR_ADD, reg(c, bases[i]->reg), reg(c, limit));
+        }
+        if (bases[i] || b != extent)
+            branch(c, reverse ? MIR_UBGE : MIR_UBGT, checked, reg(c, end), reg(c, b->array_length));
+        b->dense_items = em_load_at(&c->em, b->reg, LAMBDA_GC_OFF_LIST_ITEMS, MIR_T_I64, "scan_items");
+    }
+    emit_closed_region(c, loop, true);
+    restore_bindings(m, saved);
+    mem_free(saved);
+    jump(c, done);
+    mark(c, checked);
+    return done;
+}
+
 static MIR_label_t strided_array_loop(MvpCompiler* c, AstLoopControlNode* loop) {
+    if (MIR_label_t done = array_scan_loop(c, loop)) return done;
     MIR_label_t done = NULL;
     for (Type* element : primitive_iteration_domains) {
         // one whole-loop guard amortizes erased-lane and COW checks over

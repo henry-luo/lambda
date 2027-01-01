@@ -1480,8 +1480,8 @@ TEST(LambdaOptAdmission, OpenUnionMemberShapeCachesAdmissionProof) {
     EXPECT_EQ(run.profile.get("union_map_rep_cache_hits"), admissions - misses - 1u);
     EXPECT_LE(run.profile.get("union_map_rep_cache_misses"), 4u);
     EXPECT_EQ(run.profile.get("map_admit_relation_cache_hits"), 0u);
-    // The malformed child must still reach the checked slow path.
-    EXPECT_NE(run.std_err.find("got int 42"), std::string::npos);
+    // The fixture checks the rejected child on the caught payload (S7.4.4).
+    EXPECT_EQ(strstr(run.std_err.c_str(), "got int 42"), nullptr);
 }
 
 TEST(LambdaOptAdmission, ValidatedUntrustedUnionShapeReusesSemanticProof) {

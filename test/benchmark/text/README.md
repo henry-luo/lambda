@@ -46,6 +46,14 @@ workloads for the Lambda and native reference columns, where ports exist.
   source change; measure its gain separately from compiler/runtime tuning.
 - prettier_ast.js: a Prettier/Babel `Program` AST loaded from
   `prettier_ast.json` and printed through a small document IR, 256 rounds.
+  The typed suite control remains `prettier_ast2.ls`. To measure the opt-in
+  formatter from the repository root, run
+  `python3 test/benchmark/text/generate_prettier_variant.py` and then
+  `./lambda.exe run temp/prettier_ast_optimized.ls` with a release build.
+  The generator combines `prettier_ast_optimized.ls.in` with the control's
+  AST printer and timing loop and copies both output oracles. This variant
+  builds the separated child array in one traversal, caches flat widths and
+  renders into one string. Report it separately from the suite control.
 - text_search.js: repeated naive, KMP, and Boyer–Moore searches over a generated
   corpus, 1,536 rounds with cross-algorithm agreement checks.
 - three_way_merge.js: line-level and word-level merges of 768 related lines,

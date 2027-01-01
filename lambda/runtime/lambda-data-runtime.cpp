@@ -1901,6 +1901,29 @@ Item array_end(Array* arr) {
     return array_end_flat(arr);
 }
 
+// The emitter supplies a plain string[] or trusted record[] descriptor for
+// a fresh literal. Validate the final sequence, after any list splices, before
+// changing a slot. A mismatch must reach the original admission site intact.
+Item array_end_pointers(Array* arr, ArrayRepCert* cert, int64_t pack_rows) {
+    Type* element = cert->leaf_element;
+    bool strings = element == &TYPE_STRING;
+    for (int64_t i = 0; i < arr->length; i++) {
+        Item item = arr->items[i];
+        if (get_type_id(item) != element->type_id || (!strings && item.map->type != element))
+            return pack_rows ? array_end(arr) : array_end_flat(arr);
+    }
+    // D3.4.5: map pointers are already raw. Untag strings in place without
+    // a safepoint between changing the storage and publishing its proof.
+    array_native_lane_configure(arr, &cert->leaf_lane);
+    if (strings) {
+        for (int64_t i = 0; i < arr->length; i++)
+            array_native_lane_store(arr, i, arr->items[i]);
+    }
+    Item result = {.array = arr};
+    lambda_array_install_rep_cert(result, cert);
+    return result;
+}
+
 static bool array_push_spread_array_items(Array* arr, Item item, bool require_spreadable) {
     if (get_type_id(item) != LMD_TYPE_ARRAY || !item.array ||
             (require_spreadable && !item.array->is_spreadable)) return false;

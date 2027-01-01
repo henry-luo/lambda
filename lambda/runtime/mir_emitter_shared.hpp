@@ -1204,6 +1204,9 @@ static inline MIR_reg_t em_guard_container(MirEmitter* em, MIR_reg_t item,
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
 #endif
+static constexpr int MIR_SHAPE_HAS_SPREAD = offsetof(TypeMap, has_spread);
+static constexpr int MIR_SHAPE_JS_META = offsetof(TypeMap, js_meta);
+
 static inline void em_guard_map_layout(MirEmitter* em, MIR_reg_t map,
         MIR_op_t expected, MIR_label_t miss, bool trusted = false) {
     MIR_reg_t shape = em_load_at(em, map, LAMBDA_GC_OFF_MAP_TYPE,

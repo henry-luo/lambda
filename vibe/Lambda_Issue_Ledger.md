@@ -17,6 +17,14 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## Result56 untyped jq BF timing after P6–P10 — 2027-01-01
+
+Open performance investigation under D8.3.1v3. The untyped jq BF JIT
+workload rose from 121.85 to 123.26 ms (+1.2%) on Darwin arm64 in a
+16-pair repeat against P5. P10 lost 15 pairs. The checksum, address-normalized
+MIR, helper counts and COW profile matched. The cause is unknown.
+See the [release comparison and controls](impl/Lambda_Benchmark_Result56_Prettier_Jq.md#residual-differences).
+
 <a id="result56-hashmap-js-regressions"></a>
 
 ## Result56 Hashmap and forced-MIR JS timing regressions — 2027-01-01

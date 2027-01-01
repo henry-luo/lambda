@@ -24,8 +24,9 @@ struct InterpLoopInput {
 };
 
 // The evaluator freezes cluster membership before submitting an image (D8.3.4).
+enum MirSatelliteKind { MIR_SATELLITE_ENTRY, MIR_SATELLITE_LOOP, MIR_SATELLITE_SYNC };
 int lambda_mvp_collect_satellite_members(Script* script, const AstFuncNode* target,
-        const AstFuncNode** members, int capacity, bool include_compiled = false);
+        const AstFuncNode** members, MirSatelliteKind kind);
 bool lambda_mvp_compile_function_snapshot(Runtime* runtime, Script* script,
         const AstFuncNode* fn, uint32_t sequence,
         const AstFuncNode* const* members, int member_count,
