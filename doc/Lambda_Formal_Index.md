@@ -10,7 +10,7 @@ not or only partly implemented (see the spec's Appendix A). To read a ruling
 in full — including lines too long for a viewer — run
 `python3 utils/formal_index.py D9.4.6` (an ID or a section such as `S4.5`).
 
-## Semantics — [`Lambda_Formal_Semantics.md`](Lambda_Formal_Semantics.md) v105.0.0 (2026-11-25)
+## Semantics — [`Lambda_Formal_Semantics.md`](Lambda_Formal_Semantics.md) v105.1.0 (2027-01-01)
 
 | ID | Line | Title |
 |---|---|---|
@@ -317,196 +317,197 @@ in full — including lines too long for a viewer — run
 | S11.5.2* | 2238 | `binary_decode(bytes, A)` returns a lazy, read-only element backed by its byte source and schema |
 | S11.5.3v3* | 2244 | A native schema names a host binding |
 | S11.5.4 | 2251 | A native pointer field `T[n] & {pointer: 'native'}` exposes a lazy read-only array of contiguous fixed-width … |
-| **§S12** | 2267 | *Functions, Effects, Resources* |
-| **§S12.1** | 2269 | *Purity and effect bounds* |
-| S12.1.1v5* | 2271 | `fn` is pure and deterministic under any schedule |
-| S12.1.2v3* | 2285 | Local imperative control is admitted in `fn` and `pn` |
-| S12.1.3v6* | 2304 | A `view` or `edit` template may have a `function` body |
-| S12.1.4v7* | 2320 | A `function` combines its own generative effects with the effects of its polymorphic arguments |
-| S12.1.5v2 | 2346 | Presentation authority by state tier |
-| S12.1.6v3* | 2360 | A procedure can declare an upper bound on its effects |
-| **§S12.2** | 2375 | *Assignment* |
-| S12.2.1v3* | 2377 | `let` bindings and parameters are immutable; |
-| S12.2.2 | 2386 | Element mutation is defined on both faces: `elem.attr = v` as map-field assignment; |
-| **§S12.3** | 2390 | *The call contract* |
-| S12.3.1 | 2392 | A function has at most **16 source-language argument slots** (a rest collector consumes one); |
-| S12.3.2 | 2396 | Two dynamic-call restrictions are deliberate: a dynamic call with named arguments is rejected, and a dynamic … |
-| S12.3.3v2* | 2399 | Member access is resolution, not membership |
-| S12.3.4v2* | 2421 | `call(f, args)` is the dynamic-application form |
-| S12.3.5v2 | 2434 | Spread splices into containers, never into an argument list; the spelling follows the container's shape |
-| S12.3.6 | 2449 | No arity overloading for user definitions |
-| S12.3.7* | 2458 | User definitions shadow system functions — user-first, module-lexical, warned |
-| **§S12.4** | 2477 | *Resources* |
-| S12.4.1v3* | 2482 | `open()` is resource acquisition and is `pn`-only |
-| S12.4.2* | 2493 | A resource auto-closes at the end of its enclosing **block**; |
-| S12.4.3* | 2500 | No `defer`, `with`, or `finally` keyword: auto-close is the only user-facing cleanup mechanism; |
-| S12.4.4v4* | 2505 | An `open` block that scopes a transaction commits it on a clean, successful exit, including when a `return`, … |
-| **§S13** | 2523 | *Concurrency* |
-| **§S13.1** | 2528 | *Tasks and workers* |
-| S13.1.1v3 | 2530 | `start` is a builtin `pn`, not a keyword |
-| S13.1.2v2 | 2537 | Calls are **colorless**: `f(x)` synchronously yields the value and may suspend invisibly (`f(x)` ≡ … |
-| S13.1.3v2* | 2542 | Two tiers, one handle vocabulary: tasks (`start(f, [x])`, shared context) and isolated workers (`start(f, … |
-| S13.1.4 | 2548 | The capture rule |
-| S13.1.5 | 2552 | Failures are values; faults are not |
-| **§S13.2** | 2558 | *Messaging* |
-| S13.2.1 | 2560 | Handle = address; |
-| S13.2.2 | 2565 | `send(h, msg)` never blocks and returns `ok^`: a full mailbox is the error value `'mailbox_full'` |
-| S13.2.3 | 2569 | Ordering: per-sender FIFO; |
-| **§S13.3** | 2574 | *Scope and cancellation* |
-| S13.3.1v2 | 2576 | A started handle is a scoped resource owned by the nearest lexical block: normal exit **joins**; |
-| S13.3.2 | 2584 | Cancellation is an error value at park points (`'cancelled'`), unwinding by ordinary `^` propagation with … |
-| **§S13.4** | 2590 | *Determinism* |
-| S13.4.1* | 2592 | Builtin numeric reductions (`sum`, `avg`, `prod`, `variance`, dot, `min`/`max` join) are … |
-| S13.4.2* | 2598 | In stream pipelines, `fn` stages auto-parallelize and are **ordered by default** (a re-sequencing buffer … |
-| **§S14** | 2604 | *Data Processing* |
-| **§S14.1** | 2606 | *For-clause grouping and joins* |
-| S14.1.1v2 | 2608 | `group by KEY [as NAME], … into g` binds, for each group, **every key under its name** and **`g` to the … |
-| S14.1.2v2 | 2615 | Key equality is `==` with numeric-tower coherence (`1` and `1.0` group together); |
-| S14.1.3 | 2628 | Join `on` is restricted to conjunctions of equality tests (non-equi conditions are a compile error pointing … |
-| **§S14.2** | 2634 | *Verbs and windows** |
-| S14.2.1* | 2636 | The verb surface is generic over row-oriented data |
-| S14.2.2* | 2640 | Column references in verb arguments are `~.field` (the pipe current-item reference extended into verb scope; |
-| **§S14.3** | 2645 | *Streams and laziness** |
-| S14.3.1v3* | 2647 | `input()` is eager, `stream()` lazy |
-| S14.3.2* | 2661 | Two stream kinds: value-backed streams are true values (re-forcible, usable in `fn`); |
-| S14.3.3* | 2665 | Handles are stream sources/sinks (`stream(h)`, `send_to(h)`); |
-| S14.3.4* | 2669 | A shell pipeline reports an unexpected failure in any stage at completion |
-| S14.3.5* | 2673 | Per-item pipes on live process stdout consume UTF-8 lines |
-| S14.3.6v2* | 2679 | A list, array or stream of Lambda values piped to an external command supplies its stdin |
-| **§S15** | 2687 | *Metaprogramming* |
-| S15.1 | 2689 | Lambda is homoiconic through elements: the canonical AST is an element tree in the ambient **`lm.` … |
-| S15.2 | 2694 | Element literals are inverted quasiquotation: expression children evaluate (splice); |
-| S15.3* | 2698 | `input(f, 'lambda')` parses Lambda source into the `lm.` AST; |
-| S15.4 | 2704 | `name(item)` is the shadow-proof accessor for intrinsic names (element tag, function name, type name); |
-| **§S16** | 2711 | *Surface Syntax* |
-| **§S16.1** | 2719 | *Whitespace and separation* |
-| S16.1.1* | 2721 | Line breaks carry no meaning |
-| S16.1.2v2* | 2726 | `;` is a **strict separator** between statements |
-| S16.1.3v2* | 2732 | Adjacent statements need **no separator** when the second begins with a token that cannot continue the first, … |
-| **§S16.2** | 2743 | *Line-start classification* |
-| S16.2.1* | 2745 | An **incomplete** expression continues across a line break unconditionally: a trailing operator, an unclosed … |
-| S16.2.2v3* | 2748 | After a **complete** expression, a line-start token that can only continue an expression does continue it: … |
-| S16.2.3v3* | 2754 | After an **open-tail** statement (S16.1.3v2), a line-start **dual-role** token |
-| S16.2.4v3* | 2768 | One carve-out: `.` followed by a step other than a digit |
-| S16.2.5* | 2776 | `return` followed by a line break and a start token returns that value: `return` ⏎ `42` is `return 42` |
-| S16.2.6v2* | 2781 | Handler bodies open on the same line as their introducer: `e ^ { h }`, `e ^ErrorType { h }`, `e or^ { h }` |
-| **§S16.3** | 2788 | *Juxtaposition* |
-| S16.3.1* | 2790 | Juxtaposition **sequences, never combines.** Adjacent expressions are separate statements or content items; |
-| **§S16.4** | 2798 | *Braces* |
-| S16.4.1v4* | 2800 | Interior decides, wherever braces are an expression |
-| S16.4.2v2 | 2815 | Empty `{}` resolves by context, and only where a tie exists |
-| S16.4.3v4* | 2826 | Declaration braces are structural and never read as maps |
-| **§S16.5** | 2854 | *Element scope* |
-| S16.5.1v2* | 2856 | In an exposed element attribute value or bare content expression, `< > <= >=` **are not operators**: `>` … |
-| **§S16.6** | 2870 | *Control forms* |
-| S16.6.1* | 2872 | `if`, `for`, and `while` each have **one node with two spellings**: parenthesized head with any-expression … |
-| S16.6.2* | 2877 | `(` immediately after `if` or `while` **commits** to the parenthesized spelling |
-| S16.6.3* | 2882 | `else` is **optional** in both spellings |
-| S16.6.4* | 2885 | `match` keeps its single braced form: its braces delimit an arm list, not a body, so no parenthesized … |
-| S16.6.5v2* | 2888 | Control capability and call effects are separate |
-| S16.6.6* | 2896 | Control statements require braces |
-| S16.6.7v3* | 2905 | A procedure's body is always the braced statement block, and the arrow is the one anonymous function |
-| S16.6.8v3* | 2922 | An imperative control block is a statement, not a general expression |
-| S16.6.9v2* | 2931 | Branch homogeneity |
-| **§S16.7** | 2942 | *Script top level* |
-| S16.7.1 | 2944 | A script's top level is element content, not a list |
-| S16.7.2v2 | 2952 | Nulls and empty strings are dropped (S2.6.2) |
-| S16.7.3v2 | 2957 | Lists spread and adjacent strings or binaries merge (S2.6.3, S2.6.4) |
-| S16.7.4 | 2960 | A REPL entry echoes its value unless it is declarations only |
-| S16.7.5 | 2967 | A session top level rebinds nothing |
-| S16.7.6 | 2972 | Two session kinds |
-| S16.7.7v2* | 2981 | A script can enter a generative context explicitly |
-| **§S16.8** | 2992 | *Lexical forms* |
-| S16.8.1 | 2994 | `not` is the one logical negation |
-| S16.8.2 | 2998 | `not` binds loose |
-| S16.8.3 | 3001 | Numeric spelling |
-| S16.8.4* | 3005 | No implicit adjacent-literal concatenation |
-| S16.8.5 | 3010 | Unary `+` is kept |
-| S16.8.6v4 | 3013 | `*` is spread; `*` and `...` are two wildcard families, not one |
-| S16.8.7 | 3025 | A single-quoted literal is a symbol, not a string |
-| S16.8.8* | 3029 | The backtick syntax space is reserved and must not be spent otherwise |
-| S16.8.9v2 | 3033 | Computed keys: `[expr]: val` |
-| S16.8.10 | 3046 | Computed element tags: `<[expr] …>` |
-| **§S16.9** | 3056 | *Declarations, elements, paths* |
-| S16.9.1 | 3058 | `pub` is a uniform prefix modifier |
-| S16.9.2* | 3061 | The **`apply;` fused token is retired**: bare `apply` is the keyword statement, disambiguated from … |
-| S16.9.3 | 3064 | `;` has exactly one role language-wide: statement separation |
-| S16.9.4v2* | 3075 | `\.` introduces a path reference in expression position |
-| S16.9.5 | 3080 | `a?: T` marks an optional field |
-| S16.9.6 | 3085 | `.` is the only import separator |
-| S16.9.7 | 3089 | A rest parameter `...` closes a parameter list |
-| S16.9.8 | 3094 | An import path's first token picks one of three roots |
-| **§S16.10** | 3111 | *Keywords as names* |
-| S16.10.1v3* | 3113 | Keywords never name bindings — where they could capture |
-| S16.10.2* | 3145 | Data names admit keywords |
-| S16.10.3* | 3162 | Member steps admit keywords |
-| S16.10.4 | 3167 | A value name must resolve at compile time |
-| **§S17** | 3179 | *System Library* |
-| **§S17.1** | 3184 | *String splitting* |
-| S17.1.1 | 3186 | `split` follows ECMAScript `String.prototype.split` |
-| **§S17.2** | 3205 | *The system-function namespace* |
-| S17.2.1 | 3207 | System functions live at `lambda.sys.*`, and the prelude imports them unqualified |
-| S17.2.2 | 3213 | `lambda.sys.f` is the escape from a shadow |
-| **§S17.3** | 3223 | *Process information* |
-| S17.3.1v2* | 3225 | `~proc.argv` and `sys.proc.self.argv` read the same argument vector |
-| **§S17.4** | 3232 | *String search positions* |
-| S17.4.1 | 3234 | A text search result uses its source's code-point index domain |
-| **§S17.5** | 3240 | *Sized integer conversions* |
-| S17.5.1 | 3242 | Sized integer conversions use the type names as callable constructors |
-| **§S17.6** | 3248 | *String replacement* |
-| S17.6.1 | 3250 | `replace` steps through matches as ECMAScript `String.prototype.replaceAll` does, and inserts its replacement … |
-| **§S17.7** | 3263 | *Letter case* |
-| S17.7.1 | 3265 | Case-insensitive matching folds by Unicode simple case folding |
-| S17.7.2 | 3277 | `lower` and `upper` map by Unicode full case mapping |
-| **§S17.8** | 3285 | *Option maps* |
-| S17.8.1* | 3287 | An option name a system function does not define is a compile-time error where the compiler can see it, and a … |
-| SO1 | 3446 | Sized-lane `div`/`%`: [Number_Model §3.3.2](../vibe/Lambda_Semantics_Number_Model.md) says sized×sized `div` … |
-| SO2 | 3447 | Int v5 §5 details: poison-algebra table ratification; |
-| SO3 | 3448 | The `int?` fourth lane value (`INT_LANE_NULL`) is undocumented in the Int_Type sentinel table; |
-| SO4 | 3449 | Bitwise semantics were ruled (S4.1.2), but the interaction with the retired sparse band in old goldens needs … |
-| SO50 | 3452 | Error-preserving comparison follow-ups: canonical field traversal for key-unordered maps, selection among … |
-| SO5 | 3458 | TE-17 transitivity: does discharging `(int \| error)[]` re-narrow in place, or only by copy? Copy is the safe … |
-| SO6 | 3459 | Lazy/streaming `for` bodies vs typed-lane destinations (boxed-until-proven presumed, undecided); |
-| SO7 | 3460 | TE-5 R5 sticky `any`; |
-| SO8 | 3461 | Should `is` become value-aware? Deliberately undecided (S11.3.1v2 records the intentional asymmetry) |
-| SO9 | 3462 | A surface spelling for `any \ error` (the `!` exclusion operator route is broken |
-| SO10 | 3463 | A deep "does this data contain an error anywhere?" check (`valid(item)`-shaped) |
-| SO13 | 3466 | COW granularity on large documents: node representation for spine-copying, refcount discipline for … |
-| SO14 | 3467 | Nested-mutation ergonomics (`t.nodes[i].value`): path-shaped `var` borrows, `_modify`-style accessors, or … |
-| SO15 | 3468 | Exclusivity granularity endpoint (whole-base vs blessed splitters vs dynamic bookkeeping) |
-| SO16 | 3469 | Close-error routing (double fault): proposed |
-| SO17 | 3470 | Resource-carrying-type containment rules (when a wrapping value is itself resource-typed) |
-| SO18 | 3471 | Snapshot iteration (C4.2d) |
-| SO19 | 3472 | Root and upward-parent navigation are resolved by S10.4.3v2, S10.5.3v2 / PTH10, PTH29: lineage lives in a … |
-| SO39 | 3476 | Node identity (S5.1.4v2): which operations preserve an identity (a COW detach and an in-place `var` write are … |
-| SO42 | 3483 | Instance type alteration (S2.1.5): the surface spelling, which declared fields must be satisfiable from the … |
-| SO43 | 3487 | Type alteration |
-| SO41 | 3490 | Cross-reference form for document graphs under S9.1.5v2: an identity or key stored as data and resolved … |
-| SO20 | 3496 | O-D covers cross-isolate lifetime for shared graph Items (promote-on-share recommended) |
-| SO21 | 3497 | `select` surface syntax; |
-| SO22 | 3498 | Deferred opt-ins: blocking send, true selective receive, `unordered` streams, CPU-bound cancellation … |
-| SO23 | 3501 | PD4 join column-collision suffixes; |
-| SO24 | 3502 | PD12 sub-items: `on error` resume semantics (abort vs skip-record), handler scoping over multiple forced … |
-| SO25 | 3503 | Deferred group-by vocabulary: `having`-style filter, post-group `let`, extended aggregates, … |
-| SO26 | 3506 | RF6 mutator convention: updated-owner vs unit; |
-| SO52 | 3507 | Which additional operations map to each effect, and what cache scope and invalidation govern resource input? … |
-| SO27 | 3508 | Whether debug logging inside `fn` is a permitted non-observable effect |
-| SO44 | 3509 | Binder depth on function values: whether a binder (S11.4.8v2) over a function value selects its full … |
-| SO29 | 3514 | General file write/append syntax beyond the live stdout sink in S10.1.4v2 (C6a: `into`/`onto` candidates); |
-| SO31 | 3515 | The `<file>` element shape (name/size/mime, content as child) |
-| SO32 | 3516 | Match extensions: pipe-context shorthand, string-pattern capture binding in arms, range patterns |
-| SO33 | 3517 | A10 residue: the aspirational generics text, `as` assertion semantics, and open-vs-closed map matching in … |
-| SO34 | 3518 | `emit()` vs `send()` |
-| SO47 | 3519 | Whether an empty literal needle matches at every code-point boundary |
-| SO51 | 3521 | Local imperative control in comprehensions: mutation of a containing `fn` local across iterations, … |
-| SO35 | 3528 | A dedicated formal syntax document: S16 parks the surface-syntax rulings here because syntax and semantics … |
-| SO38 | 3529 | Whether `\|:` over a **map** should keep the surviving keys (yielding a map) rather than dropping them … |
-| SO36 | 3535 | Whether a `pn` call may appear nested inside an expression (`(pn_func(), 123)`, `if (exists(path)) …`), or … |
-| SO45 | 3544 | Whether a function type takes a suffix directly: `fn?`, `fn (x: int)?`, `fn ()[]` |
-| SO46 | 3554 | How an element pattern spells *content must be empty* |
-| SO48 | 3555 | PDF file content: remaining object kinds, decimal encoding, virtual source containers, direct array/scalar … |
+| S11.5.5 | 2264 | `binary_decode_at(bytes, A, offset)` decodes a buffer record at a nonnegative integer byte offset in the … |
+| **§S12** | 2277 | *Functions, Effects, Resources* |
+| **§S12.1** | 2279 | *Purity and effect bounds* |
+| S12.1.1v5* | 2281 | `fn` is pure and deterministic under any schedule |
+| S12.1.2v3* | 2295 | Local imperative control is admitted in `fn` and `pn` |
+| S12.1.3v6* | 2314 | A `view` or `edit` template may have a `function` body |
+| S12.1.4v7* | 2330 | A `function` combines its own generative effects with the effects of its polymorphic arguments |
+| S12.1.5v2 | 2356 | Presentation authority by state tier |
+| S12.1.6v3* | 2370 | A procedure can declare an upper bound on its effects |
+| **§S12.2** | 2385 | *Assignment* |
+| S12.2.1v3* | 2387 | `let` bindings and parameters are immutable; |
+| S12.2.2 | 2396 | Element mutation is defined on both faces: `elem.attr = v` as map-field assignment; |
+| **§S12.3** | 2400 | *The call contract* |
+| S12.3.1 | 2402 | A function has at most **16 source-language argument slots** (a rest collector consumes one); |
+| S12.3.2 | 2406 | Two dynamic-call restrictions are deliberate: a dynamic call with named arguments is rejected, and a dynamic … |
+| S12.3.3v2* | 2409 | Member access is resolution, not membership |
+| S12.3.4v2* | 2431 | `call(f, args)` is the dynamic-application form |
+| S12.3.5v2 | 2444 | Spread splices into containers, never into an argument list; the spelling follows the container's shape |
+| S12.3.6 | 2459 | No arity overloading for user definitions |
+| S12.3.7* | 2468 | User definitions shadow system functions — user-first, module-lexical, warned |
+| **§S12.4** | 2487 | *Resources* |
+| S12.4.1v3* | 2492 | `open()` is resource acquisition and is `pn`-only |
+| S12.4.2* | 2503 | A resource auto-closes at the end of its enclosing **block**; |
+| S12.4.3* | 2510 | No `defer`, `with`, or `finally` keyword: auto-close is the only user-facing cleanup mechanism; |
+| S12.4.4v4* | 2515 | An `open` block that scopes a transaction commits it on a clean, successful exit, including when a `return`, … |
+| **§S13** | 2533 | *Concurrency* |
+| **§S13.1** | 2538 | *Tasks and workers* |
+| S13.1.1v3 | 2540 | `start` is a builtin `pn`, not a keyword |
+| S13.1.2v2 | 2547 | Calls are **colorless**: `f(x)` synchronously yields the value and may suspend invisibly (`f(x)` ≡ … |
+| S13.1.3v2* | 2552 | Two tiers, one handle vocabulary: tasks (`start(f, [x])`, shared context) and isolated workers (`start(f, … |
+| S13.1.4 | 2558 | The capture rule |
+| S13.1.5 | 2562 | Failures are values; faults are not |
+| **§S13.2** | 2568 | *Messaging* |
+| S13.2.1 | 2570 | Handle = address; |
+| S13.2.2 | 2575 | `send(h, msg)` never blocks and returns `ok^`: a full mailbox is the error value `'mailbox_full'` |
+| S13.2.3 | 2579 | Ordering: per-sender FIFO; |
+| **§S13.3** | 2584 | *Scope and cancellation* |
+| S13.3.1v2 | 2586 | A started handle is a scoped resource owned by the nearest lexical block: normal exit **joins**; |
+| S13.3.2 | 2594 | Cancellation is an error value at park points (`'cancelled'`), unwinding by ordinary `^` propagation with … |
+| **§S13.4** | 2600 | *Determinism* |
+| S13.4.1* | 2602 | Builtin numeric reductions (`sum`, `avg`, `prod`, `variance`, dot, `min`/`max` join) are … |
+| S13.4.2* | 2608 | In stream pipelines, `fn` stages auto-parallelize and are **ordered by default** (a re-sequencing buffer … |
+| **§S14** | 2614 | *Data Processing* |
+| **§S14.1** | 2616 | *For-clause grouping and joins* |
+| S14.1.1v2 | 2618 | `group by KEY [as NAME], … into g` binds, for each group, **every key under its name** and **`g` to the … |
+| S14.1.2v2 | 2625 | Key equality is `==` with numeric-tower coherence (`1` and `1.0` group together); |
+| S14.1.3 | 2638 | Join `on` is restricted to conjunctions of equality tests (non-equi conditions are a compile error pointing … |
+| **§S14.2** | 2644 | *Verbs and windows** |
+| S14.2.1* | 2646 | The verb surface is generic over row-oriented data |
+| S14.2.2* | 2650 | Column references in verb arguments are `~.field` (the pipe current-item reference extended into verb scope; |
+| **§S14.3** | 2655 | *Streams and laziness** |
+| S14.3.1v3* | 2657 | `input()` is eager, `stream()` lazy |
+| S14.3.2* | 2671 | Two stream kinds: value-backed streams are true values (re-forcible, usable in `fn`); |
+| S14.3.3* | 2675 | Handles are stream sources/sinks (`stream(h)`, `send_to(h)`); |
+| S14.3.4* | 2679 | A shell pipeline reports an unexpected failure in any stage at completion |
+| S14.3.5* | 2683 | Per-item pipes on live process stdout consume UTF-8 lines |
+| S14.3.6v2* | 2689 | A list, array or stream of Lambda values piped to an external command supplies its stdin |
+| **§S15** | 2697 | *Metaprogramming* |
+| S15.1 | 2699 | Lambda is homoiconic through elements: the canonical AST is an element tree in the ambient **`lm.` … |
+| S15.2 | 2704 | Element literals are inverted quasiquotation: expression children evaluate (splice); |
+| S15.3* | 2708 | `input(f, 'lambda')` parses Lambda source into the `lm.` AST; |
+| S15.4 | 2714 | `name(item)` is the shadow-proof accessor for intrinsic names (element tag, function name, type name); |
+| **§S16** | 2721 | *Surface Syntax* |
+| **§S16.1** | 2729 | *Whitespace and separation* |
+| S16.1.1* | 2731 | Line breaks carry no meaning |
+| S16.1.2v2* | 2736 | `;` is a **strict separator** between statements |
+| S16.1.3v2* | 2742 | Adjacent statements need **no separator** when the second begins with a token that cannot continue the first, … |
+| **§S16.2** | 2753 | *Line-start classification* |
+| S16.2.1* | 2755 | An **incomplete** expression continues across a line break unconditionally: a trailing operator, an unclosed … |
+| S16.2.2v3* | 2758 | After a **complete** expression, a line-start token that can only continue an expression does continue it: … |
+| S16.2.3v3* | 2764 | After an **open-tail** statement (S16.1.3v2), a line-start **dual-role** token |
+| S16.2.4v3* | 2778 | One carve-out: `.` followed by a step other than a digit |
+| S16.2.5* | 2786 | `return` followed by a line break and a start token returns that value: `return` ⏎ `42` is `return 42` |
+| S16.2.6v2* | 2791 | Handler bodies open on the same line as their introducer: `e ^ { h }`, `e ^ErrorType { h }`, `e or^ { h }` |
+| **§S16.3** | 2798 | *Juxtaposition* |
+| S16.3.1* | 2800 | Juxtaposition **sequences, never combines.** Adjacent expressions are separate statements or content items; |
+| **§S16.4** | 2808 | *Braces* |
+| S16.4.1v4* | 2810 | Interior decides, wherever braces are an expression |
+| S16.4.2v2 | 2825 | Empty `{}` resolves by context, and only where a tie exists |
+| S16.4.3v4* | 2836 | Declaration braces are structural and never read as maps |
+| **§S16.5** | 2864 | *Element scope* |
+| S16.5.1v2* | 2866 | In an exposed element attribute value or bare content expression, `< > <= >=` **are not operators**: `>` … |
+| **§S16.6** | 2880 | *Control forms* |
+| S16.6.1* | 2882 | `if`, `for`, and `while` each have **one node with two spellings**: parenthesized head with any-expression … |
+| S16.6.2* | 2887 | `(` immediately after `if` or `while` **commits** to the parenthesized spelling |
+| S16.6.3* | 2892 | `else` is **optional** in both spellings |
+| S16.6.4* | 2895 | `match` keeps its single braced form: its braces delimit an arm list, not a body, so no parenthesized … |
+| S16.6.5v2* | 2898 | Control capability and call effects are separate |
+| S16.6.6* | 2906 | Control statements require braces |
+| S16.6.7v3* | 2915 | A procedure's body is always the braced statement block, and the arrow is the one anonymous function |
+| S16.6.8v3* | 2932 | An imperative control block is a statement, not a general expression |
+| S16.6.9v2* | 2941 | Branch homogeneity |
+| **§S16.7** | 2952 | *Script top level* |
+| S16.7.1 | 2954 | A script's top level is element content, not a list |
+| S16.7.2v2 | 2962 | Nulls and empty strings are dropped (S2.6.2) |
+| S16.7.3v2 | 2967 | Lists spread and adjacent strings or binaries merge (S2.6.3, S2.6.4) |
+| S16.7.4 | 2970 | A REPL entry echoes its value unless it is declarations only |
+| S16.7.5 | 2977 | A session top level rebinds nothing |
+| S16.7.6 | 2982 | Two session kinds |
+| S16.7.7v2* | 2991 | A script can enter a generative context explicitly |
+| **§S16.8** | 3002 | *Lexical forms* |
+| S16.8.1 | 3004 | `not` is the one logical negation |
+| S16.8.2 | 3008 | `not` binds loose |
+| S16.8.3 | 3011 | Numeric spelling |
+| S16.8.4* | 3015 | No implicit adjacent-literal concatenation |
+| S16.8.5 | 3020 | Unary `+` is kept |
+| S16.8.6v4 | 3023 | `*` is spread; `*` and `...` are two wildcard families, not one |
+| S16.8.7 | 3035 | A single-quoted literal is a symbol, not a string |
+| S16.8.8* | 3039 | The backtick syntax space is reserved and must not be spent otherwise |
+| S16.8.9v2 | 3043 | Computed keys: `[expr]: val` |
+| S16.8.10 | 3056 | Computed element tags: `<[expr] …>` |
+| **§S16.9** | 3066 | *Declarations, elements, paths* |
+| S16.9.1 | 3068 | `pub` is a uniform prefix modifier |
+| S16.9.2* | 3071 | The **`apply;` fused token is retired**: bare `apply` is the keyword statement, disambiguated from … |
+| S16.9.3 | 3074 | `;` has exactly one role language-wide: statement separation |
+| S16.9.4v2* | 3085 | `\.` introduces a path reference in expression position |
+| S16.9.5 | 3090 | `a?: T` marks an optional field |
+| S16.9.6 | 3095 | `.` is the only import separator |
+| S16.9.7 | 3099 | A rest parameter `...` closes a parameter list |
+| S16.9.8 | 3104 | An import path's first token picks one of three roots |
+| **§S16.10** | 3121 | *Keywords as names* |
+| S16.10.1v3* | 3123 | Keywords never name bindings — where they could capture |
+| S16.10.2* | 3155 | Data names admit keywords |
+| S16.10.3* | 3172 | Member steps admit keywords |
+| S16.10.4 | 3177 | A value name must resolve at compile time |
+| **§S17** | 3189 | *System Library* |
+| **§S17.1** | 3194 | *String splitting* |
+| S17.1.1 | 3196 | `split` follows ECMAScript `String.prototype.split` |
+| **§S17.2** | 3215 | *The system-function namespace* |
+| S17.2.1 | 3217 | System functions live at `lambda.sys.*`, and the prelude imports them unqualified |
+| S17.2.2 | 3223 | `lambda.sys.f` is the escape from a shadow |
+| **§S17.3** | 3233 | *Process information* |
+| S17.3.1v2* | 3235 | `~proc.argv` and `sys.proc.self.argv` read the same argument vector |
+| **§S17.4** | 3242 | *String search positions* |
+| S17.4.1 | 3244 | A text search result uses its source's code-point index domain |
+| **§S17.5** | 3250 | *Sized integer conversions* |
+| S17.5.1 | 3252 | Sized integer conversions use the type names as callable constructors |
+| **§S17.6** | 3258 | *String replacement* |
+| S17.6.1 | 3260 | `replace` steps through matches as ECMAScript `String.prototype.replaceAll` does, and inserts its replacement … |
+| **§S17.7** | 3273 | *Letter case* |
+| S17.7.1 | 3275 | Case-insensitive matching folds by Unicode simple case folding |
+| S17.7.2 | 3287 | `lower` and `upper` map by Unicode full case mapping |
+| **§S17.8** | 3295 | *Option maps* |
+| S17.8.1* | 3297 | An option name a system function does not define is a compile-time error where the compiler can see it, and a … |
+| SO1 | 3457 | Sized-lane `div`/`%`: [Number_Model §3.3.2](../vibe/Lambda_Semantics_Number_Model.md) says sized×sized `div` … |
+| SO2 | 3458 | Int v5 §5 details: poison-algebra table ratification; |
+| SO3 | 3459 | The `int?` fourth lane value (`INT_LANE_NULL`) is undocumented in the Int_Type sentinel table; |
+| SO4 | 3460 | Bitwise semantics were ruled (S4.1.2), but the interaction with the retired sparse band in old goldens needs … |
+| SO50 | 3463 | Error-preserving comparison follow-ups: canonical field traversal for key-unordered maps, selection among … |
+| SO5 | 3469 | TE-17 transitivity: does discharging `(int \| error)[]` re-narrow in place, or only by copy? Copy is the safe … |
+| SO6 | 3470 | Lazy/streaming `for` bodies vs typed-lane destinations (boxed-until-proven presumed, undecided); |
+| SO7 | 3471 | TE-5 R5 sticky `any`; |
+| SO8 | 3472 | Should `is` become value-aware? Deliberately undecided (S11.3.1v2 records the intentional asymmetry) |
+| SO9 | 3473 | A surface spelling for `any \ error` (the `!` exclusion operator route is broken |
+| SO10 | 3474 | A deep "does this data contain an error anywhere?" check (`valid(item)`-shaped) |
+| SO13 | 3477 | COW granularity on large documents: node representation for spine-copying, refcount discipline for … |
+| SO14 | 3478 | Nested-mutation ergonomics (`t.nodes[i].value`): path-shaped `var` borrows, `_modify`-style accessors, or … |
+| SO15 | 3479 | Exclusivity granularity endpoint (whole-base vs blessed splitters vs dynamic bookkeeping) |
+| SO16 | 3480 | Close-error routing (double fault): proposed |
+| SO17 | 3481 | Resource-carrying-type containment rules (when a wrapping value is itself resource-typed) |
+| SO18 | 3482 | Snapshot iteration (C4.2d) |
+| SO19 | 3483 | Root and upward-parent navigation are resolved by S10.4.3v2, S10.5.3v2 / PTH10, PTH29: lineage lives in a … |
+| SO39 | 3487 | Node identity (S5.1.4v2): which operations preserve an identity (a COW detach and an in-place `var` write are … |
+| SO42 | 3494 | Instance type alteration (S2.1.5): the surface spelling, which declared fields must be satisfiable from the … |
+| SO43 | 3498 | Type alteration |
+| SO41 | 3501 | Cross-reference form for document graphs under S9.1.5v2: an identity or key stored as data and resolved … |
+| SO20 | 3507 | O-D covers cross-isolate lifetime for shared graph Items (promote-on-share recommended) |
+| SO21 | 3508 | `select` surface syntax; |
+| SO22 | 3509 | Deferred opt-ins: blocking send, true selective receive, `unordered` streams, CPU-bound cancellation … |
+| SO23 | 3512 | PD4 join column-collision suffixes; |
+| SO24 | 3513 | PD12 sub-items: `on error` resume semantics (abort vs skip-record), handler scoping over multiple forced … |
+| SO25 | 3514 | Deferred group-by vocabulary: `having`-style filter, post-group `let`, extended aggregates, … |
+| SO26 | 3517 | RF6 mutator convention: updated-owner vs unit; |
+| SO52 | 3518 | Which additional operations map to each effect, and what cache scope and invalidation govern resource input? … |
+| SO27 | 3519 | Whether debug logging inside `fn` is a permitted non-observable effect |
+| SO44 | 3520 | Binder depth on function values: whether a binder (S11.4.8v2) over a function value selects its full … |
+| SO29 | 3525 | General file write/append syntax beyond the live stdout sink in S10.1.4v2 (C6a: `into`/`onto` candidates); |
+| SO31 | 3526 | The `<file>` element shape (name/size/mime, content as child) |
+| SO32 | 3527 | Match extensions: pipe-context shorthand, string-pattern capture binding in arms, range patterns |
+| SO33 | 3528 | A10 residue: the aspirational generics text, `as` assertion semantics, and open-vs-closed map matching in … |
+| SO34 | 3529 | `emit()` vs `send()` |
+| SO47 | 3530 | Whether an empty literal needle matches at every code-point boundary |
+| SO51 | 3532 | Local imperative control in comprehensions: mutation of a containing `fn` local across iterations, … |
+| SO35 | 3539 | A dedicated formal syntax document: S16 parks the surface-syntax rulings here because syntax and semantics … |
+| SO38 | 3540 | Whether `\|:` over a **map** should keep the surviving keys (yielding a map) rather than dropping them … |
+| SO36 | 3546 | Whether a `pn` call may appear nested inside an expression (`(pn_func(), 123)`, `if (exists(path)) …`), or … |
+| SO45 | 3555 | Whether a function type takes a suffix directly: `fn?`, `fn (x: int)?`, `fn ()[]` |
+| SO46 | 3565 | How an element pattern spells *content must be empty* |
+| SO48 | 3566 | PDF file content: remaining object kinds, decimal encoding, virtual source containers, direct array/scalar … |
 
-## Design — [`Lambda_Formal_Design.md`](Lambda_Formal_Design.md) v75.0.0 (2027-01-01)
+## Design — [`Lambda_Formal_Design.md`](Lambda_Formal_Design.md) v75.1.0 (2027-01-01)
 
 | ID | Line | Title |
 |---|---|---|
@@ -615,217 +616,218 @@ in full — including lines too long for a viewer — run
 | **§D4.4** | 645 | *Binary schemas* |
 | D4.4.1* | 647 | Binary schemas compile to immutable descriptors |
 | D4.4.2* | 655 | A native schema view can be made invalid |
-| **§D5** | 664 | *Memory* |
-| **§D5.1** | 666 | *Tiers and mechanisms* |
-| D5.1.1 | 668 | There are four content tiers |
-| D5.1.2 | 674 | Static Mark data is born shared and immortal |
-| D5.1.3 | 679 | Input data is outside GC rooting |
-| D5.1.4* | 682 | There are four allocation mechanisms |
-| D5.1.5* | 695 | Select the mechanism by lifetime |
-| **§D5.2** | 703 | *Memory contexts* |
-| D5.2.1 | 705 | `MemContext` owns every allocator |
-| D5.2.2 | 713 | Documents get attribution; some also get reclamation |
-| D5.2.3* | 719 | A shared allocator has a reference count |
-| D5.2.4* | 725 | Allocation tracking is a diagnostic |
-| D5.2.5 | 732 | A pool can own an external resource through a cleanup |
-| **§D5.3** | 739 | *Garbage collection* |
-| D5.3.1 | 741 | The collector is a non-moving, two-zone mark-and-sweep |
-| D5.3.2 | 748 | Closures and virtual maps are traced precisely |
-| D5.3.3 | 752 | A null-typed shape lane is traced as a possible pointer |
-| **§D5.4** | 759 | *Copy-on-write* |
-| D5.4.1 | 761 | COW uses one shared bit |
-| D5.4.2 | 767 | A COW copy is one level |
-| D5.4.3* | 772 | Copy paths stay rooted |
-| D5.4.4* | 775 | A place handle can borrow its place |
-| D5.4.5 | 790 | A place copy is share-marked if its place can change |
-| D5.4.6 | 802 | A `var` argument uses a caller-owned home |
-| **§D5.5** | 810 | *The Radiant seam* |
-| D5.5.1 | 812 | One substrate, two policies |
-| D5.5.2* | 819 | Radiant never keeps a GC pointer |
-| D5.5.3 | 825 | DOM construction copies; presentation retains |
-| **§D5.6** | 834 | *Name identity* |
-| D5.6.1 | 836 | A `NameId` is property identity |
-| D5.6.2 | 845 | Evolve the NamePool; do not replace it |
-| **§D5.7** | 853 | *Const pool and MarkPack* |
-| D5.7.1* | 855 | One binary encoding has four users |
-| D5.7.2* | 861 | Sealing appends; stream bytes never change |
-| **§D6** | 868 | *Execution State* |
-| **§D6.1** | 870 | *Stacks* |
-| D6.1.1v3 | 872 | Three stack mechanisms have different owners |
-| D6.1.2 | 889 | Frames are static |
-| D6.1.3 | 894 | Only upward flows and outliving stores re-home a value |
-| D6.1.4 | 898 | Cleanup runs before the watermarks are restored |
-| **§D6.2** | 903 | *Scalar homes and wide returns* |
-| D6.2.1* | 905 | Wide returns use a companion lane |
-| D6.2.2 | 918 | A scalar home is a payload word owned by a destination |
-| D6.2.3* | 926 | Watermark ownership selects the wide-return path |
-| **§D6.3** | 937 | *GC rooting* |
-| D6.3.1 | 939 | Generated code uses safepoint-current canonical slots |
-| D6.3.2 | 944 | A collection starts only in a `MAY_GC` call |
-| D6.3.3 | 948 | Native helpers root through slot-backed frames |
-| D6.3.4 | 955 | The representation class decides rootability |
-| D6.3.5 | 961 | Arguments use a fixed frame suffix |
-| D6.3.6 | 966 | Recovery frames form one chain per activation |
-| **§D6.4** | 974 | *Context and globals* |
-| D6.4.1 | 976 | One `EvalContext` per isolate and one TLS root |
-| D6.4.2 | 981 | Context state lives in opaque capsules |
-| D6.4.3 | 986 | No context value is at a fixed address in code |
-| D6.4.4 | 991 | Registries are frozen; hot paths stay lock-free |
-| **§D7** | 999 | *Functions and Calls* |
-| **§D7.1** | 1001 | *The effect color* |
-| D7.1.1v4* | 1003 | Every callable boundary carries its effect contract |
-| D7.1.2* | 1016 | The bit is load-bearing |
-| D7.1.3* | 1030 | Other effects are separate facts that fail closed |
-| **§D7.2** | 1036 | *Function values and closures* |
-| D7.2.1 | 1038 | A function value has a definition-site identity |
-| D7.2.2 | 1044 | Dynamic calls use per-callee entries |
-| D7.2.3* | 1055 | Closures respect capture permissions |
-| D7.2.4 | 1064 | A closure environment is traced precisely and stays boxed |
-| **§D7.3** | 1069 | *Dual-function compiling* |
-| D7.3.1* | 1071 | A boxed boundary plus a bounded set of raw variants |
-| D7.3.2 | 1082 | The check lives in the callee |
-| D7.3.3 | 1088 | Correctness is relative to the source |
-| D7.3.4* | 1093 | Visibility decides which entries exist |
-| D7.3.5 | 1103 | One numeric admission rule |
-| **§D7.4** | 1108 | *Dispatch and the call ABI* |
-| D7.4.1 | 1110 | No inline caches |
-| D7.4.2* | 1119 | Direct calls pass ABI operands |
-| D7.4.3* | 1123 | Every guest helper uses an explicit completion ABI |
-| **§D7.5** | 1135 | *Concurrency* |
-| D7.5.1 | 1137 | One scheduler per context |
-| D7.5.2* | 1142 | Workers are share-nothing isolates |
-| D7.5.3 | 1148 | A fault stays in one thread and one stack |
-| **§D7.6** | 1154 | *System built-ins* |
-| D7.6.1 | 1156 | Public sys funcs return boxed Items |
-| D7.6.2 | 1162 | Raw helpers are only for adapters |
-| D7.6.3* | 1168 | A native procedure can take `var` parameters |
-| D7.6.4* | 1180 | A native procedure writes through its home in a fixed order |
-| D7.6.5* | 1196 | A native function can declare that it only reads its arguments |
-| **§D8** | 1208 | *Compilation and Execution Tiers* |
-| **§D8.1** | 1210 | *Front ends* |
-| D8.1.1 | 1212 | First-party C parsers are the production front ends |
-| **§D8.2** | 1224 | *The unified AST* |
-| D8.2.1* | 1226 | Language is a property of the compilation unit |
-| D8.2.2* | 1231 | Keep syntax variance as fields; never rewrite the tree |
-| D8.2.3* | 1238 | Extract the common core after convergence |
-| D8.2.4* | 1241 | One indexed compilation unit |
-| D8.2.5* | 1247 | One typed pass manager; facts live on the AST |
-| D8.2.6* | 1256 | Lowering is driven by demand |
-| **§D8.3** | 1265 | *Lambda execution tiers* |
-| D8.3.1v3* | 1267 | The AST interpreter is the baseline tier |
-| D8.3.2* | 1277 | Only hit counters trigger promotion; a handoff is one way |
-| D8.3.3* | 1287 | Promoted code enters through the boxed wrapper |
-| D8.3.4* | 1295 | Background compilation publishes only at safe points |
-| D8.3.5 | 1304 | Static import prebuild is a shared keyed-future service |
-| D8.3.6 | 1314 | The REPL is one persistent T0 session |
-| **§D8.4** | 1323 | *LambdaJS execution tiers* |
-| D8.4.1* | 1325 | One runtime, separate semantic walkers |
-| D8.4.2* | 1333 | AUTO starts in the AST; MVP-Lmd is the MIR engine |
-| D8.4.3 | 1342 | Dynamic source always runs in the AST interpreter |
-| D8.4.4 | 1350 | All tiers share one JavaScript semantic contract |
-| D8.4.5* | 1361 | JS promotion has closed admission and keeps callable identity |
-| D8.4.6 | 1371 | JavaScript modules use the shared module registry |
-| **§D8.5** | 1380 | *Caches* |
-| D8.5.1* | 1382 | The L1 script cache is in-process |
-| D8.5.2* | 1394 | A disk cache stores a code image with a relocation journal |
-| D8.5.3* | 1400 | Every cache entry is born verified |
-| **§D8.6** | 1409 | *Emission testing* |
-| D8.6.1 | 1411 | The emission ratchet has 0% slack |
-| D8.6.2 | 1417 | One artifact contract |
-| D8.6.3 | 1421 | Dynamic oracles verify liveness |
-| D8.6.4* | 1426 | The unified-AST consolidation has hard exit ratchets |
-| **§D9** | 1437 | *Build, Modules and Packages* |
-| **§D9.1** | 1443 | *Build layering* |
-| D9.1.1v4* | 1445 | Input, Radiant and Lambda have separate owners |
-| D9.1.2v2* | 1455 | The input service owns resource acquisition |
-| D9.1.3v2* | 1461 | Provider ownership beats include ownership |
-| D9.1.4v2* | 1465 | The input project owns the Mark API |
-| D9.1.5* | 1469 | GNU Make and Premake define the project build pipeline |
-| **§D9.2** | 1476 | *Build profiles* |
-| D9.2.1v2* | 1478 | Headless has three profiles |
-| D9.2.2 | 1486 | `lambda-cli` is the runtime-only host |
-| D9.2.3 | 1492 | `lambda-wasm` is the browser evaluation profile |
-| **§D9.3** | 1503 | *Script packages* |
-| D9.3.1 | 1505 | A package is the compilation unit |
-| D9.3.2 | 1511 | Imports bind boxed entries; initialization is a transaction |
-| D9.3.3 | 1516 | Packages are cached in-process and distributed as source |
-| D9.3.4 | 1519 | `lambda.*` is the one root for shipped code |
-| D9.3.5 | 1534 | One import resolver serves every caller |
-| D9.3.6v2* | 1541 | Lambda packages and demo runtime paths must not use LambdaJS |
-| **§D9.4** | 1545 | *Jube modules* |
-| D9.4.1 | 1547 | The core is closed; everything else is a module |
-| D9.4.2 | 1553 | Modules are verified, negotiated and transactional |
-| D9.4.3 | 1560 | There is one strict host-API tier |
-| D9.4.4 | 1566 | No module links another |
-| D9.4.5v2 | 1570 | Each supported surface has a conformance gate in CI |
-| D9.4.6* | 1575 | The host exports only an allowlist |
-| **§D9.5** | 1583 | *Jube data and async contracts* |
-| D9.5.1 | 1585 | Items cross; host structs use virtual carriers |
-| D9.5.2 | 1593 | Modules are shielded from the async substrate |
-| D9.5.3* | 1601 | Guest hosting crosses no core types |
-| D9.5.4 | 1610 | Declared interfaces are the only host-object protocol |
-| D9.5.5* | 1617 | Three virtual carriers mirror the container taxonomy |
-| D9.5.6v2* | 1627 | Lambda and Radiant meet through explicit contracts |
-| **§D10** | 1634 | *Documents and Shipped Packages* |
-| **§D10.1** | 1636 | *Document formats* |
-| D10.1.1 | 1638 | `.mark` is the one Mark file extension |
-| D10.1.2 | 1644 | An explicit format overrides the filename |
-| D10.1.3 | 1648 | A domain document in Mark syntax has its own format |
-| D10.1.4 | 1655 | XHTML uses XML syntax and gives the HTML element tree |
-| D10.1.5 | 1664 | SVG always uses HTML5 SVG parsing |
-| D10.1.6 | 1670 | SVG export serializes the current DOM |
-| D10.1.7* | 1675 | An animation snapshot uses the virtual-timer frame |
-| D10.1.8* | 1682 | A file node loads on demand |
-| D10.1.9 | 1688 | CSS input normalizes supported WebKit box declarations |
-| D10.1.10 | 1693 | An explicit CSS requirement governs CSS behavior |
-| D10.1.11v2* | 1698 | Scene3D is a format-independent authoring language |
-| **§D10.2** | 1706 | *Document packages* |
-| D10.2.1* | 1708 | The DOM behavior package owns the editing policy |
-| D10.2.2v2* | 1718 | LaTeX is read by TeX expansion, never by TeX typesetting |
-| D10.2.3* | 1734 | Document math keeps the layout policy of its notation |
-| D10.2.4 | 1741 | Bundled fonts are shared resources |
-| D10.2.5* | 1745 | Graphical document editing keeps isolated errors read-only |
-| D10.2.6v2 | 1753 | Text editing admits correctly encoded text |
-| **§D11** | 1760 | *Security and Capabilities* |
-| **§D11.1** | 1765 | *Trust and IO* |
-| D11.1.1* | 1767 | There are three trust tiers |
-| D11.1.2* | 1775 | One central IO API is the only IO door |
-| **§D11.2** | 1781 | *Apps and scripts* |
-| D11.2.1* | 1783 | Apps and scripts run inside an admitted root |
-| D11.2.2* | 1792 | Create freely; overwrite only with approval |
-| D11.2.3* | 1800 | The trusted host owns the grant settings |
-| D11.2.4* | 1808 | Network access is denied by default; updates are a host service |
-| D11.2.5* | 1817 | Uninstall keeps private app data |
-| **§D11.3** | 1823 | *Media capabilities* |
-| D11.3.1* | 1825 | Audible output depends on the document origin |
-| D11.3.2* | 1837 | The microphone needs explicit acquisition and separate grants |
-| DO1 | 1930 | Nullable-lane residue: boxed fallback for `any`, `number` and unions; |
-| DO2 | 1934 | Scalar-home audits: result-bearing dispatch helpers, resume-slot reads, exception-peek rematerialization, the … |
-| DO3 | 1937 | Boxing: do union parameters stay boxed? Does the return type take part in unboxed-call selection? What is the … |
-| DO4 | 1939 | `MirValue`: its size (measure first), and whether the planned occurrence source replaces the actual-rep … |
-| DO25 | 1942 | Node identity (D3.1.3, S5.1.4v2): where the identity lives, the universal ID form, which operations copy it, … |
-| DO27 | 1945 | Instance type alteration (S2.1.5): can reconstruction reuse the old buffer, and how are extra fields carried? … |
-| DO28 | 1947 | Tier carrier divergence for annotated module bindings: one carrier for each declared contract at the shared … |
-| DO31 | 1950 | Can an object declaration also name an element tag, and how do the tags of a hierarchy relate? [D3.1.1] |
-| DO32 | 1952 | Virtual PDF output: wider pure-producer demand, retained-child representation (SO48), remaining object … |
-| DO5 | 1957 | Numeric GC fallback: bring the per-boundary inventory to zero, then delete the scalar heap |
-| DO6 | 1960 | Side-root slot metadata (boxed Item versus raw pointer), needed only for a moving collector; |
-| DO7 | 1963 | Stack maps (kept in view): the only route to zero rooting cost in the mutator; |
-| DO8 | 1966 | COW counts: a saturating count waits for live-corpus counters |
-| DO9 | 1968 | Memory Context stage 2, including MIR code-page bytes; |
-| DO10 | 1970 | Stack-frame checks: concat without tail-payload rebase; |
-| DO24 | 1973 | Can a compiler-generated wide temporary be live across a loop back edge under the D6.2.3 reclaim? The emitter … |
-| DO11 | 1978 | Dual functions: promotion-aware numeric inference, guard-failure counters, lazy generation of cold boxed … |
-| DO12 | 1981 | MIR cache: GC-root registry reset under L1, thunk identity under lazy generation, a growth bound for the name … |
-| DO13 | 1983 | Emission testing: guest-transpiler scope, the MT6 coupling spike, a clean zero-root-elision fixture, and the … |
-| DO14 | 1986 | Unified AST: the "views" variance tier (adopt only when a shared pass needs it) |
-| DO29 | 1988 | Typed `var` rebinding: arbitrary places, async rebinding, and a scalar-lane binding passed to an untyped … |
-| DO33 | 1990 | Interpreter tier breadth (D8.3.2): satellite budgets under MT7, cross-context promotion cells, loops outside … |
-| DO16 | 1996 | Name identity: the dynamic-intern growth bound, the pooled-flag audit, GOT rebuild on L1 hits, mapped-backing … |
-| DO17 | 1999 | Const pool: decimal sharing, datetime packing, cross-module literal dedup, mapped-leaf page retention, the … |
-| DO18 | 2002 | Sys-func registry: the public mutation convention, the public result of `splice`, and the confirmed ArrayNum … |
-| DO19 | 2004 | Jube: the globals allowlist audit, the WPT harness, the data-pack design, `dynamic_lookup` retirement, the … |
-| DO20 | 2008 | Cross-isolate lifetime for shared graph Items (promote-on-share is recommended) |
-| DO21 | 2010 | Static modules: Class F scheduling, the profile-B headless audit, the runtime-native IO inventory and Windows … |
-| DO22 | 2014 | First-class `Type*` representation needs its own design record: the kind-discriminated layout, the canonical … |
-| DO23 | 2017 | Shapes: cross-`Input` type sharing and shape serialization |
+| D4.4.3 | 663 | Inline arrays retain the byte source |
+| **§D5** | 671 | *Memory* |
+| **§D5.1** | 673 | *Tiers and mechanisms* |
+| D5.1.1 | 675 | There are four content tiers |
+| D5.1.2 | 681 | Static Mark data is born shared and immortal |
+| D5.1.3 | 686 | Input data is outside GC rooting |
+| D5.1.4* | 689 | There are four allocation mechanisms |
+| D5.1.5* | 702 | Select the mechanism by lifetime |
+| **§D5.2** | 710 | *Memory contexts* |
+| D5.2.1 | 712 | `MemContext` owns every allocator |
+| D5.2.2 | 720 | Documents get attribution; some also get reclamation |
+| D5.2.3* | 726 | A shared allocator has a reference count |
+| D5.2.4* | 732 | Allocation tracking is a diagnostic |
+| D5.2.5 | 739 | A pool can own an external resource through a cleanup |
+| **§D5.3** | 746 | *Garbage collection* |
+| D5.3.1 | 748 | The collector is a non-moving, two-zone mark-and-sweep |
+| D5.3.2 | 755 | Closures and virtual maps are traced precisely |
+| D5.3.3 | 759 | A null-typed shape lane is traced as a possible pointer |
+| **§D5.4** | 766 | *Copy-on-write* |
+| D5.4.1 | 768 | COW uses one shared bit |
+| D5.4.2 | 774 | A COW copy is one level |
+| D5.4.3* | 779 | Copy paths stay rooted |
+| D5.4.4* | 782 | A place handle can borrow its place |
+| D5.4.5 | 797 | A place copy is share-marked if its place can change |
+| D5.4.6 | 809 | A `var` argument uses a caller-owned home |
+| **§D5.5** | 817 | *The Radiant seam* |
+| D5.5.1 | 819 | One substrate, two policies |
+| D5.5.2* | 826 | Radiant never keeps a GC pointer |
+| D5.5.3 | 832 | DOM construction copies; presentation retains |
+| **§D5.6** | 841 | *Name identity* |
+| D5.6.1 | 843 | A `NameId` is property identity |
+| D5.6.2 | 852 | Evolve the NamePool; do not replace it |
+| **§D5.7** | 860 | *Const pool and MarkPack* |
+| D5.7.1* | 862 | One binary encoding has four users |
+| D5.7.2* | 868 | Sealing appends; stream bytes never change |
+| **§D6** | 875 | *Execution State* |
+| **§D6.1** | 877 | *Stacks* |
+| D6.1.1v3 | 879 | Three stack mechanisms have different owners |
+| D6.1.2 | 896 | Frames are static |
+| D6.1.3 | 901 | Only upward flows and outliving stores re-home a value |
+| D6.1.4 | 905 | Cleanup runs before the watermarks are restored |
+| **§D6.2** | 910 | *Scalar homes and wide returns* |
+| D6.2.1* | 912 | Wide returns use a companion lane |
+| D6.2.2 | 925 | A scalar home is a payload word owned by a destination |
+| D6.2.3* | 933 | Watermark ownership selects the wide-return path |
+| **§D6.3** | 944 | *GC rooting* |
+| D6.3.1 | 946 | Generated code uses safepoint-current canonical slots |
+| D6.3.2 | 951 | A collection starts only in a `MAY_GC` call |
+| D6.3.3 | 955 | Native helpers root through slot-backed frames |
+| D6.3.4 | 962 | The representation class decides rootability |
+| D6.3.5 | 968 | Arguments use a fixed frame suffix |
+| D6.3.6 | 973 | Recovery frames form one chain per activation |
+| **§D6.4** | 981 | *Context and globals* |
+| D6.4.1 | 983 | One `EvalContext` per isolate and one TLS root |
+| D6.4.2 | 988 | Context state lives in opaque capsules |
+| D6.4.3 | 993 | No context value is at a fixed address in code |
+| D6.4.4 | 998 | Registries are frozen; hot paths stay lock-free |
+| **§D7** | 1006 | *Functions and Calls* |
+| **§D7.1** | 1008 | *The effect color* |
+| D7.1.1v4* | 1010 | Every callable boundary carries its effect contract |
+| D7.1.2* | 1023 | The bit is load-bearing |
+| D7.1.3* | 1037 | Other effects are separate facts that fail closed |
+| **§D7.2** | 1043 | *Function values and closures* |
+| D7.2.1 | 1045 | A function value has a definition-site identity |
+| D7.2.2 | 1051 | Dynamic calls use per-callee entries |
+| D7.2.3* | 1062 | Closures respect capture permissions |
+| D7.2.4 | 1071 | A closure environment is traced precisely and stays boxed |
+| **§D7.3** | 1076 | *Dual-function compiling* |
+| D7.3.1* | 1078 | A boxed boundary plus a bounded set of raw variants |
+| D7.3.2 | 1089 | The check lives in the callee |
+| D7.3.3 | 1095 | Correctness is relative to the source |
+| D7.3.4* | 1100 | Visibility decides which entries exist |
+| D7.3.5 | 1110 | One numeric admission rule |
+| **§D7.4** | 1115 | *Dispatch and the call ABI* |
+| D7.4.1 | 1117 | No inline caches |
+| D7.4.2* | 1126 | Direct calls pass ABI operands |
+| D7.4.3* | 1130 | Every guest helper uses an explicit completion ABI |
+| **§D7.5** | 1142 | *Concurrency* |
+| D7.5.1 | 1144 | One scheduler per context |
+| D7.5.2* | 1149 | Workers are share-nothing isolates |
+| D7.5.3 | 1155 | A fault stays in one thread and one stack |
+| **§D7.6** | 1161 | *System built-ins* |
+| D7.6.1 | 1163 | Public sys funcs return boxed Items |
+| D7.6.2 | 1169 | Raw helpers are only for adapters |
+| D7.6.3* | 1175 | A native procedure can take `var` parameters |
+| D7.6.4* | 1187 | A native procedure writes through its home in a fixed order |
+| D7.6.5* | 1203 | A native function can declare that it only reads its arguments |
+| **§D8** | 1215 | *Compilation and Execution Tiers* |
+| **§D8.1** | 1217 | *Front ends* |
+| D8.1.1 | 1219 | First-party C parsers are the production front ends |
+| **§D8.2** | 1231 | *The unified AST* |
+| D8.2.1* | 1233 | Language is a property of the compilation unit |
+| D8.2.2* | 1238 | Keep syntax variance as fields; never rewrite the tree |
+| D8.2.3* | 1245 | Extract the common core after convergence |
+| D8.2.4* | 1248 | One indexed compilation unit |
+| D8.2.5* | 1254 | One typed pass manager; facts live on the AST |
+| D8.2.6* | 1263 | Lowering is driven by demand |
+| **§D8.3** | 1272 | *Lambda execution tiers* |
+| D8.3.1v3* | 1274 | The AST interpreter is the baseline tier |
+| D8.3.2* | 1284 | Only hit counters trigger promotion; a handoff is one way |
+| D8.3.3* | 1294 | Promoted code enters through the boxed wrapper |
+| D8.3.4* | 1302 | Background compilation publishes only at safe points |
+| D8.3.5 | 1311 | Static import prebuild is a shared keyed-future service |
+| D8.3.6 | 1321 | The REPL is one persistent T0 session |
+| **§D8.4** | 1330 | *LambdaJS execution tiers* |
+| D8.4.1* | 1332 | One runtime, separate semantic walkers |
+| D8.4.2* | 1340 | AUTO starts in the AST; MVP-Lmd is the MIR engine |
+| D8.4.3 | 1349 | Dynamic source always runs in the AST interpreter |
+| D8.4.4 | 1357 | All tiers share one JavaScript semantic contract |
+| D8.4.5* | 1368 | JS promotion has closed admission and keeps callable identity |
+| D8.4.6 | 1378 | JavaScript modules use the shared module registry |
+| **§D8.5** | 1387 | *Caches* |
+| D8.5.1* | 1389 | The L1 script cache is in-process |
+| D8.5.2* | 1401 | A disk cache stores a code image with a relocation journal |
+| D8.5.3* | 1407 | Every cache entry is born verified |
+| **§D8.6** | 1416 | *Emission testing* |
+| D8.6.1 | 1418 | The emission ratchet has 0% slack |
+| D8.6.2 | 1424 | One artifact contract |
+| D8.6.3 | 1428 | Dynamic oracles verify liveness |
+| D8.6.4* | 1433 | The unified-AST consolidation has hard exit ratchets |
+| **§D9** | 1444 | *Build, Modules and Packages* |
+| **§D9.1** | 1450 | *Build layering* |
+| D9.1.1v4* | 1452 | Input, Radiant and Lambda have separate owners |
+| D9.1.2v2* | 1462 | The input service owns resource acquisition |
+| D9.1.3v2* | 1468 | Provider ownership beats include ownership |
+| D9.1.4v2* | 1472 | The input project owns the Mark API |
+| D9.1.5* | 1476 | GNU Make and Premake define the project build pipeline |
+| **§D9.2** | 1483 | *Build profiles* |
+| D9.2.1v2* | 1485 | Headless has three profiles |
+| D9.2.2 | 1493 | `lambda-cli` is the runtime-only host |
+| D9.2.3 | 1499 | `lambda-wasm` is the browser evaluation profile |
+| **§D9.3** | 1510 | *Script packages* |
+| D9.3.1 | 1512 | A package is the compilation unit |
+| D9.3.2 | 1518 | Imports bind boxed entries; initialization is a transaction |
+| D9.3.3 | 1523 | Packages are cached in-process and distributed as source |
+| D9.3.4 | 1526 | `lambda.*` is the one root for shipped code |
+| D9.3.5 | 1541 | One import resolver serves every caller |
+| D9.3.6v2* | 1548 | Lambda packages and demo runtime paths must not use LambdaJS |
+| **§D9.4** | 1552 | *Jube modules* |
+| D9.4.1 | 1554 | The core is closed; everything else is a module |
+| D9.4.2 | 1560 | Modules are verified, negotiated and transactional |
+| D9.4.3 | 1567 | There is one strict host-API tier |
+| D9.4.4 | 1573 | No module links another |
+| D9.4.5v2 | 1577 | Each supported surface has a conformance gate in CI |
+| D9.4.6* | 1582 | The host exports only an allowlist |
+| **§D9.5** | 1590 | *Jube data and async contracts* |
+| D9.5.1 | 1592 | Items cross; host structs use virtual carriers |
+| D9.5.2 | 1600 | Modules are shielded from the async substrate |
+| D9.5.3* | 1608 | Guest hosting crosses no core types |
+| D9.5.4 | 1617 | Declared interfaces are the only host-object protocol |
+| D9.5.5* | 1624 | Three virtual carriers mirror the container taxonomy |
+| D9.5.6v2* | 1634 | Lambda and Radiant meet through explicit contracts |
+| **§D10** | 1641 | *Documents and Shipped Packages* |
+| **§D10.1** | 1643 | *Document formats* |
+| D10.1.1 | 1645 | `.mark` is the one Mark file extension |
+| D10.1.2 | 1651 | An explicit format overrides the filename |
+| D10.1.3 | 1655 | A domain document in Mark syntax has its own format |
+| D10.1.4 | 1662 | XHTML uses XML syntax and gives the HTML element tree |
+| D10.1.5 | 1671 | SVG always uses HTML5 SVG parsing |
+| D10.1.6 | 1677 | SVG export serializes the current DOM |
+| D10.1.7* | 1682 | An animation snapshot uses the virtual-timer frame |
+| D10.1.8* | 1689 | A file node loads on demand |
+| D10.1.9 | 1695 | CSS input normalizes supported WebKit box declarations |
+| D10.1.10 | 1700 | An explicit CSS requirement governs CSS behavior |
+| D10.1.11v2* | 1705 | Scene3D is a format-independent authoring language |
+| **§D10.2** | 1713 | *Document packages* |
+| D10.2.1* | 1715 | The DOM behavior package owns the editing policy |
+| D10.2.2v2* | 1725 | LaTeX is read by TeX expansion, never by TeX typesetting |
+| D10.2.3* | 1741 | Document math keeps the layout policy of its notation |
+| D10.2.4 | 1748 | Bundled fonts are shared resources |
+| D10.2.5* | 1752 | Graphical document editing keeps isolated errors read-only |
+| D10.2.6v2 | 1760 | Text editing admits correctly encoded text |
+| **§D11** | 1767 | *Security and Capabilities* |
+| **§D11.1** | 1772 | *Trust and IO* |
+| D11.1.1* | 1774 | There are three trust tiers |
+| D11.1.2* | 1782 | One central IO API is the only IO door |
+| **§D11.2** | 1788 | *Apps and scripts* |
+| D11.2.1* | 1790 | Apps and scripts run inside an admitted root |
+| D11.2.2* | 1799 | Create freely; overwrite only with approval |
+| D11.2.3* | 1807 | The trusted host owns the grant settings |
+| D11.2.4* | 1815 | Network access is denied by default; updates are a host service |
+| D11.2.5* | 1824 | Uninstall keeps private app data |
+| **§D11.3** | 1830 | *Media capabilities* |
+| D11.3.1* | 1832 | Audible output depends on the document origin |
+| D11.3.2* | 1844 | The microphone needs explicit acquisition and separate grants |
+| DO1 | 1938 | Nullable-lane residue: boxed fallback for `any`, `number` and unions; |
+| DO2 | 1942 | Scalar-home audits: result-bearing dispatch helpers, resume-slot reads, exception-peek rematerialization, the … |
+| DO3 | 1945 | Boxing: do union parameters stay boxed? Does the return type take part in unboxed-call selection? What is the … |
+| DO4 | 1947 | `MirValue`: its size (measure first), and whether the planned occurrence source replaces the actual-rep … |
+| DO25 | 1950 | Node identity (D3.1.3, S5.1.4v2): where the identity lives, the universal ID form, which operations copy it, … |
+| DO27 | 1953 | Instance type alteration (S2.1.5): can reconstruction reuse the old buffer, and how are extra fields carried? … |
+| DO28 | 1955 | Tier carrier divergence for annotated module bindings: one carrier for each declared contract at the shared … |
+| DO31 | 1958 | Can an object declaration also name an element tag, and how do the tags of a hierarchy relate? [D3.1.1] |
+| DO32 | 1960 | Virtual PDF output: wider pure-producer demand, retained-child representation (SO48), remaining object … |
+| DO5 | 1965 | Numeric GC fallback: bring the per-boundary inventory to zero, then delete the scalar heap |
+| DO6 | 1968 | Side-root slot metadata (boxed Item versus raw pointer), needed only for a moving collector; |
+| DO7 | 1971 | Stack maps (kept in view): the only route to zero rooting cost in the mutator; |
+| DO8 | 1974 | COW counts: a saturating count waits for live-corpus counters |
+| DO9 | 1976 | Memory Context stage 2, including MIR code-page bytes; |
+| DO10 | 1978 | Stack-frame checks: concat without tail-payload rebase; |
+| DO24 | 1981 | Can a compiler-generated wide temporary be live across a loop back edge under the D6.2.3 reclaim? The emitter … |
+| DO11 | 1986 | Dual functions: promotion-aware numeric inference, guard-failure counters, lazy generation of cold boxed … |
+| DO12 | 1989 | MIR cache: GC-root registry reset under L1, thunk identity under lazy generation, a growth bound for the name … |
+| DO13 | 1991 | Emission testing: guest-transpiler scope, the MT6 coupling spike, a clean zero-root-elision fixture, and the … |
+| DO14 | 1994 | Unified AST: the "views" variance tier (adopt only when a shared pass needs it) |
+| DO29 | 1996 | Typed `var` rebinding: arbitrary places, async rebinding, and a scalar-lane binding passed to an untyped … |
+| DO33 | 1998 | Interpreter tier breadth (D8.3.2): satellite budgets under MT7, cross-context promotion cells, loops outside … |
+| DO16 | 2004 | Name identity: the dynamic-intern growth bound, the pooled-flag audit, GOT rebuild on L1 hits, mapped-backing … |
+| DO17 | 2007 | Const pool: decimal sharing, datetime packing, cross-module literal dedup, mapped-leaf page retention, the … |
+| DO18 | 2010 | Sys-func registry: the public mutation convention, the public result of `splice`, and the confirmed ArrayNum … |
+| DO19 | 2012 | Jube: the globals allowlist audit, the WPT harness, the data-pack design, `dynamic_lookup` retirement, the … |
+| DO20 | 2016 | Cross-isolate lifetime for shared graph Items (promote-on-share is recommended) |
+| DO21 | 2018 | Static modules: Class F scheduling, the profile-B headless audit, the runtime-native IO inventory and Windows … |
+| DO22 | 2022 | First-class `Type*` representation needs its own design record: the kind-discriminated layout, the canonical … |
+| DO23 | 2025 | Shapes: cross-`Input` type sharing and shape serialization |

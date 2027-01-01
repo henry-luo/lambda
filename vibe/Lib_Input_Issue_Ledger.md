@@ -15,6 +15,25 @@ Resolved records are in the [fixed issue ledger](<Lib_Input_Issue_Ledger (fixed)
 
 ## Open issues
 
+<a id="li-163"></a>
+
+### LI-163 — MarkBuilder deep copy loses sized scalar values
+
+**Open, nonblocking for Crate.** Under D9.1.1v4 the shared Mark builder
+belongs to lambda-input. In `lambda/io/mark_builder.cpp` the recursive
+`deep_copy_typed` handles ordinary integers, wide integers and floats.
+An inline `LMD_TYPE_NUM_SIZED` scalar reaches the unsupported-type branch
+and becomes null in an ordinary deep copy.
+
+Reproduce by copying a parsed element with an `f32` attribute or an
+ordinary array of `i32` values into another Input using `builder.deep_copy`.
+Check both value and width. During CLI integration the copied
+`advanced.usda` Crate fixture lost the `float xformOp:rotateZ = 90`
+default and `scene.usda` lost components of `physics:gravityDirection`.
+The runtime-owned Crate decoder now builds directly into the destination
+Input and the independent OpenUSD comparisons pass. The shared deep-copy
+path still needs an owner-side fix and regression tests.
+
 <a id="li-162"></a>
 
 - [LI-162 — Local dense GLB fails before native draw partitioning](<Lib_Input_Issue_Ledger (fixed).md#li-162>).

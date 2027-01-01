@@ -338,6 +338,8 @@ typedef enum SysFunc {
     SYSFUNC_NAVIGATION_PATH,
     SYSFUNC_NAVIGATION_VALIDATE,
     SYSFUNC_BINARY_DECODE,
+    SYSFUNC_BINARY_DECODE_AT,
+    SYSFUNC_USDC_UNPACK,
     SYSFUNC_IMAGE_RASTER,
     SYSFUNC_IMAGE_REGION,
     SYSFUNC_IMAGE_RENDER,
@@ -986,6 +988,8 @@ extern "C" {
     Item fn_decimal(Item a);
     Item fn_binary(Item a);
     Item fn_binary_decode(Item binary, Item schema);
+    Item fn_binary_decode_at(Item binary, Item schema, Item offset);
+    Item fn_usdc_unpack(Item layout);
     Item fn_complex1(Item a);
     Item fn_complex2(Item real, Item imag);
     Item fn_real(Item a);

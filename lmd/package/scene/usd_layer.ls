@@ -12,10 +12,13 @@ pub fn resolve(key,src) string^ {
     let result=paths.resolve_path(paths.dirname(key)^,src)^;
     result
 }
+pub fn is_arc_field(c,payloads=true) bool => tag(c)=='meta' and
+    (c.key=="subLayers" or c.key=="references" or (payloads and c.key=="payload"))
+pub fn arc_fields(n,payloads=true) array^ =>
+    [for (c in kids(n)) *if (is_arc_field(c,payloads)) [c]
+        else if (tag(c)=='spec' or tag(c)=='variant') arc_fields(c,payloads)^ else []]
 pub fn deps(n,payloads=true) array^ =>
-    [for (c in kids(n)) *if (tag(c)=='meta' and (c.key=="subLayers" or c.key=="references" or
-        (payloads and c.key=="payload"))) [for (a in seq(c.value)^ where a.src!=null) a.src]
-        else if (tag(c)=='spec' or tag(c)=='variant') deps(c,payloads)^ else []]
+    [for (f in arc_fields(n,payloads)^) for (a in seq(f.value)^ where a.src!=null) a.src]
 
 pub fn resources(n) array^ =>
     [for (c in kids(n)) *if (tag(c)=='prop' and (c.dtype=="asset" or c.dtype=="asset[]"))
@@ -31,8 +34,8 @@ fn acquire(catalog,queue,options) map^ {
         let key=todo[i]
         if (docs[key]==null) {
             let check=if (i>=512) raise error("USD: dependency limit exceeded")
-            let layer=input(key,'usda')^
-            bytes=bytes+len(layer.source)^
+            let layer=input(key,'usd')^
+            bytes=bytes+(if (layer.byteLength!=null) layer.byteLength else len(layer.source)^)
             let quota=if (bytes>67108864) raise error("USD: layer budget exceeded")
             docs[key]=layer
             todo=unique([*todo,*[for (src in deps(layer,options.payloads!=false)^) resolve(key,src)^]])
@@ -48,8 +51,12 @@ pub fn document(source,options={}) map^ {
     let doc=if (source is element) source else if (source is binary) parse(source,fmt)^ else input(source,fmt)^
     if (tag(doc)=='usdPackage') {
         let layers=map([for (c in kids(doc) where tag(c)^=='usdLayer') (c.key,c)])
-        let assets=map([for (c in kids(doc) where tag(c)^=='resource') (c.key,c.data)]);
-        {root:doc.root,layers:layers,assets:assets,packaged:true}
+        // The archive keeps original Crate bytes for lossless package passthrough.
+        let resources=[for (c in kids(doc) where tag(c)^=='resource') c]
+        let crates=map([for (c in resources where ends_with(lower(c.key),".usdc")^ or ends_with(lower(c.key),".usd")^)
+            (c.key,parse(c.data,'usdc')^)])
+        let assets=map([for (c in resources where crates[c.key]==null) (c.key,c.data)]);
+        {root:doc.root,layers:{*:layers,*:crates},assets:assets,packaged:true}
     } else if (tag(doc)=='usdLayer') {
         let key=if (source is string) source else fallback(doc.key,"model.usda")
         let base=map([(key,doc)])
@@ -58,11 +65,11 @@ pub fn document(source,options={}) map^ {
             (let names=unique([for (k,layer in layers) for (src in resources(layer)^) resolve(string(k),src)^]),
              map([for (asset_path in names) (asset_path,input(asset_path,'binary')^)])) else {};
         {root:key,layers:layers,assets:assets}
-    } else raise error("USD: expected a text layer or package")
+    } else raise error("USD: expected a USD layer or package")
 }
 fn layer_stack(doc,key,chain) array^ {
     let layer=doc.layers[key]
-    let check=if (layer==null) raise error("USD: missing or binary layer "++key)
+    let check=if (layer==null) raise error("USD: missing layer "++key)
         else if (contains(chain,key)^ or len(chain)>48) raise error("USD: cyclic or deep sublayer "++key)
     let sub=[for (arc in seq(meta(layer,"subLayers"))^) *layer_stack(doc,resolve(key,arc.src)^,[*chain,key])^];
     [{node:layer,key:key,stackKey:fallback(chain[0],key),source:"",from:"",to:""},*sub]
@@ -218,7 +225,7 @@ fn field_value(r,f,moves) any^ {
 fn resolved(rows,path,moves) map^ {
     let fields=[for (i,r in rows) for (f in kids(r.node)^ where tag(f)^=='prop')
         {row:i,field:f,key:r.key,source:r.source,variant:r.variant,value:field_value(r,f,moves)^}]
-    let values=[for (p in fields where p.field.begin!=null) p]
+    let values=[for (p in fields where p.field.value!=null) p]
     let by_key=map([for (p in reverse(values)) (p.field.key,p)])
     let notes=[for (p in fields) for (m in kids(p.field)^) {prop:p.field.key,field:m,key:p.key}]
     let valid=if (any([for (p in fields where p.field.op!=null) p.field.dtype!="rel" and not ends_with(p.field.key,".connect")^]))

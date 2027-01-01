@@ -2563,8 +2563,30 @@ nested variant selection, accessing merged metadata and editing a relocated
 object. A flattened file uses the root layer directory as its asset anchor.
 
 The [capability matrix](../vibe/impl/Lambda_Impl_Scene_USD.md#capability-matrix)
-covers the supported USDA and text-layer USDZ subset. Binary Crate layers
-cannot be composed. Animation evaluation is deferred. For working examples
+covers static USDA, USDC and mixed USDZ layers. Under D9.1.1v4 and
+D10.1.11v2 the runtime decodes Crate before Scene3D composition.
+`input(path,'usd')` accepts both encodings. `parse(bytes,'usdc')` requires
+Crate. Use `lambda.scene.usdc.inspect(bytes)` for version and section offsets.
+
+```lambda
+import usd: lambda.scene.usd
+import stage: lambda.scene.stage
+let model = usd.read_stage("test/scene3d/assets/usd/tile.usdc")^
+let key = model.document.root
+let layer = model.document.layers[key]
+let revised = stage.change_fields(model,key,"/Tile",{visible:false})^;
+[layer.encoding, layer.source, model.objects["/Tile"].v.note];  // ["usdc", null, "灯"]
+usd.encode(revised,'usda')^  // request text explicitly
+```
+
+Both decoders produce typed `usdLayer` elements. Crate layers have
+`encoding:"usdc"` and the input `byteLength`. They omit `source` and text
+offsets. Composition, editing and flattening work directly on values.
+USDA layers keep their original text for source-preserving edits.
+`usd.encode(model,'usdz')` converts `.usdc` members to `.usda` and updates
+layer references. The raw USDZ document retains original member bytes. Binary
+writing, time samples in Crate and animation evaluation remain outside
+the reader profile. For working examples
 see [authored scenes](../test/lambda/scene3d/usd_authoring.ls) and
 [import and simulation](../test/lambda/scene3d/usd_static.ls).
 

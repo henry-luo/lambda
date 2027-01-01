@@ -443,6 +443,13 @@ SysFuncInfo sys_func_defs[] = {
      C_RET_ITEM, NULL, "fn_binary_decode", FPTR(fn_binary_decode), NULL, NULL, false, 0,
      false, NULL, true},
 
+    {SYSFUNC_BINARY_DECODE_AT, "binary_decode_at", 3, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_decode_at", FPTR(fn_binary_decode_at), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_USDC_UNPACK, "usdc_unpack", 1, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_usdc_unpack", FPTR(fn_usdc_unpack), NULL, NULL, false, 0,
+     false, NULL, true},
+
     {SYSFUNC_NUMBER, "number", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_number", NULL, NULL, NULL, false, 0},  // unimplemented
 

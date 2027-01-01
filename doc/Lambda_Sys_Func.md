@@ -66,7 +66,8 @@ Functions for type conversion and inspection.
 | `string(x)` | Convert to string | `string(42)` | `"42"` |
 | `symbol(x)` | Convert to symbol | `symbol("text")` | `'text'` |
 | `binary(x)` | Convert to immutable bytes | `binary("hello")` | `b'\x68656C6C6F'` |
-| `binary_decode(bytes, schema)` | Read a fixed binary layout lazily as a read-only element; truncation and native-bound schemas return errors | `binary_decode(b'\x1234', Header)^` | Schema-backed element |
+| `binary_decode(bytes, schema)` | Read a binary layout lazily as a read-only element (S11.5.2) | `binary_decode(b'\x1234', Header)^` | Schema-backed element |
+| `binary_decode_at(bytes, schema, offset)` | Decode a record at a checked byte offset in the supplied view (S11.5.5) | `binary_decode_at(data, Table, 88)^` | Schema-backed element |
 
 There is no `number(x)` conversion yet (the registry row is a stub): convert
 with `int`, `float` or `decimal`. `symbol(name, url)` builds a namespaced

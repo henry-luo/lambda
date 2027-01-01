@@ -293,62 +293,55 @@ pub fn layer(scene,options={}) element^ {
 }
 
 // A flatten retains composed polygon topology, typed defaults and analytic nets.
-// The source text supplies the original precision even for wide integers.
+// Reuse the winning typed value directly, including wide integers and dense arrays.
 // A flattened layer lives at the root anchor. Resolve from the winning
 // declaration first, including individual leaves of a composed dictionary.
 fn segments(path) array^ => [for (s in split(path,"/") where s!="" and s!=".") s]
 fn rebase(root,key,src) string^ {
-    if (src=="" or key==root) asset_ref(src)^ else {
+    if (src=="" or key==root) src else {
         let base=segments(paths.dirname(paths.normal_path(root)^)^)^
         let target=segments(u.resolve(key,src)^)^
         let mismatch=[for (i,part in base where part!=target[i]) i]
         let n=u.fallback(mismatch[0],len(base));
-        asset_ref(join([*[for (s in drop(base,n)^) ".."],*drop(target,n)],"/")^)^
+        join([*[for (s in drop(base,n)^) ".."],*drop(target,n)],"/")^
     }
 }
-fn authored_text(stage,b) string^ {
+fn authored_value(stage,b) any^ {
     let p=b.field
-    let source=stage.document.layers[b.key].source;
     if (p.dtype=="asset" and p.value is string) rebase(stage.document.root,b.key,p.value)^
-    else if (p.dtype=="asset[]" and p.value is array)
-        "["++join([for (src in p.value) rebase(stage.document.root,b.key,src)^],", ")^++"]"
-    else slice(source,p.begin,p.end)
+    else if (p.dtype=="asset[]" and p.value is array) [for (src in p.value) rebase(stage.document.root,b.key,src)^]
+    else p.value
 }
-fn flattened_field(stage,b) string^ {
+fn flattened_field(stage,b) element^ {
     let p=b.field
     let target=p.dtype=="rel" or ends_with(p.key,".connect")^
-    let raw=authored_text(stage,b)^
-    let text=if (not target or u.tag(p.value)=='block') raw else if (b.value==null) "None" else if (b.value is array)
-        "["++join([for (v in b.value) typed("rel",v)^],", ")^++"]" else typed("rel",b.value)^
-    let meta=[for (key,m in b.metadata,let f=m.field where f.begin!=null)
-        f.key++" = "++slice(stage.document.layers[m.key].source,f.begin,f.end)];
-    (if (p.custom==null) "" else "custom ")++(if (p.variability==null) "" else p.variability++" ")++
-        p.dtype++" "++p.key++" = "++text++(if (len(meta)==0) "" else " ("++join(meta,"; ")^++")")++"\n"
+    let value=if (target) u.fallback(b.value,<block>) else authored_value(stage,b)^
+    let attrs={key:p.key,dtype:p.dtype,value:value,
+        *:if (p.custom==null) {} else {custom:p.custom},
+        *:if (p.variability==null) {} else {variability:p.variability}};
+    <prop *:attrs,*[for (key,m in b.metadata) <meta key:m.field.key,value:m.field.value>]>
 }
-fn dictionary_text(stage,entries) string^ {
-    let lines=[for (e in entries,let b=e.binding,let f=b.field,
-        let value=if (e.children!=null) dictionary_text(stage,e.children)^ else authored_text(stage,b)^)
-        f.dtype++" "++quote(e.name)^++" = "++value];
-    "{\n"++join(lines,"\n")^++"\n}"
-}
-fn flat_children(stage,parent) string^ {
-    let blocks=[for (o in stage.items where o.parent==parent)
-        (let notes=[*if (len(o.apis)==0) [] else ["apiSchemas = "++typed("token[]",o.apis)^],
-            *[for (k,d in o.dictionaries) string(k)++" = "++dictionary_text(stage,d.children)^]],
-         let api=if (len(notes)==0) "" else " (\n"++join(notes,"\n")^++"\n)",
-         let props=join([for (k,b in o.bindings) flattened_field(stage,b)^],"")^,
-         let declarations=unique([for (r in o.rows) for (f in u.kids(r.node)^ where name(f)^=='prop' and
-            f.begin==null and o.bindings[f.key]==null) f.dtype++" "++f.key++"\n"]),
-         "def "++u.fallback(o.schema,"")++" "++quote(o.name)^++api++" {\n"++props++join(declarations,"")^++
-            flat_children(stage,o.path)^++"}\n")];
-    join(blocks,"")^
-}
+fn flat_dictionary(stage,entries) element^ =>
+    <dictionary *[for (e in entries,let b=e.binding)
+        <prop dtype:b.field.dtype,key:e.name,value:if (e.children!=null) flat_dictionary(stage,e.children)^ else authored_value(stage,b)^>]>
+fn flat_children(stage,parent) array^ =>
+    [for (o in stage.items where o.parent==parent)
+        (let declarations=map([for (r in reverse(o.rows)) for (f in u.kids(r.node)^ where name(f)^=='prop' and
+            f.value==null and o.bindings[f.key]==null) (f.key,f)]),
+         let attrs=if (o.schema==null) {} else {schema:o.schema},
+         <spec kind:"def",name:o.name,*:attrs,
+            *if (len(o.apis)==0) [] else [<meta key:"apiSchemas",value:o.apis>];
+            *[for (k,d in o.dictionaries) <meta key:string(k),value:flat_dictionary(stage,d.children)^>];
+            *[for (k,b in o.bindings) flattened_field(stage,b)^];
+            *[for (k,f in declarations) <prop key:f.key,dtype:f.dtype>];
+            *flat_children(stage,o.path)^>)]
 pub fn flatten(stage) element^ {
     let layer=stage.document.layers[stage.document.root]
-    let default_name=u.meta(layer,"defaultPrim")^
-    let meta=[*if (default_name==null) [] else ["defaultPrim = "++quote(default_name)^],
-        "metersPerUnit = "++literal(stage.units)^,"upAxis = "++quote(stage.up)^,
-        *if (u.meta(layer,"kilogramsPerUnit")^==null) [] else ["kilogramsPerUnit = "++literal(stage.mass)^]]
-    let text="#usda 1.0\n(\n"++join(meta,"\n")^++"\n)\n"++flat_children(stage,"")^;
-    parse(text,'usda')^
+    let default_name=u.meta(layer,"defaultPrim")^;
+    <usdLayer
+        *if (default_name==null) [] else [<meta key:"defaultPrim",value:default_name>];
+        <meta key:"metersPerUnit",value:stage.units>
+        <meta key:"upAxis",value:stage.up>;
+        *if (u.meta(layer,"kilogramsPerUnit")^==null) [] else [<meta key:"kilogramsPerUnit",value:stage.mass>];
+        *flat_children(stage,"")^>
 }

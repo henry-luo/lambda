@@ -629,8 +629,22 @@ The current buffer profile admits fixed-width scalars, nested schemas and
 constant nonnegative field offsets (`field: u32 & {offset: 8}`). Its default
 endianness at the root is native; `'little'` and `'big'` are explicit alternatives.
 Nested schemas inherit the parent's byte order unless they declare their own.
-The byte source stays alive while
-the record or any subrecord is reachable.
+Records, subrecords and array views keep the byte source alive.
+
+Use `binary_decode_at` for an offset inside a binary value. Under **S11.5.5 /
+D4.4.3**, a count can be a literal or an earlier integer field. A variable
+array must come last in a top-level record. The decoder checks its entire
+extent before exposing a lazy array. `binary[n]` selects a byte slice.
+
+```lambda
+type Entry : binary {key: binary[2], value: u16}
+type Table : binary & {endian:'little'} {size: u8, entries: Entry[size]}
+let table = binary_decode_at(b'\xFF0141423412', Table, 1)^;
+table.entries[0].value  // 4660
+```
+
+The [USDC reader](../lmd/package/scene/usdc.ls) uses the same layout to
+read a directory at the offset in its file header.
 
 Native schemas use `& {layout: 'native', binding: 'host.Type'}`. Their field
 locations come from a compiled host binding, and a record reference uses

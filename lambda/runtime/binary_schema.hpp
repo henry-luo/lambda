@@ -71,6 +71,11 @@ const BinarySchema* binary_schema_bind_native(BinarySchemaOwner* owner,
 Item binary_schema_native_view(const BinarySchema* schema, const void* record,
                               BinarySchemaOwner* owner);
 Item binary_schema_decode(const BinarySchema* schema, Item binary);
+class MarkBuilder;
+// Return null when the native-endian lanes cannot be shared safely.
+Item binary_schema_numeric_view(MarkBuilder& builder, Binary* binary, size_t offset,
+    ArrayNumElemType type, int rank, const int64_t* dimensions);
+Item binary_schema_adopt_numeric_view(ArrayNum* source);
 // Capability-checked native helper access; no address crosses into script.
 const void* binary_schema_native_record(Item view, const char* binding);
 

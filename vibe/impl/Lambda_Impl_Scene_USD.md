@@ -25,13 +25,13 @@
 | Portable material graphs | Preview Surface and texture connections | Original shader declarations stay inert | Named dependencies and graph ports | PBR material factors and texture slots | Preview Surface, named textures and baked UV color in USDZ |
 | Instancing | Point instancer arrays, prototype targets and invisible IDs | Original lists and masks | Resolve prototype paths | Bounded mesh batches with source indices and IDs | Mesh instances with decomposable transforms |
 | USD Physics | Applied schemas, materials, scene and constraints | Original physics opinions | Shared target and unit map | Optional rigid bodies, compounds, density, friction, restitution, gravity, velocity, group and pair filters, fixed, hinge, prismatic, spherical, cone and distance joints, coupled six-axis constraints, drives and articulated branches with optional reduced dynamics | Bodies, colliders, contacts, worlds, specialized and six-axis joints, articulation roots, drives, break thresholds and velocity edits |
-| USDZ | Stored, aligned members, validated offsets and CRCs | Text sources and binary resources | Closed package lookup | Same text profile, local textures | Root first, deterministic tail, 64-byte alignment, validated relative dependencies |
-| Crate | Opaque binary package members | Binary member bytes through the document codec | No | No | No USDC generation |
-| Time samples | Retained dictionary text | Original source | No time evaluation | Static defaults only | Source retention only |
+| USDZ | Stored, aligned members, validated offsets and CRCs | Text sources and binary resources | Closed package lookup | Static text and Crate layers, local textures | Root first, deterministic tail, 64-byte alignment, validated relative dependencies |
+| Crate | Static USDC and binary USD in files, bytes and packages | Original binary package members and typed stage values | Same static composer | Same static projection | USDA or text-layer USDZ |
+| Time samples | USDA retains dictionary text, Crate rejects sampled values | Original source | No time evaluation | Static defaults only | Source retention only |
 
 ## Implementation and verification
 
-1. Under D9.1.1v4 and D9.1.3v2 [lambda-input](../../lambda-input/lambda/input/input-usd.cpp) owns the native layer reader and archive codec. The standalone NURBS exchange path has its own flavor. [Native tests](../../lambda-input/test/test_input_model_gtest.cpp) exercise type widths, retained bytes, invalid values and archive reopening.
+1. Under D9.1.1v4 and D9.1.3v2 [lambda-input](../../lambda-input/lambda/input/input-usd.cpp) owns the USDA layer reader and archive codec. The standalone NURBS exchange path has its own flavor. [Native tests](../../lambda-input/test/test_input_model_gtest.cpp) exercise type widths, retained bytes, invalid values and archive reopening.
 2. Under D9.3.4 [acquisition and composition](../../lmd/package/scene/usd_layer.ls), [immutable edits](../../lmd/package/scene/stage.ls) and [canonical export](../../lmd/package/scene/usd_write.ls) currently run in Lambda Script. Native clients can read and save source documents. The proposed standalone native composer remains open.
 3. [Polygon preparation](../../lmd/package/scene/polygon.ls) shares the native triangulator with ordinary Scene3D. Input indices have explicit integer widths. The science bridge now accepts sized integral carriers. [Projection](../../lmd/package/scene/usd_view.ls) retains source paths separately from frame cameras and generated triangles.
 4. [Physics conversion](../../lmd/package/physics/usd.ls) supplies ordinary descriptions for the existing engine. Simulation remains explicit under S12.1.1v5. The [import test](../../test/lambda/scene3d/usd_static.ls) checks a four-step simulation, referenced joint anchors, mass and angular units.
@@ -69,7 +69,7 @@ Initial static pass
 ## Remaining static work
 
 - Qualify additional composition strength interactions, instance proxies and broader USDA syntax. Relocations support nonoverlapping remote subtrees and a destination inside the mounted reference. Overlapping stacks, relocation chains and arbitrary namespace edits remain outside the tested profile.
-- The codec eagerly reads archive members. Deferred resource reads, Crate decoding, nested packages and moving an entire project to a different asset root remain open.
+- The codec eagerly reads archive members. Deferred resource reads, binary writing, nested packages and moving an entire project to a different asset root remain open.
 - Sparse edits replace whole values and reparse the changed layer. Projection rebuilds the selected view. Persistent IDs, incremental updates and general shared-source editing remain open.
 - Draw meshes use uniform refinement at levels 1–5 with optional limit positions. Alternative face-varying smoothing modes and general nonmanifold cages remain outside this profile. Select `cage:true` to inspect the original control mesh.
 - USD projection rejects executable shaders. Lambda Script applications retain legacy GLSL effects and simulations until a future retirement phase. Preview Surface conversion excludes separate metallic and roughness maps, displacement and specular workflow. Preserve the source document for graph editing.
@@ -143,3 +143,67 @@ The gallery, material, structured DOM, simulation rewind, coupled simulation,
 post target and animated postprocessing replays passed. Five focused native
 tests and `verify_usd.py --gpu` passed, including all three HTML denials.
 Retire the legacy paths together after migrating their consumers.
+
+## USDC reading checkpoint (2027-01-01)
+
+D9.1.1v4, D9.1.3v2 and D10.1.11v2 keep Crate decoding in the runtime.
+The [Lambda schema module](../../lmd/package/scene/usdc.ls) uses S11.5.5
+and D4.4.3 for the bootstrap, directory, inline section records, byte
+fields and table counts. It checks the section bounds, names and overlap
+before slicing the six structural tables. The [native runtime module](../../lambda/runtime/usdc_module.cpp)
+handles LZ4 blocks, signed deltas, path jumps, field sets, ValueReps,
+numeric compression, dictionaries, list operations and spec order.
+The native decoder constructs the typed layer directly with `SceneAsset`.
+The CLI builds in the destination Input. Lambda adopts the graph and retains
+eligible immutable numeric views before releasing the temporary Input.
+Both paths release scratch tables after construction.
+
+The reader admits Crate 0.4 through 0.15 for the supported static encodings.
+Only 0.8 and 0.11 have independent fixture coverage. Limits include 64
+sections, eight million entries per table, 256 MiB of scratch table storage,
+a 32-million-unit work budget and 64 MiB per numeric payload. Time
+samples, splines, array edits, custom data on reference arcs and unsupported
+value encodings fail. Version admission alone does not imply complete support.
+Reading requires no text layer or OpenUSD installation.
+
+The archive codec keeps original binary resources for raw package writeback.
+The [structured writer](../../lambda/runtime/usd_layer.cpp) emits USDA on export with a 64 MiB output limit. Text-layer USDZ export renames Crate members,
+updates the affected asset literals in layer arcs and rejects name collisions.
+The [integration test](../../test/lambda/scene3d/usdc.ls) uses `tile.usdc`
+from `usdcat tile.usda -o tile.usdc` and `crate.usdz` from
+`usdzip crate.usdz tile.usdc`. For `hybrid.usdz`, convert `scene.usda`
+with usdcat, change the reference in a copy of `shot.usda` to
+`./scene.usdc`, then run `usdzip hybrid.usdz hybrid.usda scene.usdc`.
+
+### Verification on macOS
+
+- Both interpreter and JIT matched the binary array and USDC golden tests.
+  The native schema and byte-slice filter passed 15 tests, including GC
+  lifetime after discarding a nested byte slice and copy-on-write isolation.
+  The focused Lambda schema, scene USD and physics USD filter passed 11 tests.
+- [The verifier](../../test/scene3d/verify_usd.py) compared 14 fresh Crate
+  layers against usdcat, rejected six malformed files, reopened each scene
+  fixture with usdchecker and compared the flattened mixed package before
+  and after text export. A three-layer binary reference chain also passed
+  flattening, package member renaming and unrelated string preservation.
+  The NURBS case checks a weight edit, retained knots, runtime mesh
+  projection and analytic export. The script and CLI both round-trip
+  compressed arrays, quaternions, matrices and the maximum uint64.
+  The system USD tools emitted duplicate shader behavior registration
+  diagnostics while returning success.
+- The full Lambda baseline passed 5,365 tests with three skips after
+  restricting shared view adoption to parser-owned copies. Ordinary
+  copy-on-write detachment requires a writable snapshot.
+- The CLI constructs the layer in its destination Input. The separate
+  [LI-163](../Lib_Input_Issue_Ledger.md#li-163) issue in recursive Mark
+  copies does not affect this path.
+
+### Direct layer construction checkpoint
+
+Implemented under D10.1.11v2. The same structured values feed composition,
+projection, physics, edits and flattening. Crate layers have no text source
+or offsets. An authored block and an empty array both remain opinions.
+The stage edits a mounted prim by its source path. New session layers
+and flattened layers are structured. Original USDA retains source spans.
+The raw archive still supports passthrough. Binary writing and animation
+remain outside this checkpoint.

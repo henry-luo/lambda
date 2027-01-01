@@ -19342,7 +19342,7 @@ static void resolve_binary_schema(LambdaResolver* r) {
                 physical.fixed_count = (uint64_t)array->max_count;
                 count_valid = true;
             }
-            if (!native || !binary_schema_metadata_text(tp, field_metadata, "pointer", "native") || !count_valid) {
+            if (!count_valid || (native && !binary_schema_metadata_text(tp, field_metadata, "pointer", "native"))) {
                 record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                     "counted spans require a native pointer and an explicit integer or count field");
                 continue;
@@ -19357,6 +19357,10 @@ static void resolve_binary_schema(LambdaResolver* r) {
             record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                 "nested binary schemas must use the same address domain");
         }
+        if (!native && nested && nested->field_count &&
+                nested->fields[nested->field_count - 1].count_field)
+            record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
+                "nested buffer schemas must have a fixed extent");
         if (span) {
             physical.logical_type = logical;
             physical.kind = logical == &TYPE_BINARY ? BINARY_FIELD_BYTES : BINARY_FIELD_SPAN;
@@ -19368,6 +19372,18 @@ static void resolve_binary_schema(LambdaResolver* r) {
             else if (!binary_schema_field_kind(logical, &physical.element_kind, &width))
                 record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                     "native span elements require a fixed-width scalar or native record");
+            if (!native) {
+                physical.stride = nested ? nested->byte_size : logical == &TYPE_BINARY ? 1 : width;
+                if (physical.nullable || !physical.stride ||
+                        physical.fixed_count > SIZE_MAX / physical.stride)
+                    record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
+                        "inline arrays require nonnullable elements and a bounded nonzero stride");
+                else if (physical.has_fixed_count)
+                    physical.storage_size = physical.fixed_count * physical.stride;
+                else if (item->next)
+                    record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
+                        "a counted buffer array must be the last field");
+            }
         } else if (nested) {
             physical.target = nested;
             physical.kind = BINARY_FIELD_RECORD;
@@ -19409,7 +19425,13 @@ static void resolve_binary_schema(LambdaResolver* r) {
             if (strcmp(fields[j].name, fields[i].count_field) == 0) count = &fields[j];
         if (!count || count->kind < BINARY_FIELD_I8 || count->kind > BINARY_FIELD_U64)
             record_semantic_error_span(tp, r->object.node->source_span, ERR_SEMANTIC_ERROR,
-                "native span count must name an admitted integer field");
+                "span count must name an admitted integer field");
+        else if (!native) {
+            if (count >= &fields[i] || fields[i].offset < schema.byte_size)
+                record_semantic_error_span(tp, r->object.node->source_span, ERR_SEMANTIC_ERROR,
+                    "a counted buffer array must follow its fixed prefix");
+            fields[i].count_binding = count;
+        }
     }
     // This declaration describes physical storage, rather than a nominal map constructor.
     type->type_id = LMD_TYPE_TYPE;

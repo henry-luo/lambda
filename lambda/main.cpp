@@ -61,6 +61,7 @@
 #include "devtools/scratch.hpp"
 
 // Error handling with stack traces
+#include "runtime/usd_layer.hpp"
 #include "runtime/lambda-error.h"
 #include "runtime/lambda-stack.h"
 
@@ -1888,7 +1889,7 @@ int exec_convert(int argc, char* argv[]) {
         } else if (gltf_output || usd_output) {
             StrBuf* bytes = strbuf_new(); const char* reason = nullptr;
             bool binary = !strcmp(to_format, "glb") || !strcmp(to_format, "usdz");
-            if (!(usd_output ? format_usd : format_gltf_bytes)(input->root, binary, bytes, &reason)) {
+            if (!(usd_output ? format_runtime_usd : format_gltf_bytes)(input->root, binary, bytes, &reason)) {
                 log_error("model export: %s failed: %s", to_format, reason);
                 strbuf_free(bytes); mem_pool_destroy(temp_pool); return 1;
             }
