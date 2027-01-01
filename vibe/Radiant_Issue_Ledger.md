@@ -20,6 +20,28 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-393"></a>
+
+### RI-393 — Showing a sibling control rebuilds an unchanged Scene3D projection
+
+**Open, 2027-01-01 (D9.1.1v4 / D9.1.3v2).** Reproduced in Homer Design's
+`borrowed-night/index.ls` and isolated on macOS with the Dec 31 Lambda
+build. In a Lambda view, bind a constant 640 × 400 scene containing a
+perspective camera and a box. Return
+`<body STAGE; if (paused) <div style:"position:fixed;bottom:24px","Resume">>`.
+Start with `paused:false` and flip it on keydown. In headless replay at
+640 × 400, take a scene surface snapshot and record render stats, press
+Space, check that the div exists, then take another scene snapshot at
+the same size. The delta in `projection_generation` is 1. Expect 0 since
+the scene, camera and viewport are unchanged. The invalidation source is
+unconfirmed.
+
+Keeping the sibling mounted and switching its style between
+`display:none` and visible gives a delta of 0. Homer uses this in
+Borrowed Night. Nonblocking for Lambda. Local reproducer under Homer's
+`design/temp/borrowed-night/` uses `sibling.json` with `sibling.ls`
+(fails) and `retained-sibling.ls` (passes).
+
 <a id="ri-392"></a>
 
 ### RI-392 — A stretched table with collapsed cell borders loses 1 px in intrinsic height
