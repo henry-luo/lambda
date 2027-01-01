@@ -1,0 +1,2 @@
+['physical', true, true, true, true, "#336699", 'blend', true, true, 1, 3, true, true]
+['physical', true, true, "unsupported surface, using default material"]

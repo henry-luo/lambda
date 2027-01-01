@@ -569,7 +569,11 @@ Opening or saving a layer never starts a physics world.
 | `PhysicsRigidBodyAPI` | Map enabled bodies to `physics.body` or `physics.attach`. Distinguish dynamics from kinematic targets. Keep body transforms rigid. Reject unsupported inherited scale or shear unless a geometry bake preserves the physical shape. |
 | `PhysicsCollisionAPI` and [`PhysicsMeshCollisionAPI`](https://openusd.org/release/api/class_usd_physics_mesh_collision_a_p_i.html) | Resolve the owning rigid body or a fixed environment. Convert supported shapes to `physics.collider`. Use `physics.geometry` for shared collision data and respect the requested approximation. Mesh colliders require fixed or kinematic owners and zero density. A NURBS collider uses an explicit fixed mesh recipe independent of visual LOD. |
 | [`PhysicsMassAPI`](https://openusd.org/release/api/class_usd_physics_mass_a_p_i.html) and `PhysicsMaterialAPI` | Resolve mass, density, inertia, centre of mass and bound friction/restitution. The [current engine](../doc/Lambda_Physics.md#scene-descriptions) computes mass properties from colliders and exposes one friction coefficient. Report incompatible explicit mass properties or distinct friction values before simulation. |
-| Physics joints | Resolve `physics:body0` and `physics:body1` and convert local frames, axes and limits. Map compatible fixed, revolute, prismatic, spherical and distance constraints to `fixed`, `hinge`, `prismatic`, `spherical` and `distance`. A world endpoint needs an explicit fixed anchor. Preserve unsupported drives, filters and articulation data. |
+| Physics joints | Resolve `physics:body0` and `physics:body1` and convert local frames, axes and limits. Map compatible fixed, revolute, prismatic, spherical and distance constraints to `fixed`, `hinge`, `prismatic`, `spherical` and `distance`. A world endpoint needs an explicit fixed anchor. Map equal cone angles to a cone-twist constraint. Preserve break thresholds and collision flags. |
+| [Component limits](https://openusd.org/release/api/class_usd_physics_limit_a_p_i.html) | A low value above the high value locks one component. Reduce a generic joint to fixed, spherical, hinge or slider only when the remaining axes and limits match. Otherwise bind all six components to `six-dof` and convert distance and angular units per axis. Keep the applied schemas for source export. |
+| [Articulation roots](https://openusd.org/release/api/class_usd_physics_articulation_root_a_p_i.html) | Follow joint endpoints from each root, respect explicit exclusions and terminate at world anchors. The native solver computes the shared velocity response of all participating links. Original roots remain on the source. |
+| [Drives](https://openusd.org/release/api/class_usd_physics_drive_a_p_i.html) | Use the native implicit drive for a hinge, slider or individual component of a six-axis joint. Convert the target and velocity with the coordinate scale. For a force drive, multiply both gains by the effort scale divided by the coordinate scale. Acceleration gains use seconds and remain unchanged. Limit force by M·L and torque by M·L² in SI conversion. |
+| [Collision groups](https://openusd.org/release/api/class_usd_physics_collision_group.html) and filtered pairs | Compile explicit collection rules and pair exclusions into equivalent collider classes under D9.3.4. Each class uses one membership bit. Either side can veto contact. Reject more than 32 classes, merge groups and collection expressions. |
 
 **Conversion contract.** Use one transform convention shared with visual
 projection. Apply stage length and mass scales once. For length scale L in
@@ -587,6 +591,36 @@ Switch visual LOD without changing collision geometry. An unsupported
 dynamic triangle mesh or mass override must retain its authored data and
 produce a path-specific diagnostic. Strict simulation must fail before
 publishing an incomplete world. A visual-only projection remains available.
+
+### 9.2 Reduced trees and floating roots
+
+**D9.1.1v4 / D9.3.4 / D9.5.6v2.** The [native kernel](../lambda-input/lib/physics/physics_reduced.inc)
+owns topology, dynamics and impulses. The runtime marshals bounded vectors
+and owns returned values. The package supplies [the public contract](../doc/Lambda_Physics.md#reduced-coordinate-dynamics).
+The USD adapter can choose reduced projection without changing authored layers.
+
+The solver represents motion at each mass centre in world axes, linear part
+first. The motion shift adds angular velocity crossed with the offset. Its
+transpose transfers force and moment to the parent. Each link contributes
+a local motion basis. The tree's total dimension is the sum of those bases.
+The rotation-vector basis uses the SO(3) left Jacobian and its time derivative.
+A floating base integrates its unit quaternion with world angular velocity.
+
+The recursions follow [Featherstone's spatial dynamics algorithms](https://royfeatherstone.org/spatial/v2/).
+ABA eliminates local inertia blocks from leaves to roots and propagates
+accelerations outward. A second use of the same factors projects momentum
+and evaluates contact or drive response. RNEA propagates prescribed
+accelerations outward and net wrenches inward. CRBA propagates locked
+subtree inertia up the tree and assembles symmetric ancestor blocks on
+request. Stepping never constructs the dense mass matrix.
+
+Collision pairs, manifolds, restitution, warm starting, Coulomb friction,
+drive and limit rows and event publication share the rigid-body path.
+Bilateral tree locks are absent from reduced space. Other rows use the
+whole-tree response for their effective masses. The current implementation
+sweeps the forest for each response. Contact-heavy scenes need profiling
+before throughput claims. Reconstruct poses by forward kinematics and
+recover tree reactions from the solved momentum changes and applied loads.
 
 ## 10. Acceptance and staged delivery
 

@@ -1,0 +1,33 @@
+#usda 1.0
+(
+    defaultPrim = "Desk"
+    upAxis = "Y"
+    metersPerUnit = 1
+    relocates = {
+        </Desk/B>: </Desk/Renamed>,
+        </Desk/C>: </Desk/Tray/C>
+    }
+)
+def Xform "Desk" (
+    prepend references = @./source.usda@
+    variants = {
+        string model = "detailed"
+        string finish = "gloss"
+    }
+    customData = {
+        dictionary settings = {
+            int y = 7
+            string label = "strong"
+        }
+    }
+) {
+    reorder rel parts = [</Desk/Tray/C>, </Desk/A>]
+    prepend rel priority = </Desk/D>
+    reorder rel priority = [</Desk/Tray/C>, </Desk/D>]
+    delete rel priority = </Desk/Renamed>
+    append rel priority = </Desk/A>
+    def Xform "Tray" {}
+    over "Renamed" {
+        double size = 5
+    }
+}

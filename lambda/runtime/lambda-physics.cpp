@@ -52,6 +52,10 @@ Item physics_state_value(const PhysicsScene& scene,const PhysicsState& state,Ite
             joint.put("id",physics_string(physics_scene_id(scene,j.id)));joint.put("body_a",physics_string(physics_scene_id(scene,j.body_a)));
             joint.put("body_b",physics_string(physics_scene_id(scene,j.body_b)));joint.put("anchor_a",physics_vector(j.anchor_a));joint.put("anchor_b",physics_vector(j.anchor_b));
             joint.put("force",physics_vector(j.force));joint.put("torque",physics_vector(j.torque));joint.put("coordinate",j.coordinate_valid?physics_number(j.coordinate):ItemNull);
+            if(j.six_dof) {
+                joint.put("translation",physics_vector(j.translation));
+                joint.put("rotation_vector",physics_vector(j.rotation_vector));
+            }
             joint.put("linear_error",physics_number(j.linear_error));joint.put("angular_error",physics_number(j.angular_error));
             joint.put("enabled",Item{.item=b2it(j.enabled)});joint.put("broken",Item{.item=b2it(j.broken)});joints.append(joint.value.get());
         }
@@ -248,6 +252,43 @@ extern "C" Item fn_physics_query(Item input,Item queries) {
     PhysicsWorldOwner owner;PhysicsError error={};if(!physics_create(&scene.desc,&owner.world,&error))return physics_error(error.message);
     return physics_queries_value(scene,owner.world,requests.get());
 }
+static bool physics_generalized(ItemReader v,size_t n,lam::ArrayList<double>& out) {
+    if(v.isNull())return true;
+    if(!v.isArray()||v.asArray().length()!=(int64_t)n)return false;
+    for(size_t i=0;i<n;i++) {
+        double x;
+        if(!physics_scene_real(v.asArray().get(i),NAN,&x)||!isfinite(x)||!out.append(x))return false;
+    }
+    return true;
+}
+static Item physics_dynamics_value(const PhysicsScene& scene,PhysicsWorld* world,ItemReader settings) {
+    size_t n=physics_dofs(world);PhysicsError error={};
+    lam::ArrayList<double> desired,matrix;
+    lam::ArrayList<PhysicsCoordinate> coordinates;
+    if(n>1024||!matrix.reserve(n*n+1)||!coordinates.reserve(n+1))return physics_error("physics: dynamics matrix quota or allocation failure");
+    if(!physics_generalized(settings.asMap().get("desired"),n,desired))
+        return physics_error("physics: desired accelerations must match the coordinate count");
+    lam::ArrayList<PhysicsCommand> external;const char* message=nullptr;
+    if(!physics_commands_read(scene,settings.asMap().get("external").item(),&external,&message))return physics_error(message);
+    if(!external.empty()&&!physics_apply(world,external.data(),external.size(),&error))return physics_error(error.message);
+    if(!physics_dynamics(world,n,nullptr,desired.empty()?nullptr:desired.data(),coordinates.data(),matrix.data(),&error))
+        return physics_error(error.message);
+    RootedValueBuilder result,layout(true),mass(true),q(true),v(true),a(true),bias(true),inverse(true);
+    const char* axes[]={"x","y","z","rx","ry","rz"};
+    for(size_t i=0;i<n;i++) {
+        const auto& c=coordinates.data()[i];RootedValueBuilder key,row(true);
+        key.put("body",physics_string(physics_scene_id(scene,c.body)));
+        key.put("joint",c.joint?physics_string(physics_scene_id(scene,c.joint)):ItemNull);
+        key.put("axis",physics_string(axes[c.axis]));layout.append(key.value.get());
+        q.append(physics_number(c.position));v.append(physics_number(c.velocity));
+        a.append(physics_number(c.acceleration));bias.append(physics_number(c.bias));inverse.append(physics_number(c.inverse));
+        for(size_t j=0;j<n;j++)row.append(physics_number(matrix.data()[i*n+j]));
+        mass.append(row.value.get());
+    }
+    result.put("coordinates",layout.value.get());result.put("position",q.value.get());result.put("velocity",v.value.get());
+    result.put("acceleration",a.value.get());result.put("bias",bias.value.get());result.put("inverse",inverse.value.get());
+    result.put("mass_matrix",mass.value.get());return result.value.get();
+}
 extern "C" Item fn_physics_simulate(Item input,Item options) {
     GUARD_ERROR2(input,options);
     RootFrame roots(3);Rooted<Item> source(roots,input),settings(roots,options),selected(roots,ItemNull);
@@ -255,8 +296,23 @@ extern "C" Item fn_physics_simulate(Item input,Item options) {
     PhysicsScene scene;if(!physics_scene_compile(&scene,physics_mark_source(),source.get().element))return physics_error(scene.diagnostic);
     for(const auto& rig:scene.ragdolls)if(rig.mode!=PHYSICS_RAGDOLL_PHYSICAL)
         return physics_error("physics: animated ragdoll simulation requires the live scene clock");
-    PhysicsWorldOwner owner;PhysicsError error={};if(!physics_create(&scene.desc,&owner.world,&error))return physics_error(error.message);
     ItemReader opts(settings.get().to_const());if(!opts.isNull()&&!opts.isMap())return physics_error("physics: options must be a map");
+    ItemReader mode=opts.asMap().get("solver"),query=opts.asMap().get("dynamics");
+    bool dynamics=query.isBool()&&query.asBool();
+    if(!mode.isNull()) {
+        const char* solver=physics_read_text(mode);
+        if(!solver||(strcmp(solver,"maximal")&&strcmp(solver,"reduced")))return physics_error("physics: unknown solver");
+        scene.desc.reduced=!strcmp(solver,"reduced");
+    }
+    if(dynamics)scene.desc.reduced=true;
+    PhysicsWorldOwner owner;PhysicsError error={};if(!physics_create(&scene.desc,&owner.world,&error))return physics_error(error.message);
+    lam::ArrayList<double> effort;
+    if(!opts.asMap().get("effort").isNull()) {
+        if(!scene.desc.reduced||!physics_generalized(opts.asMap().get("effort"),physics_dofs(owner.world),effort))
+            return physics_error("physics: effort needs one value per reduced coordinate");
+        if(!physics_efforts(owner.world,effort.size(),effort.data(),&error))return physics_error(error.message);
+    }
+    if(dynamics)return physics_dynamics_value(scene,owner.world,opts);
     double steps,sample;
     if(!physics_scene_real(opts.asMap().get("steps"),120,&steps)||steps<0||steps>100000||floor(steps)!=steps||
         !physics_scene_real(opts.asMap().get("sample_every"),1,&sample)||sample<1||sample>100000||floor(sample)!=sample)
@@ -272,18 +328,29 @@ extern "C" Item fn_physics_simulate(Item input,Item options) {
     if(((size_t)steps/(size_t)sample+2)*(body_count+scene.joints.size()+scene.pose_bindings.size())>1000000)return physics_error("physics: trace body/joint/bone quota exceeded");
     // scheduled commands are copied before allocations can invalidate borrowed readers.
     struct Scheduled {uint64_t tick;PhysicsCommand command;};lam::ArrayList<Scheduled> schedule;
+    struct Control {uint64_t tick;size_t offset;};lam::ArrayList<Control> controls;
+    lam::ArrayList<double> signals;
     ItemReader entries=opts.asMap().get("commands");if(!entries.isNull()) {
         if(!entries.isArray()||entries.asArray().length()>65536)return physics_error("physics: scheduled commands must be a bounded array");
         for(int64_t i=0;i<entries.asArray().length();i++) {
             ItemReader entry=entries.asArray().get(i);double tick;lam::ArrayList<PhysicsCommand> commands;const char* message=nullptr;
             if(!entry.isMap()||!physics_scene_real(entry.asMap().get("tick"),NAN,&tick)||tick<0||tick>=steps||floor(tick)!=tick||
                 !physics_commands_read(scene,entry.asMap().get("commands").item(),&commands,&message))return physics_error(message?message:"physics: invalid scheduled command");
+            ItemReader control=entry.asMap().get("effort");
+            if(!control.isNull()) {
+                size_t start=signals.size();
+                if(!scene.desc.reduced||start+physics_dofs(owner.world)>1000000||
+                   !physics_generalized(control,physics_dofs(owner.world),signals)||!controls.append({(uint64_t)tick,start}))
+                    return physics_error("physics: invalid scheduled reduced effort or control budget exceeded");
+            }
             for(const auto& c:commands)if(schedule.size()>=65536||!schedule.append({(uint64_t)tick,c}))return physics_error("physics: schedule allocation failed");
         }
     }
     RootedValueBuilder trace,frames(true),events(true);PhysicsState state={};physics_read(owner.world,&state,&error);
     frames.append(physics_state_value(scene,state,selected.get()));
     for(uint64_t tick=0;tick<(uint64_t)steps;tick++) {
+        for(const auto& control:controls)if(control.tick==tick&&physics_dofs(owner.world)&&
+            !physics_efforts(owner.world,physics_dofs(owner.world),signals.data()+control.offset,&error))return physics_error(error.message);
         for(const auto& entry:schedule)if(entry.tick==tick&&!physics_apply(owner.world,&entry.command,1,&error))return physics_error(error.message);
         if(!physics_step(owner.world,1,&state,&error))return physics_error(error.message);
         if(state.event_count){RootFrame event_roots(1);Rooted<Item> batch(event_roots,physics_events_value(scene,state));

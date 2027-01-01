@@ -1,5 +1,10 @@
 # Scene3D image effects
 
+> **Temporary compatibility under D9.5.6v2.** The effects and gallery
+> below remain available on Lambda Script pages until the legacy GLSL
+> interface is retired. Use [portable shader graphs](Lambda_Packages.md#portable-shader-graphs)
+> for new materials under D10.1.11v2.
+
 `lambda.scene.effects` applies animated GLSL materials to image textures:
 typography, SVG paths and gradients, and raster images use the same API. Scene
 construction is pure (**S12.1.1v3**, **D9.3.4**); Radiant owns GPU resources

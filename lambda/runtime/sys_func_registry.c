@@ -4166,7 +4166,7 @@ const char* const* sys_func_option_names(SysFunc fn, int* options_arg_index) {
     static const char* const disk_read_options[] = {"state", "token", "block_bytes", "max_bytes", "offset", "length", NULL};
     static const char* const hash_stream_options[] = {"state", "size", NULL};
     static const char* const disk_write_options[] = {"state", "expected", "size", "hash", NULL};
-    static const char* const physics_options[] = {"steps", "sample_every", "bodies", "commands", NULL};
+    static const char* const physics_options[] = {"steps", "sample_every", "bodies", "commands", "solver", "dynamics", "effort", "desired", "external", NULL};
     static const char* const mail_open_options[] = {"user", "password", "token", "pin", "timeout", "tls", NULL};
     static const char* const mail_command_options[] = {"to", NULL};
     static const char* const mail_send_options[] = {"user", "password", "token", "pin", "timeout", "tls",

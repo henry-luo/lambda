@@ -25,10 +25,119 @@ physics.simulate(scene,{steps:4,sample_every:4})^.ticks
 The adapter converts lengths to metres, densities to kg/m³ and angular
 velocities to radians per second. It resolves joint endpoints after placing
 references. Fixed and kinematic mesh colliders use zero density. The engine
-derives mass properties from the colliders. Explicit nonzero mass, custom
-inertias, drives and unequal static and dynamic friction require capabilities
-outside this profile. Keep the [source stage](Lambda_Packages.md#static-usd-interchange)
-to preserve those declarations and save edits separately from simulation.
+derives mass properties from the colliders. A positive mass on a body with
+one box, sphere or capsule fixes the density of that shape.
+
+A hinge or slider can have a force or acceleration drive. A spherical joint
+with equal positive cone angles becomes a cone-twist constraint. The adapter
+also reads break forces, break torques and connected-body collision flags.
+A six-axis joint can become a fixed joint, ball joint, hinge or slider when
+its locked axes and limits describe exactly that constraint. See the
+[Z-up slider](../test/scene3d/assets/usd/slider.usda) and the
+[simulation checks](../test/lambda/physics/usd_constraints.ls).
+
+Explicit collision pairs and collider collections with includes, excludes and
+group filtering compile into at most 32 distinct collision classes. Keep the
+[source stage](Lambda_Packages.md#static-usd-interchange) to save the original
+collections and joint schemas. A fresh export supports specialized and
+six-axis joints and rejects raw collision masks. Custom inertia tensors and
+unequal friction coefficients remain outside this profile.
+
+### Six-axis joints and articulated bodies
+
+Under D9.3.4 attach a `'six-dof'` joint to two named bodies. The first
+attachment frame defines `x`, `y` and `z` in metres. `rx`, `ry` and
+`rz` are components of the principal relative rotation vector in radians.
+Each coordinate can have two stops, one stop, a motor, or any combination.
+Equal stops lock that coordinate. Omitted bounds leave it free.
+
+```lambda
+let lock={'lower-limit':0,'upper-limit':0}
+let wrist=<joint id:"wrist",type:'six-dof','body-a':"arm",'body-b':"hand",
+    articulated:true,
+    axes:{x:lock,y:lock,z:{'lower-limit':0,'upper-limit':0.05},
+        rx:{motor:true,'motor-target':0.2,stiffness:40,damping:8,'motor-max-force':3},
+        ry:{'lower-limit':-0.3,'upper-limit':0.3},rz:lock}>
+```
+
+The solver couples linear and angular motion through both lever arms and
+the inertia of both bodies. A sampled joint reports `translation` and
+`rotation_vector` with three components each. A rotation vector changes
+branch at half a turn. Use a hinge for a dedicated twist coordinate.
+
+Set `articulation:true` on a scene for a connected rig or `articulated:true`
+on individual joints. A joint can opt out with `'exclude-from-articulation':true`.
+The USD adapter follows body relationships from an articulation root on a
+group, body or joint. It never crosses an absent world endpoint. A fixed base
+uses an anchor. A floating rig has no fixed anchor. The native solver couples
+bilateral rows across links, including branches. Contacts, stops and bounded
+drives iterate with this solve. This is a maximal-coordinate formulation.
+See the [round-trip and simulation checks](../test/lambda/physics/usd_articulation.ls).
+
+### Reduced-coordinate dynamics
+
+**D9.3.4 / S12.1.1v3 / D10.1.11v2**. Select `<physics solver:'reduced'>`
+for a tree. The same setting works in `p.simulate(scene,{solver:'reduced'})^`
+and `stage.project(stageValue,{physics:true,solver:'reduced'})^`. The default
+remains `'maximal'`. The reduced setting applies to the whole world. Each active
+tree joint connects a parent `body-a` to one dynamic child `body-b`.
+A root without a parent floats when dynamic. Use a fixed body to anchor a
+mechanism. A ground collider does not anchor the character.
+
+```lambda
+import p: lambda.physics
+let rig = <scene <physics solver:'reduced'>
+    p.body("base",[],{type:'fixed'});
+    p.body("arm",[p.collider("shape",'box',{size:[0.2,1,0.2]})],
+        {position:[0,-0.5,0]});
+    p.joint("shoulder",'spherical',"base","arm",{'anchor-b':[0,0.5,0]})>
+let requested = p.dynamics(rig,{desired:[1,0,0]})^
+let check = p.dynamics(rig,{effort:requested.inverse})^
+let trace = p.simulate(rig,{steps:60,effort:requested.inverse,
+    commands:[{tick:10,effort:[0,0,0]}]})^
+```
+
+`p.dynamics` evaluates the supplied pose and velocities without advancing time.
+It selects reduced coordinates and returns the following fields.
+
+| Field | Meaning |
+|---|---|
+| `coordinates` | Ordered records with `body`, `joint` and `axis`. A floating root has a null joint. |
+| `position`, `velocity` | Current generalized configuration and rates. |
+| `acceleration` | ABA forward dynamics for `effort` or zero applied effort. |
+| `inverse` | RNEA effort needed for `desired` acceleration, default zero. |
+| `bias` | RNEA at zero acceleration including gravity, damping, velocity terms and specified loads. |
+| `mass_matrix` | Symmetric CRBA joint inertia. For acceleration a, inverse effort equals M a + bias. |
+
+Roots follow body declaration order. Children follow breadth-first joint order.
+Within a link, axes follow x, y, z, rx, ry, rz with locked directions omitted.
+A hinge contributes one axis, a ball three, a fixed joint zero and a six-axis
+joint up to six. The total is dynamic. Tests cover [every size from 3 to 18](../test/lambda/physics/reduced.ls)
+and an [18-coordinate biped](../test/lambda/physics/floating_biped.ls) with
+six floating and twelve joint coordinates. The dense analysis API is capped
+at 1024 coordinates. Stepping uses per-link blocks.
+
+Local joint translations use metres. Local rotations use radians in the
+parent attachment frame and a principal rotation vector for multiaxis joints.
+Floating roots report centre position and a rotation vector, with world
+linear and angular velocity. Their last three speeds are angular velocities,
+not componentwise derivatives of the rotation vector. Use the returned
+layout and leave all six base efforts at zero for an unactuated character.
+Joint efforts are generalized forces in newtons or torques in newton-metres.
+
+Pass `external:[{type:'force',body:"arm",value:[0,0,1]}]` to `p.dynamics`
+for an external load. Simulation accepts the ordinary scheduled body commands.
+An `effort` array persists until replaced by a scheduled `effort` at a tick.
+Analytic queries describe free motion before contact impulses, stops, distance
+constraints and motor drives. Simulation enforces those constraints. The
+contact solver applies impulses through the tree and reconstructs link poses
+from the integrated coordinates.
+
+Use maximal mode for cyclic rigs, multiple parents, breakable tree joints
+or continuous collision detection. A distance joint is an additional
+constraint. Reduced mode uses discrete contacts and keeps its links awake.
+The biped example checks ground support and a timed knee torque. Gait
+planning, feedback balance and action selection remain controller responsibilities.
 
 ## Scene descriptions
 
@@ -245,6 +354,22 @@ bounded per tick; zero effort gives no drive. Distance motors require spring
 or range mode. `spring:true` on a `distance` joint is equivalent to the `spring`
 kind; spring and hard range limits can coexist.
 
+An optional `motor-target` adds an implicit spring and damper to a hinge or
+slider. Positions are radians or metres. At least one gain must be positive.
+The target velocity enters the damping term. For example, a hinge can aim
+for 0.4 radians with up to 3 N·m of torque.
+
+```lambda
+physics.joint("servo",'hinge',"frame","arm",{
+    motor:true,'motor-target':0.4,'motor-speed':0,
+    stiffness:4,damping:1,'motor-max-force':3
+})
+```
+
+With `'motor-acceleration':true` the solver accounts for effective mass at
+the constrained anchor. The effort cap still applies. Without a target the
+existing velocity motor behavior is unchanged.
+
 `enabled` defaults to true and `collide-connected` to false. Collision disabling
 applies to body pairs connected by any enabled, unbroken joint. Geometric
 queries retain their existing sensor/group/source-body filtering. Contact and
@@ -422,6 +547,7 @@ joint/CCD coupling still leave full M3 incomplete.
 | Function | Result |
 |---|---|
 | `physics.validate(scene)^` | `true`, or a propagated validation error |
+| `physics.dynamics(scene, options)^` | [Joint-space state and analysis](#reduced-coordinate-dynamics) |
 | `physics.simulate(scene, options)^` | `{engine, timestep, ticks, frames, events}` |
 | `physics.query(scene, requests)^` | Array of initial-scene query results |
 | `physics.trajectory(trace, body)` | Body samples with `tick` and `time` |

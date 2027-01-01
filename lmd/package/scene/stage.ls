@@ -36,6 +36,7 @@ fn edit_fields(stage,obj,key,v) array^ {
     let f=obj.bindings[k].field
     if (key=="data") writer.custom(writer.profile(stage.options.fields)^,v)^
     else if (key=="visible" or key=="side") writer.common(map([(key,v)]))
+    else if (contains(["creases","corners","boundary"],key) and obj.schema=="Mesh") writer.sharpness(map([(key,v)]))^
     else if (key=="faces") [["int[]","faceVertexCounts",[for (face in v) len(face)]],
         ["int[]","faceVertexIndices",[for (face in v) *face]]]
     else if (key=="position" and f==null and obj.v.xformOpOrder==null) writer.transforms({position:v/stage.units})^

@@ -3,6 +3,7 @@ import animation: .animation
 import particles: .particles
 import nurbs: .nurbs
 import polygon: .polygon
+import graph: .graph
 
 // the native per-mesh admission bound; generators must partition larger instance sets.
 pub let INSTANCE_LIMIT = 16384
@@ -827,18 +828,24 @@ fn normalized(n) element^ {
     if (kind == 'rigid-body') n else rebuild(n,children,defaults)^
 }
 // Preserve the traversal path even when an inline patch has no resource ID.
-fn lower_geometry(n, options, path) map^ {
-    if (polygon.editable(n)) {
-        let result=polygon.prepare(n,options)^;
-        {node:result.node,mappings:[{*:result,path:path}]}
+fn lower_node(n, options, path) map^ {
+    if (name(n)=='material' and n.type=='graph') {
+        {node:graph.lower(n)^,mappings:[],changed:true}
+    } else if (polygon.editable(n)) {
+        // A polygon mesh can also own an inline graph material. Lower
+        // its new buffer mesh without losing the original face mapping.
+        let result=polygon.prepare(n,options)^
+        let ready=lower_node(result.node,options,path)^;
+        {node:ready.node,mappings:[{*:result,node:ready.node,path:path},*ready.mappings]}
     } else if (nurbs.analytic(n)) {
         let result = nurbs.tessellate(n, {*:options,anonymous:false})^;
         {node:result.geometry, mappings:[{*:result, path:path}]}
     } else {
-        let parts = [for (i,c in (content(n) ^ { [] })) lower_geometry(c,options,[*path,i])^]
+        let parts = [for (i,c in (content(n) ^ { [] })) lower_node(c,options,[*path,i])^]
         let mappings = [for (p in parts) *p.mappings]
-        let node = if (len(mappings) == 0) n else rebuild(n,[for (p in parts) p.node],{})^;
-        {node:node,mappings:mappings}
+        let changed = len(mappings)>0 or any([for (p in parts) p.changed==true])
+        let node = if (changed) rebuild(n,[for (p in parts) p.node],{})^ else n;
+        {node:node,mappings:mappings,changed:changed}
     }
 }
 fn validate_buffers(scene,all_nodes) bool^ {
@@ -874,7 +881,7 @@ fn validate_buffers(scene,all_nodes) bool^ {
 fn prepared(scene,options) map^ {
     let source = nodes(scene)^
     let analytic = [for (n in source where name(n)^ == 'geometry' and nurbs.analytic(n)^) n]
-    if (len(analytic) == 0 and not any([for (n in source) polygon.editable(n)])) {
+    if (len(analytic) == 0 and not any([for (n in source) polygon.editable(n) or (name(n)=='material' and n.type=='graph')])) {
         let valid = validate_buffers(scene,source)^;
         {node:scene,mappings:[]}
     } else {
@@ -884,7 +891,7 @@ fn prepared(scene,options) map^ {
                 else [for (c in (content(n) ^ { [] }) where nurbs.analytic(c)^) c][0])
             if (g != null and name(n) != (if (g.type == 'nurbs-patch') 'mesh' else 'line-segments'))
                 raise fail("NURBS patches require mesh and curve sets require line-segments") else true]
-        let result = lower_geometry(scene,options,[])^
+        let result = lower_node(scene,options,[])^
         let valid = validate_buffers(result.node,nodes(result.node)^)^;
         result
     }

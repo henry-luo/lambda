@@ -1,4 +1,5 @@
 // D10.1.11v2: a corner always refers back to its authored polygon and vertex.
+import subdivision: .subdivision
 import tr: .transform
 
 pub fn editable(n) bool => (name(n)=='geometry' and n.type=='polygon') or
@@ -32,25 +33,40 @@ fn channel(g,t,key,prefix,width) array^ {
         *values[if (ids==null) k else ids[k]]]
 }
 
-pub fn prepare(g,options={}) map^ {
+pub fn prepare(g,options={}) map^ => process(g,options,null)^
+pub fn limit(g,face,u,v,sector=0) map^ => process(g,{},{face:face,u:u,v:v,sector:sector})^
+fn process(g,options,query) map^ {
     let conflict=if (g.geometry!=null or any([for (c in content(g)^ where name(c)^=='geometry') true]))
         raise error("scene: conflicting inline polygon and geometry")
-    let supported=if (g.subdivision!=null and g.subdivision!='none' and options.cage!=true)
-        raise error("scene: subdivision requires an explicit cage preview")
-    let t=topology(g.positions,g.faces)^
-    let holes=if (g.holes==null) [] else g.holes
-    let channels=map([for (s in [["uvs","uv",2],["uvs1","uv1",2],["normals","normal",3],["colors","color",3]]
-        where g[s[0]]!=null or g[s[1]++"Indices"]!=null) (s[0],channel(g,t,s[0],s[1],s[2])^) ])
+    let cage=topology(g.positions,g.faces)^
+    let invalid=if (any([for (v in [g.holes,g.excludeFaces] where v!=null) any([for (i in v) not (i is int and i>=0 and i<len(g.faces))])]) or
+        any([for (rows in [g.creases,g.corners] where rows!=null) any([for (row in rows)
+            not (row is array and len(row)>=2 and row[len(row)-1] is number and row[len(row)-1]>=0 and
+                all([for (j,v in row where j<len(row)^-1) v is int and v>=0 and v<len(g.positions)]) )])]) or
+        (g.creases!=null and any([for (e in g.creases) len(e)!=3 or e[0]==e[1]])) or
+        (g.corners!=null and any([for (c in g.corners) len(c)!=2])))
+        raise error("scene: invalid hole, crease or corner")
+    if (query!=null) { return subdivision.evaluate(g,cage,{},[],1,query)^ }
+    let specs=[["uvs","uv",2],["uvs1","uv1",2],["normals","normal",3],["colors","color",3]]
+    let original=map([for (s in specs where g[s[0]]!=null or g[s[1]++"Indices"]!=null)
+        (s[0],channel(g,cage,s[0],s[1],s[2])^) ])
+    let refined=if (g.subdivision!=null and g.subdivision!='none' and options.cage!=true)
+        subdivision.evaluate(g,cage,original,specs,if (options.levels==null) 2 else options.levels,null,options.limit==true)^
+    let points=if (refined==null) g.positions else refined.points
+    let t=if (refined==null) cage else topology(points,refined.faces)^
+    let owners=if (refined==null) t.owners else [for (i in t.owners) refined.origin[i]]
+    let channels=if (refined==null) original else refined.channels
+    let holes=[*if (g.holes==null) [] else g.holes,*if (g.excludeFaces==null) [] else g.excludeFaces]
     let order=if (g.winding=='left') [0,2,1] else [0,1,2]
     let ids=[for (i in 0 to (len(t.triangles)^ div 3 - 1)
-        where not contains(holes,t.owners[t.triangles[3*i]])^) for (j in order) t.triangles[3*i+j]]
+        where not contains(holes,owners[t.triangles[3*i]])^) for (j in order) t.triangles[3*i+j]]
     let geom=<geometry type:'buffer', *:(if (name(g)=='geometry' and g.id!=null) {id:g.id} else {}),
-        positions:[for (v in t.vertices) *g.positions[v]],indices:ids,*:channels>
+        positions:[for (v in t.vertices) *points[v]],indices:ids,*:channels>
     let attrs=map([for (k,v in g where (k is string or k is symbol) and
         contains(["name","id","data","instances","position","scale","rotation","matrix","quaternion","visible","physics","material","cast-shadow","receive-shadow"],string(k))^) (string(k),v)])
     let children=[for (c in content(g)^) if (name(c)^=='material' and g.side!=null) <material *:c,side:g.side> else c]
     let material=if (g.material!=null or any([for (c in children) name(c)^=='material'])) []
         else [<material type:'standard',color:"#ffffff",side:if (g.side==null) 'front' else g.side>]
     let node=if (name(g)=='geometry') geom else <mesh *:attrs, geom; *children; *material>;
-    {node:node, geometry:geom, vertices:t.vertices,corners:ids,faces:[for (i in 0 to (len(ids) div 3 - 1)) t.owners[ids[i*3]]]}
+    {node:node, geometry:geom, vertices:t.vertices,corners:ids,faces:[for (i in 0 to (len(ids) div 3 - 1)) owners[ids[i*3]]]}
 }

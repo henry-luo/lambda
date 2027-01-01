@@ -1,0 +1,4 @@
+[true, false, true, 5, true]
+[true, 100, 15, true]
+[1, "contact-start", true, true]
+['prismatic', -0.2, 0.2, 50, 2, true, true]
