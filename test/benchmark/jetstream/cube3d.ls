@@ -410,10 +410,10 @@ pn run() {
         var sum = run_cube(sz)
         var expected = 2889.0
         var diff = sum - expected
-        if (diff < 0.0) {
+        if ((diff < 0.0)^) {
             diff = 0.0 - diff
         }
-        if (diff > 0.001) {
+        if ((diff > 0.001)^) {
             print("3d-cube: FAIL for size=" ++ sz ++ " sum=" ++ sum ++ "\n")
             pass = false
         }
@@ -428,7 +428,7 @@ pn main() {
     var pass = true
     var iter: int = 0
     while (iter < 8) {
-        if (run() == false) {
+        if ((run() == false)^) {
             pass = false
         }
         iter = iter + 1

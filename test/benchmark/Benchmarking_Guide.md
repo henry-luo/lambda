@@ -130,7 +130,12 @@ if (typeof process === 'undefined') {
 
 ### AWFY bundle files
 
-AWFY JS benchmarks use `require()` to load official source from `ref/are-we-fast-yet/`. Standalone `*_bundle.js` files inline those dependencies so the measured workload is independent of the host module loader. The runner automatically uses bundles for these two engines and the original `require()`-based file for Node.js.
+AWFY's original JS wrappers use `require()` to load source from
+`ref/are-we-fast-yet/`. The runner uses the checked-in `*_bundle.js` files for
+LambdaJS, QuickJS and Node.js. These bundles include the benchmark dependencies
+and preserve the adapted workloads: NBody runs 36,000 steps, and Richards uses
+`COUNT=1000`. Unmodified upstream modules use different verification or workload
+settings, so the original wrappers are unsuitable for this comparison.
 
 ### JetStream standardized wrappers
 
@@ -231,7 +236,7 @@ AWFY benchmarks reuse official source from `ref/are-we-fast-yet/benchmarks/JavaS
    const { runAWFY } = require('./awfy_helper');
    runAWFY('Name', require('../../../ref/are-we-fast-yet/benchmarks/JavaScript/<name>'));
    ```
-2. Create `<name>2_bundle.js` — a standalone file that inlines all AWFY dependencies plus the `__TIMING__` wrapper. This is needed for LambdaJS and QuickJS.
+2. Create `<name>2_bundle.js` — a standalone file that inlines all AWFY dependencies plus the `__TIMING__` wrapper. The runner uses it for LambdaJS, QuickJS and Node.js; keep its workload and verification aligned with the Lambda port.
 
 ### 4.4 Python equivalent
 
@@ -598,7 +603,7 @@ python3 test/benchmark/r7rs/python/fib.py
 | `node` | [nodejs.org](https://nodejs.org/) — must be the pinned `v22.13.0` (see [Engines](#engines)) |
 | `qjs` | `brew install quickjs` (macOS) |
 | `python3` | Pre-installed on macOS/Linux |
-| AWFY source | `ref/are-we-fast-yet/` (git submodule or clone) |
+| AWFY source (official Python harness or original JS wrappers only) | `ref/are-we-fast-yet/` (git submodule or clone); JS benchmark runs use checked-in bundles |
 | JetStream source | `ref/JetStream/` (for Node.js JetStream benchmarks) |
 
 > **IMPORTANT**: Never benchmark with a debug build. Always use `make release`.

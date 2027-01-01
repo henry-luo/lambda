@@ -4765,6 +4765,7 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
     MvpPlace places[LAMBDA_MAX_FUNCTION_ARGS] = {};
     MvpBinding* snapshots[LAMBDA_MAX_FUNCTION_ARGS] = {};
     MvpArrayWitness witnesses[LAMBDA_MAX_FUNCTION_ARGS] = {};
+    bool has_var_actual = false;
     bool pure_arguments = true;
     // pure builtin allocations cannot mutate an earlier actual; its precise root still survives GC.
     for (int n = 0; n < provided || n < f->abi.param_count; n++)
@@ -4785,6 +4786,7 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
         }
         TypeParam* p = lambda_type_param(param->type);
         if (p && p->is_var_param) {
+            has_var_actual = true;
             borrowed[i] = mvp_local_binding(c->module, arg);
             if (!borrowed[i]) {
                 places[i] = place_path(c, arg);
@@ -4947,8 +4949,11 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
     int recursive_depth = 0;
     for (MvpInline* p = c->inlining; p; p = p->parent)
         if (p->function == f) recursive_depth++;
+    // cold wrappers share the checked callee. Keep closed kernels and
+    // var forwarding eligible for expansion to reuse their witnesses.
+    bool expand = !c->em.compact_code || has_var_actual;
     bool inlined = output_destination || (recursive ? recursive_depth < 2 && f->inline_cost <= MVP_INLINE_COST_LIMIT :
-        dense_call || scalar_closed || inline_eligible(c, f, discard));
+        dense_call || scalar_closed || (expand && inline_eligible(c, f, discard)));
     MIR_reg_t span = 0;
     MIR_reg_t homes[LAMBDA_MAX_FUNCTION_ARGS] = {};
     int active = c->argument_active;
@@ -9600,6 +9605,8 @@ static void function_body(MvpCompiler* c) {
 }
 
 static bool guarded_scalar_body(MvpCompiler* c) {
+    // a cold import already emits a complete checked entry.
+    if (c->em.compact_code) return false;
     MvpFunction* function = c->function;
     LambdaMvpModule* m = c->module;
     if (function->ast->captures || function->method_owner ||
@@ -9811,7 +9818,21 @@ bool mvp_emit_function(LambdaMvpModule* m, MvpFunction* fn) {
         first = index->functions[fn->id].first_node;
         end = index->functions[fn->id].end_node;
     }
+    bool compact_import = !m->satellite && !m->tp->is_main && mir_compact_lowering(index->count);
+    bool specialize = false;
+#ifdef NDEBUG
+    bool small_import = compact_import && fn->inline_cost <= MVP_INLINE_COST_LIMIT;
+    bool mutator = small_import && fn->ast && ast_type_func_has_var_parameter(lambda_type_func_signature(fn->ast->type));
+#endif
     for (AstNodeId id = first; id < end; id++) {
+#ifdef NDEBUG
+        // keep guarded operations in small loops and record mutators when unrelated
+        // exports put the enclosing import over the cold lowering budget.
+        if (small_import && !specialize &&
+                (index->nodes[id]->node_type == AST_NODE_LOOP || index->nodes[id]->node_type == AST_NODE_FOR_EXPR ||
+                 (mutator && index->nodes[id]->node_type == AST_NODE_MEMBER_EXPR)) &&
+                mvp_node_owner(m, id) == fn->id) specialize = true;
+#endif
         if (index->nodes[id]->node_type != AST_NODE_CALL_EXPR || mvp_node_owner(m, id) != fn->id) continue;
         LambdaAstCallNode* call = (LambdaAstCallNode*)index->nodes[id];
         MvpFunction* callee = mvp_function(m, ast_direct_call_function(call));
@@ -9824,9 +9845,7 @@ bool mvp_emit_function(LambdaMvpModule* m, MvpFunction* fn) {
         }
     }
     c.em.ctx = m->ctx; c.em.import_cache = m->imports; c.em.call_owner = &c;
-    // import closures compile many unused exports; entry scripts retain their local specialization budget.
-    c.em.compact_code = !m->satellite && !m->tp->is_main &&
-        mir_compact_lowering(m->tp->ast_index.count);
+    c.em.compact_code = compact_import && !specialize;
     c.em.label_counter = m->label_counter;
     c.em.root_call_value = root_value; c.em.convert_rep = convert; c.em.lower_value = mvp_lower_value;
     c.em.after_may_gc_call = refresh_shared_bindings;
@@ -10063,7 +10082,7 @@ bool mvp_emit_function(LambdaMvpModule* m, MvpFunction* fn) {
             snapshot_parameter(&c, b);
             if (!dense && !allocating) refresh_array(&c, b);
         }
-        if (!snapshots && !dense && !allocating) guarded_scalar_body(&c);
+        bool scalar_version = !snapshots && !dense && !allocating && guarded_scalar_body(&c);
         if (dense || allocating) {
             MIR_label_t checked = label(&c);
             // consume each witness directly instead of retaining all arrays'
@@ -10117,6 +10136,9 @@ bool mvp_emit_function(LambdaMvpModule* m, MvpFunction* fn) {
             for (AstNamedNode* param = fn->ast->param; param; param = (AstNamedNode*)param->next)
                 refresh_array(&c, mvp_binding(m, param->entry));
         }
+        // a specialized entry already owns the hot case. Keep its checked
+        // fallback compact instead of expanding the same guards twice.
+        if (compact_import && (scalar_version || dense || allocating)) c.em.compact_code = true;
         if (!snapshots) take_var_homes(&c, true);
         function_body(&c);
     } else {
