@@ -428,6 +428,7 @@ typedef enum SysFunc {
     SYSPROC_IO_DISCOVERY_ADVERTISE, SYSPROC_IO_DISCOVERY_BROWSE, SYSPROC_IO_DISCOVERY_CLOSE,
     SYSPROC_IO_DISK_WATCH, SYSPROC_IO_DISK_CHANGES, SYSPROC_IO_DISK_UNWATCH,
     SYSPROC_SHELL_START, SYSPROC_SHELL_STDIN,
+    SYSFUNC_NURBS,
 } SysFunc;
 
 #ifdef __cplusplus
@@ -1287,6 +1288,7 @@ extern "C" {
     Item fn_math_mesh_polygon_normals(Item layout);
     Item fn_math_mesh_triangle_draw(Item surface, Item material);
     Item fn_math_mesh_triangle_ray(Item surface, Item origin, Item direction, Item distance);
+    Item fn_math_nurbs(Item geometry, Item request);
     Item fn_math_mesh_tessellate(Item positions, Item corners, Item offsets);
     Item fn_math_orient2d(Item a, Item b, Item c);
     Item fn_math_orient3d(Item a, Item b, Item c, Item d);

@@ -1,0 +1,13 @@
+#usda 1.0
+(
+    defaultPrim = "Hall"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+def Xform "Hall" (prepend references = @./scene.usda@</Room>)
+{
+    over "Door"
+    {
+        token visibility = "invisible"
+    }
+}

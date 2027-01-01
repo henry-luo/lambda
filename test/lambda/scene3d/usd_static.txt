@@ -1,0 +1,5 @@
+[[0, 0], [0, 1, 1, 1, 1, 0, 0, 0], "float2[]", true, [], "灯", "invisible", [3, 2, 1, 0], null, "invisible"]
+[[4], "texCoord2f[]", true, 'group']
+["invisible", "/Hall/Door", [0.25, 0.5, 0], [0.25, 0.5, 0], 125, true, 4]
+["Big", "Small", true, true, true]
+[2, ["/World/C", "/World/A"], ["/World/C"], null, true, [4, 6, -5]]
