@@ -8036,7 +8036,7 @@ Item fn_parse_html_fragment1(Item str_item) {
 
 extern "C" String* format_data(Item item, String* type, String* flavor, Pool *pool);
 bool format_gltf_bytes(Item root_item, bool binary, struct StrBuf* out, const char** error);
-bool format_nurbs_usd(Item root_item, bool package, struct StrBuf* out, const char** error);
+bool format_usd(Item root_item, bool package, struct StrBuf* out, const char** error);
 
 // D7.6.1: format returns an Item, so a failure is an error value, never text.
 // It returned String*: an error operand became the text "<error>" on both
@@ -8157,6 +8157,15 @@ Item fn_format2(Item item, Item type) {
         rooted_flavor.get() ? rooted_flavor.get()->chars : "null");
     ScriptFormatRoute route = script_format_route(rooted_type.get() ? rooted_type.get()->chars : nullptr,
         rooted_flavor.get() ? rooted_flavor.get()->chars : nullptr);
+    // Scene3D authoring uses the package bindings. Parsed layers and standalone
+    // NURBS keep the native codec route, including calls from the adapter.
+    const char* requested = rooted_type.get() ? rooted_type.get()->chars : nullptr;
+    if (requested && (!strcmp(requested, "usda") || !strcmp(requested, "usdz")) &&
+            get_type_id(source.get()) == LMD_TYPE_ELEMENT) {
+        auto node = ItemReader(source.get().to_const()).asElement();
+        if (!node.hasTag("geometry") && !node.hasTag("usdLayer") && !node.hasTag("usdPackage"))
+            route = {"lambda.scene.usd", !strcmp(requested, "usda") ? "usda" : "usdz", "type"};
+    }
     if (route.target) {
         // Package evaluation can allocate; keep all arguments precisely rooted (D6.3.3).
         String* target_string = heap_strcpy(route.target, strlen(route.target));
@@ -8175,7 +8184,7 @@ Item fn_format2(Item item, Item type) {
         // GLB is bytes, and an unsupported scene construct deserves its own message.
         StrBuf* bytes = strbuf_new(); const char* reason = nullptr;
         bool binary = !strcmp(type_name, "glb") || !strcmp(type_name, "usdz");
-        bool ok = (usd ? format_nurbs_usd : format_gltf_bytes)(source.get(), binary, bytes, &reason);
+        bool ok = (usd ? format_usd : format_gltf_bytes)(source.get(), binary, bytes, &reason);
         Item output = ItemError;
         if (!ok) output = runtime_error_itemf(ERR_FORMAT_ERROR, "format: %s export: %s", usd ? "USD" : "glTF", reason);
         else if (binary) output = (Item){.item = x2it(heap_binary_from_bytes(bytes->str, (int64_t)bytes->length))};

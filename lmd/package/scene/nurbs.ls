@@ -177,7 +177,8 @@ pub fn snap(g,result,ray,tolerance=1.0e-8) any^ {
 }
 
 pub fn read(source,format_type='mark') element^ {
-    let g = if (source is binary) parse(source,format_type)^ else input(source,format_type)^;
+    let opts = {type:format_type,flavor:'nurbs'}
+    let g = if (source is binary) parse(source,opts)^ else input(source,opts)^;
     checked(g)^
 }
 pub fn encode(g,format_type='mark') any^ {

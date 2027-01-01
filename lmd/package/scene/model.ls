@@ -2,6 +2,7 @@ import t: .transform
 import animation: .animation
 import particles: .particles
 import nurbs: .nurbs
+import polygon: .polygon
 
 // the native per-mesh admission bound; generators must partition larger instance sets.
 pub let INSTANCE_LIMIT = 16384
@@ -827,7 +828,10 @@ fn normalized(n) element^ {
 }
 // Preserve the traversal path even when an inline patch has no resource ID.
 fn lower_geometry(n, options, path) map^ {
-    if (nurbs.analytic(n)) {
+    if (polygon.editable(n)) {
+        let result=polygon.prepare(n,options)^;
+        {node:result.node,mappings:[{*:result,path:path}]}
+    } else if (nurbs.analytic(n)) {
         let result = nurbs.tessellate(n, {*:options,anonymous:false})^;
         {node:result.geometry, mappings:[{*:result, path:path}]}
     } else {
@@ -870,7 +874,7 @@ fn validate_buffers(scene,all_nodes) bool^ {
 fn prepared(scene,options) map^ {
     let source = nodes(scene)^
     let analytic = [for (n in source where name(n)^ == 'geometry' and nurbs.analytic(n)^) n]
-    if (len(analytic) == 0) {
+    if (len(analytic) == 0 and not any([for (n in source) polygon.editable(n)])) {
         let valid = validate_buffers(scene,source)^;
         {node:scene,mappings:[]}
     } else {

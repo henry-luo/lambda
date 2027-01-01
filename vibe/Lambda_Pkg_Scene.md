@@ -17,6 +17,21 @@ profile and the [Canopy studio demo](../test/demo/scene3d/nurbs.ls).
 S9.1.2 and S12.1.1v5 apply to source edits. Only prepared buffers cross
 the D9.5.6v2 host boundary.
 
+Under [D10.1.11v2](../doc/Lambda_Formal_Design.md#d101-document-formats),
+the [Scene3D mapping design](Lambda_Design_Scene_USD_Mapping.md) keeps USD
+declarations and edit mappings outside the scene. The [USD integration
+proposal](Lambda_Design_Scene_USD.md) covers layers, composition and packaging.
+[Static interchange and inline polygons](../doc/Lambda_Packages.md#static-usd-interchange) use the same preparation path as direct scenes.
+
+## Format-independent authoring
+
+**D10.1.11v2 · 2027-01-01.** Scene3D is a format-independent authoring language.
+An authored object has the same fields whether a script created it or an adapter
+read it from USD, glTF or another format. Keep source declarations, paths and
+edit mappings in the adapter's document. Preserve a polygon or analytic patch
+through editing. Prepare triangles for a runtime consumer without changing
+the authored object. An exporter must report any unsupported conversion.
+
 ## Purpose
 
 The package describes visual scenes as Lambda values. A scene can contain

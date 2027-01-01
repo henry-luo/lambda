@@ -1,6 +1,6 @@
 # Lambda Formal Design — Specification
 
-**Spec version:** 74.0.0 (2026-12-30)
+**Spec version:** 75.0.0 (2027-01-01)
 
 **Status:** normative. This document is the single source of truth for the
 design decisions that implement
@@ -1695,6 +1695,13 @@ loosely.
   open, follow Chromium unless its behavior conflicts with an existing
   Lambda or Radiant design or ruling. In that case, keep the design or
   ruling. [D9.1.3v2, Radiant_CSS_System §CSS conformance]
+- **D10.1.11v2* — Scene3D is a format-independent authoring language.**
+  Scene3D elements carry values directly in fields defined by their schemas.
+  Each format adapter maps fields to its own names, types and roles.
+  For source-preserving edits, keep the authored layers and field mappings
+  separate from the scene. Preserve original declarations for compatible edits.
+  For a new export, use the schema binding. Do not infer a USD role from
+  the value alone. [D9.1.1v4, D9.1.3v2, S11.4.1v5, S16.9.5]
 
 ### D10.2 Document packages
 
@@ -1901,6 +1908,7 @@ the [implementation history §2](../vibe/impl/Lambda_Impl_Formal_Design_History.
 | D9.5.5 | Partial: distinct VArray/Velmt TypeIds and carrier dispatch are in place. Some live collections are pending. |
 | D10.1.8 | Local filesystem implementation on interpreter and MIR, 2026-11-18. Scoped tests confirm a file-kind check reads zero payloads. [Path node access](../vibe/impl/Lambda_Impl_Path_Node_Access.md). |
 | D10.1.7 | In place for the current inventory (2026-10-18). |
+| D10.1.11v2 | Partial (2027-01-01). Scene3D supports direct polygon and analytic fields, static USD bindings, sparse source edits and optional physics. See the [USD capability matrix](../vibe/impl/Lambda_Impl_Scene_USD.md#capability-matrix) for limits. |
 | D10.2.1 | In place (2026-09-07). |
 | D10.2.2v2 | Partial: Script dispatch and retirement of the native engine are in progress. The layout-metrics hook is pending. |
 | D10.2.3 | Partial: export and strict input are in place. The MathML box builder is pending. |
@@ -2049,7 +2057,7 @@ in the [implementation history §3](../vibe/impl/Lambda_Impl_Formal_Design_Histo
 | D9.1–D9.2 | SM1–SM17; Radiant_Split §2–§6 | `Lambda_Design_Static_Modules.md`, `Lambda_Design_Script_Cache.md`, `Lambda_Design_Radiant_Split.md` |
 | D9.3 | RG14; DF15; ER-D2; MC1; Demo_Mail ML11; package language boundary | `Lambda_Package.md`, `Lambda_Design_Runtime_Globals.md`, `Lambda_Design_Exec_Recovery.md`, `Lambda_Demo_Mail.md` |
 | D9.4–D9.5 | JA1–JA16 (D9.4.6: JA5.1); Native_Module §6–§10; Lang_Hosting §5–§13; DOM4 D4j–D4l; Radiant_Split §4 | `Lambda_Design_Jube_Architecture.md`, `Lambda_Design_Native_Module.md`, `Lambda_Design_Jube_Lang_Hosting.md`, `Lambda_Design_Type_Virtual.md`, `Lambda_Jube_DOM4.md`, `Lambda_Design_Radiant_Split.md` |
-| D10.1 | Mark file extensions; XHTML admission; SVG parsing admission and DOM export; lazy file nodes; CSS input normalization and conformance | `Lambda_Type_Path.md`, `input/Input_System.md`, `input/Input_XML.md`, `radiant/Radiant_SVG2.md`, `radiant/Radiant_Design_View_Prop_Groups.md`, `radiant/Radiant_CSS_System.md` |
+| D10.1 | Mark file extensions; XHTML admission; SVG parsing admission and DOM export; lazy file nodes; CSS input normalization and conformance; Scene3D and USD interchange | `Lambda_Type_Path.md`, `input/Input_System.md`, `input/Input_XML.md`, `radiant/Radiant_SVG2.md`, `radiant/Radiant_Design_View_Prop_Groups.md`, `radiant/Radiant_CSS_System.md`, [USD proposal](../vibe/Lambda_Design_Scene_USD.md), [Scene3D mapping](../vibe/Lambda_Design_Scene_USD_Mapping.md) |
 | D10.2 | UA and document editing; TeX engine; Pkg_Math §8, §11 | `radiant/Radiant_Design_Editable.md` §20, `radiant/Radiant_Design_Edit_Mode.md` §2.1, `radiant/Radiant_Design_Source_Editor.md` §14.3, `latex/Lambda_Design_TeX_Engine.md`, `Lambda_Pkg_Math.md` |
 | D11.1 | JA10, JA16 | `Lambda_Design_Jube_Architecture.md` |
 | D11.2 | App_Safety §4.1, §6.4, §7.1, §7.3, §8.3 | `Lambda_Design_App_Safety.md` |

@@ -76,7 +76,7 @@ The source document is a caller-owned value. Preparation never overwrites it. An
 
 **First implementation.** The kernel supports orders 2 through 16 and positive weights. It refines all nonempty spans on a patch to the same dyadic depth, subject to work and vertex budgets. Error estimates come from samples. Trim polygons use an even–odd fill rule. The editor caches requested LODs for one active revision. Runtime scenes can retain prebuilt LOD groups and a separate fixed collider. Joining adjacent patches, editing arbitrary trim loops in a UV view, and live replacement of a running physics shape remain design targets.
 
-**Exchange boundary.** A shared field table in [lambda-input](../../lambda-input/lambda/input/input-nurbs-usd.cpp) handles a standalone static prim and one-layer USDZ packages. It is deliberately limited to geometry. Unsupported authored fields fail the USD export. General layers, composition, time samples, primvars, widths and normals for curves remain in the [USD proposal](../Lambda_Design_Scene_USD.md).
+**Exchange boundary.** A shared field table in [lambda-input](../../lambda-input/lambda/input/input-nurbs-usd.cpp) handles a standalone static prim and one-layer USDZ packages. It is deliberately limited to geometry. Unsupported authored fields fail the USD export. Under D10.1.11v2 [static stages](../impl/Lambda_Impl_Scene_USD.md#capability-matrix) use the general layer codec. Time samples and unsupported curve attributes stay in the source.
 
 ## 3. From basis functions to buffers
 
@@ -141,7 +141,7 @@ A doorway through a trimmed wall must stay open at every level and in collision.
 | USDA / USDZ | `NurbsCurves`, `NurbsPatch`, their typed properties, trims, metadata and any preserved samples via the [USD document path](../Lambda_Design_Scene_USD.md#4-usda-and-usdz-input-and-output) | Restore supported source values. Report unsupported edits and precision changes. Lambda-only recipes and seams require namespaced metadata or a declared omission. |
 | GLB or mesh-only runtime | An explicitly selected tessellation, materials and supported hierarchy. For multiple GLB levels, export individual assets and maintain their association in the application. | Restore polygonal geometry. No analytic reconstruction is implied. |
 
-Use ordinary Mark value round trips before USD support is available. Keep imported USD layers for non-destructive writes. Never serialize prepared triangles in place of a NURBS prim unless the caller requests a bake. A document with unsupported analytic features may remain preservable even if it cannot be edited or drawn. Reject an unsupported projection explicitly.
+Keep imported USD layers for non-destructive writes. Never serialize prepared triangles in place of a NURBS prim unless the caller requests a bake. A document with unsupported analytic features may remain preservable even if it cannot be edited or drawn. Reject an unsupported projection explicitly.
 
 ## 7. Ownership and alternatives
 

@@ -6,6 +6,30 @@ physics-bearing `scene3d` elements, pure batch simulation, and the
 computation are pure; live scene controls are procedures. Package paths follow
 **D9.3.4**, with native entry points under `lambda.sys.*` (**S17.2.1**).
 
+## Static USD physics
+
+Under D9.3.4 and D10.1.11v2, [`lambda.physics.usd`](../lmd/package/physics/usd.ls)
+maps the composed scene to the same descriptions used by the native engine.
+Opening a USD document never starts simulation.
+
+```lambda
+import usd: lambda.scene.usd
+import stage: lambda.scene.stage
+import physics: lambda.physics
+
+let room=usd.read_stage("test/scene3d/assets/usd/shot.usda")^
+let scene=stage.project(room,{physics:true})^.scene;
+physics.simulate(scene,{steps:4,sample_every:4})^.ticks
+```
+
+The adapter converts lengths to metres, densities to kg/m³ and angular
+velocities to radians per second. It resolves joint endpoints after placing
+references. Fixed and kinematic mesh colliders use zero density. The engine
+derives mass properties from the colliders. Explicit nonzero mass, custom
+inertias, drives and unequal static and dynamic friction require capabilities
+outside this profile. Keep the [source stage](Lambda_Packages.md#static-usd-interchange)
+to preserve those declarations and save edits separately from simulation.
+
 ## Scene descriptions
 
 A physics-bearing `<scene>` contains one `<physics>` configuration and

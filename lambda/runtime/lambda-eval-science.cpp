@@ -45,6 +45,13 @@ static bool science_real(Item item, double* value) {
 
 static bool science_int_at(Item input, int index, int64_t* value) {
     Item item = vector_get(input, index);
+    // Sized integer arrays (including USD i32 topology) carry the same integral
+    // indices as ordinary Lambda ints. Reject floating carriers before widening.
+    if (get_type_id(item) == LMD_TYPE_NUM_SIZED &&
+            lambda_num_sized_is_integer((NumSizedType)NUM_SIZED_SUBTYPE(item.item))) {
+        *value = lambda_num_sized_item_to_lane(item.item);
+        return true;
+    }
     if (get_type_id(item) != LMD_TYPE_INT) return false;
     *value = lambda_int_item_to_lane(item.item);
     return true;

@@ -298,6 +298,8 @@ static Item pn_output_internal(Item source, Item target_item, const char* format
             else if (strcmp(ext, "md") == 0) effective_format = "markdown";
             else if (strcmp(ext, "csv") == 0) effective_format = "csv";
             else if (strcmp(ext, "wiki") == 0 || strcmp(ext, "mediawiki") == 0) effective_format = "wiki";
+            else if (source_type != LMD_TYPE_STRING && (!strcmp(ext, "usda") || !strcmp(ext, "usdz")))
+                effective_format = ext;
             else if (const char* script_target = script_format_target(ext)) effective_format = script_target;
             else if (strcmp(ext, "typ") == 0) effective_format = "typst";
             else if (strcmp(ext, "asc") == 0) effective_format = "asciidoc";
@@ -336,21 +338,26 @@ static Item pn_output_internal(Item source, Item target_item, const char* format
     format->len = format_length; format->is_ascii = 1;
     memcpy(format->chars, effective_format, format_length);
     String* formatted = nullptr;
-    if (script_format_route(effective_format).target) {
+    Binary* binary = nullptr;
+    if (script_format_route(effective_format).target || !strcmp(effective_format, "usda") ||
+            !strcmp(effective_format, "usdz")) {
         script_result.set(fn_format2(source_root.get(), Item{.item = s2it(format)}));
         if (item_is_error(script_result.get())) {
             mem_pool_destroy(temp_pool); strbuf_free(path_buf); return script_result.get();
         }
-        formatted = script_result.get().get_string();
+        // USDZ is a byte sequence, including embedded NULs.
+        if (get_type_id(script_result.get()) == LMD_TYPE_BINARY)
+            binary = script_result.get().get_safe_binary();
+        else formatted = script_result.get().get_string();
     } else formatted = format_data(source_root.get(), format, nullptr, temp_pool);
-    if (!formatted) {
+    if (!formatted && !binary) {
         mem_pool_destroy(temp_pool);
         strbuf_free(path_buf);
         return io_fs_error(ERR_FORMAT_ERROR, "output: formatting failed");
     }
     StrBuf* mark = nullptr;
-    const char* data = formatted->chars;
-    size_t length = formatted->len;
+    const char* data = binary ? (const char*)binary_data(binary) : formatted->chars;
+    size_t length = binary ? binary_length(binary) : formatted->len;
     if (!strcmp(effective_format, "mark")) {
         mark = strbuf_new_cap(length + 2);
         if (!mark) { mem_pool_destroy(temp_pool); strbuf_free(path_buf); return ItemError; }
