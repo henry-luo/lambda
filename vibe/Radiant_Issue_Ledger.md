@@ -51,6 +51,24 @@ The validation error is expected. The viewer should release layout
 state when document loading fails. Ownership is unconfirmed.
 Restoring error propagation lets the viewer exit cleanly.
 
+<a id="ri-395"></a>
+
+### RI-395 — Successful assertion retries leave failure messages in the error log
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** On macOS at 85345f166,
+run `LAMBDA_HEADLESS_GLFW_WINDOW=1 ./homer_design.sh index --headless --event-file tests/pool-suite.json`
+from Homer. With the initial 32 ms advance after following the gallery
+link, the first poll for `#suite` can precede document commit. The viewer
+logs `[ERR!] event_sim: assert_count FAIL - '#suite' expected 1, got 0`.
+The 12-second retry window succeeds, all 25 assertions pass and the
+viewer exits with status 0. Timing depends on load.
+
+In `radiant/radiant/event_sim.cpp`, `sim_count_matches` logs an error on
+every miss. `process_sim_event_with_retry` restores the counters for an
+intermediate attempt but the error has already been logged. Expect only
+terminal assertion failures at error level. Nonblocking for Homer.
+Check the final simulation result and exit status for these assertions.
+
 <a id="ri-394"></a>
 
 ### RI-394 — Reactive camera position changes rebuild the Scene3D projection
