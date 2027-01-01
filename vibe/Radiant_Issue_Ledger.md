@@ -20,6 +20,28 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-394"></a>
+
+### RI-394 — Reactive camera position changes rebuild the Scene3D projection
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** Found in Homer Design's
+Monster Mash and isolated with the Jan 1 macOS Lambda build. Render a
+500 × 300 scene with a basic box and an orthographic camera using
+`position:if (turn) "4 0 4" else "0 0 6",target:"0 0 0",view_height:"2.4"`.
+Start with `turn:false` in a Lambda view and toggle it on keydown. Take
+a scene surface snapshot and record render stats, press A, then sample
+the scene at the same size before reading stats again. The view changes
+as expected, but `projection_generation` goes from 1 to 2. Shader links
+stay at 0 and graphics allocation stays at 13,859,200 bytes. Expected a
+pose update with no new projection. Invalidation cause unconfirmed.
+
+Nonblocking. Keeping the initial camera declaration fixed and setting
+its position via `dom.set_attribute` gives the same turn with generation
+1 throughout. Homer uses this workaround in `design/monstermash/index.ls`.
+Local headless repros under Homer's `design/temp/monster-mash/` use
+`orbit.json` with `orbit.ls` and `retained.ls`. Related to RI-393, though
+the reproducer has no sibling controls or structural changes.
+
 <a id="ri-393"></a>
 
 ### RI-393 — Showing a sibling control rebuilds an unchanged Scene3D projection
