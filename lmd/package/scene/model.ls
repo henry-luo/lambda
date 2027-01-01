@@ -1,6 +1,7 @@
 import t: .transform
 import animation: .animation
 import particles: .particles
+import nurbs: .nurbs
 
 // the native per-mesh admission bound; generators must partition larger instance sets.
 pub let INSTANCE_LIMIT = 16384
@@ -798,15 +799,12 @@ fn check_topology(n, by_id) bool^ {
         else if (vertices > 262144) raise fail("expanded drawable vertex quota exceeded") else true
     }
 }
-fn normalized(n) element {
+fn rebuild(n, children, defaults) element^ {
     let kind = name(n)
-    let defaults = if (kind == 'group' and n.matrix == null) {position: [0.0,0.0,0.0], scale: [1.0,1.0,1.0],
-        *:(if (n.quaternion == null) {rotation: [0.0,0.0,0.0]} else {})}
-        else if (kind == 'camera') {fov:50.0,near:0.1,far:1000.0} else if (contains(DRAWABLES,kind)) {visible:true} else {}
     let attrs = {*: defaults, *: fields(n)}
-    let children = [for (c in ((content(n)) ^ { [] })) normalized(c)]
     if (kind == 'scene') <scene *: attrs, *children>
     else if (kind == 'group') <group *: attrs, *children>
+    else if (kind == 'rigid-body') <'rigid-body' *: attrs, *children>
     else if (kind == 'lod') <lod *: attrs, *children>
     else if (kind == 'camera') <camera *: attrs>
     else if (kind == 'mesh') <mesh *: attrs, *children>
@@ -819,9 +817,28 @@ fn normalized(n) element {
     else if (kind == 'picture') <picture *: attrs, *children>
     else n
 }
-pub fn validate(scene) bool^ {
+fn normalized(n) element^ {
+    let kind = name(n)
+    let defaults = if (kind == 'group' and n.matrix == null) {position: [0.0,0.0,0.0], scale: [1.0,1.0,1.0],
+        *:(if (n.quaternion == null) {rotation: [0.0,0.0,0.0]} else {})}
+        else if (kind == 'camera') {fov:50.0,near:0.1,far:1000.0} else if (contains(DRAWABLES,kind)) {visible:true} else {}
+    let children = [for (c in ((content(n)) ^ { [] })) normalized(c)^]
+    if (kind == 'rigid-body') n else rebuild(n,children,defaults)^
+}
+// Preserve the traversal path even when an inline patch has no resource ID.
+fn lower_geometry(n, options, path) map^ {
+    if (nurbs.analytic(n)) {
+        let result = nurbs.tessellate(n, {*:options,anonymous:false})^;
+        {node:result.geometry, mappings:[{*:result, path:path}]}
+    } else {
+        let parts = [for (i,c in (content(n) ^ { [] })) lower_geometry(c,options,[*path,i])^]
+        let mappings = [for (p in parts) *p.mappings]
+        let node = if (len(mappings) == 0) n else rebuild(n,[for (p in parts) p.node],{})^;
+        {node:node,mappings:mappings}
+    }
+}
+fn validate_buffers(scene,all_nodes) bool^ {
     let checked_root = if (not (scene is element) or name(scene) != 'scene') raise fail("expected scene root")
-    let all_nodes = nodes(scene)^
     let checked_count = if (len(all_nodes) > 8192) raise fail("node quota exceeded")
     let named = [for (n in all_nodes where n.id != null) n]
     let checked_ids = if (any([for (n in named) not text(n.id) or len(string(n.id)) >= 128]))
@@ -850,7 +867,27 @@ pub fn validate(scene) bool^ {
     let checked_depth_inputs = check_depth_inputs(all_nodes, by_id)^
     true
 }
-pub fn normalize(scene) element^ {
-    let checked = validate(scene)^;
-    normalized(scene)
+fn prepared(scene,options) map^ {
+    let source = nodes(scene)^
+    let analytic = [for (n in source where name(n)^ == 'geometry' and nurbs.analytic(n)^) n]
+    if (len(analytic) == 0) {
+        let valid = validate_buffers(scene,source)^;
+        {node:scene,mappings:[]}
+    } else {
+        let by_id = map([for (g in analytic where g.id != null) (id_key(g.id)^,g)])
+        let compatible = [for (n in source where contains(DRAWABLES,name(n))^,
+            let g = if (n.geometry != null) by_id[id_key(n.geometry)^]
+                else [for (c in (content(n) ^ { [] }) where nurbs.analytic(c)^) c][0])
+            if (g != null and name(n) != (if (g.type == 'nurbs-patch') 'mesh' else 'line-segments'))
+                raise fail("NURBS patches require mesh and curve sets require line-segments") else true]
+        let result = lower_geometry(scene,options,[])^
+        let valid = validate_buffers(result.node,nodes(result.node)^)^;
+        result
+    }
 }
+pub fn validate(scene) bool^ => prepared(scene,{})^.node != null
+pub fn prepare(scene,options={}) map^ {
+    let result = prepared(scene,options)^;
+    {scene:normalized(result.node)^,mappings:result.mappings}
+}
+pub fn normalize(scene) element^ => prepare(scene)^.scene

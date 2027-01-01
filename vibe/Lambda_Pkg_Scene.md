@@ -9,6 +9,14 @@ API name. The detailed rendering vocabulary and profiles remain in
 [package reference](../doc/Lambda_Packages.md#27-scene--native-scenes)
 describes the current public surface.
 
+The [NURBS modeling design](radiant/Radiant_Design_Scene3D_NURBS.md) and
+[Scene3D implementation plan](impl/Radiant_Impl_Scene3D_NURBS.md) describe
+analytic authoring and derived runtime meshes. See the [NURBS package
+reference](../doc/Lambda_Packages.md#nurbs-modeling) for the implemented
+profile and the [Canopy studio demo](../test/demo/scene3d/nurbs.ls).
+S9.1.2 and S12.1.1v5 apply to source edits. Only prepared buffers cross
+the D9.5.6v2 host boundary.
+
 ## Purpose
 
 The package describes visual scenes as Lambda values. A scene can contain

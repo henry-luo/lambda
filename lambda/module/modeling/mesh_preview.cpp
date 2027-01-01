@@ -241,7 +241,7 @@ const char* ray_cast_triangles(TriangleSurface surface, const double origin[3],
         if (v < 0.0 || u + v > 1.0 || distance < 0.0 || distance > nearest.distance ||
             (nearest.hit && distance == nearest.distance)) continue;
         const Vec3 normal = edge1.cross(edge2);
-        nearest = {true, face, distance, {normal.x, normal.y, normal.z}};
+        nearest = {true, face, distance, {normal.x, normal.y, normal.z}, {1.0-u-v, u, v}};
     }
     output = nearest;
     return nullptr;

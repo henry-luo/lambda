@@ -8036,6 +8036,7 @@ Item fn_parse_html_fragment1(Item str_item) {
 
 extern "C" String* format_data(Item item, String* type, String* flavor, Pool *pool);
 bool format_gltf_bytes(Item root_item, bool binary, struct StrBuf* out, const char** error);
+bool format_nurbs_usd(Item root_item, bool package, struct StrBuf* out, const char** error);
 
 // D7.6.1: format returns an Item, so a failure is an error value, never text.
 // It returned String*: an error operand became the text "<error>" on both
@@ -8166,16 +8167,17 @@ Item fn_format2(Item item, Item type) {
             route.package, "format_native", args, 3);
     }
     const char* type_name = rooted_type.get() ? rooted_type.get()->chars : nullptr;
-    if (type_name && (!strcmp(type_name, "gltf") || !strcmp(type_name, "glb"))) {
+    bool usd = type_name && (!strcmp(type_name, "usda") || !strcmp(type_name, "usdz"));
+    if (usd || (type_name && (!strcmp(type_name, "gltf") || !strcmp(type_name, "glb")))) {
 #ifdef LAMBDA_IME_RESOURCE_IO
-        return runtime_error_itemf(ERR_FORMAT_ERROR, "format: glTF is unavailable in this build");
+        return runtime_error_itemf(ERR_FORMAT_ERROR, "format: %s is unavailable in this build", type_name);
 #else
         // GLB is bytes, and an unsupported scene construct deserves its own message.
         StrBuf* bytes = strbuf_new(); const char* reason = nullptr;
-        bool binary = !strcmp(type_name, "glb");
-        bool ok = format_gltf_bytes(source.get(), binary, bytes, &reason);
+        bool binary = !strcmp(type_name, "glb") || !strcmp(type_name, "usdz");
+        bool ok = (usd ? format_nurbs_usd : format_gltf_bytes)(source.get(), binary, bytes, &reason);
         Item output = ItemError;
-        if (!ok) output = runtime_error_itemf(ERR_FORMAT_ERROR, "format: glTF export: %s", reason);
+        if (!ok) output = runtime_error_itemf(ERR_FORMAT_ERROR, "format: %s export: %s", usd ? "USD" : "glTF", reason);
         else if (binary) output = (Item){.item = x2it(heap_binary_from_bytes(bytes->str, (int64_t)bytes->length))};
         else output = (Item){.item = s2it(heap_strcpy(bytes->str, bytes->length))};
         strbuf_free(bytes); return output;

@@ -24,6 +24,7 @@ material presets.
 
 | Tile | Entry point | What to explore |
 | --- | --- | --- |
+| [Canopy studio](../../../doc/Lambda_Packages.md#nurbs-modeling) | `nurbs.ls` | Drag control points, change weights, insert knots, cut an opening, switch mesh LODs and export Mark, USDA, USDZ or GLB |
 | [Butterflies](butterflies/README.md) | `butterflies/butterflies.ls` | A GPU-simulated swarm of 4,096 and three flexible wings retuned by sliders |
 | [Make waves](effects/README.md) | `effects/effects.ls` | Five animated GLSL effects applied to text, SVG artwork or raster images |
 | [CellScope](cellscope/README.md) | `cellscope/cellscope.ls` | Cell models, organelle information, and synchronized comparison |

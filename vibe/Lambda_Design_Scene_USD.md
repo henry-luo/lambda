@@ -1,0 +1,227 @@
+# Lambda Scene3D authoring with USD layers and NURBS
+
+**Proposal for review · 2027-01-01 · Unratified.** Applies to Lambda, lambda-input and Radiant. This document changes no formal ruling.
+
+**Implemented subset.** [NURBS modeling](../doc/Lambda_Packages.md#nurbs-modeling) now supports a standalone static patch or curve set through `lambda.scene.nurbs` and the lambda-input USDA and USDZ codecs. The stage, layer and composition APIs below remain proposals. See the [implementation checkpoint](impl/Radiant_Impl_Scene3D_NURBS.md#current-checkpoint).
+
+**Scope.** Give Lambda authors the same scene composition and analytic geometry whether they start with Lambda markup, a USDA layer or a USDZ package. Support both reading and writing. Preserve the small, direct path for existing interactive scenes.
+
+**Modeling requirement · 2027-01-01.** Scene3D uses native NURBS for modeling, input, output, interactive UI editing and model LOD generation. The agreed runtime representation is polygonal (§5). The proposed interfaces remain subject to review.
+
+**Spec linkage.** [Formal semantics](../doc/Lambda_Formal_Semantics.md) and [formal design](../doc/Lambda_Formal_Design.md) constrain this proposal as follows.
+
+| Sections | Current authority | Consequence |
+|---|---|---|
+| 1–3 | S9.1.2, S12.1.1v5, S12.1.5v2 | Use value snapshots, pure construction and one owner for each piece of presentation state. |
+| 3–5 | S7.4.5v4, S12.4.1v3, S14.3.1v3, D9.1.2v2, D11.1.2, D11.2.1 | Acquire dependencies through the input service, respect archive lifetimes and enforce host policy. |
+| 4–7 | D9.1.1v4, D9.1.3v2, D9.1.4v2, D9.3.4, D9.3.6v2 | Native codecs and shared data services belong to lambda-input. Lambda Script owns the packages. |
+| 6–7 | D5.5.2, D5.5.3, D9.5.6v2, D10.1.7 | Publish owned presentation data through the existing host boundary at the selected frame. |
+| Appendix | D9.4.5v2 | Qualify each advertised capability separately. |
+
+## 1. Keep the authored scene through rendering
+
+**Add an optional authoring model above the current `<scene>`.** A layer records what an author specified, a stage resolves what those contributions mean together, and a Scene3D view supplies what Radiant can draw at a particular time. Keep the layer data even after composition. This lets a user change one roof on a street, save that edit separately, and still receive updates to the original building.
+
+```mermaid
+flowchart LR
+    A[Lambda markup] --> L[Authored layers]
+    U[USDA or USDZ] --> L
+    L --> C[Composed stage]
+    C --> V[Scene3D view]
+    V --> R[Radiant]
+    V --> G[GLB or mesh consumers]
+    L --> W[USDA or USDZ writer]
+    C -->|explicit flatten| W
+    S[Existing scene] --> R
+    S -->|explicit conversion| L
+```
+
+USDA is the text encoding of a USD layer. USDZ packages layers and resources. The [USD data model](https://openusd.org/release/intro.html) supplies the composition rules for both. Implement one set of rules for Lambda and imported data. A Lambda program can generate any number of contributions before composition. Once generated, those contributions are ordinary data and can be exchanged without executing the program.
+
+### Conflicts and resolutions
+
+| Existing assumption | Where it conflicts | Decision proposed |
+|---|---|---|
+| [Scene validation](../lmd/package/scene/model.ls#L822) needs a camera, unique IDs and at most 8,192 nodes. | A layer may contain just an override. Two referenced houses can both have a child called Roof. | Validate layer syntax, composed schemas and the projected scene at separate boundaries. Apply viewport limits to the working set. |
+| Radiant [uses layers](../radiant/radiant/scene3d/scene3d.cpp#L340) for the main scene, environments and pictures. | USD layers describe changes to the same objects. | Reserve `<layer>` for stage authoring. Keep paint order, render passes, visibility and LOD independent. |
+| [Asset loading](../lmd/package/scene/asset.ls#L1) prefixes IDs and rewrites selected links. | References remap namespaces and can target a subtree. String prefixes lose property paths and provenance. | Compose structured paths first. Allocate bounded local IDs only when projecting. |
+| [Geometry validation](../lmd/package/scene/model.ls#L311) admits box, plane and buffer. | A triangle mesh loses the control net, weights, knots and trims of a NURBS surface. | Keep analytic geometry in the authored value. Derive buffers for each consumer. |
+| Lambda templates and Radiant already arbitrate live state. | USD strength orders competing authored values. A moving camera could accidentally become a saved override. | Resolve USD before presentation. Only explicit edits write opinions to layers. |
+| [ZIP output](../lambda-input/lambda/io/zip_archive.cpp#L644) can sort entries and compress data. | A scene package needs a particular first entry and aligned stored bytes. Binary USD layers require another codec. | Extend ZIP layout options for USDZ and publish codec coverage separately. |
+
+No language change is required for this design. A single mutable scene tree shared by the editor, file writer and live renderer would conflict with S9.1.2 and S12.1.5v2. Flattening on import would also make separate layer edits impossible to recover.
+
+## 2. One vocabulary for markup and interchange
+
+Use `lambda.scene.stage` for composition, `lambda.scene.nurbs` for analytic geometry and `lambda.scene.usd` for interchange conveniences. Keep [`lambda.scene`](../lmd/package/scene.ls) as the ordinary entry point. The following names are proposals.
+
+| Value | Content and identity |
+|---|---|
+| `<layer>` | One independently writable document with an identifier, source anchor, ordered sublayers, metadata and prim specifications. Preserve relative asset spelling separately from the resolved identity. |
+| `<prim>` | A named specification with `def`, `over` or `class`, optional type, nested children, metadata, composition arcs and property specifications. A prim is a scene object. An opinion is a contribution to one of its fields. |
+| `<attr>`, `<rel>` | Typed attributes with defaults, samples and connections, or relationships with path targets. Retain variability, custom flags, declared type and list operations. |
+| `<stage>` | A root layer key, layer and resource catalog, optional session layer and explicit load policy. The composed result exposes path lookup, property queries, dependencies and contributing sources. |
+| `<scene>` | The existing camera, resources, groups, drawables, clips and effects. A projection also returns a separate path map and diagnostics. |
+
+**Two spellings, one representation.** Within a layer, named Scene3D shorthand such as `<group>`, `<mesh>` and analytic geometry expands through schema adapters into prim and property specifications. Use the general spelling for sparse overrides, custom schemas and exact USD fields. Both feed the same composer and writer. Import keeps the general spelling when shorthand would discard information. Reject a property specified twice in the same spec. Resolve constructor defaults only for a complete scene or after composition. In particular, an override must never introduce a default white material or identity transform.
+
+### Example — a shared canopy and a local edit
+
+The asset file defines `/Canopy`, an Xform containing a `NurbsPatch` named `Roof`. Both placements reference the same asset. A separate edit hides only the east roof. The example uses proposed Lambda element syntax. The geometry shorthand below names a prim directly under an Xform. Inside a Scene3D mesh it instead supplies the mesh's geometry, so there is only one drawable prim in either case.
+
+```lambda
+import stage: lambda.scene.stage
+
+let canopy = <layer key: "canopy.usda", defaultPrim: "Canopy",
+    <prim spec: 'def', type: 'Xform', name: "Canopy",
+        <geometry type: 'nurbs-patch', name: "Roof",
+            uVertexCount: 3, vVertexCount: 2, uOrder: 3, vOrder: 2,
+            uKnots: [0, 0, 0, 1, 1, 1], vKnots: [0, 0, 1, 1],
+            uRange: [0, 1], vRange: [0, 1],
+            points: [[0, 2, 2], [0, 2, 0], [2, 4, 2],
+                     [2, 4, 0], [4, 2, 2], [4, 2, 0]]>>>
+
+let street = <layer key: "street.usda", defaultPrim: "Street",
+    <prim spec: 'def', type: 'Xform', name: "Street",
+        <prim spec: 'def', name: "East",
+            <reference asset: "./canopy.usda", path: "/Canopy">>
+        <prim spec: 'def', name: "West",
+            <reference asset: "./canopy.usda", path: "/Canopy">
+            <attr name: "xformOp:translate", type: "double3", value: [5, 0, 0]>
+            <attr name: "xformOpOrder", type: "token[]", value: ["xformOp:translate"]>>>>
+
+let shot = <layer key: "shot.usda", defaultPrim: "Street",
+    <sublayer asset: "./street.usda">
+    <prim spec: 'over', name: "Street",
+        <prim spec: 'over', name: "East",
+            <prim spec: 'over', name: "Roof",
+                <attr name: "visibility", type: "token", value: "invisible">>>>>
+
+let document = <stage root: "shot.usda", *[shot, street, canopy]>
+let resolved = stage.compose(document, {})^
+let view = stage.project(resolved, {camera: 'frame'})^
+```
+
+The layer keys here share one virtual directory. The root stage uses USD's default unit scale. An author who intends these coordinates to be metres sets `metersPerUnit` to 1 on the root layer. The generated framing camera appears only in `view.scene`.
+
+Writing just `shot` produces this USDA layer.
+
+```usda
+#usda 1.0
+(
+    defaultPrim = "Street"
+    subLayers = [@./street.usda@]
+)
+over "Street" {
+    over "East" {
+        over "Roof" {
+            token visibility = "invisible"
+        }
+    }
+}
+```
+
+The composed stage still contains both roofs. Removing the visibility opinion reveals the weaker value. Editing a control point in the source changes both roofs. A control-point edit on East authors a stronger `points` array at `/Street/East/Roof`. USD array replacement means that edit also masks future changes to other points in the weaker array. An editor may store a local point delta for convenience, but must materialize the array when writing standard USD.
+
+## 3. Composition and editing contract
+
+1. **Acquire inputs.** Resolve each asset against the layer that authored it. Keep source identity, package member and resolver context in the key. Preserve URL queries. Traverse admitted sublayers, selected references and loaded payloads with cycle, depth, byte and expansion limits. Reuse a parsed layer across references. Detect cycles on the active dependency chain so valid reuse survives.
+2. **Build the namespace.** A layer stack starts with the strongest layer followed by its sublayers in authored strength order, recursively. A session stack can sit above the root. Resolve references to explicit paths or `defaultPrim`, map source paths to composed locations and remap internal targets. Preserve the distinction between a specification and a defined, active, traversable object.
+3. **Resolve each field.** Follow [OpenUSD strength ordering](https://openusd.org/release/glossary.html#liverps-strength-ordering) recursively per prim index. Local opinions, inherits, variant sets, relocates, references, payloads and specializes have distinct strengths. A global file sort cannot express this. Compose list edits and dictionary metadata by their own rules. Distinguish missing, explicitly empty, blocked and authored default values. Retain the winning source and the candidates for inspection.
+4. **Evaluate a view.** Select time, purpose, visibility, camera and working set. A variant selects an authored alternative. A payload defers a dependency. A Scene3D `<lod>` switches a drawing choice at runtime. Never substitute one mechanism for another.
+5. **Edit explicitly.** `stage.edit(document, target, path, change)` returns a new document. Default interactive edits target the session layer. Require a unique inverse path mapping for edits inside a reference or variant. Reject ambiguous mappings and direct edits beneath instance proxies. Offer a local override on an ordinary reference, an explicit de-instancing edit, or a shared source edit as appropriate. `stage.explain(stage, path, field)` identifies the winning layer, arc and source path.
+
+For example, a later `roofStyle` variant set on Canopy could select either a curved or a flat roof while retaining the child path `Roof`. Selecting the flat style on West changes only West. A local visibility override on East still wins over a variant's visibility. A loaded payload can supply the heavy roof geometry while the parent retains bounds and metadata. Unloading it removes that contribution from the current working set without deleting the authored arc.
+
+Start with **local specs, ordered sublayers, sparse overrides, internal and external references** and their supported list edits. Add variant sets and payload load rules next. Qualify inherits, relocates, specializes, nested variants, offsets and instance semantics separately. An unimplemented composition operation that can affect the result must block strict composition. Preserving it in a file is a different capability. Compare each combination with a pinned OpenUSD release before advertising it.
+
+## 4. USDA and USDZ input and output
+
+### Public operations
+
+| Proposed operation | Result |
+|---|---|
+| `input(path, 'usda')` or `parse(text, 'usda')` | One authored layer, including unresolved paths. Parsing text never guesses a base directory. |
+| `input(path, 'usdz')` or `parse(bytes, 'usdz')` | An immutable package document with a validated index, default layer locator if present, and lazy member access. |
+| `usd.read_stage(source, options)` | Acquire the requested dependency set, then compose it. Retain the documents alongside the stage so edits can be written back. |
+| `stage.compose(document, options)` | Pure composition over supplied snapshots. Missing required inputs yield diagnostics identifying the requesting arc. |
+| `stage.project(stage, options)` | A record containing ordinary scene markup, source mappings and diagnostics. Support an asset group projection without a camera. |
+| `scene.load(path, {format: 'usdz'})` | Convenience path returning the projected group under the caller's prefix. Use the stage API for editing. Provide the same route for USDA. |
+| `format(layer, 'usda')` | UTF-8 text for that layer, including unselected variants. It may still depend on other files. |
+| `format(package, 'usdz')` | Binary bytes from prepared members. Write through `output`. Packaging dependencies is an explicit acquisition step before formatting. |
+| `usd.from_scene(scene, options)` | Construct a new layer from supported Scene3D values and return a mapping and loss report. Preserve known analytic inputs. |
+| `stage.flatten(stage, options)` | A new layer representing the selected composition, with an explicit policy for unloaded payloads, session edits and time samples. Reject unresolved required content. |
+
+**Writing a layer, flattening a stage and exporting a rendered frame are distinct operations.** Never infer a flatten or bake from a filename. Save a session as its own stronger layer on request. A portable package can retain all layers. A frame export explicitly samples time and may bake tessellated meshes. It cannot recover discarded authoring data.
+
+Resource reads follow S7.4.5v4. Bind acquired inputs before constructing elements under S12.1.1v5. Changing the payload set can require a new acquisition step. The pure composer, geometry evaluator and formatter never open files. Keep the acquired bytes alive for textures and other deferred consumers through input-owned snapshots or copied data.
+
+### USDA codec
+
+Use a dedicated parser for the [USDA syntax and typed data model](https://openusd.org/release/usdfaq.html). Dispatch explicit formats first. Recognize the USDA header, distinguish text and Crate signatures in ambiguous `.usd` files, and handle `.usdz` before generic ZIP dispatch. A ZIP signature alone does not identify a USD scene.
+
+Keep typed values distinct even when Lambda stores similar payloads. Examples include tokens versus strings, paths versus asset identifiers, points versus vectors, matrices, quaternions, signed and unsigned integer widths and typed empty arrays. Carry declared precision and exact numeric representations where a Lambda scalar would lose information. Preserve namespaced fields, custom data, metadata, blocks, connections, list edits and time samples. Retain source locations for errors.
+
+The round-trip contract is semantic equality of supported layer specs. Formatting may normalize comments, spacing and numeric spelling. A well-formed unknown schema with understood property types can survive as typed data. For unsupported syntax, retain an unchanged raw member only when its identity and dependencies are safe to reuse. Reject unsafe edits or relocations. Never discard unparsed fields while claiming a successful rewrite.
+
+### USDZ package profile
+
+Follow the [OpenUSD package specification](https://openusd.org/release/spec_usdz.html). Separate the archive contract from Lambda's proposed portable delivery policy.
+
+- **Read.** Reuse the ZIP snapshot, validated names, limits and deferred CRC checks. Require stored, unencrypted members, permitted file types and a 64-byte aligned start for every file's data. Inspect physical order by local offset. A package opened directly as a stage needs a native USD layer first. A package without one can still be inspected. The first layer and that layer's `defaultPrim` serve different purposes.
+- **Resolve.** Track the outer source and inner member as one anchored identity. Normalize relative paths inside the package, reject escapes, ambiguous names and unauthorized external access. Keep package resolution closed by default. External search paths require an explicit resolver context and host grants. Treat nested package access as explicit and charge it to the shared budget under S14.3.1v3.
+- **Write.** Compute the dependency closure across all retained layers, variants, payloads and asset-valued properties, including unselected options. Resolve naming collisions deterministically, rewrite paths relative to each output layer and preserve shared resources. Fail if any required asset cannot be packaged. Write the chosen root first, then sort the rest deterministically. Align each data offset using a valid local extra field, accounting for ZIP64 fields and padding overhead. Generate matching directory records and CRCs. Validate the completed layout before publication.
+- **Codec coverage.** First deliver USDA-rooted packages with text dependencies and supported assets. A USDC root or dependency must initially report the unsupported member when requested. Add a bounded Crate reader in lambda-input as a separate milestone for mixed and binary packages, targeting the same layer model. Export edited layers as USDA with rewritten references. Native USDC output is a separate extension. A user requesting preservation of binary encoding must receive an explicit failure until that writer exists.
+
+The [USDA and USDC encodings](https://openusd.org/release/glossary.html#crate-file-format) represent the same layer semantics. A ZIP reader alone cannot interpret Crate. Start with native codecs for the scoped profile and use OpenUSD as an independent reference. Before committing to a broad Crate or composition implementation, compare a pinned OpenUSD integration against native maintenance cost, distribution size, static build constraints and controlled asset resolution. A backend must consume the same admitted snapshots, surface unsupported features and respect D9.1.1v4 and D11.1.2. Avoid two competing composition engines on one stage.
+
+## 5. NURBS as authored geometry
+
+**Native NURBS for modeling and polygon meshes for runtime rendering and interaction.** The [Lambda and Radiant NURBS design](radiant/Radiant_Design_Scene3D_NURBS.md) owns the analytic fields, editing workflow, tessellation, LOD and collision contracts. The [implementation plan](impl/Radiant_Impl_Scene3D_NURBS.md) tracks delivery and acceptance.
+
+Keep `NurbsCurves` and `NurbsPatch` as typed specifications in each layer. A sparse override may change only one property. Resolve the stage before validating a complete curve or surface for evaluation. Project the result through the same mesh preparation used by ordinary Lambda scenes. Keep the layer path, geometry revision and patch or curve mapping for editing.
+
+In the canopy example, a weight edit affects the analytic layer and invalidates its dependent meshes. Switching visual LOD changes neither the authored layer nor the collision geometry. Save from the authored layer for USDA and USDZ. Use an explicit bake for polygon-only export.
+
+## 6. Projecting a composed stage into Scene3D
+
+A stage can be useful even when it has no drawable content. The viewer supplies a camera from the selected authored camera or a framing policy using [scene document bounds](../lmd/package/scene/document.ls). The latter belongs to the view. Never write generated cameras, lighting or selection helpers back into an asset by default.
+
+| Feature | Mapping and conflict policy |
+|---|---|
+| Identity and picking | Use absolute composed paths for stage lookup. Map each path, instance context and generated part to a stable unique Scene3D ID within the current constraints. Detect collisions. Maintain the reverse relation for picking, including batch index, subset and source face or patch parameters. A rename needs explicit remapping. |
+| Coordinates and transforms | Retain ordered `xformOpOrder`, pivots, inverses, stack resets and precision. Evaluate in [USD row-vector convention](https://openusd.org/release/api/usd_geom_page_front.html), then convert once to [Scene3D matrices](../lmd/package/scene/transform.ls). Use a matrix for shear. Respect stage up axis and [metersPerUnit](https://openusd.org/release/api/group___usd_geom_linear_units__group.html) with its 0.01 fallback. Convert world units at the view boundary. Export newly authored scenes with an explicit unit scale and axis. |
+| Polygon meshes | Preserve face counts, indices, holes, orientation, subsets, creases and primvars with independent indices and interpolation. Triangulate supported polygons with corner provenance and split draw vertices at seams. Set `subdivisionScheme = "none"` for ordinary exported triangle meshes. USD's [Mesh default](https://openusd.org/release/api/class_usd_geom_mesh.html) is Catmull-Clark. Treat unsupported subdivision as preservation-only unless the user selects a cage preview. |
+| Materials | Resolve supported UsdShade bindings, including inherited and subset bindings. Map a documented UsdPreviewSurface and UV texture subset to Scene3D standard or physical materials. Track color space and UV sets explicitly. Preserve other graphs. Custom GLSL, simulations and post effects require an explicit fallback or a namespaced extension. Never execute imported custom code automatically. |
+| Cameras and lights | Convert supported perspective and orthographic lenses using aperture, focal length and clipping units. Map qualified UsdLux types with explicit intensity and exposure conversion. Report unsupported offsets, shaping, physical units or light links. |
+| Time | Distinguish the default value from a sample at time zero. Resolve the winning source of samples, including stronger defaults, before interpolation. Apply layer offsets and rate conversion. Use stage time codes per second with an explicit playback origin. Emit [native tracks](../lmd/package/scene/animation.ls) only when interpolation and transform semantics agree. Otherwise sample the stage at the requested time or require explicit baking. |
+| Instancing | Keep composition references, USD instanceable prototypes and PointInstancer distinct. Batch compatible static draws within the 16,384-matrix limit. Keep IDs, prototype choices and masks for picking. Break batches on incompatible bindings. Retain unsupported or oversized content in the stage with a diagnostic. |
+| Runtime features | Preserve supported skeletal, physics and other schema data even before projection exists. A Lambda controller, event handler or running simulation has no automatic portable USD behavior. A namespaced attribute can carry data but does not promise execution in another application. |
+
+**Update policy.** Recompose the affected paths when a layer changes, invalidate users of changed bindings and geometry, and publish a validated replacement at the frame boundary. A visibility edit should not rebuild the canopy's control net. A weight edit should invalidate every drawing of that net. Reuse compatible runtime state under S12.1.5v2 and the [incremental projection design](radiant/Radiant_Design_Scene3D_Update.md). If validation fails, retain the last working view and expose the failure against the new revision. The application must be able to tell which revision is on screen.
+
+## 7. Ownership and integration
+
+| Owner | Proposed responsibility |
+|---|---|
+| **lambda-input** | Native USDA parser and writer, USDZ layout and resolution, bounded Crate decoding, neutral layer data, a single headless composition service and shared CPU NURBS evaluation. Use the existing Mark APIs and input ownership. Accept explicit layer snapshots and return data or dependency requests. No Lambda or Radiant imports. |
+| **Lambda** | Authoring shorthand, stage and edit APIs, dependency orchestration, Scene3D mapping, baking policy, application state and viewer controls. Bind native services through the existing module contracts. Keep all package logic in Lambda Script. |
+| **Radiant** | Continue consuming the resolved drawables, resource updates and playback commands. Retain owned buffers and handles. Require no USD parser, layer resolver or new rendering backend. |
+
+A native headless composer lets standalone input clients and Lambda observe identical USD semantics. The mapping from composed properties to the runtime belongs in one Lambda adapter. A standalone client can read, compose and write documents without a viewer. An application can generate a single NURBS patch without opening a USD file.
+
+For ordinary scenes, extend `scene.normalize` to expand analytic inputs before current buffer validation. Provide a corresponding `scene.prepare` entry for callers that need the path map or diagnostics. Both use the same lowering as stage projection. Existing direct DOM consumers continue to accept prepared geometry. Raw HTML support for analytic tags would require an explicit host adapter and is outside the initial scope. Keep [Blender-style authored and evaluated geometry](Lambda_Pkg_Scene_Blender.md) distinct. A destructive conversion to a mesh is an explicit modeling operation.
+
+**Rejected shortcuts.** Direct USDA-to-drawable translation loses weak opinions and unselected alternatives. Adding file-composition semantics to Radiant makes headless editing depend on the viewer. Treating every ordinary scene as a stage imposes path resolution and translation cost on existing demos. The proposed split avoids all three costs at the expense of retaining source data and a dependency index for editable stages.
+
+## Appendix A. Implementation sequence and acceptance
+
+1. **Layer I/O and document model.** Extend [input dispatch](../lambda-input/lambda/input/input.cpp#L2597) and [format dispatch](../lambda-input/lambda/format/format.cpp). Follow [the GLB document precedent](../lmd/package/scene/glb.ls) and factor the [text or binary return path](../lambda/runtime/lambda-eval.cpp#L8169) for reuse. Include structured [output routing](../lambda/runtime/lambda-proc.cpp#L287) and CLI conversion. Compare parsed USDA, written USDA and reopened specs using an independent OpenUSD reader. Cover namespaced properties, empty lists, blocks, relative paths, precision and malformed input.
+2. **Analytic geometry.** Accept native markup and round-trip both NURBS schemas. Deliver open untrimmed curves and patches first, then closed, periodic and trimmed geometry. Check the exact arc, a non-square net, repeated knots, seam derivatives, a cutout with a hole, invalid weights and exhausted budgets. Compare sampled points and derivatives against independent analytic references. Check the curve remains analytic after several preview qualities.
+3. **Composition and projection.** Deliver the two-canopy example from both markup and USDA. Compare paths, resolved fields, relationships, winning sources, bounds and samples with OpenUSD. Include repeated references, missing targets, cycles, stronger defaults over samples, nested variants, unloaded payloads and instance picking as the respective profiles land. Verify a camera-free asset opens without acquiring an authored camera.
+4. **Portable packages.** Extend [ZipWriteOptions and zip_write_entries](../lambda-input/lambda/io/zip_archive.hpp) for root ordering and alignment. Reuse [archive validation and lifetimes](Lambda_IO_Zip.md). Check every member offset, method, CRC, dependency and relative anchor. Include a root that sorts last, duplicate basenames, a missing texture in an unselected variant, a corrupt deferred member and a path escape. Reopen exported packages with OpenUSD and run its USD validation tools.
+5. **Broader compatibility.** Gate binary-root and mixed USDA/USDC imports independently from text packages. Include a binary dependency behind a payload and export the edited result as a self-contained text-layer USDZ. Expand composition arcs, time-varying geometry, binding and schema coverage only with independent reference cases. Keep working cases from earlier phases in the regression set.
+
+For each milestone publish a capability matrix with separate columns for **read, preserve, compose, project and write**. A preserved but unevaluated trim, for example, passes only the applicable document columns. Strict operations fail on unsupported semantics. Opt-in previews and lossy exports return a report identifying phase, layer, prim/property path, source location where available, reason and substitution. Register native codec, Lambda package and Radiant replay cases with each owner under D9.4.5v2.
+
+**Design baseline.** Reviewed Lambda-opus `4355bb870`, lambda-input `008299f95` and Radiant `ad86017d9`. External references use the OpenUSD 26.11 release documentation. Pin the reference build and record its version with the conformance fixtures. The checks above are proposed acceptance criteria.

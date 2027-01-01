@@ -2460,6 +2460,69 @@ imported mesh while preserving its ability to receive shadows. Omitting the
 option leaves the meshes' existing flags unchanged. Asset loading constructs a
 scene value under S12.1.1v5; rendering crosses the D9.5.6v2 host boundary.
 
+### NURBS modeling
+
+Use `lambda.scene.nurbs` to keep an editable curve or surface and derive
+ordinary Scene3D buffers for Radiant. Edits return new geometry values
+(S9.1.2, S12.1.1v5). Pass the prepared scene to the renderer (D9.5.6v2).
+Keep the original geometry for saving, editing and generating other meshes.
+
+```lambda
+import s: lambda.scene
+import n: lambda.scene.nurbs
+
+let roof = n.patch({id:"Canopy",uVertexCount:3,vVertexCount:2,uOrder:3,vOrder:2,
+    uKnots:[0,0,0,1,1,1],vKnots:[0,0,1,1],
+    points:[[-2,0,1],[-2,0,-1],[0,2,1],[0,2,-1],[2,0,1],[2,0,-1]]})^
+let stage = s.scene([s.camera({id:"eye",position:[3,4,6]}),
+    s.mesh(roof,s.material('basic',{color:"#39bcb2",side:'double'}))^],{camera:"eye"})
+let prepared = s.prepare(stage,n.recipes[1])^
+prepared.scene
+```
+
+Use `s.prepare` for inline geometry and shared IDs. It returns a `scene`
+and a `mappings` array with source IDs, child paths and parameter pairs.
+`s.normalize(stage)^` returns just the scene at default quality.
+`format(prepared.scene,'glb')^` bakes the polygon model.
+
+| Operation | Usage |
+|---|---|
+| Make a curve set | `n.curves({id:"Rim",curveVertexCounts:[3],order:[3],knots:[0,0,0,1,1,1],points:[[1,0,0],[1,1,0],[0,1,0]],pointWeights:[1,sqrt(0.5),1]})^`. Use `s.line_segments` for display. |
+| Evaluate | `n.evaluate(roof,{u:0.5,v:0.5})^` returns position, derivatives, normal and trim membership. Use `{curve:0,t:0.5}` for a curve. |
+| Modify | `n.update(roof,{field:'point',index:2,value:[0,3,1]})^`. Other fields are `weight`, `knots`, `uKnots`, `vKnots`, `trimCurve:knots` and `trim` (one homogeneous trim point). Indices start at zero. |
+| Refine | `n.insert_knot(roof,'u',0.5)^` preserves the shape. Other directions are `'v'` and `'t'` with an optional fourth argument for the curve index. |
+| Trim | `n.trim(roof,loops)^` accepts arrays of UV pairs. Provide the outer polygon and each hole, without repeating the first vertex. An empty array clears trims. |
+| Sample | `n.tessellate(roof,{tolerance:0.01,angle:0.2,depth:10})^` returns a buffer in `.geometry`, parameters, counts and sampled errors. Tolerance is in object units and angle is in radians for patch normals. |
+| Pick | `n.hit(result,ray,world)^` uses the displayed triangles. The optional world matrix transforms the object. `n.snap(roof,result,local_ray)^` refines the hit on the source patch, returning null for a miss or failure to converge. Use a result from the same revision. |
+| Generate LODs | `n.levels(roof,"finish",n.recipes,[0,9,18])^` returns a Scene3D LOD node. Define a material with ID `finish`. All three levels are resident. Distances are illustrative. |
+| Make a collider | `n.collision(roof,"hull",{tolerance:0.02})^` returns a mesh collision resource. Place it under `resources` outside the LOD node and reference it from a fixed mesh collider with `geometry:"hull"`. |
+| Exchange | `n.encode(roof,'usda')^` returns text and `n.encode(roof,'usdz')^` returns bytes. Reopen with `n.read(path,'usdz')^` or pass binary data. Both functions default to Mark. `s.load(path)^` loads a drawable from a `.usda` or `.usdz` path. |
+
+The control net uses index `u * vVertexCount + v`. Each knot vector has
+control count plus order entries. Orders run from 2 to 16. Weights must
+be positive and default to one. Supply both patch ranges or omit both.
+The kernel limits controls and output vertices to 262,144 each. Subdivision
+uses sampled error, with an error result on exhausted budgets.
+
+**Editor.** Run `./lambda.exe view test/demo/scene3d/nurbs.ls` or open a
+supported file with `./lambda.exe view model.usdz`. Drag a handle, change its
+coordinates or weight, insert a knot, or cut a rectangular opening. Clicking
+the surface reports its parameters. L0 is the finest preview. The editor
+accepts up to 1,024 control points. Its LOD cache belongs to the current
+revision. Undo and redo store analytic values (S12.1.5v2).
+
+The demo saves to `canopy.mark`, `canopy.usda`, `canopy.usdz` or
+`canopy.glb`. Direct file viewing appends `.edited` and the chosen extension
+to the input path. Reopening selects the corresponding saved copy. Bake GLB
+exports the displayed patch resolution without control handles.
+
+**Exchange profile.** One static `NurbsPatch` or `NurbsCurves` definition
+in USDA 1.0, optionally packaged as the only stored, aligned layer in USDZ.
+The codec retains supported basis data, points, weights, patch forms, trims,
+`metersPerUnit` and `upAxis`. Coordinates stay in authored units and axes.
+Unsupported properties, composed stages, multiple members and USDC are
+outside this profile. See the [working design](../vibe/radiant/Radiant_Design_Scene3D_NURBS.md).
+
 ### Blender scene authoring
 
 Import `lambda.scene.blender` to build an editable, headless scene with Lambda

@@ -975,8 +975,9 @@ static Type* sys_func_success_shape_type(Transpiler* tp, SysFuncInfo* info,
         if (selector && ast_static_literal_item(tp, selector, &literal)) {
             if (get_type_id(literal) == LMD_TYPE_NULL) return &TYPE_STRING;
             if (is_text_type_id(get_type_id(literal))) {
-                bool glb = literal.get_len() == 3 && !memcmp(literal.get_chars(), "glb", 3);
-                if (!glb) return &TYPE_STRING;
+                bool binary = (literal.get_len() == 3 && !memcmp(literal.get_chars(), "glb", 3)) ||
+                              (literal.get_len() == 4 && !memcmp(literal.get_chars(), "usdz", 4));
+                if (!binary) return &TYPE_STRING;
                 if (source && source->type && source->type->type_id == LMD_TYPE_ELEMENT) return &TYPE_BINARY;
             }
         }

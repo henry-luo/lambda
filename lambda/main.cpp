@@ -1793,6 +1793,7 @@ int exec_convert(int argc, char* argv[]) {
     String* flavor_string = NULL;
     // glTF export reads models as scene3d assets; -f names the source model format.
     bool gltf_output = !strcmp(to_format, "gltf") || !strcmp(to_format, "glb");
+    bool usd_output = !strcmp(to_format, "usda") || !strcmp(to_format, "usdz");
     if (gltf_output) {
         type_string = create_string(temp_pool, "scene3d-asset");
         flavor_string = create_string(temp_pool, from_format ? from_format : "auto");
@@ -1884,11 +1885,11 @@ int exec_convert(int argc, char* argv[]) {
                 mem_pool_destroy(temp_pool); return 1;
             }
             mem_pool_destroy(temp_pool); return 0;
-        } else if (gltf_output) {
+        } else if (gltf_output || usd_output) {
             StrBuf* bytes = strbuf_new(); const char* reason = nullptr;
-            bool binary = !strcmp(to_format, "glb");
-            if (!format_gltf_bytes(input->root, binary, bytes, &reason)) {
-                printf("Error: glTF export: %s\n", reason);
+            bool binary = !strcmp(to_format, "glb") || !strcmp(to_format, "usdz");
+            if (!(usd_output ? format_nurbs_usd : format_gltf_bytes)(input->root, binary, bytes, &reason)) {
+                log_error("model export: %s failed: %s", to_format, reason);
                 strbuf_free(bytes); mem_pool_destroy(temp_pool); return 1;
             }
             printf("Writing output to: %s\n", output_file);
@@ -4408,6 +4409,7 @@ static int lambda_main_impl(int argc, char *argv[]) {
             printf("  .latex     LaTeX (converted to HTML)\n");
             printf("  .pgf       TikZ/PGF picture fragments\n");
             printf("  .glb       Binary glTF 3D model\n");
+            printf("  .usda/.usdz Single NURBS patch or curve set\n");
             printf("  .vrm       VRM avatar (glTF core preview)\n");
             printf("  .ls        Lambda script (evaluated and rendered)\n");
             printf("  .xml       Extensible Markup Language (CSS styled or source view)\n");
@@ -4628,7 +4630,8 @@ static int lambda_main_impl(int argc, char *argv[]) {
             exit_code = view_lambda_document_transform_with_events(filename, transform,
                 nullptr, 0, event_file, headless, font_dirs, font_dir_count,
                 event_log, state_dump, launch.fullscreen, launch.microphone);
-        } else if (ext && (str_ieq_cstr(ext, ".glb") || str_ieq_cstr(ext, ".vrm"))) {
+        } else if (ext && (str_ieq_cstr(ext, ".glb") || str_ieq_cstr(ext, ".vrm") ||
+                           str_ieq_cstr(ext, ".usda") || str_ieq_cstr(ext, ".usdz"))) {
             // a model needs a camera and lights before it can be displayed (D9.3.4).
             static const LambdaDocumentTransformConfig glb_transform = {
                 "glb", "lambda.scene.document", "render_document_file",
@@ -4638,7 +4641,12 @@ static int lambda_main_impl(int argc, char *argv[]) {
                 "vrm", "lambda.scene.document", "render_vrm_document_file",
                 LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
             };
-            const LambdaDocumentTransformConfig* transform = str_ieq_cstr(ext, ".vrm") ? &vrm_transform : &glb_transform;
+            static const LambdaDocumentTransformConfig nurbs_transform = {
+                "nurbs", "lambda.scene.nurbs_editor", "render_document_file",
+                LAMBDA_DOCUMENT_TRANSFORM_SOURCE_PATH, false
+            };
+            const LambdaDocumentTransformConfig* transform = str_ieq_cstr(ext, ".vrm") ? &vrm_transform :
+                str_ieq_cstr(ext, ".glb") ? &glb_transform : &nurbs_transform;
             exit_code = view_lambda_document_transform_with_events(filename, transform,
                 nullptr, 0, event_file, headless, font_dirs, font_dir_count, event_log, state_dump, launch.fullscreen, launch.microphone);
         } else if (is_graph_file && graph_view_key) {

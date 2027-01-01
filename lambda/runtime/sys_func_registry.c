@@ -1068,6 +1068,10 @@ SysFuncInfo sys_func_defs[] = {
      C_RET_ITEM, NULL, "fn_math_mesh_triangle_ray", FPTR(fn_math_mesh_triangle_ray), NULL, NULL, false, 0,
      false, NULL, true},
 
+    {SYSFUNC_NURBS, "math_nurbs", 2, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_math_nurbs", FPTR(fn_math_nurbs), NULL, NULL, false, 0,
+     false, &TYPE_ARRAY, true},
+
     {SYSFUNC_MESH_TESSELLATE, "math_mesh_tessellate", 3, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_math_mesh_tessellate", FPTR(fn_math_mesh_tessellate), NULL, NULL, false, 0,
      false, &TYPE_ARRAY, true},

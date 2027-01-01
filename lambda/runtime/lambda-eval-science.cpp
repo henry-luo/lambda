@@ -10,6 +10,7 @@
 #include "lib/procgen/rng.h"
 #include "lib/procgen/geometry_buffer.h"
 #include "lib/polygon_tessellation.hpp"
+#include "lib/nurbs.hpp"
 #include "lambda/module/modeling/mesh_boolean.hpp"
 #include <float.h>
 #include <math.h>
@@ -741,6 +742,71 @@ Item fn_math_mesh_tessellate(Item positions, Item corners, Item offsets) {
     return {.array_num = result};
 }
 
+namespace {
+
+template<class Integer>
+ArrayNum* mesh_box_indices(const lam::ArrayList<Integer>& input) {
+    ArrayNum* result = array_int_new(input.size());
+    if (!result) return nullptr;
+    for (size_t i = 0; i < input.size(); ++i) result->items[i] = input[i];
+    return result;
+}
+
+ArrayNum* mesh_box_reals(const lam::ArrayList<double>& input) {
+    ArrayNum* result = array_num_new(ELEM_FLOAT64, input.size());
+    if (result && !input.empty()) memcpy(result->float_items,input.data(),input.size()*sizeof(double));
+    return result;
+}
+
+#if !defined(LAMBDA_WASM)
+const char* nurbs_pick_seed(Item packed, int offset, lam::nurbs::PickSeed& seed, bool& found);
+#endif
+}
+
+Item fn_math_nurbs(Item geometry, Item request) {
+    GUARD_ERROR2(geometry, request);
+    RootFrame roots(4);
+    Rooted<Item> source(roots, geometry), options(roots, request);
+    lam::nurbs::Source g;
+    lam::nurbs::Values args;
+    lam::nurbs::Values* fields[] = {&g.counts, &g.orders, &g.knots, &g.ranges, &g.points,
+        &g.weights, &g.forms, &g.loops, &g.trim_counts, &g.trim_orders, &g.trim_knots, &g.trim_ranges, &g.trim_points};
+    constexpr int count = sizeof(fields) / sizeof(fields[0]);
+    if (!mesh_real_buffer(options.get(), args, 8) || args.size()<2)
+        return science_error("nurbs: invalid request");
+    const bool picking=args[1]==3;
+    if (fn_len(source.get()) != count+(picking ? 3 : 0))
+        return science_error("nurbs: invalid stream count");
+    lam::nurbs::PickSeed seed={};
+    if (picking) {
+#if !defined(LAMBDA_WASM)
+        if (args.size()!=3 || args[0]!=1 || args[2]<=0) return science_error("nurbs: invalid precision pick");
+        bool found=false;
+        if (const char* error=nurbs_pick_seed(source.get(),count,seed,found)) return science_error(error);
+        if (!found) return {.array=array_plain()};
+#else
+        return science_error("nurbs: precision picking requires the native mesh runtime");
+#endif
+    }
+    for (int i = 0; i < count; ++i)
+        if (!mesh_real_buffer(item_at(source.get(), i), *fields[i], 786432))
+            return science_error("nurbs: expected bounded flat finite numeric streams");
+    lam::nurbs::Result mesh;
+    if (const char* error = lam::nurbs::process(g, args, mesh, picking ? &seed : nullptr)) return science_error(error);
+    if (picking && mesh.stats.empty()) return {.array=array_plain()};
+    // The kernel owns scratch only. Keep each new array rooted across container growth.
+    Rooted<Array*> result(roots, array_plain());
+    Rooted<ArrayNum*> buffer(roots, nullptr);
+    if (!result.get()) return ItemError;
+    const lam::nurbs::Values* streams[] = {&mesh.positions, nullptr, &mesh.normals, &mesh.uv, &mesh.parameters, &mesh.stats};
+    for (const auto* stream : streams) {
+        buffer.set(stream ? mesh_box_reals(*stream) : mesh_box_indices(mesh.indices));
+        if (!buffer.get()) return ItemError;
+        array_push_verbatim(result.get(), Item{.array_num = buffer.get()});
+    }
+    return {.array = result.get()};
+}
+
 #if !defined(LAMBDA_WASM)
 namespace {
 
@@ -761,6 +827,51 @@ bool mesh_read_positions_and_indices(Item input, BooleanInputBuffers& buffers) {
     return mesh_real_buffer(item_at(source.get(), 0), buffers.positions, scene_model::mesh_vertex_limit * 3) &&
         mesh_index_buffer(item_at(source.get(), 1), buffers.indices, scene_model::mesh_triangle_limit * 3) &&
         buffers.positions.size() % 3 == 0 && buffers.indices.size() % 3 == 0;
+}
+
+struct MeshRayQuery {
+    BooleanInputBuffers input;
+    lam::ArrayList<double> point, ray;
+    scene_model::MeshRayHit hit;
+
+    const char* cast(Item surface, Item origin, Item direction, double limit) {
+        RootFrame roots(3);
+        Rooted<Item> source(roots,surface), start(roots,origin), heading(roots,direction);
+        if (!mesh_real_buffer(start.get(),point,3) || point.size()!=3 ||
+            !mesh_real_buffer(heading.get(),ray,3) || ray.size()!=3 ||
+            (ray[0]==0 && ray[1]==0 && ray[2]==0) || !mesh_read_positions_and_indices(source.get(),input))
+            return "mesh triangle ray: invalid surface or ray";
+        return scene_model::ray_cast_triangles(input.surface(),point.data(),ray.data(),limit,hit);
+    }
+};
+
+const char* nurbs_pick_seed(Item packed, int offset, lam::nurbs::PickSeed& seed, bool& found) {
+    RootFrame roots(5);
+    Rooted<Item> source(roots,packed);
+    Rooted<Item> mesh(roots,item_at(source.get(),offset));
+    Rooted<Item> start(roots,item_at(source.get(),offset+1));
+    Rooted<Item> heading(roots,item_at(source.get(),offset+2));
+    if (fn_len(mesh.get())!=3) return "nurbs: expected positions, indices and parameter pairs";
+    MeshRayQuery query;
+    if (const char* error=query.cast(mesh.get(),start.get(),heading.get(),1e30)) return error;
+    found=query.hit.hit;
+    if (!found) return nullptr;
+
+    // only the winning triangle needs parameter lookup. indices were checked by the ray caster.
+    Rooted<Item> params(roots,item_at(mesh.get(),2));
+    if (vector_is_ndim(params.get()) || vector_length(params.get())!=int64_t(query.input.positions.size()/3*2))
+        return "nurbs: expected one (u,v) pair per mesh vertex";
+    seed.distance=query.hit.distance;
+    for (int i=0;i<3;++i) {
+        seed.origin[i]=query.point[i];
+        seed.direction[i]=query.ray[i];
+        seed.weights[i]=query.hit.weights[i];
+        uint32_t vertex=query.input.indices[3*query.hit.triangle+i];
+        for (int j=0;j<2;++j)
+            if (!science_real(vector_get(params.get(),2*vertex+j),&seed.parameters[i][j]))
+                return "nurbs: nonfinite surface parameter";
+    }
+    return nullptr;
 }
 
 bool boolean_read_surface(Item input, BooleanInputBuffers& buffers) {
@@ -786,29 +897,15 @@ bool boolean_read_surface(Item input, BooleanInputBuffers& buffers) {
          buffers.uvs1.size() == buffers.indices.size() * 2);
 }
 
-template<class Integer>
-ArrayNum* boolean_box_indices(const lam::ArrayList<Integer>& input) {
-    ArrayNum* result = array_int_new(input.size());
-    if (!result) return nullptr;
-    for (size_t i = 0; i < input.size(); ++i) result->items[i] = input[i];
-    return result;
-}
-
-ArrayNum* boolean_box_reals(const lam::ArrayList<double>& input) {
-    ArrayNum* result = array_num_new(ELEM_FLOAT64, input.size());
-    if (result && !input.empty()) memcpy(result->float_items,input.data(),input.size()*sizeof(double));
-    return result;
-}
-
 Item mesh_box_result(const scene_model::BooleanResult& output) {
     RootFrame roots(8);
-    Rooted<ArrayNum*> positions(roots, boolean_box_reals(output.positions));
-    Rooted<ArrayNum*> indices(roots, boolean_box_indices(output.indices));
-    Rooted<ArrayNum*> faces(roots, boolean_box_indices(output.source_faces));
-    Rooted<ArrayNum*> objects(roots, boolean_box_indices(output.source_meshes));
-    Rooted<ArrayNum*> uvs(roots, boolean_box_reals(output.corner_uvs));
-    Rooted<ArrayNum*> normals(roots, boolean_box_reals(output.corner_normals));
-    Rooted<ArrayNum*> uvs1(roots, output.corner_uvs1.empty() ? nullptr : boolean_box_reals(output.corner_uvs1));
+    Rooted<ArrayNum*> positions(roots, mesh_box_reals(output.positions));
+    Rooted<ArrayNum*> indices(roots, mesh_box_indices(output.indices));
+    Rooted<ArrayNum*> faces(roots, mesh_box_indices(output.source_faces));
+    Rooted<ArrayNum*> objects(roots, mesh_box_indices(output.source_meshes));
+    Rooted<ArrayNum*> uvs(roots, mesh_box_reals(output.corner_uvs));
+    Rooted<ArrayNum*> normals(roots, mesh_box_reals(output.corner_normals));
+    Rooted<ArrayNum*> uvs1(roots, output.corner_uvs1.empty() ? nullptr : mesh_box_reals(output.corner_uvs1));
     Rooted<Array*> packed(roots, array_plain());
     if (!normals.get() || !positions.get() || !indices.get() || !faces.get() || !objects.get() || !uvs.get() ||
         (!output.corner_uvs1.empty() && !uvs1.get()) || !packed.get()) return ItemError;
@@ -856,8 +953,8 @@ Item fn_math_mesh_triangle_edges(Item indices, Item vertex_count) {
     scene_model::TriangleEdges topology;
     if (const char* error = scene_model::mesh_triangle_edges(corners.data(), corners.size(), vertices, topology))
         return science_error(error);
-    Rooted<ArrayNum*> endpoints(roots, boolean_box_indices(topology.endpoints));
-    Rooted<ArrayNum*> corner_edges(roots, boolean_box_indices(topology.corner_edges));
+    Rooted<ArrayNum*> endpoints(roots, mesh_box_indices(topology.endpoints));
+    Rooted<ArrayNum*> corner_edges(roots, mesh_box_indices(topology.corner_edges));
     Rooted<Array*> result(roots, array_plain());
     if (!endpoints.get() || !corner_edges.get() || !result.get()) return ItemError;
     array_push_verbatim(result.get(), Item{.array_num = endpoints.get()});
@@ -884,8 +981,8 @@ Item fn_math_mesh_polygon_normals(Item layout) {
                                           offsets.data(), smooth.data(), smooth.size()};
     scene_model::SurfaceNormals normals;
     if (const char* error = scene_model::polygon_normals(mesh, normals)) return science_error(error);
-    Rooted<ArrayNum*> corner(roots, boolean_box_reals(normals.corners));
-    Rooted<ArrayNum*> point(roots, boolean_box_reals(normals.points));
+    Rooted<ArrayNum*> corner(roots, mesh_box_reals(normals.corners));
+    Rooted<ArrayNum*> point(roots, mesh_box_reals(normals.points));
     Rooted<Array*> packed(roots, array_plain());
     if (!corner.get() || !point.get() || !packed.get()) return ItemError;
     array_push_verbatim(packed.get(), Item{.array_num = corner.get()});
@@ -906,10 +1003,10 @@ Item fn_math_mesh_triangle_draw(Item surface, Item material) {
     scene_model::TriangleDraw draw;
     if (const char* error = scene_model::draw_triangles(input.surface(), static_cast<uint32_t>(slot), draw))
         return science_error(error);
-    Rooted<ArrayNum*> positions(roots, boolean_box_reals(draw.positions));
-    Rooted<ArrayNum*> normals(roots, boolean_box_reals(draw.normals));
-    Rooted<ArrayNum*> uvs(roots, boolean_box_reals(draw.uvs));
-    Rooted<ArrayNum*> uvs1(roots, draw.uvs1.empty() ? nullptr : boolean_box_reals(draw.uvs1));
+    Rooted<ArrayNum*> positions(roots, mesh_box_reals(draw.positions));
+    Rooted<ArrayNum*> normals(roots, mesh_box_reals(draw.normals));
+    Rooted<ArrayNum*> uvs(roots, mesh_box_reals(draw.uvs));
+    Rooted<ArrayNum*> uvs1(roots, draw.uvs1.empty() ? nullptr : mesh_box_reals(draw.uvs1));
     Rooted<Array*> result(roots, array_plain());
     if (!positions.get() || !normals.get() || !uvs.get() ||
         (!draw.uvs1.empty() && !uvs1.get()) || !result.get()) return ItemError;
@@ -923,21 +1020,14 @@ Item fn_math_mesh_triangle_draw(Item surface, Item material) {
 Item fn_math_mesh_triangle_ray(Item surface, Item origin, Item direction, Item distance) {
     GUARD_ERROR3(surface, origin, direction);
     GUARD_ERROR1(distance);
-    RootFrame roots(3);
-    Rooted<Item> source(roots, surface), start(roots, origin), heading(roots, direction);
     double limit;
-    lam::ArrayList<double> point, ray;
-    BooleanInputBuffers input;
-    const int64_t fields = fn_len(source.get());
+    const int64_t fields = fn_len(surface);
     if (!science_real(distance, &limit) || limit < 0 ||
-        !mesh_real_buffer(start.get(), point, 3) || point.size() != 3 ||
-        !mesh_real_buffer(heading.get(), ray, 3) || ray.size() != 3 ||
-        (ray[0] == 0 && ray[1] == 0 && ray[2] == 0) ||
-        (fields != 5 && fields != 6) || !mesh_read_positions_and_indices(source.get(), input))
+        (fields != 5 && fields != 6))
         return science_error("mesh triangle ray: invalid surface or ray");
-    scene_model::MeshRayHit hit;
-    if (const char* error = scene_model::ray_cast_triangles(input.surface(), point.data(), ray.data(), limit, hit))
-        return science_error(error);
+    MeshRayQuery query;
+    if (const char* error=query.cast(surface,origin,direction,limit)) return science_error(error);
+    const auto& hit=query.hit;
     if (!hit.hit) return ItemNull;
     const double components[] = {static_cast<double>(hit.triangle), hit.distance,
                                  hit.normal[0], hit.normal[1], hit.normal[2]};
