@@ -1,0 +1,913 @@
+{
+  "_metadata": {
+    "schema_version": 2,
+    "mode": "time",
+    "started_at": "2027-01-01T02:03:33",
+    "command": "test/benchmark/run_benchmarks.py --typed -e nodejs -s awfy -n 3 -t 180 --fresh --results-output test/benchmark/benchmark_results_v56_node_awfy.json",
+    "engines": [
+      "nodejs"
+    ],
+    "runs": 3,
+    "timeout_s": 180,
+    "suite_cooldown_seconds": 10,
+    "results_output": "test/benchmark/benchmark_results_v56_node_awfy.json",
+    "fresh": true,
+    "suite_filters": [
+      "awfy"
+    ],
+    "bench_filters": [],
+    "canonical_duplicate_suites": {
+      "mandelbrot": "awfy",
+      "nbody": "awfy",
+      "richards": "awfy",
+      "deltablue": "awfy",
+      "primes": "kostya"
+    },
+    "platform": "Darwin arm64",
+    "lambda_exe": "./lambda.exe",
+    "lambda_exe_size_bytes": 30162408,
+    "lambda_exe_sha256": "243b666b5a72be73456f7f9d0c24f451fd5af40dc849d24c2538fdcda695543b",
+    "lambda_archive": null,
+    "lambda_archive_size_bytes": null,
+    "lambda_archive_sha256": null,
+    "test262_baseline": {
+      "status": "not_run"
+    },
+    "lambda_commit": "b23d77fc0002746859e7e098c9decba4d9d882c9",
+    "node_version": "v22.13.0",
+    "node_version_pinned": "v22.13.0",
+    "python_version": "Python 3.14.3",
+    "julia": null,
+    "java": null,
+    "erlang": null,
+    "quickjs_version": "2026-06-04",
+    "quickjs_exe": "/opt/homebrew/bin/qjs",
+    "quickjs_exe_sha256": "2b189d0001afc5447329693dbaa8d23c790ab3f44d3f65fe6476ccf2b9559847",
+    "profile_check": "not_recorded",
+    "log_dir": null,
+    "coverage_build": false,
+    "typed_variants": true,
+    "legacy_variants": false,
+    "mir_key_source": "untyped <bench>.ls",
+    "finished_at": "2027-01-01T02:03:35",
+    "suite_order": [
+      "awfy"
+    ]
+  },
+  "awfy": {
+    "sieve": {
+      "category": "micro",
+      "nodejs": 0.369167,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.198417,
+              "exec_ms": 0.37216699999999925,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 32.233667,
+              "exec_ms": 0.3625000000000007,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.106042,
+              "exec_ms": 0.369167,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.198417,
+              "exec_ms": 0.37216699999999925,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 32.233667,
+              "exec_ms": 0.3625000000000007,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.106042,
+              "exec_ms": 0.369167,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 32.233667
+    },
+    "permute": {
+      "category": "micro",
+      "nodejs": 0.7272919999999994,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.531833,
+              "exec_ms": 0.7154169999999986,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.533917,
+              "exec_ms": 0.7272919999999994,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 31.929917,
+              "exec_ms": 0.7431670000000015,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.531833,
+              "exec_ms": 0.7154169999999986,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.533917,
+              "exec_ms": 0.7272919999999994,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 31.929917,
+              "exec_ms": 0.7431670000000015,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 31.929917
+    },
+    "queens": {
+      "category": "micro",
+      "nodejs": 0.5717499999999998,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.532167,
+              "exec_ms": 0.5604580000000006,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.753416,
+              "exec_ms": 0.5717499999999998,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.083583,
+              "exec_ms": 0.5740409999999994,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.532167,
+              "exec_ms": 0.5604580000000006,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.753416,
+              "exec_ms": 0.5717499999999998,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.083583,
+              "exec_ms": 0.5740409999999994,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 32.083583
+    },
+    "towers": {
+      "category": "micro",
+      "nodejs": 1.0278749999999999,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 34.904667,
+              "exec_ms": 1.027458000000001,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 32.33375,
+              "exec_ms": 1.0458750000000006,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.220792,
+              "exec_ms": 1.0278749999999999,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 34.904667,
+              "exec_ms": 1.027458000000001,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 32.33375,
+              "exec_ms": 1.0458750000000006,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.220792,
+              "exec_ms": 1.0278749999999999,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 32.33375
+    },
+    "bounce": {
+      "category": "micro",
+      "nodejs": 0.6034579999999998,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.90775,
+              "exec_ms": 0.8479589999999995,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.679125,
+              "exec_ms": 0.6024589999999996,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 31.96375,
+              "exec_ms": 0.6034579999999998,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 33.90775,
+              "exec_ms": 0.8479589999999995,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.679125,
+              "exec_ms": 0.6024589999999996,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 31.96375,
+              "exec_ms": 0.6034579999999998,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 31.96375
+    },
+    "list": {
+      "category": "micro",
+      "nodejs": 0.3646250000000002,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 32.549041,
+              "exec_ms": 0.3849999999999998,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 32.047,
+              "exec_ms": 0.3646250000000002,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.943667,
+              "exec_ms": 0.35983300000000007,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 32.549041,
+              "exec_ms": 0.3849999999999998,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 32.047,
+              "exec_ms": 0.3646250000000002,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 32.943667,
+              "exec_ms": 0.35983300000000007,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 32.549041
+    },
+    "storage": {
+      "category": "micro",
+      "nodejs": 0.5794999999999995,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 34.039917,
+              "exec_ms": 0.5744579999999999,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.835417,
+              "exec_ms": 0.5980830000000008,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 33.0745,
+              "exec_ms": 0.5794999999999995,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 34.039917,
+              "exec_ms": 0.5744579999999999,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 31.835417,
+              "exec_ms": 0.5980830000000008,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 33.0745,
+              "exec_ms": 0.5794999999999995,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 33.0745
+    },
+    "mandelbrot": {
+      "category": "compute",
+      "nodejs": 20.001790999999997,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 51.484875,
+              "exec_ms": 20.001790999999997,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 51.285583,
+              "exec_ms": 19.9395,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 52.057667,
+              "exec_ms": 20.064875,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 51.484875,
+              "exec_ms": 20.001790999999997,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 51.285583,
+              "exec_ms": 19.9395,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 52.057667,
+              "exec_ms": 20.064875,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 51.484875
+    },
+    "nbody": {
+      "category": "compute",
+      "nodejs": 5.064417000000001,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 37.735167,
+              "exec_ms": 5.064417000000001,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 37.54675,
+              "exec_ms": 4.940125,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 62.0335,
+              "exec_ms": 5.800082999999999,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 37.735167,
+              "exec_ms": 5.064417000000001,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 37.54675,
+              "exec_ms": 4.940125,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 62.0335,
+              "exec_ms": 5.800082999999999,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 37.735167
+    },
+    "richards": {
+      "category": "macro",
+      "nodejs": 7.202625000000001,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 100.3185,
+              "exec_ms": 16.347958999999996,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 63.20175,
+              "exec_ms": 7.159542,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 42.656042,
+              "exec_ms": 7.202625000000001,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 100.3185,
+              "exec_ms": 16.347958999999996,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 63.20175,
+              "exec_ms": 7.159542,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 42.656042,
+              "exec_ms": 7.202625000000001,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 63.20175
+    },
+    "json": {
+      "category": "macro",
+      "nodejs": 2.678833000000001,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 40.122292,
+              "exec_ms": 2.6088749999999994,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 37.583541,
+              "exec_ms": 2.678833000000001,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 38.09675,
+              "exec_ms": 2.7067499999999995,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 40.122292,
+              "exec_ms": 2.6088749999999994,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 37.583541,
+              "exec_ms": 2.678833000000001,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 38.09675,
+              "exec_ms": 2.7067499999999995,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 38.09675
+    },
+    "deltablue": {
+      "category": "macro",
+      "nodejs": 10.229541000000001,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 65.238542,
+              "exec_ms": 13.352416999999999,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 43.466917,
+              "exec_ms": 10.224082999999998,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 43.602625,
+              "exec_ms": 10.229541000000001,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 65.238542,
+              "exec_ms": 13.352416999999999,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 43.466917,
+              "exec_ms": 10.224082999999998,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 43.602625,
+              "exec_ms": 10.229541000000001,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 43.602625
+    },
+    "havlak": {
+      "category": "macro",
+      "nodejs": 80.675208,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 115.668541,
+              "exec_ms": 79.76112499999999,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 116.479208,
+              "exec_ms": 80.675208,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 119.025625,
+              "exec_ms": 82.512542,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 115.668541,
+              "exec_ms": 79.76112499999999,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 116.479208,
+              "exec_ms": 80.675208,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 119.025625,
+              "exec_ms": 82.512542,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 116.479208
+    },
+    "cd": {
+      "category": "macro",
+      "nodejs": 32.07525,
+      "_status": {
+        "nodejs": "ok",
+        "nodejs_e2e": "ok"
+      },
+      "_status_detail": {
+        "nodejs": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 67.192,
+              "exec_ms": 32.07525,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 65.880333,
+              "exec_ms": 32.228,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 66.269667,
+              "exec_ms": 31.487457999999997,
+              "status": "ok"
+            }
+          ]
+        },
+        "nodejs_e2e": {
+          "status_counts": {
+            "ok": 3
+          },
+          "samples": [
+            {
+              "run": 1,
+              "wall_ms": 67.192,
+              "exec_ms": 32.07525,
+              "status": "ok"
+            },
+            {
+              "run": 2,
+              "wall_ms": 65.880333,
+              "exec_ms": 32.228,
+              "status": "ok"
+            },
+            {
+              "run": 3,
+              "wall_ms": 66.269667,
+              "exec_ms": 31.487457999999997,
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      "nodejs_e2e": 66.269667
+    }
+  }
+}

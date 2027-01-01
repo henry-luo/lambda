@@ -4595,7 +4595,7 @@ static bool argument_may_alias_roots(AstNode* arg, NameEntry* const* roots, int 
 // values shared before the borrow; a Lambda `pn` borrows a place in place only
 // when no slot may alias (LR12-45).
 static uint16_t var_alias_capture_mask(AstNode* const* args, const bool* is_var,
-        int count, bool pipe_inject) {
+        int count, bool pipe_inject, TypeParam* parameter = NULL) {
     NameEntry* roots[LAMBDA_MAX_FUNCTION_ARGS];
     int root_count = 0;
     for (int i = 0; i < count; i++) {
@@ -4603,7 +4603,12 @@ static uint16_t var_alias_capture_mask(AstNode* const* args, const bool* is_var,
         if (root && root->entry) roots[root_count++] = root->entry;
     }
     uint16_t mask = pipe_inject ? 1 : 0;
-    for (int i = pipe_inject ? 1 : 0; i < count; i++) {
+    for (int i = 0; i < count; i++, parameter = parameter ? parameter->next : NULL) {
+        if (pipe_inject && !i) continue;
+        // S9.1.3v4: a direct Lambda call admits its scalar parameters before
+        // the body can write. Reading the same root to compute one cannot
+        // expose a container alias, even when the read itself is untyped.
+        if (parameter && result_type_is_scalar(parameter_boundary_type(parameter))) continue;
         if (!is_var[i] && args[i] && !ast_is_omitted_argument(args[i]) &&
                 argument_may_alias_roots(args[i], roots, root_count))
             mask |= (uint16_t)(1u << i);
@@ -4714,7 +4719,8 @@ bool lambda_ast_validate_call_arguments(Transpiler* tp, LambdaAstCallNode* call,
         has_var_slot |= slot_is_var[var_slot] = p->is_var_param;
     if (has_var_slot) {
         call->var_alias_capture_mask = var_alias_capture_mask(by_param, slot_is_var,
-            slot_count < var_slot ? slot_count : var_slot, call->pipe_inject);
+            slot_count < var_slot ? slot_count : var_slot, call->pipe_inject,
+            ast_direct_call_function(call) ? func_type->param : NULL);
         call->var_alias_proven = true;
     }
 

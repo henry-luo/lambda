@@ -852,7 +852,7 @@ def make_jetstream_qjs_wrapper(bench_name, js_path, post_timing_oracle=None):
 # Build the unified benchmark list
 # ============================================================
 
-def build_benchmark_list(suite_filters, bench_filters, include_text=True):
+def build_benchmark_list(suite_filters, bench_filters, include_text=None):
     """
     Build flat list of benchmarks to run based on suite/bench filters.
     Returns list of dicts with keys:
@@ -886,6 +886,8 @@ def build_benchmark_list(suite_filters, bench_filters, include_text=True):
     # report that could not be compared against the published 59-row series
     # (Result35 was generated that way before this was fixed). A suite filter
     # still selects them normally; only the default changed.
+    if include_text is None:
+        include_text = not suite_filters
     if include_text or (suite_filters and match_filter("text", suite_filters)):
         for entry in TEXT:
             bench_name, category, ls_path, js_path, py_path = entry[:5]
@@ -1307,9 +1309,10 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
 
         # --- Node.js ---
         if "nodejs" in engines:
-            if js_path and os.path.exists(js_path):
+            # AWFY bundles preserve the same adapted workload on every JS engine.
+            if standalone_js and os.path.exists(standalone_js):
                 print(f"  Node.js  ", end="", flush=True)
-                w, e, ok, status, detail = time_run_benchmark(f"{NODE_EXE} {js_path}", num_runs, timeout_s)
+                w, e, ok, status, detail = time_run_benchmark(f"{NODE_EXE} {standalone_js}", num_runs, timeout_s)
                 record_time_result(results, row, suite, name, "nodejs", w, e, ok, status, detail,
                                    e2e_engine="nodejs_e2e")
                 print(f" {fmt_ms(e if e is not None else w)}")
@@ -1434,6 +1437,8 @@ def run_time_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_path
             print("  removed stale noncanonical benchmark rows: " + ", ".join(removed))
     else:
         results = {}
+    # report the execution order, which can differ from the requested filter order.
+    metadata["suite_order"] = list(dict.fromkeys(b["suite"] for b in benchmarks))
     update_run_metadata(results, metadata)
 
     summary = []
@@ -2190,9 +2195,7 @@ Examples:
     })
 
     # Build benchmark list
-    benchmarks = build_benchmark_list(
-        suite_filters, bench_filters,
-        include_text=not suite_filters or match_filter("text", suite_filters))
+    benchmarks = build_benchmark_list(suite_filters, bench_filters)
 
     if not benchmarks:
         print("No benchmarks match the given filters.")

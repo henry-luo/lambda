@@ -3602,7 +3602,7 @@ static int numeric_region_path(MvpLmdProgram* p, LmdNumericRegion* region, AstNo
     return index;
 }
 struct LmdInlineBudget { int nodes; bool allowed; MvpLmdProgram* program; LmdFunction* owner;
-    bool statements; bool method; bool returns; LmdNumericRegion* region = NULL; bool recursive = false; bool calls = false; };
+    bool statements; bool method; bool returns; LmdNumericRegion* region = NULL; bool recursive = false; unsigned calls = 0; };
 struct LmdInlineBody { AstNode* value; AstNode* prefix; AstNode* end; bool early_returns; unsigned nodes; bool recursive; };
 static void inline_budget(AstNode* node, void* opaque) {
     LmdInlineBudget* budget = (LmdInlineBudget*)opaque;
@@ -3710,7 +3710,7 @@ static void inline_budget(AstNode* node, void* opaque) {
     case AST_NODE_MEMBER_EXPR: case AST_NODE_INDEX_EXPR: case AST_NODE_CONDITIONAL_EXPR:
         break;
     case AST_NODE_CALL_EXPR: {
-        budget->calls = true;
+        budget->calls++;
         bool self = direct_target(budget->program, (AstCallNode*)node) == budget->owner;
         budget->recursive |= self;
         if (!budget->method && (!budget->owner->native || !self)) budget->allowed = false;
@@ -3898,6 +3898,9 @@ static bool inline_body(LmdCompiler* c, LmdFunction* f, LmdInlineBody* body,
     if (body->value) inline_budget(body->value, &budget);
     body->nodes = budget.nodes + 1;
     body->recursive = budget.recursive;
+    // a single recursive edge stays bounded. Cloning a branching method
+    // duplicates every nested dispatch guard during first-call generation.
+    if (recursive && guarded_method && budget.calls > 1) return false;
     // early-return native expansion is for bounded recursion; loop bodies retain their ordinary call boundary.
     if (!guarded_method && body->early_returns && !body->recursive) return false;
     // constructor expansion also duplicates allocation and fallback entries; reserve their code budget.
@@ -4623,7 +4626,10 @@ static LmdValue call(LmdCompiler* c, AstCallNode* n, LmdCallCapture* captured = 
                 // before descending so nested expansion shares the caller's finite code budget.
                 unsigned expansion = body.nodes * (numeric_region && ordinary_inline &&
                     !candidate->numeric_region->count ? 2 : 1);
-                if (c->method_inline_nodes + expansion > 768) continue;
+                // a small source method can expand into thousands of registers
+                // for dynamic properties. Stop adding guarded bodies at that point.
+                if (c->method_inline_nodes + expansion > 768 ||
+                        c->em.reg_counter >= MVP_LMD_COMPACT_REGISTER_BUDGET) continue;
                 c->method_inline_nodes += expansion;
                 if (native_allocation) {
                     c->allocating_inline_nodes += candidate->numeric_region->nodes;
@@ -7996,7 +8002,13 @@ static int lower_pass(void* opaque) {
     // honor the caller's cold-compilation level, including Test262's explicit O0.
     unsigned int requested_level = g_js_mir_optimize_level;
     if (p->satellite_script && requested_level > 1) requested_level = 1;
-    unsigned int optimize_level = mir_native_optimize_level(largest_function_insns, requested_level);
+    // private class methods pay for optimization on first call, even
+    // when their dispatch graph spans many small bodies.
+    if (!p->relocatable && p->classes && p->classes->length)
+        requested_level = mir_cold_optimize_level(requested_level);
+    unsigned int optimize_level = !p->relocatable && requested_level == 2
+        ? mir_eager_optimize_level(largest_function_insns, requested_level)
+        : mir_native_optimize_level(largest_function_insns, requested_level);
     const MvpLmdCode* cached = p->cached_code;
     if (cached && image && cached->optimize_level == optimize_level &&
             cached->relocation_count == (size_t)p->relocations->length &&

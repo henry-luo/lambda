@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the MVP's admission, ownership, error and emission checks."""
+import csv
 import os
 import json
 from pathlib import Path
@@ -89,6 +90,7 @@ MIR_EMISSION_METHODS = (
     'test_native_success_consumers',
     'test_float_constants_precede_loop',
     'test_pure_scalar_index_calls',
+    'test_scalar_place_borrow',
 )
 
 class LambdaMirMvpTests(unittest.TestCase):
@@ -145,6 +147,22 @@ class LambdaMirMvpTests(unittest.TestCase):
             "COW_EXEC_PROFILE_OUT": str(Path(self.scratch.name) / "scalar-keys.tsv"),
         })
         self.assertNotIn("cow_capture_value", body)
+
+    def test_scalar_place_borrow(self):
+        source = ROOT / "test/lambda/mvp/mir_mvp_scalar_place.ls"
+        for tier in ("interp", "jit", "auto"):
+            with self.subTest(tier=tier):
+                profile = Path(self.scratch.name) / f"scalar-place-{tier}.tsv"
+                self.check_golden(source, {"LAMBDA_EXEC_BACKEND": tier, "COW_EXEC_PROFILE": "1",
+                                           "COW_EXEC_PROFILE_OUT": str(profile)})
+                # The profiler omits inactive types and ends with two-column totals.
+                counters = csv.DictReader(profile.read_text().splitlines(), delimiter="\t")
+                self.assertIn("shared_copies", counters.fieldnames)
+                for row in counters:
+                    if row["shared_copies"] is not None:
+                        self.assertEqual(row["shared_copies"], "0", row)
+                self.check_golden(ROOT / "test/lambda/proc/var_place_alias.ls",
+                                  {"LAMBDA_EXEC_BACKEND": tier})
 
     def test_logical_carriers_and_closed_outcomes(self):
         self.check_gc_fixtures((ROOT / "test/lambda/mvp/mir_mvp_logical_carriers.ls",))
