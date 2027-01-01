@@ -340,6 +340,12 @@ typedef enum SysFunc {
     SYSFUNC_BINARY_DECODE,
     SYSFUNC_BINARY_DECODE_AT,
     SYSFUNC_USDC_UNPACK,
+    SYSFUNC_BINARY_ENCODE,
+    SYSFUNC_BINARY_SIZE,
+    SYSFUNC_BINARY_BYTES,
+    SYSFUNC_BINARY_ASSEMBLE,
+    SYSFUNC_USDC_PACK,
+
     SYSFUNC_IMAGE_RASTER,
     SYSFUNC_IMAGE_REGION,
     SYSFUNC_IMAGE_RENDER,
@@ -990,6 +996,12 @@ extern "C" {
     Item fn_binary_decode(Item binary, Item schema);
     Item fn_binary_decode_at(Item binary, Item schema, Item offset);
     Item fn_usdc_unpack(Item layout);
+    Item fn_binary_encode(Item value, Item schema);
+    Item fn_binary_size(Item value, Item schema);
+    Item fn_binary_bytes(Item view);
+    Item fn_binary_assemble(Item parts);
+    Item fn_usdc_pack(Item layer, Item offset);
+
     Item fn_complex1(Item a);
     Item fn_complex2(Item real, Item imag);
     Item fn_real(Item a);

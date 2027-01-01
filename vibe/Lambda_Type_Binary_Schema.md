@@ -2,7 +2,10 @@
 
 > **Status:** fixed-record/native-binding implementation started 2026-10-15;
 > syntax ratified 2026-10-15: trailing `& {…}` metadata is confined to binary
-> declaration slots. Broader array/serializer phases below remain proposals.
+> declaration slots. §12 covers indexed reads and inline arrays under S11.5.5
+> and D4.4.3. [Binary output](Lambda_Design_Binary_Output.md) implements
+> S11.5.6–S11.5.8 and D4.4.4. Native bindings use ABI 2 because the
+> field descriptor now carries constant and derivation metadata.
 > **Formal linkage:** S11.5.1v2, S11.5.2, S11.5.3v3, D4.1.1, D4.4.1–D4.4.2,
 > D9.5.5. The current contract is recorded in §10; older implementation
 > sketches below precede the common Velmt carrier and MIR-only runtime.
@@ -231,6 +234,11 @@ A materialized `Element` would force eager full decode and copies — fatal for 
 ---
 
 ## 6. Phase 1 — Schema-driven serialization (the round trip)
+
+The [2027-01-01 output design](Lambda_Design_Binary_Output.md) adapts
+this sketch to the implemented descriptors under D4.4.1 and D4.4.3.
+It separates canonical encoding from access to the original bytes.
+The API names below are historical proposals.
 
 One schema, both directions — the `construct`/`deku` symmetry.
 

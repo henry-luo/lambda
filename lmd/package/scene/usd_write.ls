@@ -267,6 +267,10 @@ fn body_paths(nodes,parent) array^ =>
         *(let path=parent++"/"++object_name(n,i)^,let id=u.fallback(n.physics.id,n.id),
           [*if (id==null or (n.physics==null and u.tag(n)!='rigid-body')) [] else [{id:id,path:path}],*body_paths(u.kids(n),path)^])]
 pub fn layer(scene,options={}) element^ {
+    // Standalone NURBS carry layer units, axis and an explicit prim ID.
+    if (u.tag(scene)=='geometry' and nurbs.analytic(scene)) {
+        return parse(nurbs.encode(scene,'usda')^,'usda')^
+    }
     let children=if (u.tag(scene)=='layer' or u.tag(scene)=='scene') u.kids(scene) else [scene]
     let refs=[for (c in children where name(c)^=='include') asset_ref(c.src)^]
     let nodes=[for (c in children where not contains(['include','resources'],name(c)^)) c]

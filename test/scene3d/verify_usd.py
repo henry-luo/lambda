@@ -13,6 +13,7 @@ ASSETS = ROOT / "test/scene3d/assets/usd"
 # Exercise both structured output and the explicit dependency-packaging route.
 EXPORT = """
 import stage: lambda.scene.stage
+import nurbs: lambda.scene.nurbs
 import usd: lambda.scene.usd
 
 pn main() {
@@ -20,8 +21,10 @@ pn main() {
     let room=usd.read_stage(root++"shot.usda")^
     let hybrid=usd.read_stage(root++"hybrid.usdz")^
     output(usd.encode(hybrid,'usdz')^,"DEST/hybrid-text.usdz")^
+    output(usd.encode(room,'usdz',{encoding:'usdc'})^,"DEST/shot-binary.usdz")^
     let office=usd.read_stage(root++"mounted.usda")^
     output(stage.flatten(office)^,"DEST/office.usda")^
+    output(usd.encode(office,'usdz',{encoding:'usdc'})^,"DEST/office-binary.usdz")^
     let binary_stage=usd.read_stage("DEST/crates/binary/mounted.usdc")^
     output(stage.flatten(binary_stage)^,"DEST/binary-flat.usda")^
     output(usd.encode(binary_stage,'usdz')^,"DEST/binary-tree.usdz")^
@@ -31,6 +34,13 @@ pn main() {
     let check=if (patch.objects["/Patch"].v.pointWeights[3]!=0.6 or
         stage.project(updated)^.geometry[0].geometry.type!='buffer') raise error("invalid Crate patch edit")
     output(stage.flatten(updated)^,"DEST/weights.usda")^
+    output(stage.flatten(updated)^,"DEST/weights.usdc")^
+    let roof=<geometry type:'nurbs-patch',id:"Roof",metersPerUnit:0.01,upAxis:"Y",
+    uVertexCount:2,vVertexCount:2,uOrder:2,vOrder:2,
+    uKnots:[0,0,1,1],vKnots:[0,0,1,1],uRange:[0,1],vRange:[0,1],
+    points:[[0,0,0],[1,0,0],[0,1,0],[1,1,0.5]],pointWeights:[1,1,1,0.75]>
+    output(nurbs.encode(roof,'usdc')^,"DEST/roof.usdc")^
+    output(nurbs.encode(roof,'usda')^,"DEST/roof.usda")^
     let numbers=input("DEST/crates/numeric.usdc")^
     output(numbers,"DEST/crates/numeric-from-script.usda")^
     let tile=usd.read_stage(root++"tile.usda")^
@@ -48,6 +58,7 @@ pn main() {
         <mesh name:"Plate",material:"steel",positions:[[0,0,0],[1,0,0],[0,1,0]],
             faces:[[0,1,2]],uvs:[[0,0],[1,0],[0,1]]>>
     output(usd.encode(look,'usdz',{resources:{'grid.png':tex}})^,"DEST/look.usdz")^
+    output(usd.encode(look,'usdz',{encoding:'usdc',resources:{'grid.png':tex}})^,"DEST/look-binary.usdz")^
     let paint=<mesh name:"Badge",positions:[[-1,-1,0],[1,-1,0],[0,1,0]],faces:[[0,1,2]],
         <material type:'graph',nodes:[{id:"pigment",op:'mix',a:[1,0,0],b:[0,1,0],weight:1}],
             surface:{color:[0,0,0],emissive:"pigment"}>>
@@ -66,6 +77,7 @@ pn main() {
         <joint id:"head",type:'six-dof','body-a':"world-anchor",'body-b':"arm",
             axes:{y:{'lower-limit':0},rx:{'motor-target':math.pi/4,stiffness:3,'motor-max-force':4}}>>
     output(usd.from_scene(coupled)^,"DEST/coupled.usda")^
+    output(coupled,"DEST/coupled.usdc")^
 }
 """
 
@@ -210,7 +222,25 @@ def NurbsPatch "Patch" {
         decoded = folder / source.name if source.parent == ASSETS else folder / ("decoded-" + source.name)
         run("usdcat", source, "-o", crate)
         run("./lambda.exe", "convert", crate, "-t", "usda", "-o", decoded)
-        assert run("usdcat", crate) == run("usdcat", decoded), source.name
+        expected = run("usdcat", crate)
+        assert expected == run("usdcat", decoded), source.name
+        for original in (source, crate):
+            written = folder / ("written-" + original.name + ".usdc")
+            run("./lambda.exe", "convert", original, "-t", "usdc", "-o", written)
+            assert written.read_bytes()[:8] == b"PXR-USDC"
+            assert run("usdcat", written) == expected, original.name
+            run("./lambda.exe", "convert", written, "-t", "usda", "-o", decoded)
+            assert run("usdcat", decoded) == expected, written.name
+
+    # A rejected opinion must not truncate an existing destination.
+    animated = folder / "animated.usda"
+    animated.write_text('#usda 1.0\ndef Xform "Model" {\n'
+                        '    custom double height.timeSamples = { 0:1, 1:2 }\n}\n')
+    preserved = folder / "preserved.usdc"
+    preserved.write_bytes(b"existing")
+    result = subprocess.run(["./lambda.exe", "convert", animated, "-t", "usdc", "-o", preserved],
+                            cwd=ROOT, capture_output=True)
+    assert result.returncode == 1 and preserved.read_bytes() == b"existing"
 
     # Open the decoded layers in one directory so relative references resolve.
     for source in fixtures:
@@ -261,6 +291,13 @@ def verify(folder, gpu=False):
     assert run("usdcat", folder / "crates/numeric.usdc") == run(
         "usdcat", folder / "crates/numeric-from-script.usda")
     check_archive(folder / "shot.usdz", ["shot.usda", "scene.usda"])
+    check_archive(folder / "office-binary.usdz", ["mounted.usdc", "composed.usdc", "source.usdc"])
+    check_archive(folder / "look-binary.usdz", ["model.usdc", "grid.png"])
+    with zipfile.ZipFile(folder / "look-binary.usdz") as archive:
+        assert archive.read("grid.png") == (ASSETS.parent / "pbr/checker.png").read_bytes()
+    check_archive(folder / "shot-binary.usdz", ["shot.usdc", "scene.usdc"])
+    for model in ("weights", "coupled", "roof"):
+        assert run("usdcat", folder / (model + ".usdc")) == run("usdcat", folder / (model + ".usda"))
     check_archive(folder / "hybrid-text.usdz", ["hybrid.usda", "scene.usda"])
     check_archive(folder / "binary-tree.usdz", ["mounted.usda", "composed.usda", "source.usda"])
     assert 'custom string note = "@./composed.usdc@"' in run("usdcat", folder / "binary-tree.usdz")
@@ -276,9 +313,9 @@ def verify(folder, gpu=False):
     with zipfile.ZipFile(folder / "ramp.usdz") as archive:
         assert archive.read("graph_ramp.png").startswith(b"\x89PNG")
         assert b"inputs:diffuseColor.connect" in archive.read("model.usda")
-    for path in [*ASSETS.glob("*.usda"), *folder.glob("*.usd[az]")]:
+    for path in [*ASSETS.glob("*.usda"), *folder.glob("*.usd[acz]")]:
         run("usdchecker", path)
-    for path in [folder / "shot.usdz", folder / "flat.usda"]:
+    for path in [folder / "shot.usdz", folder / "shot-binary.usdz", folder / "flat.usda"]:
         flattened = run("usdcat", "--flatten", path)
         assert 'rel physics:body1 = </Hall/Door>' in flattened
         assert 'token visibility = "invisible"' in flattened
@@ -289,6 +326,7 @@ def verify(folder, gpu=False):
     assert "texCoord2f[] primvars:st" in panel
     assert 'subdivisionScheme = "loop"' in panel and "creaseIndices = [0, 1]" in panel
     look = run("usdcat", folder / "look.usdz")
+    assert look == run("usdcat", folder / "look-binary.usdz")
     assert "UsdTransform2d" in look and "inputs:normal.connect" in look
     assert "inputs:metallic.connect" in look and "inputs:roughness.connect" in look
     drive = run("usdcat", folder / "drive.usda")
@@ -301,7 +339,7 @@ def verify(folder, gpu=False):
     assert 'drive:rotX:physics:targetPosition = 45' in coupled
     # Check the same selected namespace, opinions and target order on both sides.
     for path in [ASSETS / "mounted.usda", folder / "office.usda", folder / "binary-flat.usda",
-                 folder / "binary-tree.usdz"]:
+                 folder / "binary-tree.usdz", folder / "office-binary.usdz"]:
         office = run("usdcat", "--flatten", path)
         assert 'def Sphere "Gloss"' in office and "double size = 8" in office
         assert 'string label = "strong"' in office and "int x = 3" in office and "int y = 7" in office

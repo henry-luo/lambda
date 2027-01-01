@@ -68,6 +68,10 @@ Functions for type conversion and inspection.
 | `binary(x)` | Convert to immutable bytes | `binary("hello")` | `b'\x68656C6C6F'` |
 | `binary_decode(bytes, schema)` | Read a binary layout lazily as a read-only element (S11.5.2) | `binary_decode(b'\x1234', Header)^` | Schema-backed element |
 | `binary_decode_at(bytes, schema, offset)` | Decode a record at a checked byte offset in the supplied view (S11.5.5) | `binary_decode_at(data, Table, 88)^` | Schema-backed element |
+| `binary_encode(value, schema)` | Write a buffer layout or eligible byte grammar (S11.5.6, S11.5.8) | `binary_encode(row, Row)^` | Binary or null for zero bytes |
+| `binary_size(value, schema)` | Validate and measure a physical record (S11.5.6) | `binary_size(row, Row)^` | Byte count |
+| `binary_bytes(view)` | Preserve original bytes including gaps (S11.5.6) | `binary_bytes(row)^` | Bounded binary or null |
+| `binary_assemble(parts)` | Place records and bytes with alignment and fixed-width references (S11.5.7) | `binary_assemble([<bytes id:"x", value:b'\x01'>])^` | `b'\x01'` |
 
 There is no `number(x)` conversion yet (the registry row is a stub): convert
 with `int`, `float` or `decimal`. `symbol(name, url)` builds a namespaced
@@ -1562,6 +1566,12 @@ before allowing them. See [wiki output](Markup_Formats_Support.md#51-wiki-output
 let document = parse("= Title =\n\n**Text**", "wiki:creole")^
 format(document, {type:"wiki", flavor:"jira"})^
 ```
+
+`format(layer, 'usdc')^` emits a static binary USD layer. Pass a Scene3D
+element to author a layer or a retained USD layer to preserve declarations
+(D10.1.11v2). `output(layer, "scene.usdc")^` selects the same writer.
+See [static USD interchange](Lambda_Packages.md#static-usd-interchange)
+for layer selection and USDZ member encoding.
 
 `format(scene, 'gltf')` serializes a `lambda.scene` element tree, such as a `scene()` or a `load()` result, as a glTF 2.0 JSON string with an embedded geometry buffer; `format(scene, 'glb')` returns GLB bytes as a binary value. GLB embeds PNG/JPEG data-URI images; external image URIs remain references. Groups, meshes, materials, textures, cameras, punctual lights, skinning, morph targets and supported animation tracks are exported. Missing inverse binds are inferred from the authored bone and mesh world transforms; unsupported or singular constructs raise an error. See the [export mapping](../vibe/radiant/Radiant_Design_GLB_VRM.md#gltf-and-glb-export).
 

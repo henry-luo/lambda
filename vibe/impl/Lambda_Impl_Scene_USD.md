@@ -2,6 +2,40 @@
 
 ## Current checkpoint
 
+- 2027-01-01, Lambda-opus master at `331531f2d`. Implemented the approved
+  [binary output design](../Lambda_Design_Binary_Output.md) with static USDC
+  as the first multi-section writer. Reuse S11.5.5 layouts and D4.4.1
+  descriptors. Keep Crate and its Script schema in the Lambda runtime
+  under D9.1.1v4. Preserve the original typed layer under D10.1.11v2.
+- S11.5.6–S11.5.8 and D4.4.4 cover the [record encoder](../../lambda/runtime/binary_output.cpp),
+  [byte grammar emitter](../../lambda/runtime/grammar_output.cpp) and named
+  parts. [The Crate packer](../../lambda/runtime/usdc_write.cpp) uses the
+  reader's wire types. [The Script module](../../lmd/package/scene/usdc.ls)
+  places the header, value bytes, six sections and directory. It writes
+  0.11.0 and supports opt-in binary USDZ layers. Animation remains deferred.
+- Both execution tiers matched the four new goldens with normal collection
+  and with forced collection every seven allocations and freed-memory poisoning.
+  [The verifier](../../test/scene3d/verify_usd.py) compares 14 USDA inputs
+  and their 14 OpenUSD-generated binary counterparts through the Lambda CLI,
+  then reopens both forms in OpenUSD and Lambda. It also checks edited
+  NURBS weights, standalone geometry, joint drives, three linked binary
+  members, texture byte preservation and rejection of time samples before
+  replacing an existing destination. Apple's local tools emitted their
+  existing duplicate UsdShade registration diagnostics during verification.
+- A separate stress run compared a layer with 400 linked prims and
+  32,768 int64 values. Both input encodings produced identical 305,139-byte
+  Crate files. Lambda and OpenUSD reopened both and preserved the values.
+- Final `make test-lambda-baseline` passed with 5,369 passed and 3
+  skipped. An earlier run overlapped a Script edit. The 22 affected
+  imports passed separately and then in the full rerun. All 15 native
+  binary schema and slice cases passed. The formal index and package
+  structure checks passed.
+- The writer uses the static reader's type and role mapping. It emits
+  uncompressed array values and compressed structural tables. New Scene3D
+  objects still use the existing USDA-based authoring adapter to construct
+  the initial layer. Retained Crate layers and their structured edits
+  reach the native packer directly.
+
 - 2027-01-01, Lambda-opus master. Advanced static pass based on `f3b8737e6` and lambda-input `c79cc3e`.
 - [Proposal](../Lambda_Design_Scene_USD.md), [field mapping](../Lambda_Design_Scene_USD_Mapping.md), [package API](../../doc/Lambda_Packages.md#static-usd-interchange) and [physics](../../doc/Lambda_Physics.md#static-usd-physics).
 - D10.1.11v2 makes Scene3D a format-independent authoring language. Retain the authored document for writeback. Author new geometry with direct fields. Give Radiant prepared buffers under D9.5.6v2.
@@ -26,7 +60,7 @@
 | Instancing | Point instancer arrays, prototype targets and invisible IDs | Original lists and masks | Resolve prototype paths | Bounded mesh batches with source indices and IDs | Mesh instances with decomposable transforms |
 | USD Physics | Applied schemas, materials, scene and constraints | Original physics opinions | Shared target and unit map | Optional rigid bodies, compounds, density, friction, restitution, gravity, velocity, group and pair filters, fixed, hinge, prismatic, spherical, cone and distance joints, coupled six-axis constraints, drives and articulated branches with optional reduced dynamics | Bodies, colliders, contacts, worlds, specialized and six-axis joints, articulation roots, drives, break thresholds and velocity edits |
 | USDZ | Stored, aligned members, validated offsets and CRCs | Text sources and binary resources | Closed package lookup | Static text and Crate layers, local textures | Root first, deterministic tail, 64-byte alignment, validated relative dependencies |
-| Crate | Static USDC and binary USD in files, bytes and packages | Original binary package members and typed stage values | Same static composer | Same static projection | USDA or text-layer USDZ |
+| Crate | Static USDC and binary USD in files, bytes and packages | Original binary package members and typed stage values | Same static composer | Same static projection | USDA, USDC 0.11.0 or USDZ with text or binary layers |
 | Time samples | USDA retains dictionary text, Crate rejects sampled values | Original source | No time evaluation | Static defaults only | Source retention only |
 
 ## Implementation and verification
@@ -69,7 +103,7 @@ Initial static pass
 ## Remaining static work
 
 - Qualify additional composition strength interactions, instance proxies and broader USDA syntax. Relocations support nonoverlapping remote subtrees and a destination inside the mounted reference. Overlapping stacks, relocation chains and arbitrary namespace edits remain outside the tested profile.
-- The codec eagerly reads archive members. Deferred resource reads, binary writing, nested packages and moving an entire project to a different asset root remain open.
+- The codec eagerly reads archive members. Deferred resource reads, nested packages and moving an entire project to a different asset root remain open.
 - Sparse edits replace whole values and reparse the changed layer. Projection rebuilds the selected view. Persistent IDs, incremental updates and general shared-source editing remain open.
 - Draw meshes use uniform refinement at levels 1–5 with optional limit positions. Alternative face-varying smoothing modes and general nonmanifold cages remain outside this profile. Select `cage:true` to inspect the original control mesh.
 - USD projection rejects executable shaders. Lambda Script applications retain legacy GLSL effects and simulations until a future retirement phase. Preview Surface conversion excludes separate metallic and roughness maps, displacement and specular workflow. Preserve the source document for graph editing.
@@ -205,5 +239,4 @@ projection, physics, edits and flattening. Crate layers have no text source
 or offsets. An authored block and an empty array both remain opinions.
 The stage edits a mounted prim by its source path. New session layers
 and flattened layers are structured. Original USDA retains source spans.
-The raw archive still supports passthrough. Binary writing and animation
-remain outside this checkpoint.
+The raw archive still supports passthrough. The current checkpoint adds binary output. Animation remains deferred.

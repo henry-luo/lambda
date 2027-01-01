@@ -1,4 +1,5 @@
 // D9.1.1v4: native storage, Lambda authoring and projection.
+import crate: .usdc
 import stage: .stage
 import u: .usd_layer
 import writer: .usd_write
@@ -16,21 +17,27 @@ fn local_key(key,prefix) string^ {
 }
 // Rename dependencies only in composition arcs, never in unrelated strings or asset attributes.
 fn text_key(key) string^ => if (ends_with(lower(key),".usdc")^) slice(key,0,len(key)-1)++"a" else key
-fn package_arc(a) element^ {
-    if (a.src==null or text_key(a.src)^==a.src) a else {
-        let attrs={*:map(a),src:text_key(a.src)^};
+fn member_key(key,crates) string^ {
+    if (not crates) text_key(key)^
+    else if (ends_with(lower(key),".usda")^) slice(key,0,len(key)-1)++"c"
+    else if (ends_with(lower(key),".usd")^) key++"c"
+    else key
+}
+fn package_arc(a,crates) element^ {
+    if (a.src==null or member_key(a.src,crates)^==a.src) a else {
+        let attrs={*:map(a),src:member_key(a.src,crates)^};
         <arc *:attrs,*u.kids(a)>
     }
 }
-fn package_tree(node) element^ {
+fn package_tree(node,crates) element^ {
     let tag=u.tag(node)
     if (u.is_arc_field(node)) {
-        let v=if (node.value is array) [for (a in node.value) package_arc(a)^] else package_arc(node.value)^
+        let v=if (node.value is array) [for (a in node.value) package_arc(a,crates)^] else package_arc(node.value,crates)^
         let updated={*:map(node),value:v};
         <meta *:updated,*u.kids(node)>
     } else if (tag=='usdLayer' or tag=='spec' or tag=='variant') {
         let attrs=map(node)
-        let children=[for (c in u.kids(node)) package_tree(c)^];
+        let children=[for (c in u.kids(node)) package_tree(c,crates)^];
         if (tag=='usdLayer') <usdLayer *:attrs,*children>
         else if (tag=='spec') <spec *:attrs,*children>
         else <variant *:attrs,*children>
@@ -39,7 +46,7 @@ fn package_tree(node) element^ {
 fn package_text(layer) string^ {
     if (layer.source==null) {
         let rename=any([for (src in u.deps(layer)^) text_key(src)^!=src])
-        return format(if (rename) package_tree(layer)^ else layer,'usda')^
+        return format(if (rename) package_tree(layer,false)^ else layer,'usda')^
     }
     let arcs=[for (f in u.arc_fields(layer)^)
         for (a in u.seq(f.value)^ where a.src!=null and text_key(a.src)^!=a.src order by f.begin desc)
@@ -58,7 +65,10 @@ fn package_text(layer) string^ {
     }
     return result
 }
-pub fn package(source) element^ {
+pub fn package(source,options={}) element^ {
+    let encoding=u.fallback(options.encoding,'usda')
+    let supported=if (encoding!='usda' and encoding!='usdc') raise error("USD: invalid layer encoding")
+    let crates=encoding=='usdc'
     let doc=stage.document(source)^
     let root=if (doc.packaged==true) doc.root else paths.basename(doc.root)^
     let base=paths.dirname(doc.root)^
@@ -68,11 +78,12 @@ pub fn package(source) element^ {
         let valid=if (any([for (src in u.resources(layer)^) doc.assets[u.resolve(string(key),src)^]==null]) or
             any([for (src in u.deps(layer)^) doc.layers[u.resolve(string(key),src)^]==null]))
             raise error("USD: dependency outside package or missing at "++string(key)))
-        <usdLayer key:text_key(local)^,source:package_text(layer)^>]
+        if (crates) <resource key:member_key(local,true)^,data:crate.encode(package_tree(layer,true)^)^>
+        else <usdLayer key:text_key(local)^,source:package_text(layer)^>]
     let resources=[for (key,data in doc.assets) <resource key:local_key(string(key),prefix)^,data:data>];
     let keys=[for (r in [*members,*resources]) r.key]
-    let check=if (len(unique(keys))!=len(keys)) raise error("USD: duplicate member after converting Crate layers to text");
-    <usdPackage root:text_key(root)^,*members; *resources>
+    let check=if (len(unique(keys))!=len(keys)) raise error("USD: duplicate member after layer conversion");
+    <usdPackage root:member_key(root,crates)^,*members; *resources>
 }
 fn baked(n) array^ {
     if (u.tag(n)=='material' and n.type=='graph' and graph.procedural(n))
@@ -90,7 +101,7 @@ pub fn encode(source,fmt='usda',options={}) any^ {
     let generated=map([for (t in textures) (t.key,t.data)])
     let valid=if (len(generated)!=len(textures) or any([for (t in textures) assets[t.key]!=null]))
         raise error("USD: graph texture name collision, give each procedural material a unique ID")
-    let node=if (fmt=='usdz') package({*:doc,assets:{*:assets,*:generated}})^ else doc.layers[key];
-    format(node,fmt)^
+    let node=if (fmt=='usdz') package({*:doc,assets:{*:assets,*:generated}},options)^ else doc.layers[key];
+    if (fmt=='usdc') crate.encode(node)^ else format(node,fmt)^
 }
 pub fn format_native(source,target,options=null) any^ => encode(source,symbol(target),u.fallback(options,{}))^

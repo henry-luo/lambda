@@ -643,8 +643,41 @@ let table = binary_decode_at(b'\xFF0141423412', Table, 1)^;
 table.entries[0].value  // 4660
 ```
 
-The [USDC reader](../lmd/package/scene/usdc.ls) uses the same layout to
-read a directory at the offset in its file header.
+**Writing records (S11.5.6, D4.4.4).** Pass a map, childless element
+or matching decoded record. Use `const` for a signature and `derive` on
+the integer field that counts a trailing array. Supplied values must agree.
+Unknown fields, overlap, incorrect counts and values outside the declared
+range fail before output.
+
+```lambda
+type Packet : binary & {endian:'little'} {
+    magic: binary[4] & {const:b'\x4C4D4431'},
+    size: u32 & {derive:'body'},
+    body: binary[size]
+}
+let packet = {body:b'\x00FF41'}
+let bytes = binary_encode(packet, Packet)^;
+[binary_size(packet, Packet)^, bytes]  // [11, b'\x4C4D44310300000000FF41']
+```
+
+Encoding zeroes layout gaps. `binary_bytes(view)^` preserves the original
+bits of a decoded record including gaps. An empty binary is null (S2.2.2v2).
+Use `binary_assemble` for a file with separately sized parts (S11.5.7).
+The [USDC module](../lmd/package/scene/usdc.ls) shares its header and
+directory schemas between reading and writing.
+
+**Writing byte grammars (S11.5.8).** Supply labeled tokens or a parsed
+element. The grammar supplies literal delimiters. The writer reparses
+the result to verify token boundaries. A choice requires a unique label.
+Implicit whitespace, hidden rules and left recursion are unsupported.
+
+```lambda
+grammar wire {
+    record = ":", id:digits, ";"
+    digits := "\d"+
+}
+binary_encode({id:b'\x3432'}, wire)^  // b'\x3A34323B'
+```
 
 Native schemas use `& {layout: 'native', binding: 'host.Type'}`. Their field
 locations come from a compiled host binding, and a record reference uses

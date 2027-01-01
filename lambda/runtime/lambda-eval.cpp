@@ -432,6 +432,37 @@ static Item parse_usd_bytes(Item bytes, const char* format) {
     return type ? fn_parse2(source.get(), {.item = s2it(type)}) : ItemError;
 }
 
+static bool initialize_io_package(Runtime* runtime, const char* package, EvalContext* eval) {
+    Input* initialized = run_lambda_package_module(runtime, package);
+    bool ready = initialized && !item_is_error(initialized->root) && eval_context_matches(eval);
+    if (initialized) pool_destroy(initialized->pool);
+    return ready;
+}
+
+// The CLI owns the input layer and the output buffer beyond the evaluation.
+bool format_runtime_usdc(Item root, StrBuf* out) {
+    Runtime runtime;
+    runtime_init(&runtime);
+    EvalContext* eval = runtime_get_eval_context(&runtime);
+    bool ok = false;
+    if (initialize_io_package(&runtime, "lambda.scene.usdc", eval)) {
+        RuntimeExecutionScope execution_scope(eval);
+        RootFrame roots(1);
+        Rooted<Item> encoded(roots, interp_call_package_export(&runtime, "lambda.scene.usdc", "encode", &root, 1));
+        if (get_type_id(encoded.get()) == LMD_TYPE_BINARY) {
+            Binary* bytes = encoded.get().get_binary();
+            size_t end = out->length + binary_length(bytes);
+            strbuf_append_str_n(out, (const char*)binary_data(bytes), binary_length(bytes));
+            ok = out->length == end;
+        } else if (item_is_error(encoded.get())) {
+            LambdaError* failure = it2err(encoded.get());
+            if (failure && failure->message) log_error("USDC export: %s", failure->message);
+        }
+    }
+    runtime_cleanup(&runtime);
+    return ok;
+}
+
 Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd) {
     Runtime runtime;
     runtime_init(&runtime);
@@ -448,10 +479,7 @@ Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd
         EvalContext* eval = runtime_get_eval_context(&runtime);
         // Native callers need the same runtime-owned parser as input() and parse().
         const char* package = layer ? "lambda.scene.usdc" : tex_script_parser_package(deferred);
-        Input* initialized = run_lambda_package_module(&runtime, package);
-        bool ready = initialized && !item_is_error(initialized->root) && eval_context_matches(eval);
-        if (initialized) pool_destroy(initialized->pool);
-        if (!ready) {
+        if (!initialize_io_package(&runtime, package, eval)) {
             result->parse_failed = true;
             result->parse_error_message = pool_strdup(result->pool, "Could not initialize the Script document parser");
         } else {
@@ -8349,6 +8377,14 @@ Item fn_format2(Item item, Item type) {
     // Scene3D authoring uses the package bindings. Parsed layers and standalone
     // NURBS keep the native codec route, including calls from the adapter.
     const char* requested = rooted_type.get() ? rooted_type.get()->chars : nullptr;
+    if (requested && !strcmp(requested, "usdc")) {
+        if (get_type_id(source.get()) == LMD_TYPE_ELEMENT &&
+                ItemReader(source.get().to_const()).asElement().hasTag("usdLayer")) {
+            Item layer = source.get();
+            return interp_call_package_export(context->runtime, "lambda.scene.usdc", "encode", &layer, 1);
+        }
+        route = {"lambda.scene.usd", "usdc", "type"};
+    }
     if (requested && (!strcmp(requested, "usda") || !strcmp(requested, "usdz")) &&
             get_type_id(source.get()) == LMD_TYPE_ELEMENT) {
         auto node = ItemReader(source.get().to_const()).asElement();

@@ -69,7 +69,6 @@ bool binary_schema_parse_count(StrView brackets, uint64_t* fixed, StrView* field
     }
     return *fixed <= INT64_MAX;
 }
-static bool binary_schema_scalar_width(BinaryFieldKind kind, size_t* width);
 static uint64_t binary_schema_bits(const void* slot, size_t width, BinarySchemaEndian endian);
 static const char* binary_schema_span_region(const BinarySchemaField& field,
     const void* record, const void** items, uint64_t* count);
@@ -273,7 +272,7 @@ static Item binary_schema_wrap(const BinarySchema* schema, const void* record,
                               BinarySchemaOwner* owner, Item binary, size_t offset,
                               BinarySchemaEndian parent_endian = BINARY_SCHEMA_NATIVE);
 
-static bool binary_schema_scalar_width(BinaryFieldKind kind, size_t* width) {
+bool binary_schema_scalar_width(BinaryFieldKind kind, size_t* width) {
     switch (kind) {
     case BINARY_FIELD_BOOL: case BINARY_FIELD_I8: case BINARY_FIELD_U8:
         *width = 1; return true;
@@ -345,12 +344,14 @@ static const char* binary_schema_span_region(const BinarySchemaField& field,
 static Item binary_schema_span_wrap(const BinarySchemaField* field, const void* items,
     uint64_t count, BinarySchemaOwner* owner, Item binary, size_t offset, BinarySchemaEndian endian);
 
+bool binary_schema_little(BinarySchemaEndian endian) {
+    const uint16_t probe = 1;
+    return endian == BINARY_SCHEMA_NATIVE ? *(const uint8_t*)&probe != 0 : endian == BINARY_SCHEMA_LITTLE;
+}
+
 static uint64_t binary_schema_bits(const void* slot, size_t width, BinarySchemaEndian endian) {
     uint64_t bits = 0;
-    const uint16_t endian_probe = 1;
-    bool host_little = *(const uint8_t*)&endian_probe != 0;
-    bool little = endian == BINARY_SCHEMA_NATIVE ? host_little :
-        endian == BINARY_SCHEMA_LITTLE;
+    bool little = binary_schema_little(endian);
     const uint8_t* bytes = (const uint8_t*)slot;
     for (size_t i = 0; i < width; i++)
         bits |= (uint64_t)bytes[little ? i : width - i - 1] << (8 * i);
@@ -688,6 +689,27 @@ Item binary_schema_native_view(const BinarySchema* schema, const void* record,
     return binary_schema_wrap(schema, record, owner, ItemNull, 0);
 }
 
+// Constant fields are part of admission, including fixed-size nested records.
+static bool binary_constants_match(const BinarySchema* schema, Binary* bytes, size_t offset,
+        BinarySchemaEndian parent, unsigned depth) {
+    if (depth > 128) return false;
+    BinarySchemaEndian order = schema->endian == BINARY_SCHEMA_INHERIT ? parent : schema->endian;
+    for (size_t i = 0; i < schema->field_count; ++i) {
+        const auto& f = schema->fields[i];
+        const uint8_t* p = binary_data(bytes) + offset + f.offset;
+        if (f.constant_bytes) {
+            if (memcmp(p, binary_data(f.constant_bytes), f.storage_size)) return false;
+        } else if (f.has_constant && binary_schema_bits(p, f.storage_size, order) != f.constant_bits) return false;
+        if (f.target && f.target->checks_constants) {
+            uint64_t n = 1;
+            if (f.kind == BINARY_FIELD_SPAN && binary_schema_buffer_count(f, bytes, offset, order, &n)) return false;
+            for (size_t j = 0; j < n; ++j)
+                if (!binary_constants_match(f.target, bytes, offset + f.offset + j*f.stride, order, depth+1)) return false;
+        }
+    }
+    return true;
+}
+
 static Item binary_schema_decode_at(const BinarySchema* schema, Item binary, size_t offset) {
     if (!schema || (!schema->fields && schema->field_count) || get_type_id(binary) != LMD_TYPE_BINARY ||
             offset > binary_length(binary.get_binary()) ||
@@ -706,6 +728,8 @@ static Item binary_schema_decode_at(const BinarySchema* schema, Item binary, siz
                 return binary_schema_error(error);
         }
     }
+    if (schema->checks_constants && !binary_constants_match(schema, binary.get_binary(), offset, BINARY_SCHEMA_NATIVE, 0))
+        return binary_schema_error("binary schema constant mismatch");
     return binary_schema_wrap(schema, nullptr, nullptr, binary, offset);
 }
 
@@ -812,4 +836,33 @@ Item binary_schema_adopt_numeric_view(ArrayNum* source) {
     array->extra = (int64_t)(uintptr_t)shape;
     array->cow_state = COW_STATE_SHARED;
     return {.array_num = array};
+}
+
+Item binary_schema_read_index(Item value, const BinarySchema* schema, size_t index) {
+    if (!binary_schema_matches(value, schema) || schema->binding) return ItemError;
+    Item result = ItemError;
+    binary_schema_field((BinarySchemaView*)value.velmt->data, index, &result);
+    return result;
+}
+
+extern "C" Item fn_binary_bytes(Item value) {
+    if (get_type_id(value) != LMD_TYPE_VELMT || value.velmt->vtable != &binary_schema_vtable)
+        return binary_schema_error("binary_bytes expects a decoded buffer record");
+    auto view = (BinarySchemaView*)value.velmt->data;
+    if (!binary_schema_view_valid(view) || view->owner || get_type_id(view->binary) != LMD_TYPE_BINARY)
+        return binary_schema_error("binary_bytes cannot expose native storage");
+    Binary* source = view->binary.get_binary();
+    size_t size = view->schema->byte_size;
+    if (view->schema->field_count) {
+        const auto& last = view->schema->fields[view->schema->field_count-1];
+        if (last.count_binding) {
+            uint64_t count;
+            if (const char* error = binary_schema_buffer_count(last, source, view->offset, view->endian, &count))
+                return binary_schema_error(error);
+            size = last.offset + count * last.stride;
+        }
+    }
+    if (!size) return ItemNull;
+    Binary* slice = heap_binary_slice(source, view->offset, size);
+    return slice ? Item{.item=x2it(slice)} : ItemError;
 }

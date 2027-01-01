@@ -2575,8 +2575,12 @@ let model = usd.read_stage("test/scene3d/assets/usd/tile.usdc")^
 let key = model.document.root
 let layer = model.document.layers[key]
 let revised = stage.change_fields(model,key,"/Tile",{visible:false})^;
-[layer.encoding, layer.source, model.objects["/Tile"].v.note];  // ["usdc", null, "灯"]
-usd.encode(revised,'usda')^  // request text explicitly
+let text = usd.encode(revised,'usda')^
+let crate = usd.encode(revised,'usdc')^
+let bundle = usd.encode(revised,'usdz',{encoding:'usdc'})^;
+[layer.encoding, layer.source, model.objects["/Tile"].v.note,
+    text is string, crate is binary, bundle is binary]
+// ["usdc", null, "灯", true, true, true]
 ```
 
 Both decoders produce typed `usdLayer` elements. Crate layers have
@@ -2584,10 +2588,19 @@ Both decoders produce typed `usdLayer` elements. Crate layers have
 offsets. Composition, editing and flattening work directly on values.
 USDA layers keep their original text for source-preserving edits.
 `usd.encode(model,'usdz')` converts `.usdc` members to `.usda` and updates
-layer references. The raw USDZ document retains original member bytes. Binary
-writing, time samples in Crate and animation evaluation remain outside
-the reader profile. For working examples
-see [authored scenes](../test/lambda/scene3d/usd_authoring.ls) and
+layer references. Select `{encoding:'usdc'}` to write binary members and
+rewrite layer arcs in the other direction. The raw USDZ document retains
+original member bytes. Re-encoding a layer preserves supported opinions,
+while compression and table order may change.
+
+Use `format(layer,'usdc')^` for bytes, `output(layer,"model.usdc")^` in a
+procedure or `./lambda.exe convert model.usda -t usdc -o model.usdc` for a
+single file. `usd.encode(stage,'usdc')^` selects the authored root by default.
+Use `{layer:key}` for a specific source or pass `stage.flatten(stageValue)^`
+to export composed opinions. S11.5.6–S11.5.7 and D4.4.4 govern binary layout.
+Time samples and animation evaluation are outside the static Crate profile.
+See [authored scenes](../test/lambda/scene3d/usd_authoring.ls),
+[binary export](../test/lambda/scene3d/usdc_output.ls) and
 [import and simulation](../test/lambda/scene3d/usd_static.ls).
 
 ### NURBS modeling
@@ -2650,8 +2663,9 @@ exports the displayed patch resolution without control handles.
 in USDA 1.0, optionally packaged as the only stored, aligned layer in USDZ.
 The codec retains supported basis data, points, weights, patch forms, trims,
 `metersPerUnit` and `upAxis`. Coordinates stay in authored units and axes.
-Unsupported properties, composed stages, multiple members and USDC are
-outside this profile. See the [working design](../vibe/radiant/Radiant_Design_Scene3D_NURBS.md).
+Use `n.encode(geometry,'usdc')^` to export this geometry as a static
+Crate layer. For binary input, composed stages or multiple members use
+`lambda.scene.usd`. See the [working design](../vibe/radiant/Radiant_Design_Scene3D_NURBS.md).
 
 ### Blender scene authoring
 

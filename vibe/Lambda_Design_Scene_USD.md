@@ -262,6 +262,15 @@ a structured layer as USDA or a text member of USDZ invokes the
 package retains binary members for byte preservation.
 Use OpenUSD as an independent test oracle. The runtime ships without it.
 
+The [static Crate writer](Lambda_Design_Binary_Output.md#4-usdc-as-the-driving-application)
+uses the S11.5.5 header and directory layouts in both directions.
+S11.5.6–S11.5.7 and D4.4.4 govern section sizing and placement. The
+runtime adapter handles typed values, list edits, tables and compression.
+`usd.encode(stage,'usdc')^` selects the authored root. Callers choose
+flattening explicitly. `usd.encode(stage,'usdz',{encoding:'usdc'})^`
+rewrites composition arcs to the binary members while preserving unrelated
+asset and string values. Text remains the default package encoding.
+
 ## 5. NURBS as authored geometry
 
 **Native NURBS for modeling and polygon meshes for runtime rendering and interaction.** The [Lambda and Radiant NURBS design](radiant/Radiant_Design_Scene3D_NURBS.md) owns the analytic fields, editing workflow, tessellation, LOD and collision contracts. The [implementation plan](impl/Radiant_Impl_Scene3D_NURBS.md) tracks delivery and acceptance.
@@ -293,7 +302,7 @@ Follow the [editable mesh and runtime buffer example](Lambda_Design_Scene_USD_Ma
 | Owner | Proposed responsibility |
 |---|---|
 | **lambda-input** | Native USDA parser and writer, USDZ layout, neutral layer data and shared CPU NURBS evaluation. Use the existing Mark APIs and input ownership. Accept explicit layer snapshots and return data or dependency requests. No Lambda or Radiant imports. |
-| **Lambda runtime** | Binary schema views, native Crate decoding and on-demand formatting of structured layers for Lambda and CLI callers. |
+| **Lambda runtime** | Binary schema views, native Crate encoding and decoding, and on-demand formatting of structured layers for Lambda and CLI callers. |
 | **Lambda** | Scene3D schemas and field bindings, stage and edit APIs, dependency orchestration, baking policy, application state and viewer controls. Bind native services through the existing module contracts. Keep all package logic in Lambda Script. |
 | **`lambda.physics`** | Own USD Physics schema mapping, diagnostics and export of explicit edits. The `lambda.physics.usd` adapter produces the same descriptions for headless simulation and live scenes. |
 | **Radiant** | Continue consuming the resolved drawables, resource updates and playback commands. Retain owned buffers and handles. Require no USD parser, layer resolver or new rendering backend. |
