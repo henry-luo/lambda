@@ -2548,6 +2548,8 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
     // MIR context, so its success signal is the frame plan instead.
     if (!new_script->jit_context && !new_script->interp_supported &&
             !new_script->ast_frontend_only) {
+        // rejection before script_adopt_transpiler leaves the index buffers on the local compiler.
+        if (!new_script->ast_index.nodes) ast_index_destroy(&transpiler.ast_index);
         if (runtime_reports_diagnostics(runtime)) log_error("Error: Failed to compile script %s", script_path);
         return NULL;
     }
@@ -2556,12 +2558,14 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
     // cross-language import can retain guest-owned callbacks or module
     // namespaces, so it stays source-only until its adapter proves a fresh
     // instance contract.
-    bool cache_dependencies_valid = !cache_artifact_enabled ||
-        (!build_claim.is_poisoned() && lambda_cache_record_direct_dependencies(
-            script_cache, new_script));
-    if (!cache_dependencies_valid) input_script_cache_mark_rejected(script_cache);
+    // D8.5.1: bypassed builds have execution-local imports without cache
+    // templates. Only the artifact producer can publish dependency edges.
+    bool cache_dependencies_valid = build_claim.is_owner() &&
+        lambda_cache_record_direct_dependencies(script_cache, new_script);
+    if (build_claim.is_owner() && !cache_dependencies_valid)
+        input_script_cache_mark_rejected(script_cache);
     bool cache_published = false;
-    if (cache_artifact_enabled && cache_dependencies_valid &&
+    if (cache_dependencies_valid &&
             lambda_cache_prepare_template_direct_imports(new_script) &&
             new_script->jit_context &&
             !runtime->mir_cache_disabled && !new_script->cache_cross_lang_tainted &&
@@ -2579,7 +2583,7 @@ Script* load_script(Runtime *runtime, const char* script_path, const char* sourc
                 new_script->reference, new_script->cache_compilation_unit_id);
         }
     }
-    else if (cache_artifact_enabled && cache_dependencies_valid &&
+    else if (cache_dependencies_valid &&
             lambda_ast_template_is_reusable(new_script) &&
             lambda_cache_prepare_template_direct_imports(new_script)) {
         InputScriptArtifactOps ops = {

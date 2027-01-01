@@ -23,6 +23,12 @@ extern "C" {
     int lambda_mir_lazy_enabled(void);
 }
 
+// MIR_link consumes the thread-local symbol names. Release them on every
+// compiler exit, including failed links and the last module on a thread.
+struct MirImportScope {
+    ~MirImportScope() { release_thread_dynamic_imports(); }
+};
+
 // MIR's native generator initializes mutable process-global target patterns.
 // Keep private satellite contexts isolated, but serialize their native passes.
 static pthread_mutex_t g_mir_native_codegen_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -258,6 +264,7 @@ static bool mvp_compile_function_image(Runtime* runtime, Script* script,
             (cancel_probe && cancel_probe(cancel_context))) {
         return false;
     }
+    MirImportScope imports;
     bool satellite_interp = lambda_mir_interp_requested();
     MirNativeCodegenLock codegen_lock(!satellite_interp);
     // Every satellite owns its code and BSS. Re-linking a published context
@@ -973,12 +980,7 @@ void lambda_mvp_compile_script(Transpiler* tp, Script* script, const char* scrip
 
     bool timing = out_jit_init_ms || out_transpile_ms || out_mir_gen_ms;
 
-    // Clear the dynamic-import table and populate it with this module's direct imports only.
-    // Because imports are compiled depth-first, every sub-import's symbols were already
-    // registered by their own lambda_mvp_compile_script() call; we clear here so that
-    // only THIS module's direct dependencies are visible to import_resolver during MIR_link().
-    clear_dynamic_imports();
-
+    MirImportScope imports;
     AstScript* ast_root = (AstScript*)tp->ast_root;
     transpiler_clear_direct_imports(tp, script);
     tp->cache_cross_lang_tainted = false;

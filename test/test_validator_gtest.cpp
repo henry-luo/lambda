@@ -79,7 +79,7 @@ protected:
                                    const char* format, bool should_pass) {
 
         // Debug trace - function entry
-        fprintf(stderr, "TRACE: test_cli_validation_helper ENTRY - data_file: %s, schema_file: %s, format: %s, should_pass: %d\n",
+        log_debug("validator-requalification: data_file: %s, schema_file: %s, format: %s, should_pass: %d",
                 data_file ? data_file : "NULL",
                 schema_file ? schema_file : "NULL",
                 format ? format : "NULL",
@@ -358,31 +358,31 @@ TEST_F(ValidatorTest, DISABLED_MarkdownAutoDetection) {
 // ==================== XML Validation Tests ====================
 
 TEST_F(ValidatorTest, DISABLED_XmlBasicValidation) {
-    test_validation_simple("test/lambda/validator/test_xml_basic.xml",
+    test_validation_simple("test/lambda/validator/test_xml_basic_valid.xml",
                           "test/lambda/validator/schema_xml_basic.ls",
                           "xml", true);
 }
 
-TEST_F(ValidatorTest, DISABLED_XmlConfigValidation) {
-    test_validation_simple("test/lambda/validator/test_xml_config.xml",
+TEST_F(ValidatorTest, XmlConfigValidation) {
+    test_validation_simple("test/lambda/validator/test_xml_config_valid.xml",
                           "test/lambda/validator/schema_xml_config.ls",
                           "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlRssValidation) {
-    test_validation_simple("test/lambda/validator/test_xml_rss.xml",
+    test_validation_simple("test/lambda/validator/test_xml_rss_valid.xml",
                           "test/lambda/validator/schema_xml_rss.ls",
                           "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlSoapValidation) {
-    test_validation_simple("test/lambda/validator/test_xml_soap.xml",
+    test_validation_simple("test/lambda/validator/test_xml_soap_valid.xml",
                           "test/lambda/validator/schema_xml_soap.ls",
                           "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlComprehensiveValidation) {
-    test_validation_simple("test/lambda/validator/test_xml_comprehensive.xml",
+    test_validation_simple("test/lambda/validator/test_xml_comprehensive_valid.xml",
                           "test/lambda/validator/schema_xml_comprehensive.ls",
                           "xml", true);
 }
@@ -396,8 +396,8 @@ TEST_F(ValidatorTest, DISABLED_XmlAutoDetection) {
 
 // ==================== JSON and YAML Validation Tests ====================
 
-TEST_F(ValidatorTest, DISABLED_JsonUserProfileValidation) {
-    test_validation_simple("test/lambda/validator/test_json_user_profile.json",
+TEST_F(ValidatorTest, JsonUserProfileValidation) {
+    test_validation_simple("test/lambda/validator/test_json_user_profile_valid.json",
                           "test/lambda/validator/schema_json_user_profile.ls",
                           "json", true);
 }
@@ -409,20 +409,20 @@ TEST_F(ValidatorTest, DISABLED_JsonEcommerceApiValidation) {
 }
 
 TEST_F(ValidatorTest, DISABLED_YamlBlogPostValidation) {
-    test_validation_simple("test/lambda/validator/test_yaml_blog_post.yaml",
+    test_validation_simple("test/lambda/validator/test_yaml_blog_post_valid.yaml",
                           "test/lambda/validator/schema_yaml_blog_post.ls",
                           "yaml", true);
 }
 
 // ==================== Error Handling Tests ====================
 
-TEST_F(ValidatorTest, DISABLED_InvalidHtmlValidation) {
+TEST_F(ValidatorTest, InvalidHtmlValidation) {
     test_validation_simple("test/lambda/validator/test_invalid.html",
                           "test/lambda/validator/schema_html.ls",
                           "html", false); // Should fail
 }
 
-TEST_F(ValidatorTest, DISABLED_InvalidMarkdownValidation) {
+TEST_F(ValidatorTest, InvalidMarkdownValidation) {
     test_validation_simple("test/lambda/validator/test_invalid.md",
                           "test/lambda/validator/schema_markdown.ls",
                           "markdown", false); // Should fail
@@ -488,7 +488,7 @@ TEST_F(ValidatorTest, DISABLED_ManUsesDocSchema) {
 
 // ==================== Edge Cases and Stress Tests ====================
 
-TEST_F(ValidatorTest, DISABLED_EmptyFileHandling) {
+TEST_F(ValidatorTest, EmptyFileHandling) {
     // Test handling of empty files
     test_validation_simple("test/lambda/validator/test_empty.html",
                           "test/lambda/validator/schema_html.ls",
@@ -504,29 +504,29 @@ TEST_F(ValidatorTest, UnsupportedFormatHandling) {
 
 // ==================== Primitive Types Validation ====================
 
-TEST_F(ValidatorTest, DISABLED_PrimitiveTypesParsing) {
+TEST_F(ValidatorTest, PrimitiveTypesParsing) {
     // Test basic primitive type parsing in schemas
     const char* primitive_features[] = {"int", "string", "bool", "float"};
-    verify_schema_features("test/lambda/validator/schema_primitives.ls",
+    verify_schema_features("test/lambda/validator/schema_primitive.ls",
                           primitive_features, 4);
 }
 
 TEST_F(ValidatorTest, DISABLED_PrimitiveTypesValidation) {
     test_validation_simple("test/lambda/validator/test_primitives.json",
-                          "test/lambda/validator/schema_primitives.ls",
+                          "test/lambda/validator/schema_primitive.ls",
                           "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_UnionTypesParsing) {
     // Test union type parsing in schemas
     const char* union_features[] = {"string | int", "bool | null"};
-    verify_schema_features("test/lambda/validator/schema_unions.ls",
+    verify_schema_features("test/lambda/validator/schema_union.ls",
                           union_features, 2);
 }
 
 TEST_F(ValidatorTest, DISABLED_UnionTypesValidation) {
     test_cli_validation_helper("test/lambda/validator/union_sample.json",
-                              "test/lambda/validator/schema_unions.ls",
+                              "test/lambda/validator/schema_union.ls",
                               "json", true);
 }
 
@@ -544,61 +544,61 @@ TEST_F(ValidatorTest, DISABLED_OccurrenceTypesValidation) {
 
 TEST_F(ValidatorTest, DISABLED_ArrayTypesParsing) {
     const char* array_features[] = {"items: [string]", "tags: [?string]"};
-    verify_schema_features("test/lambda/validator/schema_arrays.ls",
+    verify_schema_features("test/lambda/validator/schema_array.ls",
                           array_features, 2);
 }
 
 TEST_F(ValidatorTest, DISABLED_ArrayTypesValidation) {
     test_cli_validation_helper("test/lambda/validator/array_sample.json",
-                              "test/lambda/validator/schema_arrays.ls",
+                              "test/lambda/validator/schema_array.ls",
                               "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_MapTypesParsing) {
     const char* map_features[] = {"{string: int}", "metadata: {string: string}"};
-    verify_schema_features("test/lambda/validator/schema_maps.ls",
+    verify_schema_features("test/lambda/validator/schema_map.ls",
                           map_features, 2);
 }
 
 TEST_F(ValidatorTest, DISABLED_MapTypesValidation) {
     test_cli_validation_helper("test/lambda/validator/map_sample.json",
-                              "test/lambda/validator/schema_maps.ls",
+                              "test/lambda/validator/schema_map.ls",
                               "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_ElementTypesParsing) {
     const char* element_features[] = {"<element attr: value>", "<div class: string>"};
-    verify_schema_features("test/lambda/validator/schema_elements.ls",
+    verify_schema_features("test/lambda/validator/schema_element.ls",
                           element_features, 2);
 }
 
 TEST_F(ValidatorTest, DISABLED_ElementTypesValidation) {
     test_cli_validation_helper("test/lambda/validator/element_sample.html",
-                              "test/lambda/validator/schema_elements.ls",
+                              "test/lambda/validator/schema_element.ls",
                               "html", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_ReferenceTypesParsing) {
     const char* reference_features[] = {"Person", "&Contact"};
-    verify_schema_features("test/lambda/validator/schema_references.ls",
+    verify_schema_features("test/lambda/validator/schema_reference.ls",
                           reference_features, 2);
 }
 
 TEST_F(ValidatorTest, DISABLED_ReferenceTypesValidation) {
     test_cli_validation_helper("test/lambda/validator/reference_sample.json",
-                              "test/lambda/validator/schema_references.ls",
+                              "test/lambda/validator/schema_reference.ls",
                               "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_FunctionTypesParsing) {
     const char* function_features[] = {"fn (int) string", "map: fn ([T]) [U]"};
-    verify_schema_features("test/lambda/validator/schema_functions.ls",
+    verify_schema_features("test/lambda/validator/schema_function.ls",
                           function_features, 2);
 }
 
 TEST_F(ValidatorTest, DISABLED_FunctionTypesValidation) {
     test_cli_validation_helper("test/lambda/validator/function_sample.json",
-                              "test/lambda/validator/schema_functions.ls",
+                              "test/lambda/validator/schema_function.ls",
                               "json", true);
 }
 
@@ -629,7 +629,7 @@ TEST_F(ValidatorTest, DISABLED_EdgeCasesValidation) {
 // Error handling and edge case tests
 TEST_F(ValidatorTest, InvalidSchemaParsing) {
     test_cli_validation_helper("test/lambda/validator/valid_sample.json",
-                              "test/lambda/validator/invalid_schema.ls",
+                              "test/lambda/validator/schema_invalid.ls",
                               "json", false);
 }
 
@@ -772,49 +772,50 @@ TEST_F(ValidatorTest, DISABLED_IcsSchemaStructure) {
 }
 
 // Additional XML validation tests
-TEST_F(ValidatorTest, DISABLED_XmlSimpleValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_simple.xml",
-                              "test/lambda/validator/xml_basic_schema.ls", "xml", true);
+TEST_F(ValidatorTest, XmlSimpleValidation) {
+    test_cli_validation_helper("test/lambda/validator/test_xml_simple.xml",
+                              "test/lambda/validator/schema_xml_basic.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlConfigSimpleValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_config_simple.xml",
-                              "test/lambda/validator/xml_config_schema.ls", "xml", true);
+    test_cli_validation_helper("test/lambda/validator/test_xml_config_simple.xml",
+                              "test/lambda/validator/schema_xml_config.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlSoapFaultValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_soap_fault.xml",
-                              "test/lambda/validator/xml_soap_schema.ls", "xml", true);
+    test_cli_validation_helper("test/lambda/validator/test_xml_soap_fault.xml",
+                              "test/lambda/validator/schema_xml_soap.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlEdgeCasesValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_edge_cases.xml",
-                              "test/lambda/validator/xml_edge_cases_schema.ls", "xml", true);
+    test_cli_validation_helper("test/lambda/validator/test_xml_edge_cases_valid.xml",
+                              "test/lambda/validator/schema_xml_edge_cases.ls", "xml", true);
 }
 
-TEST_F(ValidatorTest, DISABLED_XmlMinimalValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_minimal.xml",
-                              "test/lambda/validator/xml_minimal_schema.ls", "xml", true);
+TEST_F(ValidatorTest, XmlMinimalValidation) {
+    test_cli_validation_helper("test/lambda/validator/test_xml_minimal.xml",
+                              "test/lambda/validator/schema_xml_minimal.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlLibraryValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_library.xml",
-                              "test/lambda/validator/xml_library_schema.ls", "xml", true);
+    test_cli_validation_helper("test/lambda/validator/test_xml_library_valid.xml",
+                              "test/lambda/validator/schema_xml_library.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlLibrarySimpleValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_library_simple.xml",
-                              "test/lambda/validator/xml_library_schema.ls", "xml", true);
+    test_cli_validation_helper("test/lambda/validator/test_xml_library_simple.xml",
+                              "test/lambda/validator/schema_xml_library.ls", "xml", true);
 }
 
-TEST_F(ValidatorTest, XmlCookbookValidation) {
-    // Skip this test as it causes segmentation fault in original
-    GTEST_SKIP() << "Skipping due to segmentation fault in XML cookbook validation";
+// S8.2.2v6/S11.1.6v3: this legacy schema still confuses XML children with attributes and omits namespaces.
+TEST_F(ValidatorTest, DISABLED_XmlCookbookValidation) {
+    test_cli_validation_helper("test/lambda/validator/test_xml_cookbook_valid.xml",
+                              "test/lambda/validator/schema_xml_cookbook.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_XmlCookbookSimpleValidation) {
-    test_cli_validation_helper("test/lambda/validator/xml_cookbook_simple.xml",
-                              "test/lambda/validator/xml_cookbook_schema.ls", "xml", true);
+    test_cli_validation_helper("test/lambda/validator/test_xml_cookbook_simple.xml",
+                              "test/lambda/validator/schema_xml_cookbook.ls", "xml", true);
 }
 
 TEST_F(ValidatorTest, DuplicateDefinitionHandling) {
@@ -830,7 +831,7 @@ TEST_F(ValidatorTest, InvalidHtml5Validation) {
 
 TEST_F(ValidatorTest, HtmlVsMarkdownSchemaMismatch) {
     test_cli_validation_helper("test/lambda/validator/valid_html.html",
-                              "test/lambda/validator/markdown_schema.ls", "html", false);
+                              "test/lambda/validator/schema_markdown.ls", "html", false);
 }
 
 TEST_F(ValidatorTest, DISABLED_Html5SchemaOverrideTest) {
@@ -840,68 +841,68 @@ TEST_F(ValidatorTest, DISABLED_Html5SchemaOverrideTest) {
 
 TEST_F(ValidatorTest, MarkdownVsHtmlSchemaMismatch) {
     test_cli_validation_helper("test/lambda/validator/valid_markdown.md",
-                              "test/lambda/validator/html_schema.ls", "markdown", false);
+                              "test/lambda/validator/schema_html.ls", "markdown", false);
 }
 
 // Additional XML invalid tests
 TEST_F(ValidatorTest, InvalidXmlBasicValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_basic.xml",
-                              "test/lambda/validator/xml_basic_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_basic_invalid.xml",
+                              "test/lambda/validator/schema_xml_basic.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlConfigValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_config.xml",
-                              "test/lambda/validator/xml_config_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_config_invalid.xml",
+                              "test/lambda/validator/schema_xml_config.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlRssValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_rss.xml",
-                              "test/lambda/validator/xml_rss_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_rss_invalid.xml",
+                              "test/lambda/validator/schema_xml_rss.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlSoapValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_soap.xml",
-                              "test/lambda/validator/xml_soap_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_soap_invalid.xml",
+                              "test/lambda/validator/schema_xml_soap.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlComprehensiveValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_comprehensive.xml",
-                              "test/lambda/validator/xml_comprehensive_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_comprehensive_invalid.xml",
+                              "test/lambda/validator/schema_xml_comprehensive.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, NonexistentXmlFile) {
     test_cli_validation_helper("nonexistent_file.xml",
-                              "test/lambda/validator/xml_basic_schema.ls", "xml", false);
+                              "test/lambda/validator/schema_xml_basic.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlEdgeCasesValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_edge_cases.xml",
-                              "test/lambda/validator/xml_edge_cases_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_edge_cases_invalid.xml",
+                              "test/lambda/validator/schema_xml_edge_cases.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlMinimalValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_minimal.xml",
-                              "test/lambda/validator/xml_minimal_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_minimal_invalid.xml",
+                              "test/lambda/validator/schema_xml_minimal.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlLibraryValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_library.xml",
-                              "test/lambda/validator/xml_library_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_library_invalid.xml",
+                              "test/lambda/validator/schema_xml_library.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlLibraryIncompleteValidation) {
     test_cli_validation_helper("test/lambda/validator/invalid_xml_library_incomplete.xml",
-                              "test/lambda/validator/xml_library_schema.ls", "xml", false);
+                              "test/lambda/validator/schema_xml_library.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlCookbookValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_xml_cookbook.xml",
-                              "test/lambda/validator/xml_cookbook_schema.ls", "xml", false);
+    test_cli_validation_helper("test/lambda/validator/test_xml_cookbook_invalid.xml",
+                              "test/lambda/validator/schema_xml_cookbook.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, InvalidXmlCookbookEmptyValidation) {
     test_cli_validation_helper("test/lambda/validator/invalid_xml_cookbook_empty.xml",
-                              "test/lambda/validator/xml_cookbook_schema.ls", "xml", false);
+                              "test/lambda/validator/schema_xml_cookbook.ls", "xml", false);
 }
 
 // Format-specific requirement tests
@@ -937,74 +938,74 @@ TEST_F(ValidatorTest, DISABLED_MarkValueValidation) {
 
 // JSON validation tests
 TEST_F(ValidatorTest, ValidJsonUserProfileValidation) {
-    // Skip this test as it causes segmentation fault in original
-    GTEST_SKIP() << "Skipping due to segmentation fault in JSON validation";
+    test_cli_validation_helper("test/lambda/validator/test_json_user_profile_valid.json",
+                              "test/lambda/validator/schema_json_user_profile.ls", "json", true);
 }
 
 TEST_F(ValidatorTest, MinimalJsonUserProfileValidation) {
-    // Skip this test as it causes segmentation fault in original
-    GTEST_SKIP() << "Skipping due to segmentation fault in JSON validation";
+    test_cli_validation_helper("test/lambda/validator/test_json_user_profile_minimal.json",
+                              "test/lambda/validator/schema_json_user_profile.ls", "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_ValidJsonEcommerceProductValidation) {
-    test_cli_validation_helper("test/lambda/validator/json_ecommerce_product.json",
-                              "test/lambda/validator/json_ecommerce_api_schema.ls", "json", true);
+    test_cli_validation_helper("test/lambda/validator/test_json_ecommerce_product_valid.json",
+                              "test/lambda/validator/schema_json_ecommerce_api.ls", "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_ValidJsonEcommerceListValidation) {
-    test_cli_validation_helper("test/lambda/validator/json_ecommerce_list.json",
-                              "test/lambda/validator/json_ecommerce_api_schema.ls", "json", true);
+    test_cli_validation_helper("test/lambda/validator/test_json_ecommerce_list_valid.json",
+                              "test/lambda/validator/schema_json_ecommerce_api.ls", "json", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_ValidJsonEcommerceCreateValidation) {
-    test_cli_validation_helper("test/lambda/validator/json_ecommerce_create.json",
-                              "test/lambda/validator/json_ecommerce_api_schema.ls", "json", true);
+    test_cli_validation_helper("test/lambda/validator/test_json_ecommerce_create_valid.json",
+                              "test/lambda/validator/schema_json_ecommerce_api.ls", "json", true);
 }
 
 TEST_F(ValidatorTest, InvalidJsonUserProfileValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_json_user_profile.json",
-                              "test/lambda/validator/json_user_profile_schema.ls", "json", false);
+    test_cli_validation_helper("test/lambda/validator/test_json_user_profile_invalid.json",
+                              "test/lambda/validator/schema_json_user_profile.ls", "json", false);
 }
 
 TEST_F(ValidatorTest, IncompleteJsonUserProfileValidation) {
-    test_cli_validation_helper("test/lambda/validator/incomplete_json_user_profile.json",
-                              "test/lambda/validator/json_user_profile_schema.ls", "json", false);
+    test_cli_validation_helper("test/lambda/validator/test_json_user_profile_incomplete.json",
+                              "test/lambda/validator/schema_json_user_profile.ls", "json", false);
 }
 
 TEST_F(ValidatorTest, InvalidJsonEcommerceProductValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_json_ecommerce_product.json",
-                              "test/lambda/validator/json_ecommerce_api_schema.ls", "json", false);
+    test_cli_validation_helper("test/lambda/validator/test_json_ecommerce_product_invalid.json",
+                              "test/lambda/validator/schema_json_ecommerce_api.ls", "json", false);
 }
 
 TEST_F(ValidatorTest, InvalidJsonEcommerceListValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_json_ecommerce_list.json",
-                              "test/lambda/validator/json_ecommerce_api_schema.ls", "json", false);
+    test_cli_validation_helper("test/lambda/validator/test_json_ecommerce_list_invalid.json",
+                              "test/lambda/validator/schema_json_ecommerce_api.ls", "json", false);
 }
 
 TEST_F(ValidatorTest, InvalidJsonEcommerceCreateValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_json_ecommerce_create.json",
-                              "test/lambda/validator/json_ecommerce_api_schema.ls", "json", false);
+    test_cli_validation_helper("test/lambda/validator/test_json_ecommerce_create_invalid.json",
+                              "test/lambda/validator/schema_json_ecommerce_api.ls", "json", false);
 }
 
 // YAML validation tests
 TEST_F(ValidatorTest, DISABLED_ValidYamlBlogPostValidation) {
-    test_cli_validation_helper("test/lambda/validator/yaml_blog_post.yaml",
-                              "test/lambda/validator/yaml_blog_post_schema.ls", "yaml", true);
+    test_cli_validation_helper("test/lambda/validator/test_yaml_blog_post_valid.yaml",
+                              "test/lambda/validator/schema_yaml_blog_post.ls", "yaml", true);
 }
 
 TEST_F(ValidatorTest, DISABLED_MinimalYamlBlogPostValidation) {
-    test_cli_validation_helper("test/lambda/validator/minimal_yaml_blog_post.yaml",
-                              "test/lambda/validator/yaml_blog_post_schema.ls", "yaml", true);
+    test_cli_validation_helper("test/lambda/validator/test_yaml_blog_post_minimal.yaml",
+                              "test/lambda/validator/schema_yaml_blog_post.ls", "yaml", true);
 }
 
 TEST_F(ValidatorTest, InvalidYamlBlogPostValidation) {
-    test_cli_validation_helper("test/lambda/validator/invalid_yaml_blog_post.yaml",
-                              "test/lambda/validator/yaml_blog_post_schema.ls", "yaml", false);
+    test_cli_validation_helper("test/lambda/validator/test_yaml_blog_post_invalid.yaml",
+                              "test/lambda/validator/schema_yaml_blog_post.ls", "yaml", false);
 }
 
 TEST_F(ValidatorTest, IncompleteYamlBlogPostValidation) {
-    test_cli_validation_helper("test/lambda/validator/incomplete_yaml_blog_post.yaml",
-                              "test/lambda/validator/yaml_blog_post_schema.ls", "yaml", false);
+    test_cli_validation_helper("test/lambda/validator/test_yaml_blog_post_incomplete.yaml",
+                              "test/lambda/validator/schema_yaml_blog_post.ls", "yaml", false);
 }
 
 // Schema mismatch tests
@@ -1015,41 +1016,41 @@ TEST_F(ValidatorTest, LambdaVsComprehensiveSchema) {
 
 TEST_F(ValidatorTest, XmlVsHtmlSchemaMismatch) {
     test_cli_validation_helper("test/lambda/validator/valid_xml.xml",
-                              "test/lambda/validator/html_schema.ls", "xml", false);
+                              "test/lambda/validator/schema_html.ls", "xml", false);
 }
 
 TEST_F(ValidatorTest, HtmlVsXmlSchemaMismatch) {
     test_cli_validation_helper("test/lambda/validator/valid_html.html",
-                              "test/lambda/validator/xml_basic_schema.ls", "html", false);
+                              "test/lambda/validator/schema_xml_basic.ls", "html", false);
 }
 
 TEST_F(ValidatorTest, XmlVsMarkdownSchemaMismatch) {
     test_cli_validation_helper("test/lambda/validator/valid_xml.xml",
-                              "test/lambda/validator/markdown_schema.ls", "xml", false);
+                              "test/lambda/validator/schema_markdown.ls", "xml", false);
 }
 
 // Malformed content tests
 TEST_F(ValidatorTest, HtmlMalformedTags) {
     test_cli_validation_helper("test/lambda/validator/malformed_html.html",
-                              "test/lambda/validator/html_schema.ls", "html", false);
+                              "test/lambda/validator/schema_html.ls", "html", false);
 }
 
 TEST_F(ValidatorTest, MarkdownBrokenSyntax) {
     test_cli_validation_helper("test/lambda/validator/broken_markdown.md",
-                              "test/lambda/validator/markdown_schema.ls", "markdown", false);
+                              "test/lambda/validator/schema_markdown.ls", "markdown", false);
 }
 
 // Disabled tests from original (these cause issues)
 TEST_F(ValidatorTest, XmlMalformedStructure) {
-    GTEST_SKIP() << "Disabled test - causes issues";
+    GTEST_SKIP() << "Legacy case has no fixture or assertion; XML input currently permits malformed structure";
 }
 
 TEST_F(ValidatorTest, XmlNamespaceConflicts) {
-    GTEST_SKIP() << "Disabled test - causes issues";
+    GTEST_SKIP() << "Legacy case has no fixture or assertion; XML input currently permits duplicate namespace declarations";
 }
 
 TEST_F(ValidatorTest, XmlInvalidEncoding) {
-    GTEST_SKIP() << "Disabled test - causes issues";
+    GTEST_SKIP() << "Legacy case has no fixture or assertion; XML input currently permits invalid UTF-8";
 }
 
 // Schema detection tests

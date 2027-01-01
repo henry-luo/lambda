@@ -22119,7 +22119,6 @@ extern "C" Item js_async_context_create_ast(Item function, Item arguments,
     return frame;
 }
 
-static ModuleDescriptor* js_module_find(Item specifier);
 
 extern "C" Item js_async_context_create_module_body(ActivationEntry body,
         void* payload, JsScript* script, uint32_t module_state_id, Item specifier,
@@ -22714,7 +22713,7 @@ extern "C" void js_tla_drain_pending_modules(void) {
 // imported module's first top-level await is blocked on. The dynamic-import
 // path multiplexes resolution order through this so siblings whose static
 // imports transitively depend on the same TLA all chain on the same target.
-static ModuleDescriptor* js_module_find(Item specifier) {
+ModuleDescriptor* js_module_find(Item specifier) {
     if (get_type_id(specifier) != LMD_TYPE_STRING) return NULL;
     String* spec = it2s(specifier);
     return spec ? module_get_for_runtime(context ? context->runtime : NULL, spec->chars) : NULL;

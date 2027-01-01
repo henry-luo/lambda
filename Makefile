@@ -2998,11 +2998,15 @@ clean-premake:
 	@rm -f dummy.cpp
 	@echo "Premake5 artifacts cleaned."
 
-build-lambda-data:
-	$(MAKE) -C "$(SPLIT_INPUT_ROOT)" PROFILE=debug JOBS="$(JOBS)" -j$(JOBS)
+.PHONY: configure-host
+configure-host:
 	@mkdir -p build/premake
 	@$(MAKE) --no-print-directory TEST_BUILD_QUIET=$(TEST_BUILD_QUIET) generate-premake
 	@cd build/premake && $(PREMAKE5) gmake --file=../../$(PREMAKE_FILE)
+
+build-lambda-data:
+	$(MAKE) -C "$(SPLIT_INPUT_ROOT)" PROFILE=debug JOBS="$(JOBS)" -j$(JOBS)
+	@$(MAKE) --no-print-directory configure-host
 
 .PHONY: test-input-isolation-check check-input-archive-headers check-input-isolation check-radiant-input-value-isolation check-radiant-svg-hit-isolation check-radiant-package-layout-isolation check-radiant-source-path-isolation check-radiant-state-store-isolation
 test-input-isolation-check:
@@ -3058,8 +3062,7 @@ SPLIT_ARCHIVE_OPTIONS = $(if $(filter release release_profile,$(SPLIT_PROFILE)),
 .PHONY: build-lambda-split
 build-lambda-split: $(MIR_LIB)
 	LAMBDA_INPUT_ROOT="$(SPLIT_INPUT_ROOT)" RADIANT_ROOT="$(SPLIT_RADIANT_ROOT)" $(PYTHON) utils/check_split_roots.py
-	$(MAKE) generate-premake
-	cd build/premake && $(PREMAKE5) gmake --file=../../$(PREMAKE_FILE)
+	$(MAKE) configure-host
 	@case "$(SPLIT_PROFILE)" in release|release_profile) \
 		stamp="build/.split-$(SPLIT_PROFILE)-lto"; \
 		if [ ! -f "$$stamp" ] || [ "$$(cat "$$stamp")" != "$(SPLIT_LTO_FLAG)" ]; then \

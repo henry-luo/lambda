@@ -332,9 +332,7 @@ Item module_build_lambda_namespace(void* script_ptr) {
                 if (func_ptr) {
                     int arity = fn_type->param_count;
                     const char* export_name = fn_node->name ? fn_node->name->chars : NULL;
-                    if (export_name && module_name_collides_with_sys(export_name, (int)strlen(export_name))) {
-                        log_error("module_registry: pub fn '%s' shadows system function", export_name);
-                    }
+                    // S12.3.7: the declaring scope already warns. Explicit exports are legal.
                     Item key = {.item = s2it(heap_create_name(export_name))};
                     RootFrame export_roots(3);
                     Rooted<Item> key_root(export_roots, key);

@@ -1,0 +1,18 @@
+--- a/mir-aarch64.c
++++ b/mir-aarch64.c
+@@ -694,8 +694,13 @@
+     curr_addr += gen_mov_addr (code, 1, called_func);   /*mov x1,called_func */
+     curr_addr += gen_mov_addr (code, 10, hook_address); /*mov x10,hook_address */
+     int64_t offset = (uint32_t *) wrapper_end_addr - (uint32_t *) curr_addr;
+-    mir_assert (-(int64_t) MAX_BR_OFFSET <= offset && offset < (int64_t) MAX_BR_OFFSET);
+-    insn = jmp_pat | ((uint32_t) offset & BR_OFFSET_MASK);
++    if (-(int64_t) MAX_BR_OFFSET <= offset && offset < (int64_t) MAX_BR_OFFSET) {
++      insn = jmp_pat | ((uint32_t) offset & BR_OFFSET_MASK);
++    } else {
++      /* Wrapper pages can be farther than the immediate branch range. */
++      gen_mov_addr (code, 9, wrapper_end_addr);
++      insn = 0xd61f0120; /* br x9 */
++    }
+     push_insns (code, &insn, sizeof (insn));
+     len = VARR_LENGTH (uint8_t, code);
+     res_code = _MIR_publish_code_by_addr (ctx, base_addr, VARR_ADDR (uint8_t, code), len);

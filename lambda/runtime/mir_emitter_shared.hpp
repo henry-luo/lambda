@@ -261,6 +261,8 @@ struct MirValue {
     Type* semantic_contract;
     // The boxed error join is retained; only its success already admits this contract.
     Type* admitted_success_contract;
+    // numeric joins can reuse this lane after admission excludes their Error arm.
+    MIR_reg_t admitted_success_reg;
     TypeId semantic_type;
     ValueRep rep;
     JitValueClass value_class;

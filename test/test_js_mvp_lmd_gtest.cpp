@@ -37,6 +37,83 @@
 #include <math.h>
 #include <string.h>
 
+#if defined(__aarch64__) && !defined(_WIN32)
+// use MIR's platform protection callbacks with test-controlled code placement.
+#include "lambda/mir/mir-code-alloc-default.c"
+
+struct MirWrapperRangeArena {
+    uint8_t* base = NULL;
+    size_t distance;
+    unsigned maps = 0;
+    MIR_context_t mir = NULL;
+    MIR_code_alloc allocator = default_code_alloc;
+
+    explicit MirWrapperRangeArena(size_t spacing) : distance(spacing) {
+        base = (uint8_t*)MIR_mem_map(&default_code_alloc, distance * 2);
+    }
+    ~MirWrapperRangeArena() {
+        if (mir) MIR_finish(mir);
+        if (base && base != MAP_FAILED)
+            MIR_mem_unmap(&default_code_alloc, base, distance * 2);
+    }
+};
+
+static void* mir_wrapper_range_map(size_t size, void* user) {
+    MirWrapperRangeArena* arena = (MirWrapperRangeArena*)user;
+    if (arena->maps >= 2 || size > arena->distance) return MAP_FAILED;
+    return arena->base + arena->distance * arena->maps++;
+}
+
+static int mir_wrapper_range_unmap(void*, size_t, void*) {
+    // release individual holders before the arena releases the reservation.
+    return 0;
+}
+
+static double mir_wrapper_range_target(uint64_t first, uint64_t second, double value) {
+    return (double)(first + second) + value;
+}
+
+static void* mir_wrapper_range_hook(MIR_context_t, MIR_item_t) {
+    return (void*)mir_wrapper_range_target;
+}
+
+TEST(JsMirBackend, LazyWrapperReachesNearAndDistantEpilogues) {
+    // 256 MiB exceeds ARM64 B's signed 128 MiB reach without committing that memory.
+    const size_t distances[] = {(size_t)1 << 20, (size_t)1 << 28};
+    for (size_t distance : distances) {
+        SCOPED_TRACE(distance);
+        MirWrapperRangeArena arena(distance);
+        ASSERT_NE(arena.base, MAP_FAILED);
+        ASSERT_NE(arena.base, nullptr);
+        arena.allocator.mem_map = mir_wrapper_range_map;
+        arena.allocator.mem_unmap = mir_wrapper_range_unmap;
+        arena.allocator.user_data = &arena;
+        arena.mir = MIR_init2(NULL, &arena.allocator);
+        ASSERT_NE(arena.mir, nullptr);
+        // the shared epilogue starts the first holder; force the wrapper into the second.
+        ASSERT_NE(_MIR_get_new_code_addr(arena.mir, (size_t)sysconf(_SC_PAGESIZE)), nullptr);
+        uint32_t* wrapper = (uint32_t*)_MIR_get_wrapper(arena.mir, NULL, (void*)mir_wrapper_range_hook);
+        ASSERT_NE(wrapper, nullptr);
+        ASSERT_EQ(arena.maps, 2u);
+        bool branch_found = false;
+        for (unsigned i = 0; i < 24; i++) {
+            uint32_t instruction = wrapper[i];
+            if ((instruction & 0xfc000000) == 0x14000000) {
+                int64_t words = (int32_t)(instruction << 6) >> 6;
+                // reject a truncated immediate before executing the broken wrapper.
+                ASSERT_EQ((uint8_t*)(wrapper + i) + words * 4, arena.base);
+                branch_found = true;
+                break;
+            }
+            if (instruction == 0xd61f0120) { branch_found = true; break; } // br x9
+        }
+        ASSERT_TRUE(branch_found);
+        typedef double (*Entry)(uint64_t, uint64_t, double);
+        EXPECT_DOUBLE_EQ(((Entry)wrapper)(39, 1, 2.5), 42.5);
+    }
+}
+#endif
+
 static const char* kNamedPrimitivePropertySources[] = {
     "'abc'.absent===undefined",
     "(42).absent===undefined",
@@ -2938,6 +3015,29 @@ protected:
         return read_text_file(path);
     }
 };
+
+TEST_F(JsFormalMir, PrivateUnitsGenerateDormantBodiesOnFirstCall) {
+    Item result = run("function unused(){return 0}"
+        "function factory(x){return function later(){return x+1}}factory(41)");
+    ASSERT_EQ(get_type_id(result), LMD_TYPE_FUNC);
+    RootFrame roots(1);
+    ASSERT_TRUE(roots.valid());
+    Rooted<Item> callback(roots, result);
+    int pending = 0;
+    MIR_context_t mir = js_runtime_state.formal_mir_owner->last_program->mir;
+    for (MIR_module_t module = DLIST_HEAD(MIR_module_t, *MIR_get_module_list(mir));
+            module; module = DLIST_NEXT(MIR_module_t, module)) {
+        for (MIR_item_t item = DLIST_HEAD(MIR_item_t, module->items); item;
+                item = DLIST_NEXT(MIR_item_t, item)) {
+            if (item->item_type == MIR_func_item && !item->u.func->machine_code) pending++;
+        }
+    }
+    EXPECT_GE(pending, 1);
+    heap_gc_collect();
+    Item called = js_call_function_into(callback.get(), make_js_undefined(), NULL, 0, &result_home);
+    ASSERT_FALSE(item_is_error(called));
+    EXPECT_EQ(it2d(called), 42);
+}
 
 static thread_local unsigned loop_interrupt_polls;
 static bool interrupt_after_loop_checkpoints() { return ++loop_interrupt_polls >= 2; }

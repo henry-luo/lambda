@@ -10,7 +10,7 @@ native reference.
 |---|---|
 | Upstream | https://github.com/vnmakarov/mir |
 | Commit | `99c65079038f3ba9242ef646f308c266cfd7a8e5` (2024-08-29) |
-| Local patches | `patches/mir-rotr.patch`, `patches/mir-alloca-branch-fix.patch`, `patches/mir-release-func-ir.patch`, `patches/mir-spilled-reg-bounds.patch`, `patches/mir-self-phi-copy.patch`, `patches/mir-conventional-ssa-self-loop.patch`, `patches/mir-aarch64-long-branches.patch`, `patches/mir-aarch64-memory-validation.patch`, `patches/mir-phi-address-snapshot.patch` |
+| Local patches | `patches/mir-rotr.patch`, `patches/mir-alloca-branch-fix.patch`, `patches/mir-release-func-ir.patch`, `patches/mir-spilled-reg-bounds.patch`, `patches/mir-self-phi-copy.patch`, `patches/mir-conventional-ssa-self-loop.patch`, `patches/mir-aarch64-long-branches.patch`, `patches/mir-aarch64-memory-validation.patch`, `patches/mir-phi-address-snapshot.patch`, `patches/mir-aarch64-lazy-wrapper-branch.patch` |
 
 **The patches under `patches/` are already applied to the source here.** They
 are kept as the record of our delta versus upstream, so a future re-sync can
@@ -62,6 +62,21 @@ resolves to *Lambda's* HEAD and would rebuild all of MIR on every commit.
 5. `make verify-mir-patches && make build-mir && make test-lambda-baseline`.
 
 ## Local patches
+
+### `mir-aarch64-lazy-wrapper-branch.patch` — range-check lazy wrapper jumps
+
+Approved by the user on 2026-12-31 under AGENTS.md rule 16. ARM64 lazy
+wrappers jump to one shared register-saving epilogue. Code holders can be
+more than 128 MiB apart; truncating the immediate displacement then selects
+an unrelated address. Keep the immediate branch within its signed range;
+otherwise load the epilogue address into scratch register x9 and branch
+indirectly. The existing code-publication retry handles the longer wrapper.
+
+Touches only `_MIR_get_wrapper` in `mir-aarch64.c`. Lambda's native JS MIR
+tests cover near and 256 MiB-separated code holders, including actual
+execution with integer and floating arguments. Hotwire exercises the original
+large-module failure. This supports private-unit first-use native generation
+without changing JS tiers or semantics (D8.4.2, D8.4.4).
 
 ### `mir-rotr.patch` — adds `MIR_ROTR`, a 64-bit rotate-right
 

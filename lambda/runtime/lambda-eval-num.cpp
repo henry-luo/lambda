@@ -10,6 +10,7 @@
 #include "lib/math_utils.h"
 #include "lib/path_str.h"
 #include "lib/str.h"
+#include "lib/strbuf.h"
 #include "lib/url.h"
 #include "../js/js_typed_array.h"
 #include <stdarg.h>
@@ -1896,6 +1897,34 @@ static Target* symbol_target(Item url_item) {
         NamespaceTargetEntry entry = {target->original, target};
         hashmap_set(targets, &entry);
     }
+    return target;
+}
+
+// parsed names share runtime-owned targets, including their lexical prefix hints.
+extern "C" Target* runtime_copy_namespace(Target* source) {
+    if (!source) return nullptr;
+    HashMap*& cache = context->heap->namespace_targets;
+    if (!cache) cache = namespace_targets_new(0);
+    if (!cache) return nullptr;
+    StrBuf* key = strbuf_new();
+    if (!key) return nullptr;
+    const char* prefix = source->name_prefix ? source->name_prefix : "";
+    strbuf_append_format(key, "%zu:%s%zu:%s:%u", strlen(source->original), source->original,
+        strlen(prefix), prefix, (unsigned char)source->name_separator);
+    NamespaceTargetEntry query = {key->str, nullptr};
+    const auto* found = (const NamespaceTargetEntry*)hashmap_get(cache, &query);
+    Target* target = found ? found->target : nullptr;
+    if (!target) {
+        Input* tree = runtime_shape_tree();
+        target = tree ? namespace_target(tree->pool, tree->name_pool, source->original,
+            source->name_prefix, source->name_separator) : nullptr;
+        const char* spelling = target ? pool_strdup(tree->pool, key->str) : nullptr;
+        if (spelling) {
+            NamespaceTargetEntry entry = {spelling, target};
+            hashmap_set(cache, &entry);
+        } else target = nullptr;
+    }
+    strbuf_free(key);
     return target;
 }
 

@@ -651,6 +651,7 @@ Symbol* symbol_empty(void);
 // a map/attribute name as an iteration key: the empty name is `symbol.empty`
 Symbol* name_key_symbol(const char* name, size_t len);
 Symbol* name_key_symbol_ns(const char* name, size_t len, struct Target* ns);
+struct Target* runtime_copy_namespace(struct Target* source);
 #ifdef __cplusplus
 }
 #endif

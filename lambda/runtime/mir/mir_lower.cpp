@@ -951,6 +951,18 @@ static MirValue admit(MvpCompiler* c, MirValue v, Type* contract, MvpErrorTarget
         branch(c, MIR_BNE, accepted, reg(c, tag), imm(c, LMD_TYPE_ERROR));
         fail_boundary(c, checked, failure);
         mark(c, accepted);
+        if (success_proven && !native_admitted && v.admitted_success_reg && v.admitted_success_contract) {
+            // an unchanged boxed domain already has its admitted transport;
+            // decoding and reboxing it would only duplicate the scalar home.
+            if (boxed_outcome && v.admitted_success_contract == contract)
+                return value(c, checked, contract->type_id, VALUE_REP_ITEM, contract,
+                    (AstNode*)v.provenance_node);
+            // the accepted edge dominates this lane, which is undefined on
+            // the Error edge. Reuse it instead of unboxing the numeric join.
+            MirValue native = value(c, v.admitted_success_reg, v.admitted_success_contract->type_id,
+                mvp_rep(v.admitted_success_contract), v.admitted_success_contract, (AstNode*)v.provenance_node);
+            return admit(c, native, contract, failure, site, boxed_outcome, source);
+        }
         v = value(c, checked, contract->type_id, VALUE_REP_ITEM, contract);
     }
     ValueRep target = boxed_outcome ? VALUE_REP_ITEM : mvp_rep(contract);
@@ -3899,10 +3911,12 @@ static MirValue binary(MvpCompiler* c, LambdaAstBinaryNode* n) {
         result = nullable_comparison(c, n, operands[0], operands[1]);
     } else result = numeric_binary(c, n, operands[0], operands[1]);
     Type* success = result.semantic_contract;
+    MIR_reg_t native_success = result.reg;
     result = convert(c, result, VALUE_REP_ITEM);
     move(c, joined, reg(c, result.reg)); mark(c, done);
     result = value(c, joined, LMD_TYPE_ANY, VALUE_REP_ITEM, &TYPE_ANY, n);
     result.admitted_success_contract = success;
+    result.admitted_success_reg = native_success;
     return result;
 }
 
@@ -6953,10 +6967,17 @@ static bool tail_call(MvpCompiler* c, AstNode* node) {
             stable_borrows = true;
             continue;
         }
-        if (erased_return && (b->rep != VALUE_REP_INT_LANE &&
+        bool replaced_item = b->rep == VALUE_REP_ITEM &&
+            mvp_open_value_contract(b->contract) &&
+            mvp_open_value_contract(b->admission_contract) && !b->capture_home;
+        if (erased_return && !replaced_item && (b->rep != VALUE_REP_INT_LANE &&
                 b->rep != VALUE_REP_F64 && b->rep != VALUE_REP_I64)) return false;
         if (b->rep == VALUE_REP_ITEM || b->rep == VALUE_REP_RAW_GC_POINTER) {
-            if (b->rep == VALUE_REP_RAW_GC_POINTER && (!parameter || !parameter->is_var_param) &&
+            // open Items keep their canonical root register; all arguments
+            // remain live until the parallel replacement below (D6.3.1).
+            if (replaced_item && (!parameter || !parameter->is_var_param))
+                replaced_pointers = true;
+            else if (b->rep == VALUE_REP_RAW_GC_POINTER && (!parameter || !parameter->is_var_param) &&
                     (b->contract == &TYPE_STRING || lambda_type_nonnull_map_contract(b->contract)))
                 replaced_pointers = true;
             else {
@@ -6972,8 +6993,7 @@ static bool tail_call(MvpCompiler* c, AstNode* node) {
         if ((erased_return || !f->abi.effects.may_return_error) &&
                 !mvp_boundary_proven(mvp_value_contract(c->module, a), b->contract)) return false;
     }
-    // a guarded boxed entry can keep scalar parameters in their proved
-    // lanes; its checked sibling still rejects Item backedges above.
+    // effectful backedges require retained owners or admitted replacements.
     if (!erased_return && !stable_arrays && !stable_borrows && !replaced_pointers &&
             (f->abi.effects.may_gc || f->abi.effects.may_return_error)) return false;
     MirValue values[LAMBDA_MAX_FUNCTION_ARGS]; int i = 0;

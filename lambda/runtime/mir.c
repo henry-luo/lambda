@@ -223,16 +223,10 @@ void register_dynamic_import(const char *name, void *addr) {
     else if (hashmap_oom(dynamic_import_map)) free_dynamic_import(&entry);
 }
 
-// A short-lived worker cannot reuse its TLS table after it exits.
+// import names and resolved addresses belong to one link operation.
 void release_thread_dynamic_imports(void) {
     if (dynamic_import_map) hashmap_free(dynamic_import_map);
     dynamic_import_map = NULL;
-}
-
-void clear_dynamic_imports(void) {
-    if (dynamic_import_map) {
-        hashmap_clear(dynamic_import_map, false);
-    }
 }
 
 void *import_resolver(const char *name) {
