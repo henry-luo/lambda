@@ -20,6 +20,22 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-396"></a>
+
+### RI-396 — Layout allocations remain live after a document fails to parse
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** On macOS at 7e0206330,
+the Homer Design double bun viewer reports 22 live layout allocations
+(1,584 bytes) at shutdown after E228 rejects the script. In a temporary
+copy of `design/double-bun/index.ls` at Homer ae04393d3, remove the
+postfix `^` on `string(st.level)` in the level selection handler.
+Save the copy as `design/temp/rejected-bun.ls`. From Homer’s design
+directory run
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 ../../lambda/lambda.exe view temp/rejected-bun.ls --headless --event-file tests/double-bun.json`.
+The validation error is expected. The viewer should release layout
+state when document loading fails. Ownership is unconfirmed.
+Restoring error propagation lets the viewer exit cleanly.
+
 <a id="ri-394"></a>
 
 ### RI-394 — Reactive camera position changes rebuild the Scene3D projection
