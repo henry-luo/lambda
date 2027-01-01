@@ -128,6 +128,85 @@ def expect_archive_link_deps(module) -> None:
         fail(f"static library LDDEPS gained archives it never reads: {sorted(archive_deps)}")
 
 
+def expect_source_root_identity(module) -> None:
+    from unittest.mock import patch
+    premake = os.environ.get('PREMAKE5_BIN') or shutil.which('premake5')
+    with tempfile.TemporaryDirectory(dir=ROOT / 'temp') as directory:
+        work = Path(directory)
+        for name, value in (('a', 11), ('b', 29)):
+            (work / name).mkdir()
+            (work / name / 'selection.h').write_text(f'#define SELECTION {value}\n')
+        (work / 'provider.c').write_text('#include "selection.h"\nint selection(void) { return SELECTION; }\n')
+        (work / 'app.c').write_text('int selection(void); int main(void) { return selection(); }\n')
+        for name, profile, expected in (('a', 'debug', 11), ('b', 'debug', 29), ('a', 'debug', 11),
+                                        ('b', 'release', 29), ('a', 'debug', 11)):
+            # The same source and artifact paths select incompatible sibling headers.
+            generator = linux_validation_generator(module)
+            generator.use_macos_config = sys.platform == 'darwin'
+            generator.use_windows_config = sys.platform == 'win32'
+            generator.use_linux_config = not (generator.use_macos_config or generator.use_windows_config)
+            with patch.dict(os.environ, {'RADIANT_ROOT': str(work / name)}):
+                generator.generate_workspace()
+            lines = generator.premake_content + [
+                '    objdir "obj/%{prj.name}/%{cfg.buildcfg}"',
+                '    includedirs { "' + str(work / name) + '" }',
+                'project "provider"', '    kind "StaticLib"',
+                '    targetdir "lib/%{cfg.buildcfg}"', '    files { "provider.c" }',
+                'project "app"', '    kind "ConsoleApp"',
+                '    targetdir "bin"', '    targetextension ".exe"', '    files { "app.c" }',
+                '    links { "provider" }',
+            ]
+            script = work / 'premake5.lua'
+            script.write_text('\n'.join(lines))
+            for command in ([premake, '--file=' + str(script), 'gmake'],
+                            ['make', '-C', str(work / 'build/premake'), 'config=' + profile + '_native', 'app']):
+                result = subprocess.run(command, cwd=work, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                if result.returncode:
+                    fail(f'source-root switch build failed:\n{result.stdout}')
+            executable = work / 'bin/app.exe'
+            if subprocess.run([str(executable)], cwd=work).returncode != expected:
+                fail(f'source-root switch to {name} reused incompatible objects')
+            before = {p: p.stat().st_mtime_ns for p in (work / 'obj').rglob('*.o')}
+            result = subprocess.run(['make', '-C', str(work / 'build/premake'), 'config=' + profile + '_native', 'app'],
+                                    cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if result.returncode or any(p.stat().st_mtime_ns != stamp for p, stamp in before.items()):
+                fail('unchanged build identity rebuilt its objects')
+
+
+def expect_radiant_host_source_selection() -> None:
+    # Exercise the real caller with stale host configuration and harmless providers.
+    with tempfile.TemporaryDirectory(dir=ROOT / 'temp') as directory:
+        work = Path(directory)
+        host = work / 'host'
+        generated = host / 'build/premake'
+        generated.mkdir(parents=True)
+        expected = str(ROOT / 'lambda-input') + '\n' + str(ROOT / 'radiant')
+        (host / 'expected').write_text(expected)
+        (host / 'selection').write_text('obsolete snapshot roots')
+        probe = host / 'probe.py'
+        probe.write_text(
+            'from pathlib import Path\nimport sys\n'
+            'root = Path(__file__).parent\n'
+            'if sys.argv[1] == "configure":\n'
+            '    selected = "\\n".join(sys.argv[2:])\n'
+            '    assert selected == (root / "expected").read_text(), selected\n'
+            '    (root / "selection").write_text(selected)\n'
+            'assert (root / "selection").read_text() == (root / "expected").read_text()\n'
+            'with (root / "actions").open("a") as out: out.write(sys.argv[1] + "\\n")\n')
+        (host / 'Makefile').write_text(
+            'configure-host:\n\t@"' + sys.executable + '" "' + str(probe) +
+            '" configure "$(LAMBDA_INPUT_ROOT)" "$(RADIANT_ROOT)"\n')
+        for name, phase in (('lambda-rt-cpp', 'runtime'), ('lambda-radiant-adapter-cpp', 'adapter')):
+            (generated / (name + '.make')).write_text(
+                'all:\n\t@"' + sys.executable + '" "' + str(probe) + '" ' + phase + '\n')
+        result = subprocess.run(['make', '-C', str(ROOT / 'radiant'), 'radiant-host-deps',
+                                 'LAMBDA_ROOT=' + str(host), 'INPUT_ROOT=' + str(ROOT / 'lambda-input')],
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.returncode or (host / 'actions').read_text() != 'configure\nruntime\nadapter\n':
+            fail('Radiant host did not select matching roots before provider builds:\n' + result.stdout)
+
+
 def expect_module_only_libraries(module) -> None:
     generator = linux_validation_generator(module)
     generator.generate_main_program()
@@ -742,6 +821,8 @@ def main() -> int:
     expect_owned_test_source_resolution(module)
     expect_nested_test_source_generation(module)
     expect_profile_isolated_archives(module)
+    expect_source_root_identity(module)
+    expect_radiant_host_source_selection()
     expect_static_runtime_providers(module, "macos")
     expect_static_runtime_providers(module, "linux")
     expect_archive_link_deps(module)

@@ -63,29 +63,13 @@ assertion retries. The normal window clock and Radiant sources are unchanged.
 
 ## Radiant duplicate check still expects the old tile replay switch — 2026-12-28
 
-**Open, Lambda tooling (D9.1.1v4 / D9.1.3v2).** On Lambda `2348c5d0b`
-and Radiant `76b7ed3`, `make check-radiant-dup` exits 2 before scanning.
-The start marker for the `radiant/tile_pool.cpp` switch at
-[`test/dedup/exclude.json`](../test/dedup/exclude.json#L110) is absent
-from the committed file. The tile worker calls `dl_replay_tile` in
-`display_list_replay.cpp`. Review the obsolete exclusion separately.
-This blocks the duplicate check only. See `temp/ri-five/dup-radiant.log`.
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#radiant-duplicate-check-tile-replay>).
 
 <a id="phase6-jit-diagnostics"></a>
 
 ## JIT diagnostics during phase 6 PDF generation — 2026-12-26
 
-**Open.** On macOS arm64 at `eb7b5aeb7`, run
-`LAMBDA_EXEC_BACKEND=jit ./lambda.exe run test/lambda/pdf/output_phase6.ls`.
-The debug host reports 12 live `eval` allocations totaling 263 bytes
-at shutdown (**D5.2.1**). With `LAMBDA_DISABLE_MIR_CACHE=1`, the debug
-and release hosts also report failures to record dependencies for
-`doc/pdf/output.ls` and the importer (**D8.5.1**). The release control
-at `e2dd141b0` reproduces the dependency diagnostic. The interpreter
-reports neither. Causes and any relationship between the two diagnostics
-are unconfirmed. Both tiers return the expected script result and identical
-PDF bytes. This is separate from [RI-377](<Radiant_Issue_Ledger (fixed).md#ri-377>).
-See `temp/ri-377/{default,debug,control}-jit.stderr`.
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#phase6-jit-diagnostics>).
 
 <a id="first-timer-async-resource"></a>
 
@@ -128,16 +112,7 @@ The unsupported Node providers were retired under **D9.4.5v2**.
 
 ## Failed CommonJS evaluation exposes partial exports in AST
 
-**Open, 2026-12-25.** Require a file twice where the body increments a
-counter, sets `exports.ready=false` and throws an error. In both the
-original and unification releases, AST and AUTO returned the partial
-object twice. MIR propagated the exception twice. The body ran once
-in each case. The CommonJS path can read the cached placeholder after
-an abrupt load. This also explains why an absent native dependency can
-surface later as an undefined method in the Node tests. Reproduce with
-`temp/js-runtime-unification/{probe_cjs.js,broken.cjs}`. Separate the
-live placeholder needed by a cycle from failed evaluation, preserving
-ES module completion and binding rules under **D8.4.4**, **D8.4.6**.
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#js-cjs-partial-exports-20261225>).
 
 <a id="js-dom-string-identity-20261225"></a>
 
@@ -391,7 +366,14 @@ and `temp/js-runtime-unification/{jsmodexports,jsactive}.log`.
 
 ## Intermittent invalid i64 read during the sustained redraw test
 
-**Open, 2026-12-24.** On macOS arm64 with Lambda `aac7c525e` and the
+**Fixed, 2026-12-31 (D2.2.3, D6.2.2, D6.3.3).** Packed map-field reads
+borrow wide-scalar payloads from movable map data. A rooted Item does not
+own or rebase that payload. Allocating the spread destination could compact
+the source data before `map_field_store` read it. Prefix copies now give
+each staged scalar its own home; open-shape insertion does the same before
+either storage-growth path allocates.
+
+Original incident, 2026-12-24: on macOS arm64 with Lambda `aac7c525e` and the
 [Radiant rendering refactor](impl/Radiant_Impl_Rendering_Structure.md#verification-results),
 `RadiantViewTest.TetrisClosesAfterSustainedReactiveRedraws` exited 139
 once under `make run-radiant-baseline`. The same viewer passed ten isolated
@@ -403,13 +385,30 @@ locate the fault at `map_field_store+136` in
 [map_literal_copy_prefix](../lambda/runtime/lambda-eval.cpp#L17269),
 called by `map_literal_spread` and `eval_map`. Both the Item tag and type
 argument are `LMD_TYPE_INT64`. The masked payload equals the address of
-the failing load. The destination store had not run. How the payload
-became invalid is unconfirmed (**D2.2.3**, **D6.2.2**, **D6.3.3**).
+the failing load. The destination store had not run. The scalar-home defect
+above reproduces invalid reads at this ownership boundary
+(**D2.2.3**, **D6.2.2**, **D6.3.3**).
 The [Papertrails incident](#papertrails-intermittent-native-crash-during-frame-evaluation)
-also failed while reading an i64. The map construction paths differ and a
-shared cause is unconfirmed. See `postbase.log`, `trace-*.log`,
+also failed while reading an i64 through open-shape insertion, which had the
+same scalar-borrow defect. Its separate array-buffer crash remains open.
+See `postbase.log`, `trace-*.log`,
 `tracepc.log`, `redraw.log` and `recheckbase.log` under
 `temp/radiant-render-impl/`.
+
+Verification: `RuntimeMemoryLifetimeTest.MapSpreadReadsRelocatedWideFields`
+forces collection with freed-memory poisoning for i64, u64 and cold doubles,
+one-field insertion, five-field prefix copy, cached shapes and populated
+destinations. It fails against an isolated original `lambda-eval.cpp` and
+passes with the fix. Three sustained Tetris viewer replays pass, as does a
+replay with `LAMBDA_GC_FORCE_EVERY=1 LAMBDA_GC_POISON_FREED=1`. The MIR GC
+stress suite passes 368/368. Evidence:
+`temp/spread-lifetime/{before,focused,tetris,tetris-forced-gc}.log`.
+The Lambda baseline reports 5,314 passed, 17 failed and 6 skipped inside the
+sandbox; all 17 failed cases pass when rerun with local networking available.
+The separate GC heap suite passes 118/119. `GCHeapTest.MarkSingleObject`
+expects a leaf on the grey stack although leaf marking skips that stack;
+it fails with and without the map fix. See `lambda-baseline.log`,
+`*-unsandboxed.log`, `gc-heap.log` and `before.log` in the same directory.
 
 <a id="interpreter-worker-fault-lifetime"></a>
 
@@ -428,16 +427,7 @@ enabled. Evidence is under `temp/recursion-fault/`.
 
 ## Lambda editing gate has stale source and library references — 2026-12-23
 
-**Open.** On Lambda `acc506381` with Radiant `34f89ffef` and Input `626d0bc79`,
-`make audit-editable-ownership` opens `radiant/editing_dom_waist.cpp`. The
-source lives under the configured Radiant engine root. The Chromium editing
-test reuses the DOM events launcher, which calls `shell_exec` and
-`shell_result_free`. Its build target omits the Input-owned `lambda-lib`
-dependency, and its link fails on those symbols. Both issues block the
-aggregate editing gate (**D9.1.3v2**, **D10.2.1**). The WPT editing target
-declares `lambda-lib` and passed all three selected cases. See
-`temp/radiant-codebase-cleanup/editing-build.log` and `editing-wpt.log`.
-[Cleanup qualification](impl/Radiant_Impl_Codebase_Cleanup.md#verification-results)
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#editing-gate-split-roots>).
 
 <a id="radiant-duplicate-check-split-roots"></a>
 
@@ -476,7 +466,12 @@ public and forced-GC checks pass in the resulting host. Evidence is under
 
 ## Papertrails intermittent native crash during frame evaluation
 
-**Status:** open; ownership and trigger unconfirmed. **Blocks:** reliable Homer
+**Status, 2026-12-31:** map-spread scalar ownership fixed under **D6.2.2** /
+**D6.3.3**; the separate invalid array-items pointer remains open. The map
+fix and deterministic before/after regression are recorded in the
+[sustained-redraw issue](#tetris-map-spread-20261224). Homer/Papertrails sources
+and its walking replay are absent from this checkout, so application-level
+qualification remains pending. **Blocks:** reliable Homer
 Papertrails walking-performance qualification. The user reported a native
 `SIGSEGV` during `./homer_papertrail.sh`; the 2026-12-01 21:43 macOS crash
 report shows `map_field_store` through `map_literal_spread` and
@@ -500,8 +495,9 @@ identified `map_field_store+0x50`, `map_extend_open_shape`, `fn_map_set`,
 instruction read through the payload of an item tagged `LMD_TYPE_INT64`.
 The matching prior and candidate release replays passed afterward, and
 forced collection passed on the candidate. The evidence locates this
-failure in an interpreter map spread. The reason the payload had become
-invalid remains unconfirmed under D6.3.
+failure in an interpreter map spread. Open-shape insertion retained a scalar
+borrow across allocation, just as the prefix-copy path did; it now adopts an
+independent payload home before allocation (**D6.2.2**, **D6.3.3**).
 
 On 2026-12-02 at 21:59, a full-workload 1280 × 800 walk crashed after
 initial render and before its first timed sample. The crash binary matched
@@ -512,6 +508,11 @@ contain the two fault frames `array_push_spread_array_items+0x198` and
 through an invalid items pointer. The candidate retry passed. This frame
 sequence differs from the 21:42 map-spread fault. The reason for the invalid
 items pointer remains unconfirmed under D6.3.
+
+`RuntimeMemoryLifetimeTest.NestedArraySpreadSurvivesCollectionDuringGrowth`
+checks nested spreads, wide payloads, strings and source-buffer relocation
+with forced collection and freed-memory poisoning. It passes with and
+without the map fix; it does not reproduce or close the array-buffer incident.
 
 ## LR09-37 — Hot typed error handlers linked an unavailable predicate
 
@@ -945,17 +946,11 @@ The form-scan and build repairs are recorded in [LR12-65](<Lambda_Issue_Ledger (
 Scratch spool durability amplification was fixed and moved to the
 [fixed ledger](<Lambda_Issue_Ledger (fixed).md#durable-scratch-spool-amplification>).
 
+<a id="background-lambda-promotion"></a>
+
 ## Background Lambda promotion builds single-definition images — 2026-11-19
 
-**Status:** OPEN. D8.3.3 specifies bounded direct-callee clusters. The
-production queue calls `lambda_mvp_compile_function_snapshot`, whose snapshot
-branch assembles only the target. The cluster collector still serves the
-synchronous harness path for retaining a satellite across a LambdaJS native
-export request. Collect the cluster on the evaluator and give the worker its
-chosen definitions as frozen input under D8.3.4. Check publication when a
-member also has a pending promotion, and retain the image before installing
-the first entry. See the
-[retirement audit](impl/Lambda_Impl_Interpreter_MIR_Unification.md#remaining-candidates-from-the-second-pass).
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#background-lambda-promotion>).
 
 ## LR12-65 — Form validity scan blocks the Lambda host build
 
@@ -1089,24 +1084,7 @@ under S2.4.5v6 and S2.4.8. [Computer naming rules](https://learn.microsoft.com/e
 <a id="lr07-72"></a>
 ## LR07-72 — GC effect audit conflates unrelated function names
 
-**Status:** PARTIAL, 2026-12-23 (D6.3.2, D6.3.3). The effect audit
-now resolves lexical namespaces, classes, qualified calls and file-local
-definitions. The recheck reports 39 findings. Constant-argument branches,
-unresolved edges and the companion root rollback check remain open.
-[Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
-
-**Original report, 2026-11-18.** The `utils/check_gc_effects.py` call graph
-groups definitions by unqualified name. Its traversal follows unrelated
-functions with common names such as `write` and `set`, producing thousands
-of spurious paths and preventing `make test-gc-rooting` from completing.
-The check also follows both sides of constant-argument branches, so those
-reports need separate review. Resolve symbols and call sites without weakening
-the D6.3.2 and D6.3.3 effect and root requirements. The companion
-`check_gc_root_hazards.py` also treats persistent root registration with an
-error-path rollback as a transient pair in `doc_context_install`,
-`lambda_security_path_cache_store`, and `write_set_record`. The unrelated baseline
-failure was previously recorded in the static-module design.
-[Static-module checkpoint](Lambda_Design_Static_Modules.md)
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#lr07-72>).
 
 ## Isolated Radiant replay costs in Lambda — 2026-11-19
 
@@ -1297,19 +1275,11 @@ Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (
 
 [Fixed and archived](<Lambda_Issue_Ledger (fixed).md#http-url-diagnostics>).
 
+<a id="http-header-map-after-sync"></a>
+
 ## HTTP header map allocation fails after large sync capture — 2026-11-17
 
-**Status:** Investigating. After a 1 MiB random-file capture, both a direct and
-background `io.fetch` to the local S3 backend return code 309 while constructing
-the response headers. The same request succeeds in a fresh process. Reproducer:
-`temp/wasabi-integration/http-after-scan.ls`; test data and credentials are
-isolated. The diagnostic release build confirmed that the shared shape tree rejects
-the first header transition after capture; whether the graph or per-node fanout
-limit was reached has not been distinguished. The old fetch code
-incorrectly reported that as out-of-memory. The fix uses the existing private
-shape fallback and copies temporary header names into its owning pool. Build and
-regression verification are in progress; see [the sync checkpoint](impl/Lambda_Impl_Sync_Wasabi_Demo.md).
-Runtime map shapes and precise roots follow D3.4.3 and D6.3.
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#http-header-map-after-sync>).
 
 ## Online resource-timing interface branding — 2026-11-17
 
@@ -1594,56 +1564,11 @@ Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (
 
 ## Shared host artifacts retain benchmark snapshot headers — 2026-11-16
 
-**Status:** OPEN build-configuration hazard; the CSS Shapes qualification uses
-an isolated current-source host. The exact invalid-free mechanism remains
-unconfirmed. D9.1.5 governs build identity, and D9.1.1v4 / D9.1.3v2 govern the
-Input/Radiant/runtime boundary. No Lambda implementation was changed here.
-
-During Radiant `make -j8 run-radiant-baseline`, the default standalone host
-used shared runtime/adapter archives under this checkout's `build/lib/native/debug`.
-The generated runtime and adapter Makefiles contained Input/Radiant include
-roots under `temp/tex-port-baseline-20261116`, while the cached
-`script_runner.d` still named headers under `temp/tex-script-f/baseline-src`.
-Those objects and the current Input/Radiant archives were not a coherent source
-selection. Radiant's ordinary host-dependency target did not rebuild every
-cached object after this include-root change.
-
-The `absolute_layout_within_border.html` layout fixture traps in malloc/free
-with signal 5 (exit 133), with `script_task_collection_free` in the backtrace.
-It references an unavailable optional `test_helper.js`; the older existing
-`lambda.exe` reports that missing file and completes. The mixed host caused
-748 static and 434 scripted runner errors in the first aggregate attempt;
-those results are not current-source conformance evidence.
-
-Fresh runtime/adapter objects were built in Radiant's
-`temp/css-shapes/current-host`, overriding generated Make variables for the
-object/archive destinations and all Input/Radiant include roots. No generated
-Makefile or shared snapshot configuration was hand-edited. All 252 dependency
-files in the fresh object directories have zero `temp/tex-` references. The
-isolated host passes the crashing fixture at 100% elements/text, passes all
-630 scripted baseline cases, and reproduces the existing static flex mismatch
-also seen with the older Lambda host. The CSS Shapes JS fixture reports
-`SHAPES_JS_PASS` through ordinary camelCase style writes, reflow and computed
-style reads.
-
-Evidence is in Radiant `temp/css-shapes/layout-failure-probe.log`,
-`layout-current-host-probe.log`, `layout-current-host-baseline.log`,
-`current-host/{build_host.py,rt-command.json,adapter-command.json}` and
-`js-mutation.json`. Future shared builds must distinguish source/include roots
-in object identity, or use isolated object and archive directories; restoring
-another active benchmark's shared configuration was deliberately avoided.
+Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (fixed).md#shared-host-artifacts-source-identity>).
 
 ## JIT tail recursion with open map state — 2026-11-16
 
-**Status:** OPEN. A self-tail-recursive function that replaces an untyped map
-argument completes 300,000 iterations in the interpreter but reports E308 in
-JIT at 200,000; with a 16 MiB diagnostic stack, JIT completes 300,000. The
-current MIR tail-call eligibility rejects boxed Item backedges; see
-`temp/tex-script-f/tail-state-probe.ls` and its tier and stack logs. Extending
-the optimization needs safe admission and safepoint-current roots for replaced
-values (D6.3.1–D6.3.4, D8.2.6). This is a runtime limitation, independent of
-the Script TeX driver's local-loop repair; no claim is made that the language
-specification guarantees unbounded recursion.
+Fixed and archived under D6.3.1–4 / D8.2.6. See the [resolution and verification](<Lambda_Issue_Ledger (fixed).md#jit-tail-open-map-state>).
 
 ## Standalone DOM media playback stalls with offline audio
 
@@ -1651,7 +1576,7 @@ Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (
 
 ## Context-owned libuv provider integration — 2026-11-14
 
-**Status:** PARTIAL, 2026-12-23 (D7.5.1, D7.5.2). Independent native
+**Status:** PARTIAL, 2026-12-31 (D7.5.1, D7.5.2). Independent native
 schedulers now own their provider instances. Thread workers use that
 same ownership. JavaScript and document hosts explicitly attach to their
 existing shared reactor. Full host migration remains open. The combined
@@ -1659,6 +1584,16 @@ chart/PDF replay identified a teardown SIGSEGV in `uv__async_stop` before
 the change. [Implementation and verification](impl/Lambda_Impl_Ledger_Followup_2026-12-23.md).
 
 Original coordination record: [LI-027](Lib_Input_Issue_Ledger.md#li-027).
+
+**2026-12-31 qualification:** the complete native concurrency gate passes
+104/104, including the original shared chart/PDF phase and private-slab
+teardown. The remaining JS/document host migration still needs owner-scoped
+provider generation-safe async-send and host-lease/shutdown capabilities.
+Those Input API operations remain process-global. No loop-pointer-only
+migration or serialization workaround is applied. [Current qualification and
+provider handoff](impl/Lambda_Impl_Ledger_Performance_2026-12-31.md#remaining-provider-handoff--d7512-d911v4).
+
+Historical provider handoff, before the December 23 scheduler integration:
 
 Input now provides `LambdaUvLoop` instances with independent libuv loops,
 checkpoint handles and drain contexts. The native input tests cover four
@@ -1746,23 +1681,8 @@ network may change. Full dynamic-script qualification remains open.
 
 ## DOM replacement of nested-array children — 2026-11-14
 
-**Status:** OPEN — host behavior inferred from source; end-to-end JS reproduction
-not yet run. **Blocker:** not established. S2.6.4 retains array boundaries and
-D5.5.1/D5.5.2 govern the DOM backing and lifetime seam.
+Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (fixed).md#dom-nested-array-replacement>).
 
-Input's native DOM can expose a child stored inside a content array, for which
-`dom_backed_node_index` returns -1 because its result denotes a direct parent
-slot. The input-only control `../lambda-input/temp/ledger-dom-nested-index.log` confirms that
-index result; input-owned nested-array insertions and removals are tracked in
-[LI-052](Lib_Input_Issue_Ledger.md#li-052).
-
-In `lambda/dom/dom.cpp`, the `dom_replace_child` branches that update Mark
-backing require a nonnegative direct index. For a nested child they fall
-through to a DOM-only insert and unlink, so source inspection predicts that
-`replaceChild` leaves the old nested backing and omits the replacement. Run a
-host-side nested-array replacement and serialization/rebuild control before
-claiming a reproduced runtime defect. The input owner did not modify the
-Lambda runtime or its tests.
 
 ## Sync implementation runtime findings — 2026-11-11
 
@@ -2024,7 +1944,7 @@ Every live issue below was re-checked against the tree at `c568f0f93`. Three out
 | Doc | Result |
 |---|---|
 | `Lambda_Issues_Outstanding.md` | **Reviewed in full and RETIRED 2026-08-25** → archived as `vibe/impl/Lambda_Issues_Outstanding (retired).md`. Its §3 was verified subsumed by §1–§13; §2/§4 were pointer indexes into docs that still own them; its OI design gaps and hygiene themes moved to §15. One item was genuinely missing from this ledger — LR12-8, now resolved and moved to [LR12-R8](<Lambda_Issue_Ledger (fixed).md#lr12-r8>). |
-| `impl/Lambda_Issue_Type_Support (retired).md` | TS-1, TS-2, TS-7 verified **FIXED**; TS-5's dead-code half fixed; TS-9's C16 implementation has landed. TS-6, TS-8 confirmed open; TS-3, TS-4 open pending measurement → §14. |
+| `impl/Lambda_Issue_Type_Support (retired).md` | TS-1, TS-2, TS-7 verified **FIXED**; TS-5's dead-code half fixed; TS-9's C16 implementation has landed. TS-3/TS-6 requalified on current release MVP (2026-12-31); TS-8 remains open; TS-4 awaits measurement → §14. |
 | `Lambda_Issues8 (retired).md` | **All 28 entries triaged; 22 re-tested.** 17 fixed/closed, 9 open or partial (§14), 4 not re-tested (Radiant-retained, Structurizr fixtures, and an incremental-release build issue — each needs a fixture outside the core runtime). Earlier note: **Fixed:** unbraced scalar `if` in a block body; map literal after `if` (S16.4.1v2); multiline iterator + `where`; `list` as a for-binding (now a clear diagnostic); the double-quoted-key error cascade. **Ruled not a defect:** double-quoted map keys — the doc was wrong and is corrected. **Does not reproduce:** recursive params overwritten after descent. **Still open → §14:** dynamic map spread, element attribute spread, one-line Mark comprehensions, and the weak double-quoted-key diagnostic. |
 | `Lambda_Issues5 (retired).md` | 7 entries re-tested. **Fixed:** postfix `^` in `let` (#4), chained comparisons (#5), string slicing (#11), `if`-expression value in a `pn` (#15), and §23's inline-`if` attribute value. **By design, not defects:** element-wise list `+` (#1), `let` reassignment rejected in a `pn` (#10). **Still open:** §23's attribute spread → §14. |
 | `Lambda_Issues6 (retired).md` | 5 open entries re-tested. **Fixed:** bare map as an `if` branch (#31, via S16.4.1v2), the paren-comma branch form (#32), multi-line `++` (#33), and non-fatal parse errors (#35 — a malformed file now exits 1). **Not reproduced:** the MIR float-param inference failure (#34); it was "real only" and a synthetic reconstruction runs clean on both tiers. |
@@ -2773,23 +2693,7 @@ reported case. [Qualification](<impl/Lambda_Impl_Ledger_Tier_Fixes (done).md>).
 <a id="lr07-40"></a>**LR07-40 · Unknown argument names are dropped; duplicate slots are diagnosed (S12.3.2) · PARTIAL (found 2026-09-26, while fixing LR07-19)**
 Original reproducer: with `fn f(a, b = 2) => [a, b]`, both `f(1, zz: 5)` and `f(5, a: 1)` silently produced `[1, 2]`; argument normalization either skipped an unknown name or overwrote a filled slot. **Fixed 2026-10-28:** duplicate positional/named and named/named slots report E206 before normalization, including method calls. Positional arguments after named ones still fill the next empty slot, as documented. **Residue:** unknown argument names are still ignored; their policy remains outside this implementation pass. See [ruled ledger fixes](<impl/Lambda_Impl_Ledger_Ruled_Fixes (done).md>).
 
-<a id="lr07-42"></a>**LR07-42 · An async procedure's state machine grows quadratically with its calls: ~300 ms to compile `beng/knucleotide` (D8.3.1) · OPEN (found 2026-10-03, by the AUTO benchmark sweep)**
-`test/benchmark/beng/knucleotide.ls` (rewritten in `c839925ca`) runs a 2–3 ms workload, but AUTO takes ~318 ms end to end and eager JIT ~236 ms (quiet machine, release). The v50 binary shows the same cost on the new script, so this is a codegen cost, not a recent regression. `main` reads its input with `io.read(INPUT_PATH)^`. That makes it an async procedure (the concurrency planner logs "pn main suspends because it calls io_read"), and an async procedure must run as a resumable MIR state machine. T0 therefore compiles it synchronously at first entry, together with its 8 direct callees (`interp_make_closure` → `compile_ast_function_satellite`). Under `LAMBDA_SATELLITE_CLUSTER_SKIP`, the image costs 315 ms with every member and 23 ms with `main` alone. Most of the cost follows `print_count`, a one-line callee: skipping it leaves 82 ms. The size is in `main` itself: **54,254 MIR lines**, of 59,238 for the whole module.
-
-Two causes multiply:
-
-1. **A resume state at every call that can raise.** `mir_call_may_suspend` is correct here: every local callee has `may_await = 0`. But each call to a raising `pn` has an error exit, and in an async procedure every error exit unwinds the task scope through `transpile_task_scope_unwind_to`. `lambda_task_scope_unwind` may suspend, so each such exit allocates its own park/resume state. `main` gets 12 states: 2 for `io.read` and 10 for scope unwinds after `extract_three`, `count_small_kmers`, two `print_frequency_table` calls and five `print_count` calls. `main` starts no task, so under S13.3.1 (a handle is owned by the nearest lexical block) its scope can hold no handle to join at any of those exits.
-2. **Each state saves every register created so far, live or not.** `new_reg` calls `async_track_reg`, which adds every register an async procedure creates to `mt->async_spills`, and the list never shrinks. Each state's `async_save_spills` / `async_restore_spills` covers the whole prefix, as one `lambda_async_frame_set_word`/`get_word` call per register, each with its own root-slot reloads around it. The words saved per state grow 14, 28, 41, 58, 71, 109, 124, 139, 154, 169, 187, and the MIR between consecutive states grows from ~240 to ~12,000 lines, so size is quadratic in the number of states. `main` has 1,104 `set_word` and 1,104 `get_word` calls.
-
-Confirmation: replacing `io.read(INPUT_PATH)^` with the synchronous `input(INPUT_PATH, "text")^` leaves `main` non-async. The module drops from 59,238 to 5,502 MIR lines with no async states, and eager JIT wall falls from 891 to 121 ms (minimum of 3 at load ~59; read the ratio, not the absolute times). The effect is not specific to this benchmark: any `pn` that awaits once and then makes many calls pays it.
-
-Possible fixes, independent and combinable:
-
-- **(A) Save only what is live across each state.** Restrict `async_save_spills` / `async_restore_spills` to registers live at the suspension point, from a liveness pass over the async function or from the tracked set pruned at scope exits. Cost becomes linear in the number of states, with no semantic change. This is the larger codegen change.
-- **(B) Emit no suspendable unwind where the scope can own no handle.** Under S13.3.1 a block owns only the handles started in it, so a procedure (or block) with no `start` in its body can skip the park/resume state at its error exits and unwind synchronously. This removes 10 of `main`'s 12 states here. It depends on the task-scope rules: confirm that nothing else, such as `io.read`'s own task, can be registered in the caller's scope after its await completes. It needs a ruling (D8.3.1 / S13.3).
-
-Repro: `LAMBDA_EXEC_BACKEND=jit ./lambda.exe run test/benchmark/beng/knucleotide.ls` on a debug build, then `wc -l temp/mir_dump.txt`, and count `lambda_async_frame_set_state` in `_main`. Analysis record: [`impl/Lambda_Impl_Interp_Tune2.md`](impl/Lambda_Impl_Interp_Tune2.md) §12.6.
-
+<a id="lr07-42"></a>LR07-42 is [resolved and archived](<Lambda_Issue_Ledger (fixed).md#lr07-42>): the active stackful compiler has no async register-spill state machine (D6.1.1v3, D6.3.1–4).
 
 
 <a id="lr07-53"></a>LR07-53 is [resolved and archived](<Lambda_Issue_Ledger (fixed).md#lr07-53>).
@@ -2837,7 +2741,29 @@ Repro: `LAMBDA_EXEC_BACKEND=jit ./lambda.exe run test/benchmark/beng/knucleotide
 
 <a id="lr07-70"></a>LR07-70 is [resolved and archived](<Lambda_Issue_Ledger (fixed).md#lr07-70>).
 
-<a id="lr07-71"></a>**LR07-71 · Eager MVP-Lmd code generation makes Hotwire cold execution costly under concurrent load · OPEN (2026-11-15)**
+<a id="lr07-71"></a>**LR07-71 · Eager MVP-Lmd code generation makes Hotwire cold execution costly under concurrent load · PARTIAL (2026-12-31)**
+
+**2026-12-31, D8.4.2/D8.4.4, D6.3:** private units now generate native
+bodies on first call while retaining their MIR/generator owner. Shared
+relocatable images remain eager before publication because generator mutation
+is thread-confined. The user-approved ARM64 wrapper repair range-checks the
+epilogue branch and uses an absolute jump beyond its signed 128 MiB reach.
+It is recorded in `patches/mir-aarch64-lazy-wrapper-branch.patch` and passes
+the complete upstream-plus-patches audit. Near/far execution, retained
+closure/GC and shared-cache tests pass within the 876/876 native JS checks;
+explicit-MIR file checks pass 585/585 and Hotwire tier/server checks 5/5.
+The ordinary Lambda baseline passes 5,350 checks with three documented
+validator skips and zero failures.
+
+Five alternating release pairs preserve the exact Hotwire golden and reduce
+median startup from 6.347 to 4.294 seconds (32.3%). Peak RSS stays near 1 GB.
+A four-client concurrent group per build measures 9.733 versus 6.383 seconds
+(34.4%); this is a bounded load comparison, not a reproduction of the original
+30-second timeout. Seven alternating pairs on four warmed JS kernels remain
+within 1.1%. The original timeout attribution and shared-image compilation
+cost remain open. [Implementation, reproduction and qualification](impl/Lambda_Impl_Ledger_Performance_2026-12-31.md#approved-mir-repair-and-release-qualification).
+
+The following records the earlier eager-build investigation.
 
 The recurring `Tiers/HotwireHttpTest.ClientAndServer/1` failure is the MIR
 client's 30-second subprocess deadline. AST and AUTO pass. A pinned release
@@ -3170,6 +3096,16 @@ remain separate from the callee-body effect fixed point, preserving recursive
 native proofs. Fixtures: `proc/ledger_containment.ls`,
 `ledger_parameter_result_site.ls`, and the native runtime diagnostic test.
 
+**2026-12-31 tuning (D7.1.3, S7.9.3):** a numeric outcome now retains
+its successful native register for reuse after scalar admission excludes the
+Error arm. The reduced integer probe removes eight unboxing calls (40 → 32) and four
+boxing calls (36 → 32);
+integer/float/nullable outcomes, poison and forced-GC fixtures pass. A
+two-million-iteration kernel improves 30.979 → 29.954 ms (3.3%, nine
+interleaved release pairs). This repairs part
+of residue 6. General literal-slot proof precision and unboxed error companions
+through arithmetic remain open. [Implementation and qualification](impl/Lambda_Impl_Ledger_Performance_2026-12-31.md#numeric-admission--d713-s793).
+
 **Residue (open):**
 5. build_ast's fact over-approximates the solve. It can box literal slots and
    joins needlessly. An unannotated defect-capable record call currently uses
@@ -3229,6 +3165,16 @@ literal `"unknown"` (`error_reporting.cpp:341`–`344`).
 
 
 <a id="lr13-9"></a>**LR13-9 · Validator baseline coverage · PARTIAL (found 2026-09-03)**
+
+**2026-12-31 (S16.9.5, S11.1.1v3, D9.4.6):** all 87 original disabled
+cases were re-run in isolation. Fifty-eight stale fixture references were
+repaired, eight disabled cases and two skipped JSON cases were restored, and
+the CLI now reuses the existing format-wrapper validator. The ordinary
+validator gates pass 113 cases with three skips; the legacy host retains
+80 disabled cases. Many remaining cases have missing fixtures or incompatible
+schemas/assertions; the old cookbook reproducer is runnable but still fails
+on child/attribute and namespace mismatches. No retired crash claim is used
+to justify the three empty XML skips. [Requalification record](impl/Lambda_Impl_Ledger_Performance_2026-12-31.md#validator-requalification--s1695-s1111v3-d946).
 
 **2026-12-23 (D9.1.1v4, D9.4.6).** The ordinary Lambda baseline now
 includes the three validator baseline suites. A focused run passed 103
@@ -3315,18 +3261,9 @@ The error-handling concerns have no source-level marker.
 > (rule 17: no new ID series); those docs stay the detail record and this section
 > is the index. Verified 2026-08-25 unless noted.
 
-<a id="ts-3"></a>**TS-3 · `int[]`/`float[]` on a *local* is a 3–5x regression · OPEN (needs re-measurement)**
-`impl/Lambda_Issue_Type_Support (retired).md`. The cited cause has moved — the
-`var_tid = LMD_TYPE_ANY` assignment and its *"treat as ANY"* comment are gone
-from `transpile-mir.cpp` — but the regression itself was not re-measured, which
-needs a release build and the typed benchmark column.
+<a id="ts-3"></a>TS-3 is [requalified and archived](<Lambda_Issue_Ledger (fixed).md#ts-3>): the historical local typed-array regression is not reproduced on the current release MVP compiler (D4.3.1–2, D8.2.6).
 
-<a id="ts-6"></a>**TS-6 · Binding a map literal to a local kills region allocation · OPEN**
-`impl/Lambda_Issue_Type_Support (retired).md`. Structurally unchanged, only relocated:
-`mir_region_producer_candidate` is now `transpile-mir.cpp:888` and delegates to
-`mir_region_producer_node`, whose switch handles only CONTENT/LIST/BLOCK,
-IF_EXPR, RETURN_STAM and MAP — with no `AST_NODE_VAR`/`AST_NODE_LET` case, a
-`var`/`let` in the body still falls to `default:` and disqualifies the function.
+<a id="ts-6"></a>TS-6 is [requalified and archived](<Lambda_Issue_Ledger (fixed).md#ts-6>): both map forms use the same allocation path; the old region gate is retired (D4.3.1–2, D8.2.6).
 
 
 <a id="i8-genafterlet"></a>**Issues8 · A comprehension generator may not follow a `let` clause · OPEN (design question, not a defect)**
@@ -3625,25 +3562,7 @@ intended syntax has been established, and this evidence does not close the issue
 
 ## JIT rejects dynamic stream map in TeX package loader — 2026-11-11
 
-**Status:** OPEN — cause unconfirmed. **Observed:** macOS debug `lambda.exe`,
-interpreter succeeds but JIT compilation reports E501, `unsupported
-representation conversion in mvp_*_start_package: any (0) from 1 to 8`.
-**TeX-port blocker:** no; the loader explicitly validates its dynamic stream
-value with `is map` before calling `stream.configure`. LR07-58 reports a
-similar conversion diagnostic, but a common cause is not established.
-
-To reproduce the failing case, copy `lmd/package/doc/latex/tex_engine/` to
-a temporary directory, and in `expansion.ls` replace the guarded
-`let configured = if (source_input is map) stream.configure(source_input,`
-call and its `else null` with the unguarded
-`let configured = stream.configure(source_input, ...)^;`, keeping its two
-remaining arguments unchanged. Import that copied expansion module and run
-`expansion.expand(stream.from_reader(reader.reader("x")), 100)^` with
-`LAMBDA_EXEC_BACKEND=jit`; compilation rejects the module before execution.
-The same module and input execute under `LAMBDA_EXEC_BACKEND=interp`. The
-guard validates the runtime boundary and remains in the shipped prototype;
-the unguarded case must remain visible until the compiler defect or the
-reason for rejecting it is established.
+Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (fixed).md#tex-dynamic-stream-map>).
 
 
 ## Computed element names needed by the script LaTeX digester — 2026-11-11
@@ -3958,45 +3877,7 @@ Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (
 
 ## Repeated parse retains Input arenas during long-running sync — 2026-11-17
 
-**Status:** PARTIAL — explicit JSON/Mark runtime parsing fixed; automatic and other-format Input lifetimes remain separate. Authority: **D5.2.5** (Input pool ownership), **D11.1.2**
-(host IO). `fn_parse2` returns an Input-owned tree from InputManager; the
-manager reuses a per-thread pool and registers each Input until cleanup.
-Sync codec decode repeatedly invokes JSON/Mark parse and canonical re-encoding,
-including repeated reads of immutable index pages. Unreachable script results
-therefore do not imply reclamation of these parser allocations by script GC.
-
-Release minimal reproducer: `temp/wasabi-integration/_parse_retention.ls` parses
-the same 78,892-byte JSON array once or 100 times. Peak RSS is 29,212,672 or
-52,822,016 bytes respectively. This is a demonstrated retention path, not an
-attribution of all multi-GiB sync memory. Sync batch index updates reduce repeated
-page decoding; parser lifetime and bounded decoding remain unresolved. Do not
-free the Input while its returned Item can remain reachable. Details and further
-profiling targets: [sync performance investigation](impl/Lambda_Impl_Sync_Wasabi_Demo.md#file-count-versus-byte-count-investigation--2026-11-17).
-
-Further release attribution shows this is one component, not the main explanation
-for the full peak: both AUTO and interpreter publication runs retain 86.2 MiB in
-the parser-heavy `system` category before InputManager cleanup. MIR compiler
-state and missing binary GC pressure account for substantial additional memory.
-See [release memory diagnosis](impl/Lambda_Impl_Sync_Memory_Diagnosis.md).
-
-The detailed follow-up counts **12,578 Mark versus 610 JSON parses** at 80 MiB
-publication. After warmup, an unchanged verification/cloud round adds about 4.77 MiB Mark
-arenas and 4.21 MiB formatter allocations. Scoped parsing must release Input
-bookkeeping and names as well as arenas, after transferring every escaping
-result owner. [Evidence and proposed P5](impl/Lambda_Impl_Sync_Memory_Tuning.md#p5--bound-parser-ownership-and-reduce-redundant-codec-validation).
-
-**Implementation follow-up (2026-11-17):** Implemented P5: explicit JSON/Mark parses use a scoped Input, transfer escaping values/names/shapes/scalar owners into runtime ownership, and destroy the parser owner. Native owner-count and Unicode/NUL key regressions pass. Five versus twenty-five unchanged rounds retain identical Input arena counts/bytes. Other formats and automatic dispatch retain their previous ownership. See [implementation qualification](impl/Lambda_Impl_Sync_Memory_Tuning.md#implementation-and-qualification--2026-11-17).
-
-**Viewer replay (2026-11-27).** The mixed-document release replay retains
-about 1.6 MiB per round in `parse://inline/` arenas after garbage collection.
-The same documents visited in View mode retain about 0.1 MiB per round in
-that group. The mixed replay adds source scrolling, rich and source editing,
-and CSV saves. The Markdown editor reparses individual blocks for its round-trip
-checks, retaining hundreds of `Input` arenas per reopen. Explicit `parse` of
-Markdown now uses a scoped Input and transfers the returned tree to runtime
-ownership (D5.2.5, D6.3.3). Other formats have separate ownership. The layout
-storage measured in the same test is tracked in
-[RI-261](Radiant_Issue_Ledger.md#ri-261).
+Fixed and archived. See the [resolution and verification](<Lambda_Issue_Ledger (fixed).md#parse-input-arena-retention>).
 
 ## Abandoned template models retain editor subtrees — 2026-11-27
 
@@ -4122,25 +4003,7 @@ tracked in LI-119. This blocks full native MySQL write integration for Acro
 
 ## Native MySQL TINYINT(1) loses values needed by JDBC consumers
 
-**Open, 2026-11-25.** The MySQL driver exposes signed `TINYINT(1)` as a
-Boolean, so distinct values such as -2 and -1 become the same result.
-Connector/J exposes them as false and true, respectively. Acro's adapter
-therefore rejects signed `TINYINT(1)` rather than returning a wrong value.
-The isolated MariaDB and Connector/J comparison in
-`../erp/acro-lmd/test/legacy_mysql_integer_mariadb_test.py` reproduces this
-with both values. A generic lossless result representation or capability is
-needed without changing the existing Boolean contract. This blocks full
-JDBC result compatibility (D9.4.3, D11.1.2).
-
-**Update, 2026-11-25:** The MySQL URI option `tinyint-as-integer=true` now
-returns physical integer values and descriptors while retaining the existing
-Boolean behavior by default (RDB6). The Acro adapter applies Connector/J's
-conversion to these integers. Its isolated MariaDB/Java comparison covers
-signed and unsigned boundaries, negative values, nulls, entity results and
-raw maps. `test/rdb/fixture/mysql_tinyint_option.ls` checks the default and
-lossless modes and rejects invalid option values. The lossless path resolves
-the JDBC consumer gap when the option is enabled.
-
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#acro-mysql-tinyint-value-20261125>).
 
 <a id="mysql-readonly-mode-can-be-overridden-20261125"></a>
 
@@ -4183,25 +4046,7 @@ is qualified.
 
 ## MySQL unsigned BIGINT results saturate at the signed maximum
 
-**Open, 2026-11-25.** The MySQL driver's integer result conversion uses
-`strtoll`, while the RDB integer representation is signed 64-bit. An unsigned
-BIGINT at or above 9223372036854775807 is therefore indistinguishable from a
-saturated larger value; Connector/J returns a lossless BigInteger. The Acro
-adapter currently rejects the ambiguous boundary and larger results rather
-than silently returning the wrong value. The synthetic MariaDB fixture
-`../erp/acro-lmd/test/legacy_mysql_integer_mariadb_test.py` covers the
-boundary and the unsigned maximum. A lossless representation or explicit
-overflow error needs to preserve the existing RDB ABI and consumer behavior
-(RDB6, D9.4.3).
-
-**Update, 2026-11-25:** The optional MySQL URI setting
-`unsigned-bigint-as-decimal=true` exposes the original unsigned BIGINT text
-with a decimal descriptor, preserving existing default behavior and the ABI
-(RDB6). The Acro adapter converts it to its JDBC-compatible BigInteger
-representation. Its isolated MariaDB/Connector-J comparison covers the
-signed boundary and unsigned maximum in entity and raw-map results;
-`test/rdb/fixture/mysql_unsigned_bigint_option.ls` checks the driver option
-and invalid values. Consumers must explicitly enable the lossless mode.
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#acro-mysql-unsigned-bigint-overflow-20261125>).
 
 ## A `fn` between a `view` and its `on` handler breaks the document's parse
 
@@ -4228,16 +4073,11 @@ No S#/D# ruling states where handlers may appear relative to their view.
 Found while writing Homer's `serenity/tests/canyon-sound.ls`, which keeps its
 helper above the view.
 
+<a id="scene-load-shadow-warning"></a>
+
 ## Scene imports emit a module registry error for load — 2026-12-29
 
-While checking Homer Fluid with the Dec 27 Lambda viewer, opening a page
-that imports lambda.scene (Homer's fluid/dress.ls, headless with
-LAMBDA_HEADLESS_GLFW_WINDOW=1) reports "[ERR!] module_registry: pub fn
-'load' shadows system function". The shipped scene package exports load.
-lambda/runtime/module_registry.cpp logs this as an error even though
-registration continues. The example uses qualified scene imports, does
-not call load and renders successfully. Workaround for the replay is to
-check scene projection diagnostics and actual assertions independently.
+[Resolved and archived](<Lambda_Issue_Ledger (fixed).md#scene-load-shadow-warning>).
 
 ## GLB vector accessor quota reports a layout error and leaks on rejected input — 2026-12-29
 

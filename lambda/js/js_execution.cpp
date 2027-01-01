@@ -1193,10 +1193,7 @@ static Item js_cjs_current_module(void) {
 }
 
 static Item js_cjs_find_module(Item filename) {
-    if (get_type_id(filename) != LMD_TYPE_STRING) return ItemNull;
-    String* spec = it2s(filename);
-    ModuleDescriptor* desc = module_get_for_runtime(
-        context ? context->runtime : NULL, spec ? spec->chars : NULL);
+    ModuleDescriptor* desc = js_module_find(filename);
     if (!desc) return ItemNull;
     if (get_type_id(desc->cjs_module) == LMD_TYPE_MAP) return desc->cjs_module;
     return ItemNull;
@@ -1261,7 +1258,17 @@ static void js_cjs_update_cached_default(Item filename, Item module) {
 // keeping that projection here prevents raw and canonical require probes from
 // drifting apart.
 static Item js_cjs_cached_value(Item specifier) {
-    Item namespace_item = js_module_get(specifier);
+    // A cycle can see the live placeholder, but a failed body has an
+    // abrupt completion even if it assigned exports before throwing.
+    ModuleDescriptor* descriptor = js_module_find(specifier);
+    if (!descriptor) return ItemNull;
+    JS_RETURN_IF_ERROR(js_interp_module_descriptor_error(descriptor));
+    // MIR publishes its ES namespace only after evaluation. During a
+    // cycle the wrapper already owns the live CommonJS exports instead.
+    Item namespace_item = descriptor->namespace_obj;
+    if (get_type_id(namespace_item) == LMD_TYPE_NULL &&
+            get_type_id(descriptor->cjs_module) == LMD_TYPE_MAP)
+        return js_cjs_exports(descriptor->cjs_module);
     if (get_type_id(namespace_item) == LMD_TYPE_NULL) return ItemNull;
     Item default_value = js_get_key_default(namespace_item,
         js_cjs_key("default", (int)strlen("default")));
@@ -1459,6 +1466,7 @@ extern "C" Item js_require(Item specifier) {
 
     // Check if already loaded in module cache
     Item existing = js_cjs_cached_value(specifier);
+    JS_RETURN_IF_ERROR(existing);
     if (get_type_id(existing) != LMD_TYPE_NULL) {
         if (js_cjs_specifier_is_file_path(specifier)) js_cjs_note_child(specifier, existing);
         return existing;
@@ -1482,12 +1490,14 @@ extern "C" Item js_require(Item specifier) {
     }
     js_track_active_compile(NULL, source);
 
-    Item resolved_spec = js_name_item(path_buf, strlen(path_buf));
-    existing = js_cjs_cached_value(resolved_spec);
+    RootFrame roots(1);
+    Rooted<Item> resolved(roots, js_name_item(path_buf, strlen(path_buf)));
+    existing = js_cjs_cached_value(resolved.get());
     if (get_type_id(existing) != LMD_TYPE_NULL) {
         js_clear_active_compile(NULL, source);
         mem_free(source);
-        if (js_is_cjs_file(path_buf)) js_cjs_note_child(resolved_spec, existing);
+        JS_RETURN_IF_ERROR(existing);
+        if (js_is_cjs_file(path_buf)) js_cjs_note_child(resolved.get(), existing);
         return existing;
     }
 
@@ -1496,8 +1506,8 @@ extern "C" Item js_require(Item specifier) {
         Item parsed = js_json_parse(json_text);
         mem_free(source);
         if (item_is_error(parsed)) return parsed;
-        js_module_register(resolved_spec, parsed);
-        js_cjs_note_child(resolved_spec, parsed);
+        js_module_register(resolved.get(), parsed);
+        js_cjs_note_child(resolved.get(), parsed);
         return parsed;
     }
 
@@ -1523,17 +1533,21 @@ extern "C" Item js_require(Item specifier) {
                 path_buf, false, NULL)
             : transpile_js_module_to_mir(runtime, wrapped, path_buf);
         if (item_is_error(ns)) {
-            // A synthetic JS try block changes a CJS file's top-level lexical
-            // bindings into block bindings; close metadata here on abrupt exit
-            // so the original source retains its Node/CommonJS lexical scope.
-            js_cjs_leave(ItemNull);
+            // A parse failure precedes enter. Only pop this wrapper, never
+            // the parent that required it. Retain the original throw lane.
+            ModuleDescriptor* descriptor = js_module_find(resolved.get());
+            if (descriptor) {
+                if (get_type_id(descriptor->evaluation_error) == LMD_TYPE_NULL)
+                    descriptor->evaluation_error = ns;
+                if (get_type_id(descriptor->cjs_module) == LMD_TYPE_MAP)
+                    js_cjs_leave(descriptor->cjs_module);
+            }
         }
         js_clear_active_compile(NULL, wrapped);
         mem_free(wrapped);
-        if (!item_is_error(ns)) {
-            Item module = js_cjs_find_module(resolved_spec);
-            js_cjs_update_cached_default(resolved_spec, module);
-        }
+        JS_RETURN_IF_ERROR(ns);
+        Item module = js_cjs_find_module(resolved.get());
+        js_cjs_update_cached_default(resolved.get(), module);
     } else {
         // ESM modules use the same retained AST owner and registry under the
         // forced backend; the default preserves the established MIR path.
@@ -1552,9 +1566,10 @@ extern "C" Item js_require(Item specifier) {
 
     // For CJS, extract the default export (module.exports)
     if (js_is_cjs_file(path_buf)) {
-        Item result = js_cjs_cached_value(resolved_spec);
+        Item result = js_cjs_cached_value(resolved.get());
+        JS_RETURN_IF_ERROR(result);
         if (get_type_id(result) != LMD_TYPE_NULL) {
-            js_cjs_note_child(resolved_spec, result);
+            js_cjs_note_child(resolved.get(), result);
             return result;
         }
     }

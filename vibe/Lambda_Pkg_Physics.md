@@ -529,6 +529,65 @@ Constructors and recipes do not reimplement collision detection, integration
 or constraints in Lambda. New package features compose the core engine and
 existing math/chart/scene facilities.
 
+### 9.1 USD Physics ownership
+
+**Decision, 2027-01-01.** `lambda.physics` owns the USD Physics extension,
+including import semantics, validation, projection into the existing physics
+descriptions and the inverse mapping for export. The [`lambda.physics.usd` adapter](../lmd/package/physics/usd.ls) implements the
+[static profile](impl/Lambda_Impl_Scene_USD.md#capability-matrix) under D9.3.4.
+The mappings below describe the target including future support for time.
+
+**Integration.** The [USD layer and stage design](Lambda_Design_Scene_USD.md#7-ownership-and-integration)
+keeps the codec schema-neutral. Under D9.1.1v4 and D9.1.3v2, lambda-input
+reads and writes typed layer data, including applied API schemas, properties,
+relationships and list edits. The stage resolves opinions, paths and time.
+The application can project a visual scene without enabling simulation.
+Opening or saving a layer never starts a physics world.
+
+1. Pass the composed stage, selected simulation scene, sample time, unit
+   conversion and shared path-to-ID table to the physics adapter. Resolve body
+   ownership and allocate IDs before resolving collider and joint targets.
+   Reuse the visual mapping for the same prim and instance. A single prim
+   may supply both a drawable and a body, or several collider shapes.
+2. Return ordinary scene descriptions, separate source mappings and diagnostics
+   under D10.1.11v2. The [crate example](Lambda_Design_Scene_USD_Mapping.md#7-usd-physics-follows-the-same-rule)
+   shows the conversion to Scene3D units and field names.
+   Validate them with [`physics.validate`](../lmd/package/physics.ls). A headless
+   caller can use `physics.simulate` and `physics.query` without a camera.
+   A viewer joins the same descriptions with the visual projection and
+   controls the live world via [`lambda.physics.scene`](../lmd/package/physics/scene.ls)
+   under D9.5.6v2. Keep conversion pure under S12.1.1v5.
+3. Export explicit edits to the chosen layer using source paths, authored
+   units and original schema applications. Preserve unsupported opinions
+   and leave unauthored defaults absent. A simulated pose becomes authored
+   data only through an explicit recording or bake operation (S9.1.2,
+   S12.1.5v2).
+
+| [USD Physics](https://openusd.org/release/api/usd_physics_page_front.html) | Initial mapping and limits |
+|---|---|
+| `PhysicsScene` | Create one `physics.world` for the selected scene. Resolve gravity direction and magnitude with USD defaults. Diagnose ambiguous simulation ownership before combining bodies. |
+| `PhysicsRigidBodyAPI` | Map enabled bodies to `physics.body` or `physics.attach`. Distinguish dynamics from kinematic targets. Keep body transforms rigid. Reject unsupported inherited scale or shear unless a geometry bake preserves the physical shape. |
+| `PhysicsCollisionAPI` and [`PhysicsMeshCollisionAPI`](https://openusd.org/release/api/class_usd_physics_mesh_collision_a_p_i.html) | Resolve the owning rigid body or a fixed environment. Convert supported shapes to `physics.collider`. Use `physics.geometry` for shared collision data and respect the requested approximation. Mesh colliders require fixed or kinematic owners and zero density. A NURBS collider uses an explicit fixed mesh recipe independent of visual LOD. |
+| [`PhysicsMassAPI`](https://openusd.org/release/api/class_usd_physics_mass_a_p_i.html) and `PhysicsMaterialAPI` | Resolve mass, density, inertia, centre of mass and bound friction/restitution. The [current engine](../doc/Lambda_Physics.md#scene-descriptions) computes mass properties from colliders and exposes one friction coefficient. Report incompatible explicit mass properties or distinct friction values before simulation. |
+| Physics joints | Resolve `physics:body0` and `physics:body1` and convert local frames, axes and limits. Map compatible fixed, revolute, prismatic, spherical and distance constraints to `fixed`, `hinge`, `prismatic`, `spherical` and `distance`. A world endpoint needs an explicit fixed anchor. Preserve unsupported drives, filters and articulation data. |
+
+**Conversion contract.** Use one transform convention shared with visual
+projection. Apply stage length and mass scales once. For length scale L in
+metres per unit and mass scale M in kilograms per unit, multiply density by
+M/L³ and inertia by M·L². Convert [angular velocity](https://openusd.org/release/api/class_usd_physics_rigid_body_a_p_i.html)
+and angular limits from degrees to radians, and reorder USD real-first
+quaternions to Lambda's `[x,y,z,w]` at projection. Preserve time in seconds
+for physics and use stage time codes for authored animation. A dynamic body
+owns its live pose. Animation can supply a kinematic target.
+
+**Acceptance.** Round-trip a fixed floor, a dynamic box and a hinged door,
+including a referenced body, a stronger layer edit and a non-metre stage.
+Compare headless and live initial poses, collision queries and joint frames.
+Switch visual LOD without changing collision geometry. An unsupported
+dynamic triangle mesh or mass override must retain its authored data and
+produce a path-specific diagnostic. Strict simulation must fail before
+publishing an incomplete world. A visual-only projection remains available.
+
 ## 10. Acceptance and staged delivery
 
 The first acceptance scene is a falling box with a fixed floor, synchronized

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "description": "S1.6/D4.3.2: eager JIT retains the unguarded dynamic stream projection and typed map admission.",
+  "checks": [
+    {
+      "in_func": "mvp_#_start_package",
+      "expect": ["ret\t"]
+    }
+  ]
+}

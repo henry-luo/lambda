@@ -8020,12 +8020,17 @@ static int lower_pass(void* opaque) {
     MIR_gen_set_optimize_level(p->mir, optimize_level);
     if (timing) log_notice("js-mvp-link: optimize_level=%u largest_function_insns=%llu",
         optimize_level, (unsigned long long)largest_function_insns);
-    // MIR's eager link interface generates code here; later MIR_gen calls only retrieve it.
+    // private units retain their MIR context until execution teardown, so
+    // dormant bodies can stay lazy. Shared images must finish generation
+    // before publication: MIR's generator is mutable and thread-confined.
+    bool lazy = !p->relocatable;
     uint64_t linking = timing ? time_now_us() : 0;
-    MIR_link(p->mir, timing ? timed_codegen_interface : MIR_set_gen_interface, import_resolver);
+    MIR_link(p->mir, lazy ? MIR_set_lazy_gen_interface :
+        timing ? timed_codegen_interface : MIR_set_gen_interface, import_resolver);
     uint64_t linked = timing ? time_now_us() : 0;
     for (int i = 0; i < p->functions->length; i++) {
-        LmdFunction* f = (LmdFunction*)p->functions->data[i]; f->address = MIR_gen(p->mir, f->item);
+        LmdFunction* f = (LmdFunction*)p->functions->data[i];
+        f->address = lazy ? f->item->addr : MIR_gen(p->mir, f->item);
     }
     if (timing) {
         JsCompilerPassTiming& phases = p->frontend->pass_timing;

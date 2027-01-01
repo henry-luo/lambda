@@ -19,3 +19,15 @@ pub fn sphere(rings, segments, tangents = false) {
      indices: [for (i in 0 to rings - 1, j in 0 to segments - 1, let a = i * row + j, let b = a + row)
         *[a, b, a + 1, b, b + 1, a + 1]]}
 }
+
+// A capped surface of revolution. Profile rows are [radius, height] along Y.
+pub fn revolve(profile,segments=24) map^ {
+    let ring=segments+1
+    let positions=[for (p in profile) for (j in 0 to segments,let a=2*math.pi*j/segments)
+        *[p[0]*cos(a),p[1],p[0]*sin(a)]]
+    let ids=[for (i in 0 to (len(profile)-2)) for (j in 0 to (segments-1),
+        let a=i*ring+j,let b=a+ring)
+        *[*if (profile[i][0]==0) [] else [a,b,a+1],
+            *if (profile[i+1][0]==0) [] else [b,b+1,a+1]]];
+    {positions:positions,indices:ids}
+}

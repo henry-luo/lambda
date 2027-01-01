@@ -642,6 +642,15 @@ allocation mechanism or conservative GC scan is authorized by this record.
 
 ### LI-027 — Shared libuv loop spins during concurrent context scheduler teardown
 
+**2026-12-31 host qualification and API handoff (D7.5.1–2, D9.1.1v4).**
+The Lambda native concurrency suite passes 104/104 on the current dirty
+`c54f1bc20` checkout, including shared chart/PDF execution and private-slab
+teardown. Independent scheduler ownership is qualified. Remaining JS/document
+host migration still needs owner-scoped counterparts of the legacy generation-safe
+async-send, host-lease and abandonment capabilities; `LambdaUvLoop` currently
+exposes only lifecycle/run/checkpoint/drain operations. No Input implementation
+is changed in this pass. [Evidence and remaining consumers](impl/Lambda_Impl_Ledger_Performance_2026-12-31.md#remaining-provider-handoff--d7512-d911v4).
+
 **Status:** OPEN — process-global provider state confirmed; the exact intrusive-list
 corruption/race is unconfirmed. **Observed:** 2026-11-12, macOS native debug,
 Lambda checkout `85cc95ad4` plus the existing-ruling follow-up. **Lambda task

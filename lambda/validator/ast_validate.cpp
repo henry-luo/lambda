@@ -320,7 +320,11 @@ ValidationResult* run_ast_validation(const char* data_file, const char* schema_f
 
         // Validate using schema
         log_debug("validator-cli: Validating data against schema...");
-        validation_result = validate_document(validator, data_item, root_type);
+        // the document validator owns format wrappers; checking the raw XML
+        // document envelope would compare it with the user's root element.
+        ConstItem document = data_item.to_const();
+        validation_result = schema_validator_validate_with_format(validator, document, root_type,
+            input_format && strcmp(input_format, "auto-detect") != 0 ? input_format : nullptr);
 
         // Cleanup
         schema_validator_destroy(validator);

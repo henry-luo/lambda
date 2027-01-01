@@ -88,6 +88,7 @@ Item js_interp_execute_es_module_script(Runtime* runtime, JsScript* script,
                                         uint64_t* result_home);
 // Return the module's recorded evaluation error in the JS throw lane after a
 // host turn has drained its top-level-await carrier.
+Item js_interp_module_descriptor_error(struct ModuleDescriptor* module);
 Item js_interp_es_module_evaluation_error(Runtime* runtime, JsScript* script);
 Item js_complete_script_turn(Runtime* runtime, JsScript* module, Item completion);
 Item js_interp_call_function(JsFunction* function, Item* args, int arg_count);

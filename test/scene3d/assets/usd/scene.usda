@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    defaultPrim = "Room"
+    metersPerUnit = 0.01
+    kilogramsPerUnit = 1
+    upAxis = "Y"
+)
+def Xform "Room"
+{
+    def PhysicsScene "World"
+    {
+        vector3f physics:gravityDirection = (0, -1, 0)
+        float physics:gravityMagnitude = 981
+    }
+    def Cube "Floor" (prepend apiSchemas = ["PhysicsCollisionAPI"])
+    {
+        double size = 100
+        double3 xformOp:translate = (0, -50, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+    def Cube "Door" (prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI"])
+    {
+        double size = 50
+        double3 xformOp:translate = (0, 50, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        vector3f physics:angularVelocity = (0, 90, 0)
+    }
+    def PhysicsRevoluteJoint "Hinge"
+    {
+        rel physics:body0 = </Room/Floor>
+        rel physics:body1 = </Room/Door>
+        point3f physics:localPos0 = (25, 100, 0)
+        point3f physics:localPos1 = (25, 0, 0)
+        uniform token physics:axis = "Y"
+        float physics:lowerLimit = -80
+        float physics:upperLimit = 80
+    }
+}

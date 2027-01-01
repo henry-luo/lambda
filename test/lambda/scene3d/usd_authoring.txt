@@ -1,0 +1,7 @@
+["invisible", "NurbsPatch", 2, "shot.usda", "canopy.usda", "inherited", "invisible", null]
+[1, 2]
+[true, 42, "point3f[]", true]
+[0, 0, 1, 0, 1, 1, 0, 1]
+[true, true, true]
+["PointInstancer", 1, 3, 2, true, "/Tiles/Prototype", [0, 1, 2], true]
+[true, 2, [0, 1, 0], true, 21, true]

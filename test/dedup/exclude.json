@@ -99,17 +99,12 @@
     {
       "id": "independent_switch_case_inventories",
       "modules": ["radiant"],
-      "reason": "These switches are independent membership inventories over unrelated intent, HTML tag, and display-op enums; Lizard discards the distinguishing case labels.",
+      "reason": "Lizard discards the case labels that distinguish the HTML tag switch from the list marker switch.",
       "regions": [
         {
           "file": "radiant/editing_target_range.cpp",
           "start": "static bool target_range_is_simple_inline_tag(",
           "end": "struct TargetRangeJoinContent"
-        },
-        {
-          "file": "radiant/tile_pool.cpp",
-          "start": "// vector ops are handled before this switch by dl_replay_vector_item().",
-          "end": "// -- Direct-pixel operations: manual tile-local coordinate translation --"
         },
         {
           "file": "radiant/render_list.cpp",
@@ -183,7 +178,7 @@
         {
           "file": "radiant/layout_flex.cpp",
           "start": "void layout_flex_container(",
-          "end": "static void sort_flex_items_by_order("
+          "end": "static bool should_skip_flex_item(ViewElement* item) {"
         },
         {
           "file": "radiant/layout_flex.cpp",

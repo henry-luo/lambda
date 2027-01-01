@@ -271,7 +271,6 @@ void* find_func(MIR_context_t ctx, const char *fn_name);
 void* find_data(MIR_context_t ctx, const char *data_name);
 void jit_cleanup_mode(MIR_context_t ctx, int generator_initialized);
 void register_dynamic_import(const char *name, void *addr);
-void clear_dynamic_imports(void);
 void release_thread_dynamic_imports(void);
 // Module-state instantiation from mir.c. It runs before execution and owns
 // the one-time slab allocation/root publication for a sealed module.

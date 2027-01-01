@@ -1,0 +1,20 @@
+#usda 1.0
+(
+    defaultPrim = "Tile"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+def Mesh "Tile"
+{
+    custom string note = "灯"
+    custom uint64 inventory:id = 9007199254740993
+    custom point3f[] inspection:marks = []
+    point3f[] points = [(0,0,0), (1,0,0), (1,1,0), (0,1,0)]
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0,1,2,3]
+    uniform token subdivisionScheme = "none"
+    float2[] primvars:st = [(0,0), (1,0), (1,1), (0,1)] (
+        interpolation = "faceVarying"
+    )
+    int[] primvars:st:indices = [3,2,1,0]
+}

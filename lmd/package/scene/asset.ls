@@ -1,5 +1,6 @@
 // D9.3.4: the loader returns ordinary scene values; playback is owned by Radiant.
 import model: .model
+import usd: .usd
 fn prefixed(value, prefix) => prefix ++ "-" ++ string(value)
 // the attributes that name another scene resource by id, and so take the prefix too
 let REFERENCES = ["id", "geometry", "material", "texture", "skeleton", *model.MAPS]
@@ -39,9 +40,13 @@ pub fn load(source, options = {}) element^ {
     let prefix = if (options.id == null) "model" else string(options.id)
     let checked_prefix = if (len(prefix) == 0 or len(prefix) > 48 or contains(prefix, "."))
         raise error("scene asset: id must be nonempty, at most 48 characters, and contain no dot")
-    let source_format = if (options.format == null) 'auto' else options.format
+    let fmt = if (options.format == null) 'auto' else options.format
+    let source_format = if (fmt != 'auto' or source is binary) fmt
+        else if (ends_with(string(source),".usda")^ or ends_with(string(source),".usd")^) 'usda'
+        else if (ends_with(string(source),".usdz")^) 'usdz' else fmt
     // captured bytes have no source URL; external resource references cannot resolve against one.
-    let raw = if (source is binary) parse(source, {type: 'scene3d-asset', flavor: source_format})^
+    let raw = if (source_format == 'usda' or source_format == 'usdz' or source_format == 'usd') usd.load(source,{*:options,format:source_format,physics:false})^
+        else if (source is binary) parse(source, {type: 'scene3d-asset', flavor: source_format})^
         else input(source, {type: 'scene3d-asset', flavor: source_format})^
     let clips = [for (c in ((content(raw)) ^ { [] }) where ((name(c) == 'animation-clip') ^ { false })) c]
     let matches = if (options.clip == null) clips else [for (c in clips where c.id == options.clip or c.label == options.clip) c]

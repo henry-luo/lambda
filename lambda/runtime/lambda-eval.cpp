@@ -227,6 +227,10 @@ static Item input_parse_error_item(const char* function_name, Input* input,
     }
 }
 
+#ifndef LAMBDA_IME_RESOURCE_IO
+static Item parsed_input_result(Item borrowed_from, Item result);
+#endif
+
 static Item parse_tex_script(Item source, Item options, const char* format, const char* base, bool captured_member = false);
 
 static const char* const tex_math_digest_package = "lambda.doc.latex.tex_engine.math_digest";
@@ -6180,7 +6184,7 @@ static Item parse_captured_input(Item node, String* type, String* flavor, Item o
         const InputScriptParser* parser) {
     const char* deferred = nullptr;
     Item value = fs_node_input_deferred(node, type, flavor, parser, &deferred);
-    if (!deferred) return value;
+    if (!deferred) return parsed_input_result(node, value);
     if (get_type_id(value) != LMD_TYPE_STRING)
         return runtime_error_itemf(ERR_PARSE_ERROR, "input: captured Script source is not text");
     RootFrame roots(1);
@@ -7486,11 +7490,168 @@ class ScopedValueParse {
     Pool* pool_;
 public:
     Input* input;
-    ScopedValueParse() : pool_(pool_create()), input(pool_ ? Input::create(pool_) : NULL) {}
+    explicit ScopedValueParse(const char* location = "parse://inline") : pool_(pool_create()), input(nullptr) {
+        Url* url = pool_ ? url_parse(location) : nullptr;
+        if (!url) return;
+        if (!pool_add_cleanup(pool_, [](void* p) { url_destroy((Url*)p); }, url)) {
+            url_destroy(url);
+            return;
+        }
+        input = Input::create(pool_, url);
+    }
+    Item adopt();
     ~ScopedValueParse() { if (pool_) pool_destroy(pool_); }
     ScopedValueParse(const ScopedValueParse&) = delete;
     ScopedValueParse& operator=(const ScopedValueParse&) = delete;
 };
+
+// lazy parser values keep one native owner through their GC-visible wrappers.
+struct ParsedInputOwner { Pool* pool; uint32_t refs; };
+struct ParsedVirtual { ParsedInputOwner* owner; Item source; };
+
+static void parsed_input_release(ParsedInputOwner* owner) {
+    if (--owner->refs) return;
+    pool_destroy(owner->pool);
+    mem_free(owner);
+}
+
+class ParsedInputGuard {
+    ParsedInputOwner* owner_;
+public:
+    explicit ParsedInputGuard(ParsedInputOwner* owner) : owner_(owner) { owner_->refs++; }
+    ~ParsedInputGuard() { parsed_input_release(owner_); }
+    ParsedInputGuard(const ParsedInputGuard&) = delete;
+    ParsedInputGuard& operator=(const ParsedInputGuard&) = delete;
+};
+
+static Item parsed_input_adopt(ParsedInputOwner* owner, Item source);
+static const VArrayOps* parsed_virtual_children(ParsedVirtual* proxy) {
+    return get_type_id(proxy->source) == LMD_TYPE_VELMT
+        ? &proxy->source.velmt->vtable->element.children : &proxy->source.varray->vtable->items;
+}
+static void* parsed_virtual_data(ParsedVirtual* proxy) {
+    return ((VirtualContainer*)proxy->source.container)->data;
+}
+static void parsed_virtual_destroy(void* data) {
+    ParsedVirtual* proxy = (ParsedVirtual*)data;
+    parsed_input_release(proxy->owner);
+    mem_free(proxy);
+}
+static VirtualOpStatus parsed_virtual_prepare(void* data, Item* error) {
+    ParsedVirtual local = *(ParsedVirtual*)data;
+    ParsedVirtual* proxy = &local;
+    ParsedInputGuard hold(proxy->owner);
+    const VArrayOps* ops = parsed_virtual_children(proxy);
+    Item result = ItemNull;
+    VirtualOpStatus status = ops->prepare ? ops->prepare(parsed_virtual_data(proxy), &result) : VIRTUAL_OP_OK;
+    if (status == VIRTUAL_OP_ERROR) *error = parsed_input_adopt(proxy->owner, result);
+    return status;
+}
+static int64_t parsed_virtual_count(void* data) {
+    ParsedVirtual* proxy = (ParsedVirtual*)data;
+    return parsed_virtual_children(proxy)->count(parsed_virtual_data(proxy));
+}
+enum ParsedVirtualFace { PARSED_CHILD, PARSED_TAG, PARSED_NAMESPACE, PARSED_ATTR, PARSED_KEY, PARSED_VALUE };
+static VirtualOpStatus parsed_virtual_get(void* data, ParsedVirtualFace face,
+        int64_t index, Item key, Item* out) {
+    ParsedVirtual local = *(ParsedVirtual*)data;
+    ParsedVirtual* proxy = &local;
+    ParsedInputGuard hold(proxy->owner);
+    Item result = ItemNull;
+    void* payload = parsed_virtual_data(proxy);
+    VirtualOpStatus status = VIRTUAL_OP_MISSING;
+    if (face == PARSED_CHILD) status = parsed_virtual_children(proxy)->get_at(payload, index, &result);
+    else {
+        const VelmtOps* ops = &proxy->source.velmt->vtable->element;
+        switch (face) {
+        case PARSED_TAG: status = ops->tag(payload, &result); break;
+        case PARSED_NAMESPACE:
+            status = ops->namespace_uri ? ops->namespace_uri(payload, &result) : VIRTUAL_OP_MISSING; break;
+        case PARSED_ATTR: status = ops->attrs.get(payload, key, &result); break;
+        case PARSED_KEY: status = ops->attrs.key_at(payload, index, &result); break;
+        case PARSED_VALUE: status = ops->attrs.value_at(payload, index, &result); break;
+        default: break;
+        }
+    }
+    if (status == VIRTUAL_OP_OK || status == VIRTUAL_OP_ERROR) {
+        *out = parsed_input_adopt(proxy->owner, result);
+        if (item_is_error(*out)) return VIRTUAL_OP_ERROR;
+    }
+    return status;
+}
+static const VArrayOps parsed_children = {
+    parsed_virtual_count,
+    [](void* p, int64_t i, Item* out) { return parsed_virtual_get(p, PARSED_CHILD, i, ItemNull, out); },
+    nullptr, nullptr, parsed_virtual_prepare
+};
+static const VArrayVtable parsed_array_vtable = {
+    {LAMBDA_VIRTUAL_ABI_VERSION, LMD_TYPE_VARRAY, {}, parsed_virtual_destroy, nullptr, nullptr}, parsed_children
+};
+static const VelmtVtable parsed_element_vtable = {
+    {LAMBDA_VIRTUAL_ABI_VERSION, LMD_TYPE_VELMT, {}, parsed_virtual_destroy, nullptr, nullptr},
+    {
+        [](void* p, Item* out) { return parsed_virtual_get(p, PARSED_TAG, 0, ItemNull, out); },
+        [](void* p, Item* out) { return parsed_virtual_get(p, PARSED_NAMESPACE, 0, ItemNull, out); },
+        {
+            [](void* p, Item key, Item* out) { return parsed_virtual_get(p, PARSED_ATTR, 0, key, out); },
+            nullptr, nullptr, nullptr,
+            [](void* p) -> int64_t {
+                ParsedVirtual* proxy = (ParsedVirtual*)p;
+                return proxy->source.velmt->vtable->element.attrs.count(parsed_virtual_data(proxy));
+            },
+            [](void* p, int64_t i, Item* out) { return parsed_virtual_get(p, PARSED_KEY, i, ItemNull, out); },
+            [](void* p, int64_t i, Item* out) { return parsed_virtual_get(p, PARSED_VALUE, i, ItemNull, out); },
+        }, parsed_children
+    }
+};
+static Item parsed_input_adopt(ParsedInputOwner* owner, Item source) {
+    TypeId type = get_type_id(source);
+    if (type != LMD_TYPE_VELMT && type != LMD_TYPE_VARRAY) return copy_parsed_value(source);
+    ParsedVirtual* proxy = (ParsedVirtual*)mem_alloc(sizeof(ParsedVirtual), MEM_CAT_INPUT_OTHER);
+    if (!proxy) return ItemError;
+    owner->refs++;
+    *proxy = {owner, source};
+#ifndef LAMBDA_IME_RESOURCE_IO
+    // account native snapshots so abandoned lazy parses can trigger collection.
+    Archive* archive = fs_node_is(source) ? fs_node_archive(source) : nullptr;
+    if (archive && !heap_track_byte_storage(archive->snapshot, GC_EXTERNAL_KIND_OTHER)) {
+        parsed_virtual_destroy(proxy);
+        return ItemError;
+    }
+#endif
+    VirtualContainer* native = (VirtualContainer*)source.container;
+    Item result = type == LMD_TYPE_VELMT
+        ? velmt_new(&parsed_element_vtable, proxy, native->host_type, native->host_data)
+        : varray_new(&parsed_array_vtable, proxy, native->host_type, native->host_data);
+    if (get_type_id(result) != type) { parsed_virtual_destroy(proxy); return ItemError; }
+    return result;
+}
+#ifndef LAMBDA_IME_RESOURCE_IO
+static ParsedInputOwner* parsed_input_owner(Item value) {
+    TypeId type = get_type_id(value);
+    VirtualContainer* proxy = (VirtualContainer*)value.container;
+    return ((type == LMD_TYPE_VELMT && proxy->vtable == &parsed_element_vtable) ||
+            (type == LMD_TYPE_VARRAY && proxy->vtable == &parsed_array_vtable))
+        ? ((ParsedVirtual*)proxy->data)->owner : nullptr;
+}
+static Item parsed_input_result(Item borrowed_from, Item result) {
+    ParsedInputOwner* owner = parsed_input_owner(borrowed_from);
+    if (!owner) return result;
+    ParsedInputGuard hold(owner);
+    return parsed_input_adopt(owner, result);
+}
+#endif
+Item ScopedValueParse::adopt() {
+    if (get_type_id(input->root) != LMD_TYPE_VELMT && get_type_id(input->root) != LMD_TYPE_VARRAY)
+        return copy_parsed_value(input->root);
+    ParsedInputOwner* owner = (ParsedInputOwner*)mem_alloc(sizeof(ParsedInputOwner), MEM_CAT_INPUT_OTHER);
+    if (!owner) return ItemError;
+    *owner = {pool_, 1};
+    pool_ = nullptr;
+    Item result = parsed_input_adopt(owner, input->root);
+    parsed_input_release(owner);
+    return result;
+}
 
 // Capture only authorized resources within the selected document or package root.
 static bool tex_capture_file(const SecurityIOClient* io, const char* base, const char* scope,
@@ -7786,7 +7947,6 @@ Item fn_parse2(Item str_item, Item type) {
             if (chaptered) arraylist_free(chaptered);
         }
     } names = {};
-    bool has_tex_options = false;
     bool highlight_spans = false;   // sourcepos: 'spans'
     Item window_item = ItemNull;
     Item prescan_item = ItemNull;
@@ -7862,7 +8022,7 @@ Item fn_parse2(Item str_item, Item type) {
         names.chaptered = arraylist_new(8);
         if (!names.adapters || !names.raw || !names.chaptered)
             return runtime_error_itemf(ERR_OUT_OF_MEMORY, "parse: could not allocate format options");
-        has_tex_options = parse_tex_options(options_map, &parse_options, names.adapters, names.raw,
+        parse_tex_options(options_map, &parse_options, names.adapters, names.raw,
             names.chaptered);
     }
     else {
@@ -7927,53 +8087,20 @@ Item fn_parse2(Item str_item, Item type) {
         return text ? (Item){.item = s2it(text)} : ItemError;
     }
 
-    if (type_str && input_supports_scoped_value_parse(type_str->chars)) {
-        ScopedValueParse owner;
-        parse_options.source_positions = source_positions;
-        parse_options.io = context ? eval_context_security_io(context) : NULL;
-        bool parsed = owner.input && input_parse_value_n(owner.input,
-            str ? str->chars : (const char*)binary_data(binary),
-            str ? str->len : binary_length(binary), type_str->chars, &parse_options);
-        if (!parsed) return runtime_error_itemf(ERR_OUT_OF_MEMORY, "parse: could not create value parser");
-        // Copy diagnostics and every escaping value before the temporary Input is released.
-        if (owner.input->parse_failed || get_type_id(owner.input->root) == LMD_TYPE_ERROR)
-            return input_parse_error_item("parse", owner.input, type_str);
-        return copy_parsed_value(owner.input->root);
-    }
-
-    // create a dummy URL for the parser infrastructure (no actual file)
-    Url* dummy_url = url_parse("parse://inline");
-    if (!dummy_url) {
-        return runtime_error_itemf(ERR_INVALID_STATE,
-            "parse: failed to initialize the in-memory parser URL");
-    }
-
-    log_debug("fn_parse2: type=%s, flavor=%s", type_str ? type_str->chars : "auto", flavor_str ? flavor_str->chars : "null");
-
+    ScopedValueParse owner;
+    if (!owner.input) return runtime_error_itemf(ERR_OUT_OF_MEMORY, "parse: could not create value parser");
     parse_options.source_positions = source_positions;
     parse_options.io = context ? eval_context_security_io(context) : nullptr;
     const char* deferred_tex_type = nullptr;
-    // preserve the Item's byte count so document XML cannot accept a NUL-truncated prefix.
-    Input* input = input_from_source_n_with_deferred_tex(str ? str->chars : (const char*)binary_data(binary),
-        str ? str->len : binary_length(binary), dummy_url,
-        type_str, flavor_str, NULL,
-        (source_positions || has_tex_options || parse_options.xml_preserve_whitespace || parse_options.io ||
-            parse_options.script_parser)
-            ? &parse_options : NULL, &deferred_tex_type);
-    if (!input) {
-        return runtime_error_itemf(ERR_OUT_OF_MEMORY,
-            "parse: failed to initialize parser for format '%s'",
-            type_str ? type_str->chars : "auto");
-    }
-    // ItemNull is a valid parsed value, so only the explicit parser status or
-    // an error root may convert this result into the non-admissive error path.
-    if (input->parse_failed || get_type_id(input->root) == LMD_TYPE_ERROR) {
-        return input_parse_error_item("parse", input, type_str);
-    }
+    if (!input_parse_source_n(owner.input, str ? str->chars : (const char*)binary_data(binary),
+            str ? str->len : binary_length(binary), type_str, flavor_str, &parse_options, &deferred_tex_type))
+        return runtime_error_itemf(ERR_OUT_OF_MEMORY, "parse: could not initialize value parser");
+    if (owner.input->parse_failed || get_type_id(owner.input->root) == LMD_TYPE_ERROR)
+        return input_parse_error_item("parse", owner.input, type_str);
     if (deferred_tex_type)
         return parse_tex_script(parse_source_root.get(), parse_options_root.get(), deferred_tex_type,
             parse_options.tex_base);
-    return input->root;
+    return owner.adopt();
 }
 
 Item fn_parse1(Item str_item) {
@@ -8002,16 +8129,10 @@ Item fn_parse_html_fragment1(Item str_item) {
             "parse_html_fragment: string value is unavailable");
     }
 
-    Url* dummy_url = url_parse("parse://html-fragment");
-    if (!dummy_url) {
-        return runtime_error_itemf(ERR_INVALID_STATE,
-            "parse_html_fragment: failed to initialize parser URL");
-    }
-    Input* input = InputManager::create_input(dummy_url);
-    if (!input) {
-        return runtime_error_itemf(ERR_OUT_OF_MEMORY,
-            "parse_html_fragment: failed to allocate parser input");
-    }
+    ScopedValueParse owner("parse://html-fragment");
+    Input* input = owner.input;
+    if (!input) return runtime_error_itemf(ERR_OUT_OF_MEMORY,
+        "parse_html_fragment: failed to allocate parser input");
 
     Html5Parser* parser = html5_fragment_parser_create(input->pool, input->arena, input);
     Html5ParserScope parser_scope(parser);
@@ -8030,12 +8151,13 @@ Item fn_parse_html_fragment1(Item str_item) {
         return runtime_error_itemf(ERR_PARSE_ERROR,
             "parse_html_fragment: parser produced no fragment body");
     }
-    return input->root;
+    return owner.adopt();
 #endif
 }
 
 extern "C" String* format_data(Item item, String* type, String* flavor, Pool *pool);
 bool format_gltf_bytes(Item root_item, bool binary, struct StrBuf* out, const char** error);
+bool format_usd(Item root_item, bool package, struct StrBuf* out, const char** error);
 
 // D7.6.1: format returns an Item, so a failure is an error value, never text.
 // It returned String*: an error operand became the text "<error>" on both
@@ -8156,6 +8278,15 @@ Item fn_format2(Item item, Item type) {
         rooted_flavor.get() ? rooted_flavor.get()->chars : "null");
     ScriptFormatRoute route = script_format_route(rooted_type.get() ? rooted_type.get()->chars : nullptr,
         rooted_flavor.get() ? rooted_flavor.get()->chars : nullptr);
+    // Scene3D authoring uses the package bindings. Parsed layers and standalone
+    // NURBS keep the native codec route, including calls from the adapter.
+    const char* requested = rooted_type.get() ? rooted_type.get()->chars : nullptr;
+    if (requested && (!strcmp(requested, "usda") || !strcmp(requested, "usdz")) &&
+            get_type_id(source.get()) == LMD_TYPE_ELEMENT) {
+        auto node = ItemReader(source.get().to_const()).asElement();
+        if (!node.hasTag("geometry") && !node.hasTag("usdLayer") && !node.hasTag("usdPackage"))
+            route = {"lambda.scene.usd", !strcmp(requested, "usda") ? "usda" : "usdz", "type"};
+    }
     if (route.target) {
         // Package evaluation can allocate; keep all arguments precisely rooted (D6.3.3).
         String* target_string = heap_strcpy(route.target, strlen(route.target));
@@ -8166,16 +8297,17 @@ Item fn_format2(Item item, Item type) {
             route.package, "format_native", args, 3);
     }
     const char* type_name = rooted_type.get() ? rooted_type.get()->chars : nullptr;
-    if (type_name && (!strcmp(type_name, "gltf") || !strcmp(type_name, "glb"))) {
+    bool usd = type_name && (!strcmp(type_name, "usda") || !strcmp(type_name, "usdz"));
+    if (usd || (type_name && (!strcmp(type_name, "gltf") || !strcmp(type_name, "glb")))) {
 #ifdef LAMBDA_IME_RESOURCE_IO
-        return runtime_error_itemf(ERR_FORMAT_ERROR, "format: glTF is unavailable in this build");
+        return runtime_error_itemf(ERR_FORMAT_ERROR, "format: %s is unavailable in this build", type_name);
 #else
         // GLB is bytes, and an unsupported scene construct deserves its own message.
         StrBuf* bytes = strbuf_new(); const char* reason = nullptr;
-        bool binary = !strcmp(type_name, "glb");
-        bool ok = format_gltf_bytes(source.get(), binary, bytes, &reason);
+        bool binary = !strcmp(type_name, "glb") || !strcmp(type_name, "usdz");
+        bool ok = (usd ? format_usd : format_gltf_bytes)(source.get(), binary, bytes, &reason);
         Item output = ItemError;
-        if (!ok) output = runtime_error_itemf(ERR_FORMAT_ERROR, "format: glTF export: %s", reason);
+        if (!ok) output = runtime_error_itemf(ERR_FORMAT_ERROR, "format: %s export: %s", usd ? "USD" : "glTF", reason);
         else if (binary) output = (Item){.item = x2it(heap_binary_from_bytes(bytes->str, (int64_t)bytes->length))};
         else output = (Item){.item = s2it(heap_strcpy(bytes->str, bytes->length))};
         strbuf_free(bytes); return output;
@@ -9182,7 +9314,11 @@ extern "C" int64_t fn_len_s(String* str) {
 Item fn_content(Item item) {
     GUARD_ERROR1(item);
 #ifndef LAMBDA_IME_RESOURCE_IO
-    if (fs_node_is(item)) return fs_node_content(item);
+    if (fs_node_is(item)) {
+        RootFrame roots(1);
+        Rooted<Item> owner(roots, item);
+        return parsed_input_result(owner.get(), fs_node_content(owner.get()));
+    }
 #endif
     if (get_type_id(item) == LMD_TYPE_VELMT) {
         Item error = virtual_content_error(item);
@@ -12231,9 +12367,13 @@ static Item clone_parsed_attributes(Item source, MutableCloneContext* clone_ctx)
     Rooted<Item> key(roots, ItemNull);
     if (element) {
         TypeElmt* type = (TypeElmt*)source.element->type;
-        String* tag = heap_strcpy(type->name.str, type->name.length);
-        if (!tag) return ItemError;
-        destination.set(elmt_dynamic_begin({.item = s2it(tag)}));
+        Target* ns = runtime_copy_namespace(type->ns);
+        if (type->ns && !ns) return ItemError;
+        TypeElmt* shape = runtime_shape_tree_element_root(type->name.str, type->name.length, ns);
+        if (!shape) return ItemError;
+        Element* copy = elmt_with_type(shape);
+        if (!copy) return ItemError;
+        destination.set({.element = copy});
     } else destination.set(map_literal_begin());
     if (get_type_id(destination.get()) == LMD_TYPE_ERROR) return destination.get();
     mutable_clone_register(clone_ctx, source.container, destination.get());
@@ -12242,9 +12382,11 @@ static Item clone_parsed_attributes(Item source, MutableCloneContext* clone_ctx)
         if (!field->name || field->byte_offset < 0) continue;
         child.set(clone_mutable_item(_map_read_field(field, mutable_clone_owner_data(source)), clone_ctx));
         if (get_type_id(child.get()) == LMD_TYPE_ERROR) return child.get();
-        String* name = heap_strcpy(field->name->str, field->name->length);
+        Target* ns = runtime_copy_namespace(field->ns);
+        if (field->ns && !ns) return ItemError;
+        Symbol* name = name_key_symbol_ns(field->name->str, field->name->length, ns);
         if (!name) return ItemError;
-        key.set({.item = s2it(name)});
+        key.set({.item = y2it(name)});
         Item status = map_literal_put(destination.get(), key.get(), child.get());
         if (get_type_id(status) == LMD_TYPE_ERROR) return status;
     }
@@ -12261,7 +12403,6 @@ static Item clone_parsed_attributes(Item source, MutableCloneContext* clone_ctx)
 }
 
 static Item clone_mutable_map(Item src_item, MutableCloneContext* clone_ctx) {
-    if (clone_ctx->owned_parse) return clone_parsed_attributes(src_item, clone_ctx);
     Map* src = src_item.map;
     if (!src || !src->type) return ItemNull;
     TypeMap* source_type = mutable_shape_type(LMD_TYPE_MAP, (Type*)src->type);
@@ -12299,7 +12440,6 @@ static Item clone_mutable_map(Item src_item, MutableCloneContext* clone_ctx) {
 }
 
 static Item clone_mutable_element(Item src_item, MutableCloneContext* clone_ctx) {
-    if (clone_ctx->owned_parse) return clone_parsed_attributes(src_item, clone_ctx);
     Element* src = src_item.element;
     if (!src || !src->type) return ItemNull;
     if (container_is_virtual_list(src)) return ItemError;
@@ -12344,6 +12484,12 @@ static Item clone_mutable_element(Item src_item, MutableCloneContext* clone_ctx)
 }
 
 static Item clone_mutable_item(Item value, MutableCloneContext* clone_ctx) {
+    if (clone_ctx->owned_parse && (get_type_id(value) == LMD_TYPE_MAP || get_type_id(value) == LMD_TYPE_ELEMENT)) {
+        // aliases must share a copied node instead of repeatedly expanding its graph.
+        Item existing;
+        if (mutable_clone_lookup(clone_ctx, value.container, &existing)) return existing;
+        return clone_parsed_attributes(value, clone_ctx);
+    }
     switch (get_type_id(value)) {
     case LMD_TYPE_ARRAY: return clone_mutable_array(value.array, clone_ctx);
     case LMD_TYPE_ARRAY_NUM: return clone_mutable_array_num(value.array_num, clone_ctx);
@@ -12360,12 +12506,24 @@ static Item clone_mutable_item(Item value, MutableCloneContext* clone_ctx) {
     }
     case LMD_TYPE_SYMBOL: {
         Symbol* src = value.get_symbol();
-        Symbol* copy = name_key_symbol(src->chars, src->len);
+        Target* ns = runtime_copy_namespace(src->ns);
+        if (src->ns && !ns) return ItemError;
+        Symbol* copy = name_key_symbol_ns(src->chars, src->len, ns);
         return copy ? (Item){.item = y2it(copy)} : ItemError;
     }
     case LMD_TYPE_BINARY: {
         Binary* src = value.get_safe_binary();
         return heap_binary_value_from_bytes((const char*)binary_data(src), binary_length(src));
+    }
+    case LMD_TYPE_PATH: return {.path = path_clone(context->pool, value.path)};
+    case LMD_TYPE_COMPLEX: {
+        Complex* src = value.get_complex();
+        return complex_new(src->real, src->imag);
+    }
+    case LMD_TYPE_ERROR: {
+        LambdaError* error = it2err(value);
+        return error ? err2it(err_create_heap_n(error->code, error->message, error->message_length,
+            &error->location)) : ItemError;
     }
     case LMD_TYPE_DTIME: return push_k(value.get_datetime());
     case LMD_TYPE_DECIMAL: {
@@ -13694,6 +13852,9 @@ static bool map_extend_via_shape_tree(Item map_item, Item key, Item value) {
 }
 
 static bool map_extend_open_shape(Item map_item, Item key, Item value) {
+    // roots do not rebase scalar borrows when growth compacts packed data (D6.2.2, D6.3.3).
+    uint64_t value_home;
+    value = lambda_item_adopt_scalar_home(value, &value_home);
     if (map_extend_via_shape_tree(map_item, key, value)) return true;
     // S2.1.4 part 3: a nominal instance is OPEN — it may hold fields its type
     // does not declare. Element-shaped values are admitted too: since D3.1.1
@@ -17235,7 +17396,8 @@ static bool map_literal_capture_field(Item owner, Item key, Item value) {
 static bool map_literal_copy_prefix(Rooted<Item>& owner, Rooted<Item>& source, TypeMap* shape) {
     // A first spread has no collisions. Build the same untyped transition
     // path as insertion, then allocate and populate its data once (D3.4.3).
-    if (!shape || (Type*)shape == &TYPE_MAP || shape->length < 4 || shape->length > 128 ||
+    constexpr int max_fields = 128;
+    if (!shape || (Type*)shape == &TYPE_MAP || shape->length < 4 || shape->length > max_fields ||
             get_type_id(owner.get()) != LMD_TYPE_MAP || owner.get().map->type != &EmptyMap ||
             source.get().map->map_kind != MAP_KIND_PLAIN || source.get().map->has_ctor_reserved ||
             !map_has_plain_layout(shape)) return false;
@@ -17243,6 +17405,8 @@ static bool map_literal_copy_prefix(Rooted<Item>& owner, Rooted<Item>& source, T
     if (!tree) return false;
     RootSpan values((size_t)shape->length);
     if (!values.valid()) return false;
+    // own each scalar before destination allocation can move the source's packed data (D6.2.2).
+    uint64_t homes[max_fields];
     uintptr_t shape_slot = ((uintptr_t)shape >> 4) % LAMBDA_MAP_SPREAD_CACHE_CAPACITY;
     TypeMap** cached = context->heap ? &context->heap->map_spread_shapes[shape_slot] : NULL;
     TypeMap* target = cached ? *cached : NULL;
@@ -17251,7 +17415,8 @@ static bool map_literal_copy_prefix(Rooted<Item>& owner, Rooted<Item>& source, T
     FOR_EACH_MAP_FIELD(shape, field) {
         Item value = _map_field_value(shape, source.get().map->data, field);
         if (item_is_error(value)) return false;
-        values.items()[position++] = value;
+        values.items()[position] = lambda_item_adopt_scalar_home(value, &homes[position]);
+        position++;
         // The cache only proposes a shape. Check each actual tag and name;
         // optional fields and hash collisions can change the projection.
         if (expected && expected->type->type_id == get_type_id(value) &&

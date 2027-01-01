@@ -36,6 +36,7 @@ struct MeshRayHit {
     size_t triangle = 0;
     double distance = 0.0;
     double normal[3] = {};
+    double weights[3] = {};  // in triangle corner order
 };
 
 // Expand triangles in source order. The faces buffer holds material slots

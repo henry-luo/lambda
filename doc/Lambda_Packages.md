@@ -2460,6 +2460,136 @@ imported mesh while preserving its ability to receive shadows. Omitting the
 option leaves the meshes' existing flags unchanged. Asset loading constructs a
 scene value under S12.1.1v5; rendering crosses the D9.5.6v2 host boundary.
 
+### Static USD interchange
+
+Scene3D is a format-independent authoring language under **D10.1.11v2**.
+Use the same polygon or analytic geometry for direct rendering and file
+exchange. A file adapter supplies the declaration and records its origin.
+For example, the quad below has one face and four texture coordinates.
+Preparation for Radiant produces two triangles. The USDA export keeps the quad.
+
+```lambda
+import usd: lambda.scene.usd
+import stage: lambda.scene.stage
+
+let panel=<mesh name:"Panel",
+    positions:[[0,0,0],[2,0,0],[2,1,0],[0,1,0]],faces:[[0,1,2,3]],
+    uvs:[[0,0],[1,0],[1,1],[0,1]]>
+let layer=usd.from_scene(panel)^
+let composed=stage.compose(layer)^
+let projected=stage.project(composed)^;
+[projected.geometry[0].faces, format(layer,'usda')^]
+```
+
+For seams, pass `uvIndices` with one index per corner. Use `uvDomain` to
+override the default domain. Supported domains are `'vertex'`, `'corner'`,
+`'face'` and `'mesh'`. The same rules apply to the `normal`, `color` and
+`uv1` prefixes. Retain `projected.editable` for the editable fields in world
+space and `projected.geometry` for generated face and corner mappings.
+Use `projected.scene` to render or `projected.group` to place the asset.
+A framing camera added by the viewer stays out of the source document.
+
+For an existing file, keep its document through the edit. This example
+writes a local visibility override while preserving the referenced asset.
+
+```lambda
+import usd: lambda.scene.usd
+import stage: lambda.scene.stage
+
+let s=usd.read_stage("test/scene3d/assets/usd/shot.usda")^
+let revised=stage.change_fields(s,s.document.root,"/Hall/Door",{visible:true})^
+let bytes=usd.encode(revised,'usdz')^
+let reopened=usd.read_stage(bytes)^;
+stage.explain(reopened,"/Hall/Door","visible")^.key
+```
+
+| Operation | Behavior |
+|---|---|
+| `input(path,'usda')`, `parse(bytes,'usdz')` | Read a layer or archive without following external references. `format` and `output` write a parsed document or supported Scene3D element. |
+| `usd.read_stage(source, options)` | Acquire layers and relative assets and compose them. Set `payloads:false` to skip payload arcs. Set `variants:{'/Desk':{style:"B"}}` to select a variant. |
+| `stage.compose(document, options)` | Resolve supplied snapshots, including a `<stage>` of named layers. Use `stage.document` to inspect a catalog before composing it. |
+| `stage.project(s, options)` | Select an authored camera by absolute path or set `camera:'frame'`. Use `cage:true` for a subdivision control cage. Request `physics:true` to include [physics descriptions](Lambda_Physics.md#static-usd-physics). |
+| `stage.change_fields(s, target, path, change)` | Return a new document under S9.1.2. Pass a layer key to edit that source or `null` to create a stronger session. Supply local transform components for source edits. |
+| `usd.encode(doc,'usda',{layer:key})` | Save one layer. The root is the default. For a session, use `key=doc.session`. |
+| `usd.encode(doc,'usdz')` | Package retained layers and resources with the original root first. A session is separate from the root composition. Use `stage.flatten(stage.compose(doc)^)^` for a selected static snapshot. |
+| `scene.load(path)` | Load a visual group using the ordinary `lambda.scene` API. Use the stage API to retain editable sources. |
+
+Fresh scenes use metres and Y up. A multi-root `<scene>` receives a common
+`World` root for references. A `<layer>` uses authored coordinates with
+USD defaults of centimetres and Y up. Specify `units:'m'` for metres.
+A custom application field requires a [shared binding profile](../vibe/Lambda_Design_Scene_USD_Mapping.md#custom-fields-with-a-shared-schema).
+For a new textured package supply named bytes through
+`{resources:{'grid.png':pixels}}`. The formatter performs no file acquisition.
+
+The [capability matrix](../vibe/impl/Lambda_Impl_Scene_USD.md#capability-matrix)
+covers the supported USDA and text-layer USDZ subset. Binary Crate layers
+cannot be composed. Animation evaluation is deferred. For working examples
+see [authored scenes](../test/lambda/scene3d/usd_authoring.ls) and
+[import and simulation](../test/lambda/scene3d/usd_static.ls).
+
+### NURBS modeling
+
+Use `lambda.scene.nurbs` to keep an editable curve or surface and derive
+ordinary Scene3D buffers for Radiant. Edits return new geometry values
+(S9.1.2, S12.1.1v5). Pass the prepared scene to the renderer (D9.5.6v2).
+Keep the original geometry for saving, editing and generating other meshes.
+
+```lambda
+import s: lambda.scene
+import n: lambda.scene.nurbs
+
+let roof = n.patch({id:"Canopy",uVertexCount:3,vVertexCount:2,uOrder:3,vOrder:2,
+    uKnots:[0,0,0,1,1,1],vKnots:[0,0,1,1],
+    points:[[-2,0,1],[-2,0,-1],[0,2,1],[0,2,-1],[2,0,1],[2,0,-1]]})^
+let stage = s.scene([s.camera({id:"eye",position:[3,4,6]}),
+    s.mesh(roof,s.material('basic',{color:"#39bcb2",side:'double'}))^],{camera:"eye"})
+let prepared = s.prepare(stage,n.recipes[1])^
+prepared.scene
+```
+
+Use `s.prepare` for inline geometry and shared IDs. It returns a `scene`
+and a `mappings` array with source IDs, child paths and parameter pairs.
+`s.normalize(stage)^` returns just the scene at default quality.
+`format(prepared.scene,'glb')^` bakes the polygon model.
+
+| Operation | Usage |
+|---|---|
+| Make a curve set | `n.curves({id:"Rim",curveVertexCounts:[3],order:[3],knots:[0,0,0,1,1,1],points:[[1,0,0],[1,1,0],[0,1,0]],pointWeights:[1,sqrt(0.5),1]})^`. Use `s.line_segments` for display. |
+| Evaluate | `n.evaluate(roof,{u:0.5,v:0.5})^` returns position, derivatives, normal and trim membership. Use `{curve:0,t:0.5}` for a curve. |
+| Modify | `n.update(roof,{field:'point',index:2,value:[0,3,1]})^`. Other fields are `weight`, `knots`, `uKnots`, `vKnots`, `trimCurve:knots` and `trim` (one homogeneous trim point). Indices start at zero. |
+| Refine | `n.insert_knot(roof,'u',0.5)^` preserves the shape. Other directions are `'v'` and `'t'` with an optional fourth argument for the curve index. |
+| Trim | `n.trim(roof,loops)^` accepts arrays of UV pairs. Provide the outer polygon and each hole, without repeating the first vertex. An empty array clears trims. |
+| Sample | `n.tessellate(roof,{tolerance:0.01,angle:0.2,depth:10})^` returns a buffer in `.geometry`, parameters, counts and sampled errors. Tolerance is in object units and angle is in radians for patch normals. |
+| Pick | `n.hit(result,ray,world)^` uses the displayed triangles. The optional world matrix transforms the object. `n.snap(roof,result,local_ray)^` refines the hit on the source patch, returning null for a miss or failure to converge. Use a result from the same revision. |
+| Generate LODs | `n.levels(roof,"finish",n.recipes,[0,9,18])^` returns a Scene3D LOD node. Define a material with ID `finish`. All three levels are resident. Distances are illustrative. |
+| Make a collider | `n.collision(roof,"hull",{tolerance:0.02})^` returns a mesh collision resource. Place it under `resources` outside the LOD node and reference it from a fixed mesh collider with `geometry:"hull"`. |
+| Exchange | `n.encode(roof,'usda')^` returns text and `n.encode(roof,'usdz')^` returns bytes. Reopen with `n.read(path,'usdz')^` or pass binary data. Both functions default to Mark. `s.load(path)^` loads a drawable from a `.usda` or `.usdz` path. |
+
+The control net uses index `u * vVertexCount + v`. Each knot vector has
+control count plus order entries. Orders run from 2 to 16. Weights must
+be positive and default to one. Supply both patch ranges or omit both.
+The kernel limits controls and output vertices to 262,144 each. Subdivision
+uses sampled error, with an error result on exhausted budgets.
+
+**Editor.** Run `./lambda.exe view test/demo/scene3d/nurbs.ls` or open a
+supported file with `./lambda.exe view model.usdz`. Drag a handle, change its
+coordinates or weight, insert a knot, or cut a rectangular opening. Clicking
+the surface reports its parameters. L0 is the finest preview. The editor
+accepts up to 1,024 control points. Its LOD cache belongs to the current
+revision. Undo and redo store analytic values (S12.1.5v2).
+
+The demo saves to `canopy.mark`, `canopy.usda`, `canopy.usdz` or
+`canopy.glb`. Direct file viewing appends `.edited` and the chosen extension
+to the input path. Reopening selects the corresponding saved copy. Bake GLB
+exports the displayed patch resolution without control handles.
+
+**Standalone `lambda.scene.nurbs` exchange profile.** One static `NurbsPatch` or `NurbsCurves` definition
+in USDA 1.0, optionally packaged as the only stored, aligned layer in USDZ.
+The codec retains supported basis data, points, weights, patch forms, trims,
+`metersPerUnit` and `upAxis`. Coordinates stay in authored units and axes.
+Unsupported properties, composed stages, multiple members and USDC are
+outside this profile. See the [working design](../vibe/radiant/Radiant_Design_Scene3D_NURBS.md).
+
 ### Blender scene authoring
 
 Import `lambda.scene.blender` to build an editable, headless scene with Lambda
