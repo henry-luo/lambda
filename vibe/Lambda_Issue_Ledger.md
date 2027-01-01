@@ -4128,3 +4128,21 @@ same limitation. Homer Human works around it by partitioning the triangles
 into smaller animated draws with cropped texture tiles, then binding them
 to the first part's skeleton. All four pass headless playback and level
 switching via `./homer_human.sh hsr0040 test` and the other three scan IDs.
+
+## Layout allocations after rejecting an imported hairstyle module — 2027-01-02
+
+At 5c513739c the headless viewer reports E100 in an imported module. In a temporary copy of Homer Design's
+`tools/hair_studio.ls`, name the local `shot` in `lens` and its uses
+`view`. Rejection of this reserved word leaves 137 layout allocations
+(7,598 bytes) at shutdown. Using `shot` avoids the report.
+
+## Multi-mesh local GLB above 64 MiB rejected — 2027-01-02
+
+At 5c513739c the headless Homer Design viewer reports input error 407
+for the 84,809,508-byte buffer of the static swept ponytail. LI-162's
+streaming route requires a single node, mesh, primitive and at most one
+material. This hairstyle uses separate surfaces and fibre ribbons with
+two materials. To reproduce, build a temporary copy with `packed=False`
+in both calls to `add` in `design/swept-ponytail/build.py` and open
+the study. Splitting the strip draws for 16-bit indices and packing
+vertex attributes lets the original geometry and maps load.

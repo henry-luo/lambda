@@ -20,6 +20,21 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-397"></a>
+
+### RI-397 — Texture decoding fails on reopening a large hairstyle with STATS
+
+**Open, 2027-01-02 (D9.1.3v2).** On macOS at Lambda 5c513739c
+and Radiant 8c405c0, build Homer Design’s swept ponytail and the Emerald
+portrait. Create `design/temp/swept-ponytail` and run
+`MEMTRACK_MODE=STATS LAMBDA_HEADLESS_GLFW_WINDOW=1 ./homer_design.sh swept-ponytail --headless --event-file tests/swept-ponytail.json`.
+The first 59 assertions pass. Reopening the same study via the gallery
+should render the original profile. Instead `surface.cpp` reports an
+unsupported data URI image, projection fails texture acquisition and the
+last scene capture fails. The same files load on both visits with
+`MEMTRACK_MODE=OFF` (the release default). Suspected memory pressure
+during decode is unconfirmed. This workaround unblocks Homer.
+
 <a id="ri-396"></a>
 
 ### RI-396 — Layout allocations remain live after a document fails to parse
