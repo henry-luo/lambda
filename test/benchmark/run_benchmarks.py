@@ -7,7 +7,7 @@ Consolidates: run_all_benchmarks.py, run_all_benchmarks_v3.py, run_js_benchmarks
               rerun_mir_ljs.py, temp/rerun_synced_benchmarks.py
 
 Modes:
-  time      Measure execution time (default)
+  time      Measure execution time and process peak RSS together (default)
   memory    Measure peak resident set size (RSS)
   mir-vs-c  Compare MIR Direct vs native C2MIR reference ports
 
@@ -35,8 +35,8 @@ import os
 import platform
 import re
 import shlex
-import signal
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -52,6 +52,7 @@ os.chdir(PROJECT_ROOT)
 
 # Port coverage and invocation live with their own standalone runners so the
 # correctness scripts and this timing runner cannot drift apart.
+from benchmark_process import RSS_SOURCE, measure_process
 import run_c2mir_benchmarks as c2mir_ports  # noqa: E402
 import run_go_benchmarks as go_ports  # noqa: E402
 import run_julia_benchmarks as julia_ports  # noqa: E402
@@ -89,8 +90,6 @@ TIMING_RE = re.compile(r"__TIMING__:([\d.]+(?:e[+-]?\d+)?)")
 TIME_JSON_PATH = "test/benchmark/benchmark_results_v3.json"
 MEMORY_JSON_PATH = "test/benchmark/memory_results.json"
 MIR_VS_C_CSV_PATH = "temp/mir_vs_c_bench.csv"
-
-IS_MACOS = platform.system() == "Darwin"
 
 ALL_ENGINES = ["mir", "c2mir", "go", "lambdajs", "quickjs", "nodejs", "python", "julia", "java", "erlang"]
 
@@ -341,6 +340,10 @@ AWFY_PY_CLASSNAME = {
 # Utility helpers
 # ============================================================
 
+def reports_failure(stdout):
+    return re.search(r"\bFAIL\b", stdout) is not None
+
+
 def parse_timing(stdout, strict=False):
     """Extract __TIMING__:NNN from stdout, return ms or None."""
     if strict:
@@ -548,6 +551,9 @@ def build_run_metadata(mode, engines, num_runs, timeout_s, results_output, fresh
     return {
         "schema_version": 2,
         "mode": mode,
+        "peak_rss_source": RSS_SOURCE,
+        "peak_rss_unit": "bytes",
+        "js_execution_backend": os.environ.get("JS_EXEC_BACKEND"),
         "started_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "command": " ".join(sys.argv),
         "engines": engines,
@@ -619,8 +625,23 @@ def remove_noncanonical_result_rows(results):
 def record_status(results, suite, name, engine, status, detail=None):
     row = results[suite][name]
     row.setdefault("_status", {})[engine] = status
+    # A partial rerun must never pair a new failure with an old peak or old samples.
     if detail:
         row.setdefault("_status_detail", {})[engine] = detail
+    else:
+        row.get("_status_detail", {}).pop(engine, None)
+    peaks = row.setdefault("_peak_rss_bytes", {})
+    peaks.pop(engine, None)
+    if status in ("ok", "partial_ok", "wall_fallback") and isinstance(detail, dict):
+        peak = median_peak(detail)
+        if peak:
+            peaks[engine] = peak
+
+
+def median_peak(detail):
+    values = [sample["peak_rss_bytes"] for sample in detail.get("samples", [])
+              if sample["status"] in ("ok", "wall_fallback") and sample.get("peak_rss_bytes")]
+    return statistics.median(values) if values else None
 
 
 # Two measurement sets share one process launch wherever they can.
@@ -661,24 +682,26 @@ def record_time_result(results, row, suite, name, engine, wall_ms, exec_ms, ok, 
 def lambda_run_cmd(script_path, tier):
     # LAMBDA_TIER is the pre-2026-10-03 name, still read by archived binaries
     prefix = f"LAMBDA_EXEC_BACKEND={tier} LAMBDA_TIER={tier} " if tier else ""
-    return f"{prefix}{LAMBDA_EXE} run {script_path}"
+    return prefix + shlex.join([LAMBDA_EXE, "run", script_path])
 
 
 # LambdaJS set 1 pins MIR; set 2 times the configured default end to end.
-# D8.4.2 makes MVP MIR the unset default; explicit AST/AUTO overrides remain.
+# The standard default is AUTO under D8.4.2 and D8.4.5.
 def lambdajs_run_cmd(script_path, backend):
     # JS_EXECUTION_BACKEND is the pre-2026-10-03 name, still read by archived binaries
     prefix = (f"JS_EXEC_BACKEND={backend} JS_EXECUTION_BACKEND={backend} "
               if backend else "")
-    return f"{prefix}{LAMBDA_EXE} js {shlex.quote(expand_benchmark_js(script_path))}"
+    return prefix + shlex.join([LAMBDA_EXE, "js", expand_benchmark_js(script_path)])
 
 
-def time_lambdajs(results, row, suite, name, script_path, num_runs, timeout_s):
+def time_lambdajs(results, row, suite, name, script_path, num_runs, timeout_s, memory_only):
     print(f"  LambdaJS ", end="", flush=True)
     w, e, ok, status, detail = time_run_benchmark(
         lambdajs_run_cmd(script_path, "mir"), num_runs, timeout_s)
     record_time_result(results, row, suite, name, "lambdajs", w, e, ok, status, detail)
     print(f" {fmt_ms(e if e is not None else w)}")
+    if memory_only:
+        return
     print(f"  LJS default ", end="", flush=True)
     aw, ae, aok, astatus, adetail = time_run_benchmark(
         lambdajs_run_cmd(script_path, None), num_runs, timeout_s)
@@ -948,48 +971,38 @@ def list_benchmarks():
 # TIME mode — execution time measurement
 # ============================================================
 
-def time_run_once(cmd, timeout_s):
-    """Run cmd once using process groups for reliable timeout kill.
-    Returns (wall_ms, exec_ms_or_None, success, status)."""
-    start = time.perf_counter_ns()
+def time_run_once(cmd, timeout_s, timer=parse_timing, cwd=None):
+    """Measure a single engine process, retaining failed observations for diagnostics."""
+    # Native ports provide shlex-quoted argv. Apply Lambda's tier assignments
+    # before exec so the PID we reap belongs to the benchmark on every platform.
+    argv = shlex.split(cmd)
+    env = os.environ.copy()
+    while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]):
+        key, value = argv.pop(0).split("=", 1)
+        env[key] = value
     try:
-        proc = subprocess.Popen(
-            cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, preexec_fn=os.setsid)
-        try:
-            stdout, stderr = proc.communicate(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-            proc.wait()
-            return (timeout_s * 1000, None, False, "timeout")
-        end = time.perf_counter_ns()
-        wall_ms = (end - start) / 1_000_000
-        if proc.returncode != 0:
-            return (wall_ms, None, False, f"exit_{proc.returncode}")
-        # Exit code 0 does not mean the benchmark computed the right answer.
-        # These workloads verify themselves and print a FAIL marker when they
-        # do not, but the runner used to record any zero-exit process as "ok" --
-        # which is how a wrong result on the auto tier (awfy/json returning a
-        # number instead of the parsed object) was recorded as a 0.058ms cell
-        # and read as a 40x speedup rather than a bug. Timing a failure path is
-        # worse than having no timing, so it is reported, not measured.
-        if re.search(r"\bFAIL\b", stdout):
-            return (wall_ms, None, False, "wrong_output")
-        exec_ms = parse_timing(stdout)
-        status = "ok" if exec_ms is not None else "wall_fallback"
-        return (wall_ms, exec_ms, True, status)
-    except Exception:
-        return (0, None, False, "exception")
+        proc = measure_process(argv, timeout_s, env=env, cwd=cwd)
+    except (OSError, UnicodeError):
+        return 0, None, False, "exception", None
+    wall, peak = proc.wall_ms, proc.peak_rss_bytes
+    if proc.timed_out:
+        return wall, None, False, "timeout", peak
+    if proc.returncode:
+        return wall, None, False, f"exit_{proc.returncode}", peak
+    if reports_failure(proc.stdout):
+        return wall, None, False, "wrong_output", peak
+    exec_ms = timer(proc.stdout)
+    return wall, exec_ms, True, "ok" if exec_ms is not None else "wall_fallback", peak
 
 
-def time_run_benchmark(cmd, num_runs, timeout_s):
+def time_run_benchmark(cmd, num_runs, timeout_s, timer=parse_timing, cwd=None):
     """Run cmd N times, return (median_wall_ms, median_exec_ms_or_None, success, status, detail)."""
     walls, execs = [], []
     ok = False
     status_counts = {}
     samples = []
     for run_index in range(num_runs):
-        w, e, success, status = time_run_once(cmd, timeout_s)
+        w, e, success, status, peak = time_run_once(cmd, timeout_s, timer, cwd)
         status_counts[status] = status_counts.get(status, 0) + 1
         # Preserve every observed value, including failures, so a report can
         # show its range instead of turning a median into an unauditable claim.
@@ -997,6 +1010,7 @@ def time_run_benchmark(cmd, num_runs, timeout_s):
             "run": run_index + 1,
             "wall_ms": w,
             "exec_ms": e,
+            "peak_rss_bytes": peak,
             "status": status,
         })
         if success:
@@ -1039,57 +1053,21 @@ def awfy_node_iterations(bench_name):
     return outer, inner
 
 
-def time_run_awfy_python(bench_name, num_runs, timeout_s):
-    """Run AWFY Python benchmark via harness. Returns (wall_ms, exec_ms, success)."""
+AWFY_PY_DIR = "test/benchmark/awfy/python"
+
+
+def awfy_python_cmd(bench_name):
     num_iter, inner = awfy_node_iterations(bench_name)
-    py_dir = "test/benchmark/awfy/python"
     class_name = AWFY_PY_CLASSNAME.get(bench_name, bench_name.capitalize())
-    cmd = f"cd {py_dir} && {PYTHON_EXE} harness.py {class_name} {num_iter} {inner}"
-    walls, execs = [], []
-    ok = False
-    status_counts = {}
-    for _ in range(num_runs):
-        start = time.perf_counter_ns()
-        try:
-            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            status_counts["timeout"] = status_counts.get("timeout", 0) + 1
-            print("T", end="", flush=True)
-            continue
-        end = time.perf_counter_ns()
-        wall_ms = (end - start) / 1_000_000
-        if r.returncode != 0:
-            status = f"exit_{r.returncode}"
-            status_counts[status] = status_counts.get(status, 0) + 1
-            print("X", end="", flush=True)
-            continue
-        ok = True
-        walls.append(wall_ms)
-        run_total_us = 0
-        for line in r.stdout.strip().split("\n"):
-            m2 = re.search(r"runtime:\s*(\d+)us", line)
-            if m2:
-                run_total_us += float(m2.group(1))
-        if run_total_us > 0:
-            execs.append(run_total_us / 1000.0)
-        t = parse_timing(r.stdout)
-        if t is not None and not execs:
-            execs.append(t)
-        status = "ok" if execs else "wall_fallback"
-        status_counts[status] = status_counts.get(status, 0) + 1
-        print(".", end="", flush=True)
-    detail = {"status_counts": status_counts}
-    if not ok:
-        status = max(status_counts, key=status_counts.get) if status_counts else "failed"
-        return (None, None, False, status, detail)
-    walls.sort()
-    execs.sort()
-    status = "ok" if execs else "wall_fallback"
-    return (walls[len(walls) // 2],
-            execs[len(execs) // 2] if execs else None,
-            True,
-            status,
-            detail)
+    return f"{PYTHON_EXE} harness.py {class_name} {num_iter} {inner}"
+
+
+def time_run_awfy_python(bench_name, num_runs, timeout_s):
+    def timer(stdout):
+        total = sum(int(us) for us in re.findall(r"runtime:\s*(\d+)us", stdout))
+        return total / 1000.0 if total > 0 else parse_timing(stdout)
+
+    return time_run_benchmark(awfy_python_cmd(bench_name), num_runs, timeout_s, timer, AWFY_PY_DIR)
 
 
 def c2mir_command(suite, name):
@@ -1126,15 +1104,19 @@ def reference_port_command(engine, suite, name):
     return commands[engine](suite, name)
 
 
+def record_unavailable(results, row, suite, name, engine, status):
+    # Both timers disappear when an engine cannot launch on a partial rerun.
+    record_time_result(results, row, suite, name, engine, None, None, False,
+                       status, e2e_engine=f"{engine}_e2e")
+
+
 def run_native_engine(engine, suite, name, num_runs, timeout_s, results, row):
     """Time a standalone reference port for a benchmark row."""
     label = ENGINE_LABELS.get(engine, engine)
     print(f"  {label:<8} ", end="", flush=True)
     cmd, status = reference_port_command(engine, suite, name)
     if cmd is None:
-        results[suite][name][engine] = None
-        row[engine] = None
-        record_status(results, suite, name, engine, status)
+        record_unavailable(results, row, suite, name, engine, status)
         print(f" --- ({status})")
         return
     w, e, ok, status, detail = time_run_benchmark(cmd, num_runs, timeout_s)
@@ -1190,11 +1172,7 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
     timeout_s = max(timeout_s, b.get("timeout_s") or 0)
     suite = b["suite"]
     name = b["name"]
-    is_js = b["is_jetstream"]
     ls_path = b["ls_path"]
-    js_path = b["js_path"]
-    py_path = b["py_path"]
-    ref_js = b["ref_js"]
 
     if suite not in results:
         results[suite] = {}
@@ -1220,7 +1198,7 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
             # be timed and folded into the geometric mean (awfy/list: 0.012 ms while
             # printing "List: FAIL"). Record the reason instead of a meaningless time.
             record_time_result(results, row, suite, name, "mir",
-                               None, None, False, "wrong_output", wrong)
+                               None, None, False, "wrong_output", wrong, e2e_engine="mir_auto_e2e")
             print(" wrong_output (excluded)")
         else:
             w, e, ok, status, detail = time_run_benchmark(
@@ -1254,7 +1232,7 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                 wrong = WRONG_OUTPUT_ROWS.get((suite, name, "mir_typed"))
                 if wrong:
                     record_time_result(results, row, suite, name, "mir_typed",
-                                       None, None, False, "wrong_output", wrong)
+                                       None, None, False, "wrong_output", wrong, e2e_engine="mir_typed_auto_e2e")
                     print(" wrong_output (excluded)")
                 else:
                     w, e, ok, status, detail = time_run_benchmark(
@@ -1269,13 +1247,26 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                                        aw, None, aok, astatus, adetail)
                     print(f" {fmt_ms(aw)}")
 
+    run_reference_engines(b, engines, num_runs, timeout_s, results, row)
+    return row
+
+
+def run_reference_engines(b, engines, num_runs, timeout_s, results, row, memory_only=False):
+    """Use identical native launchers and JS wrappers for both sets of measurements."""
+    suite, name = b["suite"], b["name"]
+    is_js = b["is_jetstream"]
+    ls_path = b["ls_path"]
+    js_path = b["js_path"]
+    py_path = b["py_path"]
+    ref_js = b["ref_js"]
+
     # --- Standalone reference ports ---
     # `lambda.exe run --c2mir` was removed from the CLI, so the C2MIR column now
     # measures the native C ports through MIR's own C frontend (mac-deps/mir/c2m).
     for native_engine in ("c2mir", "go", "julia", "java", "erlang"):
         if native_engine in engines and ls_path:
             run_native_engine(native_engine, suite, name, num_runs, timeout_s, results, row)
-            if native_engine == "c2mir":
+            if native_engine == "c2mir" and not memory_only:
                 time_c2mir_lambda_vm(suite, name, ls_path, num_runs, timeout_s, results, row)
 
     if not is_js:
@@ -1285,11 +1276,9 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
         # --- LambdaJS ---
         if "lambdajs" in engines:
             if standalone_js and os.path.exists(standalone_js):
-                time_lambdajs(results, row, suite, name, standalone_js, num_runs, timeout_s)
+                time_lambdajs(results, row, suite, name, standalone_js, num_runs, timeout_s, memory_only)
             else:
-                results[suite][name]["lambdajs"] = None
-                row["lambdajs"] = None
-                record_status(results, suite, name, "lambdajs", "missing_file")
+                record_unavailable(results, row, suite, name, "lambdajs", "missing_file")
                 print(f"  LambdaJS  ---")
 
         # --- QuickJS ---
@@ -1302,9 +1291,7 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                                    e2e_engine="quickjs_e2e")
                 print(f" {fmt_ms(e if e is not None else w)}")
             else:
-                results[suite][name]["quickjs"] = None
-                row["quickjs"] = None
-                record_status(results, suite, name, "quickjs", "missing_file")
+                record_unavailable(results, row, suite, name, "quickjs", "missing_file")
                 print(f"  QuickJS   ---")
 
         # --- Node.js ---
@@ -1317,9 +1304,7 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                                    e2e_engine="nodejs_e2e")
                 print(f" {fmt_ms(e if e is not None else w)}")
             else:
-                results[suite][name]["nodejs"] = None
-                row["nodejs"] = None
-                record_status(results, suite, name, "nodejs", "missing_file")
+                record_unavailable(results, row, suite, name, "nodejs", "missing_file")
                 print(f"  Node.js   ---")
 
         # --- Python ---
@@ -1335,9 +1320,7 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                 record_time_result(results, row, suite, name, "python", w, e, ok, status, detail)
                 print(f" {fmt_ms(e if e is not None else w)}")
             else:
-                results[suite][name]["python"] = None
-                row["python"] = None
-                record_status(results, suite, name, "python", "missing_file")
+                record_unavailable(results, row, suite, name, "python", "missing_file")
                 print(f"  Python    ---")
     else:
         # JetStream suite
@@ -1346,16 +1329,12 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
             if ljs_js and os.path.exists(ljs_js):
                 wrapper = make_jetstream_ljs_wrapper(name, ljs_js)
                 if wrapper:
-                    time_lambdajs(results, row, suite, name, wrapper, num_runs, timeout_s)
+                    time_lambdajs(results, row, suite, name, wrapper, num_runs, timeout_s, memory_only)
                 else:
-                    results[suite][name]["lambdajs"] = None
-                    row["lambdajs"] = None
-                    record_status(results, suite, name, "lambdajs", "wrapper_unavailable")
+                    record_unavailable(results, row, suite, name, "lambdajs", "wrapper_unavailable")
                     print(f"  LambdaJS  ---")
             else:
-                results[suite][name]["lambdajs"] = None
-                row["lambdajs"] = None
-                record_status(results, suite, name, "lambdajs", "missing_file")
+                record_unavailable(results, row, suite, name, "lambdajs", "missing_file")
                 print(f"  LambdaJS  ---")
 
         if "quickjs" in engines:
@@ -1369,14 +1348,10 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                                    e2e_engine="quickjs_e2e")
                     print(f" {fmt_ms(e if e is not None else w)}")
                 else:
-                    results[suite][name]["quickjs"] = None
-                    row["quickjs"] = None
-                    record_status(results, suite, name, "quickjs", "wrapper_unavailable")
+                    record_unavailable(results, row, suite, name, "quickjs", "wrapper_unavailable")
                     print(f"  QuickJS   ---")
             else:
-                results[suite][name]["quickjs"] = None
-                row["quickjs"] = None
-                record_status(results, suite, name, "quickjs", "missing_file")
+                record_unavailable(results, row, suite, name, "quickjs", "missing_file")
                 print(f"  QuickJS   ---")
 
         if "nodejs" in engines:
@@ -1389,14 +1364,10 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                                    e2e_engine="nodejs_e2e")
                     print(f" {fmt_ms(e if e is not None else w)}")
                 else:
-                    results[suite][name]["nodejs"] = None
-                    row["nodejs"] = None
-                    record_status(results, suite, name, "nodejs", "wrapper_unavailable")
+                    record_unavailable(results, row, suite, name, "nodejs", "wrapper_unavailable")
                     print(f"  Node.js   ---")
             else:
-                results[suite][name]["nodejs"] = None
-                row["nodejs"] = None
-                record_status(results, suite, name, "nodejs", "missing_file")
+                record_unavailable(results, row, suite, name, "nodejs", "missing_file")
                 print(f"  Node.js   ---")
 
         if "python" in engines:
@@ -1406,12 +1377,8 @@ def time_run_single(b, engines, num_runs, timeout_s, results, include_typed=Fals
                 record_time_result(results, row, suite, name, "python", w, e, ok, status, detail)
                 print(f" {fmt_ms(e if e is not None else w)}")
             else:
-                results[suite][name]["python"] = None
-                row["python"] = None
-                record_status(results, suite, name, "python", "missing_file")
+                record_unavailable(results, row, suite, name, "python", "missing_file")
                 print(f"  Python    ---")
-
-    return row
 
 
 def suite_cooldown(seconds, finished_suite):
@@ -1492,6 +1459,23 @@ def run_time_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_path
             line += f" {fmt_ms(val):>8s}"
         print(line)
 
+    print("\nPEAK RSS SUMMARY (median per process, MiB)")
+    columns = list(display_engines)
+    if "mir" in engines:
+        columns.append("mir_auto_e2e")
+        if include_typed:
+            columns.append("mir_typed_auto_e2e")
+    if "lambdajs" in engines:
+        columns.append("lambdajs_e2e")
+    labels = dict(ENGINE_LABELS, mir_auto_e2e="MIR-U auto", mir_typed_auto_e2e="MIR-T auto",
+                  lambdajs_e2e="LJS default")
+    print(f"  {'Suite/Bench':24s}" + "".join(f" {labels[key]:>11s}" for key in columns))
+    for suite, name, row in summary:
+        peaks = results[suite][name].get("_peak_rss_bytes", {})
+        cells = [f"{peaks[key] / (1 << 20):.2f}" if key in peaks and key in row else "---"
+                 for key in columns]
+        print(f"  {suite + '/' + name:24s}" + "".join(f" {cell:>11s}" for cell in cells))
+
     print(f"\nDone! {len(summary)} benchmarks completed.")
 
 
@@ -1499,63 +1483,18 @@ def run_time_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_path
 # MEMORY mode — peak RSS measurement
 # ============================================================
 
-def parse_peak_rss_bytes(stderr_text):
-    """Parse peak RSS from /usr/bin/time output. Returns bytes or None."""
-    if IS_MACOS:
-        m = re.search(r"(\d+)\s+maximum resident set size", stderr_text)
-        if m:
-            return int(m.group(1))
-    else:
-        m = re.search(r"Maximum resident set size.*?:\s*(\d+)", stderr_text)
-        if m:
-            return int(m.group(1)) * 1024
-    return None
-
-
-def mem_measure_once(cmd, timeout_s):
-    """Run a command and measure its peak RSS. Returns (peak_rss_bytes, success)."""
-    timed_cmd = f"/usr/bin/time -l {cmd}" if IS_MACOS else f"/usr/bin/time -v {cmd}"
-    try:
-        r = subprocess.run(timed_cmd, shell=True, capture_output=True, text=True, timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        return (None, False)
-    if r.returncode != 0:
-        return (None, False)
-    peak = parse_peak_rss_bytes(r.stderr)
-    return (peak, peak is not None)
-
-
-def mem_measure_n(cmd, num_runs, timeout_s):
-    """Run N times, return (median_peak_rss_bytes, success)."""
-    measurements = []
-    for _ in range(num_runs):
-        peak, ok = mem_measure_once(cmd, timeout_s)
-        if ok and peak is not None:
-            measurements.append(peak)
-        print(".", end="", flush=True)
-    if not measurements:
-        return (None, False)
-    measurements.sort()
-    return (measurements[len(measurements) // 2], True)
-
-
-def mem_make_awfy_python_cmd(bench_name):
-    """Build the AWFY Python command with the same workload as Node."""
-    num_iter, inner = awfy_node_iterations(bench_name)
-    py_dir = "test/benchmark/awfy/python"
-    class_name = AWFY_PY_CLASSNAME.get(bench_name, bench_name.capitalize())
-    return f"cd {py_dir} && {PYTHON_EXE} harness.py {class_name} {num_iter} {inner}"
+def mem_measure_n(cmd, num_runs, timeout_s, cwd=None):
+    *_, detail = time_run_benchmark(cmd, num_runs, timeout_s, cwd=cwd)
+    peak = median_peak(detail)
+    return peak, peak is not None
 
 
 def mem_run_single(b, engines, num_runs, timeout_s, results, include_typed=False):
     """Run one benchmark across selected engines in MEMORY mode. Updates results dict."""
     suite = b["suite"]
     name = b["name"]
-    is_js = b["is_jetstream"]
+    timeout_s = max(timeout_s, b.get("timeout_s") or 0)
     ls_path = b["ls_path"]
-    js_path = b["js_path"]
-    py_path = b["py_path"]
-    ref_js = b["ref_js"]
 
     if suite not in results:
         results[suite] = {}
@@ -1570,7 +1509,7 @@ def mem_run_single(b, engines, num_runs, timeout_s, results, include_typed=False
 
         def measure_mir_variant(key, label, script_path):
             print(f"  {label:<8}", end="", flush=True)
-            peak, ok = mem_measure_n(f"{LAMBDA_EXE} run {script_path}", num_runs, timeout_s)
+            peak, ok = mem_measure_n(lambda_run_cmd(script_path, None), num_runs, timeout_s)
             results[suite][name][key] = peak
             row[key] = peak
             print(f" peak={fmt_mem(peak)}" if ok else " failed")
@@ -1588,130 +1527,13 @@ def mem_run_single(b, engines, num_runs, timeout_s, results, include_typed=False
         else:
             measure_mir_variant("mir", "MIR", ls_path)
 
-    # --- Native reference ports ---
-    # These peaks include the toolchain's own footprint (c2m holds the C
-    # frontend and MIR generator in-process; a Go binary carries its runtime and
-    # GC heap; Julia includes its compiler and warmup), so these process peaks
-    # bound Lambda's RSS only loosely.
-    for native_engine in ("c2mir", "go", "julia", "java", "erlang"):
-        if native_engine not in engines or not ls_path:
-            continue
-        label = ENGINE_LABELS.get(native_engine, native_engine)
-        print(f"  {label:<8} ", end="", flush=True)
-        cmd, status = reference_port_command(native_engine, suite, name)
-        if cmd is None:
-            results[suite][name][native_engine] = None
-            row[native_engine] = None
-            print(f" --- ({status})")
-            continue
-        peak, ok = mem_measure_n(cmd, num_runs, timeout_s)
-        results[suite][name][native_engine] = peak
-        row[native_engine] = peak
-        print(f" peak={fmt_mem(peak)}" if ok else " failed")
-
-    if not is_js:
-        bundle_path = js_path.replace("2.js", "2_bundle.js") if js_path else None
-        standalone_js = bundle_path if (suite == "awfy" and bundle_path and os.path.exists(bundle_path)) else js_path
-
-        # --- LambdaJS ---
-        if "lambdajs" in engines:
-            if standalone_js and os.path.exists(standalone_js):
-                print(f"  LambdaJS ", end="", flush=True)
-                peak, ok = mem_measure_n(lambdajs_run_cmd(standalone_js, "mir"), num_runs, timeout_s)
-                results[suite][name]["lambdajs"] = peak
-                row["lambdajs"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            else:
-                results[suite][name]["lambdajs"] = None
-                row["lambdajs"] = None
-                print(f"  LambdaJS  ---")
-
-        # --- QuickJS ---
-        if "quickjs" in engines:
-            if standalone_js and os.path.exists(standalone_js):
-                print(f"  QuickJS  ", end="", flush=True)
-                wrapper = make_qjs_wrapper(standalone_js)
-                peak, ok = mem_measure_n(qjs_run_cmd(wrapper), num_runs, timeout_s)
-                results[suite][name]["quickjs"] = peak
-                row["quickjs"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            else:
-                results[suite][name]["quickjs"] = None
-                row["quickjs"] = None
-                print(f"  QuickJS   ---")
-
-        # --- Node.js ---
-        if "nodejs" in engines:
-            # Use the checked-in AWFY bundle when the optional reference tree is
-            # absent; it contains the same official workload without require().
-            node_js = standalone_js if suite == "awfy" and standalone_js and os.path.exists(standalone_js) else js_path
-            if node_js and os.path.exists(node_js):
-                print(f"  Node.js  ", end="", flush=True)
-                peak, ok = mem_measure_n(f"{NODE_EXE} {node_js}", num_runs, timeout_s)
-                results[suite][name]["nodejs"] = peak
-                row["nodejs"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            else:
-                results[suite][name]["nodejs"] = None
-                row["nodejs"] = None
-                print(f"  Node.js   ---")
-
-        # --- Python ---
-        if "python" in engines:
-            if suite == "awfy":
-                print(f"  Python   ", end="", flush=True)
-                cmd = mem_make_awfy_python_cmd(name)
-                peak, ok = mem_measure_n(cmd, num_runs, timeout_s)
-                results[suite][name]["python"] = peak
-                row["python"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            elif py_path and os.path.exists(py_path):
-                print(f"  Python   ", end="", flush=True)
-                peak, ok = mem_measure_n(f"{PYTHON_EXE} {py_path}", num_runs, timeout_s)
-                results[suite][name]["python"] = peak
-                row["python"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            else:
-                results[suite][name]["python"] = None
-                row["python"] = None
-                print(f"  Python    ---")
-    else:
-        # JetStream suite
-        if "lambdajs" in engines:
-            results[suite][name]["lambdajs"] = None
-            row["lambdajs"] = None
-            print(f"  LambdaJS  ---")
-
-        if "quickjs" in engines:
-            results[suite][name]["quickjs"] = None
-            row["quickjs"] = None
-            print(f"  QuickJS   ---")
-
-        if "nodejs" in engines:
-            if ref_js and os.path.exists(ref_js):
-                print(f"  Node.js  ", end="", flush=True)
-                wrapper = make_jetstream_node_wrapper(name, ref_js)
-                peak, ok = mem_measure_n(f"{NODE_EXE} {wrapper}", num_runs, timeout_s)
-                results[suite][name]["nodejs"] = peak
-                row["nodejs"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            else:
-                results[suite][name]["nodejs"] = None
-                row["nodejs"] = None
-                print(f"  Node.js   ---")
-
-        if "python" in engines:
-            if py_path and os.path.exists(py_path):
-                print(f"  Python   ", end="", flush=True)
-                peak, ok = mem_measure_n(f"{PYTHON_EXE} {py_path}", num_runs, timeout_s)
-                results[suite][name]["python"] = peak
-                row["python"] = peak
-                print(f" peak={fmt_mem(peak)}" if ok else " failed")
-            else:
-                results[suite][name]["python"] = None
-                row["python"] = None
-                print(f"  Python    ---")
-
+    # Keep one lane per reference engine, including forced MIR for LambdaJS.
+    measured = {suite: {name: {}}}
+    run_reference_engines(b, engines, num_runs, timeout_s, measured, {}, memory_only=True)
+    peaks = measured[suite][name].get("_peak_rss_bytes", {})
+    for engine in engines:
+        if engine != "mir":
+            row[engine] = results[suite][name][engine] = peaks.get(engine)
     return row
 
 
@@ -1808,7 +1630,7 @@ def run_memory_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_pa
             continue
         vals_sorted = sorted(vals)
         avg = sum(vals) / len(vals)
-        median = vals_sorted[len(vals_sorted) // 2]
+        median = statistics.median(vals_sorted)
         mn = vals_sorted[0]
         mx = vals_sorted[-1]
         print(f"{ENGINE_LABELS[eng]:12s} {len(vals):>6d} {fmt_mem(int(avg)):>12s} {fmt_mem(median):>12s} {fmt_mem(mn):>12s} {fmt_mem(mx):>12s}")
@@ -1850,37 +1672,11 @@ def run_memory_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_pa
 # ============================================================
 
 def mirc_run_benchmark(cmd, num_runs, timeout_s):
-    """Run cmd N times, return list of wall-clock times in microseconds."""
-    times = []
-    for i in range(num_runs):
-        start = time.perf_counter_ns()
-        try:
-            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            times.append(timeout_s * 1_000_000)
-            print("T", end="", flush=True)
-            continue
-        end = time.perf_counter_ns()
-        elapsed_us = (end - start) // 1000
-        times.append(elapsed_us)
-        if r.returncode != 0 and i == 0:
-            stderr_short = r.stderr[:100].replace('\n', ' ') if r.stderr else ''
-            stdout_short = r.stdout[:100].replace('\n', ' ') if r.stdout else ''
-            print(f" [exit {r.returncode}: {stderr_short or stdout_short}]", end="", flush=True)
-            return []
-        if i == 0 and "FAIL" in (r.stdout or ""):
-            print(f" [FAIL: {r.stdout.strip()[:60]}]", end="", flush=True)
-            return []
-        print(".", end="", flush=True)
-    return times
-
-
-def med_us(times):
-    """Median of a list of microsecond times."""
-    if not times:
-        return 0
-    s = sorted(times)
-    return int(s[len(s) // 2])
+    """Return median wall time in microseconds and peak RSS for the same launches."""
+    wall, _, ok, status, detail = time_run_benchmark(cmd, num_runs, timeout_s)
+    if status not in ("ok", "wall_fallback"):
+        print(f" [{status}]", end="", flush=True)
+    return (int(wall * 1000) if ok else 0), median_peak(detail)
 
 
 def run_mirc_mode(benchmarks, num_runs, timeout_s, no_save, include_typed):
@@ -1942,6 +1738,7 @@ def run_mirc_mode(benchmarks, num_runs, timeout_s, no_save, include_typed):
     # Run the standalone C2MIR reference-port phase.  The Lambda frontend no
     # longer accepts --c2mir; benchmark C sources are compiled by MIR's own c2m.
     c2mir_results = {}  # key = (label, name) -> median_us
+    c2mir_peaks, mir_peaks = {}, {}
     for label, items in label_groups.items():
         print(f"\033[1m{label.upper()} — C2MIR ({num_runs} runs)\033[0m")
         print("-" * 80)
@@ -1955,10 +1752,10 @@ def run_mirc_mode(benchmarks, num_runs, timeout_s, no_save, include_typed):
                 c2mir_results[(label, name)] = 0
                 print(f"  SKIPPED ({status})")
                 continue
-            times = mirc_run_benchmark(cmd, num_runs, timeout_s)
-            m = med_us(times)
+            m, peak = mirc_run_benchmark(cmd, num_runs, timeout_s)
+            c2mir_peaks[(label, name)] = peak
             c2mir_results[(label, name)] = m
-            print(f"  median={fmt_us(m):>10s}")
+            print(f"  median={fmt_us(m):>10s}  peak RSS={fmt_mem(peak)}")
         print()
 
     # Run MIR Direct phase
@@ -1971,10 +1768,10 @@ def run_mirc_mode(benchmarks, num_runs, timeout_s, no_save, include_typed):
                 print(f"  {name:14s} SKIPPED")
                 continue
             print(f"  {name:14s}", end="", flush=True)
-            times = mirc_run_benchmark(f"{LAMBDA_EXE} run {script}", num_runs, timeout_s)
-            m = med_us(times)
+            m, peak = mirc_run_benchmark(lambda_run_cmd(script, None), num_runs, timeout_s)
+            mir_peaks[(label, name)] = peak
             mir_results[(label, name)] = m
-            print(f"  median={fmt_us(m):>10s}")
+            print(f"  median={fmt_us(m):>10s}  peak RSS={fmt_mem(peak)}")
         print()
 
     # Summary tables per label group
@@ -1999,7 +1796,8 @@ def run_mirc_mode(benchmarks, num_runs, timeout_s, no_save, include_typed):
                 ratio = 0
                 rs = "N/A"
             print(f"{name:14s} {category:10s} {fmt_us(c):>12s} {fmt_us(m):>12s} {rs:>8s}")
-            csv_rows.append((label, name, category, c, m, ratio))
+            csv_rows.append((label, name, category, c, m, ratio,
+                             c2mir_peaks.get((label, name)), mir_peaks.get((label, name))))
 
         if group_ratios:
             gm = geo_mean(group_ratios)
@@ -2039,9 +1837,9 @@ def run_mirc_mode(benchmarks, num_runs, timeout_s, no_save, include_typed):
         os.makedirs("temp", exist_ok=True)
         with open(MIR_VS_C_CSV_PATH, "w") as f:
             f.write(f"# MIR vs C Benchmark Results {time.strftime('%Y-%m-%d %H:%M:%S')}, runs={num_runs}\n")
-            f.write("suite,benchmark,category,c2mir_us,mir_direct_us,ratio\n")
-            for label, name, category, c, m, ratio in csv_rows:
-                f.write(f"{label},{name},{category},{c},{m},{ratio:.4f}\n")
+            f.write("suite,benchmark,category,c2mir_us,mir_direct_us,ratio,c2mir_peak_rss_bytes,mir_direct_peak_rss_bytes\n")
+            for label, name, category, c, m, ratio, cp, mp in csv_rows:
+                f.write(f"{label},{name},{category},{c},{m},{ratio:.4f},{cp or ''},{mp or ''}\n")
         print(f"\nData saved to {MIR_VS_C_CSV_PATH}")
     else:
         print(f"\n--no-save: CSV NOT written")
@@ -2059,9 +1857,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Modes:
-  time      Measure execution time across all engines (default)
-  memory    Measure peak resident set size (RSS) via /usr/bin/time
-  mir-vs-c  Compare MIR Direct vs native C2MIR ports (wall-clock μs)
+  time      Measure execution time, wall time and peak RSS (default)
+  memory    Measure peak resident set size (RSS)
+  mir-vs-c  Compare MIR Direct vs native C2MIR ports (wall-clock μs and peak RSS)
 
 Examples:
   %(prog)s                                 Run ALL time benchmarks

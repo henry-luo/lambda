@@ -9,6 +9,8 @@ import os
 import platform
 import subprocess
 
+from generate_memory_report import memory_rows, memory_tables
+
 
 PROJECT_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 os.chdir(PROJECT_ROOT)
@@ -749,6 +751,13 @@ def write_report(args, data):
         w("> Ratio < 1.0 means the engine finished the whole run faster than Node.js.")
         emit_suite_tables(w, data, e2e_engines, "nodejs_e2e")
         w()
+
+    memory = memory_tables(memory_rows(data), engines, metadata)
+    if memory:
+        w()
+        w("## Peak resident memory")
+        w()
+        lines.extend(memory)
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines) + "\n")

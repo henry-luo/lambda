@@ -351,7 +351,7 @@ LAMBDA_EXE=./test/benchmark/exe/lambda-vN-<commit> \
 
 For a causal matched-host comparison of two Lambda release binaries, use the
 interleaved runner. It alternates control/candidate order on each pair, keeps
-raw per-sample timing/status records, hashes stdout after removing only the
+raw per-sample timing, peak RSS and status records, hashes stdout after removing only the
 `__TIMING__` line, and writes the artifact under `temp/`:
 
 ```bash
@@ -367,6 +367,13 @@ gate. Both input files must already be release binaries; this runner does not
 build or replace them. A candidate/control median ratio below `1.0` is faster,
 and every pair must have matching stdout before the result can be used as a
 performance claim.
+
+The memory comparison uses only measured pairs with valid timing, matching
+output, successful oracle checks and two available peaks. Warmups and failed
+observations stay in the raw data. Check `peak_rss_pairs_valid` for coverage
+and `candidate_over_control_peak_rss_ratio` for the ratio of the two
+`median_peak_rss_bytes` values. A value below 1 means the candidate used
+less resident memory.
 
 ### Isolating the LambdaJS interpreter
 
@@ -431,9 +438,9 @@ The runner supports three benchmark modes via `-m/--mode`:
 
 | Mode | Description | Default runs | Output file |
 |------|-------------|:------------:|-------------|
-| **time** (default) | Execution time across all engines | 3 | `benchmark_results_v3.json` by default; snapshot runs use `benchmark_results_vN.json` |
-| **memory** | Peak resident set size (RSS) via `/usr/bin/time` | 1 | `memory_results.json` |
-| **mir-vs-c** | MIR Direct vs C2MIR transpiler wall-clock comparison | 3 | `temp/mir_vs_c_bench.csv` |
+| **time** (default) | Execution time, process wall time and peak RSS | 3 | `benchmark_results_v3.json` by default; snapshot runs use `benchmark_results_vN.json` |
+| **memory** | Peak resident set size (RSS) only | 1 | `memory_results.json` |
+| **mir-vs-c** | MIR Direct vs C2MIR port wall time and peak RSS | 3 | `temp/mir_vs_c_bench.csv` |
 
 ### Exploratory full run (all 6 suites × 6 engines)
 
@@ -475,6 +482,41 @@ Filters use **case-insensitive substring matching**: `-b nbody` matches `nbody` 
 
 ### Memory profiling
 
+The standard time run collects **peak resident set size (RSS)** from the same
+process as each timing sample. The overall Markdown report adds a memory
+section when those measurements exist. To inspect LambdaJS on one workload,
+run the following commands with a release binary.
+
+```bash
+JS_EXEC_BACKEND=auto python3 test/benchmark/run_benchmarks.py --typed \
+  -s larceny -b triangl -e lambdajs -n 3 --fresh --results-output temp/triangl.json
+python3 test/benchmark/generate_memory_report.py temp/triangl.json temp/triangl-memory.md
+```
+
+Each peak covers startup, compilation, execution and any output checks until
+exit. It measures process residency. It cannot isolate live heap bytes, add
+up concurrent process trees or measure the macOS physical footprint. The
+runner reaps each child with `wait4` and converts `ru_maxrss` from Linux
+KiB or macOS bytes to bytes. Other platforms still report time and leave
+memory unavailable. The runner now launches the engine directly. Allow for
+the removed shell startup cost when comparing short wall times with earlier
+rounds. The script timer still reads the same `__TIMING__` marker.
+
+In time-mode JSON, `_status_detail[engine].samples` retains each launch's
+`peak_rss_bytes`. The row's `_peak_rss_bytes[engine]` is the median of
+available successful peaks. A failed run, a typed fallback or an unavailable
+reading never contributes a zero. The two timers for Node.js and other
+reference engines share a launch. The report shows each such peak once.
+Lambda and LambdaJS have distinct launches for the pinned compiled and
+default execution modes (D8.3.1, D8.4.2 and D8.4.5). On the standard run
+`lambdajs` measures MIR and `lambdajs_e2e` measures AUTO. When comparing
+versions, use the same tier and variant settings. `compare_results.py` lists
+matched changes by suite, benchmark and launch mode, including the largest
+relative increases and reductions.
+
+For the standalone memory artifact with its original `_raw_bytes` format,
+use memory mode.
+
 ```bash
 # Peak RSS for all benchmarks (default 1 run)
 python3 test/benchmark/run_benchmarks.py -m memory
@@ -483,7 +525,7 @@ python3 test/benchmark/run_benchmarks.py -m memory
 python3 test/benchmark/run_benchmarks.py -m memory -s awfy -n 3
 ```
 
-Uses `/usr/bin/time -l` (macOS) or `/usr/bin/time -v` (Linux) to measure peak RSS.
+The standalone memory report accepts both JSON formats. Historical timing snapshots without peaks retain their original timing-only report.
 
 ### MIR Direct vs C2MIR comparison
 
@@ -538,9 +580,7 @@ Time-mode runs record the choice in `_metadata`: `typed_variants`,
 script the `mir` key came from). Prefer reading `mir_key_source` over inferring
 the variant from the presence of `mir_typed`.
 
-Memory mode and `mir-vs-c` mode are unaffected and need no variant flag —
-memory mode always measures the registry (typed) path, and `mir-vs-c --typed`
-means something different (include typed R7RS variants).
+Memory mode measures the Lambda registry path by default and accepts `--typed` for both variants. It uses the default Lambda tier and forced MIR for LambdaJS. In `mir-vs-c` mode, `--typed` includes typed R7RS variants.
 
 ### Listing and dry-run
 
@@ -620,10 +660,10 @@ python3 test/benchmark/r7rs/python/fib.py
 
 | File | Mode | Format |
 |------|------|--------|
-| `benchmark_results_vN.json` | time | Exec time (ms), run metadata, and per-engine status for each checked-in snapshot |
+| `benchmark_results_vN.json` | time | Execution and wall times (ms), peak RSS (bytes) when available, metadata and status |
 | `benchmark_results_v3.json` | time | Historical/default exec time result file for older direct runs |
-| `memory_results.json` | memory | Peak RSS (MB) + raw bytes per engine |
-| `temp/mir_vs_c_bench.csv` | mir-vs-c | C2MIR vs MIR Direct (μs) + ratio |
+| `memory_results.json` | memory | Peak RSS (MiB) and raw bytes per engine |
+| `temp/mir_vs_c_bench.csv` | mir-vs-c | C2MIR vs MIR Direct (μs), time ratio and each median peak RSS in bytes |
 
 `benchmark_results_vN.json` structure:
 
@@ -822,7 +862,7 @@ Each set includes:
 | `summarize_benchmarks.py` | Prints summary tables to stdout |
 | `benchmark_results_vN.json` | Versioned execution time results (ms per engine per benchmark) for checked-in snapshots |
 | `benchmark_results_v3.json` | Historical/default execution time result file used by older direct runs |
-| `memory_results.json` | Peak RSS memory results (MB + raw bytes) |
+| `memory_results.json` | Peak RSS memory results (MiB and raw bytes) |
 | `Overall_ResultN.md` | Current generated result reports, created from matching `benchmark_results_vN.json` files |
 | `Overall_Result3.md` | Historical Round 3 report |
 | `Transpile_Result.md` | Transpile profiling report (standalone vs with-imports) |

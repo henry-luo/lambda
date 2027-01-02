@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a peak-RSS comparison report from the unified memory results."""
+"""Generate a peak-RSS comparison from a timed or memory-only benchmark artifact."""
 
 import argparse
 import json
@@ -7,15 +7,30 @@ import math
 import statistics
 
 
-ENGINES = ["mir", "mir_typed", "c2mir", "lambdajs", "quickjs", "nodejs"]
+# Reference engines share their process with the wall-time column. Only
+# tier-specific launches need a second column in the memory table.
 LABELS = {
-    "mir": "Lambda-U",
-    "mir_typed": "Lambda-T",
-    "c2mir": "C2MIR",
-    "lambdajs": "LambdaJS",
-    "quickjs": "QuickJS",
-    "nodejs": "Node.js",
+    "mir": "Lambda-U", "mir_typed": "Lambda-T",
+    "mir_auto_e2e": "Lambda-U AUTO", "mir_typed_auto_e2e": "Lambda-T AUTO",
+    "c2mir": "C2MIR", "c2mir_lambda_vm": "λ-VM", "lambdajs": "LambdaJS MIR",
+    "lambdajs_e2e": "LambdaJS default", "quickjs": "QuickJS", "nodejs": "Node.js",
+    "go": "Go", "julia": "Julia", "java": "Java", "erlang": "Erlang", "python": "Python",
 }
+
+
+def memory_rows(data):
+    rows = []
+    for suite, suite_rows in data.items():
+        if suite.startswith("_") or not isinstance(suite_rows, dict):
+            continue
+        for name, row in suite_rows.items():
+            raw = row.get("_peak_rss_bytes", row.get("_raw_bytes", {}))
+            # Do not count untyped fallback cells as independent typed measurements.
+            values = {engine: peak for engine, peak in raw.items()
+                      if peak and peak > 0 and row.get("_status", {}).get(engine, "ok")
+                      in ("ok", "partial_ok", "wall_fallback")}
+            rows.append((suite, name, values))
+    return rows
 
 
 def fmt_bytes(value):
@@ -33,14 +48,7 @@ def fmt_ratio(value):
 def load_rows(path):
     with open(path) as stream:
         data = json.load(stream)
-    rows = []
-    for suite, suite_rows in data.items():
-        if suite.startswith("_"):
-            continue
-        for name, row in suite_rows.items():
-            raw = row.get("_raw_bytes", {})
-            rows.append((suite, name, raw))
-    return data.get("_metadata", {}), rows
+    return data.get("_metadata", {}), memory_rows(data)
 
 
 def matched_geo_ratio(rows, engine):
@@ -55,101 +63,77 @@ def matched_geo_ratio(rows, engine):
     return math.exp(sum(math.log(ratio) for ratio in ratios) / len(ratios)), len(ratios)
 
 
+def memory_engines(requested):
+    allowed = set(requested or LABELS)
+    if "mir" in allowed:
+        allowed.update(("mir_auto_e2e", "mir_typed_auto_e2e", "mir_typed"))
+    if "lambdajs" in allowed:
+        allowed.add("lambdajs_e2e")
+    if "c2mir" in allowed:
+        allowed.add("c2mir_lambda_vm")
+    return [e for e in LABELS if e in allowed]
+
+
+def memory_tables(rows, requested=None, metadata=None):
+    engines = [e for e in memory_engines(requested) if any(e in raw for _, _, raw in rows)]
+    if not engines:
+        return []
+    metadata = metadata or {}
+    labels = LABELS.copy()
+    if metadata.get("legacy_variants"):
+        labels.update(mir="Lambda-T (legacy)", mir_auto_e2e="Lambda-T AUTO (legacy)")
+    elif metadata.get("mode") == "memory":
+        labels.update(mir="Lambda-U default" if metadata.get("typed_variants") else "Lambda registry",
+                      mir_typed="Lambda-T default")
+    if metadata.get("js_execution_backend"):
+        labels["lambdajs_e2e"] = "LambdaJS default (" + metadata["js_execution_backend"].upper() + ")"
+    lines = [
+        "Each cell is the median of the successful processes’ peak resident set sizes (RSS). "
+        "A peak covers startup, compilation, execution and verification. "
+        "Reference engines appear once because both timers share a process. "
+        "A dash marks unavailable measurements, including reused untyped results.",
+        "",
+        "| Engine | Rows | Mean | Median | Minimum | Maximum | Largest workload | Geo. ratio vs Node.js |",
+        "|---|---:|---:|---:|---:|---:|---|---:|",
+    ]
+    for engine in engines:
+        measured = [(raw[engine], suite, name) for suite, name, raw in rows if engine in raw]
+        largest, suite, name = max(measured)
+        peaks = [peak for peak, _, _ in measured]
+        geo, matched = matched_geo_ratio(rows, engine)
+        lines.append(f"| {labels[engine]} | {len(measured)} | {fmt_bytes(statistics.mean(peaks))} | "
+                     f"{fmt_bytes(statistics.median(peaks))} | {fmt_bytes(min(peaks))} | "
+                     f"{fmt_bytes(largest)} | {suite}/{name} | {fmt_ratio(geo)} ({matched} matched) |")
+    lines += ["", "| Benchmark | " + " | ".join(labels[e] for e in engines) + " |",
+              "|---|" + "---:|" * len(engines)]
+    for suite, name, raw in rows:
+        values = " | ".join(fmt_bytes(raw.get(engine)) for engine in engines)
+        lines.append(f"| {suite}/{name} | {values} |")
+    return lines
+
+
 def render(metadata, rows, source_path):
     lines = [
-        "# Memory Comparison Report — 2026-09-16",
+        "# Benchmark peak resident memory",
         "",
-        "## Result",
+        f"Source file `{source_path}`",
         "",
-        "This report compares peak resident set size (RSS) for the canonical benchmark matrix. "
-        "Each value is the median of three independent process runs.",
+        f"Run completed {metadata.get('finished_at', 'at an unrecorded time')} "
+        f"on {metadata.get('platform', 'an unrecorded platform')}.",
         "",
-        "| Engine | Rows measured | Arithmetic mean | Median | Minimum | Maximum | Geo. ratio vs Node.js |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        f"Lambda revision `{metadata.get('lambda_commit', 'unknown')}`",
+        "",
+        f"Peak RSS source `{metadata.get('peak_rss_source') or 'unspecified'}`",
+        "",
     ]
-
-    for engine in ENGINES:
-        values = [raw.get(engine) for _, _, raw in rows if raw.get(engine) is not None]
-        geo, matched = matched_geo_ratio(rows, engine)
-        if values:
-            summary = (
-                f"| {LABELS[engine]} | {len(values)} | {fmt_bytes(statistics.mean(values))} | "
-                f"{fmt_bytes(statistics.median(values))} | {fmt_bytes(min(values))} | "
-                f"{fmt_bytes(max(values))} | {fmt_ratio(geo)} ({matched} matched) |"
-            )
-        else:
-            summary = f"| {LABELS[engine]} | 0 | — | — | — | — | — |"
-        lines.append(summary)
-
-    lines += [
-        "",
-        "The geometric ratio is computed row-by-row against Node.js using only rows measured "
-        "by both engines; it is less dominated by the largest allocation-heavy outliers than "
-        "the arithmetic mean.",
-        "",
-        "## Method",
-        "",
-        f"- Source data: `{source_path}`",
-        f"- Command: `{metadata.get('command', 'not recorded')}`",
-        f"- Finished: `{metadata.get('finished_at', 'not recorded')}`",
-        f"- Platform: `{metadata.get('platform', 'not recorded')}`",
-        f"- Lambda binary: `{metadata.get('lambda_exe', 'not recorded')}` "
-        f"({metadata.get('lambda_exe_size_bytes', 0):,} bytes)",
-        f"- Lambda commit: `{metadata.get('lambda_commit', 'not recorded')}`",
-        f"- Node.js: `{metadata.get('node_version', 'not recorded')}`",
-        f"- QuickJS: `{metadata.get('quickjs_version', 'not recorded')}`",
-        "- Metric: process peak RSS from macOS `/usr/bin/time -l`; this is not heap-only memory.",
-        "",
-        "C2MIR values include the native C frontend and MIR generator process footprint. "
-        "They are useful as a native reference, but are not the same runtime architecture "
-        "as Lambda-U or Lambda-T.",
-        "",
-        "## Per-benchmark peaks",
-        "",
-        "| Benchmark | Lambda-U | Lambda-T | C2MIR | LambdaJS | QuickJS | Node.js |",
-        "|---|---:|---:|---:|---:|---:|---:|",
-    ]
-
-    for suite, name, raw in rows:
-        values = " | ".join(fmt_bytes(raw.get(engine)) for engine in ENGINES)
-        lines.append(f"| `{suite}/{name}` | {values} |")
-
-    missing = []
-    for suite, name, raw in rows:
-        absent = [LABELS[engine] for engine in ENGINES if raw.get(engine) is None]
-        if absent:
-            missing.append((suite, name, absent))
-
-    lines += ["", "## Coverage notes", ""]
-    if missing:
-        for suite, name, absent in missing:
-            lines.append(f"- `{suite}/{name}`: missing {', '.join(absent)}.")
-    else:
-        lines.append("- All requested engines measured every row.")
-    lines += [
-        "- LambdaJS is unavailable for the three BENG file-I/O workloads because its current "
-        "runtime does not provide the required filesystem API; `text/prettier_ast` also failed "
-        "during LambdaJS execution.",
-        "- The memory runner currently does not measure LambdaJS or QuickJS JetStream rows; "
-        "their six cells are intentionally unavailable rather than substituted.",
-        "- AWFY Node.js memory runs use the checked-in standalone bundles when the optional "
-        "`ref/are-we-fast-yet` checkout is absent.",
-        "",
-        "## Observations",
-        "",
-        "- The normal startup footprint is approximately 32–40 MiB for Lambda-U, 33–40 MiB "
-        "for Lambda-T, 19–28 MiB for C2MIR, 35–70 MiB for LambdaJS, 1.7–5 MiB for QuickJS, "
-        "and 42–60 MiB for Node.js.",
-        "- Allocation-heavy rows dominate the maxima: LambdaJS reaches 2.65 GiB on `awfy/havlak` "
-        "and 1.28 GiB on `text/hyphen`; typed Lambda reaches 284 MiB on `larceny/gcbench`.",
-    ]
+    lines.extend(memory_tables(rows, metadata=metadata) or ["No process memory measurements were recorded."])
     return "\n".join(lines) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", nargs="?", default="test/benchmark/memory_results.json")
-    parser.add_argument("output", nargs="?", default="test/benchmark/Memory_Comparison_20260916.md")
+    parser.add_argument("output", nargs="?", default="test/benchmark/Memory_Comparison.md")
     args = parser.parse_args()
     metadata, rows = load_rows(args.input)
     with open(args.output, "w") as stream:
