@@ -5,6 +5,14 @@
 
 ---
 
+**2027-01-02 update · D9.3.4 and D10.1.7.** The native Lottie design below
+is historical. The [`lambda.image.lottie` package](../../doc/Lambda_Image.md#lottie-json-animation)
+now reads JSON, samples keyframes and produces SVG. Its view requests document
+frames and uses their timestamps. Radiant renders the SVG through the ordinary
+document path. The ThorVG loader, automatic JSON image detection and native
+player have been removed. The `radiant_view_animation_media` test checks this
+path alongside native GIF playback.
+
 ## 1. Motivation
 
 Radiant currently operates as a **single-threaded, immediate-mode renderer**. The entire pipeline — event handling, layout, style resolution, painting, and rasterization — runs sequentially on one thread. This limits performance on multi-core hardware and blocks the path to smooth animations.
@@ -57,9 +65,9 @@ GLFW Event Loop (window.cpp, 60 FPS cap)
 | Rasterizer | ThorVG software canvas, N worker threads with per-thread canvases |
 | Abstraction | `rdt_vector.hpp` API wraps ThorVG — never calls `tvg_*` directly |
 | Memory | Arena allocators — thread-local arenas per worker, main-thread display list arena |
-| Animation | `AnimationScheduler` with CSS @keyframes, GIF, and Lottie support (Phases 3–6) |
+| Animation | `AnimationScheduler` with CSS @keyframes and GIF support |
 | GIF | Multi-frame decoder via giflib; all frames decoded upfront; pixel pointer swap per tick |
-| Lottie | ThorVG Lottie loader enabled; dedicated SwCanvas per LottiePlayer; auto-detected by extension/content |
+| Lottie | Explicit `lambda.image.lottie` script package with inline SVG frames (D9.3.4) |
 | Dirty tracking | `DirtyTracker` + `ReflowScheduler` exist for incremental repaint |
 | JS timers | `setTimeout`/`setInterval` via libuv in `js_event_loop.cpp` |
 
@@ -561,7 +569,7 @@ typedef struct GifAnimation {
 4. Swap the `ImageSurface` pixel pointer to the new frame's buffer
 5. Mark the image's tile(s) dirty
 
-### 4.5 Lottie Animation
+### 4.5 Lottie Animation (superseded)
 
 ThorVG already includes a complete Lottie engine. Enable it in the Radiant build and wrap it:
 
@@ -771,7 +779,7 @@ Key design choices:
 - GIF manages its own loop counting internally via `loops_completed` counter — simpler than relying on scheduler iteration semantics
 - Pixel pointer swap: `surface->pixels` points directly into the decoded frame buffer (zero-copy per frame)
 
-### Phase 6: Lottie Animation ✅ Complete
+### Phase 6: Lottie Animation (retired 2027-01-02)
 
 **Goal**: Lottie playback in `<img>` elements.
 
@@ -857,9 +865,9 @@ A 100-frame GIF at 500×500 = 100 MB decoded. Options:
 
 ### Q3: Lottie Build Size Impact
 
-ThorVG's Lottie loader + JerryScript expressions add ~150KB+ to the binary. This is acceptable for the desktop build but may matter for embedded/WASM targets.
-
-*Recommendation*: Make Lottie support a build-time option via `build_lambda_config.json` (enabled by default, can be disabled for minimal builds).
+Resolved on 2027-01-02. The dependency recipe excludes the ThorVG Lottie
+loader and JerryScript on every target. The player ships as Lambda scripts
+under `lambda.image.lottie` (D9.3.4).
 
 ---
 
@@ -973,7 +981,7 @@ The dirty union still spans the full viewport width `(0,0)-(1042,800)` because m
 | CSS animation | Keyframe interpolation engine | ✅ Done | Standalone cubic-bezier with pre-computed spline table |
 | CSS transitions | Computed-value-change detection | ✅ Infra ready | Auto-create transition instances |
 | GIF animation | Multi-frame decoder + frame swap | ✅ Done | Decode-all-upfront via giflib, pixel pointer swap |
-| Lottie animation | ThorVG `Animation` API wrapper | ✅ Done | Dedicated SwCanvas per player, auto-detect by extension/content |
+| Lottie animation | `lambda.image.lottie` | 2D JSON profile | Scripted SVG frames on the document clock (D9.3.4, D10.1.7) |
 | Transform/opacity fast path | Retained display sub-trees | Deferred | Element groups in flat list; in-place transform/opacity update |
 | Animation perf tuning | Tight bounds + viewport clip | ✅ Done | Offset translate bounds, skip off-screen dirty marks |
 | JS animation | **Deferred** | — | rAF, Web Animations API deferred to JS integration stage |

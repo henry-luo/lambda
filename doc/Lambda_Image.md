@@ -23,6 +23,49 @@ pn main() {
 }
 ```
 
+## Lottie JSON animation
+
+The shipped script package `lambda.image.lottie` (**D9.3.4**) reads Bodymovin
+JSON and builds inline SVG. In a Lambda document, replace an HTML
+`<img src="animation.json">` with an explicit player. Radiant no longer
+detects Lottie from image paths or network responses.
+
+```lambda
+import lottie: lambda.image.lottie
+
+let animation = lottie.read("test/html/animation_lottie_fixture.json")^;
+<html <body lottie.player(animation, {id:"square", loop:true})^>>
+```
+
+Run `./lambda.exe view test/html/animation_media_test.ls` from the checkout
+to compare a two-second loop with single playback and an animated GIF.
+
+| Call | Result |
+|---|---|
+| `read(path)^` or `decode(data)^` | A composition map. Decode accepts JSON text, bytes or a parsed map. The header requires positive width, height and frame rate, an increasing frame interval and a layer array. |
+| `duration(doc)^` | Duration in milliseconds, computed from `(op - ip) * 1000 / fr`. |
+| `frame(doc, index=0, options={})^` | SVG at a frame offset relative to `ip`. Fractional offsets interpolate. The out point `op` is exclusive. |
+| `render(doc, elapsed_ms=0, options={})^` | SVG at a time in milliseconds. For example, `lottie.render(animation, 1000)^` samples the midpoint of the example. |
+| `player(doc, options={})^` | A view with an inline SVG first frame. Document frame events advance the player at the composition frame rate and follow virtual time (**D10.1.7**). |
+
+The optional `width` and `height` set the SVG viewport. The viewBox keeps the
+composition dimensions. Supply a distinct `id` prefix for each animation
+with gradients on a page. Use letters, digits, underscores or hyphens.
+Playback and timed rendering loop by default. Set `loop:false` to hold the
+last frame.
+
+The initial 2D profile supports nested compositions, parent transforms,
+solids, basic text, embedded PNG/JPEG/WebP/GIF data URIs, shape groups,
+rectangles, ellipses, stars, polygons and Bézier paths. It samples held,
+linear and eased keyframes, including compatible path morphs. A group can
+use a fill and stroke, dashes and linear or radial color gradients.
+
+Use plain JSON with baked keyframes. ZIP-based `.lottie` containers,
+expressions, external image files, 3D layers, masks, track mattes, effects,
+shape modifiers, text animators and advanced compositing are outside this
+profile. Unsupported visible layer types and shape modifiers raise errors
+when sampled. Expressions are never executed.
+
 ## Document values
 
 A still image contains one `stack`; an animation contains timed `frame`

@@ -109,7 +109,7 @@ The format guide documents parser and writer limits for [markup/data](Markup_For
 | **Photoshop PSD** — `image/vnd.adobe.photoshop` | ✅ layer-aware input | ✅ PSD output route | ✅ view/render | ◐ layer/image API |
 | **SVG** — `image/svg+xml` | ✅ HTML5 SVG parsing | ✅ DOM SVG export | ✅ view/render | ✅ DOM editing |
 | **EPS** — `application/postscript`; `.eps`, `.epsi` | ◐ EPS render input | — no EPS writer | ✅ render/view | — |
-| **Lottie animation** — `.json`, `.lottie` (`application/json` for JSON form) | ◐ viewer animation load | — no Lottie writer | ◐ plays in `lambda view`; static layout/render is blank | — |
+| **Lottie animation** — `.json` (`application/json`) | ◐ explicit [`lambda.image.lottie`](Lambda_Image.md#lottie-json-animation) import (D9.3.4) | — no Lottie writer | ◐ inline SVG frames and scripted playback | — |
 | **Lambda painting** — `application/x-lambda-painting`; `.painting` | ✅ | ✅ painting save | ✅ | ✅ painting editor |
 | **TrueType fonts** — `font/ttf` | — font resource, not a document parser | — | ◐ used as a text/font resource | — |
 | **OpenType fonts** — `font/otf` | — font resource, not a document parser | — | ◐ used as a text/font resource | — |

@@ -311,8 +311,9 @@ memory remains derived state, with no second SVG DOM or computed-style model.
 
 `RdtVector` continues to own target binding, batching, clipping and CPU/projective
 fast paths; deleting its name would only relocate those responsibilities.
-The standalone Lottie player uses ThorVG animation/picture state directly and
-remains a separate media subsystem.
+The shipped `lambda.image.lottie` package samples JSON animations on the
+document clock and supplies ordinary inline SVG (**D9.3.4**, **D10.1.7**).
+Radiant keeps no native Lottie player or decoder state.
 
 ## 7. Retention and invalidation
 
