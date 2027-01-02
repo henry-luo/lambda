@@ -51,7 +51,9 @@ int math_operation(MvpLmdProgram* p, AstCallNode* call) {
     LmdBinding* owner = member->object->node_type == AST_NODE_IDENT
         ? identifier_binding(p, (AstIdentNode*)member->object) : NULL;
     if (!owner || owner->intrinsic != I_MATH) return -1;
-    String* key = member_spelling(member);
+    return math_operation_id(member_spelling(member));
+}
+int math_operation_id(String* key) {
     for (int i = 0; i < (int)(sizeof(math_operations) / sizeof(math_operations[0])); i++)
         if (named(key, math_operations[i].name)) return i;
     return -1;

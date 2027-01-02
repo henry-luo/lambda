@@ -44,6 +44,8 @@ extern "C" void js_generator_map_gc_trace(Map* map, gc_heap_t* gc) {
     js_suspended_activation_gc_trace(gen, gc);
     gc_mark_item(gc, gen->private_home_class.item);
     gc_mark_item(gc, gen->delegate.item);
+    for (unsigned i = 0; i < gen->argument_count; i++)
+        gc_mark_item(gc, js_generator_arguments(gen)[i].item);
     if (gen->compact) {
         gc_mark_item(gc, gen->compact->saved.item);
         gc_mark_item(gc, gen->compact->pending.item);
@@ -64,6 +66,6 @@ extern "C" void js_generator_map_heap_destroy(Map* map) {
     JsGeneratorStateRecord* gen = &((JsGeneratorMapCarrier*)map)->state;
     activation_destroy(gen->activation);
     gen->activation = NULL;
-    mem_free(gen->compact);
+    // compact frames share the nonmoving generator allocation.
     gen->compact = NULL;
 }

@@ -250,6 +250,7 @@ struct NameEntry {
     bool is_parameter : 1;
     // JS var declarations may reuse a parameter identity but own a separate body cell.
     bool is_js_body_var : 1;
+    bool js_plain_name : 1; // indexed JS name excludes implicit receiver and arguments
     // Type-binder names are lexical type values, not storage bindings.  Their
     // call-frame slot lives in TypeFunc::binders rather than FnFramePlan.
     bool is_binder : 1;

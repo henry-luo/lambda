@@ -72,6 +72,7 @@ struct JsInterpFrame {
     NameScope* parameter_scope = NULL;
     uint32_t host_context = 0;
     JsInterpActivation* activation = NULL;
+    NameScope* ordinary_scope = NULL; // sealed function record after parameter setup
 
     ScratchWindow scratch() const {
         if (!activation) return {};
@@ -118,7 +119,13 @@ static inline bool js_interp_local(const JsInterpFrame* frame, const NameEntry* 
         *out = {NULL, (uint32_t)index};
         return true;
     }
-    JsInterpEnv* env = js_interp_plain_environment(frame, entry);
+    // an inner block, with or eval can interpose a different record. Only
+    // borrow the current ordinary slot when its exact scope still matches.
+    JsInterpEnv* env = frame->env;
+    if (!frame->ordinary_scope || !entry || !entry->js_plain_name ||
+            entry->scope != frame->ordinary_scope || !env || env->scope != entry->scope ||
+            env->eval_bindings || env->host_cells || (uint32_t)entry->slot >= env->slot_count)
+        env = js_interp_plain_environment(frame, entry);
     if (!env) return false;
     *out = {env, (uint32_t)entry->slot};
     return true;
@@ -131,6 +138,7 @@ struct JsInterpLoopHandoff {
     JsFunction* function;
     FnPromotionCell* cell;
     uint32_t* backedges;
+    uint32_t threshold;
     uint8_t ordinal;
 };
 

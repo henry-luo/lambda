@@ -53,6 +53,7 @@ struct JsGeneratorStateRecord : JsSuspendedActivation {
     bool started = false;
     bool executing = false;
     bool is_async = false;
+    uint8_t argument_count = 0; // private owned slots following a synchronous MIR carrier
     Item private_home_class = {};
     Item delegate = {};
     Item ast_this = {};
@@ -67,6 +68,9 @@ static inline Item js_generator_implementation(const JsGeneratorStateRecord* sta
 
 // One carrier layout and lifecycle for full JS and MVP MIR activations.
 struct JsGeneratorMapCarrier { Map base; JsGeneratorStateRecord state; };
+static inline Item* js_generator_arguments(JsGeneratorStateRecord* state) {
+    return (Item*)(state + 1);
+}
 // only async generators allocate this tail; synchronous carriers keep their layout.
 struct JsAsyncGeneratorMapCarrier {
     JsGeneratorMapCarrier generator;

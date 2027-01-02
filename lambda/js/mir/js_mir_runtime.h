@@ -259,7 +259,7 @@ Item mvp_lmd_buffer_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state
 Item mvp_lmd_date_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state);
 Item mvp_lmd_typed_array_initialize(MvpLmdProgram* program, MvpLmdLibraryState* state);
 bool mvp_lmd_typed_array_index(Item owner, Item key, double* index);
-Item mvp_lmd_typed_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver);
+Item mvp_lmd_typed_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver, double number);
 Item mvp_lmd_generator_call(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
 Item mvp_lmd_generator_resume(MvpLmdProgram*, Item receiver, Item value, int operation);
 Item mvp_lmd_generator_create_ast(MvpLmdProgram*, Item internal, Item wrapper,

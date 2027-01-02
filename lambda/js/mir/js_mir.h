@@ -1,5 +1,13 @@
 #pragma once
 
+#include <stdint.h>
+
+// Optional per-execution counters for synchronous MIR generators.
+struct JsGeneratorStats {
+    uint64_t arity[6], simple, compact, conditional, bytes, resumes, delegates;
+};
+extern thread_local JsGeneratorStats* js_generator_stats;
+
 #include "../js_realm.hpp"
 #include "../parser/js_parser.h"
 

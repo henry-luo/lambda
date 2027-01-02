@@ -488,6 +488,20 @@ static Item transpile_js_to_mir_core_profile_len(Runtime* runtime, const char* j
     bool module = (requested & JS_PARSE_MODULE) != 0;
     if (typescript_profile) requested = (JsParseMode)(requested | JS_PARSE_TYPESCRIPT);
 #ifndef LAMBDA_NO_MIR
+    // nested scripts contribute to the outer execution's diagnostics.
+    struct GeneratorStatsScope {
+        JsGeneratorStats stats = {};
+        GeneratorStatsScope() {
+            if (!js_generator_stats && getenv("JS_GENERATOR_STATS")) js_generator_stats = &stats;
+        }
+        ~GeneratorStatsScope() {
+            if (js_generator_stats != &stats) return;
+            js_generator_stats = NULL;
+            log_notice("js-generators: argc_0_1_2_3_4_more=%llu,%llu,%llu,%llu,%llu,%llu simple=%llu compact=%llu conditional=%llu carrier_bytes=%llu resumes=%llu delegate_steps=%llu",
+                stats.arity[0], stats.arity[1], stats.arity[2], stats.arity[3], stats.arity[4], stats.arity[5],
+                stats.simple, stats.compact, stats.conditional, stats.bytes, stats.resumes, stats.delegates);
+        }
+    } generator_stats;
     if (!js_ast_interpreter_requested() && !js_execution_auto_requested()) {
         return mvp_lmd_execute_in_runtime(runtime, js_source, js_source_len, filename, result_home,
             requested, NULL, module, test262_native_harness);

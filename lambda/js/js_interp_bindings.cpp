@@ -719,8 +719,7 @@ JsInterpEnv* js_interp_plain_environment(const JsInterpFrame* frame, const NameE
             entry->scope == frame->script->global_scope || !js_interp_host ||
             !js_interp_host->ordinary_execution || frame->script->is_eval_script ||
             frame->script->dynamic_source || frame->script->eval_caller_script ||
-            js_with_depth_active() || js_interp_name_equals(entry->name, "arguments") ||
-            js_interp_name_equals(entry->name, "this")) return NULL;
+            !entry->js_plain_name || js_with_depth_active()) return NULL;
     for (JsInterpEnv* env = frame->env; env; env = env->outer) {
         if (env->eval_bindings || env->eval_script || env->binding_role == JS_INTERP_ENV_WITH_OBJECT)
             return NULL;

@@ -1237,18 +1237,22 @@ static LmdScalarField* inline_slot(LmdCompiler* c, LmdBinding* binding) {
         for (int i = 0; i < frame->count; i++) if (frame->bindings[i] == binding) return &frame->slots[i];
     return NULL;
 }
-static bool compact_property_dispatch(LmdCompiler* c) {
-    if (!c->program->dynamic_source || c->inlining || c->em.reg_counter < MVP_LMD_COMPACT_REGISTER_BUDGET) return false;
-    // large unrolled bodies need the same bound as entries; preserve function-loop specialization.
-    if (c->function->id) for (LmdControl* control = c->control; control; control = control->parent)
-        if (control->loop_target) return false;
-    return true;
-}
-static bool repeated_execution(LmdCompiler* c) {
-    if (c->function->id) return true;
+static bool inside_loop(LmdCompiler* c) {
     for (LmdControl* control = c->control; control; control = control->parent)
         if (control->loop_target) return true;
     return false;
+}
+static bool compact_property_dispatch(LmdCompiler* c) {
+    if (!c->program->dynamic_source || c->inlining || c->em.reg_counter < MVP_LMD_COMPACT_REGISTER_BUDGET) return false;
+    // large unrolled bodies need the same bound as entries; preserve function-loop specialization.
+    return !c->function->id || !inside_loop(c);
+}
+static bool repeated_execution(LmdCompiler* c) {
+    return c->function->id || inside_loop(c);
+}
+static bool promoted_index_loop(LmdCompiler* c) {
+    // mixed-key guards are costly to emit in short, straight-line functions.
+    return c->program->satellite_script && inside_loop(c);
 }
 static bool native_host_values(LmdCompiler* c, unsigned kinds = K_ANY) {
     // primitive receivers cannot carry native object storage, even beside a host import.
@@ -2428,6 +2432,15 @@ static void branch_virtual_object(LmdCompiler* c, MIR_reg_t type, MIR_label_t ta
         branch(c, MIR_BEQ, target, reg(c, type), integer(c, LMD_TYPE_VELMT));
     }
 }
+// A promoted unit can receive a JS view, not just an ArrayNum. Recheck
+// the carrier on each access and let the view kernel refresh its bounds.
+static void guard_indexed_view(LmdCompiler* c, LmdReference ref, MIR_label_t miss) {
+    branch(c, MIR_UBGT, miss, reg(c, ref.key), integer(c, INT32_MAX));
+    em_guard_container(&c->em, ref.owner.reg, LMD_TYPE_MAP, miss);
+    branch(c, MIR_BNE, miss, reg(c, em_load_at(&c->em, ref.owner.reg,
+        LAMBDA_GC_OFF_CONTAINER_MAP_KIND, MIR_T_U8, "indexed_map_kind")), integer(c, MAP_KIND_TYPED_ARRAY));
+}
+
 static LmdValue read_reference(LmdCompiler* c, LmdReference ref, AstNode* site, bool callee = false,
         bool borrow_scalar = false, bool numeric = false) {
     if (ref.invalid_target) return boxed(c, constant(c, ITEM_JS_UNDEFINED), K_UNDEFINED);
@@ -2521,6 +2534,15 @@ static LmdValue read_reference(LmdCompiler* c, LmdReference ref, AstNode* site, 
         save(typed_array_reference(c, ref, site, NULL, callee)); jump(c, done);
     }
     put_label(c, object);
+    if (promoted_index_loop(c) && ref.deferred_name.reg && (k & (K_OBJECT | K_MAP))) {
+        MIR_label_t ordinary = label(c);
+        guard_indexed_view(c, ref, ordinary);
+        MIR_reg_t index = op(c, MIR_OR, reg(c, ref.key), integer(c, i2it(0)));
+        MIR_reg_t element = em_call_2(&c->em, "js_typed_array_get", MIR_T_I64,
+            MIR_T_I64, reg(c, ref.owner.reg), MIR_T_I64, reg(c, index), true);
+        check_error(c, element);
+        save(boxed(c, element)); jump(c, done); put_label(c, ordinary);
+    }
     if (callee && ref.method && (!c->program->iterators || ref.method <= 5)) {
         MIR_label_t miss = label(c);
         // capture the builtin before arguments run; the empty attribute shape excludes own overrides.
@@ -2788,7 +2810,8 @@ static void write_reference(LmdCompiler* c, LmdReference ref, LmdValue value, As
         branch_truth(c, valid, nullish(c, ref.owner), false); fail(c, LMD_MVP_TYPE, site); put_label(c, valid);
         // numeric keys have no conversion effects; retain their index lane until a named lookup needs spelling.
         // repeated closed sites amortize the Number guard; reflective sites keep one canonical-key path.
-        bool repeated_primitive = repeated_execution(c) && !c->program->coercion_callbacks;
+        bool repeated_primitive = (repeated_execution(c) && !c->program->coercion_callbacks) ||
+            promoted_index_loop(c);
         LmdValue key = canonical_key(c, ref.deferred_name,
             !ref.receiver && (semantic(ref.deferred_name) == K_NUMBER || repeated_primitive));
         // a canonical string/Symbol already has its spelling; only preserved Numbers need deferred naming.
@@ -2811,15 +2834,12 @@ static void write_reference(LmdCompiler* c, LmdReference ref, LmdValue value, As
     unsigned k = semantic(ref.owner);
     // satellites receive foreign carriers through the full property ABI;
     // closed units may instead pair fixed named storage with fixed reads.
-    if (c->program->satellite_script && ref.numeric_key &&
+    if (c->program->satellite_script && (ref.numeric_key || inside_loop(c)) &&
             ref.deferred_name.reg && (k & (K_OBJECT | K_MAP))) {
         MIR_label_t ordinary = label(c);
-        em_guard_container(&c->em, ref.owner.reg, LMD_TYPE_MAP, ordinary);
-        branch(c, MIR_BNE, ordinary, reg(c, em_load_at(&c->em, ref.owner.reg,
-            LAMBDA_GC_OFF_CONTAINER_MAP_KIND, MIR_T_U8, "indexed_map_kind")), integer(c, MAP_KIND_TYPED_ARRAY));
-        // Number keys need no spelling for integer-indexed Set; +0 canonicalizes a Number -0 key.
-        MIR_reg_t index = op(c, MIR_DADD, reg(c, to_number(c, ref.deferred_name)),
-            MIR_new_double_op(c->em.ctx, 0), MIR_T_D);
+        guard_indexed_view(c, ref, ordinary);
+        // the index lane has already canonicalized Number -0 and excluded "-0".
+        MIR_reg_t index = to_number(c, {ref.key, K_NUMBER, false, 0, true});
         MIR_reg_t stored = em_call_3(&c->em, "mvp_lmd_typed_array_store", MIR_T_I64,
             MIR_T_I64, reg(c, ref.owner.reg), MIR_T_D, reg(c, index),
             MIR_T_I64, reg(c, box(c, value).reg), true);
@@ -4091,6 +4111,47 @@ static bool inline_literal_callback(LmdCompiler* c, AstCallNode* n, LmdValue cal
     move(c, joined, reg(c, box(c, call(c, n, &capture)).reg));
     put_label(c, done); *result = boxed(c, joined); return true;
 }
+// D7.4.1: consult live own data slots only. An accessor or a lexical
+// shadow must take the ordinary ResolveBinding/Get path before arguments.
+static int64_t guard_math_call(MvpLmdProgram* program, Item name, int64_t slot) {
+    MvpLmdProgram* realm = mvp_lmd_program_realm(program);
+    MvpLmdLibraryState* library = mvp_lmd_program_library();
+    if (!realm || !realm->global_receiver || !realm->slots || !library ||
+            library != realm->library || !library->intrinsics_ready) return 0;
+    JsGlobalEnvironment* environment = mvp_lmd_dynamic_global_environment(realm, false);
+    if (environment && js_global_environment_find(environment, JS_GLOBAL_BINDING_LEXICAL, name) >= 0)
+        return 0;
+    Item global = realm->slots[realm->global_slot], math = ItemNull, method = ItemNull;
+    const JsBuiltinMethodSpec* spec = js_builtin_method_at((int)slot);
+    if (!spec || get_type_id(global) != LMD_TYPE_MAP ||
+            (global.map->map_kind != MAP_KIND_PLAIN && global.map->map_kind != MAP_KIND_DESC) ||
+            js_own_shape_slot_status(global, "Math", 4, &math, NULL) != JS_SHAPE_SLOT_DATA ||
+            math.item != library->values[LMD_LIBRARY_MATH].item || get_type_id(math) != LMD_TYPE_MAP ||
+            js_own_shape_slot_status(math, spec->name, spec->len, &method, NULL) != JS_SHAPE_SLOT_DATA ||
+            get_type_id(method) != LMD_TYPE_FUNC) return 0;
+    if (library->native_callable_values)
+        return method.item == js_realm_intrinsic_slot(JS_REALM_SLOT_BUILTIN_FUNCTION_BASE, (int)slot)->item;
+    return function_has_abi(method.function, FN_ENTRY_ABI_MVP_LMD) &&
+        ((MvpLmdCallable*)method.function)->program == realm &&
+        (void*)method.function->ptr == (void*)mvp_lmd_math_entry(spec->builtin_id);
+}
+
+static int guarded_math_operation(LmdCompiler* c, AstCallNode* call, int* slot) {
+    if (!c->program->satellite_script || call->optional || call->interp_has_spread_args ||
+            call->callee->node_type != AST_NODE_MEMBER_EXPR ||
+            !call->arguments || !call->arguments->next || call->arguments->next->next) return -1;
+    auto* field = (JsMemberNode*)call->callee;
+    if (field->optional || field->computed || field->object->node_type != AST_NODE_IDENT) return -1;
+    auto* owner = (AstIdentNode*)field->object;
+    if (owner->entry || !named(owner->name, "Math")) return -1;
+    String* key = member_spelling(field);
+    if (!named(key, "min") && !named(key, "max")) return -1;
+    const auto* spec = js_builtin_catalog_find(JS_BUILTIN_OWNER_MATH_METHOD, key->chars, key->len);
+    if (!spec) return -1;
+    *slot = (int)(spec - js_builtin_method_at(0));
+    return math_operation_id(key);
+}
+
 static LmdValue call(LmdCompiler* c, AstCallNode* n, LmdCallCapture* captured = NULL) {
     if (!captured && c->program->direct_stdio &&
             (n->callee->node_type == AST_NODE_MEMBER_EXPR || n->callee->node_type == AST_NODE_INDEX_EXPR)) {
@@ -4312,8 +4373,28 @@ static LmdValue call(LmdCompiler* c, AstCallNode* n, LmdCallCapture* captured = 
         mem_free(values); return result;
     }
     int math = captured ? -1 : math_operation(c->program, n);
+    int math_slot = -1;
+    if (!captured && math < 0) math = guarded_math_operation(c, n, &math_slot);
     if (math >= 0) {
+        MIR_reg_t hit = 0, target = 0, receiver = 0;
+        MIR_label_t slow = NULL;
+        if (math_slot >= 0) {
+            // capture the fallback receiver and callee before evaluating the shared argument list.
+            String* name = ((AstIdentNode*)((JsMemberNode*)n->callee)->object)->name;
+            hit = em_call_3(&c->em, "guard_math_call", MIR_T_I64, MIR_T_P, reg(c, c->unit),
+                MIR_T_I64, reg(c, relocated_constant(c, s2it(name))), MIR_T_I64, integer(c, math_slot), true);
+            MIR_label_t ready = label(c);
+            target = constant(c, ITEM_JS_UNDEFINED); receiver = constant(c, ITEM_JS_UNDEFINED);
+            branch_truth(c, ready, hit, true);
+            LmdReference method = {};
+            LmdValue callee = capture_member_callee(c, n->callee, (AstNode*)n, &method, false);
+            move(c, target, reg(c, callee.reg)); move(c, receiver, reg(c, method.owner.reg));
+            put_label(c, ready);
+            root_value(c, target, JIT_VALUE_BOXED_ITEM); root_value(c, receiver, JIT_VALUE_BOXED_ITEM);
+            slow = label(c);
+        }
         LmdValue* values = call_arguments(c, n, false);
+        if (slow) branch_truth(c, slow, hit, false);
         int count = ast_linked_node_count(n->arguments);
         const auto& operation = math_operations[math];
         MIR_reg_t result;
@@ -4341,6 +4422,15 @@ static LmdValue call(LmdCompiler* c, AstCallNode* n, LmdCallCapture* captured = 
             result = to_number(c, count ? values[0] : number(c, !strcmp(operation.name, "min") ? INFINITY : -INFINITY));
             for (int i = 1; i < count; i++) result = em_call_2(&c->em, operation.native, MIR_T_D,
                 MIR_T_D, reg(c, result), MIR_T_D, reg(c, to_number(c, values[i])), true);
+        }
+        if (slow) {
+            MIR_label_t done = label(c);
+            MIR_reg_t joined = em_new_reg(&c->em, "guarded_math", MIR_T_I64);
+            move(c, joined, reg(c, box(c, {result, K_NUMBER}).reg)); jump(c, done);
+            put_label(c, slow);
+            LmdCallCapture fallback = {boxed(c, target), values, NULL, true, boxed(c, receiver)};
+            move(c, joined, reg(c, box(c, call(c, n, &fallback)).reg));
+            put_label(c, done); mem_free(values); return boxed(c, joined);
         }
         mem_free(values); return {result, K_NUMBER};
     }
@@ -7023,6 +7113,7 @@ static const LmdImport imports[] = {
         JIT_IMPORT_SCALAR_RESULT(SCALAR_RETURN_NONE) | JIT_IMPORT_ARGS_BORROWED_AUDITED,
         JIT_EXCEPTION_PRESERVES, 0}},
     {"mvp_lmd_property_with_receiver", (void*)mvp_lmd_property_with_receiver, REENTRY(JIT_EFFECT_MAY_GC, ITEM, ARG(0,ITEM)|ARG(1,ITEM)|ARG(2,ITEM)|ARG(3,SCALAR)|ARG(4,ITEM))},
+    {"js_typed_array_get", (void*)js_typed_array_get, AUDIT(JIT_EFFECT_MAY_GC, ITEM, ARG(0,ITEM)|ARG(1,ITEM))},
     {"mvp_lmd_typed_array_store", (void*)mvp_lmd_typed_array_store, REENTRY(JIT_EFFECT_MAY_GC, ITEM, ARG(0,ITEM)|ARG(1,SCALAR)|ARG(2,ITEM))},
     {"mvp_lmd_set_prototype", (void*)mvp_lmd_set_prototype, REENTRY(JIT_EFFECT_MAY_GC, ITEM, ARG(0,ITEM)|ARG(1,ITEM))},
     {"mvp_lmd_get_prototype", (void*)mvp_lmd_get_prototype, REENTRY(JIT_EFFECT_MAY_GC, ITEM, ARG(0,ITEM))},
@@ -7209,6 +7300,7 @@ static const LmdImport imports[] = {
     {"copysign", (void*)(double (*)(double, double))copysign, AUDIT(JIT_EFFECT_NO_GC, SCALAR, ARG(0,SCALAR)|ARG(1,SCALAR))},
     {"fn_abs_f", (void*)fn_abs_f, AUDIT(JIT_EFFECT_NO_GC, SCALAR, ARG(0,SCALAR))},
     {"fn_min2_u", (void*)fn_min2_u, AUDIT(JIT_EFFECT_NO_GC, SCALAR, ARG(0,SCALAR)|ARG(1,SCALAR))},
+    {"guard_math_call", (void*)guard_math_call, AUDIT(JIT_EFFECT_MAY_GC, SCALAR, ARG(0,RAW_PTR)|ARG(1,ITEM)|ARG(2,SCALAR))},
     {"fn_max2_u", (void*)fn_max2_u, AUDIT(JIT_EFFECT_NO_GC, SCALAR, ARG(0,SCALAR)|ARG(1,SCALAR))},
 
 };

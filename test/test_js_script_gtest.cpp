@@ -3908,6 +3908,146 @@ static void js_test_true_across_tiers(const char* source, const char* path, bool
     }
 }
 
+TEST(JsInterpreter, GeneratorSnapshotsAndTerminalDelegatesKeepObservableResults) {
+    JsExecutionBackendScope threshold("1", "JS_FUNC_JIT_THRESHOLD");
+    js_test_true_across_tiers(R"JS(
+        function* leaf(x) { yield x; return 19; }
+        function* branch(flag, x, y, z) {
+            if (flag) { yield* leaf(x); } else { yield y + z; }
+        }
+        function* chain(it) { yield* it; }
+        function* nested(it) { const final = yield* it; return final + 1; }
+        function* wide(a,b,c,d,e) { yield e; }
+        let left = branch(true, {v: 7}, 1, 2), right = branch(false, null, 1/7, 2);
+        let large = wide(0,0,0,0,{v: 11});
+        gc();
+        let a = left.next(), b = right.next();
+        gc();
+        let sent = branch(true, 3);
+        sent.next();
+        let closed = sent.return(42);
+        let reads = 0;
+        let custom = { get done() { reads++; return false; }, get value() { throw 'unexpected read'; } };
+        let it = { [Symbol.iterator]() { return this; }, next() { return custom; } };
+        let n = nested(leaf(8));
+        a.value.v === 7 && !a.done && b.value === 1/7 + 2 && large.next().value.v === 11 &&
+            left.next().done && right.next().done && closed.done && closed.value === 42 &&
+            chain(chain(it)).next() === custom && reads === 2 &&
+            n.next().value === 8 && n.next().value === 20
+    )JS", "generator-snapshot.js");
+}
+
+TEST(JsInterpreter, GuardedMathUsesTheOriginalCalleeAndLiveDescriptors) {
+    JsExecutionBackendScope threshold("1", "JS_FUNC_JIT_THRESHOLD");
+    js_test_true_across_tiers(R"JS(
+        let calls = 0, gets = 0;
+        const original = Math.max;
+        function change(x) { calls++; Math.max = function(a,b) { return this === Math ? a-b : 99; }; return x; }
+        function hot(a,b) { return Math.max(a,b); }
+        function mutate() { return Math.max(change(3), 5); }
+        function shadow(Math) { return Math.max(5,2); }
+        let ok = Object.is(hot(-0,0),0) && Number.isNaN(hot(1,NaN)) &&
+            mutate() === 5 && calls === 1 && hot(8,3) === 5;
+        Object.defineProperty(Math,'max',{configurable:true, get() { gets++; gc(); return original; }});
+        ok = ok && hot(3,7) === 7 && gets === 1 && shadow({max(a,b){return a+b;}}) === 7;
+        const proxy = new Proxy({max(a,b){return this === proxy ? a+b : 0;}}, {
+            get(t,k) { calls++; return t[k]; }
+        });
+        Object.defineProperty(globalThis,'Math',{configurable:true,get(){gets++;return proxy;}});
+        ok && hot(3,7) === 10 && gets === 2 && calls === 2
+    )JS", "guarded-math.js");
+}
+
+TEST(JsInterpreter, HotViewAccessChecksIndicesAndLiveStorage) {
+    JsExecutionBackendScope threshold("2", "JS_LOOP_JIT_THRESHOLD");
+    js_test_true_across_tiers(R"JS(
+        function visit(view, keys) {
+            let sum = 0;
+            for (let i=0; i<keys.length; i++) {
+                const key = keys[i];
+                view[key] = i+1;
+                if (view[key] !== undefined) sum += view[key];
+            }
+            return sum;
+        }
+        const view = new Uint8Array(4);
+        let keys = [0,1,2,3,-0,"-0",4,"01",-1,0.5];
+        let ok = visit(view, keys) === 23 && view[0] === 5 && view["01"] === 8;
+        const obj = {};
+        const symbol = Symbol();
+        let effects = 0;
+        const key = { [Symbol.toPrimitive](){ effects++; return "1"; } };
+        ok && visit(obj, keys) === 55 && obj["-0"] === 6 &&
+            visit(view, [0,1,symbol,key]) === 10 && effects === 3 && view[symbol] === 3
+    )JS", "hot-view.js");
+}
+
+TEST(JsInterpreter, PromotedStoreRechecksResizedViewsAfterCoercion) {
+    JsExecutionBackendScope threshold("1", "JS_FUNC_JIT_THRESHOLD");
+    js_test_true_across_tiers(R"JS(
+        function update(view, key, value) {
+            for (let i=0; i<1; i++) view[key] = value;
+            return view[key];
+        }
+        const buffer = new ArrayBuffer(16,{maxByteLength:32});
+        const view = new Int32Array(buffer);
+        const result = update(view,3,{valueOf(){buffer.resize(4);return 17;}});
+        buffer.resize(32);
+        result === undefined && view[3] === 0 && update(view,6,45) === 45
+    )JS", "view-store-resize.js");
+}
+
+TEST(JsInterpreter, ClassMethodHandoffDoesNotReplayOrLoseStrictness) {
+    JsExecutionBackendScope backend("auto");
+    JsExecutionBackendScope threshold("2", "JS_LOOP_JIT_THRESHOLD");
+    const char* source = R"JS(
+        let starts = 0;
+        class Loop {
+            sum(n, target) {
+                starts++;
+                let count = 0;
+                for (let i=0; i<n; i++) {
+                    if (i===4) continue;
+                    count += i;
+                }
+                target.value = count;
+                return count;
+            }
+        }
+        let loop = new Loop();
+        const target = {};
+        if (loop.sum(10,target)!==41 || starts!==1 || target.value!==41) throw 'unexpected replay';
+        let strict = false;
+        try { loop.sum(8,Object.freeze({})); } catch(e) { strict = e instanceof TypeError; }
+        if (!strict || starts!==2) throw 'method lost strictness';
+        loop.sum
+    )JS";
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    Item method = transpile_js_to_mir(&runtime, source, "method-loop.js", NULL);
+    EXPECT_EQ(get_type_id(method), LMD_TYPE_FUNC);
+    if (get_type_id(method) == LMD_TYPE_FUNC)
+        EXPECT_TRUE(((JsFunction*)method.function)->code->p2_promotion.loop_entered);
+    runtime_cleanup(&runtime);
+}
+
+TEST(JsInterpreter, ClosedSwitchCallbacksKeepDistinctCapturedBindings) {
+    JsExecutionBackendScope threshold("1", "JS_FUNC_JIT_THRESHOLD");
+    js_test_true_across_tiers(R"JS(
+        function sum(...xs) { return xs.reduce((s,x)=>s+x,0); }
+        function make(x=3) {
+            switch (x) {
+                case 3: x++;
+                case 4: { let v=x; return y => v += y; }
+                default: return y => x+y;
+            }
+        }
+        let a=make(), b=make(4), c=make(6);
+        gc();
+        sum(1,2,3) === 6 && a(2) === 6 && a(1) === 7 && b(1) === 5 && c(2) === 8
+    )JS", "closed-switch.js");
+}
+
 TEST(JsInterpreter, LocalUpdatesRetainReferencesAndScalarHomes) {
     const char* sources[] = {
         R"JS(function work(n) {

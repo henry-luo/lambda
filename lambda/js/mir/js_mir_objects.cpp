@@ -128,10 +128,10 @@ bool mvp_lmd_typed_array_index(Item owner, Item key, double* index) {
     if (numeric && negative_zero) *index = -0.0;
     return numeric;
 }
-Item mvp_lmd_typed_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver) {
-    double number; bool negative_zero; int index;
-    if (!js_ta_key_canonical_numeric(key, &number, &negative_zero)) return mvp_lmd_fail(LMD_MVP_CAPABILITY, 0);
-    bool valid = js_ta_numeric_index_valid(owner, number, negative_zero, &index);
+Item mvp_lmd_typed_array_property(Item owner, Item key, Item value, int64_t operation, Item receiver, double number) {
+    // dispatch already parsed the canonical name, including the string "-0".
+    int index;
+    bool valid = js_ta_numeric_index_valid(owner, number, number == 0 && signbit(number), &index);
     bool strict = operation & LMD_PROP_STRICT;
     operation &= ~LMD_PROP_STRICT;
     if (operation == LMD_PROP_GET || operation == LMD_PROP_CALLEE)

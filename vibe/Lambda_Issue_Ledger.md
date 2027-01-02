@@ -17,6 +17,25 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## LambdaJS Triangl memory and Havlak calls after P21–P25 — 2027-01-02
+
+Open measurements under D6.3.1 and D8.4.5. Across three paired release
+processes, AUTO Triangl fell from 5.53 s to 2.30 s but median peak RSS
+grew from 105.2 to 127.9 MiB. All three new peaks exceeded the old range.
+Forced MIR stayed near 23 MiB. The AUTO continuation grew from 18,935
+to 24,364 MIR instructions with the same 11 roots and 130 homes. GC cycles
+fell from 37 to zero. Separate compiler peak allocations from execution
+memory before adjusting the indexed-view guards.
+
+Havlak improved by only 1.8% over two AUTO pairs. There were 1.69 million
+outbound host calls from interpreter call expressions and 22,137 interpreted
+calls to the eight rejected arrows in a separate diagnostic. Measure the cost
+of those transitions before widening the closed admission proof.
+The jq_records generator changes reduced GC cycles from 249 to 210, with
+3.3% lower wall time in one pair. Check delegation and suspension costs on
+jq_tree before attributing a suite-wide benefit (D6.1.1v3).
+See [the P21–P25 results](impl/Lambda_Benchmark_Result56_JS_Analysis.md#release-measurements).
+
 ## Untyped Prettier AST JIT after P16–P20 — 2027-01-02
 
 Open performance investigation under D8.3.1v3. Relative to `ac07cea83`,

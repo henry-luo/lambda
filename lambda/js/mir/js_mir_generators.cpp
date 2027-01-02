@@ -1,4 +1,5 @@
 #include "js_mir_runtime.h"
+#include "js_mir.h"
 #include "js_mir_dynamic.h"
 #include "../../runtime/suspended_activation.hpp"
 #include "../../runtime/lambda-root-frame.hpp"
@@ -21,7 +22,10 @@ static const char* const generator_resume_names[] = {"next", "return", "throw"};
 static Item sequence_next(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
 static Item sequence_next_value(MvpLmdProgram*, Item, Item, bool*);
 static Item generator_resume(Context*, MvpLmdProgram*, Item*, uint64_t, Item, Item, Item);
-static Item generator_resume_impl(MvpLmdProgram*, Item, Item, int, bool, bool = true);
+// yield* consumes a fresh terminal result internally. Custom results escape unchanged.
+enum class DelegateStep { Observable, Yielded, Completed };
+static Item generator_resume_impl(MvpLmdProgram*, Item, Item, int, bool, bool = true, DelegateStep* = NULL);
+thread_local JsGeneratorStats* js_generator_stats = NULL;
 static thread_local JsCompactGeneratorFrame* active_compact_frame = NULL;
 static thread_local unsigned compact_delegate_depth = 0;
 static Item generator_delegate_drive(JsGeneratorStateRecord*, Item, Item, int, bool);
@@ -32,15 +36,22 @@ static bool compact_contains_yield(JsAstNode* node, void*) {
         js_ast_any_child(node, compact_contains_yield, NULL));
 }
 
-int mvp_lmd_generator_compact_kind(const AstFuncNode* definition) {
-    if (!mvp_lmd_generator_lazy_parameters(definition) || !definition->is_generator ||
-            !definition->body || definition->body->node_type != AST_NODE_BLOCK) return 0;
-    AstNode* statement = ((AstBlockNode*)definition->body)->statements;
+static int compact_terminal_yield(AstNode* statement) {
     if (!statement) return 0;
-    // earlier statements run to completion before the final suspension.
-    while (statement->next) {
-        if (compact_contains_yield((JsAstNode*)statement, NULL)) return 0;
-        statement = statement->next;
+    if (statement->node_type == AST_NODE_BLOCK) {
+        statement = ((AstBlockNode*)statement)->statements;
+        if (!statement) return 0;
+        while (statement->next) {
+            if (compact_contains_yield((JsAstNode*)statement, NULL)) return 0;
+            statement = statement->next;
+        }
+    }
+    // D6.1.1v3: each arm ends after parking, so no branch locals survive.
+    if (statement->node_type == AST_NODE_IF_EXPR) {
+        auto* branch = (JsIfNode*)statement;
+        return !compact_contains_yield((JsAstNode*)branch->test, NULL) &&
+            compact_terminal_yield(branch->consequent) &&
+            compact_terminal_yield(branch->alternate) ? 3 : 0;
     }
     if (statement->node_type != AST_NODE_EXPR_STMT) return 0;
     AstNode* expression = ((AstExprStmtNode*)statement)->expression;
@@ -48,6 +59,12 @@ int mvp_lmd_generator_compact_kind(const AstFuncNode* definition) {
     AstYieldNode* yield = (AstYieldNode*)expression;
     if (yield->argument && compact_contains_yield((JsAstNode*)yield->argument, NULL)) return 0;
     return yield->delegate ? 2 : 1;
+}
+
+int mvp_lmd_generator_compact_kind(const AstFuncNode* definition) {
+    if (!mvp_lmd_generator_lazy_parameters(definition) || !definition->is_generator ||
+            !definition->body || definition->body->node_type != AST_NODE_BLOCK) return 0;
+    return compact_terminal_yield(definition->body);
 }
 
 extern "C" Item mvp_lmd_compact_generator_park(Item value, int64_t kind) {
@@ -466,7 +483,7 @@ static Item generator_run_body(JsGeneratorStateRecord* state) {
     MvpLmdNativeCallable* callable = (MvpLmdNativeCallable*)js_generator_implementation(state).function;
     auto run = [&]() {
         return mvp_lmd_function_forward(state->ast_function, state->ast_this, state->ast_arguments,
-            NULL, 0, 0, (MvpLmdNativeEntry)callable->state,
+            js_generator_arguments(state), state->argument_count, 0, (MvpLmdNativeEntry)callable->state,
             Item{.item = ITEM_JS_UNDEFINED}, nullptr, callable->program);
     };
     if (!js_active_runtime_state) return run();
@@ -512,6 +529,7 @@ static Item generator_resume_activation(JsGeneratorStateRecord* state, Item rece
 static Item generator_delegate_request(JsGeneratorStateRecord* state, Item record,
         Item received, int operation, bool* finished) {
     *finished = false;
+    if (js_generator_stats) js_generator_stats->delegates++;
     Item method = operation ? iterator_property(record.array->items[0], generator_resume_names[operation])
         : record.array->items[1];
     if (item_is_error(method)) return method;
@@ -524,9 +542,18 @@ static Item generator_delegate_request(JsGeneratorStateRecord* state, Item recor
     return mvp_lmd_is_callable(method) ? method : mvp_lmd_fail(LMD_MVP_TYPE, 0);
 }
 static Item generator_delegate_result(JsGeneratorStateRecord* state, Item result,
-        int operation, bool* finished) {
+        int operation, bool* finished, DelegateStep step) {
     *finished = false;
     if (item_is_error(result)) return result;
+    if (step == DelegateStep::Completed) {
+        state->state = operation == 1 ? 1 : 0;
+        *finished = true;
+        return result;
+    }
+    if (step == DelegateStep::Yielded) {
+        state->delegate = result;
+        return result;
+    }
     if (!iterator_object(result)) return mvp_lmd_fail(LMD_MVP_TYPE, 0);
     Item done = iterator_property(result, "done");
     if (item_is_error(done)) return done;
@@ -539,6 +566,15 @@ static Item generator_delegate_result(JsGeneratorStateRecord* state, Item result
     state->delegate = result;
     return result;
 }
+// Only the intrinsic owns an unobservable done flag. A replaced method
+// must run the full iterator protocol, even when its receiver is a generator.
+static Item generator_delegate_invoke(MvpLmdProgram* program, Item method, Item child,
+        Item input, int operation, DelegateStep* step) {
+    if (!program) return mvp_lmd_class_invoke(method, child, &input, 1, Item{.item = ITEM_JS_UNDEFINED});
+    MvpLmdRealmScope realm(program);
+    return realm.complete(generator_resume_impl(program, child, input, operation, true, true, step));
+}
+
 static Item generator_delegate_step(JsGeneratorStateRecord* state,
         Item record, Item received, int operation, bool* finished) {
     RootFrame roots(4);
@@ -546,10 +582,11 @@ static Item generator_delegate_step(JsGeneratorStateRecord* state,
     Rooted<Item> held(roots, record), input(roots, received), result(roots, ItemNull), method(roots, ItemNull);
     method.set(generator_delegate_request(state, held.get(), input.get(), operation, finished));
     if (*finished || item_is_error(method.get())) return method.get();
-    Item argument = input.get();
-    result.set(mvp_lmd_class_invoke(method.get(), held.get().array->items[0], &argument, 1,
-        Item{.item = ITEM_JS_UNDEFINED}));
-    return generator_delegate_result(state, result.get(), operation, finished);
+    Item child = held.get().array->items[0];
+    DelegateStep step = DelegateStep::Observable;
+    result.set(generator_delegate_invoke(generator_intrinsic_program(method.get(), child, operation),
+        method.get(), child, input.get(), operation, &step));
+    return generator_delegate_result(state, result.get(), operation, finished, step);
 }
 
 static Item compact_generator_resume(MvpLmdProgram* program, JsGeneratorStateRecord* state,
@@ -563,6 +600,7 @@ static Item compact_generator_resume(MvpLmdProgram* program, JsGeneratorStateRec
     auto retain = [&](Item value) { result.set(lambda_item_adopt_scalar_home(value, &result_home)); };
     state->compact->resume_program = program;
     bool returning = false;
+    DelegateStep returned = DelegateStep::Observable;
     for (;;) {
         state = &((JsGeneratorMapCarrier*)current.get().map)->state;
         JsCompactGeneratorFrame* frame = state->compact;
@@ -570,7 +608,7 @@ static Item compact_generator_resume(MvpLmdProgram* program, JsGeneratorStateRec
         {
             MvpLmdRealmScope body_realm(frame->program);
             if (returning) {
-                retain(generator_delegate_result(state, result.get(), frame->pending_operation, &done));
+                retain(generator_delegate_result(state, result.get(), frame->pending_operation, &done, returned));
             } else {
                 if (frame->position == 0) {
                     JsCompactGeneratorFrame* previous = active_compact_frame;
@@ -613,12 +651,12 @@ static Item compact_generator_resume(MvpLmdProgram* program, JsGeneratorStateRec
                                 current.set(child); returning = false;
                                 continue;
                             }
-                            Item argument = received.get();
+                            DelegateStep step = DelegateStep::Observable;
                             compact_delegate_depth++;
-                            retain(mvp_lmd_class_invoke(method.get(), child, &argument, 1,
-                                Item{.item = ITEM_JS_UNDEFINED}));
+                            retain(generator_delegate_invoke(child_program, method.get(), child,
+                                received.get(), operation, &step));
                             compact_delegate_depth--;
-                            retain(generator_delegate_result(state, result.get(), operation, &done));
+                            retain(generator_delegate_result(state, result.get(), operation, &done, step));
                         }
                     }
                 }
@@ -640,8 +678,10 @@ static Item compact_generator_resume(MvpLmdProgram* program, JsGeneratorStateRec
         {
             MvpLmdRealmScope resume_realm(frame->resume_program);
             bool delegated = state->delegate.item && state->delegate.item != ITEM_NULL;
-            if (!item_is_error(result.get()) && !delegated)
-                retain(mvp_lmd_iterator_result(frame->resume_program, result.get(), done));
+            returned = delegated ? DelegateStep::Observable :
+                done ? DelegateStep::Completed : DelegateStep::Yielded;
+            if (!item_is_error(result.get()) && returned == DelegateStep::Yielded)
+                retain(mvp_lmd_iterator_result(frame->resume_program, result.get(), false));
             retain(resume_realm.complete(result.get()));
         }
         current.set(frame->parent); frame->parent = ItemNull;
@@ -649,7 +689,7 @@ static Item compact_generator_resume(MvpLmdProgram* program, JsGeneratorStateRec
     }
 }
 static Item generator_resume_impl(MvpLmdProgram* program, Item receiver, Item value, int operation,
-        bool materialize, bool read_value) {
+        bool materialize, bool read_value, DelegateStep* step) {
     if (get_type_id(receiver) != LMD_TYPE_MAP || receiver.map->map_kind != MAP_KIND_GENERATOR)
         return mvp_lmd_fail(LMD_MVP_TYPE, 0);
     JsGeneratorStateRecord* state = &((JsGeneratorMapCarrier*)receiver.map)->state;
@@ -660,6 +700,7 @@ static Item generator_resume_impl(MvpLmdProgram* program, Item receiver, Item va
             !function_has_abi(implementation.function, FN_ENTRY_ABI_MVP_LMD))
         return operation == 1 ? js_generator_return(receiver, value)
         : operation == 2 ? js_generator_throw(receiver, value) : js_generator_next(receiver, value);
+    if (js_generator_stats) js_generator_stats->resumes++;
     if (!state->started && operation) {
         state->done = true; activation_destroy(state->activation); state->activation = NULL;
     }
@@ -685,6 +726,10 @@ static Item generator_resume_impl(MvpLmdProgram* program, Item receiver, Item va
     }
     state->executing = false;
     bool delegated_result = state->delegate.item && state->delegate.item != ITEM_NULL;
+    if (step && !delegated_result && !item_is_error(result.get())) {
+        *step = state->done ? DelegateStep::Completed : DelegateStep::Yielded;
+        if (state->done) return js_retain_scalar(result.get());
+    }
     if (!materialize && !item_is_error(result.get())) {
         if (state->done) return Item{.item = JS_ITER_DONE_SENTINEL};
         // a delegated custom result still owns observable done/value getters.
@@ -744,17 +789,20 @@ Item mvp_lmd_generator_call_source(MvpLmdProgram* program, Item implementation,
         Item source, Item receiver, Item* args, uint64_t count) {
     RootFrame roots(5);
     if (!roots.valid()) return ItemError;
+    // small private snapshots need neither JS properties nor a second GC object.
+    const AstFuncNode* definition = (const AstFuncNode*)implementation.function->def;
+    bool simple = mvp_lmd_generator_lazy_parameters(definition);
+    bool local = simple && count <= 4;
     Rooted<Item> function(roots, implementation), callee(roots, source), object(roots, ItemNull), owner(roots, receiver),
-        arguments(roots, mvp_lmd_array_new(count));
+        arguments(roots, local ? Item{.item = ITEM_JS_UNDEFINED} : mvp_lmd_array_new(count));
     if (item_is_error(arguments.get())) return arguments.get();
-    for (uint64_t i = 0; i < count; i++) {
+    for (uint64_t i = 0; !local && i < count; i++) {
         Item stored = mvp_lmd_array_store(arguments.get(), i, args[i]);
         if (item_is_error(stored)) return stored;
     }
     Item prepared = mvp_lmd_function_prepare(function.get());
     if (item_is_error(prepared)) return prepared;
     MvpLmdClass* cls = ((MvpLmdCallable*)function.get().function)->properties;
-    const AstFuncNode* definition = (const AstFuncNode*)function.get().function->def;
     if (definition->is_async) {
         auto* callable = (MvpLmdNativeCallable*)function.get().function;
         object.set(js_generator_create_body(generator_body, callable->state, NULL, 0, true,
@@ -774,7 +822,17 @@ Item mvp_lmd_generator_call_source(MvpLmdProgram* program, Item implementation,
         Item linked = mvp_lmd_set_prototype(object.get(), owner.get());
         return item_is_error(linked) ? linked : object.get();
     }
-    JsGeneratorMapCarrier* carrier = (JsGeneratorMapCarrier*)heap_calloc(sizeof(JsGeneratorMapCarrier), LMD_TYPE_MAP);
+    uint8_t compact = ((MvpLmdNativeCallable*)function.get().function)->compact_kind;
+    size_t tail = local ? count * 2 * sizeof(Item) : 0;
+    size_t bytes = sizeof(JsGeneratorMapCarrier) + tail + (compact ? sizeof(JsCompactGeneratorFrame) : 0);
+    if (js_generator_stats) {
+        js_generator_stats->arity[count <= 4 ? count : 5]++;
+        js_generator_stats->simple += simple;
+        js_generator_stats->compact += compact != 0;
+        js_generator_stats->conditional += compact == 3;
+        js_generator_stats->bytes += bytes;
+    }
+    JsGeneratorMapCarrier* carrier = (JsGeneratorMapCarrier*)heap_calloc(bytes, LMD_TYPE_MAP);
     if (!carrier) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
     carrier->base.type_id = LMD_TYPE_MAP; carrier->base.map_kind = MAP_KIND_GENERATOR;
     carrier->base.type = &cls->shape; object.set(Item{.map = &carrier->base});
@@ -784,14 +842,18 @@ Item mvp_lmd_generator_call_source(MvpLmdProgram* program, Item implementation,
     state->implementation = function.get();
     state->ast_arguments = arguments.get();
     owned_item_slot_store(&state->ast_this, 1, 0, owner.get());
-    if (((MvpLmdNativeCallable*)function.get().function)->compact_kind) {
-        state->compact = (JsCompactGeneratorFrame*)mem_calloc(1, sizeof(JsCompactGeneratorFrame), MEM_CAT_JS_RUNTIME);
-        if (!state->compact) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
+    if (local) {
+        state->argument_count = (uint8_t)count;
+        for (uint64_t i = 0; i < count; i++)
+            owned_item_slot_store(js_generator_arguments(state), count, i, args[i]);
+    }
+    if (compact) {
+        state->compact = (JsCompactGeneratorFrame*)((char*)(carrier + 1) + tail);
         state->compact->program = program;
     }
     // simple bindings have no call-time effects; their private argument snapshot
     // is enough until first next(). Defaults/patterns retain eager initialization.
-    if (!mvp_lmd_generator_lazy_parameters(definition)) {
+    if (!simple) {
         state->activation = activation_create(generator_body, object.get(), false, state);
         if (!state->activation) return mvp_lmd_fail(LMD_MVP_MEMORY, 0);
         state->executing = true;
