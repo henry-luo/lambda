@@ -4129,6 +4129,17 @@ into smaller animated draws with cropped texture tiles, then binding them
 to the first part's skeleton. All four pass headless playback and level
 switching via `./homer_human.sh hsr0040 test` and the other three scan IDs.
 
+## Headless document rejection retains allocations — 2027-01-01
+
+On macOS at 85345f166 the headless viewer reported seven allocations
+(735 bytes) still live at shutdown after an E100 parse rejection in Homer
+Design. To reproduce, in a temporary copy of hillside-cabin/index.ls use
+the reserved word `open` for the local `clearing` in move(), including its
+two uses, then run the headless view with LAMBDA_HEADLESS_GLFW_WINDOW=1.
+The syntax rejection is expected. The leak report follows document-load
+failure. This may be related to the December 29 PARC rejection above.
+Keeping the valid local name avoids the failure and the shutdown report.
+
 ## Layout allocations after rejecting the pool suite module — 2027-01-02
 
 On macOS at 85345f166 the headless viewer reports E228 in a module
