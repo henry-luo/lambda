@@ -3283,7 +3283,11 @@ Number (**S4.9.1**).
 
 Acquire with `{session, id, expected: 0, bytes}` (use `0n` in JS). Replace with the current clip's
 `identity` as `expected`; an absent/stale identity or failed decode preserves the
-old asset. Drop with `{session, id, identity}`. A scene admits 4,096 assets and
+old asset. By default `audio_clip` returns a full snapshot. For bulk uploads,
+pass `snapshot: false` to receive just the admitted clip row
+(`id`, `identity`, `frames`, `duration`, `available`). Read the complete bank
+with `audio_snapshot(node)` after the batch.
+Drop with `{session, id, identity}`. A scene admits 4,096 assets and
 256 sources within the shared document budget. The clip table grows on demand.
 Each source has an independent cursor, filter and meter over immutable PCM.
 Storage accounting includes each sample owner once and each reader separately.

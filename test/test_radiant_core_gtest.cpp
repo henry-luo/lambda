@@ -4068,11 +4068,12 @@ TEST(DomViewCopyTest, NumericAttributesAreReleasedWithTheirPresentationOccurrenc
     EXPECT_EQ(static_cast<double*>(copied.get(0).item().array_num->data)[0], samples[0]);
     dom_node_release_live(first);
     EXPECT_EQ(dom_retire_sweep(&doc), 1u);
-    // The only registered payload now belongs to the new occurrence.
-    ASSERT_NE(doc.resources, nullptr);
-    EXPECT_EQ(doc.resources->next, nullptr);
-    EXPECT_EQ(doc.resources->data.get(), reinterpret_cast<DomDocumentResourceData*>(
-        second->occurrence_source->attribute_storage));
+    // only the new occurrence remains, outside the service registry.
+    EXPECT_EQ(doc.resources, nullptr);
+    ASSERT_NE(doc.attribute_arenas, nullptr);
+    EXPECT_EQ(doc.attribute_arenas->next_arena, nullptr);
+    EXPECT_EQ(doc.attribute_arenas, second->occurrence_source.get());
+    EXPECT_NE(doc.attribute_arenas->attribute_storage, nullptr);
     EXPECT_EQ(static_cast<double*>(typed.array_num->data)[0], samples[0]);
     doc.destroy();
     pool_destroy(pool);

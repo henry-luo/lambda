@@ -19,7 +19,7 @@ let STRIDE = 15
 fn pack_one(q) any^ => (let d = [for (i in 0 to 2) (q.b[i] - q.a[i]) / q.s[i]],
     [q.a[0] * 1.0, q.a[1] * 1.0, q.a[2] * 1.0, d[0] * 1.0, d[1] * 1.0, d[2] * 1.0, (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * 1.0,
      q.ra * 1.0, q.rb * 1.0, q.s[0] * 1.0, q.s[1] * 1.0, q.s[2] * 1.0, min(q.s[0], min(q.s[1], q.s[2])) * 1.0, q.k * 1.0, q.op * 1.0])
-fn pack(parts, subset) any^ => [for (i in subset, c in pack_one(parts[i])^) c]
+fn pack(parts, subset) => [for (i in subset, c in parts[i]) c]
 // distance to one part (an approximation for squashed parts, close enough to blend)
 fn part_distance(pr: float[], i: int, x: float, y: float, z: float) float^ {
     let o = i * STRIDE
@@ -30,11 +30,18 @@ fn part_distance(pr: float[], i: int, x: float, y: float, z: float) float^ {
     return (sqrt(ex * ex + ey * ey + ez * ez) - (pr[o + 7] + (pr[o + 8] - pr[o + 7]) * t)) * pr[o + 12]
 }
 fn smin(a: float, b: float, k: float) float^ => (let h = max(k - abs(a - b), 0.0) / k, min(a, b) - h * h * k * 0.25)
-fn blend(pr: float[], i: int, acc: float, d: float) float^ =>
-    if (pr[i * STRIDE + 14] > 0.0) smin(acc, d, pr[i * STRIDE + 13])^ else 0.0 - smin(0.0 - acc, d, pr[i * STRIDE + 13])^
-fn fold(pr: float[], j: int, n: int, acc: float, x: float, y: float, z: float) float^ =>
-    if (j >= n) acc else fold(pr, j + 1, n, blend(pr, j, acc, part_distance(pr, j, x, y, z)^)^, x, y, z)^
-fn field(pr: float[], x: float, y: float, z: float) float^ => fold(pr, 0, len(pr) div STRIDE, 1.0, x, y, z)^
+// blend in author order without a recursive call per sample and part.
+fn field(pr: float[], x: float, y: float, z: float) float^ {
+    let n = len(pr) div STRIDE
+    var acc = 1.0
+    var j = 0
+    while (j < n) {
+        let d = part_distance(pr, j, x, y, z)^, k = pr[j * STRIDE + 13]
+        acc = if (pr[j * STRIDE + 14] > 0.0) smin(acc, d, k)^ else 0.0 - smin(0.0 - acc, d, k)^
+        j = j + 1
+    }
+    return acc
+}
 fn field_at(pr, p) any^ => field(pr, p[0], p[1], p[2])^
 
 // ---- bounds: each part's box, grown by its blend radius
@@ -51,9 +58,12 @@ let EDGES = [[0, 4], [1, 5], [2, 6], [3, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0,
 // from the edge's far end
 let AROUND = [[[0, 0, 0], [0, -1, 0], [0, -1, -1], [0, 0, -1]], [[0, 0, 0], [0, 0, -1], [-1, 0, -1], [-1, 0, 0]],
     [[0, 0, 0], [-1, 0, 0], [-1, -1, 0], [0, -1, 0]]]
-let AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+// strides in a padded 5 × 5 × 5 sample block
 fn local(a, b, c) => (a * 4 + b) * 4 + c
 fn padded(a, b, c) => (a * 5 + b) * 5 + c
+let AXIS_STRIDES = [padded(1, 0, 0), padded(0, 1, 0), padded(0, 0, 1)]
+let CORNER_OFFSETS = [for (q in CORNERS) padded(q[0], q[1], q[2])]
+let LOCAL_CELLS = [for (a in 0 to 3, b in 0 to 3, c in 0 to 3) [a, b, c, padded(a, b, c)]]
 
 // the shape's field sampled brick by brick; `paint(p, n, near)` gives each vertex its colour and bone
 // blend from [[part index, distance], ...] for the parts around it, and returns a rig part
@@ -64,7 +74,8 @@ pub fn sculpt(parts, cell, paint) any^ {
     let nb = [for (i in 0 to 2) int(ceil((hi[i] - lo[i]) / (4.0 * cell)))^]
     let grid = {lo: lo, cell: cell, nb: nb, n: [nb[0] * 4, nb[1] * 4, nb[2] * 4]}
     let reaches = [for (q in parts) part_box(q, 2.0 * cell)^]
-    let bricks = [for (bx in 0 to nb[0] - 1, by in 0 to nb[1] - 1, bz in 0 to nb[2] - 1) brick(grid, parts, reaches, bx, by, bz)^]
+    let packed = [for (part in parts) pack_one(part)^]
+    let bricks = [for (bx in 0 to nb[0] - 1, by in 0 to nb[1] - 1, bz in 0 to nb[2] - 1) brick(grid, packed, reaches, bx, by, bz)^]
     let cells = [for (br in bricks) if (br.near) brick_cells(grid, bricks, br)^ else null]
     let offsets = math.cumsum([0, *[for (c in cells) if (c == null) 0 else len(c.verts)]])
     let verts = [for (bi, c in cells, v in (if (c == null) [] else c.verts)) finish(bricks[bi], v, cell, paint)^]
@@ -77,9 +88,10 @@ fn point(grid, i, j, k) => [grid.lo[0] + i * grid.cell, grid.lo[1] + j * grid.ce
 // its half-diagonal plus two cells, and only then are its 64 points evaluated
 fn brick(grid, parts, reaches, bx, by, bz) any^ {
     let b0 = point(grid, bx * 4, by * 4, bz * 4), b1 = point(grid, bx * 4 + 3, by * 4 + 3, bz * 4 + 3)
-    let subset = [for (i, r in reaches where overlaps(r, [b0, b1])^) i]
+    let box = [b0, b1]
+    let subset = [for (i, r in reaches where overlaps(r, box)^) i]
     if (len(subset) == 0) { return {b: [bx, by, bz], near: false, d: 1.0} }
-    let pr = pack(parts, subset)^
+    let pr = pack(parts, subset)
     let d = field_at(pr, rig.lerp3(b0, b1, 0.5)^)^
     if (abs(d) > grid.cell * (1.5 * 1.7320508 + 2.0)) { return {b: [bx, by, bz], near: false, d: d} }
     return {b: [bx, by, bz], near: true, d: d, subset: subset, pr: pr,
@@ -97,16 +109,22 @@ fn block(grid, bricks, br) any^ => [for (a in 0 to 4, b in 0 to 4, c in 0 to 4)
 // one vertex per cell the surface crosses, at the mean of its edge crossings
 fn brick_cells(grid, bricks, br) any^ {
     let vals = block(grid, bricks, br)^
-    let found = [for (a in 0 to 3, b in 0 to 3, c in 0 to 3) cell_vertex(grid, vals, br, a, b, c)^]
+    let found = [for (cell in LOCAL_CELLS) cell_vertex(grid, vals, br, cell)^]
     let flags = [for (v in found) if (v == null) 0 else 1]
-    let running = math.cumsum(flags);
-    {verts: [for (v in found where v != null) v], loc: [for (i, f in flags) if (f == 0) -1 else running[i] - 1], vals: vals}
+    let running = math.cumsum(flags)
+    let active = [for (i, f in flags where f != 0) i];
+    {verts: [for (i in active) found[i]], loc: [for (i, f in flags) if (f == 0) -1 else running[i] - 1], vals: vals, active: active}
 }
-fn cell_vertex(grid, vals, br, a, b, c) any^ {
-    let v = [for (q in CORNERS) vals[padded(a + q[0], b + q[1], c + q[2])]]
-    let inside = len([for (x in v where x < 0.0) x])
-    if (inside == 0 or inside == 8) { return null }
-    let base = point(grid, br.b[0] * 4 + a, br.b[1] * 4 + b, br.b[2] * 4 + c)
+fn cell_vertex(grid, vals, br, cell) any^ {
+    // most cells have no crossing. Test signs before allocating corner data.
+    let o = cell[3], sign = vals[o] < 0.0
+    var corner = 1
+    while (corner < len(CORNER_OFFSETS) and (vals[o + CORNER_OFFSETS[corner]] < 0.0) == sign) {
+        corner = corner + 1
+    }
+    if (corner == len(CORNER_OFFSETS)) { return null }
+    let v = [for (delta in CORNER_OFFSETS) vals[o + delta]]
+    let base = point(grid, br.b[0] * 4 + cell[0], br.b[1] * 4 + cell[1], br.b[2] * 4 + cell[2])
     let hits = [for (e in EDGES where (v[e[0]] < 0.0) != (v[e[1]] < 0.0), let t = v[e[0]] / (v[e[0]] - v[e[1]]),
         let p = CORNERS[e[0]], let q = CORNERS[e[1]]) [for (i in 0 to 2) base[i] + (p[i] + (q[i] - p[i]) * t) * grid.cell]]
     return [for (i in 0 to 2) sum([for (h in hits) h[i]]) / len(hits)]
@@ -122,10 +140,12 @@ fn vertex_id(grid, bricks, cells, offsets, i, j, k) any^ {
 }
 // a quad (two triangles) around every grid edge the surface crosses, wound to face outward
 fn brick_faces(grid, bricks, cells, offsets, br) any^ {
-    let vals = cells[brick_index(grid, br.b[0], br.b[1], br.b[2])].vals
-    let crossings = [for (a in 0 to 3, b in 0 to 3, c in 0 to 3, axis in 0 to 2, let d = AXES[axis],
-        let v0 = vals[padded(a, b, c)], let v1 = vals[padded(a + d[0], b + d[1], c + d[2])] where (v0 < 0.0) != (v1 < 0.0))
-        [br.b[0] * 4 + a, br.b[1] * 4 + b, br.b[2] * 4 + c, axis, v0 < 0.0]];
+    // only cells with a vertex can have a crossing on an outgoing edge.
+    let block_data = cells[brick_index(grid, br.b[0], br.b[1], br.b[2])]
+    let vals = block_data.vals
+    let crossings = [for (index in block_data.active, axis, stride in AXIS_STRIDES, let cell = LOCAL_CELLS[index], let o = cell[3],
+        let v0 = vals[o], let v1 = vals[o + stride] where (v0 < 0.0) != (v1 < 0.0))
+        [br.b[0] * 4 + cell[0], br.b[1] * 4 + cell[1], br.b[2] * 4 + cell[2], axis, v0 < 0.0]];
     [for (e in crossings, t in edge_quad(grid, bricks, cells, offsets, e[0], e[1], e[2], e[3], e[4])^) t]
 }
 fn edge_quad(grid, bricks, cells, offsets, i, j, k, axis, outward) any^ {
@@ -136,7 +156,10 @@ fn edge_quad(grid, bricks, cells, offsets, i, j, k, axis, outward) any^ {
 // pull a vertex onto the surface along the field's gradient, which is also its normal, and paint it
 fn finish(br, p, cell, paint) any^ {
     let e = cell * 0.25
-    let g = [for (i in 0 to 2) field_at(br.pr, [for (j in 0 to 2) p[j] + (if (i == j) e else 0.0)])^ - field_at(br.pr, [for (j in 0 to 2) p[j] - (if (i == j) e else 0.0)])^]
+    let x = p[0], y = p[1], z = p[2], pr = br.pr
+    let g = [field(pr, x + e, y, z)^ - field(pr, x - e, y, z)^,
+             field(pr, x, y + e, z)^ - field(pr, x, y - e, z)^,
+             field(pr, x, y, z + e)^ - field(pr, x, y, z - e)^]
     let n = rig.unit(g)^
     let d = max(0.0 - cell, min(cell, field_at(br.pr, p)^))
     let q = [for (i in 0 to 2) p[i] - n[i] * d]
@@ -146,7 +169,7 @@ fn finish(br, p, cell, paint) any^ {
 // where a ray from inside the shape leaves it: the first sign change along it, refined by bisection
 // (for seating eyes and whiskers on the sculpted surface)
 pub fn surface_point(parts, from, dir, far) any^ {
-    let pr = pack(parts, [for (i in 0 to len(parts) - 1) i])^
+    let pr = [for (part in parts, c in pack_one(part)^) c]
     let steps = [for (i in 0 to 40) far * i / 40.0]
     let out = [for (t in steps where field_at(pr, [for (j in 0 to 2) from[j] + dir[j] * t])^ >= 0.0) t]
     let t1 = if (len(out) > 0) out[0] else far

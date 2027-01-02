@@ -268,22 +268,26 @@ fn wander_goal(f, b, now) any^ => (let a = hash(f.i * 7.1, now) * u.TAU, let nea
     [gx, if ((fish.bottom(f.kind) ^ { false })) (w.floor_y(gx, gz) ^ { -1.5 }) + 0.25 else 0.0 - min(deep, max(0.25, (w.depth(x, z) ^ { 1.0 }) - 0.18)), gz])
 let OBSTACLE_BAND_WIDTH = 4.0
 fn obstacle_band(z: float) int^ => int(floor(z / OBSTACLE_BAND_WIDTH))
-// static shore rocks can only affect fish in bands intersecting their clearance radius.
+// bin the clearance boxes on both axes. Filtering in source order
+// preserves which rock steers the fish when clearances overlap.
 fn obstacle_bands(rocks) any^ {
-    if (len(rocks) == 0) { return {first: 0, bands: []} }
+    if (len(rocks) == 0) { return {left: 0, first: 0, bands: []} }
     let bounds = [for (r in rocks, let reach = r.r + 0.5)
-        {x: r.x, z: r.z, reach: reach, lo: obstacle_band(r.z - reach)^, hi: obstacle_band(r.z + reach)^}]
-    let first = min([for (r in bounds) r.lo])
-    let band_end = max([for (r in bounds) r.hi]);
-    {first: first, bands: [for (i in first to band_end) [for (r in bounds where r.lo <= i and i <= r.hi) r]]}
+        {x: r.x, z: r.z, reach: reach, left: obstacle_band(r.x - reach)^, right: obstacle_band(r.x + reach)^,
+         lo: obstacle_band(r.z - reach)^, hi: obstacle_band(r.z + reach)^}]
+    let first = min([for (r in bounds) r.lo]), band_end = max([for (r in bounds) r.hi])
+    let left = min([for (r in bounds) r.left]), right = max([for (r in bounds) r.right]);
+    {left: left, first: first, bands: [for (i in first to band_end, let band_rocks = [for (r in bounds where r.lo <= i and i <= r.hi) r])
+        [for (j in left to right) [for (r in band_rocks where r.left <= j and j <= r.right) r]]]}
 }
 let FISH_OBSTACLES = obstacle_bands(w.OBSTACLES)^
 fn avoid(f, h) any^ {
     let x = f.x + sin(h) * 0.9, z = f.z + cos(h) * 0.9;
     let i = obstacle_band(z)^ - FISH_OBSTACLES.first;
     if (i < 0 or i >= len(FISH_OBSTACLES.bands)) { return h }
-    // The first intersecting rock determines the heading.
-    let candidates = FISH_OBSTACLES.bands[i];
+    let row = FISH_OBSTACLES.bands[i], j = obstacle_band(x)^ - FISH_OBSTACLES.left
+    if (j < 0 or j >= len(row)) { return h }
+    let candidates = row[j];
     var index = 0;
     while (index < len(candidates)^) {
         let r = candidates[index];
@@ -329,7 +333,7 @@ fn first_schooling(all, kind) any^ {
     }
     return null
 }
-fn step_fish(f, st, leader, now, dt) any^ {
+fn step_fish(f, st, leader, now, dt, pitch_ease, roll_ease) any^ {
     if (f.mode == "hooked") { return f }
     let b = st.boat
     let calm = f.mode == "wander" or f.mode == "school" or f.mode == "rise"
@@ -364,7 +368,7 @@ fn step_fish(f, st, leader, now, dt) any^ {
     let pitch_goal = u.clamp(0.0 - math.atan2((y - f2.y) / max(dt, 0.001), max(v, 0.15)), -0.35, 0.35)
     let roll_goal = u.clamp(0.0 - turning * 0.1, -0.3, 0.3);
     {*: f2, x: if (ok) nx else f2.x, z: if (ok) nz else f2.z, y: y, h: if (ok) h else h + 1.2 * dt, v: if (ok) v else v * 0.5,
-     pitch: f2.pitch + (pitch_goal - f2.pitch) * u.ease(4.0, dt), roll: f2.roll + (roll_goal - f2.roll) * u.ease(3.0, dt),
+     pitch: f2.pitch + (pitch_goal - f2.pitch) * pitch_ease, roll: f2.roll + (roll_goal - f2.roll) * roll_ease,
      goal: if (ok) f2.goal else [f2.x * 0.6, f2.goal[1], f2.z * 0.6], band: speed_band(f2.band, v, f2.cruise)}
 }
 // a tail-beat that suits the speed: sculling at a hover, quick strokes in a dash
@@ -554,7 +558,8 @@ pub fn step(st, now, dt) any^ {
         oar_keys: if (s3.mode == "row" and moving(s3.keys)) s3.keys else s3.oar_keys}
     // each school follows its first member still schooling
     let leads = {minnow: first_schooling(s4.fish, "minnow"), tang: first_schooling(s4.fish, "tang")}
-    let fishes = [for (f in s4.fish) step_fish(f, s4, if (f.kind == "minnow" or f.kind == "tang") leads[f.kind] else null, now, dt)^]
+    let pitch_ease = u.ease(4.0, dt), roll_ease = u.ease(3.0, dt)
+    let fishes = [for (f in s4.fish) step_fish(f, s4, if (f.kind == "minnow" or f.kind == "tang") leads[f.kind] else null, now, dt, pitch_ease, roll_ease)^]
     let s5 = fishing({*: s4, fish: fishes, rates: [*s4.rates, *swim_rates(s4.fish, fishes)^]}, now)^
     let s6 = rises(boat_rings(s5, now, dt)^, now)^
     let s7 = step_otter(s6, now, dt)^

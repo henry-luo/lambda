@@ -328,7 +328,7 @@ pn hud_words(h, st) {
 }
 pub pn sync(st) {
     let h = st.handles
-    ps.command(h.scene, commands(st, unblocked(h.scene, st.camera)))^
+    ps.command(h.scene, commands(st, unblocked(h.scene, st.camera)), false)^
     let shown = hud_frame(h, st)^
     hud_words(h, st)
     return {*: st, shown: shown}

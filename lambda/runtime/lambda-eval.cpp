@@ -2398,8 +2398,8 @@ static Item lambda_dynamic_check_signature(Function* fn, int actual,
     int fixed = fn->arity;
     bool variadic = false;
     if (signature && signature->type_id == LMD_TYPE_FUNC) {
-        if (ast_type_func_has_var_parameter(signature) &&
-                mode != LAMBDA_DYNAMIC_CALL_BORROWED) {
+        if (mode != LAMBDA_DYNAMIC_CALL_BORROWED &&
+                ast_type_func_has_var_parameter(signature)) {
             return lambda_dynamic_call_error(ERR_UNSUPPORTED_DYNAMIC_ABI, caller,
                 "dynamic dispatch of a function with `var` parameters is deferred");
         }
@@ -2554,8 +2554,15 @@ static Item lambda_dynamic_invoke_by_count(Function* fn, const Item* args,
     }
 }
 
+// a rooted Item can still point into relocatable scalar storage (D6.2.3).
+static bool lambda_needs_scalar_homes(const Item* items, int count) {
+    for (int i = 0; i < count; i++)
+        if (lambda_item_uses_scalar_home(items[i])) return true;
+    return false;
+}
+
 static Item lambda_dynamic_call(Function* fn, List* args, uint64_t* result_home,
-        LambdaDynamicCallMode mode, const char* caller) {
+        LambdaDynamicCallMode mode, const char* caller, bool caller_rooted = false) {
     int64_t source_actual = args ? args->length : 0;
     if (source_actual < 0 || source_actual > LAMBDA_MAX_FUNCTION_ARGS) {
         return lambda_dynamic_argument_limit_error(caller, source_actual,
@@ -2583,6 +2590,11 @@ static Item lambda_dynamic_call(Function* fn, List* args, uint64_t* result_home,
         signature_caller,
         &physical, &needs_adapter);
     if (checked.item != ITEM_NULL) return checked;
+
+    // a direct MIR call already roots its module slot and positional span.
+    if (caller_rooted && core && !needs_adapter && !lambda_needs_scalar_homes(args->items, actual)) {
+        return lambda_dynamic_invoke_by_count(fn, args->items, actual, result_home, caller, mode);
+    }
 
     // Root the function plus every source Item before `list()` can allocate.
     // This exact span is the native equivalent of LambdaJS's adapter span.
@@ -2674,9 +2686,7 @@ Item lambda_call_rooted_into(Function* fn, List* args, const AstFuncNode* defini
     // A rooted Item may still point into relocatable scalar storage (D6.2.3).
     // Keep the owning adapter for those inputs, even on a direct edge.
     const Item* items = args ? args->items : NULL;
-    for (int index = 0; index < argc; index++) {
-        if (lambda_item_uses_scalar_home(items[index])) return fn_call_into(fn, args, result_home);
-    }
+    if (lambda_needs_scalar_homes(items, argc)) return fn_call_into(fn, args, result_home);
     return lambda_dynamic_invoke_by_count(fn, items, argc, result_home,
         "fn_call_into", LAMBDA_DYNAMIC_CALL_FUNCTION);
 }
@@ -2799,6 +2809,12 @@ Item fn_call_borrowed_into(Function* fn, List* args, uint64_t* result_home) {
     if (invalid.item != ITEM_NULL) return invalid;
     return lambda_dynamic_call(fn, args, result_home, LAMBDA_DYNAMIC_CALL_BORROWED,
         "fn_call_borrowed_into");
+}
+
+extern "C" Item fn_call_borrowed_span_into(Function* fn, Item* items, int64_t count, uint64_t* result_home) {
+    List args = {.length = count, .items = items};
+    return lambda_dynamic_call(fn, &args, result_home, LAMBDA_DYNAMIC_CALL_BORROWED,
+        "fn_call_borrowed_into", true);
 }
 
 Item fn_call3_into(Function* fn, Item a, Item b, Item c, uint64_t* result_home) {

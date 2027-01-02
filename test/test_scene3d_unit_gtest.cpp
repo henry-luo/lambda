@@ -8422,6 +8422,14 @@ TEST_F(Scene3dTest, CameraAndMaterialEditsRetainDrawsButStructuralEditsReproject
     EXPECT_GT(after.snapshot_generation,before.snapshot_generation);
     EXPECT_EQ(after.graphics.resources,before.graphics.resources);
     EXPECT_EQ(after.graphics.allocated_bytes,before.graphics.allocated_bytes);
+    EXPECT_EQ(after.projection_patches, before.projection_patches);
+    // an opaque edit needs only the material sample. Malformed text must
+    // still fail validation even when the previous projection was usable.
+    DomElement* paint = plane->first_child->next_sibling->as_element();
+    attr(paint, "color", "#badhex");
+    EXPECT_EQ(scene3d_snapshot(root, &ui, 128, 128, 1), nullptr);
+    attr(paint, "color", "#00ff00");
+    pixel(snapshot(), 64, 64, 0, 255, 0);
     // camera IDs and children are structural: they must still pass the full validator.
     attr(camera,"id","missing");EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
     attr(camera,"id","main");pixel(snapshot(),64,64,0,255,0);
@@ -11506,6 +11514,21 @@ TEST_F(Scene3dAgentTest, AudioReadExposesSceneOwnedNativeStateBeforeAnyClipPlays
     EXPECT_EQ(ItemReader(item_attr(result.get(), "sources").to_const()).asArray().length(), 0);
 }
 
+TEST_F(Scene3dAgentTest, PhysicsCommandCanAcknowledgeWithoutSnapshot) {
+    runtime_stage(false);
+    ASSERT_NE(snapshot(), nullptr);
+    MarkBuilder builder(doc.input);
+    Item wake = builder.map().put("type", "wake").put("body", "moving").final();
+    Item batch = builder.array().append(wake).final();
+    auto apply = [&](Item request) { return scene3d_physics_control(root, request); };
+    Item full = apply(builder.map().put("operation", "apply").put("commands", batch).final());
+    ASSERT_TRUE(ItemReader(item_attr(full, "bodies").to_const()).isArray());
+    Item receipt = apply(builder.map().put("operation", "apply").put("commands", batch).put("snapshot", false).final());
+    EXPECT_EQ(receipt.item, b2it(true));
+    EXPECT_TRUE(item_is_error(apply(builder.map().put("operation", "apply").put("commands", batch).put("snapshot", "no").final())));
+    EXPECT_TRUE(item_is_error(apply(builder.map().put("operation", "apply").put("commands", wake).put("snapshot", false).final())));
+}
+
 class Scene3dAudioTest : public Scene3dAgentTest {
     bool previous_offline;
     AudioFixtureSpeechEngine speech_engine;
@@ -11570,12 +11593,15 @@ protected:
         Scene3dRuntimeStats clock = {}; scene3d_runtime_stats(scene3d_runtime(root), &clock);
         payload->put("session", box_uint64_value(session ? session : clock.session));
     }
-    Item upload(uint64_t expected = 0, int16_t sample = 16384, const char* id = "tone", bool malformed = false) {
+    enum class UploadMode { Snapshot, Receipt, Malformed };
+    Item upload(uint64_t expected = 0, int16_t sample = 16384, const char* id = "tone",
+                UploadMode mode = UploadMode::Snapshot) {
         if (!scene3d_prepare_animations(root)) return ItemError;
         unsigned char bytes[44 + 256 * 4]; size_t length = audio_fixture_wave(bytes, sizeof(bytes), AUDIO_BUS_RATE, 2, 256, sample, sample);
         RootedValueBuilder payload(RootedValueBuilder::DATA_MAP); ticket(&payload);
         payload.put("id", Item{.item=s2it(heap_create_name(id))}); payload.put("expected", box_uint64_value(expected));
-        payload.put("bytes", Item{.item=x2it(heap_binary_from_bytes((const char*)bytes, malformed ? 12 : length))});
+        if (mode == UploadMode::Receipt) payload.put("snapshot", Item{.item=ITEM_FALSE});
+        payload.put("bytes", Item{.item=x2it(heap_binary_from_bytes((const char*)bytes, mode == UploadMode::Malformed ? 12 : length))});
         Item result = call_audio("audio_clip", payload.value.get()); memset(bytes, 0, sizeof(bytes)); return result;
     }
     Item transport(const char* action, const char* id = "speaker", uint64_t identity = 0, uint64_t session = 0) {
@@ -12513,7 +12539,7 @@ TEST_F(Scene3dAudioTest, ReplacementClipsKeepPlayingSamplesAndAccountForSharedOw
     ASSERT_FALSE(item_is_error(transport("play"))); pcm(0, .25f);
     packet.set(read_audio()); EXPECT_EQ(item_attr(packet.get(), "document_bytes").get_uint64(), shared_bytes);
     uint64_t current; ASSERT_TRUE(scene3d_counter(AudioRow{ItemReader(item_attr(packet.get(), "clips").to_const()).asArray().get(0).item()}.get("identity"), &current));
-    EXPECT_TRUE(item_is_error(upload(current, 0, "tone", true))); pcm(0, .25f);
+    EXPECT_TRUE(item_is_error(upload(current, 0, "tone", UploadMode::Malformed))); pcm(0, .25f);
 }
 TEST_F(Scene3dAudioTest, TransportPreservesCursorRejectsStaleTicketsAndReleasesOnSeek) {
     speaker(); ASSERT_FALSE(item_is_error(upload())); RootFrame roots(2); Rooted<Item> packet(roots, transport("play")), paused(roots, ItemNull);
@@ -12581,13 +12607,16 @@ TEST_F(Scene3dAudioTest, TemplateAndGraphicsRecoveryPreserveCursorsAndNativeIden
 TEST_F(Scene3dAudioTest, NativeClipAndSourceCapsRejectOverflowWithoutDiscardingOwnedAudio) {
     auto* source = speaker(); ASSERT_FALSE(item_is_error(upload())); ASSERT_FALSE(item_is_error(transport("play")));
     for (unsigned i = 1; i < AUDIO_SCENE_CLIPS; i++) {
-        // the native loop calls the adapter directly, so each discarded snapshot needs its own activation.
+        // each native call owns its receipt until the next activation.
         RootFrame activation(1, RootFrameLifetime::ACTIVATION);
         Rooted<Item> added(activation, ItemNull);
         char id[32]; snprintf(id, sizeof(id), "clip%u", i);
-        added.set(upload(0, 8192, id));
+        added.set(upload(0, 8192, id, UploadMode::Receipt));
         ASSERT_FALSE(item_is_error(added.get()))
             << id << ": " << (it2err(added.get()) ? it2err(added.get())->message : "unallocated error");
+        ASSERT_TRUE(AudioRow{added.get()}.get("id").isString());
+        EXPECT_STREQ(AudioRow{added.get()}.get("id").asString()->chars, id);
+        EXPECT_TRUE(AudioRow{added.get()}.get("available").asBool());
     }
     EXPECT_TRUE(item_is_error(upload(0, 0, "overflow"))); pcm(0, .5f);
     for (unsigned i = 1; i < AUDIO_SCENE_SOURCES; i++) {
@@ -12597,6 +12626,7 @@ TEST_F(Scene3dAudioTest, NativeClipAndSourceCapsRejectOverflowWithoutDiscardingO
     ASSERT_FALSE(item_is_error(read_audio())); auto* overflow = speaker("overflow"); EXPECT_TRUE(item_is_error(read_audio())); pcm(0, .5f);
     ASSERT_TRUE(root->remove_child(overflow)); doc.advance_mutation_epoch(); ASSERT_FALSE(item_is_error(read_audio()));
     attr(source, "id", "renamed"); RootFrame roots(1); Rooted<Item> packet(roots, read_audio()); ASSERT_FALSE(item_is_error(packet.get()));
+    EXPECT_EQ(ItemReader(item_attr(packet.get(), "clips").to_const()).asArray().length(), AUDIO_SCENE_CLIPS);
     EXPECT_STREQ(source_row(packet.get()).get("state").asString()->chars, "ready"); pcm(0, 0);
 }
 TEST_F(Scene3dAudioTest, NetworkActivationUsesAuthoredGainEvenForDistantSources) {

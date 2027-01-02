@@ -16,8 +16,8 @@ import rig: .rig
 let P = noise.table(rng.key(w.SEED + 3) ^ { u64(7) })
 fn n3(x, y, z) any^ => noise.perlin3(P, x, y, z)^
 fn unbound(p) => [0, 0, 1.0, 0.0]
-// a rig part as a plain buffer (its skin channels are dropped by mod_mesh's geometry)
-fn plain(parts) any^ => rig.merge(parts)^
+// a rig part as a static mesh
+fn plain(parts) any^ => rig.merge(parts, false)^
 fn placed(b, x, y, z, yaw, sx, sy, sz) any^ => m.placed(b, t.compose([x, y, z], u.quat(yaw), [sx, sy, sz]))^
 fn tinted(b, rgb) any^ => m.tinted(b, rgb)^
 
@@ -29,18 +29,18 @@ let CREVICE = w.col("#4a5048")
 let LICHEN = w.col("#97a15c")
 let MOSS = w.col("#5d7a3c")
 let ALGAE = w.col("#3e5232")
-fn rock_sample(k) => (tt, around) any^ => (let th = tt * math.pi, let ph = around * u.TAU,
+fn rock_sample(k) => (let rotation = u.quat(k.yaw), (tt, around) any^ => (let th = tt * math.pi, let ph = around * u.TAU,
     let d = [sin(th) * cos(ph), cos(th), sin(th) * sin(ph)], let sd = k.i * 3.17,
     let lump = 0.2 * n3(d[0] * 1.5 + sd, d[1] * 1.5, d[2] * 1.5 - sd)^ + 0.07 * n3(d[0] * 4.2 - sd, d[1] * 4.2 + sd, d[2] * 4.2)^,
     let r = 1.0 + lump, let y = d[1] * r, let flat = if (y < -0.3) -0.3 + (y + 0.3) * 0.25 else y,
     let local = [d[0] * r * k.r, flat * k.r * k.h, d[2] * r * k.r * 0.86],
-    let world = rig.add([k.x, k.y + k.r * k.h * 0.3, k.z], rig.qrot(u.quat(k.yaw), local)^),
+    let world = rig.add([k.x, k.y + k.r * k.h * 0.3, k.z], rig.qrot(rotation, local)^),
     let patch = 0.5 + 0.5 * n3(d[0] * 3.0 + sd, d[1] * 3.0, d[2] * 3.0)^, let grain = 0.5 + 0.5 * n3(d[0] * 9.0, d[1] * 9.0 + sd, d[2] * 9.0)^,
     let base = rig.mix(rig.mix(STONE, STONE_LIGHT, grain), STONE_WARM, patch * 0.5)^,
     let dark = rig.mix(base, CREVICE, u.clamp(0.0 - lump * 4.0, 0.0, 0.7))^,
     let top = u.clamp((d[1] - 0.15) * 2.5, 0.0, 1.0) * u.clamp((patch - 0.45) * 3.0, 0.0, 1.0),
     let low = u.clamp((-0.05 - d[1]) * 3.0, 0.0, 1.0),
-    {p: world, c: rig.mix(rig.mix(dark, rig.mix(LICHEN, MOSS, grain)^, top * 0.75)^, ALGAE, low * 0.6)^})
+    {p: world, c: rig.mix(rig.mix(dark, rig.mix(LICHEN, MOSS, grain)^, top * 0.75)^, ALGAE, low * 0.6)^}))
 pub fn rock_buffer(k) any^ => plain([rig.surface(14, 22, rock_sample(k), unbound)^])^
 
 // ---- water lilies

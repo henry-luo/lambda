@@ -39,6 +39,15 @@ static void audio_cue_rows(RootedValueBuilder* rows, const AudioCueRow* values, 
         rows->append(row.value.get());
     }
 }
+static Item audio_clip_row(Scene3dAudio* state, const AudioClip& clip) {
+    RdtAudioInfo info = {};
+    bool available = radiant_audio_info(state->document, clip.token, &info);
+    RootedValueBuilder row;
+    row.put("id", audio_string(clip.id)); row.put("identity", box_uint64_value(clip.identity));
+    row.put("frames", box_uint64_value(clip.frames)); row.put("duration", push_d(info.duration));
+    row.put("available", Item{.item = b2it(available)});
+    return row.value.get();
+}
 static Item audio_snapshot(Scene3dAudio* state) {
     scene3d_audio_cues_collect(state);
     Scene3dRuntimeStats clock = {}; scene3d_runtime_stats(state->runtime, &clock);
@@ -63,14 +72,8 @@ static Item audio_snapshot(Scene3dAudio* state) {
     size_t players = 0, bytes = 0; radiant_audio_usage(state->document, &players, &bytes);
     result.put("document_players", box_uint64_value(players)); result.put("document_bytes", box_uint64_value(bytes));
     result.put("diagnostic", audio_string(state->diagnostic));
-    for (unsigned i = 0; i < state->clip_count; i++) {
-        const auto& clip = state->clips[i]; RdtAudioInfo info = {};
-        bool available = radiant_audio_info(state->document, clip.token, &info);
-        RootedValueBuilder row;
-        row.put("id", audio_string(clip.id)); row.put("identity", box_uint64_value(clip.identity));
-        row.put("frames", box_uint64_value(clip.frames)); row.put("duration", push_d(info.duration));
-        row.put("available", Item{.item = b2it(available)}); clips.append(row.value.get());
-    }
+    for (unsigned i = 0; i < state->clip_count; i++)
+        clips.append(audio_clip_row(state, state->clips[i]));
     for (unsigned i = 0; i < state->count; i++) {
         const auto& source = state->sources[i]; const auto& params = source.parameters;
         RdtAudioInfo info = {}; bool live = source.player && radiant_audio_info(state->document, source.player, &info);
@@ -422,6 +425,8 @@ Item scene3d_audio_operate(Scene3dAudio* state, Item request) {
             memmove(clip, clip + 1, (--state->clip_count - index) * sizeof(*clip));
             state->generation++; return audio_snapshot(state);
         }
+        auto snapshot = fields.get("snapshot");
+        if (!snapshot.isNull() && !snapshot.isBool()) return fail("audio clip: snapshot must be boolean");
         Item bytes = fields.get("bytes").item();
         if ((!clip && state->clip_count == AUDIO_SCENE_CLIPS) || state->identity == UINT64_MAX || state->generation == UINT64_MAX ||
             get_type_id(bytes) != LMD_TYPE_BINARY) return fail("audio clip: requires encoded bytes within native clip limits");
@@ -436,7 +441,10 @@ Item scene3d_audio_operate(Scene3dAudio* state, Item request) {
         *clip = {}; str_copy(clip->id, sizeof(clip->id), id, strlen(id));
         clip->identity = ++state->identity; clip->token = token; clip->frames = (size_t)llround(info.duration * AUDIO_BUS_RATE);
         radiant_audio_identity(state->document, token, clip->identity);
-        state->generation++; radiant_audio_close(state->document, old); return audio_snapshot(state);
+        state->generation++; radiant_audio_close(state->document, old);
+        // bulk uploads can acknowledge one clip without rebuilding the growing bank.
+        if (snapshot.isBool() && !snapshot.asBool()) return audio_clip_row(state, *clip);
+        return audio_snapshot(state);
     }
     if (strcmp(operation, "audio_command")) return fail("audio: unknown operation");
     const char* id = scene3d_command_name(fields.get("source")), *action = scene3d_command_name(fields.get("action"));

@@ -5211,29 +5211,30 @@ static MirValue direct_call(MvpCompiler* c, MvpFunction* f, LambdaAstCallNode* c
         MIR_reg_t state = em_module_state_for_unit(&c->em, constant(c, script_module_layout_id(owner)), true);
         MIR_reg_t callable = em_module_slot_item(&c->em, state, imm(c, slot), true);
         value(c, callable, LMD_TYPE_FUNC, VALUE_REP_ITEM, &TYPE_FUNC);
-        struct PreparedArguments { MvpCompiler* compiler; MIR_op_t* values; int fixed; } prepared = {c, ops, i};
-        // direct lowering already evaluated the rest array. The dynamic
-        // dispatcher receives its individual actuals, not another rest wrapper.
-        MIR_reg_t arguments = em_argument_array(&c->em, 0, provided > i ? provided : i,
-            [](void* data, int index) -> MIR_reg_t {
-                PreparedArguments* p = (PreparedArguments*)data;
-                MvpCompiler* c = p->compiler;
-                if (index < p->fixed) {
-                    MIR_op_t operand = p->values[index];
-                    if (operand.mode == MIR_OP_REG) return operand.u.reg;
-                    // omitted optionals are immediate markers, not register
-                    // IDs; preserve them through the resident-call adapter.
-                    MIR_reg_t staged = em_new_reg(&c->em, "resident_argument", MIR_T_I64);
-                    move(c, staged, operand);
-                    return staged;
-                }
-                return em_call_2(&c->em, "array_get", MIR_T_I64,
-                    MIR_T_P, p->values[p->fixed], MIR_T_I64, imm(c, index - p->fixed), true);
-            }, &prepared);
+        // the resident dispatcher borrows positional Items only for this call.
+        // keep them in the caller's precise frame, separate from var write-back
+        // homes, instead of allocating a heap array per tier crossing (D8.3.3).
+        int count = provided > i ? provided : i;
+        MIR_reg_t arguments = count ? argument_span(c, count) : 0;
+        for (int n = 0; n < count; n++) {
+            MIR_reg_t item;
+            if (n >= i) {
+                // the variadic tail was evaluated once during argument admission.
+                item = em_call_2(&c->em, "array_get", MIR_T_I64,
+                    MIR_T_P, ops[i], MIR_T_I64, imm(c, n - i), true);
+            } else if (ops[n].mode == MIR_OP_REG) item = ops[n].u.reg;
+            else {
+                item = em_new_reg(&c->em, "resident_argument", MIR_T_I64);
+                move(c, item, ops[n]);
+            }
+            em_store_at(&c->em, arguments, n * sizeof(Item), MIR_T_I64, item);
+        }
         int home = em_scalar_home_new(&c->em);
         MIR_reg_t destination = em_materialize_frame_ref(&c->em, em_scalar_home_ref(&c->em, home));
-        MIR_reg_t called = em_call_3(&c->em, "fn_call_borrowed_into", MIR_T_I64,
-            MIR_T_I64, reg(c, callable), MIR_T_P, reg(c, arguments), MIR_T_P, reg(c, destination), true);
+        MIR_reg_t called = em_call_4(&c->em, "fn_call_borrowed_span_into", MIR_T_I64,
+            MIR_T_I64, reg(c, callable), MIR_T_P, count ? reg(c, arguments) : imm(c, 0),
+            MIR_T_I64, imm(c, count), MIR_T_P, reg(c, destination), true);
+        if (count) release_argument_span(c, arguments, count);
         result.normal = value(c, called, LMD_TYPE_ANY, VALUE_REP_ITEM, &TYPE_ANY);
     } else {
         MirCallOptions options = {true, environment != 0, environment};

@@ -1794,6 +1794,7 @@ const int sys_func_def_count = SYS_FUNC_DEF_COUNT;
 // imported unary boxed constraint bridge
 extern Item fn_call_boxed_1_into(void* fp, Item a, uint64_t* result_home);
 extern Item fn_call_into(Function* fn, List* args, uint64_t* result_home);
+extern Item fn_call_borrowed_span_into(Function* fn, Item* items, int64_t count, uint64_t* result_home);
 extern Item fn_call1_into(Function* fn, Item a, uint64_t* result_home);
 extern Item fn_call2_into(Function* fn, Item a, Item b, uint64_t* result_home);
 extern Item fn_call3_into(Function* fn, Item a, Item b, Item c, uint64_t* result_home);
@@ -3834,6 +3835,7 @@ JitImport jit_runtime_imports[] = {
 #endif // LAMBDA_NO_JS
     {"fn_call_into", FPTR(fn_call_into)},
     {"fn_call_borrowed_into", FPTR(fn_call_borrowed_into)},
+    {"fn_call_borrowed_span_into", FPTR(fn_call_borrowed_span_into)},
     {"fn_call1_into", FPTR(fn_call1_into)},
     {"fn_call2_into", FPTR(fn_call2_into)},
     {"fn_call3_into", FPTR(fn_call3_into)},

@@ -117,6 +117,7 @@ Item scene3d_physics_operate(Scene3dPhysics* state, Item request) {
                      : operation.isSymbol() ? operation.asSymbol()->chars
                                             : nullptr;
     PhysicsError error = {};
+    bool snapshot = true;
     if (!op)
         return physics_scene_error("scene3d physics: requires an operation");
     if (!strcmp(op, "play") || !strcmp(op, "pause")) {
@@ -149,6 +150,11 @@ Item scene3d_physics_operate(Scene3dPhysics* state, Item request) {
         state->generation++;
         scene3d_physics_scene_identity_commit(state);
     } else if (!strcmp(op, "apply")) {
+        // pose writers can acknowledge the batch without boxing every body.
+        auto response = read.asMap().get("snapshot");
+        if (!response.isNull() && !response.isBool())
+            return physics_scene_error("scene3d physics: snapshot must be boolean");
+        snapshot = !response.isBool() || response.asBool();
         lam::ArrayList<PhysicsCommand> commands;
         const char* message = nullptr;
         if (!physics_commands_read(state->scene, read.asMap().get("commands").item(), &commands, &message))
@@ -178,5 +184,5 @@ Item scene3d_physics_operate(Scene3dPhysics* state, Item request) {
         return physics_scene_error("scene3d physics: unsupported operation");
     if (state->document->state)
         doc_state_request_repaint(state->document->state);
-    return physics_scene_snapshot(state);
+    return snapshot ? physics_scene_snapshot(state) : Item{.item = b2it(true)};
 }

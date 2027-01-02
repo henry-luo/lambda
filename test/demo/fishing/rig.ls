@@ -69,12 +69,14 @@ pub fn weights(p, bones, soft = 1.0) any^ {
 
 // ---- parts: lists of vertices {p, n, c, b} plus triangles, merged at the end
 pub fn part(verts, tris) any^ => {verts: verts, tris: tris}
-pub fn merge(parts) any^ {
+pub fn merge(parts, skinned = true) any^ {
     let offsets = math.cumsum([0, *[for (q in parts) len(q.verts)]])
     let verts = [for (q in parts, x in q.verts) x];
-    {positions: [for (x in verts, c in x.p) c], normals: [for (x in verts, c in x.n) c], colors: [for (x in verts, c in x.c) c],
-     indices: [for (i, q in parts, k in q.tris) k + offsets[i]],
-     skin: [for (x in verts, c in (if ((len(x.b) ^ { 4 }) == 8) slice(x.b, 0, 4) else [x.b[0], x.b[1], 0, 0])) c],
+    let mesh = {positions: [for (x in verts, c in x.p) c], normals: [for (x in verts, c in x.n) c], colors: [for (x in verts, c in x.c) c],
+     indices: [for (i, q in parts, k in q.tris) k + offsets[i]]}
+    // static meshes have no bone inputs to upload.
+    if (not skinned) { return mesh }
+    return {*: mesh, skin: [for (x in verts, c in (if ((len(x.b) ^ { 4 }) == 8) slice(x.b, 0, 4) else [x.b[0], x.b[1], 0, 0])) c],
      weights: [for (x in verts, c in (if ((len(x.b) ^ { 4 }) == 8) slice(x.b, 4, 8) else [x.b[2], x.b[3], 0.0, 0.0])) c]}
 }
 pub fn geometry(id, b) any^ => s.geometry(b.positions, {id: id, normals: b.normals, colors: b.colors, indices: b.indices,
@@ -84,11 +86,14 @@ pub fn geometry(id, b) any^ => s.geometry(b.positions, {id: id, normals: b.norma
 // `flip` turns the normals for samplers that run clockwise.
 pub fn surface(rows, columns, sampler, bind, flip = false) any^ {
     let grid = [for (r in 0 to rows, k in 0 to columns - 1) sampler(r / float(rows), k / float(columns))^]
-    let at = (r, k) => grid[min(rows, max(0, r)) * columns + (k + columns) % columns].p
-    let verts = [for (r in 0 to rows, k in 0 to columns - 1, let g = grid[r * columns + k],
-        let du = sub(at(r, k + 1), at(r, k - 1))^, let dv = sub(at(r + 1, k), at(r - 1, k))^,
+    // clamp only vertical neighbours and wrap only horizontal neighbours.
+    let verts = [for (r in 0 to rows, k in 0 to columns - 1, let base = r * columns,
+        let up = min(rows, r + 1) * columns, let down = max(0, r - 1) * columns,
+        let g = grid[base + k],
+        let next = (k + 1) % columns, let prev = (k + columns - 1) % columns,
+        let du = sub(grid[base + next].p, grid[base + prev].p)^, let dv = sub(grid[up + k].p, grid[down + k].p)^,
         let n0 = v.cross(du, dv), let norm = length(n0)^,
-        let n = if (norm >= 0.0000001) unit(n0, norm)^ else pole_normal(at, r, k, rows, dv)^)
+        let n = if (norm >= 0.0000001) unit(n0, norm)^ else pole_normal(grid, if (r == 0) up else down, prev, next, k, g.p, dv)^)
         {p: g.p, n: if (flip) scale(n, -1.0)^ else n, c: g.c, b: bind(g.p)^}]
     let tris = [for (r in 0 to rows - 1, k in 0 to columns - 1, q in quad(r * columns + k, r * columns + (k + 1) % columns, columns, flip)^) q]
     return part(verts, tris)^
@@ -96,17 +101,17 @@ pub fn surface(rows, columns, sampler, bind, flip = false) any^ {
 // tube faces wind outward: around (a to b) crossed with along (a to a + segments) points inward, so run along first
 fn band(a, b, segments) any^ => [a, a + segments, b, b, a + segments, b + segments]
 // at a pole or a collapsed centre row the around-tangent vanishes: borrow the neighbouring row's
-fn pole_normal(at, r, k, rows, dv) any^ {
-    let near = if (r == 0) 1 else r - 1
-    let n1 = v.cross(sub(at(near, k + 1), at(near, k - 1))^, dv)
+fn pole_normal(grid, near, prev, next, k, p, dv) any^ {
+    let du = sub(grid[near + next].p, grid[near + prev].p)^
+    let n1 = v.cross(du, dv)
     let first_norm = length(n1)^
     if (first_norm >= 0.0000001) { return unit(n1, first_norm)^ }
-    let n2 = v.cross(sub(at(near, k + 1), at(near, k - 1))^, sub(at(near, k), at(r, k))^)
+    let n2 = v.cross(du, sub(grid[near + k].p, p)^)
     let norm = length(n2)^
     return if (norm >= 0.0000001) unit(n2, norm)^ else [0.0, 1.0, 0.0]
 }
 // the winding faces the same way as the normal: (a, b, a + columns) runs du then dv
-fn quad(a, b, columns, flip) any^ => if (flip) [a, a + columns, b, b, a + columns, b + columns] else [a, b, a + columns, b, b + columns, a + columns]
+fn quad(a, b, columns, flip) any^ => if (flip) band(a, b, columns)^ else [a, b, a + columns, b, b + columns, a + columns]
 // a smooth ellipsoid centred at c with radii r, turned by q, coloured by colour(direction)
 let BALL = shape.sphere(8, 12)
 pub fn ellipsoid(c, r, q, colour, bind, ball = BALL) any^ {
@@ -135,6 +140,6 @@ pub fn tube(points, radii, segments, colour, bind) any^ {
 // one bone for every vertex
 pub fn rigid(index) any^ => (p) => [index, index, 1.0, 0.0]
 pub fn flat(rgb) any^ => (d) => rgb
-pub fn mix(a, b, k) any^ => [for (i in 0 to 2) a[i] + (b[i] - a[i]) * max(0.0, min(1.0, k))]
+pub fn mix(a, b, k) any^ => lerp3(a, b, max(0.0, min(1.0, k)))^
 // a deterministic hash in [0,1) for colour noise
 pub fn hash(a, b) any^ => (let q = sin(a * 127.1 + b * 311.7) * 43758.5453, q - floor(q))

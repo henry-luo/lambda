@@ -683,8 +683,11 @@ length scale, restarts the world from the new authored state.
 
 Import `lambda.physics.scene` for procedural `play`, `pause`, `reset`, `step`,
 `snapshot`, `events`, `command` and `query` helpers. These call the existing
-Radiant host boundary (**D9.5.6**) using a scene DOM node. `snapshot` returns
-`{tick,time,bodies}`. JavaScript calls to exported Lambda procedures return
+Radiant host boundary (**D9.5.6v2**) using a scene DOM node. `snapshot` returns
+`{tick,time,bodies}`. By default, `command(node, commands)` returns the same
+snapshot after applying the batch. Use `command(node, commands, false)` to
+receive `true` on success and avoid building the snapshot. Both forms report
+command errors. JavaScript calls to exported Lambda procedures return
 Promises and must await their result.
 
 Contact/sensor notifications are queued after solver execution as

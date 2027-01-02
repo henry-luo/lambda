@@ -134,8 +134,15 @@ pub fn quaternion_from_matrix(m) array^ {
     }
 }
 pub fn quaternion_rotate(q, v) {
-    let p = quaternion_multiply(quaternion_multiply(q, [v[0], v[1], v[2], 0.0]), quaternion_inverse(q));
-    [p[0], p[1], p[2]]
+    // expand q * [v, 0] * conjugate(q) without allocating intermediate tuples.
+    let x = q[0], y = q[1], z = q[2], w = q[3]
+    let a = v[0], b = v[1], c = v[2]
+    let px = w * a + x * 0.0 + y * c - z * b, py = w * b - x * c + y * 0.0 + z * a
+    let pz = w * c + x * b - y * a + z * 0.0, pw = w * 0.0 - x * a - y * b - z * c
+    let ix = 0.0 - x, iy = 0.0 - y, iz = 0.0 - z;
+    [pw * ix + px * w + py * iz - pz * iy,
+     pw * iy - px * iz + py * w + pz * ix,
+     pw * iz + px * iy - py * ix + pz * w]
 }
 // a column-major affine matrix from a translation, a unit quaternion and a scale
 pub fn compose(position, q, scale) {

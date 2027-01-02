@@ -14,6 +14,37 @@ are unchanged. Full evidence is under `../../lambda/temp/kianhup-style/`.
 
 ## Fixed issues
 
+<a id="ri-401"></a>
+
+### RI-401 — An opaque material repaint repeats texture upload
+
+**Fixed 2027-01-02.** Run `Scene3dTest.MidtownReferenceCarsAndPaint` in
+the Lambda viewer. Both surface reads for each car entered scene compilation,
+including PNG decode and texture upload after a paint change. The source
+fingerprint treated every material color as structural. This blocked the
+garage latency target. Radiant owns projection under D9.1.3v2 and D9.5.6v2.
+
+The appearance fingerprint now includes valid opaque material colors. The
+pose pass resamples them on retained draws. Invalid colors and changes to
+translucent colors still take the structural validation path. The native
+scene suite passed 683 cases and the isolated garage replay fell from 4.44 s
+to 3.45 s. The replay checks DOM color, rendered changes and scene health.
+
+<a id="ri-400"></a>
+
+### RI-400 — Idle native loop waits out the cap after navigation
+
+**Fixed 2027-01-02.** In `Scene3dCollectionNavigatesEveryTileAndBreadcrumb`,
+the navigation worker completed during the first assertion retry slice.
+On the next slice there was no pending load and libuv had no live handles.
+The scriptless host turn nevertheless installed a 50 ms timer as the sole
+wakeup. Repeating the wait blocked the gallery latency target.
+
+Under D9.1.3v2 the Radiant host now checks for a live loop before waiting.
+The nonblocking poll, pending resource waits, virtual time and assertion
+deadlines are unchanged. The isolated replay passed all 45 assertions
+across 77 events in 3.06 s. A typical gallery return fell from 76 to 22 ms.
+
 <a id="ri-387"></a>
 
 ### RI-387 — Six static comparisons fail in the standalone layout gate

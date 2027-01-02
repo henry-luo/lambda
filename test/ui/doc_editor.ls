@@ -28,8 +28,11 @@ let PROJECT_ROOT = "."
 // Filesystem and selection helpers
 // --------------------------------------------------------------------------
 
-fn directory_entries(path) {
-  let entries = input(path, 'dir') ^ { [] };
+fn directory_entries(path) any^ {
+  let source = input(path, 'dir') ^ { [] }
+  let entries = [for (entry in source, let folded = lower(entry.name)
+    where entry_is_visible(entry, folded)^)
+      {name:entry.name, extension:entry.extension, is_dir:entry.is_dir, folded:folded, path:child_path(path, entry.name)}];
   // The directory reader sorts names; keep that order within each group.
   [for (entry in entries where entry.is_dir) entry] ++
     [for (entry in entries where not entry.is_dir) entry]
@@ -39,16 +42,11 @@ fn absolute_file_path(path) => sys.proc.self.cwd ++ "/" ++ path
 
 // Keep the root list identity stable so document selection does not recreate
 // the mounted directory-row components.
-let PROJECT_ENTRIES = directory_entries(PROJECT_ROOT)
+let PROJECT_ENTRIES = directory_entries(PROJECT_ROOT) ^ { [] }
 
 // optional membership checks recover explicitly; logical or propagates errors (S7.9.2v3).
 fn path_is_open(open_paths, path) => contains(open_paths, path) ^ { false }
 fn tree_hit_class(path) any^ => "tree-hit-" ++ replace(replace(path, "/", "_"), ".", "_")
-// an empty-space hit targets the row; absent event classes recover independently.
-fn event_hits_tree_row(evt, hit_class) =>
-  (contains(evt["target_class"], hit_class ++ " ") ^ { false }) or
-  (contains(evt["target_parent_class"], hit_class ++ " ") ^ { false })
-
 pn reset_document_scroll(target) {
   let root = dom.root_node(target)
   let preview = dom.query_selector(root, ".rendered-preview")
@@ -103,9 +101,7 @@ fn erase_forwards(value, evt) any^ {
   else { value }
 }
 
-fn entry_is_visible(entry) any^ {
-  // Directory nodes expose metadata via member access (S2.4.3v4).
-  let entry_name = lower(entry.name)
+fn entry_is_visible(entry, entry_name) any^ {
   // Hide implementation artefacts without preventing normal source browsing:
   // dot entries, build/release output directories, and *.exe binaries.
   not starts_with(entry_name, ".") and
@@ -117,8 +113,7 @@ fn entry_is_visible(entry) any^ {
 fn entry_matches_filter(entry, filter_text) any^ {
   // Directories remain visible so a search result can be reached by expanding
   // its ancestry; the filter itself applies to file names.
-  entry_is_visible(entry) and
-    (entry.is_dir or filter_text == "" or contains(lower(entry.name), lower(filter_text)))
+  entry.is_dir or filter_text == "" or contains(entry.folded, filter_text)
 }
 
 fn document_format(extension) any^ {
@@ -697,73 +692,54 @@ view <eml_preview> {
 // Lazy file-tree rows
 // --------------------------------------------------------------------------
 
-view <tree_entry> () any^ state children: null {
-  let is_open = ~.initial_open
-  let icon_text = if (~.is_dir) "" else file_icon(~.extension)
-  let icon_class = if (~.is_dir) "tree-icon folder-icon"
+// Keep directory snapshots with the browser so remounting a row during
+// filtering does not repeat the directory read. Reopening refreshes it.
+fn opened_directory(directories, path) => {
+  let matches = [for (dir in directories where dir.path == path) dir]
+  if (len(matches) > 0) matches[0] else null
+}
+
+fn tree_entry(entry, directories, filter_text, selected_path, depth) any^ {
+  let icon_text = if (entry.is_dir) "" else file_icon(entry.extension)
+  let icon_class = if (entry.is_dir) "tree-icon folder-icon"
     else if (icon_text == "▤") "tree-icon file-icon default-icon"
     else if (icon_text == "λ") "tree-icon file-icon lambda-icon"
     else "tree-icon file-icon seti-icon"
-  let icon_style = if (~.is_dir or icon_text == "▤") "" else "color:" ++ file_icon_color(icon_text)
-  let entry_path = child_path(~.parent_path, ~.name)
-  let indent = (~.depth * 16) ++ "px"
+  let icon_style = if (entry.is_dir or icon_text == "▤") "" else "color:" ++ file_icon_color(icon_text)
+  let entry_path = entry.path
+  // file labels line up with folders without an empty flex item per file.
+  let indent = (depth * 16 + (if (entry.is_dir) 0 else 22)) ++ "px"
   let hit_class = tree_hit_class(entry_path)
-  let row_class = if (~.selected_path == entry_path) {
+  let row_class = if (selected_path == entry_path) {
     hit_class ++ " tree-row selected"
   } else {
     hit_class ++ " tree-row"
   }
-  let matching_children = if (~.is_dir and is_open) {
-    let current_children = if (children == null) { directory_entries(entry_path) } else { children };
-    [for (child in current_children where entry_matches_filter(child, ~.filter_text)^) child]
-  } else { [] };
-
-  <div class:"tree-entry"
-  , <div class:row_class, style:("padding-left:" ++ indent)
-    , if (~.is_dir) {
+  let opened = if (entry.is_dir) opened_directory(directories, entry_path) else null
+  let is_open = opened != null
+  let row = <div class:row_class, 'data-path':entry_path, style:("padding-left:" ++ indent)
+    , if (entry.is_dir) {
         <button class:"tree-toggle",
           if (is_open) "▾" else "▸">
-      } else {
-        <span class:"tree-spacer", "">
       }
       <span class:icon_class, style:icon_style, 'aria-hidden':"true",
-        if (~.is_dir) "▣" else icon_text>
-      <span class:"tree-label", ~.name>
-    >
-    if (~.is_dir and is_open) {
+        if (entry.is_dir) "▣" else icon_text>
+      <span class:"tree-label", entry.name>
+    >;
+  if (not is_open) row else {
+    <div class:"tree-entry", row;
       <div class:"tree-children"
-      , for (child in matching_children)
-          apply(<tree_entry
-            // Recompute per child: retaining entry_path here appends a prior
-            // sibling during reactive list reconciliation.
-            parent_path:child_path(~.parent_path, ~.name),
-            name:child.name,
-            extension:child.extension,
-            is_dir:child.is_dir,
-            depth:(~.depth + 1),
-            initial_open:path_is_open(~.open_paths,
-                                      child_path(entry_path, child.name)),
-            open_paths:~.open_paths,
-            selected_path:~.selected_path,
-            filter_text:~.filter_text
-          >)
+      , for (child in opened.entries^ where entry_matches_filter(child, filter_text)^)
+          tree_entry(child, directories, filter_text, selected_path, depth + 1)^
       >
-    }
-  >
-}
-on click(evt) {
-  let entry_path = child_path(~.parent_path, ~.name)
-  let hit_class = tree_hit_class(entry_path)
-  let hits_this_row = event_hits_tree_row(evt, hit_class)
-  if (~.is_dir and hits_this_row) {
-    // The parent's open-path state drives the render; avoid a second row update.
-    if (not is_open and children == null) { children = directory_entries(entry_path) }
-    emit("directory_toggle", {path:entry_path, is_open:not is_open})
-  } else if (not ~.is_dir) {
-    if ((~.selected_path != entry_path)^) { (reset_document_scroll(evt.target))^ }
-    emit("file_select", {file_path:entry_path, name:~.name, extension:~.extension,
-      text_width_px:(if (is_pgf_document(~.extension)) pgf_text_width_px(evt.target) else null)})
+    >
   }
+}
+// Resolve a click against the same directory snapshot that produced the row.
+fn clicked_entry(directories, path) {
+  let folders = [{entries:PROJECT_ENTRIES}, *directories]
+  let matches = [for (dir in folders, entry in dir.entries where entry.path == path) entry]
+  if (len(matches) > 0) matches[0] else null
 }
 
 // Pane-local controls are state on a pane model the app rebuilds only for a
@@ -903,8 +879,9 @@ fn document_pane_model(file, property_data, open_paths, eml_data, csv_data, csv_
     eml_data:eml_data, csv_data:csv_data, csv_widths:csv_widths, csv_visible_rows:csv_visible_rows>
 
 // file navigation owns its updates so filtering never remounts the document pane.
-edit <doc_editor_file_browser> () any^ state root_open: true, open_paths: [], filter_text: "", selected_path: "" {
-  let matching_root_entries = [for (entry in PROJECT_ENTRIES where entry_matches_filter(entry, filter_text)^) entry];
+edit <doc_editor_file_browser> () any^ state root_open: true, directories: [], filter_text: "", selected_path: "" {
+  let query = lower(filter_text)
+  let matching_root_entries = [for (entry in PROJECT_ENTRIES where entry_matches_filter(entry, query)^) entry];
 
   <aside class:"file-panel"
     , <div class:"file-panel-header"
@@ -930,18 +907,7 @@ edit <doc_editor_file_browser> () any^ state root_open: true, open_paths: [], fi
         if (root_open) {
           <div class:"tree-children"
           , for (entry in matching_root_entries)
-              apply(<tree_entry
-                parent_path:PROJECT_ROOT,
-                name:entry.name,
-                extension:entry.extension,
-                is_dir:entry.is_dir,
-                depth:1,
-                initial_open:path_is_open(open_paths,
-                                          child_path(PROJECT_ROOT, entry.name)),
-                open_paths:open_paths,
-                selected_path:selected_path,
-                filter_text:filter_text
-              >)
+              tree_entry(entry, directories, query, selected_path, 1)^
           >
         }
       >
@@ -954,17 +920,27 @@ on click(evt) {
   if (contains(target_class, "tree-row project-root") or
       contains(parent_class, "tree-row project-root")) { root_open = not root_open }
   else if (target_class == "tree-filter-clear") { filter_text = "" }
-}
-on directory_toggle(entry) {
-  let path = entry["path"]
-  if (entry["is_open"]) {
-    if (not path_is_open(open_paths, path)) {
-      open_paths = [*open_paths, path]
+  else {
+    // One delegated listener also handles hits on icons, labels and padding.
+    let row = dom.closest(evt.target, ".tree-row[data-path]")
+    if (row == null) { return }
+    let path = dom.get_attribute(row, "data-path")
+    let entry = clicked_entry(directories, path)^
+    if (entry == null) { return }
+    if (entry.is_dir) {
+      if (opened_directory(directories, path) == null) {
+        directories = [*directories, {path:path, entries:directory_entries(path)^}]
+      } else {
+        // Closing a directory also forgets all its descendants.
+        directories = [for (dir in directories
+          where (dir.path != path and not starts_with(dir.path, path ++ "/"))^) dir]
+      }
+    } else {
+      if ((selected_path != path)^) { (reset_document_scroll(evt.target))^ }
+      selected_path = path
+      emit("document_select", {file_path:path, name:entry.name, extension:entry.extension,
+        text_width_px:(if (is_pgf_document(entry.extension)) pgf_text_width_px(evt.target) else null)})
     }
-  } else {
-    // Closing a directory also forgets its descendants before any remount.
-    open_paths = [for (open_path in open_paths
-      where (open_path != path and not starts_with(open_path, path ++ "/"))^) open_path]
   }
 }
 on input(evt) {
@@ -987,10 +963,7 @@ on keydown(evt) {
     return 'prevent-default'
   }
 }
-on file_select(entry) {
-  selected_path = entry["file_path"]
-  emit("document_select", entry)
-}
+
 
 let FILE_BROWSER = <doc_editor_file_browser>
 
@@ -1090,10 +1063,9 @@ on mouseup(evt) {
       .tree-toggle, .root-toggle { width: 22px; height: 24px; padding: 0; border: 0; background: transparent;
                                    color: #aeb9ca; cursor: pointer; font-size: 14px; }
       .tree-toggle:hover, .root-toggle:hover { color: #fff; }
-      .tree-spacer { width: 22px; height: 24px; }
       .tree-icon { width: 18px; margin-right: 4px; text-align: center; font-size: 13px; }
       /* Keep the indentation and icon fixed when a file name overflows. */
-      .tree-toggle, .root-toggle, .tree-spacer, .tree-icon { flex-shrink: 0; }
+      .tree-toggle, .root-toggle, .tree-icon { flex-shrink: 0; }
       .folder-icon { color: #e5bb62; }
       @font-face { font-family: 'Seti Icons'; src: url('../../lmd/package/doc/icons/seti.woff') format('woff'); }
       .file-icon { height: 20px; line-height: 20px; color: #9bbdfc; }
@@ -1101,7 +1073,7 @@ on mouseup(evt) {
       .lambda-icon { font-size: 19px; }
       .seti-icon { font-family: 'Seti Icons'; font-size: 19px; font-weight: normal; }
       /* Hit-tested text spans need their own cursor value in the file tree. */
-      .tree-label, .tree-icon, .tree-spacer { cursor: pointer; }
+      .tree-label, .tree-icon { cursor: pointer; }
       .tree-label { white-space: nowrap; font-size: 13px; }
       .file-panel-footer { padding: 10px 14px; border-top: 1px solid #343c4d; color: #99a5b7;
                            font-size: 11px; }

@@ -6,6 +6,25 @@ remain in the [active issue ledger](Lib_Input_Issue_Ledger.md).
 
 ## Fixed issues
 
+<a id="li-164"></a>
+
+### LI-164 — Large document trees slow service lookup and storage retirement
+
+**Fixed 2027-01-02.** In the debug Radiant baseline, opening a PDF from
+text took 9.97 s and clearing and replacing a source filter took 7.76 s.
+Samples of `doc_editor_text_to_pdf` showed attribute lookups walking
+per-occurrence arenas in the document service list. Releasing rows in
+`doc_editor_source_scroll_reset` also scanned all previously freed spans
+for each child buffer. This blocked the editor latency target.
+
+Under D5.5.1 and D9.1.1v4 the physical document now owns a separate list
+of attribute arenas with constant-time removal. Fragmented arenas index
+free span endpoints while retaining their size bins for allocation.
+The PDF case took 3.38 s in the first repeat. All 89 arena and 29 native
+input DOM checks passed, including fragmented reuse, merging on both
+sides and release after the last presentation pin. The host occurrence
+ownership check also passed. Editor rendering costs remain separate.
+
 <a id="li-162"></a>
 
 ### LI-162 — Local dense GLB fails before native draw partitioning

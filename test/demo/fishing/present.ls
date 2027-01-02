@@ -77,7 +77,7 @@ pn hud(h, st) {
 }
 pub pn sync(st, snap) {
     let h = st.handles
-    ps.command(h.scene, targets(st)^)^
+    ps.command(h.scene, targets(st)^, false)^
     let base = if (snap is map and snap.command_sequence != null) int(snap.command_sequence) ^ { 0 } else 0
     let tick = if (snap is map) snap.next_command_tick else null
     var sequence = base + 1
