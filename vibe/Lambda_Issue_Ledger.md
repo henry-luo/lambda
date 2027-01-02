@@ -17,6 +17,20 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+<a id="t0-bare-array-index-assignment"></a>
+## T0 rejects the indexed write in typed jq BF — 2027-01-02
+
+**Open.** On release `09d3863cf`, `LAMBDA_EXEC_BACKEND=interp ./lambda.exe run test/benchmark/text/jq_bf2.ls`
+rejects `AST_NODE_INDEX_ASSIGN_STAM` before execution. The indexed write
+in [`assign_cell`](../test/benchmark/text/jq_bf2.ls#L26) has a declared
+`array` root. The [planner](../lambda/runtime/interp_plan.cpp#L437)
+recognizes open values, maps and arrays with an element contract. The bare
+`array` declaration misses these cases. AUTO passes by falling back with
+zero T0 visits (D8.3.1v3). Check the shared setter's handling of bare array
+contracts, padding with nulls, aliases and invalid keys before admitting
+this shape (S7.1.3v3, S9.1.2, D5.4.1). See the
+[release investigation](impl/Lambda_Benchmark_Result56_Interpreter_Analysis.md).
+
 ## LambdaJS jq peak memory and mixed query timing — 2027-01-02
 
 **Resolved.** Shared generator shapes
