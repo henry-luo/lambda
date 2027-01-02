@@ -1,5 +1,6 @@
 #include "mir_internal.hpp"
 #include "../interp.hpp"
+#include "../array_builder.hpp"
 #include "lambda/io/mark_output_builder.hpp"
 #include "../type_contract.hpp"
 #include "../mir_loop_analysis.hpp"
@@ -2878,35 +2879,12 @@ static Type* inferred_append_element(LambdaMvpModule* m, AstNode* initializer) {
     MvpBinding* binding = mvp_binding(m, ((LambdaAstDeclaratorNode*)definition)->entry);
     if (!binding || binding->entry->has_type_annotation || binding->entry->lambda_shared_local ||
             binding_reassigned(m, binding, false)) return NULL;
-    uint32_t count = 0; Type* element = NULL; bool appended = false;
-    const AstNodeId* uses = ast_index_binding_uses(index,
-        ast_index_find_binding_entry(index, binding->entry), &count);
-    for (uint32_t i = 0; i < count; i++) {
-        AstNode* use = index->nodes[uses[i]];
-        if (use == definition || use == ((LambdaAstDeclaratorNode*)definition)->id) continue;
-        AstNode* parent = ast_index_parent(index, use);
-        while (parent && parent->node_type == AST_NODE_PRIMARY) parent = ast_index_parent(index, parent);
-        if (!parent) return NULL;
-        if (parent->node_type == AST_NODE_RETURN_STAM || parent->node_type == AST_NODE_CONTENT ||
-                parent->node_type == AST_NODE_BLOCK) continue;
-        if (parent->node_type == AST_NODE_INDEX_EXPR && mvp_local_binding(m, ((LambdaAstFieldNode*)parent)->object) == binding) continue;
-        if (parent->node_type != AST_NODE_CALL_EXPR) return NULL;
-        LambdaAstCallNode* call = (LambdaAstCallNode*)parent;
-        AstNode* callee = ast_unwrap_primary_to_leaf(call->function);
-        if (!callee || callee->node_type != AST_NODE_SYS_FUNC) return NULL;
-        SysFunc fn = ((AstSysFuncNode*)callee)->fn_info->fn;
-        if (fn == SYSFUNC_LEN) continue;
-        if (fn != SYSPROC_PUSH || mvp_call_argument_count(call) != 2 ||
-                mvp_local_binding(m, mvp_call_argument(call, 0)) != binding) return NULL;
-        Type* next = mvp_value_contract(m, mvp_call_argument(call, 1));
+    return ast_append_domain(index, initializer, [m](AstNode* item) -> Type* {
+        Type* next = mvp_value_contract(m, item);
         Type* kind = lambda_canonical_type_for_id(next->type_id);
-        if ((kind != &TYPE_INT && kind != &TYPE_FLOAT && kind != &TYPE_BOOL) ||
-                !mvp_boundary_proven(next, kind) || (element && element != kind)) return NULL;
-        element = kind; appended = true;
-    }
-    // every append has an exact successful scalar domain. Unknown and nullable
-    // items keep the open builder; this creates no source annotation (D4.3.1).
-    return appended ? element : NULL;
+        return (kind == &TYPE_INT || kind == &TYPE_FLOAT || kind == &TYPE_BOOL) &&
+            mvp_boundary_proven(next, kind) ? kind : NULL;
+    });
 }
 
 static Type* inferred_array_element(LambdaMvpModule* m, AstNode* initializer) {
@@ -3004,6 +2982,32 @@ Type* mvp_guarded_parameter_candidate(LambdaMvpModule* m, MvpBinding* binding) {
         AstNode* parent = ast_index_parent(index, operand);
         while (parent && parent->node_type == AST_NODE_PRIMARY) {
             operand = parent; parent = ast_index_parent(index, parent);
+        }
+        // a comparison of two indexed inputs inside a loop can amortize
+        // one physical int-array guard, even across separate AUTO images.
+        if (parent && parent->node_type == AST_NODE_INDEX_EXPR &&
+                mvp_local_binding(m, ((LambdaAstFieldNode*)parent)->object) == binding &&
+                binding->rep == VALUE_REP_ITEM && !binding->entry->cow_param_mutated) {
+            AstNode* test = ast_index_parent(index, parent);
+            while (test && test->node_type == AST_NODE_PRIMARY) test = ast_index_parent(index, test);
+            if (!test || test->node_type != AST_NODE_BINARY) continue;
+            LambdaAstBinaryNode* compare = (LambdaAstBinaryNode*)test;
+            if (compare->op != OPERATOR_EQ && compare->op != OPERATOR_NE) continue;
+            AstNode* other = ast_unwrap_primary_to_leaf(compare->left);
+            if (other == parent) other = ast_unwrap_primary_to_leaf(compare->right);
+            if (!other || other->node_type != AST_NODE_INDEX_EXPR) continue;
+            for (AstNode* scope = test; scope; scope = ast_index_parent(index, scope)) {
+                if (ast_index_node_is_function(scope)) break;
+                if (scope->node_type != AST_NODE_LOOP) continue;
+                Type* previous = binding->contract;
+                Type* array = mvp_private_array_domain(m, &TYPE_INT);
+                binding->contract = array;
+                bool closed = mvp_parameter_borrowable(m, (AstNamedNode*)mvp_binding_node(binding));
+                binding->contract = previous;
+                if (closed) return array;
+                break;
+            }
+            continue;
         }
         if (!parent || parent->node_type != AST_NODE_BINARY) continue;
         LambdaAstBinaryNode* binary = (LambdaAstBinaryNode*)parent;
@@ -4045,7 +4049,16 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
         if (d->declared_type || !source ||
                 binding_reassigned(m, b, false) || binding_var_borrow(m, b)) continue;
         Type* element = inferred_array_element(m, d->init);
-        if (!element) continue;
+        if (!element) {
+            // A proven append domain takes precedence over a physical
+            // prediction so its checked pushes and return facts survive.
+            if (source->node_type == AST_NODE_ARRAY && !((AstArrayNode*)source)->item &&
+                    ast_open_int_builder(index, source)) {
+                b->open_int_builder = true;
+                b->candidates[MVP_CANDIDATE_ARRAY_ELEMENT] = &TYPE_INT;
+            }
+            continue;
+        }
         // keep a private primitive domain only while the fixed point proves
         // every write. The public inferred type remains unrestricted.
         TypeArray* contract = mvp_private_array_domain(m, element);

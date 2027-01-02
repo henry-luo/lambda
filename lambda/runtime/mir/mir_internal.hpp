@@ -214,6 +214,8 @@ struct MvpBinding {
     MIR_reg_t var_home;
     MIR_reg_t capture_home;
     MIR_reg_t method_field_present;
+    MIR_reg_t split_source; // original rooted string for a private offset table
+    MIR_reg_t token_source; // original rooted string for a projected token
     MIR_reg_t array_native;
     MIR_reg_t array_float_native;
     MIR_reg_t array_bool_native;
@@ -243,6 +245,7 @@ struct MvpBinding {
     bool readonly_literal;
     bool inferred_array;
     bool inferred_append;
+    bool open_int_builder; // predicted storage only, never an element contract
     bool array_present;
     bool record_written, record_accessed;
     bool string_buffer_owned;

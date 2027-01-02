@@ -168,6 +168,7 @@ typedef struct MirSatelliteClusterScan {
     int count;
     int capacity;
     bool include_compiled;
+    const AstFuncNode* leaf_caller;
 } MirSatelliteClusterScan;
 
 static bool mir_satellite_module_definition(AstScript* root, AstFuncNode* def) {
@@ -178,6 +179,51 @@ static bool mir_satellite_module_definition(AstScript* root, AstFuncNode* def) {
     for (NameEntry* entry = root->global_vars ? root->global_vars->first : NULL;
             entry; entry = entry->next) {
         if (entry == decl) return true;
+    }
+    return false;
+}
+
+static uint32_t mir_satellite_body_cost(const AstIndex* index, const AstFuncNode* fn);
+
+// A queued or published function keeps its public promotion cell. A tiny
+// leaf can also run privately in its caller's image (D8.3.2–D8.3.4).
+static bool mir_satellite_private_leaf(const AstIndex* index, const AstFuncNode* fn) {
+    if (mir_satellite_body_cost(index, fn) > 32) return false;
+    for (AstNamedNode* p = fn->param; p; p = (AstNamedNode*)p->next) {
+        TypeParam* type = lambda_type_param(p->type);
+        if (!type || type->is_var_param || type->is_optional) return false;
+    }
+    AstNodeId start = ast_index_find(index, fn->body);
+    AstNodeId end = ast_index_subtree_end(index, start);
+    for (AstNodeId i = start; i < end; i++) {
+        AstNode* n = index->nodes[i];
+        switch (n->node_type) {
+        case AST_NODE_IDENT: case AST_NODE_PRIMARY: case AST_NODE_LITERAL:
+        case AST_NODE_CONTENT: case AST_NODE_RETURN_STAM: case AST_NODE_IF_EXPR:
+        case AST_NODE_BINARY: case AST_NODE_INDEX_EXPR: case AST_NODE_MEMBER_EXPR:
+        case AST_NODE_SYS_FUNC: break;
+        case AST_NODE_CALL_EXPR: {
+            AstNode* callee = ast_unwrap_primary_to_leaf(((LambdaAstCallNode*)n)->function);
+            if (!callee || callee->node_type != AST_NODE_SYS_FUNC ||
+                    ((AstSysFuncNode*)callee)->fn_info->fn != SYSFUNC_LEN) return false;
+            break;
+        }
+        default: return false;
+        }
+    }
+    return true;
+}
+
+static bool mir_satellite_repeated_leaf(MirSatelliteClusterScan* scan, AstFuncNode* fn) {
+    const AstIndex* index = &scan->script->ast_index;
+    if (!mir_satellite_private_leaf(index, fn)) return false;
+    AstBindingId binding = ast_index_find_binding_entry(index, fn->analysis->decl_entry);
+    uint32_t count = 0, hits = 0;
+    const AstNodeId* calls = ast_index_callee_calls(index, binding, &count);
+    for (uint32_t i = 0; i < count; i++) {
+        AstFunctionId owner = index->owner_functions[calls[i]];
+        if (owner < index->function_count && index->functions[owner].node == scan->leaf_caller &&
+                ++hits == 2) return true;
     }
     return false;
 }
@@ -204,10 +250,11 @@ static void mir_satellite_cluster_visit(AstNode* node, void* opaque) {
                 }
                 if (hit) seen = true;
             }
-            if (!seen) {
+            if (!seen && (!scan->leaf_caller || mir_satellite_repeated_leaf(scan, direct))) {
                 FnPromotionCell* cell = interp_promotion_cell(scan->script, direct);
-                if (cell && (cell->state == FN_PROMOTION_INTERP || (scan->include_compiled &&
-                        (cell->state == FN_PROMOTION_COMPILED || cell->state == FN_PROMOTION_QUEUED))) &&
+                if (cell && (cell->state == FN_PROMOTION_INTERP ||
+                        ((cell->state == FN_PROMOTION_COMPILED || cell->state == FN_PROMOTION_QUEUED) &&
+                         (scan->include_compiled || mir_satellite_private_leaf(&scan->script->ast_index, direct)))) &&
                         interp_satellite_supported(scan->script, direct)) {
                     scan->members[scan->count++] = direct;
                 }
@@ -274,7 +321,7 @@ int lambda_mvp_collect_satellite_members(Script* script, const AstFuncNode* targ
     int requested = cap_env ? atoi(cap_env) : 0;
     if (requested > 0 && requested < capacity) capacity = requested;
     MirSatelliteClusterScan scan = {(AstScript*)script->ast_root, script, members,
-        getenv("LAMBDA_SATELLITE_CLUSTER_SKIP"), 0, capacity, kind == MIR_SATELLITE_LOOP};
+        getenv("LAMBDA_SATELLITE_CLUSTER_SKIP"), 0, capacity, kind == MIR_SATELLITE_LOOP, NULL};
     members[scan.count++] = target;
     // worklist: members appended while scanning are scanned in turn
     for (int i = 0; i < scan.count; i++) {
@@ -293,6 +340,16 @@ int lambda_mvp_collect_satellite_members(Script* script, const AstFuncNode* targ
             budget -= cost;
         }
         scan.count = keep;
+    }
+    // A continuation can exhaust its ordinary budget on a chain of
+    // procedures. Reserve at most one more slot for a repeated leaf in
+    // the final peer, without recursively widening the cluster (D8.3.3).
+    if ((kind == MIR_SATELLITE_LOOP || (kind == MIR_SATELLITE_ENTRY && capacity == 2)) &&
+            scan.count == capacity && scan.count >= 2 && scan.count < INTERP_SATELLITE_CLUSTER_CAP &&
+            (requested <= 0 || scan.count < requested)) {
+        scan.leaf_caller = members[scan.count - 1];
+        scan.capacity = scan.count + 1;
+        mir_satellite_cluster_visit(scan.leaf_caller->body, &scan);
     }
     // keep source order stable for generated names and diagnostic receipts.
     for (int i = 1; i < scan.count; i++) {

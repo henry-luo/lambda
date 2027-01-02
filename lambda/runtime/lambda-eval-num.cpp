@@ -1553,6 +1553,19 @@ static Item int_from_double(double dval) {
     return (Item){.item = lambda_int_box_double(trunc(dval))};
 }
 
+Item lambda_int_from_text(const char* chars, size_t len) {
+    str_trim(&chars, &len);
+    size_t sign = len && (chars[0] == '+' || chars[0] == '-') ? 1 : 0;
+    if (len <= sign || str_span_digits(chars + sign, len - sign) != len - sign) {
+        return runtime_error_item(ERR_TYPE_MISMATCH, "cannot convert value to int", NULL);
+    }
+    // validate the complete span before treating integer-parser overflow as
+    // saturation; malformed suffixes and embedded NULs must still fail.
+    int64_t value = 0;
+    if (str_to_int64(chars, len, &value, NULL)) return int_from_double((double)value);
+    return int_from_double(chars[0] == '-' ? -INFINITY : INFINITY);
+}
+
 Item fn_int(Item item) {
     GUARD_ERROR1(item);
     if (get_type_id(item) == LMD_TYPE_INT) {
@@ -1587,18 +1600,7 @@ Item fn_int(Item item) {
         return runtime_error_item(ERR_TYPE_MISMATCH, "cannot convert value to int", NULL);
     }
     else if (is_text_type_id(get_type_id(item))) {
-        const char* chars = item.get_chars();
-        size_t len = item.get_len();
-        str_trim(&chars, &len);
-        size_t sign = len && (chars[0] == '+' || chars[0] == '-') ? 1 : 0;
-        if (len <= sign || str_span_digits(chars + sign, len - sign) != len - sign) {
-            return runtime_error_item(ERR_TYPE_MISMATCH, "cannot convert value to int", NULL);
-        }
-        // validate the complete span before treating integer-parser overflow as
-        // saturation; malformed suffixes and embedded NULs must still fail.
-        int64_t value = 0;
-        if (str_to_int64(chars, len, &value, NULL)) return int_from_double((double)value);
-        return int_from_double(chars[0] == '-' ? -INFINITY : INFINITY);
+        return lambda_int_from_text(item.get_chars(), item.get_len());
     }
     else {
         log_debug("Cannot convert type %d to int", get_type_id(item));

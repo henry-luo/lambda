@@ -6,6 +6,8 @@
 #include "lambda/core/lambda-decimal.hpp"
 #include <math.h>
 
+Item lambda_int_from_text(const char* chars, size_t len);
+
 static inline LambdaNumericKind lambda_numeric_kind_from_item_type(
         Item item, TypeId type) {
     switch (type) {

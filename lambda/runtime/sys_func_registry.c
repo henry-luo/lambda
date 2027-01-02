@@ -66,6 +66,13 @@ extern Type TYPE_ARRAY;
 
 // aliased function declarations (actual names differ from JIT import names)
 extern Symbol* fn_symbol(Item item);     // JIT name: fn_symbol1
+extern Item lambda_split_spans(Item, Item);
+extern Item lambda_span_field(Item, Item, Item, int64_t);
+extern Item lambda_span_len(Item, Item);
+extern Item lambda_span_compare(Item, Item, Item, int64_t);
+extern Item lambda_span_find(Item, Item, Item);
+extern Item lambda_span_slice(Item, Item, Item, Item);
+extern Item lambda_span_int(Item, Item);
 extern Item fn_split(Item str, Item sep); // JIT name: fn_split2
 extern Item fn_replace(Item str, Item old_str, Item new_str); // JIT name: fn_replace3
 extern Item fn_replace4(Item str, Item old_str, Item new_str, Item options);
@@ -2094,6 +2101,13 @@ JitImport jit_runtime_imports[] = {
      {JIT_EFFECT_MAY_GC, JIT_REENTRY_UNKNOWN, JIT_VALUE_BOXED_ITEM, 0,
       JIT_IMPORT_RESULT_SCALAR_STABLE}},
     // split dispatches native arrays, text and RE2 patterns without guest callbacks.
+    {"lambda_split_spans", FPTR(lambda_split_spans), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_field", FPTR(lambda_span_field), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_len", FPTR(lambda_span_len), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_compare", FPTR(lambda_span_compare), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_find", FPTR(lambda_span_find), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_slice", FPTR(lambda_span_slice), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_int", FPTR(lambda_span_int), JIT_IMPORT_STABLE_ITEM},
     {"fn_split2", FPTR(fn_split),
      {JIT_EFFECT_MAY_GC, JIT_REENTRY_NO, JIT_VALUE_BOXED_ITEM, 0,
       JIT_IMPORT_RESULT_SCALAR_STABLE}},

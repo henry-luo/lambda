@@ -13520,7 +13520,8 @@ static void lambda_ast_note_param_cow_effects(AstFuncNode* fn,
 //     handle's first member segment, the written value not naming the handle
 //     (D5.4.4: a different slot, and an alias between slots is share-marked
 //     so the leaf still detaches); no key identifier is reassigned or passed
-//     to a call, no nested function, handler, `raise`, `^` propagation,
+//     to a call, no nested function, handler, `raise`, `^` propagation
+//     (except a read-only test before the first possible place write),
 //     `start` or `try` appears, `break`/`continue` target a loop inside the
 //     region, and every `return` is immediately preceded by a store-back in
 //     its own list -- or, outside any loop of the region, precedes every use
@@ -13735,7 +13736,38 @@ static void rmw_check_expr(AstNode* top, RmwBorrowCtx* c) {
 
 static void rmw_check_chain(AstNode* head, RmwBorrowCtx* c);
 
-static void rmw_check_stmt(AstNode* node, AstNode* prev, RmwBorrowCtx* c) {
+// A chain of handles may test and initialize missing children before
+// storing them back. Until the first possible write through ANY handle,
+// propagation out of a test cannot expose partial updates (D5.4.4).
+static void rmw_check_setup(AstNode* node, void* opaque) {
+    bool* safe = (bool*)opaque;
+    if (!node || !*safe) return;
+    switch (node->node_type) {
+    case AST_NODE_IDENT: case AST_NODE_PRIMARY: case AST_NODE_LITERAL:
+    case AST_NODE_VAR_STAM: case AST_NODE_VARIABLE_DECLARATOR:
+    case AST_NODE_MEMBER_EXPR: case AST_NODE_INDEX_EXPR: case AST_NODE_BINARY:
+    case AST_NODE_IF_EXPR: case AST_NODE_CONTENT: case AST_NODE_BLOCK:
+        break;
+    case AST_NODE_UNARY:
+        if (((AstUnaryNode*)node)->op != OPERATOR_PROPAGATE) *safe = false;
+        break;
+    case AST_NODE_ASSIGN_STAM: {
+        NameEntry* target = ((AstAssignStamNode*)node)->target_entry;
+        if (!target || target->is_parameter || target->lambda_shared_local) *safe = false;
+        break;
+    }
+    case AST_NODE_CALL_EXPR: {
+        LambdaAstCallNode* call = (LambdaAstCallNode*)node;
+        AstFuncNode* fn = ast_direct_call_function(call);
+        if (!fn || fn->captures || call->argument || call->pipe_inject) *safe = false;
+        return;
+    }
+    default: *safe = false; return;
+    }
+    ast_visit_lambda_children(node, rmw_check_setup, opaque);
+}
+
+static void rmw_check_stmt(AstNode* node, AstNode* prev, RmwBorrowCtx* c, bool setup = false) {
     AstNode* stmt = ast_unwrap_primary(node);
     if (!stmt || c->bad) return;
     switch (stmt->node_type) {
@@ -13785,7 +13817,13 @@ static void rmw_check_stmt(AstNode* node, AstNode* prev, RmwBorrowCtx* c) {
         return;
     case AST_NODE_IF_EXPR: {
         AstIfNode* ifn = (AstIfNode*)stmt;
-        rmw_check_expr(ifn->cond, c);
+        AstNode* condition = ast_unwrap_primary(ifn->cond);
+        if (setup && condition && condition->node_type == AST_NODE_UNARY &&
+                ((AstUnaryNode*)condition)->op == OPERATOR_PROPAGATE) {
+            rmw_check_setup(condition, &setup);
+            if (setup) condition = ((AstUnaryNode*)condition)->operand;
+        }
+        rmw_check_expr(condition, c);
         rmw_check_chain(ifn->then, c);
         rmw_check_chain(ifn->otherwise, c);
         return;
@@ -14285,9 +14323,11 @@ static void rmw_try_candidate(AstNode* stmt_node) {
         rmw_try_branch_local(stmt_node, &c);
         return;
     }
+    bool setup = true;
     AstNode* prev = stmt_node;
     for (AstNode* n = stmt_node->next; n != last && !c.bad; prev = n, n = n->next) {
-        rmw_check_stmt(n, prev, &c);
+        rmw_check_stmt(n, prev, &c, setup);
+        if (setup) rmw_check_setup(n, &setup);
         if (!c.handle_named && rmw_subtree_uses_entry(ast_unwrap_primary(n), handle)) {
             c.handle_named = true;
         }

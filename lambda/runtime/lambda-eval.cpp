@@ -10213,6 +10213,110 @@ static void split_literal_string_into(Rooted<Item>& rooted_str,
     array_push((Array*)rooted_result.get(), {.item = s2it(part)});
 }
 
+// Private MIR split storage. Two unsigned offsets fit in the positive
+// int53 domain. Outside that range or for Unicode, keep the ordinary
+// string array. Neither the offsets nor their owner escape (S17.1.1).
+enum { SPLIT_OFFSET_BITS = 53 / 2, SPLIT_OFFSET_MASK = (1 << SPLIT_OFFSET_BITS) - 1 };
+
+extern "C" Item lambda_split_spans(Item text, Item separator) {
+    if (get_type_id(text) != LMD_TYPE_STRING || get_type_id(separator) != LMD_TYPE_STRING ||
+            !text_item_is_ascii(text) || separator.get_len() != 1 ||
+            text.get_len() > SPLIT_OFFSET_MASK || !text_item_is_ascii(separator))
+        return fn_split(text, separator);
+    RootFrame roots(2);
+    Rooted<Item> source(roots, text);
+    Rooted<Item> delimiter(roots, separator);
+    size_t length = text.get_len();
+    int64_t count = count_literal_matches(text.get_chars(), length, separator.get_chars(), 1) + 1;
+    ArrayNum* offsets = array_num_new_uninit(ELEM_INT, count);
+    if (!offsets || offsets->length != count) return ItemError;
+    // allocation can move both strings. The scan itself cannot collect.
+    const char* bytes = source.get().get_chars();
+    const char* sep = delimiter.get().get_chars();
+    int64_t* data = (int64_t*)offsets->data;
+    size_t begin = 0;
+    for (int64_t i = 0; i < count; i++) {
+        size_t end = i + 1 == count ? length : literal_find(bytes, length, begin, sep, 1);
+        data[i] = ((int64_t)begin << SPLIT_OFFSET_BITS) | (int64_t)end;
+        begin = end + 1;
+    }
+    return {.array_num = offsets};
+}
+
+struct SplitSpan {
+    int64_t start, length;
+    bool read(Item source, Item token) {
+        if (get_type_id(token) != LMD_TYPE_INT || get_type_id(source) != LMD_TYPE_STRING) return false;
+        int64_t bits = lambda_int_item_to_i64(token);
+        start = bits >> SPLIT_OFFSET_BITS;
+        length = (bits & SPLIT_OFFSET_MASK) - start;
+        return start >= 0 && length >= 0 && start + length <= source.get_len();
+    }
+};
+
+static Item materialize_split_span(Item source, int64_t start, int64_t length) {
+    RootFrame roots(1);
+    Rooted<Item> text(roots, source);
+    // s2it evaluates a non-null argument twice. Allocate and copy only once.
+    String* part = split_heap_string_slice(text, start, length, true);
+    return {.item = s2it(part)};
+}
+
+extern "C" Item lambda_span_field(Item source, Item table, Item key, int64_t materialize) {
+    // Only the private producer above can supply numeric storage here.
+    // Public split results and non-native indices retain checked dispatch.
+    if (get_type_id(table) != LMD_TYPE_ARRAY_NUM) return fn_index(table, key);
+    int64_t index;
+    if (get_type_id(key) == LMD_TYPE_INT) index = lambda_int_item_to_i64(key);
+    else if (!lambda_item_to_int64_exact(key, &index)) return fn_index(table, key);
+    if ((uint64_t)index >= (uint64_t)table.array_num->length) return ItemNull;
+    Item token = {.item = i2it(((int64_t*)table.array_num->data)[index])};
+    if (!materialize) return token;
+    SplitSpan span;
+    if (!span.read(source, token)) return ItemError;
+    return materialize_split_span(source, span.start, span.length);
+}
+
+extern "C" Item lambda_span_len(Item source, Item token) {
+    SplitSpan span;
+    return span.read(source, token) ? (Item){.item = i2it(span.length)} : fn_len_checked(token);
+}
+
+extern "C" Item lambda_span_compare(Item source, Item token, Item literal, int64_t negate) {
+    SplitSpan span;
+    if (!span.read(source, token))
+        return negate ? fn_ne_value(token, literal) : fn_eq_value(token, literal);
+    bool equal = span.length == literal.get_len() &&
+        !memcmp(source.get_chars() + span.start, literal.get_chars(), span.length);
+    return {.item = b2it(equal != (negate != 0) ? BOOL_TRUE : BOOL_FALSE)};
+}
+
+extern "C" Item lambda_span_find(Item source, Item token, Item needle) {
+    SplitSpan span;
+    if (!span.read(source, token)) return fn_index_of(token, needle);
+    if (item_is_error(needle)) return needle;
+    if (!is_text_type_id(get_type_id(needle))) return ItemNull;
+    if (!needle.get_len()) return {.item = i2it(0)};
+    size_t at = str_find(source.get_chars() + span.start, span.length, needle.get_chars(), needle.get_len());
+    return fn_nullable_int_result(at == STR_NPOS ? -1 : (int64_t)at);
+}
+
+extern "C" Item lambda_span_slice(Item source, Item token, Item from, Item to) {
+    SplitSpan span;
+    if (!span.read(source, token)) return fn_slice3(token, from, to);
+    GUARD_ERROR2(from, to);
+    int64_t begin = 0, end = 0;
+    if (lambda_slice_offsets(from, to, &begin, &end) != LAMBDA_SLICE_OK) return ItemNull;
+    lambda_clamp_slice_range(span.length, &begin, &end);
+    return materialize_split_span(source, span.start + begin, end - begin);
+}
+
+extern "C" Item lambda_span_int(Item source, Item token) {
+    SplitSpan span;
+    if (!span.read(source, token)) return fn_int(token);
+    return lambda_int_from_text(source.get_chars() + span.start, span.length);
+}
+
 Item fn_split_literal_items(Item str_item, Item sep_item) {
     GUARD_ERROR2(str_item, sep_item);
     String* source = get_type_id(str_item) == LMD_TYPE_STRING ? it2s(str_item) : NULL;

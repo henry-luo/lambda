@@ -17,6 +17,28 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## Untyped Prettier AST JIT after P16–P20 — 2027-01-02
+
+Open performance investigation under D8.3.1v3. Relative to `ac07cea83`,
+untyped Prettier AST took 1.8% longer in eager JIT over 20 release pairs
+and 2.4% longer over ten pairs after the builder correction. The first
+comparison had identical profiled JIT MIR after address normalization,
+helper counts and copy counters. Check native samples and repeat across
+independent builds before attributing the difference to a compiler rule.
+See [the measurements](impl/Lambda_Benchmark_Result56_Untyped_Analysis.md#controls-and-validation).
+
+## Repeated-subtraction shortcut accepted multiple writes and a changing divisor — fixed 2027-01-02
+
+Resolved under S4.1.1–S4.1.2, S4.4.2, D4.3.1 and D8.3.1v3.
+On Darwin arm64 release `ac07cea83`, the interpreter and default AUTO
+both returned `[1, 1]` for the [two small loops](impl/Lambda_Benchmark_Result56_Untyped_Analysis.md#integer-loop-reproducer).
+Eager JIT returned the expected `[-2, 3]`. The interpreter now checks for
+one subtraction, a positive invariant step and an independent optional
+accumulator before committing either slot. The general linear executor
+also sends repeated writes and reads of earlier updates to the sequential
+path. The [regression fixture](../test/lambda/proc/guarded_integer_loops.ls)
+agrees across T0, AUTO and eager JIT.
+
 ## Result56 untyped jq BF timing after P6–P10 — 2027-01-01
 
 Open performance investigation under D8.3.1v3. The untyped jq BF JIT
