@@ -225,10 +225,44 @@ bool lambda_is_literal_text_table(AstNode* node) {
     return true;
 }
 
-static void publish_const_container(Transpiler* tp, AstNode* node, Item value) {
+static void publish_const_container(Script* tp, AstNode* node, Item value) {
     if (!arraylist_append(tp->const_list, value.container)) return;
     node->const_index = (uint32_t)(tp->const_list->length - 1);
     node->const_kind = AST_CONST_POOLED;
+}
+
+// A returned record captures its fields as values. Share a literal int[]
+// in the unit's constant pool, where writes must detach (S9.1.2, D5.1.1).
+void lambda_materialize_record_vectors(Script* script, AstMapNode* literal) {
+    TypeMap* shape = literal->interp_destination;
+    if (!shape || !script->pool || !script->const_list) return;
+    AstNode* key = literal->item;
+    FOR_EACH_MAP_FIELD(shape, field) {
+        AstNode* value = ast_unwrap_primary(((AstNamedNode*)key)->as);
+        key = key->next;
+        if (!value || value->node_type != AST_NODE_ARRAY || value->const_kind != AST_CONST_NONE)
+            continue;
+        LambdaArrayContractInfo info = {};
+        if (!lambda_array_contract_is_plain(field->type) ||
+                !lambda_array_contract_info(field->type, &info) || info.rank != 1 ||
+                info.counted_axes || info.leaf_element != &TYPE_INT) continue;
+        AstNode* first = ((AstArrayNode*)value)->item;
+        size_t count = 0;
+        AstNode* item = first;
+        for (; item && ast_has_integer_literal(item); item = item->next) count++;
+        if (!count || item || count > (SIZE_MAX - sizeof(ArrayNum)) / sizeof(int64_t)) continue;
+        ArrayNum* array = (ArrayNum*)pool_calloc(script->pool,
+            sizeof(ArrayNum) + count * sizeof(int64_t));
+        if (!array) return;
+        array->type_id = LMD_TYPE_ARRAY_NUM;
+        array->is_static = array->is_immortal = 1;
+        array->set_elem_type(ELEM_INT);
+        array->items = (int64_t*)(array + 1);
+        array->capacity = count;
+        for (item = first; item; item = item->next)
+            array->items[array->length++] = ((AstPrimaryNode*)item)->literal_value;
+        publish_const_container(script, value, {.array_num = array});
+    }
 }
 
 void lambda_materialize_contains_tables(Transpiler* tp) {

@@ -6,3 +6,6 @@ xxxx!
 xxxx!xxxx!
 [4, 10, "éééé"]
 [5, 2]
+[["xxxxxx", "aéééééé"], "xxxxxxy", "aéééééé!"]
+[["xxxxxx", "aéééééé"], ["xxxxxx", 1, 2], "aéééééé!"]
+["first", "first!?", "first!?."]

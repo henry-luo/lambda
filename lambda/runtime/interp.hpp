@@ -477,8 +477,6 @@ struct InterpMapFieldPlan {
 struct InterpFieldPlan {
     TypeMap* shape;
     ShapeEntry* field;
-    ArrayNumElemType numeric_element;
-    bool numeric_index;
 };
 
 struct InterpPlacePlan {

@@ -3,3 +3,9 @@
 [true, 8, 2]
 [1, 2, 6]
 [5, 4]
+[3, 2, 3, null]
+[2, null, 0.5, null]
+[2, true, false, null]
+[3, "b", "b", null]
+[3, "漢", "🐈", null]
+1

@@ -16911,6 +16911,16 @@ static bool runtime_union_map_proves(TypeMap* candidate, Type* expected,
     return true;
 }
 
+// D4.2.5: a current trusted layout proves membership in its own union
+// arm. No relation lookup, semantic validation or shape change is needed.
+bool lambda_map_exact_union_arm(Item value, Type* expected) {
+    if (get_type_id(value) != LMD_TYPE_MAP || !value.map ||
+            !lambda_type_is_union(runtime_boundary_unwrap_type(expected))) return false;
+    TypeMap* candidate = (TypeMap*)value.map->type;
+    return candidate && typemap_ptr_is_plausible(candidate) &&
+        runtime_union_map_proves(candidate, expected, UNION_MAP_EXACT_PROOF);
+}
+
 static LambdaMapContractCacheEntry* runtime_union_map_cache_entry(Heap* heap,
         TypeMap* candidate, Type* expected, bool* found) {
     uint32_t base = runtime_map_contract_cache_base(candidate, expected);

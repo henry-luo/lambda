@@ -1068,7 +1068,7 @@ TEST(InterpWalker, DerivedDynamicNdimCoordinatesUseCheckedStore) {
         "pn write_coords(var values, i, j) { values[i + 0, j + 0] = 99 }\n"
         "pn main() {\n"
         "    var values = [[1, 2], [3, 4]]\n"
-        "    write_coords(values, 0, 1)\n"
+        "    write_coords(values, 0, 1)^\n"  // propagate the checked store failure (S7.7.6v2)
         "    print(values[0, 1] ++ \"\\n\")\n"
         "}\n");
     write_script("temp/interp_case_derived_ndim_index.txt", "99\n");

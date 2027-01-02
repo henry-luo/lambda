@@ -9,6 +9,10 @@ pn write_coords(var values, i, j, value) int^ {
     return 1
 }
 
+fn endpoints(items, i) {
+    return [len(items), items[i], items[last], items[len(items)]]
+}
+
 pn main() {
     var values = [[1, 2], [3, 4]]
     let saved = values
@@ -33,4 +37,10 @@ pn main() {
     let held = record
     record[symbol("1x")] = 5
     print([record["1x"], held["1x"]]); print("\n")
+    print(endpoints([1, 2, 3], 1)); print("\n")
+    print(endpoints([0.25, 0.5], -1)); print("\n")
+    print(endpoints([true, false], 0)); print("\n")
+    print(endpoints("a\u0000b", 2)); print("\n")
+    print(endpoints("é漢🐈", 1)); print("\n")
+    print(len(("a\u0000b")[1])); print("\n")
 }

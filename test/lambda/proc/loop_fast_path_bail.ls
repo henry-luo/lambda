@@ -44,10 +44,49 @@ pn guarded_bail(n: int) int {
     return c
 }
 
+// S4.1.2: a later overflow must not double-commit the earlier counter.
+fn dynamic_bail(n, factor) {
+    var c = 0
+    var value = 1
+    while (c < n) {
+        c = c + 1
+        value = value * factor
+    }
+    return [c, value]
+}
+
+fn dynamic_mod(divisor) {
+    var steps = 0
+    var value = -7
+    while (steps < 2) {
+        steps = steps + 1
+        value = value % divisor
+    }
+    return [steps, value]
+}
+
+fn dependent_steps(bound) {
+    var i = 0
+    var total = 0
+    var limit = bound
+    while (i < limit) {
+        i = i + 1
+        total = total + i
+        limit = limit - 1
+    }
+    return [i, total, limit]
+}
+
 pn main() {
     print("bail=" ++ count_with_bail(3) ++ " " ++ count_with_bail(1) ++ "\n")
     // n = 53 sums to exactly int53's maximum, which is a legal int
     print("double=" ++ sum_doubling(52) ++ " " ++ sum_doubling(53) ++ " " ++
         sum_doubling(54) ++ "\n")
     print("guarded=" ++ guarded_bail(4) ++ "\n")
+    print(dynamic_bail(3, 9007199254740991)); print("\n")
+    print(dynamic_bail(3, -2)); print("\n")
+    print(dynamic_bail(2, 1.5)); print("\n")
+    print(dependent_steps(5)); print("\n")
+    print(dynamic_mod(3)); print("\n")
+    print(dynamic_mod(0)); print("\n")
 }

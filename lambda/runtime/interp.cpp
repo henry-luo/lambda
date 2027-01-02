@@ -1283,6 +1283,7 @@ static bool interp_boundary_value_proven(Item value, const InterpBoundaryPlan* p
         return actual == plan->plain->type_id;
     if (plan->map_contract)
         return lambda_map_rep_proves_contract(value, (TypeMap*)plan->map_contract);
+    if (actual == LMD_TYPE_MAP && lambda_map_exact_union_arm(value, plan->contract)) return true;
     if (plan->array.array_contract) {
         if (plan->uncounted_primitive_array &&
                 lambda_array_rep_proves_uncounted_primitive(value, plan->store_element)) return true;
@@ -1710,7 +1711,58 @@ static inline bool interp_comparison_int(Item item, int64_t* value) {
     return false;
 }
 
+// D7.2.3: a planned read names this frame's slot, excluding captures,
+// observing string reads and bindings resolved through overlays.
+static inline bool interp_local_read(InterpFrame* f, AstNode* node, Item* out) {
+    if (node->node_type != AST_NODE_IDENT || node->const_kind != AST_CONST_NONE ||
+            !((LambdaAstIdentNode*)node)->interp_frame_slot_read) return false;
+    uint32_t slot = (uint32_t)((LambdaAstIdentNode*)node)->entry->slot;
+    if (slot >= f->scratch_base) return false;
+    out->item = f->slots[slot];
+    return true;
+}
+
+static inline bool interp_integer_leaf(InterpFrame* f, AstNode* node, Item* out) {
+    if (node->node_type != AST_NODE_PRIMARY) return interp_local_read(f, node, out);
+    if (!ast_has_integer_literal(node)) return false;
+    out->item = i2it(((AstPrimaryNode*)node)->literal_value);
+    return true;
+}
+
+static inline bool interp_integer_binary(LambdaAstBinaryNode* node,
+        Item left, Item right, Item* out) {
+    int64_t a, b, value;
+    bool comparison;
+    if (node->interp_int_comparison && interp_comparison_int(left, &a) &&
+            interp_comparison_int(right, &b) && interp_int_compare(node->op, a, b, &comparison)) {
+        out->item = b2it(comparison ? BOOL_TRUE : BOOL_FALSE);
+        return true;
+    }
+    // S4.1.2: leave saturation and poison to the shared numeric helpers.
+    if (node->interp_int_arithmetic && LAMBDA_ITEM_IS_PACKED_INT(left.item) &&
+            LAMBDA_ITEM_IS_PACKED_INT(right.item) &&
+            interp_fast_int_apply(node->op, lambda_int_item_to_i64(left),
+                lambda_int_item_to_i64(right), &value)) {
+        out->item = i2it(value);
+        return true;
+    }
+    return false;
+}
+
 static Item eval_binary(InterpFrame* f, LambdaAstBinaryNode* node) {
+    // Neither leaf can allocate or signal. Charge visits only on a hit,
+    // before any ordinary evaluation has started. Const mode retains fuel.
+    Item result;
+    if ((node->interp_int_comparison || node->interp_int_arithmetic) &&
+            f->st->mode == EvalMode::RUNTIME) {
+        Item a, b;
+        if (interp_integer_leaf(f, node->left, &a) && interp_integer_leaf(f, node->right, &b) &&
+                interp_integer_binary(node, a, b, &result)) {
+            f->cur = node->right;
+            f->st->node_count += 2;
+            return result;
+        }
+    }
     // `and`/`or` short-circuit before the right operand is evaluated (S10.2.3);
     // truthiness is by tag through the shipped helper (S3.1/S3.2).
     if (node->op == OPERATOR_AND || node->op == OPERATOR_OR) {
@@ -1761,25 +1813,15 @@ static Item eval_binary(InterpFrame* f, LambdaAstBinaryNode* node) {
     // The ordinary scratch homes keep both operands live across growth.
     // Dynamic suffixes still use the full join dispatch (S10.6.1v3).
     if (node->interp_string_append && f->st->mode == EvalMode::RUNTIME &&
-            get_type_id(left) == LMD_TYPE_STRING && get_type_id(right) == LMD_TYPE_STRING) {
-        String* joined = fn_strcat(left.get_string(), right.get_string());
-        return {.item = s2it(joined)};
-    }
-    if (node->interp_int_comparison) {
-        int64_t a, b;
-        bool result;
-        if (interp_comparison_int(left, &a) && interp_comparison_int(right, &b) &&
-                interp_int_compare(node->op, a, b, &result)) {
-            return {.item = b2it(result ? BOOL_TRUE : BOOL_FALSE)};
+            get_type_id(left) == LMD_TYPE_STRING) {
+        if (get_type_id(right) == LMD_TYPE_STRING) {
+            String* joined = fn_strcat(left.get_string(), right.get_string());
+            return {.item = s2it(joined)};
         }
+        // A generic join can publish the prefix as a sequence member.
+        interp_freeze_string(left);
     }
-    if (node->interp_int_arithmetic && get_type_id(left) == LMD_TYPE_INT &&
-            get_type_id(right) == LMD_TYPE_INT) {
-        // the shared kernel rejects results outside int53; generic arithmetic owns poison
-        int64_t result = 0;
-        if (interp_fast_int_apply(node->op, lambda_int_item_to_i64(left),
-                lambda_int_item_to_i64(right), &result)) return {.item = i2it(result)};
-    }
+    if (interp_integer_binary(node, left, right, &result)) return result;
     // Keyword comparisons are the only vectorized comparison syntax; symbolic
     // < <= > >= stay scalar so masks are never implicit truth values.
     if (node->op >= OPERATOR_ELEM_EQ && node->op <= OPERATOR_ELEM_GE) {
@@ -3152,6 +3194,19 @@ static Item interp_literal_key(InterpFrame* frame, AstNamedNode* field) {
     return (Item){.item = s2it(field->name ? field->name : heap_strcpy("", 0))};
 }
 
+static bool interp_map_field_proven(Item value, Type* contract) {
+    if (lambda_map_exact_union_arm(value, contract) ||
+            lambda_value_rep_proves_contract(value, contract)) return true;
+    // A fresh packed vector need not carry a certificate yet. Only a
+    // plain, uncounted primitive lane proves all its elements (D4.3.3).
+    LambdaArrayContractInfo array = {};
+    return get_type_id(value) == LMD_TYPE_ARRAY_NUM &&
+        lambda_array_contract_is_plain(contract) &&
+        lambda_array_contract_info(contract, &array) && array.rank == 1 &&
+        !array.counted_axes && lambda_type_layout_proves_contract(array.leaf_element) &&
+        lambda_array_num_representation_proves_primitive_contract(value, contract);
+}
+
 // Same order as transpile_map's fallback path: every value is evaluated and
 // rooted first, then the map is allocated and filled. Allocating the map
 // before the values would keep a fresh container live across calls that can
@@ -3231,20 +3286,21 @@ static Item eval_map(InterpFrame* f, AstMapNode* node) {
             proven = node->interp_fields
                 ? node->interp_fields[i].statically_proven ||
                     interp_boundary_value_proven(values.items()[i], node->interp_fields[i].boundary)
-                : lambda_value_rep_proves_contract(values.items()[i], field->type);
+                : interp_map_field_proven(values.items()[i], field->type);
         if (proven) {
             // Exact field proofs need no second staging span or admission.
             return interp_fill_map(f, destination, values.items(), vi);
         }
+        // A layout hint without a field plan must never coerce an arm
+        // before the actual return or union boundary selects its outcome.
+        if (!node->interp_fields) return interp_fill_map(f, map_type, values.items(), vi);
         RootSpan admitted((size_t)val_count);
         bool valid = admitted.valid();
         field = destination->shape;
         for (int i = 0; valid && i < vi; i++, field = typemap_next_field(destination, field)) {
             Item converted = values.items()[i];
-            valid = (node->interp_fields
-                ? node->interp_fields[i].statically_proven ||
-                    interp_boundary_value_proven(converted, node->interp_fields[i].boundary)
-                : lambda_value_rep_proves_contract(converted, field->type)) ||
+            valid = node->interp_fields[i].statically_proven ||
+                interp_boundary_value_proven(converted, node->interp_fields[i].boundary) ||
                 lambda_type_try_admit(converted, field->type, NULL, &converted);
             if (valid) admitted.items()[i] = converted;
         }
@@ -4906,6 +4962,11 @@ static bool interp_exec_decompose(InterpFrame* f, AstDecomposeNode* dec) {
 
 static Item interp_snapshot_binding_alias(InterpFrame* f, AstNode* expr,
         NameEntry* alias, Type* declared, Item value) {
+    // S9.1.2: an immediate scalar cannot share a mutable owner, even
+    // when the producing expression or destination is dynamically typed.
+    uint8_t tag = (uint8_t)(value.item >> 56);
+    if (!ITEM_TAG_IS_NON_DOUBLE(tag) || tag == LMD_TYPE_INT || tag == LMD_TYPE_BOOL)
+        return value;
     if (alias && alias->cow_borrow_lowered) return value;
     AstNode* source = ast_cow_value_source(expr);
     if (!source) return value;
@@ -5018,13 +5079,16 @@ typedef struct InterpFastIntValue {
     bool boolean;
 } InterpFastIntValue;
 
-typedef struct InterpFastIntCache {
-    const AstNode* nodes[32];
-    int64_t values[32];
-    int count;
-} InterpFastIntCache;
+// Only these slots can stay unboxed across a loop. The shape walk checks
+// every read before entry and the executor writes only finite int53 values.
+static bool interp_fast_int_binding_ok(InterpFrame* frame, NameEntry* entry) {
+    return entry && entry->storage_assigned && !entry->is_var_param &&
+        !entry->lambda_shared_local && !entry->import && !entry->is_binder &&
+        entry->binding_storage == BINDING_STORAGE_REGISTER &&
+        (uint32_t)entry->slot < frame->scratch_base &&
+        LAMBDA_ITEM_IS_PACKED_INT(frame->slots[entry->slot]);
+}
 
-static bool interp_fast_int_expr_shape(AstNode* node);
 static NameEntry* interp_fast_int_target(AstAssignStamNode* assign) {
     // only whole-slot assignments can bypass the ordinary place machinery.
     if (!assign->left || assign->left->node_type != AST_NODE_IDENT) return NULL;
@@ -5036,29 +5100,28 @@ static NameEntry* interp_fast_int_target(AstAssignStamNode* assign) {
     return target && !target->is_var_param && !target->lambda_shared_local ? target : NULL;
 }
 
-static bool interp_fast_int_stmt_shape(AstNode* node);
-
-static bool interp_fast_int_expr_shape(AstNode* node) {
+static bool interp_fast_int_expr_shape(InterpFrame* frame, AstNode* node) {
     if (!node) return false;
     switch (node->node_type) {
     case AST_NODE_PRIMARY:
         return ((AstPrimaryNode*)node)->expr
-            ? interp_fast_int_expr_shape(((AstPrimaryNode*)node)->expr)
-            : node->type && node->type->type_id == LMD_TYPE_INT;
+            ? interp_fast_int_expr_shape(frame, ((AstPrimaryNode*)node)->expr)
+            : ast_has_integer_literal(node);
     case AST_NODE_IDENT:
-        return ((LambdaAstIdentNode*)node)->entry && node->type &&
-            node->type->type_id == LMD_TYPE_INT;
+        return node->type && node->type->type_id == LMD_TYPE_INT &&
+            node->const_kind == AST_CONST_NONE && ((LambdaAstIdentNode*)node)->interp_frame_slot_read &&
+            interp_fast_int_binding_ok(frame, ((LambdaAstIdentNode*)node)->entry);
     case AST_NODE_UNARY:
         return ((AstUnaryNode*)node)->op == OPERATOR_NEG &&
-            interp_fast_int_expr_shape(((AstUnaryNode*)node)->operand);
+            interp_fast_int_expr_shape(frame, ((AstUnaryNode*)node)->operand);
     case AST_NODE_BINARY: {
         LambdaAstBinaryNode* binary = (LambdaAstBinaryNode*)node;
         switch (binary->op) {
         case OPERATOR_ADD: case OPERATOR_SUB: case OPERATOR_MUL:
         case OPERATOR_MOD: case OPERATOR_EQ: case OPERATOR_NE:
         case OPERATOR_LT: case OPERATOR_LE: case OPERATOR_GT: case OPERATOR_GE:
-            return interp_fast_int_expr_shape(binary->left) &&
-                interp_fast_int_expr_shape(binary->right);
+            return interp_fast_int_expr_shape(frame, binary->left) &&
+                interp_fast_int_expr_shape(frame, binary->right);
         default:
             return false;
         }
@@ -5072,101 +5135,42 @@ static bool interp_fast_int_expr_shape(AstNode* node) {
         AstNode* first = call->argument;
         AstNode* second = first ? first->next : NULL;
         return first && second && !second->next &&
-            interp_fast_int_expr_shape(first) &&
-            interp_fast_int_expr_shape(second);
+            interp_fast_int_expr_shape(frame, first) &&
+            interp_fast_int_expr_shape(frame, second);
     }
     default:
         return false;
     }
 }
 
-static bool interp_fast_int_stmt_shape(AstNode* node) {
+static bool interp_fast_int_stmt_shape(InterpFrame* frame, AstNode* node,
+        int* slots, int* count, int capacity) {
     if (!node) return false;
     if (node->node_type == AST_NODE_CONTENT) {
         for (AstNode* item = ((AstListNode*)node)->item; item; item = item->next) {
-            if (!interp_fast_int_stmt_shape(item)) return false;
+            if (!interp_fast_int_stmt_shape(frame, item, slots, count, capacity)) return false;
         }
         return true;
     }
     if (node->node_type == AST_NODE_ASSIGN_STAM) {
         AstAssignStamNode* assign = (AstAssignStamNode*)node;
         NameEntry* target = interp_fast_int_target(assign);
-        return target && target->declared_type &&
-            target->declared_type->type_id == LMD_TYPE_INT &&
-            interp_fast_int_expr_shape(assign->value);
+        if (!interp_fast_int_binding_ok(frame, target) || !target->declared_type ||
+                target->declared_type->type_id != LMD_TYPE_INT ||
+                !interp_fast_int_expr_shape(frame, assign->value)) return false;
+        // LR12-23: collect the rollback set while checking both arms.
+        for (int i = 0; i < *count; i++) {
+            if (slots[i] == target->slot) return true;
+        }
+        if (*count >= capacity) return false;
+        slots[(*count)++] = target->slot;
+        return true;
     }
     if (node->node_type == AST_NODE_IF_EXPR) {
         AstIfNode* branch = (AstIfNode*)node;
-        return interp_fast_int_expr_shape(branch->cond) &&
-            interp_fast_int_stmt_shape(branch->then) &&
-            (!branch->otherwise || interp_fast_int_stmt_shape(branch->otherwise));
-    }
-    return false;
-}
-
-static void interp_fast_int_cache_node(InterpFastIntCache* cache, AstNode* node,
-        InterpFastIntCache* owner) {
-    (void)owner;
-    if (!cache || !node || cache->count >= 32) return;
-    if (node->node_type == AST_NODE_PRIMARY) {
-        AstPrimaryNode* primary = (AstPrimaryNode*)node;
-        if (primary->expr) {
-            interp_fast_int_cache_node(cache, primary->expr, owner);
-        } else if (node->type && node->type->type_id == LMD_TYPE_INT) {
-            for (int i = 0; i < cache->count; i++) {
-                if (cache->nodes[i] == node) return;
-            }
-            cache->nodes[cache->count] = node;
-            cache->values[cache->count] = 0;
-            cache->count++;
-        }
-        return;
-    }
-    if (node->node_type == AST_NODE_BINARY) {
-        LambdaAstBinaryNode* binary = (LambdaAstBinaryNode*)node;
-        interp_fast_int_cache_node(cache, binary->left, owner);
-        interp_fast_int_cache_node(cache, binary->right, owner);
-    } else if (node->node_type == AST_NODE_UNARY) {
-        interp_fast_int_cache_node(cache, ((AstUnaryNode*)node)->operand, owner);
-    } else if (node->node_type == AST_NODE_CALL_EXPR) {
-        for (AstNode* arg = ((LambdaAstCallNode*)node)->argument; arg; arg = arg->next) {
-            interp_fast_int_cache_node(cache, arg, owner);
-        }
-    } else if (node->node_type == AST_NODE_IF_EXPR) {
-        AstIfNode* branch = (AstIfNode*)node;
-        interp_fast_int_cache_node(cache, branch->cond, owner);
-        interp_fast_int_cache_node(cache, branch->then, owner);
-        interp_fast_int_cache_node(cache, branch->otherwise, owner);
-    } else if (node->node_type == AST_NODE_CONTENT) {
-        for (AstNode* item = ((AstListNode*)node)->item; item; item = item->next) {
-            interp_fast_int_cache_node(cache, item, owner);
-        }
-    } else if (node->node_type == AST_NODE_ASSIGN_STAM) {
-        interp_fast_int_cache_node(cache, ((AstAssignStamNode*)node)->value, owner);
-    }
-}
-
-static bool interp_fast_int_cache_fill(InterpFastIntCache* cache,
-        InterpFrame* frame, AstNode* root) {
-    if (!cache || !frame) return false;
-    interp_fast_int_cache_node(cache, root, cache);
-    for (int i = 0; i < cache->count; i++) {
-        Item literal = eval_literal(frame, (AstNode*)cache->nodes[i]);
-        if (get_type_id(literal) != LMD_TYPE_INT) return false;
-        cache->values[i] = lambda_int_item_to_i64(literal);
-        if (cache->values[i] < INT53_MIN || cache->values[i] > INT53_MAX) return false;
-    }
-    return true;
-}
-
-static bool interp_fast_int_cache_read(const InterpFastIntCache* cache,
-        const AstNode* node, int64_t* value) {
-    if (!cache || !node || !value) return false;
-    for (int i = 0; i < cache->count; i++) {
-        if (cache->nodes[i] == node) {
-            *value = cache->values[i];
-            return true;
-        }
+        return interp_fast_int_expr_shape(frame, branch->cond) &&
+            interp_fast_int_stmt_shape(frame, branch->then, slots, count, capacity) &&
+            (!branch->otherwise || interp_fast_int_stmt_shape(frame, branch->otherwise, slots, count, capacity));
     }
     return false;
 }
@@ -5185,7 +5189,8 @@ static bool interp_fast_int_apply(Operator op, int64_t left, int64_t right,
     case OPERATOR_MUL: value = (__int128)left * (__int128)right; break;
     case OPERATOR_MOD:
         if (right == 0) return false;
-        value = (__int128)left % (__int128)right;
+        // Both operands are finite int53. The i64 remainder cannot overflow.
+        value = left % right;
         break;
     default: return false;
     }
@@ -5194,46 +5199,25 @@ static bool interp_fast_int_apply(Operator op, int64_t left, int64_t right,
     return true;
 }
 
-static bool interp_fast_int_binding_ok(InterpFrame* frame,
-        NameEntry* entry) {
-    return frame && entry && !entry->is_var_param && !entry->lambda_shared_local &&
-        entry->binding_storage == BINDING_STORAGE_REGISTER &&
-        entry->slot >= 0 && (uint32_t)entry->slot < frame->scratch_base &&
-        (!frame->st || !frame->st->view_bindings) &&
-        (!frame->fn || !frame->fn->captures);
-}
-
-static bool interp_fast_int_read_binding(InterpFrame* frame, NameEntry* entry,
-        int64_t* value) {
-    if (!value || !interp_fast_int_binding_ok(frame, entry)) return false;
-    Item item = (Item){.item = frame->slots[entry->slot]};
-    if (get_type_id(item) != LMD_TYPE_INT) return false;
-    *value = lambda_int_item_to_i64(item);
-    return *value >= INT53_MIN && *value <= INT53_MAX;
-}
-
 static bool interp_fast_int_eval(InterpFrame* frame, AstNode* node,
-        const InterpFastIntCache* cache, InterpFastIntValue* out) {
-    if (!frame || !node || !out) return false;
+        InterpFastIntValue* out) {
     switch (node->node_type) {
     case AST_NODE_PRIMARY: {
         AstPrimaryNode* primary = (AstPrimaryNode*)node;
-        if (primary->expr) return interp_fast_int_eval(frame, primary->expr, cache, out);
-        int64_t value = 0;
-        if (!interp_fast_int_cache_read(cache, node, &value)) return false;
-        out->value = value;
+        if (primary->expr) return interp_fast_int_eval(frame, primary->expr, out);
+        out->value = primary->literal_value;
         out->boolean = false;
         return true;
     }
     case AST_NODE_IDENT: {
         NameEntry* entry = ((LambdaAstIdentNode*)node)->entry;
-        if (!interp_fast_int_read_binding(frame, entry, &out->value)) return false;
+        out->value = lambda_int_item_to_lane(frame->slots[entry->slot]);
         out->boolean = false;
         return true;
     }
     case AST_NODE_UNARY: {
         InterpFastIntValue operand;
-        if (!interp_fast_int_eval(frame, ((AstUnaryNode*)node)->operand, cache, &operand) ||
+        if (!interp_fast_int_eval(frame, ((AstUnaryNode*)node)->operand, &operand) ||
                 operand.boolean || !interp_fast_int_apply(OPERATOR_SUB, 0,
                     operand.value, &out->value)) return false;
         out->boolean = false;
@@ -5242,8 +5226,8 @@ static bool interp_fast_int_eval(InterpFrame* frame, AstNode* node,
     case AST_NODE_BINARY: {
         LambdaAstBinaryNode* binary = (LambdaAstBinaryNode*)node;
         InterpFastIntValue left, right;
-        if (!interp_fast_int_eval(frame, binary->left, cache, &left) ||
-                !interp_fast_int_eval(frame, binary->right, cache, &right) ||
+        if (!interp_fast_int_eval(frame, binary->left, &left) ||
+                !interp_fast_int_eval(frame, binary->right, &right) ||
                 left.boolean || right.boolean) return false;
         switch (binary->op) {
         case OPERATOR_ADD: case OPERATOR_SUB: case OPERATOR_MUL: case OPERATOR_MOD:
@@ -5262,14 +5246,12 @@ static bool interp_fast_int_eval(InterpFrame* frame, AstNode* node,
     }
     case AST_NODE_CALL_EXPR: {
         LambdaAstCallNode* call = (LambdaAstCallNode*)node;
-        AstNode* callee = ast_unwrap_primary(call->function);
+        // The shape walk admitted only a two-argument system shift.
         AstNode* first = call->argument;
-        AstNode* second = first ? first->next : NULL;
+        AstNode* second = first->next;
         InterpFastIntValue left, shift;
-        if (!callee || callee->node_type != AST_NODE_SYS_FUNC || !first || !second ||
-                second->next || ((AstSysFuncNode*)callee)->fn_info->fn != SYSFUNC_SHR ||
-                !interp_fast_int_eval(frame, first, cache, &left) ||
-                !interp_fast_int_eval(frame, second, cache, &shift) ||
+        if (!interp_fast_int_eval(frame, first, &left) ||
+                !interp_fast_int_eval(frame, second, &shift) ||
                 left.boolean || shift.boolean || shift.value < 0 || shift.value >= 64) return false;
         out->value = left.value >> shift.value;
         out->boolean = false;
@@ -5280,75 +5262,29 @@ static bool interp_fast_int_eval(InterpFrame* frame, AstNode* node,
     }
 }
 
-// LR12-23: the statement executor below commits each assignment as it goes,
-// and a value that leaves the compact band abandons the fast path mid-body.
-// The ordinary evaluator then re-runs the WHOLE iteration, so every statement
-// that already committed ran twice -- `while (i < n) { c = c + 1; m = m * K;
-// i = i + 1 }` counted one iteration twice and returned 4 for n = 3. One
-// iteration must therefore be atomic: these collect the register slots the
-// body can write, so a bail can restore the values it entered with.
-static bool interp_fast_int_collect_targets(AstNode* node, int* slots,
-        int* count, int capacity) {
-    if (!node) return false;
+static bool interp_fast_int_exec(InterpFrame* frame, AstNode* node) {
     if (node->node_type == AST_NODE_CONTENT) {
         for (AstNode* item = ((AstListNode*)node)->item; item; item = item->next) {
-            if (!interp_fast_int_collect_targets(item, slots, count, capacity)) {
-                return false;
-            }
+            if (!interp_fast_int_exec(frame, item)) return false;
         }
         return true;
     }
     if (node->node_type == AST_NODE_ASSIGN_STAM) {
         AstAssignStamNode* assign = (AstAssignStamNode*)node;
-        NameEntry* target = interp_fast_int_target(assign);
-        if (!target || target->binding_storage != BINDING_STORAGE_REGISTER ||
-                target->slot < 0) return false;
-        for (int i = 0; i < *count; i++) {
-            if (slots[i] == target->slot) return true;
-        }
-        if (*count >= capacity) return false;
-        slots[(*count)++] = target->slot;
-        return true;
-    }
-    if (node->node_type == AST_NODE_IF_EXPR) {
-        AstIfNode* branch = (AstIfNode*)node;
-        return interp_fast_int_collect_targets(branch->then, slots, count,
-                capacity) &&
-            (!branch->otherwise || interp_fast_int_collect_targets(
-                branch->otherwise, slots, count, capacity));
-    }
-    return false;
-}
-
-static bool interp_fast_int_exec(InterpFrame* frame, AstNode* node,
-        const InterpFastIntCache* cache) {
-    if (!frame || !node) return false;
-    if (node->node_type == AST_NODE_CONTENT) {
-        for (AstNode* item = ((AstListNode*)node)->item; item; item = item->next) {
-            if (!interp_fast_int_exec(frame, item, cache)) return false;
-        }
-        return true;
-    }
-    if (node->node_type == AST_NODE_ASSIGN_STAM) {
-        AstAssignStamNode* assign = (AstAssignStamNode*)node;
-        NameEntry* target = interp_fast_int_target(assign);
+        NameEntry* target = ((LambdaAstIdentNode*)assign->left)->entry;
         InterpFastIntValue value;
-        if (!target || !interp_fast_int_eval(frame, assign->value, cache, &value) ||
+        if (!interp_fast_int_eval(frame, assign->value, &value) ||
                 value.boolean) return false;
-        if (target->binding_storage != BINDING_STORAGE_REGISTER ||
-                target->slot < 0 || (uint32_t)target->slot >= frame->scratch_base ||
-                (frame->st && frame->st->view_bindings) ||
-                (frame->fn && frame->fn->captures)) return false;
         frame->slots[target->slot] = i2it(value.value);
         return true;
     }
     if (node->node_type == AST_NODE_IF_EXPR) {
         AstIfNode* branch = (AstIfNode*)node;
         InterpFastIntValue condition;
-        if (!interp_fast_int_eval(frame, branch->cond, cache, &condition)) return false;
-        bool truth = condition.boolean ? condition.value != 0 : condition.value != 0;
-        return truth ? interp_fast_int_exec(frame, branch->then, cache) :
-            (!branch->otherwise || interp_fast_int_exec(frame, branch->otherwise, cache));
+        if (!interp_fast_int_eval(frame, branch->cond, &condition)) return false;
+        bool truth = condition.value != 0;
+        return truth ? interp_fast_int_exec(frame, branch->then) :
+            (!branch->otherwise || interp_fast_int_exec(frame, branch->otherwise));
     }
     return false;
 }
@@ -5366,36 +5302,27 @@ typedef struct InterpFastIntLinearOp {
     Operator op;
 } InterpFastIntLinearOp;
 
-static bool interp_fast_int_linear_operand(AstNode* node,
-        const InterpFastIntCache* cache, InterpFastIntOperand* out) {
-    if (!node || !out) return false;
-    // Keep literal primaries intact for the cache lookup; unwrapping first
-    // would turn the constant into its leaf and make an otherwise linear
-    // accumulator loop fall back to the boxed evaluator.
-    if (node->node_type == AST_NODE_PRIMARY && !((AstPrimaryNode*)node)->expr &&
-            node->type && node->type->type_id == LMD_TYPE_INT) {
+static bool interp_fast_int_linear_operand(InterpFrame* frame, AstNode* node,
+        InterpFastIntOperand* out) {
+    node = ast_unwrap_primary_to_leaf(node);
+    if (!node) return false;
+    if (ast_has_integer_literal(node)) {
         out->entry = NULL;
         out->is_constant = true;
-        return interp_fast_int_cache_read(cache, node, &out->constant);
-    }
-    node = ast_unwrap_primary(node);
-    if (!node) return false;
-    if (node->node_type == AST_NODE_IDENT) {
-        out->entry = ((LambdaAstIdentNode*)node)->entry;
-        out->is_constant = false;
-        return out->entry != NULL;
-    }
-    return false;
-}
-
-static bool interp_fast_int_linear_read(InterpFrame* frame,
-        const InterpFastIntOperand* operand, int64_t* value) {
-    if (!frame || !operand || !value) return false;
-    if (operand->is_constant) {
-        *value = operand->constant;
+        out->constant = ((AstPrimaryNode*)node)->literal_value;
         return true;
     }
-    return interp_fast_int_read_binding(frame, operand->entry, value);
+    if (node->node_type != AST_NODE_IDENT || node->const_kind != AST_CONST_NONE ||
+            !((LambdaAstIdentNode*)node)->interp_frame_slot_read) return false;
+    out->entry = ((LambdaAstIdentNode*)node)->entry;
+    out->is_constant = false;
+    return interp_fast_int_binding_ok(frame, out->entry);
+}
+
+static inline int64_t interp_fast_int_linear_read(InterpFrame* frame,
+        const InterpFastIntOperand* operand) {
+    return operand->is_constant ? operand->constant :
+        lambda_int_item_to_lane(frame->slots[operand->entry->slot]);
 }
 
 static bool interp_fast_int_linear_operand_same(const InterpFastIntOperand* left,
@@ -5406,8 +5333,8 @@ static bool interp_fast_int_linear_operand_same(const InterpFastIntOperand* left
 }
 
 static bool interp_fast_int_linear_while(InterpFrame* frame, AstWhileNode* loop,
-        const InterpFastIntCache* cache, Item* result, uint64_t* trips, bool typed) {
-    if (!frame || !loop || !cache || !result ||
+        Item* result, uint64_t* trips, bool typed) {
+    if (!loop->cond || !loop->body ||
             loop->cond->node_type != AST_NODE_BINARY ||
             loop->body->node_type != AST_NODE_CONTENT) return false;
     LambdaAstBinaryNode* condition = (LambdaAstBinaryNode*)loop->cond;
@@ -5417,8 +5344,8 @@ static bool interp_fast_int_linear_while(InterpFrame* frame, AstWhileNode* loop,
     default: return false;
     }
     InterpFastIntOperand cond_left, cond_right;
-    if (!interp_fast_int_linear_operand(condition->left, cache, &cond_left) ||
-            !interp_fast_int_linear_operand(condition->right, cache, &cond_right)) return false;
+    if (!interp_fast_int_linear_operand(frame, condition->left, &cond_left) ||
+            !interp_fast_int_linear_operand(frame, condition->right, &cond_right)) return false;
 
     InterpFastIntLinearOp ops[8] = {};
     int op_count = 0;
@@ -5435,8 +5362,8 @@ static bool interp_fast_int_linear_while(InterpFrame* frame, AstWhileNode* loop,
         case OPERATOR_ADD: case OPERATOR_SUB: case OPERATOR_MUL: case OPERATOR_MOD: break;
         default: return false;
         }
-        if (!interp_fast_int_linear_operand(value->left, cache, &ops[op_count].left) ||
-                !interp_fast_int_linear_operand(value->right, cache, &ops[op_count].right)) return false;
+        if (!interp_fast_int_linear_operand(frame, value->left, &ops[op_count].left) ||
+                !interp_fast_int_linear_operand(frame, value->right, &ops[op_count].right)) return false;
         // the linear executor stages all results before committing. A later
         // read of a written slot needs the sequential executor (S4.4.2).
         for (int i = 0; i < op_count; i++) {
@@ -5483,12 +5410,9 @@ static bool interp_fast_int_linear_while(InterpFrame* frame, AstWhileNode* loop,
             break;
         }
         if (subtract_index >= 0 && accumulator_index >= -1) {
-            int64_t left = 0, right = 0;
-            if (!interp_fast_int_linear_read(frame, &cond_left, &left) ||
-                    !interp_fast_int_linear_read(frame, &cond_right, &right) ||
-                    right <= 0) {
-                return false;
-            }
+            int64_t left = interp_fast_int_linear_read(frame, &cond_left);
+            int64_t right = interp_fast_int_linear_read(frame, &cond_right);
+            if (right <= 0) return false;
             if (left >= right) {
                 __int128 iterations = (__int128)left / (__int128)right;
                 __int128 remainder = (__int128)left - iterations * (__int128)right;
@@ -5497,13 +5421,7 @@ static bool interp_fast_int_linear_while(InterpFrame* frame, AstWhileNode* loop,
                 }
                 if (accumulator_index >= 0) {
                     InterpFastIntLinearOp* accumulator = &ops[accumulator_index];
-                    int64_t current = 0;
-                    InterpFastIntOperand accumulator_operand = {
-                        accumulator->target, 0, false};
-                    if (!interp_fast_int_linear_read(frame, &accumulator_operand,
-                            &current)) {
-                        return false;
-                    }
+                    int64_t current = interp_fast_int_linear_read(frame, &accumulator->left);
                     __int128 next = (__int128)current + iterations *
                         (__int128)accumulator->right.constant;
                     if (next < (__int128)INT53_MIN || next > (__int128)INT53_MAX) return false;
@@ -5518,25 +5436,19 @@ static bool interp_fast_int_linear_while(InterpFrame* frame, AstWhileNode* loop,
         }
     }
 
-    // unannotated bindings qualify only for the closed form above. All
-    // its reads are guarded finite ints before either slot changes.
-    if (!typed) return false;
+    // D8.3.2: retain the normal head checks on newly eligible AUTO loops.
+    if (!typed && frame->handoff_loop) return false;
     for (;;) {
-        int64_t left = 0, right = 0;
-        if (!interp_fast_int_linear_read(frame, &cond_left, &left) ||
-                !interp_fast_int_linear_read(frame, &cond_right, &right)) return false;
-        bool truth = condition->op == OPERATOR_EQ ? left == right :
-            condition->op == OPERATOR_NE ? left != right :
-            condition->op == OPERATOR_LT ? left < right :
-            condition->op == OPERATOR_LE ? left <= right :
-            condition->op == OPERATOR_GT ? left > right : left >= right;
+        int64_t left = interp_fast_int_linear_read(frame, &cond_left);
+        int64_t right = interp_fast_int_linear_read(frame, &cond_right);
+        bool truth;
+        if (!interp_int_compare(condition->op, left, right, &truth)) return false;
         if (!truth) break;
 
         int64_t next_values[8];
         for (int i = 0; i < op_count; i++) {
-            int64_t a = 0, b = 0;
-            if (!interp_fast_int_linear_read(frame, &ops[i].left, &a) ||
-                    !interp_fast_int_linear_read(frame, &ops[i].right, &b)) return false;
+            int64_t a = interp_fast_int_linear_read(frame, &ops[i].left);
+            int64_t b = interp_fast_int_linear_read(frame, &ops[i].right);
             if (!interp_fast_int_apply(ops[i].op, a, b, &next_values[i])) return false;
         }
         for (int i = 0; i < op_count; i++) {
@@ -5630,38 +5542,33 @@ public:
 
 static bool interp_fast_int_while(InterpFrame* frame, AstWhileNode* loop,
         Item* result) {
-    if (!frame || !loop || !result ||
+    if (!frame || !loop || !result || !loop->cond || !loop->body ||
+            frame->st->mode != EvalMode::RUNTIME || frame->st->view_bindings ||
+            (frame->fn && frame->fn->captures) ||
             (frame->fn && frame->fn->analysis &&
              frame->fn->analysis->lambda_uses_shared_homes)) return false;
-    bool typed = interp_fast_int_expr_shape(loop->cond) && interp_fast_int_stmt_shape(loop->body);
-    if (!typed && (!loop->cond || loop->cond->node_type != AST_NODE_BINARY ||
-            ((LambdaAstBinaryNode*)loop->cond)->op != OPERATOR_GE)) return false;
-    InterpFastIntCache cache = {};
-    if (!interp_fast_int_cache_fill(&cache, frame, loop->cond) ||
-            !interp_fast_int_cache_fill(&cache, frame, loop->body)) return false;
-    // its iterations are back-edges of the enclosing handoff loop (D8.3.2)
-    InterpBackedgeTally tally(frame, loop);
-    if (interp_fast_int_linear_while(frame, loop, &cache, result, &tally.trips, typed)) return true;
-    if (!typed) return false;
-    // LR12-23: the slots one iteration may write, so a mid-body bail hands the
-    // ordinary evaluator the state the iteration STARTED with. Without this
-    // the abandoned iteration's committed statements ran a second time.
     int target_slots[8];
     int target_count = 0;
-    if (!interp_fast_int_collect_targets(loop->body, target_slots, &target_count,
-            (int)(sizeof(target_slots) / sizeof(target_slots[0])))) {
-        return false;
-    }
+    bool typed = interp_fast_int_expr_shape(frame, loop->cond) &&
+        interp_fast_int_stmt_shape(frame, loop->body, target_slots, &target_count,
+            (int)(sizeof(target_slots) / sizeof(target_slots[0])));
+    if (!typed && frame->handoff_loop && (loop->cond->node_type != AST_NODE_BINARY ||
+            ((LambdaAstBinaryNode*)loop->cond)->op != OPERATOR_GE)) return false;
+    // its iterations are back-edges of the enclosing handoff loop (D8.3.2)
+    InterpBackedgeTally tally(frame, loop);
+    if (interp_fast_int_linear_while(frame, loop, result, &tally.trips, typed)) return true;
+    if (!typed) return false;
+    // Restore every written slot before the ordinary walker retries a failed iteration.
     for (;;) {
         InterpFastIntValue condition;
-        if (!interp_fast_int_eval(frame, loop->cond, &cache, &condition)) return false;
-        bool truth = condition.boolean ? condition.value != 0 : condition.value != 0;
+        if (!interp_fast_int_eval(frame, loop->cond, &condition)) return false;
+        bool truth = condition.value != 0;
         if (!truth) break;
         uint64_t saved[8];
         for (int i = 0; i < target_count; i++) {
             saved[i] = frame->slots[target_slots[i]];
         }
-        if (!interp_fast_int_exec(frame, loop->body, &cache)) {
+        if (!interp_fast_int_exec(frame, loop->body)) {
             for (int i = 0; i < target_count; i++) {
                 frame->slots[target_slots[i]] = saved[i];
             }
@@ -6032,22 +5939,15 @@ static Item eval_expr(InterpFrame* f, AstNode* node) {
         }
         f->st->mode_fuel--;
     }
-    // the plan proves these are this function's own slots, so a surrounding
-    // view's state overlay cannot shadow them (D7.2.3 / S12.1.3).
-    bool has_const = node->const_kind != AST_CONST_NONE;
-    if (node->node_type == AST_NODE_IDENT && !has_const &&
-            ((const LambdaAstIdentNode*)node)->interp_frame_slot_read &&
-            f->st->mode == EvalMode::RUNTIME) {
-        uint32_t slot = (uint32_t)((const LambdaAstIdentNode*)node)->entry->slot;
-        if (slot < f->scratch_base) return (Item){.item = f->slots[slot]};
-    }
+    Item local;
+    if (f->st->mode == EvalMode::RUNTIME && interp_local_read(f, node, &local)) return local;
     // Execution reads the settled value instead of re-evaluating the same
     // constant subtree on every run. CONST mode reads it too: folding `a + 1`
     // recurses into the identifier, whose value is a published fact rather than
     // a runtime slot -- the slab is empty at compile time. A fact is only
     // published after passing its own agreement check, so consuming one mid-pass
     // cannot observe a half-formed value (RC9, RC3.3).
-    if (has_const) {
+    if (node->const_kind != AST_CONST_NONE) {
         Item folded;
         if (interp_const_folded_value(f, node, &folded)) return folded;
     }
@@ -6197,6 +6097,23 @@ static Item eval_expr(InterpFrame* f, AstNode* node) {
     }
     case AST_NODE_CALL_EXPR: {
         LambdaAstCallNode* call = (LambdaAstCallNode*)node;
+        // A pure local array is already rooted and its length cannot raise.
+        // Keep dynamic calls, spreads, pipes and virtual owners on eval_call.
+        if (call->interp_call_shape_planned && call->interp_source_argc == 1 &&
+                !call->interp_has_spread_args && !call->interp_has_named_args &&
+                !call->pipe_inject && call->function && call->function->node_type == AST_NODE_SYS_FUNC &&
+                f->st->mode == EvalMode::RUNTIME) {
+            SysFuncInfo* info = ((AstSysFuncNode*)call->function)->fn_info;
+            Item arg;
+            if (info && info->fn == SYSFUNC_LEN && interp_local_read(f, call->argument, &arg)) {
+                TypeId kind = get_type_id(arg);
+                if (kind == LMD_TYPE_ARRAY || kind == LMD_TYPE_ARRAY_NUM) {
+                    f->cur = call->argument;
+                    f->st->node_count++;
+                    return {.item = i2it(fn_len(arg))};
+                }
+            }
+        }
         Item result = eval_call(f, call, NULL);
         if (call->propagate && !interp_frame_pending(f) && item_is_error(result)) {
             // '^' propagation: the error leaves through the function boundary
@@ -6268,16 +6185,15 @@ static Item eval_expr(InterpFrame* f, AstNode* node) {
         index_slot.set(index_value);
         int64_t plain_index = 0;
         if (lambda_item_to_int64_exact(index_slot.get(), &plain_index)) {
-            if (field->interp_field && field->interp_field->numeric_index &&
-                    object_type == LMD_TYPE_ARRAY_NUM) {
+            if (object_type == LMD_TYPE_ARRAY_NUM) {
                 ArrayNum* array = obj.get().array_num;
-                if (!array->is_ndim && !array->is_view && array->get_elem_type() ==
-                        field->interp_field->numeric_element) {
-                    // the shared decoder requires a bounded offset; OOB remains absent
-                    return plain_index >= 0 && plain_index < array->length
-                        ? array_num_read_item(array, plain_index) : ItemNull;
-                }
+                // The shared decoder reads the live lane. Strides and leading
+                // axis snapshots still belong to array_num_get (S9.2.2v2).
+                if (array->is_ndim || array->is_view) return array_num_get(array, plain_index);
+                return plain_index >= 0 && plain_index < array->length
+                    ? array_num_read_item(array, plain_index) : ItemNull;
             }
+            if (object_type == LMD_TYPE_STRING) return fn_string_ascii_at(obj.get(), plain_index);
             if (object_type == LMD_TYPE_ARRAY) return interp_item_at(obj.get(), plain_index);
             if (object_type == LMD_TYPE_BINARY) return binary_byte_at(obj.get().get_binary(), plain_index);
         }
@@ -7192,7 +7108,10 @@ static bool interp_try_loop_handoff(InterpFrame* f, FnPromotionCell* cell, Item*
     uint64_t* words = roots.words();
     if (!words) return false;
     for (int i = 0; i < live_count; i++) {
-        words[i] = f->slots[cell->loop_live_ins[i]->slot];
+        NameEntry* entry = cell->loop_live_ins[i];
+        words[i] = f->slots[entry->slot];
+        // The continuation can publish a snapshot without a T0 read.
+        if (entry->interp_string_local) interp_freeze_string({.item = words[i]});
     }
     for (int i = 0; i < resume_count; i++) words[live_count + i] = resume[i].item;
     Function* fn = to_closure_named(NULL, argc, NULL, continuation->name->chars);
