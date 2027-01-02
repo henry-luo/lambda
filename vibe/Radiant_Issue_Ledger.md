@@ -20,6 +20,131 @@ observations still require re-verification. Add new Radiant issues here.
 
 ## Open issues
 
+<a id="ri-399"></a>
+
+### RI-399 — Custom shadow casters receive an extra polygon offset
+
+Open, nonblocking. Lambda `67992cc35`, Radiant `8c405c0`. Under D9.1.3v2,
+Radiant owns the shadow pass and native GL draw state. In `scene3d.cpp`,
+`scene3d_shadow_passes` specifies light bias alone. Built-in materials use
+the normal depth path. For a shader caster, `scene3d_draw_shader` sets
+`draw.depth_only`, which also enables the wireframe polygon offset (1, 1)
+in `gl_core.cpp`. Expect the same depth for identical caster geometry.
+
+With the Homer Design hairstyles cached, run the headless
+`tests/double-bun.json` replay and compare `temp/double-bun/full.png` with
+and without the explicit `shadow-fragment` in `photorealism/tools/hair_studio.ls`.
+The default shader caster lightens fine shadows. Against the original
+opaque caster at the same camera, 1,731 of 241,528 pixels differ by more
+than three byte values in a channel. Writing the projected depth explicitly
+in the shadow fragment reduces that to nine pixels and unblocks Homer.
+
+<a id="ri-398"></a>
+
+### RI-398 — Event assertions report present typed scene attributes as missing
+
+Open, nonblocking. Lambda `67992cc35`, Radiant `8c405c0`. In Homer Design
+with the double bun cached, run the headless `tests/double-bun.json` replay
+with an `assert_attribute` after the two pass presence checks. On
+`#stage #coverage`, set `name` to `after-view` and `equals` to `true` (a string).
+Repeat on `#stage #strand-aa` with `domain` and `display`. Both presence
+selectors match, but both assertions report `actual='(null)'`. The scene
+uses a boolean and a symbol. Expect an available scalar spelling or an
+explicit diagnostic distinguishing unsupported types from absent attributes.
+Under D9.1.3v2, Radiant owns the assertion in `event_sim.cpp`. It calls the
+lambda-input DOM text getter, which handles strings and numbers. Whether
+that getter should cover other types is unconfirmed. Homer checks presence
+and compares rendered frames as a workaround.
+
+<a id="ri-397"></a>
+
+### RI-397 — Texture decoding fails on reopening a large hairstyle with STATS
+
+**Open, 2027-01-02 (D9.1.3v2).** On macOS at Lambda 5c513739c
+and Radiant 8c405c0, build Homer Design’s swept ponytail and the Emerald
+portrait. Create `design/temp/swept-ponytail` and run
+`MEMTRACK_MODE=STATS LAMBDA_HEADLESS_GLFW_WINDOW=1 ./homer_design.sh swept-ponytail --headless --event-file tests/swept-ponytail.json`.
+The first 59 assertions pass. Reopening the same study via the gallery
+should render the original profile. Instead `surface.cpp` reports an
+unsupported data URI image, projection fails texture acquisition and the
+last scene capture fails. The same files load on both visits with
+`MEMTRACK_MODE=OFF` (the release default). Suspected memory pressure
+during decode is unconfirmed. This workaround unblocks Homer.
+
+<a id="ri-396"></a>
+
+### RI-396 — Layout allocations remain live after a document fails to parse
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** On macOS at 7e0206330,
+the Homer Design double bun viewer reports 22 live layout allocations
+(1,584 bytes) at shutdown after E228 rejects the script. In a temporary
+copy of `design/double-bun/index.ls` at Homer ae04393d3, remove the
+postfix `^` on `string(st.level)` in the level selection handler.
+Save the copy as `design/temp/rejected-bun.ls`. From Homer’s design
+directory run
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 ../../lambda/lambda.exe view temp/rejected-bun.ls --headless --event-file tests/double-bun.json`.
+The validation error is expected. The viewer should release layout
+state when document loading fails. Ownership is unconfirmed.
+Restoring error propagation lets the viewer exit cleanly.
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** Observed on macOS at
+7e0206330 while testing the Homer Design grape study. To reproduce,
+save these two lines to `temp/rejected.ls` under Homer’s design folder.
+
+```ls
+let parts=[for (g in [] where true,m in []) m]
+<html <body "test">>
+```
+
+From that folder run
+`LAMBDA_HEADLESS_GLFW_WINDOW=1 ../../lambda/lambda.exe view temp/rejected.ls --headless --event-file tests/grapes.json`.
+E100 at the second generator is expected. After document load fails,
+memtrack also reports 16 live layout allocations totalling 1,228 bytes
+at shutdown. Expect the viewer to release layout state on early exit.
+Ownership is unconfirmed. Nonblocking for Homer. Separating the filtered
+input from the nested iteration fixed the script and the valid viewer
+replays exit cleanly.
+
+<a id="ri-395"></a>
+
+### RI-395 — Successful assertion retries leave failure messages in the error log
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** On macOS at 85345f166,
+run `LAMBDA_HEADLESS_GLFW_WINDOW=1 ./homer_design.sh index --headless --event-file tests/pool-suite.json`
+from Homer. With the initial 32 ms advance after following the gallery
+link, the first poll for `#suite` can precede document commit. The viewer
+logs `[ERR!] event_sim: assert_count FAIL - '#suite' expected 1, got 0`.
+The 12-second retry window succeeds, all 25 assertions pass and the
+viewer exits with status 0. Timing depends on load.
+
+In `radiant/radiant/event_sim.cpp`, `sim_count_matches` logs an error on
+every miss. `process_sim_event_with_retry` restores the counters for an
+intermediate attempt but the error has already been logged. Expect only
+terminal assertion failures at error level. Nonblocking for Homer.
+Check the final simulation result and exit status for these assertions.
+
+<a id="ri-394"></a>
+
+### RI-394 — Reactive camera position changes rebuild the Scene3D projection
+
+**Open, 2027-01-02 (D9.1.1v4 / D9.1.3v2).** Found in Homer Design's
+Monster Mash and isolated with the Jan 1 macOS Lambda build. Render a
+500 × 300 scene with a basic box and an orthographic camera using
+`position:if (turn) "4 0 4" else "0 0 6",target:"0 0 0",view_height:"2.4"`.
+Start with `turn:false` in a Lambda view and toggle it on keydown. Take
+a scene surface snapshot and record render stats, press A, then sample
+the scene at the same size before reading stats again. The view changes
+as expected, but `projection_generation` goes from 1 to 2. Shader links
+stay at 0 and graphics allocation stays at 13,859,200 bytes. Expected a
+pose update with no new projection. Invalidation cause unconfirmed.
+
+Nonblocking. Keeping the initial camera declaration fixed and setting
+its position via `dom.set_attribute` gives the same turn with generation
+1 throughout. Homer uses this workaround in `design/monstermash/index.ls`.
+Local headless repros under Homer's `design/temp/monster-mash/` use
+`orbit.json` with `orbit.ls` and `retained.ls`. Related to RI-393, though
+the reproducer has no sibling controls or structural changes.
+
 <a id="ri-393"></a>
 
 ### RI-393 — Showing a sibling control rebuilds an unchanged Scene3D projection

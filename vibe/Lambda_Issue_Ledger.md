@@ -4245,3 +4245,41 @@ same limitation. Homer Human works around it by partitioning the triangles
 into smaller animated draws with cropped texture tiles, then binding them
 to the first part's skeleton. All four pass headless playback and level
 switching via `./homer_human.sh hsr0040 test` and the other three scan IDs.
+
+## Headless document rejection retains allocations — 2027-01-01
+
+On macOS at 85345f166 the headless viewer reported seven allocations
+(735 bytes) still live at shutdown after an E100 parse rejection in Homer
+Design. To reproduce, in a temporary copy of hillside-cabin/index.ls use
+the reserved word `open` for the local `clearing` in move(), including its
+two uses, then run the headless view with LAMBDA_HEADLESS_GLFW_WINDOW=1.
+The syntax rejection is expected. The leak report follows document-load
+failure. This may be related to the December 29 PARC rejection above.
+Keeping the valid local name avoids the failure and the shutdown report.
+
+## Layout allocations after rejecting the pool suite module — 2027-01-02
+
+On macOS at 85345f166 the headless viewer reports E228 in a module
+imported by Homer Design's pool suite. In a temporary copy, remove the
+two propagation markers on `len(f.p)^` in `pool-suite/room.ls` and run
+the suite with the headless viewer. The rejection is expected. Memtrack
+reported 11 live layout allocations (1,093 bytes) at shutdown. Keeping
+both markers avoids the rejection and the report.
+
+## Layout allocations after rejecting an imported hairstyle module — 2027-01-02
+
+At 5c513739c the headless viewer reports E100 in an imported module. In a temporary copy of Homer Design's
+`tools/hair_studio.ls`, name the local `shot` in `lens` and its uses
+`view`. Rejection of this reserved word leaves 137 layout allocations
+(7,598 bytes) at shutdown. Using `shot` avoids the report.
+
+## Multi-mesh local GLB above 64 MiB rejected — 2027-01-02
+
+At 5c513739c the headless Homer Design viewer reports input error 407
+for the 84,809,508-byte buffer of the static swept ponytail. LI-162's
+streaming route requires a single node, mesh, primitive and at most one
+material. This hairstyle uses separate surfaces and fibre ribbons with
+two materials. To reproduce, build a temporary copy with `packed=False`
+in both calls to `add` in `design/swept-ponytail/build.py` and open
+the study. Splitting the strip draws for 16-bit indices and packing
+vertex attributes lets the original geometry and maps load.
