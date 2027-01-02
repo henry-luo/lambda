@@ -19,13 +19,12 @@
 
 ## LambdaJS Triangl memory and Havlak calls after P21–P25 — 2027-01-02
 
-Open measurements under D6.3.1 and D8.4.5. Across three paired release
-processes, AUTO Triangl fell from 5.53 s to 2.30 s but median peak RSS
-grew from 105.2 to 127.9 MiB. All three new peaks exceeded the old range.
-Forced MIR stayed near 23 MiB. The AUTO continuation grew from 18,935
-to 24,364 MIR instructions with the same 11 roots and 130 homes. GC cycles
-fell from 37 to zero. Separate compiler peak allocations from execution
-memory before adjusting the indexed-view guards.
+**Triangl resolved** under D6.3.1 and D8.4.5. P21–P25 increased peak
+RSS from 105.2 to 127.9 MiB. The loop compiler emitted generic access
+paths for every unknown receiver. Rechecking array and typed-array inputs
+at handoff cut the continuation from 24,364 to 10,775 MIR instructions.
+Five paired releases measured 128.59 → 49.52 MiB and 15.8% lower execution
+time with identical output. See the [memory follow-up](impl/Lambda_Benchmark_Result56_JS_Analysis.md#triangl-peak-memory-follow-up).
 
 Havlak improved by only 1.8% over two AUTO pairs. There were 1.69 million
 outbound host calls from interpreter call expressions and 22,137 interpreted

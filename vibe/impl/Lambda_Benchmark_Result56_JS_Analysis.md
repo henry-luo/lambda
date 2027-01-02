@@ -37,7 +37,7 @@ Fresh release processes alternate old then new and new then old. The tables show
 
 Mandelbrot, Prettier AST, Triangl and Text Search exceeded their time targets. Prettier also used 79% less peak RSS. The startup controls stayed within 2.1% on the paired wall metric. Extending Matrix Statistics from three to eleven pairs narrowed the paired difference from +1.7% to +0.3%. Log Pipeline contains no direct calls to the two targeted Math methods and showed little change.
 
-**Limits and regressions.** The single jq_records pair showed 3.3% lower wall time and 1.2% higher peak RSS. The other three jq workloads have output checks only against Node, without a paired speedup claim. The 10% jq goal remains open. Navier improved 12.6% and Havlak 1.8% against the 15% target. Triangl used 22.7 MiB more peak RSS. Its continuation grew from 18,935 to 24,364 instructions at constant roots and homes while GC cycles fell from 37 to zero. The trace does not separate compiler peak memory from execution memory. The next measurement should split those phases.
+**Limits and regressions.** The single jq_records pair showed 3.3% lower wall time and 1.2% higher peak RSS. The other three jq workloads have output checks only against Node, without a paired speedup claim. The 10% jq goal remains open. Navier improved 12.6% and Havlak 1.8% against the 15% target. Triangl used 22.7 MiB more peak RSS. Its continuation grew from 18,935 to 24,364 instructions at constant roots and homes while GC cycles fell from 37 to zero. The [follow-up](#triangl-peak-memory-follow-up) below addresses this regression.
 
 ### Forced MIR
 
@@ -73,6 +73,66 @@ One fresh run per engine on each of 72 rows passed with the same [runner](../../
 Separate AUTO diagnostics with `/usr/bin/time -l` showed 814.4 → 779.2 billion retired instructions on jq_records (−4.3%), 249 → 210 GC cycles and 6,782 → 6,828 MiB peak memory footprint. Prettier AST dropped from 121.1 to 46.3 billion retired instructions and 849 → 157 MiB peak footprint. These are single observations. Concurrent memory pressure made the resident set particularly variable in this diagnostic. Peak footprint includes more than resident memory.
 
 The raw evidence in `temp/p2125/` includes `f-idle.json`, `f-forced.json`, `warm-idle.log`, `f-row-*.json`, `f-sweep.log`, `f.exe-records.err`, `r8.exe-records.err` and the corresponding Prettier logs. The runner and summary scripts are `verify.py`, `pairs.py`, `results.py` and `table.py`.
+
+## Triangl peak memory follow-up
+
+**The extra memory came from generating a large AUTO loop continuation.**
+The interpreter passed an array or a typed-array view as an unknown value.
+Each indexed operation then emitted code for unrelated receiver kinds.
+A shortened diagnostic that found just 114 solutions already reached 127.7 MiB
+versus 132.6 MiB for 29,760 solutions. Neither collected garbage. Lowering
+the compiler optimization level alone still took 122.5 MiB on the full input.
+
+The [interpreter](../../lambda/js/js_interp_plan.cpp) now checks ordinary
+arrays and typed-array views on every transfer. A mismatch keeps that
+invocation in the interpreter (D8.4.5). The [MIR planner](../../lambda/js/mir/js_mir_plan.cpp)
+uses the checked kind only for parameters of the private continuation.
+A JS typed array enters as a map-backed object. Its backing pointer, current
+bounds and element type remain dynamic. Indexed operations keep their
+key and storage guards, including checks after coercion (D6.3.1, D8.4.4).
+The full continuation shrank from 24,364 to 10,775 MIR instructions.
+No GC thresholds or promotion thresholds changed.
+
+### Paired AUTO measurements
+
+Five alternating pairs used fresh release processes, the unmodified script
+and no warmups. The control was `bb5ebcd0d` (binary SHA-256 prefix
+`46016dc5`). The candidate was `5145dc5b`. Both returned 29,760 solutions
+on every run. The following changes compare the two medians.
+
+| Triangl measurement | Control | Candidate | Change |
+|---|---:|---:|---:|
+| Process peak RSS | 128.59 MiB | 49.52 MiB | −61.5% |
+| Execution interval | 2,153.90 ms | 1,813.64 ms | −15.8% |
+| Process wall time | 2,195.17 ms | 1,833.27 ms | −16.5% |
+
+The five new peaks ranged from 49.17 to 50.78 MiB. Each was below the
+previous 105.2 MiB median before P21–P25. Three additional pairs per row
+showed Matrix Statistics falling from 58.08 to 51.86 MiB. Prettier AST
+moved from 182.33 to 176.72 MiB with overlapping ranges. Mandelbrot,
+Parse Integers and HashMap each moved less than 0.5% in median RSS.
+The initial three Navier–Stokes pairs overlapped a build and showed 3.7%
+higher median RSS. Five fresh pairs on an idle host measured 47.27 → 47.09
+MiB with all ten density checks passing. The increase did not reproduce.
+
+The [benchmark runner](../../test/benchmark/Benchmarking_Guide.md#memory-profiling)
+now records RSS with each timing sample. On macOS the physical footprint
+reported separately by `time -l` can be much larger than RSS. For example,
+the earlier jq_records diagnostic reported 1,236 MiB RSS and 6,828 MiB
+footprint. The 3,056,644,624 generator carrier bytes count cumulative allocation
+across 11.65 million calls. Measure retained bytes at suspension, after
+collection and after completion before changing those allocations (D6.1.1v3).
+
+### Verification
+
+All 72 AUTO outputs matched the saved Node.js 22.13.0 results after timer
+removal. The 313 script, 122 optimization and 36 emission tests passed.
+The new cross-tier test checks a changed receiver, a different element width,
+an indexed getter and a collection between calls. The release passed all
+40,261 enabled Test262 cases. The Lambda baseline passed 5,366 with three
+skips. Local evidence is in `temp/jsrss/` under `tri.log`, `view-tri.log`,
+`paired-tri.json`, `controls.json`, `nav-idle.json`, `jscheck.log` and `test262.log`.
+The archived v56 results are unchanged.
 
 ## Implementation and evidence
 

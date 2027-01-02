@@ -3982,6 +3982,31 @@ TEST(JsInterpreter, HotViewAccessChecksIndicesAndLiveStorage) {
     )JS", "hot-view.js");
 }
 
+TEST(JsInterpreter, LoopInputsRecheckCarriersAndKeepMutableElements) {
+    JsExecutionBackendScope threshold("2", "JS_LOOP_JIT_THRESHOLD");
+    JsExecutionBackendScope functions("100", "JS_FUNC_JIT_THRESHOLD");
+    js_test_true_across_tiers(R"JS(
+        function copy(dst, src, replacement) {
+            let total = 0;
+            for (let i = 0; i < 5; i++) {
+                if (i === 3 && replacement) dst = replacement;
+                dst[i] = src[i];
+                total += dst[i];
+            }
+            return total;
+        }
+        const values = [1,2,259,4,5];
+        let reads = 0;
+        Object.defineProperty(values, 3, {get(){ reads++; return 4; }});
+        const a = new Uint8Array(5), b = {};
+        let ok = copy(a, values, b) === 15 && b[3] === 4 && a[3] === 0;
+        gc();
+        ok && copy(new Uint16Array(5), values, null) === 271 &&
+            copy({}, new Uint8Array([1,2,3,4,5]), null) === 15 &&
+            copy(a, values, null) === 15 && reads === 3
+    )JS", "loop-carriers.js");
+}
+
 TEST(JsInterpreter, PromotedStoreRechecksResizedViewsAfterCoercion) {
     JsExecutionBackendScope threshold("1", "JS_FUNC_JIT_THRESHOLD");
     js_test_true_across_tiers(R"JS(

@@ -325,6 +325,7 @@ struct MvpLmdProgram {
     MvpLmdExecution* execution_owner;
     JsScript* satellite_script; // caller-owned module bindings; no second Script evaluation
     JsScript* satellite_source;
+    JsLoopInputKinds loop_inputs;
     bool numeric_recursion; // a private declaration and its guarded boxed entry
     AstFunctionId satellite_function_id; // immutable identity, never a closure instance
     uint32_t realm_key;

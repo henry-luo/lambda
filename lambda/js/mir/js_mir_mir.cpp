@@ -2036,7 +2036,8 @@ static LmdReference reference(LmdCompiler* c, AstNode* n, bool capture_name = fa
     }
     // primitive numeric conversion has no user effects; defer it until an object needs a name.
     if (field->computed && (semantic(key) & K_NUMBER) && !capture_name &&
-            semantic(owner) != K_OBJECT && semantic(owner) != K_MAP) {
+            ((semantic(owner) != K_OBJECT && semantic(owner) != K_MAP) ||
+             (c->program->loop_inputs.views && promoted_index_loop(c)))) {
         bool numeric = semantic(key) == K_NUMBER;
         if (!numeric) key = canonical_key(c, key, true);
         LmdReference ref = {NULL, owner, known ? constant(c, (uint64_t)index) : property_key(c, key, false, integral_key), known, index};

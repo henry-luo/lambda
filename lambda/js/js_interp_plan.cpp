@@ -1091,11 +1091,15 @@ bool js_interp_loop_handoff_begin(JsInterpFrame* frame,
 }
 
 enum { JS_LOOP_LIVE_IN_MAX = 32 };
+static_assert(JS_LOOP_LIVE_IN_MAX <= sizeof(JsLoopInputKinds::arrays) * CHAR_BIT);
 
 static uint8_t js_loop_input_kind(Item value) {
     TypeId type = get_type_id(value);
     if (type == LMD_TYPE_INT || type == LMD_TYPE_INT64 || type == LMD_TYPE_FLOAT)
         return LMD_TYPE_FLOAT;
+    // only the carrier is stable. Elements, length, prototypes and backing storage stay live.
+    if (type == LMD_TYPE_ARRAY || (type == LMD_TYPE_MAP && value.map->map_kind == MAP_KIND_TYPED_ARRAY))
+        return (uint8_t)type;
     return type == LMD_TYPE_STRING || type == LMD_TYPE_BOOL ? (uint8_t)type : 0;
 }
 
@@ -1235,16 +1239,18 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
     if (scan.failure) return scan.failure;
 
     uint8_t input_kinds[JS_LOOP_LIVE_IN_MAX];
+    MvpLmdSelection selection = {script, function_id, start};
     for (int i = 0; i < scan.count; i++) {
         NameEntry* entry = scan.live[i];
         JsInterpEnv* env = js_interp_find_binding_env(frame->env, entry);
         Item value = env && entry->slot >= 0 && (uint32_t)entry->slot < env->slot_count
             ? js_interp_env_slot_read(env, (uint32_t)entry->slot, false) : ItemNull;
         input_kinds[i] = js_loop_input_kind(value);
+        if (input_kinds[i] == LMD_TYPE_ARRAY) selection.loop_inputs.arrays |= 1u << i;
+        if (input_kinds[i] == LMD_TYPE_MAP) selection.loop_inputs.views |= 1u << i;
     }
 
     bool strict = (function->flags & JS_FUNC_FLAG_STRICT) != 0;
-    MvpLmdSelection selection = {script, function_id, start};
     StrBuf* text = mvp_lmd_select_satellite(&selection);
     if (!text) return "continuation dependencies";
     strbuf_append_str(text, "(function");
@@ -1302,7 +1308,7 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
         (sizeof(NameEntry*) + sizeof(uint8_t)) * (size_t)(scan.count > 0 ? scan.count : 1));
     if (!live) return "out of memory";
     memcpy(live, scan.live, sizeof(NameEntry*) * (size_t)scan.count);
-    // primitive guards share the continuation's existing live-in allocation.
+    // entry guards share the continuation's existing live-in allocation.
     memcpy(live + scan.count, input_kinds, (size_t)scan.count);
     // Register only after all fallible preparation. A pinned loop owns no handle.
     if (!heap_try_register_gc_root(&function->code->compiled_loop_body.item))
