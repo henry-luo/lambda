@@ -769,7 +769,8 @@ Raster images use the shared image codecs (`lib/image.h`); SVG goes through Radi
 | GIF | ✅ | Animated in `lambda view`; timed exports sample frame delays and repeat counts, including final-frame retention (**D9.1.3v2 / D10.1.7**, RI-185). |
 | SVG | ✅ | See [§15](#15-svg). |
 | WebP | ✅ | Shared static and animated initial-frame decoder for files and data URIs, including SVG images. The first animated subframe retains canvas offsets and alpha; limits and strict-thumbnail refusal have focused native controls (LI-030, D5.5.1 / D10.1.7). Maple's title now renders. Playback and later-frame selection remain unsupported. |
-| AVIF, BMP, TIFF, ICO | ✅ | Representative files render in `<img>` and CSS backgrounds; `<img>` also supports data URLs. Decoder limits apply, including no 12-bit JPEG-compressed TIFF. |
+| AVIF | ❌ | D10.1.13 excludes AVIF from core decoding. A typed AVIF source in `<picture>` is skipped. |
+| BMP, TIFF, ICO | ✅ | Representative files render in `<img>` and CSS backgrounds; `<img>` also supports data URLs. Decoder limits apply, including no 12-bit JPEG-compressed TIFF. |
 | Lottie (`.json`, `.lottie`) | ◐ | Played in `lambda view`; a blank 300 × 300 box in `layout` and `render`. |
 | Remote `http(s)` images | ◐ | Snapshot discovery uses the bounded asynchronous loader, including a local HTML document's first remote image or video poster (RI-181), and first selected CSS background, variable or pseudo-element URL (RI-182). Cached SVG natural/explicit/max/contain sizing has focused native export controls; remote CSS/base/template discovery has HTTP controls. Markup `fetchpriority` on images, links and scripts adjusts the existing scheduler default (RI-180); passive decoding preserves low hints. Complete loading-policy and IDL reflection coverage is not claimed. |
 

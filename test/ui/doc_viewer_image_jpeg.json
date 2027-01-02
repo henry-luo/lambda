@@ -1,6 +1,6 @@
 {
-  "name": "Direct AVIF view renders decoded pixels",
-  "html": "test/input/image/sample.avif",
+  "name": "Direct JPEG view renders decoded pixels",
+  "html": "test/input/image/sample.jpg",
   "viewport": {
     "width": 800,
     "height": 600

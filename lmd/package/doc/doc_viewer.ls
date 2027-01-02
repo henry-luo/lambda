@@ -205,7 +205,7 @@ fn is_eml_document(extension) => lower(extension) == "eml"
 fn is_pgf_document(extension) => lower(extension) == "pgf"
 // Match the raster formats decoded by the shared image library and SVG.
 fn is_image_document(extension) => contains(
-  ["png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "tif", "tiff", "ico", "svg"],
+  ["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "ico", "svg"],
   lower(extension)) ^ { false }
 fn is_raster_document(extension) => lower(extension) == "psd" or
   (is_image_document(extension) and lower(extension) != "svg")

@@ -371,7 +371,6 @@
         "lib/image/libpng",
         "lib/image/libjpeg-turbo/src",
         "lib/image/libwebp/src",
-        "lib/image/libavif/include",
         "lib/image/libtiff/libtiff",
         "lib/image/giflib",
         "lib/image/libnsbmp/include"

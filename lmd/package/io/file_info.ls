@@ -1,6 +1,6 @@
 // Shared file-browser snapshots and lexical file-kind labels.
 pub fn kind(extension, dir=false) => if (dir) "Folder"
-    else if (contains(["png","jpg","jpeg","gif","webp","svg","avif","bmp","tif","tiff","ico"],extension)) "Image"
+    else if (contains(["png","jpg","jpeg","gif","webp","svg","bmp","tif","tiff","ico"],extension)) "Image"
     else if (contains(["md","markdown","txt","log","csv"],extension)) "Text document"
     else if (contains(["ls","js","ts","cpp","c","h","hpp","py","css","html","sh"],extension)) "Source code"
     else if (contains(["json","yaml","yml","toml","xml"],extension)) "Data file"

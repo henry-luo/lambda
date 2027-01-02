@@ -32,6 +32,10 @@ of the same byte-identical portrait. It no longer blocks viewing.
 
 ### LI-161 — GLB import rejects Basis textures and wide morph streams
 
+**Superseded in part by D10.1.12 (2027-01-02).** The morph stream fix
+remains. The Fox asset described below requires re-export with core textures.
+The model tests now cover Basis rejection and optional PNG fallback.
+
 **Fixed 2026-12-27.** Homer’s `asset/creature/Fox.glb` was rejected first
 for its required `KHR_texture_basisu` extension, then for its 58 morph targets.
 The glTF importer resolves the Basis image and the shared image codec decodes

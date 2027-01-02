@@ -48,7 +48,7 @@ and data files, and otherwise show metadata. Embedded HTML uses its own markup;
 relative links to other archive members are not resolved by the preview.
 
 Image tiles load thumbnails progressively in icon, list and column views. PNG, JPEG,
-GIF, WebP, AVIF, BMP, TIFF (`.tif` / `.tiff`) and ICO use the shared image decoder;
+GIF, WebP, BMP, TIFF (`.tif` / `.tiff`) and ICO use the shared image decoder;
 SVG stays on the vector rendering path. Thumbnails preserve aspect ratio and
 normalize orientation. GIFs use the first display frame and TIFFs the first page.
 Transparent images use a checkerboard. Corrupt or unsupported images retain
@@ -210,7 +210,7 @@ The model, column-navigation, action-validation, archive and I/O golden scripts 
 registered native UI fixtures are in `test/ui/finder/`. They cover the original
 navigation, context menus, operation dialogs and compact layouts, retained column branches and keyboard
 navigation, ZIP navigation in all three views, nested archives, lazy corruption
-errors, read-only controls and member previews, eight raster formats, view-switch
+errors, read-only controls and member previews, seven raster formats, view-switch
 cache reuse and tile geometry. The archive and thumbnail-job fixtures run under forced collection
 and poisoning, and covers file replacement, invalidation, errors, cancellation
 and closure. The Python replay creates a real scrolling folder under `temp/`

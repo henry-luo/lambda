@@ -1567,9 +1567,9 @@ TEST_F(SecondaryViewTest, PictureSourcesUseTheSelectedEnvironmentAndOnlyPrecedin
     stylesheet("p { margin: 0 }"); CssEngine* engine = (CssEngine*)doc.services.cached_css_engine;
     DomElement* picture = block(nullptr, nullptr, "picture"); ASSERT_NE(picture, nullptr);
     DomElement* unsupported = block(nullptr, nullptr, "source", picture); ASSERT_NE(unsupported, nullptr);
-    // AVIF is supported by the shared codec registry; use an actually unsupported media type.
-    EXPECT_TRUE(layout_image_type_supported("image/avif"));
-    ASSERT_TRUE(unsupported->set_attribute("type", "image/x-unsupported")); ASSERT_TRUE(unsupported->set_attribute("srcset", "unsupported.bin"));
+    EXPECT_FALSE(layout_image_type_supported("image/avif"));
+    EXPECT_FALSE(layout_image_type_supported("image/x-unsupported"));
+    ASSERT_TRUE(unsupported->set_attribute("type", "image/avif")); ASSERT_TRUE(unsupported->set_attribute("srcset", "unsupported.bin"));
     DomElement* print = block(nullptr, nullptr, "source", picture); ASSERT_NE(print, nullptr);
     ASSERT_TRUE(print->set_attribute("media", "print")); ASSERT_TRUE(print->set_attribute("type", "IMAGE/PNG"));
     ASSERT_TRUE(print->set_attribute("srcset", "print.png 2x")); ASSERT_TRUE(print->set_attribute("width", "40"));

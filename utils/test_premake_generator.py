@@ -390,13 +390,17 @@ def expect_image_source_build(module) -> None:
             fail(f'{architecture} image target omits required GIF encoding providers')
         if not all((ROOT / f).is_file() for f in sources):
             fail(f'{architecture} image target has missing sources')
-        arm_files = any('/arm/' in f or 'aarch64_cpudetect.c' in f for f in sources)
+        arm_files = any('/arm/' in f for f in sources)
         if arm_files != (architecture == 'arm64'):
             fail(f'{architecture} image target selects the wrong SIMD source family')
         generator._generate_complex_library(codec)
         emitted = '\n'.join(generator.premake_content)
-        if architecture == 'arm64' and '-march=armv8.2-a+dotprod' not in emitted:
-            fail('AOM intrinsic sources lost their per-file ISA flags')
+        # D10.1.13 excludes the AVIF container and its AV1 backend from every core profile.
+        if any(token in emitted for token in ('libavif', 'libaom', 'image-config/aom', 'AVIF_CODEC_AOM')):
+            fail(f'{architecture} core image target includes an AVIF dependency')
+        simd_flag = 'NEON_INTRINSICS' if architecture == 'arm64' else '-msse4.1'
+        if simd_flag not in emitted:
+            fail(f'{architecture} image target lost its per-file SIMD configuration')
         generator.premake_content = []
         generator.generate_main_program()
         emitted = '\n'.join(generator.premake_content)

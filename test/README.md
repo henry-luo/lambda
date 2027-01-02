@@ -499,12 +499,11 @@ Focused targets agents commonly need (`make help` lists ~113; the Makefile has ~
 - **Viewer navigation memory.** `make test-viewer-navigation-memory` runs the full Lambda gate's GTest in one headless release viewer. Each of 24 rounds visits 14 documents, including LaTeX, Markdown math, three diagram formats, HTML, Word, PowerPoint, Excel, PDF, EPUB, RTF, and CSV. The replay checks each preview, scrolls highlighted Markdown vertically and converted PowerPoint source horizontally, switches worksheets and EPUB chapters, and exercises typing, undo, redo, discard, and save. It samples process memory after garbage collection. The median of rounds 22–24 may grow by up to 64 MiB over the median of rounds 4–6 (D5.5.1–D5.5.3). macOS measures footprint, Linux measures RSS, and Windows measures private bytes.
 - **Other:** `test-wasm`, `test-coverage`, `lint`, `check-tutorial`, `check-doc-code`, `semantics-verify` (the semantics model as a second oracle over `test/lambda`, see §4).
 
-The shared image codec suite is `./test/test_image_io_gtest.exe` (library
-baseline). It covers PNG/JPEG/GIF/WebP/AVIF/BMP/TIFF/ICO, thumbnail planning,
+The shared image codec suite runs in `lambda-input` via `make test-input-baseline`.
+It covers PNG/JPEG/GIF/WebP/BMP/TIFF/ICO, thumbnail planning,
 structured errors/warnings, padded channel layouts and alpha conversion,
-EXIF/AVIF pixel orientation, native ownership, and allocation-failure cleanup. The
-AVIF backend is decoder-only; stored fixtures retain alpha, 10-bit and all 12
-rotation/mirror checks, and encoding requests must report `codec_unavailable`.
+EXIF pixel orientation, native ownership, and allocation-failure cleanup.
+The suite checks that AVIF input is rejected under **D10.1.13**.
 TIFF coverage includes ordinary 8-bit JPEG strips/tiles and a stored JPEG12
 fixture whose metadata remains readable while pixel decoding returns
 `unsupported_feature` under the reduced TIFF build.

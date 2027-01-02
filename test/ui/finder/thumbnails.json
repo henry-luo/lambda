@@ -35,11 +35,11 @@
     },
     {
       "type": "assert_script",
-      "js": "document.querySelectorAll('#files .thumbnail-slot[data-thumb-state=ready]').length===8"
+      "js": "document.querySelectorAll('#files .thumbnail-slot[data-thumb-state=ready]').length===7"
     },
     {
       "type": "assert_script",
-      "js": "['png','jpg','gif','webp','avif','bmp','tiff','ico'].every(ext=>document.querySelector('[data-name=\"sample.'+ext+'\"] canvas').width>1)"
+      "js": "['png','jpg','gif','webp','bmp','tiff','ico'].every(ext=>document.querySelector('[data-name=\"sample.'+ext+'\"] canvas').width>1) && !document.querySelector('[data-name=\"sample.avif\"] canvas')"
     },
     {
       "type": "script",
@@ -84,7 +84,7 @@
     },
     {
       "type": "assert_script",
-      "js": "document.querySelectorAll('#files .thumbnail-slot[data-thumb-state=ready]').length===8 && Array.from(document.querySelectorAll('#files canvas')).every(c=>c.width<=50&&c.height<=48)"
+      "js": "document.querySelectorAll('#files .thumbnail-slot[data-thumb-state=ready]').length===7 && Array.from(document.querySelectorAll('#files canvas')).every(c=>c.width<=50&&c.height<=48)"
     },
     {
       "type": "click",
@@ -94,7 +94,7 @@
     },
     {
       "type": "assert_script",
-      "js": "document.querySelectorAll('#files .thumbnail-slot[data-thumb-state=ready][data-thumb-cache-hit=true]').length===8"
+      "js": "document.querySelectorAll('#files .thumbnail-slot[data-thumb-state=ready][data-thumb-cache-hit=true]').length===7"
     },
     {
       "type": "assert_script",
