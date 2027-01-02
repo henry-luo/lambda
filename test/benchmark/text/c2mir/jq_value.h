@@ -86,6 +86,26 @@ static void *gc_alloc(unsigned long size, int kind) {
     return h;
 }
 
+/* shared by VM collection and single-pass text workload teardown */
+static void gc_sweep(void) {
+    GcHdr **link = &gc_objects;
+    while (*link) {
+        GcHdr *h = *link;
+        if (h->mark) {
+            h->mark = 0;
+            link = &h->next;
+            continue;
+        }
+        *link = h->next;
+        if (h->kind == K_ARRAY) free(((Arr *) h)->items);
+        else if (h->kind == K_OBJECT) {
+            free(((Obj *) h)->keys);
+            free(((Obj *) h)->vals);
+        }
+        free(h);
+    }
+}
+
 static V v_ptr(void *p) { return (TAG_PTR << 48) | ((V) (unsigned long) p & V_PTR_MASK); }
 static void *v_heap(V v) { return (void *) (unsigned long) (v & V_PTR_MASK); }
 static int v_is_ptr(V v) { return (v >> 48) == TAG_PTR; }

@@ -4201,14 +4201,17 @@ TEST_F(ActivationCore, NestedActivationsReturnToTheirResumer) {
 }
 
 static Item activation_hold_string(Activation* self, Item arg) {
-    (void)self;
     (void)arg;
     RootFrame roots(1);
     Rooted<Item> held(roots, (Item){.item = s2it(heap_strcpy("parked-root", 11))});
+    // a cold stack reset must preserve the untraced number segment at its original address too.
+    uint64_t* number = lambda_side_number_alloc();
+    if (!number) return ItemError;
+    *number = (uintptr_t)self;
     // A collection runs while this frame is parked off the running stack.
     activation_suspend(ItemNull);
     String* string = (String*)(uintptr_t)(held.get().item & ~ITEM_HIGH_BYTE_MASK);
-    bool intact = string && string->len == 11 &&
+    bool intact = *number == (uintptr_t)self && string && string->len == 11 &&
         memcmp(string->chars, "parked-root", 11) == 0;
     return (Item){.item = b2it(intact ? 1 : 0)};
 }
@@ -4332,6 +4335,37 @@ TEST_F(ActivationCore, ColdParkedActivationsCompactAndRestore) {
     mem_free(held);
     mem_free(counters);
     EXPECT_EQ(activation_current(), nullptr);
+}
+
+TEST_F(ActivationCore, RestoredCountersReparkAcrossCollection) {
+    // exceed the first-park budget, then repark the same stacks before a GC
+    // trims the reused pages. Exercise both completion and abandonment.
+    const int count = LAMBDA_STACK_DEFAULT_BUDGET / (2 * fiber_page_size()) + 1;
+    Activation** counters = (Activation**)mem_calloc(count, sizeof(Activation*), MEM_CAT_EVAL);
+    ASSERT_NE(counters, nullptr);
+    for (int i = 0; i < count; i++) {
+        counters[i] = activation_create(activation_count_up, (Item){.item = i2it(i)}, true, NULL);
+        ASSERT_NE(counters[i], nullptr);
+    }
+    for (int round = 0; round < 4; round++) {
+        // the second pass fits the reuse allowance. The counter body never
+        // allocates, so consuming even one allocation means we copied a stack.
+        if (round == 1) memtrack_fault_inject(1);
+        if (round == 2) heap_gc_collect();
+        for (int i = 0; i < count; i++) {
+            if (round == 3 && (i & 1)) continue;
+            EXPECT_EQ(activation_resume(counters[i], (Item){.item = i2it(1)}),
+                round == 3 ? ACTIVATION_DONE : ACTIVATION_SUSPENDED);
+            EXPECT_EQ(lambda_int_item_to_i64(activation_value(counters[i])), i + round);
+        }
+        if (round == 1) {
+            bool consumed = memtrack_fault_should_fail();
+            memtrack_fault_clear();
+            EXPECT_FALSE(consumed);
+        }
+    }
+    for (int i = 0; i < count; i++) activation_destroy(counters[i]);
+    mem_free(counters);
 }
 
 static Item activation_park_mixed_recovery_chain(Activation*, Item) {

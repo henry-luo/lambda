@@ -144,6 +144,51 @@ TEST_F(EvalContextTest, BinarySliceBuiltinRetainsStorageWithoutMaterializingByte
     EXPECT_EQ(memcmp(binary_data(nested.get().get_binary()), "\0c", 2), 0);
 }
 
+TEST_F(EvalContextTest, BinarySchemaAdoptedNumericViewSurvivesInputAndNestedSlice) {
+    const float lanes[] = {99, 1, 2, 3, 4, 5, 6, 88};
+    RootFrame roots(4);
+    Rooted<Item> source(roots, {.item = x2it(heap_binary_from_bytes((const char*)lanes, sizeof(lanes)))});
+    Rooted<Item> part(roots, fn_slice(source.get(), {.item = i2it(4)}, {.item = i2it(28)}));
+    Rooted<Item> result(roots, ItemNull);
+    Binary* slice = part.get().get_binary();
+    const void* address = binary_data(slice);
+    Pool* pool = pool_create();
+    {
+        MarkBuilder builder(Input::create(pool));
+        int64_t dims[] = {2, 3};
+        // The trailing lane exists in the allocation but falls outside the slice.
+        EXPECT_EQ(get_type_id(binary_schema_numeric_view(builder, slice, 4, ELEM_FLOAT32, 2, dims)), LMD_TYPE_NULL);
+        EXPECT_EQ(get_type_id(binary_schema_numeric_view(builder, slice, 1, ELEM_FLOAT32, 1, dims)), LMD_TYPE_NULL);
+        Item view = binary_schema_numeric_view(builder, slice, 0, ELEM_FLOAT32, 2, dims);
+        ASSERT_EQ(get_type_id(view), LMD_TYPE_ARRAY_NUM);
+        ASSERT_EQ(view.array_num->data, address);
+        result.set(copy_parsed_value(view));
+    }
+    pool_destroy(pool);
+    source.set(ItemNull);
+    part.set(ItemNull);
+    heap_gc_collect();
+    ASSERT_EQ(get_type_id(result.get()), LMD_TYPE_ARRAY_NUM);
+    auto array = result.get().array_num;
+    ASSERT_EQ(array->data, address);
+    EXPECT_TRUE(array->is_view);
+    EXPECT_FALSE(array->is_mutable_view);
+    EXPECT_FALSE(array->is_static);
+    auto shape = (ArrayNumShape*)(uintptr_t)array->extra;
+    ASSERT_NE(shape, nullptr);
+    EXPECT_EQ(shape->ndim, 2);
+    EXPECT_EQ(array_num_shape_strides(shape)[0], 3);
+    EXPECT_EQ(array_num_shape_dims(shape)[1], 3);
+    EXPECT_EQ(memcmp(array->data, lanes + 1, 6 * sizeof(float)), 0);
+    // The first write must detach the payload even with a single live view.
+    Rooted<Item> writable(roots, cow_prepare_write(result.get()));
+    ASSERT_EQ(get_type_id(writable.get()), LMD_TYPE_ARRAY_NUM);
+    ASSERT_NE(writable.get().array_num->data, address);
+    EXPECT_FALSE(writable.get().array_num->is_view);
+    ((float*)writable.get().array_num->data)[1] = 42;
+    EXPECT_EQ(((const float*)result.get().array_num->data)[1], 2);
+}
+
 TEST_F(BinarySchemaTest, CompiledRecordSpansAreLazyAndTraceItemsAfterTheirParentIsGone) {
     BinarySchemaOwner* owner = binary_schema_owner_create();
     RootFrame roots(4);
@@ -395,6 +440,33 @@ TEST_F(BinarySchemaTest, BufferFieldsHonorEndiannessBoundsAndPreciseSourceLifeti
         {.item = x2it(heap_binary_from_bytes(bytes, 5))})), LMD_TYPE_ERROR);
 }
 
+TEST_F(BinarySchemaTest, InlineRecordsRetainSourceAcrossArrayAndSubviewCollection) {
+    const BinarySchemaField number = {"n", BINARY_FIELD_U16, 0, 2};
+    const BinarySchema record = {"record", 2, &number, 1, BINARY_SCHEMA_INHERIT};
+    BinarySchemaField fields[] = {
+        {"count", BINARY_FIELD_U8, 0, 1}, {"rows", BINARY_FIELD_SPAN, 1, 0, &record},
+    };
+    fields[1].element_kind = BINARY_FIELD_RECORD;
+    fields[1].stride = record.byte_size;
+    fields[1].count_binding = fields;
+    const BinarySchema schema = {"batch", 1, fields, 2, BINARY_SCHEMA_BIG};
+    const char bytes[] = {2, 0, 1, 0x12, 0x34};
+    RootFrame roots(2);
+    Rooted<Item> view(roots, binary_schema_decode(&schema,
+        {.item = x2it(heap_binary_from_bytes(bytes, sizeof(bytes)))}));
+    ASSERT_EQ(get_type_id(view.get()), LMD_TYPE_VELMT);
+    Rooted<Item> rows(roots, field(view.get(), "rows"));
+    ASSERT_EQ(get_type_id(rows.get()), LMD_TYPE_VARRAY);
+    view.set(ItemNull);
+    heap_gc_collect();
+    EXPECT_EQ(varray_count(rows.get().varray), 2);
+    view.set(varray_get(rows.get().varray, 1));
+    rows.set(ItemNull);
+    heap_gc_collect();
+    ASSERT_EQ(get_type_id(view.get()), LMD_TYPE_VELMT);
+    EXPECT_EQ(field(view.get(), "n").get_num_sized_as_int64(), 0x1234);
+}
+
 TEST_F(BinarySchemaTest, BoxedNativeFieldsTraceItemsAndCheckTheirLogicalContract) {
     struct Record { Item text; };
     const BinarySchemaField fields[] = {BINARY_SCHEMA_ITEM(Record, text, &TYPE_STRING, true)};
@@ -452,6 +524,9 @@ TEST_F(BinarySchemaTest, MetadataDoesNotConsumePredicatesOrNestedIntersections) 
         {"type A : binary & {unknown: 1} {value: u8}", "unsupported binary schema metadata"},
         {"type A : binary {value: u8 & {offset: 1, offset: 2}}", "duplicate binary schema metadata"},
         {"type A : binary {value: (u8 & {offset: 4})}", "requires a fixed-width scalar or binary schema type"},
+        {"type A : binary {n: i32, data: u8[n], tail: u8}", "counted buffer array must be the last field"},
+        {"type A : binary {n: f32, data: u8[n]}", "count must name an admitted integer field"},
+        {"type A : binary {data: i64[9223372036854775807]}", "bounded nonzero stride"},
         {"type A : binary & {layout: 'native', binding: 'fixture.A'} {values: u8[missing] & {pointer: 'native'}}", "count must name an admitted integer field"},
         {"type A : binary & {layout: 'native', binding: 'fixture.A'} {values: u8[count] & {pointer: 'native'}, count: string}", "count must name an admitted integer field"},
         {"type A : binary & {layout: 'native', binding: 'fixture.A'} {values: u8[9223372036854775808] & {pointer: 'native'}}", "binary span count must be"},

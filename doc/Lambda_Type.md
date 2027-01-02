@@ -629,8 +629,55 @@ The current buffer profile admits fixed-width scalars, nested schemas and
 constant nonnegative field offsets (`field: u32 & {offset: 8}`). Its default
 endianness at the root is native; `'little'` and `'big'` are explicit alternatives.
 Nested schemas inherit the parent's byte order unless they declare their own.
-The byte source stays alive while
-the record or any subrecord is reachable.
+Records, subrecords and array views keep the byte source alive.
+
+Use `binary_decode_at` for an offset inside a binary value. Under **S11.5.5 /
+D4.4.3**, a count can be a literal or an earlier integer field. A variable
+array must come last in a top-level record. The decoder checks its entire
+extent before exposing a lazy array. `binary[n]` selects a byte slice.
+
+```lambda
+type Entry : binary {key: binary[2], value: u16}
+type Table : binary & {endian:'little'} {size: u8, entries: Entry[size]}
+let table = binary_decode_at(b'\xFF0141423412', Table, 1)^;
+table.entries[0].value  // 4660
+```
+
+**Writing records (S11.5.6, D4.4.4).** Pass a map, childless element
+or matching decoded record. Use `const` for a signature and `derive` on
+the integer field that counts a trailing array. Supplied values must agree.
+Unknown fields, overlap, incorrect counts and values outside the declared
+range fail before output.
+
+```lambda
+type Packet : binary & {endian:'little'} {
+    magic: binary[4] & {const:b'\x4C4D4431'},
+    size: u32 & {derive:'body'},
+    body: binary[size]
+}
+let packet = {body:b'\x00FF41'}
+let bytes = binary_encode(packet, Packet)^;
+[binary_size(packet, Packet)^, bytes]  // [11, b'\x4C4D44310300000000FF41']
+```
+
+Encoding zeroes layout gaps. `binary_bytes(view)^` preserves the original
+bits of a decoded record including gaps. An empty binary is null (S2.2.2v2).
+Use `binary_assemble` for a file with separately sized parts (S11.5.7).
+The [USDC module](../lmd/package/scene/usdc.ls) shares its header and
+directory schemas between reading and writing.
+
+**Writing byte grammars (S11.5.8).** Supply labeled tokens or a parsed
+element. The grammar supplies literal delimiters. The writer reparses
+the result to verify token boundaries. A choice requires a unique label.
+Implicit whitespace, hidden rules and left recursion are unsupported.
+
+```lambda
+grammar wire {
+    record = ":", id:digits, ";"
+    digits := "\d"+
+}
+binary_encode({id:b'\x3432'}, wire)^  // b'\x3A34323B'
+```
 
 Native schemas use `& {layout: 'native', binding: 'host.Type'}`. Their field
 locations come from a compiled host binding, and a record reference uses

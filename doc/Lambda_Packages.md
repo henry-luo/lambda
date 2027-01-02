@@ -69,14 +69,14 @@ Lambda ships a set of **packages**: libraries written in Lambda Script itself, d
 | `ui.blade` | `lambda.ui.blade` | Experimental, broad native theme | High-resolution fantasy materials, 64 components/subcomponents, inventory slots, abilities and 18 original vector icons; see [blade UI](Lambda_UI_Blade.md) | `lambda view test/ui/blade_gallery.ls` |
 | `chart` | `lambda.chart.chart`, `lambda.chart.vega`, `lambda.chart.wordcloud` | Library | Declarative SVG charts, scientific analysis and native 3D figures | No command of its own; `lambda render` and `lambda view` display a script whose result is a chart |
 | `map` | `lambda.map` | Library, initial offline subset | Native `<geomap>` viewports with typed GeoJSON, camera interaction, feature queries and vector export | `lambda render` and `lambda view` display a script whose result is a map |
-| `scene` | `lambda.scene` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading and animation, GLSL shader materials and GPU simulations; see [§27](#27-scene--native-scenes) | `lambda view` / `render` on a script; `lambda demo scene` |
+| `scene` | `lambda.scene` | Native macOS profile | Declarative meshes, cameras, PBR materials, procedural/HDR environments, shadows, asset loading, animation, [portable shader graphs](#portable-shader-graphs) and [legacy GLSL effects](#shader-materials-and-gpu-simulations). See [§27](#27-scene--native-scenes) | `lambda view` / `render` on a script; `lambda demo scene` |
 | `scene.blender` | `lambda.scene.blender` | Headless modeling and Radiant preview | Blender 4.5-style mesh and scene authoring, evaluated modifier stacks and GLB export. See [Blender scene authoring](#blender-scene-authoring) | `lambda run` on an authoring script |
 | `scene3d.runtime` | `lambda.scene.runtime` | Initial native coordinator | Live scene play/pause, bounded fixed stepping, authored-state seek/reset, time scale and runtime snapshots; see [runtime controls](#live-runtime-controls) | Event handlers in `lambda view` |
 | `scene3d.viewer` | `lambda.scene.viewer` | Native macOS profile | Retained pointer, keyboard and toolbar camera controls over a Scene3D DOM node (**D9.5.6**) | Lambda Scene3D demo views |
 | `scene3d.outdoor` | `lambda.scene.outdoor` | Native macOS profile | Fog, thin-foliage lighting, shared lit wind and physical ripple-water helpers; see [Outdoor Scene3D](Lambda_Scene3d_Outdoor.md) | Homer Procart Outdoor Study |
-| `scene3d.effects` | `lambda.scene.effects` | Native macOS profile | Five animated GLSL image effects, raster/SVG textures and generated SVG sources; see the [effects guide](Lambda_Scene3d_Effects.md) | `lambda demo scene3d` → Make waves |
+| `scene3d.effects` | `lambda.scene.effects` | Legacy GLSL on Lambda Script pages | Five animated GLSL image effects, raster/SVG textures and generated SVG sources; see the [effects guide](Lambda_Scene3d_Effects.md) | `lambda demo scene3d` → Make waves |
 | `scene.motion` | `lambda.scene.motion`, `lambda.scene.motion.humanoid` | Experimental character profile | FBX and BVH characters in one `<character>` schema: humanoid roles, retargeting, clip operations, mannequins and controller playback in `<scene>`; see [§22](#22-scenemotion--character-animation) | `input(path, {type: 'character'})`; `lambda view` on a script |
-| `physics` | `lambda.physics`, `lambda.physics.scene` | Experimental 3D rigid-body profile | Native primitive/convex dynamics, joints, capsule movement, physical bones and live ragdoll handoff/recovery/replay; mesh/heightfield environments, queries, batch simulation and trajectory analysis. See [Physics](Lambda_Physics.md). | `lambda demo scene3d` |
+| `physics` | `lambda.physics`, `lambda.physics.scene` | Experimental 3D rigid-body profile | Native primitive/convex dynamics, [reduced articulations](Lambda_Physics.md#reduced-coordinate-dynamics), joints, capsule movement, physical bones and live ragdoll handoff/recovery/replay; mesh/heightfield environments, queries, batch simulation and trajectory analysis. See [Physics](Lambda_Physics.md). | `lambda demo scene3d` |
 | `navigation` | `lambda.navigation` | Native graph/grid/surface navigation | Pure versioned descriptions and bounded weighted A* in 2D/3D, filters, diagonal clearance and separate partial/budget outcomes. `lambda.navigation.scene` adds live cached assets, atomic edits and generation checks through the existing Radiant host boundary (S12.1.1v3 / D5.5.2 / D9.5.6). Triangulated surfaces add grounded funnel paths; 3D cell bakes add radius/headroom/step clearance and compatible-profile queries. Source-selected background bake jobs support cancellation, generation-checked publication and saved compiled cells with provenance. The polygon profile merges clear cells into convex regions and uses grounded portal/funnel paths. Explicit links retain projected action endpoints, clearance, costs and traversal indices, with live connectivity edits over retained bakes. Baked-surface capsule agents now use the shared scene clock, fair path budgets, controller feedback, explicit link handoff and bounded priority-aware local avoidance. Bounded dirty-tile jobs reuse raw clearance cells and publish immutable, generation-checked domains. Broader agent profiles remain pending. See [Navigation](Lambda_Navigation.md). | `test/lambda/navigation/paths.ls` |
 | `math` children | `lambda.math.{rng,noise,field}` | Library | [Keyed randomness, noise and scalar fields](#26-procedural-generation) | Import from a script |
 | `graph.lsystem` | `lambda.graph.lsystem` | Library | Recursive rewriting and turtle graphics | TikZ |
@@ -2521,10 +2521,86 @@ A custom application field requires a [shared binding profile](../vibe/Lambda_De
 For a new textured package supply named bytes through
 `{resources:{'grid.png':pixels}}`. The formatter performs no file acquisition.
 
+Under D10.1.11v2 subdivision is an ordinary Scene3D mesh property. The
+[polygon evaluator](../lmd/package/scene/subdivision.ls) accepts
+`'catmull-clark'`, `'loop'` for triangles, and `'bilinear'`. Choose
+one to five refinement levels, with two by default. Use `{cage:true}`
+to display the authored faces. Sharp edges use two vertex indices and a
+sharpness. Sharp corners use one vertex index and a sharpness.
+
+```lambda
+import polygon: lambda.scene.polygon
+let panel=<mesh positions:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],faces:[[0,1,2,3]],
+    subdivision:'catmull-clark',boundary:'edge',corners:[[0,10]],creases:[[1,2,2]]>
+let surface=polygon.prepare(panel,{levels:2})^;
+len(surface.faces)  // 32 triangles, all mapped to authored face 0
+```
+
+For an exact surface query call `polygon.limit(panel,0,0.3,0.6)^`. Its
+arguments are the cage, zero-based authored face, u and v. Quads use a unit
+square. Loop triangles use barycentric weights `[1-u-v,u,v]`. For a non-quad
+Catmull–Clark face the optional fifth argument selects the corner sector
+after one split. Queries reject holes. The result has `position`, `du`,
+`dv` and `normal`. Derivatives can be null at extraordinary corners. A
+smooth closed ring still supplies its tangent-plane normal. A sharp corner
+or degenerate tangent plane can have a null normal.
+
+For a draw mesh use `polygon.prepare(panel,{levels:2,limit:true})^` to
+place the refined vertices on the limit surface. The triangle count still
+depends on `levels`. Per-corner channels stay local to their face and draw
+normals use the prepared mesh. See the [limit tests](../test/lambda/scene3d/usd_subdivision.ls).
+
+`stage.project` takes the same refinement options. Select a material binding
+with `{materialPurpose:"preview"}`. A supported graph becomes an ordinary
+standard or physical material with texture slots. See the [multi-map
+example](../test/lambda/scene3d/usd_shading.ls). Use `{preview:true}` to
+substitute a default material on unsupported graphs and inspect `diagnostics`.
+
+[Portable shader graphs](#portable-shader-graphs) lower to Preview Surface
+factors and textures. Shader source retained in a USD layer stays inert.
+The [composition example](../test/lambda/scene3d/usd_composition.ls) shows
+nested variant selection, accessing merged metadata and editing a relocated
+object. A flattened file uses the root layer directory as its asset anchor.
+
 The [capability matrix](../vibe/impl/Lambda_Impl_Scene_USD.md#capability-matrix)
-covers the supported USDA and text-layer USDZ subset. Binary Crate layers
-cannot be composed. Animation evaluation is deferred. For working examples
-see [authored scenes](../test/lambda/scene3d/usd_authoring.ls) and
+covers static USDA, USDC and mixed USDZ layers. Under D9.1.1v4 and
+D10.1.11v2 the runtime decodes Crate before Scene3D composition.
+`input(path,'usd')` accepts both encodings. `parse(bytes,'usdc')` requires
+Crate. Use `lambda.scene.usdc.inspect(bytes)` for version and section offsets.
+
+```lambda
+import usd: lambda.scene.usd
+import stage: lambda.scene.stage
+let model = usd.read_stage("test/scene3d/assets/usd/tile.usdc")^
+let key = model.document.root
+let layer = model.document.layers[key]
+let revised = stage.change_fields(model,key,"/Tile",{visible:false})^;
+let text = usd.encode(revised,'usda')^
+let crate = usd.encode(revised,'usdc')^
+let bundle = usd.encode(revised,'usdz',{encoding:'usdc'})^;
+[layer.encoding, layer.source, model.objects["/Tile"].v.note,
+    text is string, crate is binary, bundle is binary]
+// ["usdc", null, "灯", true, true, true]
+```
+
+Both decoders produce typed `usdLayer` elements. Crate layers have
+`encoding:"usdc"` and the input `byteLength`. They omit `source` and text
+offsets. Composition, editing and flattening work directly on values.
+USDA layers keep their original text for source-preserving edits.
+`usd.encode(model,'usdz')` converts `.usdc` members to `.usda` and updates
+layer references. Select `{encoding:'usdc'}` to write binary members and
+rewrite layer arcs in the other direction. The raw USDZ document retains
+original member bytes. Re-encoding a layer preserves supported opinions,
+while compression and table order may change.
+
+Use `format(layer,'usdc')^` for bytes, `output(layer,"model.usdc")^` in a
+procedure or `./lambda.exe convert model.usda -t usdc -o model.usdc` for a
+single file. `usd.encode(stage,'usdc')^` selects the authored root by default.
+Use `{layer:key}` for a specific source or pass `stage.flatten(stageValue)^`
+to export composed opinions. S11.5.6–S11.5.7 and D4.4.4 govern binary layout.
+Time samples and animation evaluation are outside the static Crate profile.
+See [authored scenes](../test/lambda/scene3d/usd_authoring.ls),
+[binary export](../test/lambda/scene3d/usdc_output.ls) and
 [import and simulation](../test/lambda/scene3d/usd_static.ls).
 
 ### NURBS modeling
@@ -2587,8 +2663,9 @@ exports the displayed patch resolution without control handles.
 in USDA 1.0, optionally packaged as the only stored, aligned layer in USDZ.
 The codec retains supported basis data, points, weights, patch forms, trims,
 `metersPerUnit` and `upAxis`. Coordinates stay in authored units and axes.
-Unsupported properties, composed stages, multiple members and USDC are
-outside this profile. See the [working design](../vibe/radiant/Radiant_Design_Scene3D_NURBS.md).
+Use `n.encode(geometry,'usdc')^` to export this geometry as a static
+Crate layer. For binary input, composed stages or multiple members use
+`lambda.scene.usd`. See the [working design](../vibe/radiant/Radiant_Design_Scene3D_NURBS.md).
 
 ### Blender scene authoring
 
@@ -4517,7 +4594,76 @@ Glass objects sample the same opaque image and do
 not refract each other. HTML behind the viewport is not a refraction source.
 See the [limits and defaults](../vibe/radiant/Radiant_Design_WebGL.md#transmission-m5-selected-profile).
 
+### Portable shader graphs
+
+**D10.1.11v2 / D9.5.6v2**. A Scene3D graph describes a material with
+ordinary Lambda values. Use `s.prepare(scene)^.scene` before presenting
+authored graphs to Radiant. The same graph can be sampled without a renderer,
+or passed directly to the USD writer.
+
+```lambda
+import s: lambda.scene
+import graph: lambda.scene.graph
+let coat = s.graph_material([
+    {id:"t", op:'parameter', key:"wear", default:0.2},
+    {id:"tint", op:'mix', a:[0.1,0.3,0.9], b:[0.5,0.5,0.5], weight:"t"},
+    {id:"gloss", op:'one-minus', a:"t"}
+], {color:"tint", roughness:"t", clearcoat:"gloss"},
+   {id:"coat", parameters:{wear:0.4}})
+let values = graph.sample(coat,[0.5,0.5])^
+let ready = s.prepare(s.scene([s.camera(),s.mesh(s.box(),coat)]))^.scene
+```
+
+The element form is `<material type:'graph',nodes:steps,surface:sockets>`.
+Each node has a unique string `id`. A string input names an earlier result.
+This order permits shared results and rejects cycles. Numbers and three
+numbers in an array represent scalars and linear RGB. The evaluator rejects
+missing references, invalid socket types, nonfinite values and unknown
+operations. Graphs admit up to 64 nodes.
+
+| Node operation | Inputs and result |
+|---|---|
+| `constant`, `parameter` | Read `value`, or a parameter by `key` with a `default`. |
+| `add`, `subtract`, `multiply`, `mix` | Combine `a` and `b`. Mix also takes a scalar `weight`. |
+| `dot`, `step` | Dot two RGB vectors or return 1 when scalar `b >= a` and 0 otherwise. |
+| `one-minus`, `abs`, `saturate` | Operate on `a`. Saturation clamps each component to [0,1]. |
+| `sin`, `cos`, `floor`, `fract` | Operate on scalar `a`. Angles are radians. |
+| `u`, `v` | Read a surface coordinate. |
+| `sample` | Read a supplied 8-bit sRGB RGBA raster parameter by `key`. Optional `u` and `v` override the sample point. Nearest repeat sampling returns linear RGB or a normalized raw `channel` of `r`, `g`, `b` or `a`. |
+| `texture` | Bind an existing Scene3D texture by `resource` ID to a texture socket. |
+
+Outputs include `color`, `emissive`, `opacity`, `metalness`, `roughness`,
+`ior`, `clearcoat`, `clearcoat-roughness`, `normal-scale`, `occlusion-strength`
+and `emissive-intensity`. Texture sockets cover base color, normal,
+occlusion, metal-roughness, emission, clearcoat and clearcoat roughness.
+Constant results lower to standard or physical PBR. Only base color and
+opacity can vary with UV in this version. Use `graph.bake(coatWithUVs)^`
+for PNG bytes. Square bakes default to 32 texels per side. `resolution`
+can be 1–256 with at most 262144 node evaluations per image. UV graphs
+need a color output and cannot also bind a base texture.
+
+USD export writes Preview Surface factors and connections. USDZ includes
+generated textures. For USDA, save the baked PNG beside the layer under
+`graph.asset_name(material)^`. Give procedural materials unique IDs.
+Keep the original graph for editing. Export preserves the lowered appearance.
+See the [graph examples](../test/lambda/scene3d/graph.ls) and
+[interchange checks](../test/lambda/scene3d/usd_program.ls).
+
 ### Shader materials and GPU simulations
+
+**Temporary compatibility under D9.5.6v2.** Lambda Script pages can still
+run legacy GLSL materials, postprocessing passes and GPU simulations.
+Image effects use shader materials directly. Simulations also use them to
+draw their results. Existing applications need no opt-in. These interfaces
+are scheduled for retirement in a future phase. Use [portable graphs](#portable-shader-graphs)
+for new materials.
+
+The page loader identifies Lambda Script documents. This permission applies
+to the whole page, including shader strings supplied by the application.
+Keep untrusted source out of these APIs. HTML and generated documents cannot
+enable GLSL through scene attributes. The USD adapter never executes source
+from a layer, even on a Lambda Script page. The former `trustedShaders` and
+`shaders` options have no effect. Fresh USD exports require data-only materials.
 
 Lambda describes the scene and its GLSL; the GPU does per-frame work such as vertex deformation and particle simulation ([plan](../vibe/impl/Radiant_Impl_Scene3d_Shaders.md)). `shader_material(vertex, fragment, uniforms?, options?)` takes GLSL 330 bodies. The host declares the vertex inputs `position`, `normal`, `uv`, `color`, `tangent` and `instance_matrix`, the uniforms `model_matrix`, `view_matrix`, `projection_matrix` and `camera_position`, and the output `fragment_color` (linear; premultiplied when `transparent`). The `uniforms` map gives every other uniform the shader declares: numbers, number arrays, `#rrggbb` colors (linear), a texture ID for a `sampler2D`, `"<simulation>.<variable>"`, or a picture ID. A missing value or a type mismatch is a scene diagnostic. Options include `side`, `transparent` and `alpha-to-coverage`. A keyframe track on `<material id>.uniforms.<name>` animates a uniform, and re-renders that change only uniform values keep the linked program.
 
@@ -4711,7 +4857,7 @@ s.normalize(scene)^
 |---|---|
 | `post.effect('bloom', options?)` | Opaque HDR radiance above `threshold` glows. The default `profile:'simple'` uses one half-resolution blur; `strength`, `threshold`, and pixel `radius` default to 1, 1, and 2. `profile:'unreal'` uses five progressively blurred HDR levels; its defaults are 0.32, 0.82, and 0.55, and its radius ranges from 0 to 1. It matches Three.js's `UnrealBloomPass`, which weighs the levels by 3 × `strength`; Three.js's TSL `BloomNode` weighs the same levels by `strength` alone, so a `BloomNode` strength *s* is an `'unreal'` strength of *s* / 3. All values are finite and nonnegative; zero strength preserves the image. Bloom requires an opaque viewport background. Transparent draws participate when the scene enables `linear-transparency`. |
 | `post.effect('fxaa')` | A directional FXAA profile filters display color after tone mapping and transparent draws. It smooths shader/image edges without adding temporal history; it does not claim the full quality profile of Three.js's current FXAA addon. |
-| `post.shader(fragment, uniforms?, options?)` | GLSL 330 fragment body using host `color_input` (`sampler2D`), `resolution` (output width/height), and `fragment_color`. Supply `void main()` and declare authored uniforms as with a shader material. The pass preserves input alpha. |
+| `post.shader(fragment, uniforms?, options?)` | Legacy Lambda Script pages only. GLSL 330 fragment body using host `color_input` (`sampler2D`), `resolution` (output width/height), and `fragment_color`. Supply `void main()` and declare authored uniforms as with a shader material. The pass preserves input alpha. |
 
 The five-level bloom profile uses a 0.01 soft high-pass transition and five
 separable Gaussian mip levels, matching the measured Three.js UnrealBloomPass

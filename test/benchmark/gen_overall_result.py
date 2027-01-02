@@ -9,6 +9,8 @@ import os
 import platform
 import subprocess
 
+from generate_memory_report import memory_baselines, memory_rows, memory_summary, memory_tables
+
 
 PROJECT_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 os.chdir(PROJECT_ROOT)
@@ -104,7 +106,8 @@ def geo_mean(values):
 def ratio(numerator, denominator):
     numerator = value_of(numerator)
     denominator = value_of(denominator)
-    if numerator is None or denominator is None or denominator <= 0:
+    # a zero timer cannot contribute to the geometric mean or its matched count
+    if numerator is None or denominator is None or numerator <= 0 or denominator <= 0:
         return None
     return numerator / denominator
 
@@ -197,26 +200,11 @@ def collect_notables(data, engines):
 
 STATIC_CEILING_ENGINES = ["c2mir", "go"]
 
-# Result38 predated these four text workloads.  Keep the population boundary
-# explicit in later reports: a 59-row historical geomean is comparable with
-# Result38, while the complete 63-row value measures the expanded suite.
-RESULT38_TEXT_EXTENSION = {
-    "prettier_ast",
-    "text_search",
-    "three_way_merge",
-    "log_pipeline",
-}
+RESULT38_JSON = "test/benchmark/benchmark_results_v38.json"
 
 
 def collect_static_ceiling(data, engines):
-    """Per-row distance from typed Lambda to the statically typed native ports.
-
-    C2MIR and Go are not alternative Lambda backends: they are what the same
-    workload costs with types all the way down, so MIR/native is the headroom a
-    fully typed Lambda could still recover. C2MIR is the sharper of the two
-    because it shares MIR's backend — a gap there is Lambda's front end, not a
-    difference in code generator.
-    """
+    """Compare Lambda timings with the native implementations of each workload."""
     present = [e for e in STATIC_CEILING_ENGINES if e in engines]
     if not present:
         return None
@@ -282,29 +270,32 @@ def population_metrics(data, engines):
     }
 
 
-def omit_rows(data, omitted):
-    """Present a report-only row view without copying or altering raw results."""
+def shared_rows(data, reference):
+    """Select historical suite/name pairs without altering raw measurements."""
     return {
-        suite: {name: bench for name, bench in benches.items() if name not in omitted}
+        suite: {name: bench for name, bench in benches.items()
+                if name in reference.get(suite, {})}
         for suite, benches in data.items() if suite in SUITE_ORDER
     }
 
 
 def write_population_accounting(w, data, engines):
     """State Result38-comparable and complete-suite aggregates side by side."""
-    text_rows = set(data.get("text", {}))
-    if not RESULT38_TEXT_EXTENSION.issubset(text_rows):
+    # derive membership from the frozen snapshot so later suites cannot drift in.
+    with open(RESULT38_JSON) as f:
+        reference = json.load(f)
+    shared = shared_rows(data, reference)
+    if all(len(shared.get(suite, {})) == len(data.get(suite, {})) for suite in SUITE_ORDER):
         return
-    shared = omit_rows(data, RESULT38_TEXT_EXTENSION)
     populations = [
-        ("v38-comparable (without the four text extensions)", shared),
+        ("shared with Result38", shared),
         ("complete current suite", data),
     ]
     w("### Population Accounting")
     w()
-    w("The first population is the only one comparable with Result38; the "
-      "complete-suite figure includes the four subsequently added text rows. "
-      "Do not compare geomeans across these populations.")
+    w("The historical subset contains only suite/benchmark pairs recorded in "
+      "`benchmark_results_v38.json`. Newer workloads appear only in the complete "
+      "suite. Compare geomeans using the same row set and successful coverage.")
     w()
     w("| Population | Rows | MIR (typed)/Node geo | MIR (untyped)/Node geo | MIR (typed)/C2MIR geo | C2MIR matched rows |")
     w("|---|---:|---:|---:|---:|---:|")
@@ -325,11 +316,10 @@ def write_static_ceiling(w, ceiling, total_rows):
     w()
     w("## Distance to the Static Ceiling")
     w()
-    w(f"How far {lambda_label} is from the same workload written in a statically typed "
-      "language. These columns are a reference bound, not another Lambda execution path: "
-      "they say what is still on the table, and C2MIR is the sharper of the two because it "
-      "shares MIR's code generator, so a gap there is attributable to Lambda's front end "
-      "rather than to the backend.")
+    w(f"These ratios divide {lambda_label} execution time by the corresponding native "
+      "port's execution time. C2MIR shares the MIR code generator with Lambda. "
+      "Differences can also reflect data structures, runtime operations and workload "
+      "implementations. Only positive timings on both sides enter the geometric mean.")
     w()
     for engine in engines:
         label = ENGINE_LABELS.get(engine, engine)
@@ -446,7 +436,7 @@ def available_e2e_engines(data):
     return present if "nodejs_e2e" in present else []
 
 
-def emit_summary_table(w, data, engines, node_engine, canonicalized):
+def emit_summary_table(w, data, engines, node_engine):
     """Suite/overall counts and geomeans for one measurement set."""
     ratio_engines = [e for e in engines if e != node_engine]
     columns = ["Suite", "Total"]
@@ -484,9 +474,16 @@ def emit_summary_table(w, data, engines, node_engine, canonicalized):
 
     overall_cells = ["**Overall**", str(total_rows)]
     overall_cells.extend(str(overall_counts.get(e, 0)) for e in engines)
-    overall_cells.extend(fmt_ratio(geo_mean(overall_ratios.get(e, []))) for e in ratio_engines)
+    geos = {e: fmt_ratio(geo_mean(values)) for e, values in overall_ratios.items()}
+    overall_cells.extend(geos[e] for e in ratio_engines)
     w("| " + " | ".join(overall_cells) + " |")
-    return total_rows
+    # A sub-resolution timer can report zero while the same launch has a valid peak.
+    for engine, values in overall_ratios.items():
+        if len(values) < total_rows:
+            geos[engine] += f" ({len(values)}/{total_rows})"
+    if overall_counts.get(node_engine):
+        geos[node_engine] = fmt_ratio(1.0)
+    return total_rows, geos
 
 
 def emit_suite_tables(w, data, engines, node_engine):
@@ -512,7 +509,10 @@ def emit_suite_tables(w, data, engines, node_engine):
 
 
 def write_report(args, data):
-    requested_engines = [e.strip() for e in args.engines.split(",") if e.strip()]
+    peaks = memory_rows(data)
+    requested_engines = [e.strip() for e in (args.engines or DEFAULT_ENGINES).split(",") if e.strip()]
+    if args.engines is None and "c2mir" in memory_baselines(peaks):
+        requested_engines.append("c2mir")
     engines = report_engines(data, requested_engines)
     metadata = data.get("_metadata", {})
     date = args.date or (metadata.get("started_at", "")[:10] if metadata.get("started_at") else None) or datetime.datetime.now().strftime("%Y-%m-%d")
@@ -533,6 +533,7 @@ def write_report(args, data):
     title = args.title or "Lambda Benchmark Results"
     w(f"# {title}")
     w()
+    summary_position = len(lines)
     w(f"- **Date:** {date}")
     w(f"- **Platform:** {platform.system()} {platform.machine()}")
     w(f"- **Lambda commit:** `{commit}`")
@@ -547,6 +548,8 @@ def write_report(args, data):
         # these numbers are re-measurable rather than tied to a since-changed build
         w(f"- **Lambda build:** archived release binary `{lambda_exe}`"
           + (f" ({exe_size:,} bytes)" if exe_size else ""))
+    elif lambda_exe and metadata.get("lambda_exe_sha256"):
+        w(f"- **Lambda binary** `{lambda_exe}` (SHA-256 `{metadata['lambda_exe_sha256']}`)")
     else:
         w("- **Lambda build:** clean release build (`make release`)")
     w(f"- **Instrumentation check:** {profile_check}")
@@ -670,7 +673,7 @@ def write_report(args, data):
 
     w("## Summary" if not e2e_engines else "### Summary")
     w()
-    total_rows = emit_summary_table(w, data, engines, NODE_ENGINE, canonicalized)
+    total_rows, time_ratios = emit_summary_table(w, data, engines, NODE_ENGINE)
     w()
     write_population_accounting(w, data, engines)
     if canonicalized:
@@ -721,12 +724,15 @@ def write_report(args, data):
         w()
         w("## Part 2 — End-to-end time (wall clock, auto tier)")
         w()
+        backend = metadata.get("js_execution_backend")
+        tier_note = (f"The run set `JS_EXEC_BACKEND={backend}` for the LambdaJS wall measurement."
+                     if backend else "The MIR and LambdaJS "
+                     "columns use the shipped auto tier -- no `LAMBDA_EXEC_BACKEND` or "
+                     "`JS_EXEC_BACKEND` override -- which is what `lambda.exe run "
+                     "script.ls` and `lambda.exe js script.js` actually do.")
         w("Wall clock from process invocation to exit, including **startup and "
           "compilation performed inside that process**. Build steps completed before "
-          "invocation are excluded. The MIR and LambdaJS "
-          "columns use the shipped auto tier -- no `LAMBDA_EXEC_BACKEND` or "
-          "`JS_EXEC_BACKEND` override -- which is what `lambda.exe run "
-          "script.ls` and `lambda.exe js script.js` actually do.")
+          "invocation are excluded. " + tier_note)
         w()
         w("This set exists because the two questions are different. Part 1 asks "
           "how fast the compiled workload runs; part 2 asks how long it takes to "
@@ -749,11 +755,21 @@ def write_report(args, data):
         w()
         w("### Summary")
         w()
-        emit_summary_table(w, data, e2e_engines, "nodejs_e2e", canonicalized)
+        _, wall_ratios = emit_summary_table(w, data, e2e_engines, "nodejs_e2e")
+        time_ratios.update(wall_ratios)
         w()
         w("> Ratio < 1.0 means the engine finished the whole run faster than Node.js.")
         emit_suite_tables(w, data, e2e_engines, "nodejs_e2e")
         w()
+
+    # Reuse the exact timing populations from parts 1 and 2 in the headline comparison.
+    summary = memory_summary(peaks, engines, metadata, time_ratios)
+    if summary:
+        lines[summary_position:summary_position] = summary + ["", "## Run details", ""]
+        w()
+        w("## Peak resident memory")
+        w()
+        lines.extend(memory_tables(peaks, engines, metadata))
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -765,7 +781,7 @@ def main():
     parser.add_argument("--input", default=DEFAULT_JSON, help="input JSON path")
     parser.add_argument("--output", required=True, help="output markdown path")
     parser.add_argument("--title", default=None, help="report title")
-    parser.add_argument("--engines", default=DEFAULT_ENGINES, help="comma-separated engines to include")
+    parser.add_argument("--engines", help="comma-separated engines to include")
     parser.add_argument("--date", default=None, help="report date override")
     parser.add_argument("--commit", default=None, help="git commit override")
     args = parser.parse_args()

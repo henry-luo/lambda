@@ -1,5 +1,6 @@
 #include "mir_internal.hpp"
 #include "../interp.hpp"
+#include "../array_builder.hpp"
 #include "lambda/io/mark_output_builder.hpp"
 #include "../type_contract.hpp"
 #include "../mir_loop_analysis.hpp"
@@ -412,6 +413,18 @@ bool mvp_pure_key(AstNode* node, int depth, bool allow_pure_calls) {
     return node->node_type == AST_NODE_UNARY && mvp_pure_key(((AstUnaryNode*)node)->operand, depth + 1, allow_pure_calls);
 }
 
+// S12.1.1v5: a Lambda fn keeps its purity across boxed entry points. An
+// open colour, captured effect or foreign export cannot supply that proof.
+bool mvp_closed_pure_function(MvpFunction* function) {
+    if (!function || !function->ast || function->js_export_name || function->ast->captures ||
+            function->method_owner || function->ast->is_async || function->ast->is_generator)
+        return false;
+    TypeFunc* signature = lambda_type_func_signature(function->ast->type);
+    return signature && !lambda_signature_value_is_proc(signature) &&
+        !signature->is_colour_poly && !signature->effect_captures &&
+        !mvp_variadic_function(function) && !mvp_function_binder_count(function);
+}
+
 bool mvp_index_key(LambdaMvpModule* m, AstNode* node, int depth) {
     node = ast_unwrap_primary_to_leaf(node);
     if (!node || depth > 16) return false;
@@ -428,16 +441,7 @@ bool mvp_index_key(LambdaMvpModule* m, AstNode* node, int depth) {
     if (node->node_type == AST_NODE_CALL_EXPR) {
         LambdaAstCallNode* call = (LambdaAstCallNode*)node;
         MvpFunction* function = mvp_function(m, ast_direct_call_function(call));
-        TypeFunc* signature = function ? lambda_type_func_signature(function->ast->type) : NULL;
-        // a Lambda `fn` is pure wherever it was compiled (S12.1.1v3), so a sibling
-        // a satellite reaches through its boxed entry qualifies on the same AST
-        // facts; only a JS export has no Lambda AST to check.
-        if (!function || function->js_export_name || function->ast->captures || function->method_owner ||
-                function->ast->is_async || function->ast->is_generator ||
-                lambda_signature_value_is_proc(signature) ||
-                (signature && (signature->is_colour_poly || signature->effect_captures)) ||
-                mvp_variadic_function(function) ||
-                mvp_function_binder_count(function) || mvp_call_argument_count(call) != function->abi.param_count)
+        if (!mvp_closed_pure_function(function) || mvp_call_argument_count(call) != function->abi.param_count)
             return false;
         // a capture-free pure call with plain supplied arguments cannot write
         // the receiver; freezing it here copies the whole array per read (S1.6/S9.1.2).
@@ -2875,35 +2879,12 @@ static Type* inferred_append_element(LambdaMvpModule* m, AstNode* initializer) {
     MvpBinding* binding = mvp_binding(m, ((LambdaAstDeclaratorNode*)definition)->entry);
     if (!binding || binding->entry->has_type_annotation || binding->entry->lambda_shared_local ||
             binding_reassigned(m, binding, false)) return NULL;
-    uint32_t count = 0; Type* element = NULL; bool appended = false;
-    const AstNodeId* uses = ast_index_binding_uses(index,
-        ast_index_find_binding_entry(index, binding->entry), &count);
-    for (uint32_t i = 0; i < count; i++) {
-        AstNode* use = index->nodes[uses[i]];
-        if (use == definition || use == ((LambdaAstDeclaratorNode*)definition)->id) continue;
-        AstNode* parent = ast_index_parent(index, use);
-        while (parent && parent->node_type == AST_NODE_PRIMARY) parent = ast_index_parent(index, parent);
-        if (!parent) return NULL;
-        if (parent->node_type == AST_NODE_RETURN_STAM || parent->node_type == AST_NODE_CONTENT ||
-                parent->node_type == AST_NODE_BLOCK) continue;
-        if (parent->node_type == AST_NODE_INDEX_EXPR && mvp_local_binding(m, ((LambdaAstFieldNode*)parent)->object) == binding) continue;
-        if (parent->node_type != AST_NODE_CALL_EXPR) return NULL;
-        LambdaAstCallNode* call = (LambdaAstCallNode*)parent;
-        AstNode* callee = ast_unwrap_primary_to_leaf(call->function);
-        if (!callee || callee->node_type != AST_NODE_SYS_FUNC) return NULL;
-        SysFunc fn = ((AstSysFuncNode*)callee)->fn_info->fn;
-        if (fn == SYSFUNC_LEN) continue;
-        if (fn != SYSPROC_PUSH || mvp_call_argument_count(call) != 2 ||
-                mvp_local_binding(m, mvp_call_argument(call, 0)) != binding) return NULL;
-        Type* next = mvp_value_contract(m, mvp_call_argument(call, 1));
+    return ast_append_domain(index, initializer, [m](AstNode* item) -> Type* {
+        Type* next = mvp_value_contract(m, item);
         Type* kind = lambda_canonical_type_for_id(next->type_id);
-        if ((kind != &TYPE_INT && kind != &TYPE_FLOAT && kind != &TYPE_BOOL) ||
-                !mvp_boundary_proven(next, kind) || (element && element != kind)) return NULL;
-        element = kind; appended = true;
-    }
-    // every append has an exact successful scalar domain. Unknown and nullable
-    // items keep the open builder; this creates no source annotation (D4.3.1).
-    return appended ? element : NULL;
+        return (kind == &TYPE_INT || kind == &TYPE_FLOAT || kind == &TYPE_BOOL) &&
+            mvp_boundary_proven(next, kind) ? kind : NULL;
+    });
 }
 
 static Type* inferred_array_element(LambdaMvpModule* m, AstNode* initializer) {
@@ -3001,6 +2982,32 @@ Type* mvp_guarded_parameter_candidate(LambdaMvpModule* m, MvpBinding* binding) {
         AstNode* parent = ast_index_parent(index, operand);
         while (parent && parent->node_type == AST_NODE_PRIMARY) {
             operand = parent; parent = ast_index_parent(index, parent);
+        }
+        // a comparison of two indexed inputs inside a loop can amortize
+        // one physical int-array guard, even across separate AUTO images.
+        if (parent && parent->node_type == AST_NODE_INDEX_EXPR &&
+                mvp_local_binding(m, ((LambdaAstFieldNode*)parent)->object) == binding &&
+                binding->rep == VALUE_REP_ITEM && !binding->entry->cow_param_mutated) {
+            AstNode* test = ast_index_parent(index, parent);
+            while (test && test->node_type == AST_NODE_PRIMARY) test = ast_index_parent(index, test);
+            if (!test || test->node_type != AST_NODE_BINARY) continue;
+            LambdaAstBinaryNode* compare = (LambdaAstBinaryNode*)test;
+            if (compare->op != OPERATOR_EQ && compare->op != OPERATOR_NE) continue;
+            AstNode* other = ast_unwrap_primary_to_leaf(compare->left);
+            if (other == parent) other = ast_unwrap_primary_to_leaf(compare->right);
+            if (!other || other->node_type != AST_NODE_INDEX_EXPR) continue;
+            for (AstNode* scope = test; scope; scope = ast_index_parent(index, scope)) {
+                if (ast_index_node_is_function(scope)) break;
+                if (scope->node_type != AST_NODE_LOOP) continue;
+                Type* previous = binding->contract;
+                Type* array = mvp_private_array_domain(m, &TYPE_INT);
+                binding->contract = array;
+                bool closed = mvp_parameter_borrowable(m, (AstNamedNode*)mvp_binding_node(binding));
+                binding->contract = previous;
+                if (closed) return array;
+                break;
+            }
+            continue;
         }
         if (!parent || parent->node_type != AST_NODE_BINARY) continue;
         LambdaAstBinaryNode* binary = (LambdaAstBinaryNode*)parent;
@@ -3686,7 +3693,7 @@ static bool unused_array_binders(LambdaMvpModule* m, MvpFunction* function) {
     if (!signature->binder_count || signature->binder_count > LAMBDA_MAX_FUNCTION_ARGS ||
             function->boxed_entry || signature->is_public || signature->is_variadic ||
             function->ast->captures || function->method_owner || mvp_function_expression(function->ast) ||
-            function->ast->is_that_predicate || m->tp->compile_against_interp_slab ||
+            function->ast->is_that_predicate ||
             lambda_type_contract_has_binder(signature->return_contract, true)) return false;
     unsigned sites[LAMBDA_MAX_FUNCTION_ARGS] = {};
     for (AstNamedNode* parameter = function->ast->param; parameter; parameter = (AstNamedNode*)parameter->next) {
@@ -3707,12 +3714,12 @@ static bool unused_array_binders(LambdaMvpModule* m, MvpFunction* function) {
         AstNode* node = index->nodes[id];
         if (node->node_type == AST_NODE_IDENT) {
             NameEntry* entry = ((LambdaAstIdentNode*)node)->entry;
-            if (entry && entry->is_binder && ast_scope_function(entry->scope) == function->ast) return false;
+            if (entry && entry->is_binder && mvp_owns_binder(m, function, entry)) return false;
         }
         if (!ast_index_node_is_function(node)) continue;
         NameScope* scope = ((AstFuncNode*)node)->vars;
         for (AstBoundTypeUse* use = scope ? scope->bound_type_uses : NULL; use; use = use->next)
-            if (ast_scope_function(use->binder->scope) == function->ast) return false;
+            if (mvp_owns_binder(m, function, use->binder)) return false;
     }
     // an unobserved, single-site selection on a read-only array has only its
     // written admission to perform. Keep that bound; omit no referenced binder.
@@ -3784,7 +3791,7 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
         f->boxed_entry |= f->ast->is_shell_pipe_stage;
         NameScope* scope = f->ast->vars;
         for (AstBoundTypeUse* use = scope ? scope->bound_type_uses : NULL; use; use = use->next)
-            if (ast_scope_function(use->binder->scope) != f->ast) f->captured_type_count++;
+            if (!mvp_owns_binder(m, f, use->binder)) f->captured_type_count++;
         if (f->captured_type_count) {
             f->captured_type_references = (Type**)pool_calloc(m->tp->pool,
                 f->captured_type_count * sizeof(Type*));
@@ -3792,7 +3799,7 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
                 f->captured_type_count * sizeof(NameEntry*));
             uint16_t index = 0;
             for (AstBoundTypeUse* use = scope->bound_type_uses; use; use = use->next) {
-                if (ast_scope_function(use->binder->scope) == f->ast) continue;
+                if (mvp_owns_binder(m, f, use->binder)) continue;
                 f->captured_type_references[index] = (Type*)use->reference;
                 f->captured_type_entries[index++] = use->binder;
             }
@@ -4042,7 +4049,16 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
         if (d->declared_type || !source ||
                 binding_reassigned(m, b, false) || binding_var_borrow(m, b)) continue;
         Type* element = inferred_array_element(m, d->init);
-        if (!element) continue;
+        if (!element) {
+            // A proven append domain takes precedence over a physical
+            // prediction so its checked pushes and return facts survive.
+            if (source->node_type == AST_NODE_ARRAY && !((AstArrayNode*)source)->item &&
+                    ast_open_int_builder(index, source)) {
+                b->open_int_builder = true;
+                b->candidates[MVP_CANDIDATE_ARRAY_ELEMENT] = &TYPE_INT;
+            }
+            continue;
+        }
         // keep a private primitive domain only while the fixed point proves
         // every write. The public inferred type remains unrestricted.
         TypeArray* contract = mvp_private_array_domain(m, element);
@@ -4692,6 +4708,11 @@ bool lambda_mvp_plan(LambdaMvpModule* m) {
             b->range.finite = b->constant_float = b->constant_ready =
                 b->readonly_literal = b->string_buffer_owned = false;
         }
+        // A borrowed string can acquire an append buffer without a local
+        // assignment. Ordinary reads must freeze it before another writer.
+        if (b->entry && b->contract == &TYPE_STRING && b->rep == VALUE_REP_RAW_GC_POINTER &&
+                (b->entry->is_var_param || binding_var_borrow(m, b)))
+            b->string_buffer_owned = true;
         if (!b->entry || !b->entry->lambda_shared_local) continue;
         // shared homes publish ordinary Items, including nullable/error
         // outcomes; the source annotation still owns admission (S9.1.4v2).
@@ -4882,6 +4903,16 @@ bool lambda_mvp_compile_satellite(Transpiler* tp, MIR_context_t ctx,
     m->loop_inputs = loop_inputs;
     bool ok = lambda_mvp_plan(m) && lambda_mvp_lower(m) && lambda_mvp_finalize(m, NULL, property_keys);
     if (ok) {
+        // count repeated peer compilation even when only the target is published.
+        if (boxed_target && lambda_exec_profile_enabled()) {
+            lambda_exec_profile_add(boxed_target->name ? boxed_target->name->chars : "<anonymous>",
+                LAMBDA_EXEC_SATELLITE_INSNS, m->stats.instructions);
+            for (uint32_t i = 0; i < m->function_count; ++i) {
+                const AstFuncNode* body = m->functions[i].ast;
+                if (body && body->name)
+                    lambda_exec_profile_add(body->name->chars, LAMBDA_EXEC_SATELLITE_BODY, 1);
+            }
+        }
         artifacts->consts_bss = find_import(ctx, names->consts_bss);
         artifacts->layout_bss = find_import(ctx, names->layout_bss);
         artifacts->type_list_bss = find_import(ctx, names->type_list_bss);

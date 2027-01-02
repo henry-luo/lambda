@@ -49,8 +49,8 @@ run `python3 -m unittest discover -s test/interp -p test_lambda_process.py`.
 | **Text libraries** | `text/` | 12 | Library sources, shared fixtures, and the installed English dictionary | diff, spelling, hyphenation, formatting, search, merge, log processing, and four jq workloads |
 | **Julia microbenchmarks** | `julia/` | 4 | [Julia Microbenchmarks](https://github.com/JuliaLang/Microbenchmarks) | Integer conversion, small-matrix statistics, reciprocal-square summation and formatted output |
 
-**Total: 73 declared suite entries.** The runner keeps 67 report rows after
-deduplicating shared workloads across suites.
+The eight suites declare **78 entries**. The runner keeps **72 workloads**
+after deduplicating shared workloads across suites.
 
 Each registered benchmark has a Lambda script (`.ls`), a JavaScript equivalent
 (`.js`), a Go port (`go/cmd/<suite>/<name>/`), and a Python port (`python/`,
@@ -59,7 +59,7 @@ Each registered benchmark has a Lambda script (`.ls`), a JavaScript equivalent
 Its Go and Python ports use the same fixture data,
 round counts, algorithms, and checksums as the checked-in Node scripts.
 
-All 73 entries also have native Julia ports under `julia/<suite>/<name>.jl`.
+All 78 entries also have native Julia ports under `julia/<suite>/<name>.jl`.
 See [Julia ports](julia/README.md) for validation commands, typing choices,
 warmup accounting, and the documented Splay/DeltaBlue implementation differences.
 The `-s julia` suite has matching ports in Lambda (typed/untyped), JavaScript,
@@ -94,7 +94,11 @@ For the BENG suite, the convention is simpler: `binarytrees.ls` and `js/binarytr
 | **Julia**      | `julia`    | JIT         | `python3 test/benchmark/run_julia_benchmarks.py` |
 
 - **MIR Direct**: Lambda → MIR IR → native. Default compiler path, lowest startup.
-- **C2MIR**: Lambda → C source → MIR. Legacy path, sometimes better optimized.
+- **C2MIR** uses [native C ports](C2MIR_COVERAGE.md) compiled by the pinned
+  MIR C frontend. The standalone runner verifies 74 ports covering all 72
+  deduplicated rows. For `spelling`, only tokenization, dictionary lookup and
+  issue construction count toward execution time. Process wall time and peak
+  RSS include dictionary decoding and validation of the complete issue list.
 - **LambdaJS** defaults to AUTO. Supported units start in the AST interpreter and hot code can promote to MVP-Lmd MIR (**D8.4.2**, **D8.4.5**).
 - **Node.js**: Google V8 with optimizing JIT. Full Node.js API. **Version-pinned**: the
   runner aborts (exit 2) unless `node --version` matches `PINNED_NODE_VERSION` in
@@ -130,7 +134,12 @@ if (typeof process === 'undefined') {
 
 ### AWFY bundle files
 
-AWFY JS benchmarks use `require()` to load official source from `ref/are-we-fast-yet/`. Standalone `*_bundle.js` files inline those dependencies so the measured workload is independent of the host module loader. The runner automatically uses bundles for these two engines and the original `require()`-based file for Node.js.
+AWFY's original JS wrappers use `require()` to load source from
+`ref/are-we-fast-yet/`. The runner uses the checked-in `*_bundle.js` files for
+LambdaJS, QuickJS and Node.js. These bundles include the benchmark dependencies
+and preserve the adapted workloads: NBody runs 36,000 steps, and Richards uses
+`COUNT=1000`. Unmodified upstream modules use different verification or workload
+settings, so the original wrappers are unsuitable for this comparison.
 
 ### JetStream standardized wrappers
 
@@ -231,7 +240,7 @@ AWFY benchmarks reuse official source from `ref/are-we-fast-yet/benchmarks/JavaS
    const { runAWFY } = require('./awfy_helper');
    runAWFY('Name', require('../../../ref/are-we-fast-yet/benchmarks/JavaScript/<name>'));
    ```
-2. Create `<name>2_bundle.js` — a standalone file that inlines all AWFY dependencies plus the `__TIMING__` wrapper. This is needed for LambdaJS and QuickJS.
+2. Create `<name>2_bundle.js` — a standalone file that inlines all AWFY dependencies plus the `__TIMING__` wrapper. The runner uses it for LambdaJS, QuickJS and Node.js; keep its workload and verification aligned with the Lambda port.
 
 ### 4.4 Python equivalent
 
@@ -346,7 +355,7 @@ LAMBDA_EXE=./test/benchmark/exe/lambda-vN-<commit> \
 
 For a causal matched-host comparison of two Lambda release binaries, use the
 interleaved runner. It alternates control/candidate order on each pair, keeps
-raw per-sample timing/status records, hashes stdout after removing only the
+raw per-sample timing, peak RSS and status records, hashes stdout after removing only the
 `__TIMING__` line, and writes the artifact under `temp/`:
 
 ```bash
@@ -362,6 +371,13 @@ gate. Both input files must already be release binaries; this runner does not
 build or replace them. A candidate/control median ratio below `1.0` is faster,
 and every pair must have matching stdout before the result can be used as a
 performance claim.
+
+The memory comparison uses only measured pairs with valid timing, matching
+output, successful oracle checks and two available peaks. Warmups and failed
+observations stay in the raw data. Check `peak_rss_pairs_valid` for coverage
+and `candidate_over_control_peak_rss_ratio` for the ratio of the two
+`median_peak_rss_bytes` values. A value below 1 means the candidate used
+less resident memory.
 
 ### Isolating the LambdaJS interpreter
 
@@ -426,9 +442,9 @@ The runner supports three benchmark modes via `-m/--mode`:
 
 | Mode | Description | Default runs | Output file |
 |------|-------------|:------------:|-------------|
-| **time** (default) | Execution time across all engines | 3 | `benchmark_results_v3.json` by default; snapshot runs use `benchmark_results_vN.json` |
-| **memory** | Peak resident set size (RSS) via `/usr/bin/time` | 1 | `memory_results.json` |
-| **mir-vs-c** | MIR Direct vs C2MIR transpiler wall-clock comparison | 3 | `temp/mir_vs_c_bench.csv` |
+| **time** (default) | Execution time, process wall time and peak RSS | 3 | `benchmark_results_v3.json` by default; snapshot runs use `benchmark_results_vN.json` |
+| **memory** | Peak resident set size (RSS) only | 1 | `memory_results.json` |
+| **mir-vs-c** | MIR Direct vs C2MIR port wall time and peak RSS | 3 | `temp/mir_vs_c_bench.csv` |
 
 ### Exploratory full run (all 6 suites × 6 engines)
 
@@ -470,6 +486,70 @@ Filters use **case-insensitive substring matching**: `-b nbody` matches `nbody` 
 
 ### Memory profiling
 
+The standard time run collects **peak resident set size (RSS)** from the same
+process as each timing sample. The overall Markdown report adds a memory
+section when those measurements exist. To inspect LambdaJS on one workload,
+run the following commands with a release binary.
+
+```bash
+JS_EXEC_BACKEND=auto python3 test/benchmark/run_benchmarks.py --typed \
+  -s larceny -b triangl -e lambdajs -n 3 --fresh --results-output temp/triangl.json
+python3 test/benchmark/generate_memory_report.py temp/triangl.json temp/triangl-memory.md
+```
+
+Each peak covers startup, compilation, execution and any output checks until
+exit. It measures process residency. It cannot isolate live heap bytes, add
+up concurrent process trees or measure the macOS physical footprint. The
+runner reaps each child with `wait4` and converts `ru_maxrss` from Linux
+KiB or macOS bytes to bytes. Other platforms still report time and leave
+memory unavailable. The runner now launches the engine directly. Allow for
+the removed shell startup cost when comparing short wall times with earlier
+rounds. The script timer still reads the same `__TIMING__` marker.
+
+In time-mode JSON, `_status_detail[engine].samples` retains each launch's
+`peak_rss_bytes`. The row's `_peak_rss_bytes[engine]` is the median of
+available successful peaks. A failed run, a typed fallback or an unavailable
+reading never contributes a zero. The two timers for Node.js and other
+reference engines share a launch. The report shows each such peak once.
+Lambda and LambdaJS have distinct launches for the pinned compiled and
+default execution modes (D8.3.1, D8.4.2 and D8.4.5). On the standard run
+`lambdajs` measures MIR and `lambdajs_e2e` measures AUTO. When comparing
+versions, use the same tier and variant settings. `compare_results.py` lists
+matched changes by suite, benchmark and launch mode, including the largest
+relative increases and reductions.
+
+### Reading the geometric means
+
+The overall report puts execution time, wall time and peak RSS together at
+the top. The memory report and terminal summary use the same RSS calculation.
+
+- **Peak RSS geo mean** takes the geometric mean of the per-workload median
+  peaks in bytes, then converts the result to MiB or GiB. Each workload
+  has equal weight, regardless of its suite size or number of repetitions.
+- **RSS / Node.js** and **RSS / C2MIR** take the geometric mean of the
+  per-workload ratios `engine peak / reference peak`. Each reference
+  is 1.00x in its own column. A ratio of 0.80x means
+  20% less memory and 1.25x means 25% more. A row requires a positive,
+  finite measurement for both engines. Time ratios use their own matched
+  populations. Missing time or memory measurements can change coverage.
+- **Lower / matched** counts strict wins out of the matched workloads for
+  that reference. Ties count only in the denominator. For example, a
+  workload without a C port can still contribute to the absolute mean and
+  the Node.js comparison. The Lambda jq VM is a separate engine and never
+  substitutes for the C2MIR port.
+
+The suite and workload tables show ratios in parentheses, in Node.js then
+C2MIR order when both are available. Execution and wall times use Node.js.
+The standard benchmark includes both memory references. For a custom run,
+select `--typed -e mir,c2mir,lambdajs,nodejs` to include all Lambda variants.
+Check the maximum as well as the geometric mean to spot workloads whose
+individual memory use could exceed a deployment limit.
+
+### Standalone memory runs
+
+For the standalone memory artifact with its original `_raw_bytes` format,
+use memory mode.
+
 ```bash
 # Peak RSS for all benchmarks (default 1 run)
 python3 test/benchmark/run_benchmarks.py -m memory
@@ -478,7 +558,7 @@ python3 test/benchmark/run_benchmarks.py -m memory
 python3 test/benchmark/run_benchmarks.py -m memory -s awfy -n 3
 ```
 
-Uses `/usr/bin/time -l` (macOS) or `/usr/bin/time -v` (Linux) to measure peak RSS.
+The standalone memory report accepts both JSON formats. Historical timing snapshots without peaks retain their original timing-only report.
 
 ### MIR Direct vs C2MIR comparison
 
@@ -533,14 +613,12 @@ Time-mode runs record the choice in `_metadata`: `typed_variants`,
 script the `mir` key came from). Prefer reading `mir_key_source` over inferring
 the variant from the presence of `mir_typed`.
 
-Memory mode and `mir-vs-c` mode are unaffected and need no variant flag —
-memory mode always measures the registry (typed) path, and `mir-vs-c --typed`
-means something different (include typed R7RS variants).
+Memory mode measures the Lambda registry path by default and accepts `--typed` for both variants. It uses the default Lambda tier and forced MIR for LambdaJS. In `mir-vs-c` mode, `--typed` includes typed R7RS variants.
 
 ### Listing and dry-run
 
 ```bash
-# List all 56 canonical benchmarks across 6 suites
+# List all 72 canonical benchmarks across 8 suites
 python3 test/benchmark/run_benchmarks.py --list
 
 # Preview what would run without executing
@@ -598,7 +676,7 @@ python3 test/benchmark/r7rs/python/fib.py
 | `node` | [nodejs.org](https://nodejs.org/) — must be the pinned `v22.13.0` (see [Engines](#engines)) |
 | `qjs` | `brew install quickjs` (macOS) |
 | `python3` | Pre-installed on macOS/Linux |
-| AWFY source | `ref/are-we-fast-yet/` (git submodule or clone) |
+| AWFY source (official Python harness or original JS wrappers only) | `ref/are-we-fast-yet/` (git submodule or clone); JS benchmark runs use checked-in bundles |
 | JetStream source | `ref/JetStream/` (for Node.js JetStream benchmarks) |
 
 > **IMPORTANT**: Never benchmark with a debug build. Always use `make release`.
@@ -615,10 +693,10 @@ python3 test/benchmark/r7rs/python/fib.py
 
 | File | Mode | Format |
 |------|------|--------|
-| `benchmark_results_vN.json` | time | Exec time (ms), run metadata, and per-engine status for each checked-in snapshot |
+| `benchmark_results_vN.json` | time | Execution and wall times (ms), peak RSS (bytes) when available, metadata and status |
 | `benchmark_results_v3.json` | time | Historical/default exec time result file for older direct runs |
-| `memory_results.json` | memory | Peak RSS (MB) + raw bytes per engine |
-| `temp/mir_vs_c_bench.csv` | mir-vs-c | C2MIR vs MIR Direct (μs) + ratio |
+| `memory_results.json` | memory | Peak RSS (MiB) and raw bytes per engine |
+| `temp/mir_vs_c_bench.csv` | mir-vs-c | C2MIR vs MIR Direct (μs), time ratio and each median peak RSS in bytes |
 
 `benchmark_results_vN.json` structure:
 
@@ -667,7 +745,8 @@ Reads the selected benchmark JSON and writes a chosen `Overall_ResultN.md` with:
 - Run metadata: current date, platform, Lambda commit hash, Node.js version (observed and
   pinned), and QuickJS version
 - Per-suite tables for the selected engines
-- Geometric mean ratios against Node.js per suite and overall
+- Geometric mean time ratios against Node.js and peak RSS ratios against
+  Node.js and C2MIR per suite and overall
 - A single overall metric for current runner snapshots, because known duplicate workloads are filtered before execution
 - Legacy deduplicated/raw overall metrics when reporting historical JSON files without runner policy metadata
 - A Notable Results section with missing timings, largest LambdaJS/Node.js ratios, and LambdaJS wins
@@ -817,7 +896,7 @@ Each set includes:
 | `summarize_benchmarks.py` | Prints summary tables to stdout |
 | `benchmark_results_vN.json` | Versioned execution time results (ms per engine per benchmark) for checked-in snapshots |
 | `benchmark_results_v3.json` | Historical/default execution time result file used by older direct runs |
-| `memory_results.json` | Peak RSS memory results (MB + raw bytes) |
+| `memory_results.json` | Peak RSS memory results (MiB and raw bytes) |
 | `Overall_ResultN.md` | Current generated result reports, created from matching `benchmark_results_vN.json` files |
 | `Overall_Result3.md` | Historical Round 3 report |
 | `Transpile_Result.md` | Transpile profiling report (standalone vs with-imports) |

@@ -80,7 +80,7 @@ pn lin_solve(b: int, var x: float[], x0: float[], a: float, c: float, iterations
                 }
                 j = j + 1
             }
-            set_bnd(b, x)
+            set_bnd(b, x)^
             return 0
         }
     }
@@ -105,7 +105,7 @@ pn lin_solve(b: int, var x: float[], x0: float[], a: float, c: float, iterations
             }
             j = j + 1
         }
-        set_bnd(b, x)
+        set_bnd(b, x)^
         k = k + 1
     }
     return 0
@@ -176,9 +176,9 @@ pn project(var u: float[], var v: float[], var p: float[], var dv: float[], iter
         }
         j = j + 1
     }
-    set_bnd(0, dv)
-    set_bnd(0, p)
-    lin_solve(0, p, dv, 1.0, 4.0, iterations)
+    set_bnd(0, dv)^
+    set_bnd(0, p)^
+    lin_solve(0, p, dv, 1.0, 4.0, iterations)^
 
     var w_scale = 0.5 * float(WIDTH)
     var h_scale = 0.5 * float(HEIGHT)
@@ -194,19 +194,19 @@ pn project(var u: float[], var v: float[], var p: float[], var dv: float[], iter
         }
         j = j + 1
     }
-    set_bnd(1, u)
+    set_bnd(1, u)^
     set_bnd(2, v)
 }
 
 pn dens_step(var x: float[], var x0: float[], u: float[], v: float[], dt: float, iterations: int) {
-    add_fields(x, x0, dt)
-    diffuse(0, x0, x, dt, iterations)
+    add_fields(x, x0, dt)^
+    diffuse(0, x0, x, dt, iterations)^
     advect(0, x, x0, u, v, dt)
 }
 
 pn vel_step(var u: float[], var v: float[], var u0: float[], var v0: float[], dt: float, iterations: int) {
-    add_fields(u, u0, dt)
-    add_fields(v, v0, dt)
+    add_fields(u, u0, dt)^
+    add_fields(v, v0, dt)^
     // swap u,u0 and v,v0 by copying
     var i: int = 0
     while (i < GRID_SIZE) {
@@ -218,9 +218,9 @@ pn vel_step(var u: float[], var v: float[], var u0: float[], var v0: float[], dt
         v[i] = tmp_v
         i = i + 1
     }
-    diffuse(1, u, u0, dt, iterations)
-    diffuse(2, v, v0, dt, iterations)
-    project(u, v, u0, v0, iterations)
+    diffuse(1, u, u0, dt, iterations)^
+    diffuse(2, v, v0, dt, iterations)^
+    project(u, v, u0, v0, iterations)^
     // swap again
     i = 0
     while (i < GRID_SIZE) {
@@ -287,7 +287,7 @@ pn run_navier_stokes() {
 
         // UI callback: add points when timer fires
         if (frames_till_add == 0) {
-            add_points(dens_prev, u_prev, v_prev)
+            add_points(dens_prev, u_prev, v_prev)^
             frames_till_add = frames_between
             frames_between = frames_between + 1
         } else {

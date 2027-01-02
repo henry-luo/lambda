@@ -139,6 +139,7 @@ Item mvp_lmd_compile_satellite(Runtime* runtime, const MvpLmdSelection& selectio
     if (!program) { strbuf_free(source); return ItemError; }
     program->execution_owner = execution;
     program->satellite_script = script;
+    program->loop_inputs = selection.loop_inputs;
     program->numeric_recursion = selection.numeric_recursion;
     program->satellite_source = selection.tail_start ? NULL : script; program->satellite_function_id = function_id;
     program->module_realm = true;

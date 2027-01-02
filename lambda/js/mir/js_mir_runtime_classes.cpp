@@ -365,7 +365,7 @@ static Item mvp_lmd_class_property_impl(Item owner, Item name, Item value, int64
     if (!fixed && get_type_id(owner) == LMD_TYPE_MAP && owner.map->map_kind == MAP_KIND_TYPED_ARRAY) {
         double index;
         if (mvp_lmd_typed_array_index(owner, name, &index))
-            return mvp_lmd_typed_array_property(owner, name, value, operation, receiver);
+            return mvp_lmd_typed_array_property(owner, name, value, operation, receiver, index);
     }
     bool strict = (operation & LMD_PROP_STRICT) != 0;
     operation &= ~LMD_PROP_STRICT;

@@ -214,6 +214,8 @@ struct MvpBinding {
     MIR_reg_t var_home;
     MIR_reg_t capture_home;
     MIR_reg_t method_field_present;
+    MIR_reg_t split_source; // original rooted string for a private offset table
+    MIR_reg_t token_source; // original rooted string for a projected token
     MIR_reg_t array_native;
     MIR_reg_t array_float_native;
     MIR_reg_t array_bool_native;
@@ -243,6 +245,7 @@ struct MvpBinding {
     bool readonly_literal;
     bool inferred_array;
     bool inferred_append;
+    bool open_int_builder; // predicted storage only, never an element contract
     bool array_present;
     bool record_written, record_accessed;
     bool string_buffer_owned;
@@ -333,6 +336,22 @@ struct MvpHoistedCall {
     MirValue result;
 };
 
+// Dominating operands in the current activation, scoped to a predicate.
+struct MvpDispatchRead {
+    LambdaAstFieldNode* first;
+    MvpBinding* owner;
+    String* name;
+    MvpInline* frame;
+    MIR_reg_t available;
+    MIR_reg_t item;
+};
+
+struct MvpPredicateCall {
+    LambdaAstCallNode *first, *second, *wrapper;
+    MvpInline* frame;
+    MIR_reg_t input, result, error;
+};
+
 struct MvpScalarAggregate {
     MvpScalarAggregate* next;
     int count;
@@ -373,6 +392,8 @@ struct MvpCompiler {
     MvpStringByte* string_bytes;
     MvpModuleLocation* module_locations;
     MvpHoistedCall* hoisted_calls;
+    MvpDispatchRead* dispatch_read;
+    MvpPredicateCall* predicate_call;
     MIR_insn_t constant_cursor;
     MIR_label_t tail_entry;
     MIR_reg_t argument_span;
@@ -386,6 +407,7 @@ struct MvpCompiler {
     MvpFunction* dense_callee;
     bool dense_calls;
     bool checked_bitwise;
+    bool scalar_read_fallback;
     bool checked_float_compare;
 };
 
@@ -445,6 +467,11 @@ Type* mvp_bound_array_contract(Type* contract);
 Type* mvp_contract(AstNode* declaration);
 Type* mvp_parameter_contract(MvpFunction* function, AstNamedNode* parameter);
 MvpFunction* mvp_function(LambdaMvpModule* module, AstFuncNode* ast);
+// A promoted definition keeps the original lexical scopes. Resolve that
+// owner consistently for binder selection, captures and reads (S11.4.8v2).
+static inline bool mvp_owns_binder(LambdaMvpModule* m, MvpFunction* function, NameEntry* binder) {
+    return mvp_function(m, ast_scope_function(binder->scope)) == function;
+}
 bool mvp_interp_binding(LambdaMvpModule* module, NameEntry* entry, Script** owner, int* slot);
 Script* mvp_import_owner(LambdaMvpModule* module, NameEntry* entry);
 AstFunctionId mvp_node_owner(LambdaMvpModule* module, AstNodeId id);
@@ -487,6 +514,7 @@ static inline bool mvp_private_domain_proven(Type* source, Type* destination) {
 }
 bool mvp_parameter_borrowable(LambdaMvpModule* module, AstNamedNode* parameter, bool forwarding = true);
 bool mvp_pure_key(AstNode* node, int depth = 0, bool allow_pure_calls = false);
+bool mvp_closed_pure_function(MvpFunction* function);
 bool mvp_index_key(LambdaMvpModule* module, AstNode* node, int depth = 0);
 bool mvp_parameter_storage_stable(LambdaMvpModule* module, AstNamedNode* parameter);
 TypeArray* mvp_private_array_domain(LambdaMvpModule* module, Type* element);

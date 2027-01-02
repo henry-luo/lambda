@@ -46,7 +46,7 @@ fn splay_is_empty(tree: SplayTree) bool {
     return tree.root == null
 }
 
-pn splay(var tree: SplayTree, key: float) int {
+pn splay(var tree: SplayTree, key: float) int^ {
     if (splay_is_empty(tree)) {
         return 0
     }
@@ -54,12 +54,12 @@ pn splay(var tree: SplayTree, key: float) int {
     // The original top-down cursor links depended on mutable pointer aliases,
     // which are snapshots under COW (D4.3.1).
     var root: SplayNode? = tree.root
-    root = splay_node(root, key)
+    root = splay_node(root, key)^
     tree.root = root
     return 0
 }
 
-pn rotate_right(var node: SplayNode?) SplayNode? {
+pn rotate_right(var node: SplayNode?) SplayNode?^ {
     if (node == null) {
         return node
     }
@@ -73,7 +73,7 @@ pn rotate_right(var node: SplayNode?) SplayNode? {
     return left
 }
 
-pn rotate_left(var node: SplayNode?) SplayNode? {
+pn rotate_left(var node: SplayNode?) SplayNode?^ {
     if (node == null) {
         return node
     }
@@ -87,7 +87,7 @@ pn rotate_left(var node: SplayNode?) SplayNode? {
     return right
 }
 
-pn splay_node(var node: SplayNode?, key: float) SplayNode? {
+pn splay_node(var node: SplayNode?, key: float) SplayNode?^ {
     if (node == null) {
         return null
     }
@@ -98,17 +98,17 @@ pn splay_node(var node: SplayNode?, key: float) SplayNode? {
         var left: SplayNode? = node.left
         if (key < left.key) {
             var branch: SplayNode? = left.left
-            branch = splay_node(branch, key)
+            branch = splay_node(branch, key)^
             left.left = branch
             node.left = left
-            node = rotate_right(node)
+            node = rotate_right(node)^
         }
         if (key > left.key) {
             var branch: SplayNode? = left.right
-            branch = splay_node(branch, key)
+            branch = splay_node(branch, key)^
             left.right = branch
             if (left.right != null) {
-                left = rotate_left(left)
+                left = rotate_left(left)^
             }
             node.left = left
         }
@@ -124,17 +124,17 @@ pn splay_node(var node: SplayNode?, key: float) SplayNode? {
         var right: SplayNode? = node.right
         if (key > right.key) {
             var branch: SplayNode? = right.right
-            branch = splay_node(branch, key)
+            branch = splay_node(branch, key)^
             right.right = branch
             node.right = right
-            node = rotate_left(node)
+            node = rotate_left(node)^
         }
         if (key < right.key) {
             var branch: SplayNode? = right.left
-            branch = splay_node(branch, key)
+            branch = splay_node(branch, key)^
             right.left = branch
             if (right.left != null) {
-                right = rotate_right(right)
+                right = rotate_right(right)^
             }
             node.right = right
         }
@@ -146,12 +146,12 @@ pn splay_node(var node: SplayNode?, key: float) SplayNode? {
     return node
 }
 
-pn splay_insert(var tree: SplayTree, key: float, value: Payload) int {
+pn splay_insert(var tree: SplayTree, key: float, value: Payload) int^ {
     if (splay_is_empty(tree)) {
         tree.root = create_node(key, value)
         return 0
     }
-    splay(tree, key)
+    splay(tree, key)^
     if ((tree.root).key == key) {
         return 0
     }
@@ -176,7 +176,7 @@ pn splay_remove(var tree: SplayTree, key: float) SplayNode?^ {
     if (splay_is_empty(tree)) {
         return null
     }
-    splay(tree, key)
+    splay(tree, key)^
     if ((tree.root).key != key) {
         return null
     }
@@ -188,18 +188,18 @@ pn splay_remove(var tree: SplayTree, key: float) SplayNode?^ {
         var left_tree: SplayNode? = _admitted_left_tree_186^
         let _admitted_right_tree_187: SplayNode? = removed.right
         var right_tree: SplayNode? = _admitted_right_tree_187^
-        left_tree = splay_node(left_tree, key)
+        left_tree = splay_node(left_tree, key)^
         left_tree.right = right_tree
         tree.root = left_tree
     }
     return removed
 }
 
-pn splay_find(var tree: SplayTree, key: float) SplayNode? {
+pn splay_find(var tree: SplayTree, key: float) SplayNode?^ {
     if (splay_is_empty(tree)) {
         return null
     }
-    splay(tree, key)
+    splay(tree, key)^
     if ((tree.root).key == key) {
         return tree.root
     }
@@ -220,7 +220,7 @@ pn splay_find_greatest_less_than(var tree: SplayTree, key: float) SplayNode?^ {
     if (splay_is_empty(tree)) {
         return null
     }
-    splay(tree, key)
+    splay(tree, key)^
     if ((tree.root).key < key) {
         return tree.root
     }
@@ -239,14 +239,14 @@ fn count_nodes(node: SplayNode?) int {
 }
 
 // Collect keys in-order for verification
-pn traverse_keys(node: SplayNode?, var keys: float[], idx_in: int) int {
+pn traverse_keys(node: SplayNode?, var keys: float[], idx_in: int) int^ {
     if (node == null) {
         return idx_in
     }
-    var idx = traverse_keys(node.left, keys, idx_in)
+    var idx = traverse_keys(node.left, keys, idx_in)^
     keys[idx] = node.key
     idx = idx + 1
-    idx = traverse_keys(node.right, keys, idx)
+    idx = traverse_keys(node.right, keys, idx)^
     return idx
 }
 
@@ -262,18 +262,18 @@ fn generate_payload(depth: int, tag: float) Payload {
 }
 
 pn insert_new_node(var tree: SplayTree, var rng: RngState) float^ {
-    var key = next_random(rng)
+    var key = next_random(rng)^
     while ((splay_find(tree, key) != null)^) {
-        key = next_random(rng)
+        key = next_random(rng)^
     }
     var payload = generate_payload(5, key)
-    splay_insert(tree, key, payload)
+    splay_insert(tree, key, payload)^
     return key
 }
 
 pn run_splay() int^ {
     var tree = splay_tree_new()
-    var rng = {seed: 49734321}
+    var rng: RngState = {seed: 49734321}
 
     // Setup: insert TREE_SIZE nodes
     var i: int = 0
@@ -287,7 +287,7 @@ pn run_splay() int^ {
     while (iter < 50) {
         var j: int = 0
         while (j < TREE_MODIFICATIONS) {
-            var key = insert_new_node(tree, rng)
+            var key = insert_new_node(tree, rng)^
             var greatest = splay_find_greatest_less_than(tree, key)
             if ((greatest == null)^) {
                 splay_remove(tree, key)^

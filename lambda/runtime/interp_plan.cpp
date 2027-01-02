@@ -9,6 +9,7 @@
 //
 
 #include "interp.hpp"
+#include "mir_cow_analysis.hpp"
 #include "re2_wrapper.hpp"
 #include "safety_analyzer.hpp"
 #include "type_contract.hpp"
@@ -903,6 +904,7 @@ static void plan_link_capture_identifier(PlanCtx* pc, LambdaAstIdentNode* ident)
     ident->interp_frame_slot_read = entry->storage_assigned &&
         entry->binding_storage == BINDING_STORAGE_REGISTER &&
         !entry->is_binder && !entry->import && !entry->lambda_shared_local &&
+        (!entry->interp_string_local || ident->interp_string_borrow) &&
         !special_decl && entry->slot >= 0;
 }
 
@@ -924,6 +926,12 @@ static void plan_link_call_shape(Pool* pool, LambdaAstCallNode* call) {
     for (AstNamedNode* parameter = target->param; parameter && index < LAMBDA_MAX_FUNCTION_ARGS;
             parameter = (AstNamedNode*)parameter->next, index++) {
         TypeParam* type = lambda_type_param(parameter->type);
+        // D5.4.6: a bare var argument transfers its slot, not a snapshot.
+        if (type && type->is_var_param && type->contract_type == &TYPE_STRING) {
+            AstNode* argument = ast_unwrap_primary(resolved[index]);
+            if (argument && argument->node_type == AST_NODE_IDENT)
+                ((LambdaAstIdentNode*)argument)->interp_string_borrow = true;
+        }
         if (type && (type->binder || type->is_var_param)) continue;
         // fresh argument records can adopt their admitted layout without rebuilding at entry
         plan_destination(pool, resolved[index], parameter->declared_type, 0, true);
@@ -1622,6 +1630,55 @@ static void plan_mark_handoff_loops(AstFuncNode* fn) {
     }
 }
 
+// S9.1.2, D5.4.6: a var string may carry a private buffer down and back
+// through the same recursive parameter. Reject all snapshots, captures and
+// replacements, including reborrows during evaluation of an append suffix.
+static bool plan_private_string_output(const AstIndex* index, AstFuncNode* fn,
+        AstNamedNode* param, int position) {
+    NameEntry* entry = param->entry;
+    TypeParam* type = lambda_type_param(param->type);
+    if (!type || !type->is_var_param || type->is_optional || type->default_value ||
+            type->contract_type != &TYPE_STRING ||
+            !entry->is_var_param || entry->lambda_shared_local || fn->captures ||
+            fn->is_async || fn->is_generator || fn->is_shell_pipe_stage || fn->is_loop_continuation ||
+            position >= 32 || mir_body_has_nested_function(fn->body)) return false;
+    AstNodeId start = ast_index_find(index, fn);
+    if (start >= index->count) return false;
+    bool appends = false;
+    AstNodeId end = ast_index_subtree_end(index, start);
+    for (AstNodeId i = start; i < end; ++i) {
+        AstNode* node = index->nodes[i];
+        if (node->node_type == AST_NODE_ASSIGN_STAM) {
+            AstAssignStamNode* store = (AstAssignStamNode*)node;
+            if (store->target_entry != entry) continue;
+            AstNode* rhs = ast_unwrap_primary(store->value);
+            if (!ast_is_owned_string_append(node, entry) ||
+                    !mir_is_direct_binding(((AstBinaryNode*)rhs)->left, entry) ||
+                    !mir_join_rhs_does_not_observe_owner(((AstBinaryNode*)rhs)->right, entry))
+                return false;
+            appends = true;
+        }
+        if (node->node_type != AST_NODE_IDENT || ((AstIdentNode*)node)->entry != entry) continue;
+        AstNode* use = node;
+        AstNode* parent = mir_index_use_parent(index, &use);
+        if (parent == param) continue;
+        if (parent && parent->node_type == AST_NODE_ASSIGN_STAM &&
+                ((AstAssignStamNode*)parent)->left == use) continue;
+        if (parent && parent->node_type == AST_NODE_BINARY && ((AstBinaryNode*)parent)->left == use) {
+            AstNode* store = mir_index_use_parent(index, &parent);
+            if (ast_is_owned_string_append(store, entry)) continue;
+        }
+        if (!parent || parent->node_type != AST_NODE_CALL_EXPR) return false;
+        LambdaAstCallNode* call = (LambdaAstCallNode*)parent;
+        if (ast_direct_call_function(call) != fn || call->pipe_inject) return false;
+        NameEntry* entries[LAMBDA_MAX_FUNCTION_ARGS] = {};
+        AstNode* arguments[LAMBDA_MAX_FUNCTION_ARGS] = {};
+        if (!ast_direct_call_var_parameter_entries(call, lambda_type_func_signature(fn->type),
+                entries, arguments) || arguments[position] != node) return false;
+    }
+    return appends;
+}
+
 // Enter a nested function definition: a fresh plan, a fresh slot space.
 static void plan_function(PlanCtx* outer, AstFuncNode* fn) {
     if (!fn || !fn->body) return;
@@ -1652,6 +1709,8 @@ static void plan_function(PlanCtx* outer, AstFuncNode* fn) {
         }
         // defaults execute in this activation and may create closures with their own frames.
         plan_walk((AstNode*)p, &pc);
+        if (plan_private_string_output(&pc.script->ast_index, fn, p, param_index))
+            pc.plan->string_outputs |= 1u << param_index;
         uint32_t parameter_need = plan_need((AstNode*)p);
         if (parameter_need > pc.max_scratch) pc.max_scratch = parameter_need;
         param_index++;
@@ -1715,6 +1774,14 @@ static void plan_walk(AstNode* node, void* ctx) {
     case AST_NODE_VARIABLE_DECLARATOR: {
         LambdaAstDeclaratorNode* declaration = (LambdaAstDeclaratorNode*)node;
         plan_assign_entry(pc, declaration->entry);
+        // A literal starts sealed. Retain a writer's buffer across calls
+        // only in an unshared local whose ordinary reads go through T0.
+        NameEntry* entry = declaration->entry;
+        if (pc->function && entry && entry->is_mutable && !entry->lambda_shared_local &&
+                declaration->declared_type == &TYPE_STRING && ast_string_literal_type(declaration->init) &&
+                entry->binding_storage == BINDING_STORAGE_REGISTER &&
+                !mir_body_has_nested_function(pc->function->body))
+            entry->interp_string_local = true;
         declaration->interp_boundary_proven =
             plan_scalar_boundary_proven(declaration->init, declaration->declared_type);
         plan_destination(pc->script->pool, declaration->init, declaration->declared_type);
@@ -1784,6 +1851,11 @@ static void plan_walk(AstNode* node, void* ctx) {
     }
     case AST_NODE_ASSIGN_STAM: {
         AstAssignStamNode* assignment = (AstAssignStamNode*)node;
+        NameEntry* entry = assignment->target_entry;
+        if (pc->plan->string_outputs && entry && entry->is_var_param && (uint32_t)entry->slot < 32 &&
+                (pc->plan->string_outputs & (1u << entry->slot)) && ast_is_owned_string_append(node, entry)) {
+            ((LambdaAstBinaryNode*)ast_unwrap_primary(assignment->value))->interp_string_append = true;
+        }
         assignment->interp_boundary_proven = plan_scalar_boundary_proven(assignment->value,
             assignment->target_entry ? assignment->target_entry->declared_type : NULL);
         plan_destination(pc->script->pool, assignment->value, assignment->target_entry

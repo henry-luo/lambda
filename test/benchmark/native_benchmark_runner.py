@@ -1,5 +1,6 @@
 """Shared runner for the compiled native Java and Erlang benchmark ports."""
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -18,6 +19,17 @@ BASE = ROOT / 'test/benchmark'
 _CACHE = {}
 
 
+@functools.lru_cache(maxsize=2)
+def macos_java_tool(launcher):
+    # The system launchers exist even without a JDK. Verify them once outside
+    # the timed process so missing tools do not become failed benchmark builds.
+    try:
+        probe = subprocess.run([launcher, '-version'], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return launcher if probe.returncode == 0 else None
+
+
 def executable(language, compiler=False):
     name = ('javac' if compiler else 'java') if language == 'java' else ('erlc' if compiler else 'erl')
     configured = os.environ.get(name.upper() + '_EXE')
@@ -29,7 +41,10 @@ def executable(language, compiler=False):
         candidate = root / name
         if candidate.is_file():
             return str(candidate)
-    return shutil.which(name)
+    path = shutil.which(name)
+    if language == 'java' and sys.platform == 'darwin' and path == '/usr/bin/' + name:
+        return macos_java_tool(path)
+    return path
 
 
 def source_files(language):

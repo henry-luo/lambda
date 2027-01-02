@@ -62,10 +62,12 @@ def merge(target, source, engines):
                 if engine not in source_row:
                     continue
                 target_row[engine] = source_row[engine]
-                for key in ("_status", "_status_detail"):
+                for key in ("_status", "_status_detail", "_peak_rss_bytes"):
                     value = source_row.get(key, {}).get(engine)
                     if value is not None:
                         target_row.setdefault(key, {})[engine] = value
+                    else:
+                        target_row.get(key, {}).pop(engine, None)
                 copied.append(f"{suite}/{bench_name}:{engine}")
     return copied, skipped
 

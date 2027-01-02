@@ -13,6 +13,7 @@
 #include "lambda-error.h"
 #include "recovery_frame.h"
 #include "type_contract.hpp"
+#include "usd_layer.hpp"
 #include "binary_schema.hpp"
 #include "concurrency.h"
 #include "hosted-call-dispatch.hpp"
@@ -33,6 +34,7 @@
 #include "lib/math_checked.hpp"
 #include "lib/file.h"
 #include "lib/str.h"
+#include "lib/string.h"
 #include "lambda/core/utf_string.h"
 #include "lambda/input/input-context.hpp"
 #include "lambda/core/mark_reader.hpp"
@@ -198,7 +200,10 @@ static void publish_runtime_diagnostic(LambdaError* error) {
 
     eval_context_set_last_error(context, error);
 
-    log_error("runtime error [%d]: %s", error->code, error->message);
+    // S7.4.4: an ordinary value can still be handled. The entry boundary
+    // reports an escaping error. Keep legacy diagnostic-only failures visible.
+    if (error->is_heap) log_debug("runtime error value [%d]: %s", error->code, error->message);
+    else log_error("runtime error [%d]: %s", error->code, error->message);
 }
 
 void set_runtime_error(LambdaErrorCode code, const char* format, ...) {
@@ -397,6 +402,70 @@ InputScriptParser lambda_input_script_parser(Runtime* runtime) {
     return {runtime, read_script_input};
 }
 
+// Acquire either USD encoding once through the regular security-aware loader.
+// Only the runtime can dispatch the byte schemas in lambda.scene.usdc (D9.1.1v4).
+static const char* usd_layer_format(String* format, const Target* target, const String* url = nullptr) {
+    const char* name = format ? format->chars : "auto";
+    if (!strcmp(name, "usdc")) return "usdc";
+    if (!strcmp(name, "usd")) return "usd";
+    if ((!target && !url) || strcmp(name, "auto")) return nullptr;
+    const char* path = url ? url->chars : target->original;
+    size_t length = path ? strlen(path) : 0;
+    if (target && target->type == TARGET_TYPE_PATH && target->path) {
+        path = target->path->name;
+        length = target->path->name_length;
+    } else if (target && target->type == TARGET_TYPE_URL && target->url && target->url->pathname) {
+        path = target->url->pathname->chars;
+        length = target->url->pathname->len;
+    }
+    if (path && str_iends_with_const(path, length, ".usdc")) return "usdc";
+    if (path && str_iends_with_const(path, length, ".usd")) return "usd";
+    return nullptr;
+}
+
+static bool is_usdc_binary(Binary* binary) {
+    return binary && binary_length(binary) >= 8 && !memcmp(binary_data(binary), "PXR-USDC", 8);
+}
+
+static Item parse_usd_bytes(Item bytes, const char* format) {
+    if (item_is_error(bytes)) return bytes;
+    RootFrame roots(1);
+    Rooted<Item> source(roots, bytes);
+    String* type = heap_strcpy(format, strlen(format));
+    return type ? fn_parse2(source.get(), {.item = s2it(type)}) : ItemError;
+}
+
+static bool initialize_io_package(Runtime* runtime, const char* package, EvalContext* eval) {
+    Input* initialized = run_lambda_package_module(runtime, package);
+    bool ready = initialized && !item_is_error(initialized->root) && eval_context_matches(eval);
+    if (initialized) pool_destroy(initialized->pool);
+    return ready;
+}
+
+// The CLI owns the input layer and the output buffer beyond the evaluation.
+bool format_runtime_usdc(Item root, StrBuf* out) {
+    Runtime runtime;
+    runtime_init(&runtime);
+    EvalContext* eval = runtime_get_eval_context(&runtime);
+    bool ok = false;
+    if (initialize_io_package(&runtime, "lambda.scene.usdc", eval)) {
+        RuntimeExecutionScope execution_scope(eval);
+        RootFrame roots(1);
+        Rooted<Item> encoded(roots, interp_call_package_export(&runtime, "lambda.scene.usdc", "encode", &root, 1));
+        if (get_type_id(encoded.get()) == LMD_TYPE_BINARY) {
+            Binary* bytes = encoded.get().get_binary();
+            size_t end = out->length + binary_length(bytes);
+            strbuf_append_str_n(out, (const char*)binary_data(bytes), binary_length(bytes));
+            ok = out->length == end;
+        } else if (item_is_error(encoded.get())) {
+            LambdaError* failure = it2err(encoded.get());
+            if (failure && failure->message) log_error("USDC export: %s", failure->message);
+        }
+    }
+    runtime_cleanup(&runtime);
+    return ok;
+}
+
 Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd) {
     Runtime runtime;
     runtime_init(&runtime);
@@ -404,15 +473,16 @@ Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd
     InputParseOptions options = {};
     options.script_parser = &parser;
     const char* deferred = nullptr;
-    Input* result = input_from_url_with_options_deferred(url, type, flavor, cwd, &options, &deferred);
-    if (result && deferred && !result->parse_failed) {
+    const char* layer = usd_layer_format(type, nullptr, url);
+    Pool* scratch = layer ? pool_create() : nullptr;
+    String* acquisition = layer ? create_string(scratch, "binary") : type;
+    Input* result = input_from_url_with_options_deferred(url, acquisition, flavor, cwd, &options, &deferred);
+    if (scratch) pool_destroy(scratch);
+    if (result && (deferred || layer) && !result->parse_failed) {
         EvalContext* eval = runtime_get_eval_context(&runtime);
         // Native callers need the same runtime-owned parser as input() and parse().
-        const char* package = tex_script_parser_package(deferred);
-        Input* initialized = run_lambda_package_module(&runtime, package);
-        bool ready = initialized && !item_is_error(initialized->root) && eval_context_matches(eval);
-        if (initialized) pool_destroy(initialized->pool);
-        if (!ready) {
+        const char* package = layer ? "lambda.scene.usdc" : tex_script_parser_package(deferred);
+        if (!initialize_io_package(&runtime, package, eval)) {
             result->parse_failed = true;
             result->parse_error_message = pool_strdup(result->pool, "Could not initialize the Script document parser");
         } else {
@@ -422,7 +492,17 @@ Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd
             Rooted<Item> parsed(roots, ItemNull);
             Item raw = result->root;
             String* copy = get_type_id(raw) == LMD_TYPE_STRING ? heap_strcpy(raw.get_chars(), raw.get_len()) : nullptr;
-            if (copy) {
+            // Build directly into the caller's Input. No runtime snapshot or
+            // secondary scalar conversion is needed for a native Crate load.
+            bool crate = layer && get_type_id(raw) == LMD_TYPE_BINARY && is_usdc_binary(raw.get_binary());
+            if (crate) {
+                source.set(interp_call_package_export(&runtime, package, "tables", &raw, 1));
+                parsed.set(decode_usdc_layer(result, source.get()));
+                result->root = parsed.get();
+            } else if (layer) {
+                source.set(raw);
+                parsed.set(parse_usd_bytes(source.get(), layer));
+            } else if (copy) {
                 source.set((Item){.item = s2it(copy)});
                 Url* resolved = (Url*)result->url;
                 char* local = resolved && resolved->scheme == URL_SCHEME_FILE
@@ -431,16 +511,16 @@ Input* lambda_input_from_url(String* url, String* type, String* flavor, Url* cwd
                     ? resolved->href->chars : url->chars;
                 parsed.set(parse_tex_script(source.get(), ItemNull, deferred, base));
                 mem_free(local);
-                if (!item_is_error(parsed.get())) {
-                    MarkBuilder builder(result);
-                    result->root = builder.deep_copy(parsed.get());
-                }
             }
-            if (!copy || item_is_error(parsed.get()) || item_is_error(result->root)) {
+            if (!crate && (layer || copy) && !item_is_error(parsed.get())) {
+                MarkBuilder builder(result);
+                result->root = builder.deep_copy(parsed.get());
+            }
+            if ((!layer && !copy) || item_is_error(parsed.get()) || item_is_error(result->root)) {
                 result->parse_failed = true;
                 LambdaError* failure = item_is_error(parsed.get()) ? it2err(parsed.get()) : nullptr;
                 result->parse_error_message = pool_strdup(result->pool, failure && failure->message
-                    ? failure->message : "Script TeX parser failed");
+                    ? failure->message : layer ? "USD layer parser failed" : "Script TeX parser failed");
                 result->root = ItemError;
             }
         }
@@ -469,9 +549,8 @@ extern "C" void set_runtime_error_no_trace(LambdaErrorCode code, const char* mes
 }
 
 /**
- * The rich error Item every constructed error returns: a diagnostic copy in
- * last_error plus a GC-heap payload carrying code, message, file and cause
- * (S7.4.4). Falls back to the payload-less sentinel only without a GC heap.
+ * The diagnostic stabilizes message bytes across GC. Once allocated, the
+ * payload is itself the rooted context mirror and owns the sole raw trace.
  */
 static Item runtime_error_payload(LambdaError* diagnostic, LambdaError* cause) {
     if (!diagnostic) return ItemError;
@@ -482,9 +561,9 @@ static Item runtime_error_payload(LambdaError* diagnostic, LambdaError* cause) {
         payload = err_create_heap_n(diagnostic->code, diagnostic->message, diagnostic->message_length,
             &diagnostic->location);
         if (payload) {
-            payload->raw_stack_trace = err_capture_raw_stack_trace(context->debug_info,
-                LAMBDA_ERROR_STACK_TRACE_DEFAULT_MAX_FRAMES);
             err_set_cause(payload, cause);
+            err_free(diagnostic);
+            diagnostic = payload;
         }
     }
     publish_runtime_diagnostic(diagnostic);
@@ -702,6 +781,40 @@ static String* string_buffer_join(String* const* parts, int variable_count, bool
 String *fn_strcat(String *left, String *right) {
     String* parts[] = {left, right};
     return string_buffer_join<2>(parts, 2, true);
+}
+
+Item fn_strcat_chr(Item prefix, Item code) {
+    String* left = get_type_id(prefix) == LMD_TYPE_STRING ? prefix.get_string() : NULL;
+    gc_header_t* header = NULL;
+    uint64_t point = code.item - ITEM_INT;
+    // Only the consuming assignment may append. A byte, including NUL,
+    // preserves the existing ASCII flag and needs no temporary String.
+    if (left && point < 128) {
+        if (string_is_owned_buffer(left, &header) &&
+                left->len < header->alloc_size - sizeof(String) - 1) {
+            left->chars[left->len++] = (char)point;
+            left->chars[left->len] = 0;
+            string_profile_append(2, 1, true);
+            return prefix;
+        }
+        if (String* byte = get_ascii_char_string((unsigned char)point)) {
+            String* parts[] = {left, byte};
+            // Reserve one short run on the first append. Later growth
+            // follows the same geometric policy as ordinary concatenation.
+            size_t size = (size_t)left->len + 1;
+            // s2it tests its argument before tagging it. Append exactly once.
+            String* joined = size <= 16
+                ? string_buffer_copy_join(parts, 2, 16, size, left->is_ascii, true)
+                : fn_strcat(left, byte);
+            return {.item = s2it(joined)};
+        }
+    }
+    RootFrame roots(1);
+    Rooted<Item> saved(roots, prefix);
+    Item suffix = fn_chr(code);
+    if (get_type_id(saved.get()) != LMD_TYPE_STRING || item_is_error(suffix)) return fn_join(saved.get(), suffix);
+    String* joined = fn_strcat(saved.get().get_string(), suffix.get_string());
+    return {.item = s2it(joined)};
 }
 
 // The MIR owner path knows its exact arity. These entries retain the shared
@@ -6183,6 +6296,11 @@ static bool input_schema_prepare_name_parent(Type* schema_type, NamePool* name_p
 static Item parse_captured_input(Item node, String* type, String* flavor, Item options,
         const InputScriptParser* parser) {
     const char* deferred = nullptr;
+    const char* layer = usd_layer_format(type, nullptr);
+    if (layer) {
+        String* binary = heap_create_name("binary");
+        return parse_usd_bytes(fs_node_input(node, binary, nullptr, parser), layer);
+    }
     Item value = fs_node_input_deferred(node, type, flavor, parser, &deferred);
     if (!deferred) return parsed_input_result(node, value);
     if (get_type_id(value) != LMD_TYPE_STRING)
@@ -6384,6 +6502,11 @@ static Item input_resource(Item target_item, Item type, bool template_url_only) 
     // A schema-backed input inherits the schema/runtime pool; a schemaless
     // input keeps the existing id-less Input seam required by D5.6.2.
     const char* deferred_tex_type = nullptr;
+    const char* layer = usd_layer_format(type_str, target);
+    if (layer) {
+        type_str = heap_create_name("binary");
+        input_type_root.set({.item = s2it(type_str)});
+    }
     Input *input = input_from_target_with_io_deferred(target, type_str, flavor_str,
         schema_type ? context->name_pool : nullptr, eval_context_security_io(context),
         parser.context ? &parser : nullptr, &deferred_tex_type);
@@ -6439,6 +6562,8 @@ static Item input_resource(Item target_item, Item type, bool template_url_only) 
 
     // todo: input should be cached in context
     Item result = (input && input->root.item) ? input->root : ItemNull;
+    if (layer) result = parse_usd_bytes(result, layer);
+    if (item_is_error(result)) return result;
     if (schema_type && result.item) {
         // Keep input schema admission on the shared TE-10 boundary so its
         // conversion and validator-path diagnostics cannot diverge from bindings.
@@ -8069,6 +8194,19 @@ Item fn_parse2(Item str_item, Item type) {
     if (!str && !binary) {
         return runtime_error_itemf(ERR_INVALID_STATE, "parse: string value is unavailable");
     }
+    // Only a complete canonical unsigned JSON integer in the immediate
+    // domain needs no Input. Leave -0, promotion, options and diagnostics
+    // to the JSON reader (including leading zeroes and trailing bytes).
+    if (str && str->len && is_text_type_id(type_id) && type_str &&
+            str_eq_const(type_str->chars, type_str->len, "json") &&
+            str->chars[0] >= '0' && str->chars[0] <= '9' &&
+            (str->len == 1 || str->chars[0] != '0')) {
+        const char* end = nullptr;
+        int64_t number;
+        if (str_to_int64(str->chars, str->len, &number, &end) &&
+                end == str->chars + str->len && number <= INT53_MAX)
+            return {.item = i2it(number)};
+    }
     if (type_str && (!strcmp(type_str->chars, "tex") || !strcmp(type_str->chars, "latex") ||
             !strcmp(type_str->chars, "latex-ts"))) {
         return parse_tex_script(parse_source_root.get(), parse_options_root.get(), type_str->chars, parse_options.tex_base);
@@ -8077,6 +8215,14 @@ Item fn_parse2(Item str_item, Item type) {
         ? input_math_script_format(type_str->chars, flavor_str ? flavor_str->chars : nullptr) : nullptr;
     if (script_math) {
         return parse_tex_script(parse_source_root.get(), parse_options_root.get(), script_math, parse_options.tex_base);
+    }
+    const char* layer = usd_layer_format(type_str, nullptr);
+    bool crate = is_usdc_binary(binary);
+    if (layer && !strcmp(layer, "usdc") && !crate)
+        return runtime_error_itemf(ERR_PARSE_ERROR, "USDC: expected PXR-USDC bytes");
+    if (crate && (layer || !type_str || !strcmp(type_str->chars, "auto"))) {
+        Item bytes = parse_source_root.get();
+        return interp_call_package_export(context->runtime, "lambda.scene.usdc", "decode", &bytes, 1);
     }
     // plain text has no parser state or Input-owned objects to retain.
     if (type_str && strcmp(type_str->chars, "text") == 0) {
@@ -8157,7 +8303,6 @@ Item fn_parse_html_fragment1(Item str_item) {
 
 extern "C" String* format_data(Item item, String* type, String* flavor, Pool *pool);
 bool format_gltf_bytes(Item root_item, bool binary, struct StrBuf* out, const char** error);
-bool format_usd(Item root_item, bool package, struct StrBuf* out, const char** error);
 
 // D7.6.1: format returns an Item, so a failure is an error value, never text.
 // It returned String*: an error operand became the text "<error>" on both
@@ -8281,6 +8426,14 @@ Item fn_format2(Item item, Item type) {
     // Scene3D authoring uses the package bindings. Parsed layers and standalone
     // NURBS keep the native codec route, including calls from the adapter.
     const char* requested = rooted_type.get() ? rooted_type.get()->chars : nullptr;
+    if (requested && !strcmp(requested, "usdc")) {
+        if (get_type_id(source.get()) == LMD_TYPE_ELEMENT &&
+                ItemReader(source.get().to_const()).asElement().hasTag("usdLayer")) {
+            Item layer = source.get();
+            return interp_call_package_export(context->runtime, "lambda.scene.usdc", "encode", &layer, 1);
+        }
+        route = {"lambda.scene.usd", "usdc", "type"};
+    }
     if (requested && (!strcmp(requested, "usda") || !strcmp(requested, "usdz")) &&
             get_type_id(source.get()) == LMD_TYPE_ELEMENT) {
         auto node = ItemReader(source.get().to_const()).asElement();
@@ -8305,7 +8458,7 @@ Item fn_format2(Item item, Item type) {
         // GLB is bytes, and an unsupported scene construct deserves its own message.
         StrBuf* bytes = strbuf_new(); const char* reason = nullptr;
         bool binary = !strcmp(type_name, "glb") || !strcmp(type_name, "usdz");
-        bool ok = (usd ? format_usd : format_gltf_bytes)(source.get(), binary, bytes, &reason);
+        bool ok = (usd ? format_runtime_usd : format_gltf_bytes)(source.get(), binary, bytes, &reason);
         Item output = ItemError;
         if (!ok) output = runtime_error_itemf(ERR_FORMAT_ERROR, "format: %s export: %s", usd ? "USD" : "glTF", reason);
         else if (binary) output = (Item){.item = x2it(heap_binary_from_bytes(bytes->str, (int64_t)bytes->length))};
@@ -10162,6 +10315,110 @@ static void split_literal_string_into(Rooted<Item>& rooted_str,
     String* part = split_heap_string_slice(rooted_str, start, str_len - start,
         source_is_ascii);
     array_push((Array*)rooted_result.get(), {.item = s2it(part)});
+}
+
+// Private MIR split storage. Two unsigned offsets fit in the positive
+// int53 domain. Outside that range or for Unicode, keep the ordinary
+// string array. Neither the offsets nor their owner escape (S17.1.1).
+enum { SPLIT_OFFSET_BITS = 53 / 2, SPLIT_OFFSET_MASK = (1 << SPLIT_OFFSET_BITS) - 1 };
+
+extern "C" Item lambda_split_spans(Item text, Item separator) {
+    if (get_type_id(text) != LMD_TYPE_STRING || get_type_id(separator) != LMD_TYPE_STRING ||
+            !text_item_is_ascii(text) || separator.get_len() != 1 ||
+            text.get_len() > SPLIT_OFFSET_MASK || !text_item_is_ascii(separator))
+        return fn_split(text, separator);
+    RootFrame roots(2);
+    Rooted<Item> source(roots, text);
+    Rooted<Item> delimiter(roots, separator);
+    size_t length = text.get_len();
+    int64_t count = count_literal_matches(text.get_chars(), length, separator.get_chars(), 1) + 1;
+    ArrayNum* offsets = array_num_new_uninit(ELEM_INT, count);
+    if (!offsets || offsets->length != count) return ItemError;
+    // allocation can move both strings. The scan itself cannot collect.
+    const char* bytes = source.get().get_chars();
+    const char* sep = delimiter.get().get_chars();
+    int64_t* data = (int64_t*)offsets->data;
+    size_t begin = 0;
+    for (int64_t i = 0; i < count; i++) {
+        size_t end = i + 1 == count ? length : literal_find(bytes, length, begin, sep, 1);
+        data[i] = ((int64_t)begin << SPLIT_OFFSET_BITS) | (int64_t)end;
+        begin = end + 1;
+    }
+    return {.array_num = offsets};
+}
+
+struct SplitSpan {
+    int64_t start, length;
+    bool read(Item source, Item token) {
+        if (get_type_id(token) != LMD_TYPE_INT || get_type_id(source) != LMD_TYPE_STRING) return false;
+        int64_t bits = lambda_int_item_to_i64(token);
+        start = bits >> SPLIT_OFFSET_BITS;
+        length = (bits & SPLIT_OFFSET_MASK) - start;
+        return start >= 0 && length >= 0 && start + length <= source.get_len();
+    }
+};
+
+static Item materialize_split_span(Item source, int64_t start, int64_t length) {
+    RootFrame roots(1);
+    Rooted<Item> text(roots, source);
+    // s2it evaluates a non-null argument twice. Allocate and copy only once.
+    String* part = split_heap_string_slice(text, start, length, true);
+    return {.item = s2it(part)};
+}
+
+extern "C" Item lambda_span_field(Item source, Item table, Item key, int64_t materialize) {
+    // Only the private producer above can supply numeric storage here.
+    // Public split results and non-native indices retain checked dispatch.
+    if (get_type_id(table) != LMD_TYPE_ARRAY_NUM) return fn_index(table, key);
+    int64_t index;
+    if (get_type_id(key) == LMD_TYPE_INT) index = lambda_int_item_to_i64(key);
+    else if (!lambda_item_to_int64_exact(key, &index)) return fn_index(table, key);
+    if ((uint64_t)index >= (uint64_t)table.array_num->length) return ItemNull;
+    Item token = {.item = i2it(((int64_t*)table.array_num->data)[index])};
+    if (!materialize) return token;
+    SplitSpan span;
+    if (!span.read(source, token)) return ItemError;
+    return materialize_split_span(source, span.start, span.length);
+}
+
+extern "C" Item lambda_span_len(Item source, Item token) {
+    SplitSpan span;
+    return span.read(source, token) ? (Item){.item = i2it(span.length)} : fn_len_checked(token);
+}
+
+extern "C" Item lambda_span_compare(Item source, Item token, Item literal, int64_t negate) {
+    SplitSpan span;
+    if (!span.read(source, token))
+        return negate ? fn_ne_value(token, literal) : fn_eq_value(token, literal);
+    bool equal = span.length == literal.get_len() &&
+        !memcmp(source.get_chars() + span.start, literal.get_chars(), span.length);
+    return {.item = b2it(equal != (negate != 0) ? BOOL_TRUE : BOOL_FALSE)};
+}
+
+extern "C" Item lambda_span_find(Item source, Item token, Item needle) {
+    SplitSpan span;
+    if (!span.read(source, token)) return fn_index_of(token, needle);
+    if (item_is_error(needle)) return needle;
+    if (!is_text_type_id(get_type_id(needle))) return ItemNull;
+    if (!needle.get_len()) return {.item = i2it(0)};
+    size_t at = str_find(source.get_chars() + span.start, span.length, needle.get_chars(), needle.get_len());
+    return fn_nullable_int_result(at == STR_NPOS ? -1 : (int64_t)at);
+}
+
+extern "C" Item lambda_span_slice(Item source, Item token, Item from, Item to) {
+    SplitSpan span;
+    if (!span.read(source, token)) return fn_slice3(token, from, to);
+    GUARD_ERROR2(from, to);
+    int64_t begin = 0, end = 0;
+    if (lambda_slice_offsets(from, to, &begin, &end) != LAMBDA_SLICE_OK) return ItemNull;
+    lambda_clamp_slice_range(span.length, &begin, &end);
+    return materialize_split_span(source, span.start + begin, end - begin);
+}
+
+extern "C" Item lambda_span_int(Item source, Item token) {
+    SplitSpan span;
+    if (!span.read(source, token)) return fn_int(token);
+    return lambda_int_from_text(source.get_chars() + span.start, span.length);
 }
 
 Item fn_split_literal_items(Item str_item, Item sep_item) {
@@ -12349,6 +12606,14 @@ static Item clone_mutable_array_num(ArrayNum* src, MutableCloneContext* clone_ct
     if (mutable_clone_lookup(clone_ctx, src, &existing)) return existing;
     RootFrame roots(1);
     Rooted<ArrayNum*> source(roots, src);
+    // A copy-on-write detachment has no clone context and must own writable lanes.
+    if (clone_ctx && clone_ctx->owned_parse) {
+        Item shared = binary_schema_adopt_numeric_view(src);
+        if (get_type_id(shared) != LMD_TYPE_NULL) {
+            if (!item_is_error(shared)) mutable_clone_register(clone_ctx, source.get(), shared);
+            return shared;
+        }
+    }
     Item copy = array_num_snapshot(src);
     if (get_type_id(copy) != LMD_TYPE_ARRAY_NUM) return copy;
     clone_mutable_container_flags(copy.container, source.get());
@@ -12973,13 +13238,15 @@ static void lambda_exec_profile_dump(void) {
     static const char* kinds[] = {"unknown", "helper", "raw", "boxed",
         "indirect", "unknown", "root_store", "root_reload", "frame_entry",
         "dense_attempt", "dense_fast", "field_attempt", "field_fast",
-        "layout_items_reload", "layout_length_reload"};
+        "layout_items_reload", "layout_length_reload", "satellite_body",
+        "satellite_insns", "satellite_publish_us"};
+    static_assert(sizeof(kinds) / sizeof(kinds[0]) == LAMBDA_EXEC_KIND_COUNT);
     for (size_t i = 0; i < 8192; i++) {
         LambdaExecCallRow* row = &g_lambda_exec_calls[i];
         if (__atomic_load_n(&row->state, __ATOMIC_ACQUIRE) != 2) continue;
         uint64_t count = __atomic_load_n(&row->count, __ATOMIC_RELAXED);
         if (!count) continue;
-        const char* kind = row->kind <= LAMBDA_EXEC_LAYOUT_LENGTH_RELOAD
+        const char* kind = row->kind < LAMBDA_EXEC_KIND_COUNT
             ? kinds[row->kind] : kinds[0];
         strbuf_append_format(output, "%s\t%s\t%llu\n", kind,
             row->name ? row->name : "<unnamed>",
@@ -13027,7 +13294,7 @@ extern "C" uint64_t lambda_exec_profile_register_call(const char* name,
         uint64_t kind) {
     if (!lambda_exec_profile_enabled() || !name || !name[0] ||
             kind < LAMBDA_EXEC_CALL_HELPER ||
-            kind > LAMBDA_EXEC_LAYOUT_LENGTH_RELOAD) return 0;
+            kind >= LAMBDA_EXEC_KIND_COUNT) return 0;
     uint64_t hash = UINT64_C(1469598103934665603) ^ kind;
     for (const unsigned char* p = (const unsigned char*)name; *p; p++) {
         hash = (hash ^ *p) * UINT64_C(1099511628211);
@@ -13061,14 +13328,22 @@ extern "C" uint64_t lambda_exec_profile_register_call(const char* name,
     return 0;
 }
 
-extern "C" uint64_t lambda_exec_profile_note_call(uint64_t id) {
+static void lambda_exec_profile_increment(uint64_t id, uint64_t count) {
     if (id == 0 || id > 8192) {
-        __atomic_fetch_add(&g_lambda_exec_call_overflow, 1,
+        __atomic_fetch_add(&g_lambda_exec_call_overflow, count,
             __ATOMIC_RELAXED);
     } else {
-        __atomic_fetch_add(&g_lambda_exec_calls[id - 1].count, 1,
+        __atomic_fetch_add(&g_lambda_exec_calls[id - 1].count, count,
             __ATOMIC_RELAXED);
     }
+}
+
+extern "C" void lambda_exec_profile_add(const char* name, LambdaExecCallKind kind, uint64_t count) {
+    lambda_exec_profile_increment(lambda_exec_profile_register_call(name, kind), count);
+}
+
+extern "C" uint64_t lambda_exec_profile_note_call(uint64_t id) {
+    lambda_exec_profile_increment(id, 1);
     return 0;
 }
 
@@ -13797,8 +14072,10 @@ static bool map_extend_via_shape_tree(Item map_item, Item key, Item value) {
     // D3.1.1: an element shares Map's attribute face (type, data, data_cap)
     Map* map = map_item.map;
     if (!map || value_type == LMD_TYPE_ERROR) return false;
+    // a generator's prototype uses the ordinary attribute face. Share its layout, never its data
+    // or suspended activation, so each invocation need not leave a private shape in the pool (D3.4.3).
     if (!is_element && container_type != LMD_TYPE_ARRAY_NUM && map->map_kind != MAP_KIND_PLAIN &&
-            map->map_kind != MAP_KIND_ORDERED) return false;
+            map->map_kind != MAP_KIND_ORDERED && map->map_kind != MAP_KIND_GENERATOR) return false;
     bool ui_mode = is_element && context && context->ui_mode && context->arena;
     bool ui_element = ui_mode && !map->is_heap && arena_owns(context->arena, map);
     if (ui_mode && !ui_element) return false;
@@ -14001,13 +14278,17 @@ static bool map_extend_open_shape(Item map_item, Item key, Item value) {
     return true;
 }
 
+static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, Item key, Item value,
+    const TypeMap* expected_shape, ShapeEntry* resolved_field);
+
 static Item lambda_map_set_checked_impl(Item owner, Item key, Item value, Type* expected,
         const char* boundary, bool publish_in_place) {
     // The open `map` annotation admits every map, so a write needs no field or
     // post-state check and therefore no cloned transaction: it is the untyped
     // COW write. The transactional path cloned the whole map per store, which
     // made a counting loop over a `var m: map` quadratic.
-    if (runtime_boundary_unwrap_type(expected) == &TYPE_MAP) {
+    Type* contract = runtime_boundary_unwrap_type(expected);
+    if (contract == &TYPE_MAP) {
         TypeId owner_type = get_type_id(owner);
         if (owner_type == LMD_TYPE_MAP || owner_type == LMD_TYPE_VMAP) {
             return map_set_cow(owner, key, value);
@@ -14015,29 +14296,28 @@ static Item lambda_map_set_checked_impl(Item owner, Item key, Item value, Type* 
     }
     // A declared field write preserves every other field's established proof;
     // admit only the replacement, including T[] fields (D4.2.5/D4.3.3).
-    Type* proven_contract = runtime_boundary_unwrap_type(expected);
-    ShapeEntry* proven_field = runtime_named_map_field(proven_contract, key);
-    if (proven_field && lambda_map_rep_proves_contract(owner,
-            (TypeMap*)runtime_boundary_nonnull_map_arm(proven_contract))) {
+    ShapeEntry* field = runtime_named_map_field(contract, key);
+    TypeMap* shape = field ? (TypeMap*)runtime_boundary_nonnull_map_arm(contract) : NULL;
+    if (field && lambda_map_rep_proves_contract(owner, shape)) {
         RootFrame roots(3);
         Rooted<Item> rooted_owner(roots, owner);
         Rooted<Item> rooted_key(roots, key);
         Rooted<Item> rooted_value(roots, value);
-        if (!lambda_value_rep_proves_contract(rooted_value.get(), proven_field->type)) {
-            rooted_value.set(lambda_type_check(rooted_value.get(), proven_field->type, boundary));
+        if (!lambda_value_rep_proves_contract(rooted_value.get(), field->type)) {
+            rooted_value.set(lambda_type_check(rooted_value.get(), field->type, boundary));
             if (get_type_id(rooted_value.get()) == LMD_TYPE_ERROR) return rooted_value.get();
         }
         if (!publish_in_place) rooted_owner.set(cow_prepare_write(rooted_owner.get()));
         if (get_type_id(rooted_owner.get()) == LMD_TYPE_ERROR) return rooted_owner.get();
-        Item status = fn_map_set(rooted_owner.get(), rooted_key.get(), rooted_value.get());
+        // After detachment the writer rechecks exact layout identity before
+        // reusing this field. Structural conformance alone is insufficient.
+        Item status = map_set_impl(rooted_owner.get(), rooted_key.get(), rooted_value.get(), shape, field);
         return get_type_id(status) == LMD_TYPE_ERROR ? status : rooted_owner.get();
     }
     // Typed map writes are transactional at the root boundary. Clone first,
     // then validate/store on the private candidate; a failed field check or
     // post-state check therefore cannot corrupt the original map or a COW
     // snapshot that still observes it.
-    Type* contract = runtime_boundary_unwrap_type(expected);
-    ShapeEntry* field = runtime_named_map_field(contract, key);
     Item checked_value = field ? lambda_type_check(value, field->type, boundary) : value;
     if (get_type_id(checked_value) == LMD_TYPE_ERROR) return checked_value;
 
@@ -15022,9 +15302,6 @@ Item member_set_cow(Item owner, Item key, Item value) {
     if (get_type_id(result) == LMD_TYPE_ERROR) return result;
     return replacement;
 }
-
-static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, Item key, Item value,
-    const TypeMap* expected_shape, ShapeEntry* resolved_field);
 
 Item map_set_cow(Item owner, Item key, Item value) {
     Item replacement = cow_prepare_write(owner);
@@ -16979,6 +17256,7 @@ static inline __attribute__((always_inline)) Item map_set_impl(Item map_item, It
     if (get_type_id(key) == LMD_TYPE_STRING) {
         String* name = key.get_string();
         if (!utf8_key_is_canonical(name->chars, name->len)) {
+            resolved_field = NULL;
             name = heap_create_name(name->chars, name->len);
             if (!name) return ItemError;
             key.item = s2it(name);

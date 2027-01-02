@@ -19,10 +19,8 @@ import os
 from pathlib import Path
 import platform
 import random
-import signal
-import subprocess
+import statistics
 import sys
-import time
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.join(SCRIPT_DIR, "..", "..")
@@ -31,6 +29,7 @@ if PROJECT_ROOT not in sys.path:
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "test/interp"))
 os.chdir(PROJECT_ROOT)
 
+from benchmark_process import RSS_SOURCE, measure_process  # noqa: E402
 from lambda_process import parse_interp_stats  # noqa: E402
 from run_benchmarks import (  # noqa: E402
     JETSTREAM_LJS,
@@ -40,7 +39,7 @@ from run_benchmarks import (  # noqa: E402
     jetstream_post_timing_oracle_marker,
     make_jetstream_ljs_wrapper,
     mir_script_variants,
-    parse_timing,
+    parse_timing, reports_failure,
 )
 from benchmark_provenance import (  # noqa: E402
     c2mir_source_corpus, command_output, hashed_file_corpus, sha256_file,
@@ -85,31 +84,14 @@ def run_once(binary, script, timeout_s, language="lambda", tier="jit",
         environment["LAMBDA_EXEC_BACKEND"] = tier
         # pre-2026-10-03 name, still read by the archived binaries this compares
         environment["LAMBDA_TIER"] = tier
-    started = time.perf_counter_ns()
-    process = None
-    timed_out = False
     try:
-        process = subprocess.Popen(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=not exact_stdout,
-            start_new_session=(os.name != "nt"),
-            env=environment,
-        )
-        try:
-            stdout, stderr = process.communicate(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            if os.name != "nt":
-                os.killpg(os.getpgid(process.pid), signal.SIGKILL)
-            else:
-                process.kill()
-            stdout, stderr = process.communicate()
-            timed_out = True
+        process = measure_process(command, timeout_s, env=environment, text=not exact_stdout)
+        stdout, stderr = process.stdout, process.stderr
     except OSError as error:
         return {
             "status": "launch_error",
             "wall_ms": None,
+            "peak_rss_bytes": None,
             "exec_ms": None,
             "returncode": None,
             "error": str(error),
@@ -118,7 +100,6 @@ def run_once(binary, script, timeout_s, language="lambda", tier="jit",
             "stdout_contains_expected": None,
         }
 
-    wall_ms = (time.perf_counter_ns() - started) / 1_000_000.0
     invalid_output = False
     if exact_stdout:
         try:
@@ -134,12 +115,14 @@ def run_once(binary, script, timeout_s, language="lambda", tier="jit",
     strict_interp = language == "lambda" and tier == "interp"
     interp_stats = parse_interp_stats(stderr) if strict_interp else None
     exec_ms = None
-    if timed_out:
+    if process.timed_out:
         status = 'timeout'
     elif invalid_output:
         status = 'invalid_output'
     elif process.returncode != 0:
         status = f"exit_{process.returncode}"
+    elif reports_failure(stdout):
+        status = "wrong_output"
     elif strict_interp and (interp_stats is None or interp_stats[0] < 1 or interp_stats[1:] != (0, 0)):
         status = "invalid_tier"
     else:
@@ -147,7 +130,8 @@ def run_once(binary, script, timeout_s, language="lambda", tier="jit",
         status = "ok" if exec_ms is not None else "invalid_timing" if strict_timing else "wall_fallback"
     result = {
         "status": status,
-        "wall_ms": wall_ms,
+        "wall_ms": process.wall_ms,
+        "peak_rss_bytes": process.peak_rss_bytes,
         "exec_ms": exec_ms,
         "returncode": process.returncode,
         "stdout_sha256": stdout_hash,
@@ -280,6 +264,15 @@ def compare_row(control, candidate, control_script, candidate_script, pairs, tim
         pair["candidate"]["exec_ms"] < pair["control"]["exec_ms"]
         for pair in valid_pairs
     )
+    # Keep both memory medians on the same correct, matched pairs. Older
+    # custom sample runners can provide timings without RSS.
+    memory_pairs = [pair for pair in valid_pairs if all(
+        pair[side].get("peak_rss_bytes") for side in ("control", "candidate"))]
+    for side, summary in (("control", control_summary), ("candidate", candidate_summary)):
+        peaks = [pair[side]["peak_rss_bytes"] for pair in memory_pairs]
+        summary["median_peak_rss_bytes"] = statistics.median(peaks) if peaks else None
+    memory_ratio = (candidate_summary["median_peak_rss_bytes"] / control_summary["median_peak_rss_bytes"]
+                    if memory_pairs else None)
     uncertainty = paired_ratio_bootstrap(valid_pairs, bootstrap_resamples,
                                          bootstrap_seed)
     return {
@@ -291,6 +284,8 @@ def compare_row(control, candidate, control_script, candidate_script, pairs, tim
         "control": control_summary,
         "candidate": candidate_summary,
         "candidate_over_control_median_ratio": ratio,
+        "peak_rss_pairs_valid": len(memory_pairs),
+        "candidate_over_control_peak_rss_ratio": memory_ratio,
         "candidate_over_control_paired_uncertainty": uncertainty,
         "candidate_wins": candidate_wins,
         "stdout_equal_all": bool(pair_records) and all(pair["stdout_equal"] for pair in pair_records),
@@ -308,6 +303,18 @@ def compare_row(control, candidate, control_script, candidate_script, pairs, tim
             for pair in warmup_records
         ),
     }
+
+
+def print_comparison(row):
+    ratio = row["candidate_over_control_median_ratio"]
+    ratio_text = "n/a" if ratio is None else f"{ratio:.4f}"
+    rss = row["candidate_over_control_peak_rss_ratio"]
+    memory = "n/a"
+    if rss is not None:
+        old, new = (row[side]["median_peak_rss_bytes"] / (1 << 20) for side in ("control", "candidate"))
+        memory = f"{old:.2f} → {new:.2f} MiB ({rss:.4f}x)"
+    print(f" ratio={ratio_text} wins={row['candidate_wins']}/{row['pairs_valid']}"
+          f" stdout_equal={row['stdout_equal_all']} peak RSS={memory}")
 
 
 def tree_sha256(root):
@@ -368,7 +375,7 @@ def lambda_build_source_corpus():
 def lambda_build_manifest():
     """Freeze build configuration and source revisions alongside binary hashes."""
     files = ("build_lambda_config.json", "Makefile", "utils/generate_premake.py",
-             "test/benchmark/run_paired_benchmarks.py",
+             "test/benchmark/run_paired_benchmarks.py", "test/benchmark/benchmark_process.py",
              "test/benchmark/run_benchmarks.py", "test/benchmark/benchmark_provenance.py")
     return {
         "files": {path: sha256_file(os.path.join(PROJECT_ROOT, path)) for path in files},
@@ -616,6 +623,8 @@ def main():
         "language": args.language,
         "control_js_runtime": args.control_js_runtime if args.language == "js" else None,
         "candidate_js_runtime": args.candidate_js_runtime if args.language == "js" else None,
+        "peak_rss_source": RSS_SOURCE,
+        "peak_rss_unit": "bytes",
         "js_execution_backend": os.environ.get("JS_EXEC_BACKEND")
         if args.language == "js" else None,
         "tier": args.tier,
@@ -699,10 +708,7 @@ def main():
                 row["status"] = "warmup_failed"
             artifact["rows"].append(row)
             save_artifact(output, artifact)
-            ratio = row["candidate_over_control_median_ratio"]
-            ratio_text = "n/a" if ratio is None else f"{ratio:.4f}"
-            print(f" ratio={ratio_text} wins={row['candidate_wins']}/{row['pairs_valid']}"
-                  f" stdout_equal={row['stdout_equal_all']}")
+            print_comparison(row)
         finalize_provenance(metadata, control, candidate)
         metadata["capture_complete"] = True
         save_artifact(output, artifact)
@@ -760,9 +766,7 @@ def main():
                 row["status"] = "warmup_failed"
             artifact["rows"].append(row)
             save_artifact(output, artifact)
-            ratio = row["candidate_over_control_median_ratio"]
-            ratio_text = "n/a" if ratio is None else f"{ratio:.4f}"
-            print(f" ratio={ratio_text} wins={row['candidate_wins']}/{row['pairs_valid']} stdout_equal={row['stdout_equal_all']}")
+            print_comparison(row)
 
     finalize_provenance(metadata, control, candidate)
     metadata["capture_complete"] = True

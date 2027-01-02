@@ -1,6 +1,6 @@
 # Lambda Formal Design — Specification
 
-**Spec version:** 75.0.0 (2027-01-01)
+**Spec version:** 75.2.0 (2027-01-01)
 
 **Status:** normative. This document is the single source of truth for the
 design decisions that implement
@@ -660,6 +660,22 @@ reflected and matched (S10.1, S11).*
   fields are traced precisely; arbitrary native memory is never scanned. No
   native address or ownership transfer is visible to a script. [D5.5.1,
   D6.3.3–D6.3.4; Binary_Schema §10]
+- **D4.4.3 — Inline arrays retain the byte source.** Buffer descriptors give
+  the stride and a literal count or a binding to a preceding integer field.
+  Decode checks the offset and fixed prefix before reading the count. The
+  count must fit the remaining bytes divided by the stride. A lazy array
+  traces its immutable binary source and locates each element relative to
+  that source. Native bindings and host pointers stay outside this path.
+  [S11.5.5, Binary_Schema §12]
+- **D4.4.4 — Binary output shares the input descriptors.** Measure and
+  validate buffer records with the same field descriptors used for reads.
+  Place all parts before resolving fixed-width references. Resolve and
+  check references before emission. Keep temporary storage private and
+  publish the immutable result only on success. The raw byte operation
+  uses a bounded view of the retained source. Reject native bindings and
+  host addresses. Byte grammar emission walks the compiled productions
+  and checks the result with the byte parser. Format adapters own their
+  tables, compression and version policy. [S11.5.6–S11.5.8, D6.3.3]
 
 ## D5 Memory
 
@@ -1874,7 +1890,9 @@ the [implementation history §2](../vibe/impl/Lambda_Impl_Formal_Design_History.
 | D4.1.1 | The kind-discriminated `Type*` layout has no design record (DO22). |
 | D4.2.3, D4.2.4 | Continued outcomes in place (2026-11-02). Constrained types enforce only their base; the `is`/runtime/validator divergence is open. |
 | D4.2.5, D4.2.6 | Partial. Typed path stores need no shape compare below a declared root. The certificate guard still runs for each access; `bool[]` has no native lane. |
-| D4.4.1, D4.4.2 | The native profile is in place (2026-10-15). Buffer-counted arrays, offset references and cyclic schemas are separate extensions. |
+| D4.4.1, D4.4.2 | The native profile is in place (2026-10-15). Offset references and cyclic schemas are separate extensions. |
+| D4.4.3 | Bounded buffer arrays and record offsets implemented on 2027-01-01. |
+| D4.4.4 | Implemented on 2027-01-01. The static Crate writer uses the shared layouts and section assembly. |
 | D5.1.4 | In place (2026-10-02): arena retention, mark/rewind and single-owner scratch arenas. |
 | D5.1.5 | The arena-backed builder with tail growth does not exist yet. |
 | D5.2.3 | Reference counting is not implemented. |

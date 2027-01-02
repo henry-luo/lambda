@@ -51,7 +51,9 @@ int math_operation(MvpLmdProgram* p, AstCallNode* call) {
     LmdBinding* owner = member->object->node_type == AST_NODE_IDENT
         ? identifier_binding(p, (AstIdentNode*)member->object) : NULL;
     if (!owner || owner->intrinsic != I_MATH) return -1;
-    String* key = member_spelling(member);
+    return math_operation_id(member_spelling(member));
+}
+int math_operation_id(String* key) {
     for (int i = 0; i < (int)(sizeof(math_operations) / sizeof(math_operations[0])); i++)
         if (named(key, math_operations[i].name)) return i;
     return -1;
@@ -515,6 +517,18 @@ static void walk(AstNode* n, LmdWalk* state) {
         if (facts.has_direct_eval) f->direct_eval = true;
         inner.owner = f;
         collect_scope(p, f, ast->vars);
+        if (f->id == 1 && (p->loop_inputs.arrays || p->loop_inputs.views)) {
+            // the private continuation receives checked arguments. A JS view is
+            // a map-backed object, never the raw ArrayNum storage of K_TYPED_ARRAY.
+            uint32_t bit = 1;
+            for (AstNode* param = ast->params; param && bit; param = param->next, bit <<= 1) {
+                auto* id = js_ast_parameter_binding_identifier(param);
+                LmdBinding* input = id ? binding(p, id->entry) : NULL;
+                if (!input) continue;
+                if (p->loop_inputs.arrays & bit) input->kinds = K_ARRAY;
+                if (p->loop_inputs.views & bit) input->kinds = K_OBJECT;
+            }
+        }
         if (!state->facts && !arrow && ((facts.observations & JS_AST_OBSERVES_ARGUMENTS) || facts.observes_direct_eval)) {
             String* name = name_pool_create_len(p->frontend->name_pool, "arguments", 9);
             NameEntry* entry = name_scope_lookup_name(ast->vars, name);

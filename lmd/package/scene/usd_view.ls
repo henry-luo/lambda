@@ -3,7 +3,7 @@ import u: .usd_layer
 import writer: .usd_write
 import geo: .usd_geometry
 import tr: .transform
-import colors: lambda.color
+import shade: .usd_shade
 import simulation: lambda.physics.usd
 import model: .model
 import framing: .framing
@@ -17,32 +17,7 @@ fn world(stage,o) array^ {
 fn inherited(stage,o,key) any^ =>
     if (o.v[key]!=null or o.parent=="") o.v[key] else inherited(stage,stage.objects[o.parent],key)^
 fn visible(stage,o) bool^ => o.v.visibility!="invisible" and (o.parent=="" or visible(stage,stage.objects[o.parent])^)
-fn color(v) string^ => colors.hex([for (x in v) colors.srgb_from_linear(x)^])
-fn linked(stage,ref) any^ => if (ref==null) null else stage.objects[split(u.seq(ref)[0],".")^[0]]
-fn texture(stage,shader) array^ {
-    let image_field=shader.bindings["inputs:file"]
-    if (image_field==null) [] else {
-        let key=u.resolve(image_field.key,image_field.value)^
-        let bytes=stage.document.assets[key]
-        let valid=if (stage.document.packaged==true and bytes==null) raise error("USD: missing package texture "++key)
-        let encoded=if (bytes!=null) format(bytes,'json')^
-        let src=if (bytes==null) key else "data:image/"++(if (ends_with(key,".png")) "png" else "jpeg")++
-            ";base64,"++slice(encoded,1,len(encoded)-1)^;
-        [<texture src:src>]
-    }
-}
-fn material(stage,o) element^ {
-    let mat=linked(stage,inherited(stage,o,"material:binding")^)^
-    let shader=linked(stage,mat.v["outputs:surface.connect"])^
-    let unsupported=if (mat!=null and shader.v["info:id"]!="UsdPreviewSurface" and stage.options.preview!=true)
-        raise error("USD: unsupported surface at "++mat.path)
-    let v=shader.v
-    let images=texture(stage,linked(stage,v["inputs:diffuseColor.connect"])^)^
-    let base=u.fallback(v["inputs:diffuseColor"],[1,1,1]);
-    <material type:'standard',color:color(base)^,metalness:u.fallback(v["inputs:metallic"],0),
-        roughness:u.fallback(v["inputs:roughness"],0.5),opacity:u.fallback(v["inputs:opacity"],1),
-        side:if (o.v.doubleSided==true) 'double' else 'front',*images>
-}
+fn material(stage,o) element^ => stage.materials[o.path].material
 fn lens(stage,o,m,id) element^ {
     let v=o.v, p=tr.point(m,geo.zero)^
     let clip=u.fallback(v.clippingRange,[1,1000000])*stage.units
@@ -56,7 +31,7 @@ fn light(o,m,id) element^ {
     let v=o.v
     let kind=if (o.schema=="DistantLight") 'directional' else if (o.schema=="DomeLight") 'ambient' else 'point';
     <light id:id,type:kind,position:tr.point(m,geo.zero)^,target:tr.point(m,[0,0,-1])^,
-        color:color(u.fallback(v["inputs:color"],[1,1,1]))^,
+        color:shade.color(u.fallback(v["inputs:color"],[1,1,1]))^,
         intensity:u.fallback(v["inputs:intensity"],1)*(2**u.fallback(v["inputs:exposure"],0))>
 }
 let geometry_types=["Mesh","NurbsPatch","NurbsCurves","Cube","Sphere","Capsule","Cylinder","Cone"]
@@ -81,7 +56,7 @@ fn draw_node(stage,o,pose,body,options) array^ {
         else if (kind=="Mesh") [<mesh *:attrs,*:map([for (k,x in g where string(k)^!="type") (string(k),x)]),mat>]
         else [<mesh *:attrs,g; mat>]
     } else if (body!=null or kind=="Xform" or kind=="Scope" or kind==null) [<group *:attrs>]
-    else if (contains(["Material","Shader","NodeGraph","PhysicsScene"],kind)^ or ends_with(kind,"Joint")^) []
+    else if (contains(["Material","Shader","NodeGraph","PhysicsScene","PhysicsCollisionGroup"],kind)^ or ends_with(kind,"Joint")^) []
     else if (options.preview==true) [] else raise error("USD: unsupported projection at "++o.path++" ("++kind++")")
 }
 // One batch per prototype keeps instance selection independent of resource identity.
@@ -115,13 +90,18 @@ fn subset_meshes(stage,o,pose,subsets,options) array^ {
         let holes=unique([*u.seq(g.holes),*if (i==0) used else
            [for (j,f in g.faces where not contains(s.v.indices,j)^) j]])
         where len(holes)<len(g.faces)^)
-        (let group=<geometry *:g,holes:holes>,let m=material(stage,s)^,
+        (let group=<geometry *:g,excludeFaces:holes>,let m=material(stage,s)^,
             <mesh id:stage.ids[s.path],*:geo.pose(pose)^,visible:visible(stage,o)^,group; m>)]
 }
-pub fn project(stage,options={}) map^ {
+pub fn project(source,options={}) map^ {
+    let materials=map([for (o in source.items where contains(geometry_types,o.schema)^ or o.schema=="GeomSubset")
+        (o.path,shade.prepare(source,o,options)^)])
+    let textures=[for (path,m in materials) *m.resources]
+    let resources=if (len(textures)==0) [] else [<resources *textures>]
+    let stage={*:source,materials:materials}
     let config={*:options,fields:writer.profile(options.fields)^}
     let poses=map([for (o in stage.items) (o.path,world(stage,o)^)])
-    let sim=if (options.physics==true) simulation.project(stage,poses)^ else {nodes:[],bodies:{}}
+    let sim=if (options.physics==true) simulation.project(stage,poses,options)^ else {nodes:[],bodies:{}}
     let prototypes=[for (o in stage.items where o.schema=="PointInstancer") *u.seq(o.v.prototypes)]
     let subsets=[for (o in stage.items where o.schema=="GeomSubset" and o.v.familyName=="materialBind") o]
     let selected=[for (o in stage.items,
@@ -138,7 +118,7 @@ pub fn project(stage,options={}) map^ {
     let check=if (options.camera!=null and options.camera!='frame' and not contains(cameras,eye)^)
         raise error("USD: selected camera is missing")
     let extra=if (eye!=null) [] else [<camera id:"frame",type:'perspective',position:[0,0,5],target:geo.zero>]
-    let editable=<scene camera:u.fallback(eye,"frame"), *extra; *sim.nodes; *objects>
+    let editable=<scene camera:u.fallback(eye,"frame"), *extra; *sim.nodes; *objects; *resources>
     let prepared=model.prepare(editable,options)^
     let group=<group *[for (c in u.kids(prepared.scene)^ where c.id!="frame") c]>
     let fit=if (eye==null) framing.frame(group)^
@@ -149,6 +129,7 @@ pub fn project(stage,options={}) map^ {
     let instances=map([for (key,batch in groups) for (b in batch) (b.node.id,b.selection)])
     let mappings={*:base,*:instances};
     {scene:scene,editable:editable,group:group,mappings:mappings,geometry:prepared.mappings,
-        diagnostics:[for (o in stage.items where options.preview==true and
-            not any([for (n in objects) n.id==stage.ids[o.path]])) {path:o.path,reason:"retained in source"}]}
+        diagnostics:[*[for (path,m in materials where m.fallback==true) {path:path,reason:"unsupported surface, using default material"}],
+            *[for (o in stage.items where options.preview==true and
+            not any([for (n in objects) n.id==stage.ids[o.path]])) {path:o.path,reason:"retained in source"}]]}
 }

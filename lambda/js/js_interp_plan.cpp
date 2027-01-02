@@ -468,6 +468,7 @@ struct JsP2AdmissionScan {
     AstFunctionId function_id;
     const char* reject_reason;
     bool method_subtree;
+    bool ordinary_entry; // checked tree of a complete function, never a loop tail
     bool constant_templates;
     bool body_capture_reads;
     bool generator = false;
@@ -485,7 +486,10 @@ static void js_interp_p2_scan_parameters(AstFuncNode* definition,
         JsP2AdmissionScan* scan) {
     for (JsAstNode* parameter = (JsAstNode*)definition->params; parameter &&
             !scan->reject_reason; parameter = (JsAstNode*)parameter->next) {
-        if (!scan->method_subtree && !scan->generator) {
+        JsAstNode* initial = js_ast_parameter_default_value(parameter);
+        bool literal = initial && (initial->node_type == AST_NODE_LITERAL || initial->node_type == AST_NODE_NULL);
+        bool rest = parameter->node_type == AST_NODE_REST_ELEMENT && !parameter->next;
+        if (!scan->method_subtree && !scan->generator && !(scan->ordinary_entry && (literal || rest))) {
             js_interp_p2_scan_node(parameter, scan);
             continue;
         }
@@ -493,13 +497,14 @@ static void js_interp_p2_scan_parameters(AstFuncNode* definition,
         JsAstNode* pattern = js_ast_parameter_pattern(parameter);
         JsIdentifierNode* identifier = js_ast_parameter_binding_identifier(parameter);
         if (!identifier || (pattern != (JsAstNode*)identifier &&
+                !(scan->ordinary_entry && rest && ((JsSpreadElementNode*)pattern)->argument == (JsAstNode*)identifier) &&
                 (pattern->node_type != AST_NODE_ASSIGN_PATTERN ||
                  ((JsAssignmentPatternNode*)pattern)->left != (JsAstNode*)identifier))) {
             js_interp_p2_reject(scan, "compound parameter pattern");
             break;
         }
         js_interp_p2_scan_node((JsAstNode*)identifier, scan);
-        js_interp_p2_scan_node(js_ast_parameter_default_value(parameter), scan);
+        js_interp_p2_scan_node(initial, scan);
     }
 }
 
@@ -575,7 +580,7 @@ static void js_interp_p2_scan_node(JsAstNode* node,
             : AST_NODE_ID_INVALID;
         AstIndex* index = &scan->script->ast_index;
         bool local = binding_id < index->count &&
-            (scan->method_subtree
+            ((scan->method_subtree || scan->ordinary_entry)
                 ? ast_index_node_descends(index, binding_id,
                     index->functions[scan->function_id].first_node)
                 : index->owner_functions[binding_id] == scan->function_id);
@@ -636,7 +641,8 @@ static void js_interp_p2_scan_node(JsAstNode* node,
     case AST_NODE_FUNC:
     case AST_NODE_FUNC_EXPR:
     case AST_NODE_ARROW_FUNC: {
-        if (!scan->method_subtree) {
+        // D8.4.5: only an enclosed arrow can share the new ordinary activation.
+        if (!scan->method_subtree && !(scan->ordinary_entry && node->node_type == AST_NODE_ARROW_FUNC)) {
             js_interp_p2_reject(scan, "nested callable");
             return;
         }
@@ -676,7 +682,7 @@ static void js_interp_p2_scan_node(JsAstNode* node,
     }
     case AST_NODE_MATCH_EXPR:
     case AST_NODE_MATCH_ARM:
-        if (!scan->method_subtree)
+        if (!scan->method_subtree && !scan->ordinary_entry)
             js_interp_p2_reject(scan, "unplanned syntax");
         break;
     case AST_NODE_ARRAY_PATTERN: {
@@ -735,6 +741,8 @@ static void js_interp_p2_scan_node(JsAstNode* node,
 // provisional until release profiling.
 #define JS_FUNC_JIT_THRESHOLD 5
 #define JS_LOOP_JIT_THRESHOLD 10000
+// a one-shot method can finish before its continuation repays compilation.
+#define JS_METHOD_LOOP_JIT_THRESHOLD 30000
 
 static uint32_t js_interp_policy_threshold(const char* name, uint32_t fallback) {
     const char* text = getenv(name);
@@ -754,8 +762,9 @@ static Runtime* js_interp_promotion_policy(void) {
     runtime->js_promotion_auto = js_execution_auto_requested();
     runtime->js_promotion_call_threshold = js_interp_policy_threshold(
         "JS_FUNC_JIT_THRESHOLD", JS_FUNC_JIT_THRESHOLD);
+    // zero selects the definition's default. An explicit override applies to both.
     runtime->js_promotion_backedge_threshold = js_interp_policy_threshold(
-        "JS_LOOP_JIT_THRESHOLD", JS_LOOP_JIT_THRESHOLD);
+        "JS_LOOP_JIT_THRESHOLD", 0);
     runtime->js_promotion_policy_resolved = true;
     return runtime;
 }
@@ -901,9 +910,13 @@ static const char* js_interp_p2_admission_reason(JsFunction* function,
             return "arrow definition shape";
         if (!js_interp_p2_simple_parameters(definition)) return "arrow parameter shape";
     }
-    if (method && (!hot_entry ||
-            !js_interp_p2_public_method(script, definition, function_id)))
+    if (method && !js_interp_p2_public_method(script, definition, function_id))
         return "method definition shape";
+    // a loop continuation is a strict ordinary function with no method home.
+    if (method && !hot_entry && (script->is_module || definition->is_generator ||
+            !js_interp_p2_simple_parameters(definition) ||
+            !js_interp_p2_activation_is_supported(definition, false)))
+        return "method loop activation";
     if (function_id == AST_FUNCTION_ID_INVALID ||
             (!method && !body_capture_reads && ((!arrow && ast_index_function_parent(&script->ast_index, function_id) !=
                 AST_FUNCTION_ID_INVALID) ||
@@ -916,6 +929,8 @@ static const char* js_interp_p2_admission_reason(JsFunction* function,
     // ordinary template promotion remains deferred independently of this slice.
     JsP2AdmissionScan scan = {script, function_id, NULL,
         hot_entry && method,
+        // module wrappers keep their own import, capture and callable publication proof.
+        hot_entry && !script->is_module && !method && !arrow && !definition->is_generator,
         hot_entry && (method || arrow),
         body_capture_reads, definition->is_generator};
     js_interp_p2_scan_parameters(definition, &scan);
@@ -1069,15 +1084,22 @@ bool js_interp_loop_handoff_begin(JsInterpFrame* frame,
     out->cell = cell;
     out->ordinal = ordinal;
     out->backedges = &cell->loop_backedges[ordinal - 1];
+    out->threshold = policy->js_promotion_backedge_threshold;
+    if (!out->threshold) out->threshold = definition->node_type == AST_NODE_METHOD
+        ? JS_METHOD_LOOP_JIT_THRESHOLD : JS_LOOP_JIT_THRESHOLD;
     return true;
 }
 
 enum { JS_LOOP_LIVE_IN_MAX = 32 };
+static_assert(JS_LOOP_LIVE_IN_MAX <= sizeof(JsLoopInputKinds::arrays) * CHAR_BIT);
 
 static uint8_t js_loop_input_kind(Item value) {
     TypeId type = get_type_id(value);
     if (type == LMD_TYPE_INT || type == LMD_TYPE_INT64 || type == LMD_TYPE_FLOAT)
         return LMD_TYPE_FLOAT;
+    // only the carrier is stable. Elements, length, prototypes and backing storage stay live.
+    if (type == LMD_TYPE_ARRAY || (type == LMD_TYPE_MAP && value.map->map_kind == MAP_KIND_TYPED_ARRAY))
+        return (uint8_t)type;
     return type == LMD_TYPE_STRING || type == LMD_TYPE_BOOL ? (uint8_t)type : 0;
 }
 
@@ -1090,7 +1112,7 @@ static void js_loop_append_input(StrBuf* text, uint8_t kind, int index) {
 
 struct JsLoopLiveInScan {
     NameScope* scopes[3];        // function vars, body-block lexicals, loop lexicals
-    bool preserve_loop_scope;   // a module for-let head keeps its lexical boundary
+    bool preserve_loop_scope;   // keep the lexical boundary of a for-let head
     uint32_t region_start;       // body-block lexicals declared here or later are not live
     NameEntry* live[JS_LOOP_LIVE_IN_MAX];
     int count;
@@ -1179,7 +1201,7 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
     AstFuncNode* definition = js_fn_ast_function(function);
     JsScript* script = js_fn_ast_script(function);
     // a named expression's own name is not a script binding of the clone
-    if (definition->node_type != AST_NODE_FUNC && definition->name) {
+    if (definition->node_type == AST_NODE_FUNC_EXPR && definition->name) {
         return "named function expression";
     }
     JsBlockNode* body = (JsBlockNode*)definition->body;
@@ -1197,7 +1219,8 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
     scan.scopes[0] = definition->vars;
     scan.scopes[1] = body->vars;
     scan.scopes[2] = loop->form == LOOP_FORM_FOR_C ? loop->vars : NULL;
-    scan.preserve_loop_scope = script->is_es_module && loop->form == LOOP_FORM_FOR_C &&
+    scan.preserve_loop_scope = (script->is_es_module || definition->node_type == AST_NODE_METHOD) &&
+        loop->form == LOOP_FORM_FOR_C &&
         loop->init && loop->init->node_type == AST_NODE_VAR_STAM &&
         ((JsVariableDeclarationNode*)loop->init)->kind != JS_VAR_VAR;
     scan.region_start = loop->source_span.start_byte;
@@ -1216,16 +1239,18 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
     if (scan.failure) return scan.failure;
 
     uint8_t input_kinds[JS_LOOP_LIVE_IN_MAX];
+    MvpLmdSelection selection = {script, function_id, start};
     for (int i = 0; i < scan.count; i++) {
         NameEntry* entry = scan.live[i];
         JsInterpEnv* env = js_interp_find_binding_env(frame->env, entry);
         Item value = env && entry->slot >= 0 && (uint32_t)entry->slot < env->slot_count
             ? js_interp_env_slot_read(env, (uint32_t)entry->slot, false) : ItemNull;
         input_kinds[i] = js_loop_input_kind(value);
+        if (input_kinds[i] == LMD_TYPE_ARRAY) selection.loop_inputs.arrays |= 1u << i;
+        if (input_kinds[i] == LMD_TYPE_MAP) selection.loop_inputs.views |= 1u << i;
     }
 
     bool strict = (function->flags & JS_FUNC_FLAG_STRICT) != 0;
-    MvpLmdSelection selection = {script, function_id, start};
     StrBuf* text = mvp_lmd_select_satellite(&selection);
     if (!text) return "continuation dependencies";
     strbuf_append_str(text, "(function");
@@ -1283,7 +1308,7 @@ static const char* js_interp_loop_continuation_compile(JsInterpFrame* frame,
         (sizeof(NameEntry*) + sizeof(uint8_t)) * (size_t)(scan.count > 0 ? scan.count : 1));
     if (!live) return "out of memory";
     memcpy(live, scan.live, sizeof(NameEntry*) * (size_t)scan.count);
-    // primitive guards share the continuation's existing live-in allocation.
+    // entry guards share the continuation's existing live-in allocation.
     memcpy(live + scan.count, input_kinds, (size_t)scan.count);
     // Register only after all fallible preparation. A pinned loop owns no handle.
     if (!heap_try_register_gc_root(&function->code->compiled_loop_body.item))
@@ -1303,17 +1328,14 @@ bool js_interp_loop_handoff_try(JsInterpFrame* frame,
         AstLoopControlNode* loop, JsInterpLoopHandoff* handoff,
         JsInterpCompletion* out) {
     FnPromotionCell* cell = handoff->cell;
-    Runtime* policy = js_interp_promotion_policy();
-    if (!policy || *handoff->backedges < policy->js_promotion_backedge_threshold) {
-        return false;
-    }
+    if (*handoff->backedges < handoff->threshold) return false;
     if (cell->loop_state == FN_LOOP_HANDOFF_NONE) {
         const char* why = js_interp_loop_continuation_compile(frame,
             handoff->function, loop, handoff->ordinal, cell);
         if (why) {
             cell->loop_state = FN_LOOP_HANDOFF_PINNED;
-            log_info("js-loop-handoff: pinned loop=%u reason=%s",
-                (unsigned)handoff->ordinal, why);
+            log_info("js-loop-handoff: pinned loop=%u backedges=%u reason=%s",
+                (unsigned)handoff->ordinal, *handoff->backedges, why);
             return false;
         }
     }
@@ -1345,7 +1367,8 @@ bool js_interp_loop_handoff_try(JsInterpFrame* frame,
     result = js_scalar_storage_read(result, false);
     if (!cell->loop_entered) {
         cell->loop_entered = true;
-        log_info("js-loop-handoff: entered loop=%u", (unsigned)handoff->ordinal);
+        log_info("js-loop-handoff: entered loop=%u backedges=%u",
+            (unsigned)handoff->ordinal, *handoff->backedges);
     }
     *out = item_is_error(result) ? js_interp_throw(result)
         : (JsInterpCompletion){JS_INTERP_RETURN, result, NULL, 0};

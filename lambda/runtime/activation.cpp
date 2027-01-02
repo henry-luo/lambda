@@ -14,6 +14,9 @@
 
 #include <pthread.h>
 #include <string.h>
+#if defined(__APPLE__)
+#include <sys/mman.h>
+#endif
 
 // Reservations are virtual and committed on touch. RA-O5 tunes the native
 // size; the segments only need to match what that stack can nest.
@@ -23,9 +26,10 @@
 // Pages every activation touches again near its stack top survive a trim.
 #define ACTIVATION_STACK_KEEP_BYTES (16u * 1024u)
 #define ACTIVATION_POOL_MAX 32
-// bound parked resident pages by the ordinary native-stack budget; batch
-// compaction avoids repeatedly paging a live delegation chain (D6.1.1).
+// first-time parks get one native-stack budget. Allow a bounded working set
+// for stacks that resume from a compact image and yield again (D6.1.1v3).
 #define ACTIVATION_WARM_BUDGET_BYTES LAMBDA_STACK_DEFAULT_BUDGET
+#define ACTIVATION_REUSE_BUDGET_BYTES (4u * ACTIVATION_WARM_BUDGET_BYTES)
 #define ACTIVATION_COMPACT_MAX_BYTES (16u * 1024u)
 #define ACTIVATION_AMBIENT_EXT_BYTES 256
 #define ACTIVATION_AMBIENT_HOOK_MAX 4
@@ -102,6 +106,7 @@ struct Activation {
     Activation* warm_prev;
     Activation* warm_next;
     bool warm;
+    bool restored;
     size_t warm_bytes;
     // Too large to compact; never retried while parked.
     bool pinned;
@@ -131,6 +136,7 @@ typedef struct ActivationThread {
     Activation* warm_head;
     Activation* warm_tail;
     size_t warm_bytes;
+    size_t reused_bytes;
 } ActivationThread;
 
 static __thread ActivationThread activation_thread;
@@ -414,6 +420,7 @@ static void warm_unlink(Activation* activation) {
     activation->warm_prev = activation->warm_next = NULL;
     activation->warm = false;
     thread->warm_bytes -= activation->warm_bytes;
+    if (activation->restored) thread->reused_bytes -= activation->warm_bytes;
     activation->warm_bytes = 0;
 }
 
@@ -431,6 +438,7 @@ static void warm_append(Activation* activation) {
         rounded((activation->ambient.side_root_top - activation->ambient.side_root_base) * sizeof(uint64_t)) +
         rounded((activation->ambient.side_number_top - activation->ambient.side_number_base) * sizeof(uint64_t));
     thread->warm_bytes += activation->warm_bytes;
+    if (activation->restored) thread->reused_bytes += activation->warm_bytes;
 }
 
 // The used extent of each region of a parked activation: the native stack
@@ -503,9 +511,19 @@ static void activation_compact(Activation* activation) {
     activation->image_native_bytes = extent.native_bytes;
     activation->image_root_words = extent.root_words;
     activation->image_number_words = extent.number_words;
+#if defined(__APPLE__)
+    // MADV_FREE_REUSABLE leaves pages resident until pressure. Once all three
+    // live spans are in the image, reset this parked fiber's private pages in
+    // place, preserving its addresses and the guard below low (D6.1.1v3).
+    void* base = (void*)stacks->native.low;
+    size_t usable = stacks->native.high - stacks->native.low + stacks->native.tail_bytes;
+    if (mmap(base, usable, PROT_READ | PROT_WRITE,
+            MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) != MAP_FAILED) return;
+#endif
     // the intervening side-stack pages lie above the saved watermarks and contain no live state.
     size_t span_bytes = extent.native_bytes + (number_bytes ? stacks->root.byte_size + number_bytes : root_bytes);
     discard_span(extent.native_low, span_bytes, false);
+    stacks->discarded = true;
 }
 
 static void activation_restore(Activation* activation) {
@@ -515,19 +533,32 @@ static void activation_restore(Activation* activation) {
     size_t root_bytes = activation->image_root_words * sizeof(uint64_t);
     size_t number_bytes = activation->image_number_words * sizeof(uint64_t);
     uintptr_t native_low = stacks->native.high - activation->image_native_bytes;
-    size_t span_bytes = activation->image_native_bytes + (number_bytes ? stacks->root.byte_size + number_bytes : root_bytes);
-    discard_span(native_low, span_bytes, true);
+    if (stacks->discarded) {
+        size_t span_bytes = activation->image_native_bytes + (number_bytes ? stacks->root.byte_size + number_bytes : root_bytes);
+        discard_span(native_low, span_bytes, true);
+        stacks->discarded = false;
+    }
     activation_copy_native_stack((void*)native_low, image, activation->image_native_bytes);
     memcpy(stacks->root.base, image + activation->image_native_bytes, root_bytes);
     memcpy(stacks->number.base, image + activation->image_native_bytes + root_bytes,
         number_bytes);
     mem_free(image);
     activation->image = NULL;
+    activation->restored = true;
 }
 
-static void activation_trim_parked(size_t budget) {
+static bool parked_over_budget(size_t budget, bool allow_reuse) {
     ActivationThread* thread = &activation_thread;
-    while (thread->warm_head && thread->warm_bytes > budget) {
+    // charge only currently parked, previously restored stacks to the extra
+    // allowance. A collection still trims the whole queue to the low watermark.
+    size_t extra = allow_reuse ? thread->reused_bytes : 0;
+    if (extra > ACTIVATION_REUSE_BUDGET_BYTES) extra = ACTIVATION_REUSE_BUDGET_BYTES;
+    return thread->warm_bytes > budget + extra;
+}
+
+static void activation_trim_parked(bool allow_reuse) {
+    ActivationThread* thread = &activation_thread;
+    while (thread->warm_head && parked_over_budget(ACTIVATION_WARM_BUDGET_BYTES / 2, allow_reuse)) {
         Activation* cold = thread->warm_head;
         warm_unlink(cold);
         activation_compact(cold);
@@ -537,8 +568,8 @@ static void activation_trim_parked(size_t budget) {
 static void activation_note_parked(Activation* activation) {
     if (activation->pinned) return;
     warm_append(activation);
-    if (activation_thread.warm_bytes > ACTIVATION_WARM_BUDGET_BYTES)
-        activation_trim_parked(ACTIVATION_WARM_BUDGET_BYTES / 2);
+    if (parked_over_budget(ACTIVATION_WARM_BUDGET_BYTES, true))
+        activation_trim_parked(true);
 }
 
 // Return to the resumer. The departing activation's state is saved first so a
@@ -832,7 +863,6 @@ extern "C" void activation_destroy(Activation* activation) {
         if (activation->image) {
             mem_free(activation->image);
             activation->image = NULL;
-            activation->stacks->discarded = true;
         }
         strong_unlink(activation);
         stacks_release(activation->stacks);
@@ -869,7 +899,7 @@ extern "C" void activation_trace(const Activation* activation, gc_heap_t* gc) {
 
 extern "C" void activation_gc_visit_roots(gc_heap_t* gc) {
     stacks_trim_pool();
-    activation_trim_parked(ACTIVATION_WARM_BUDGET_BYTES / 2);
+    activation_trim_parked(false);
     ActivationThread* thread = &activation_thread;
     EvalContext* owner = context;
     // The base stack and every activation between it and the running one are

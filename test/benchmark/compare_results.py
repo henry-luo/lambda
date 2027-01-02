@@ -15,6 +15,8 @@ import argparse
 import json
 import math
 
+from generate_memory_report import LABELS, fmt_bytes, memory_engines, memory_rows
+
 SUITE_ORDER = ["r7rs", "awfy", "beng", "kostya", "larceny", "jetstream"]
 SUITE_LABELS = {
     "r7rs": "R7RS", "awfy": "AWFY", "beng": "BENG",
@@ -85,6 +87,31 @@ def fmt_change(old, new):
     return f"{1.0 / f:.2f}x worse"
 
 
+def peak_changes(old, new, engines):
+    """Compare matching workload and launch lanes directly, independent of Node timing."""
+    previous, current = old.get("_metadata", {}), new.get("_metadata", {})
+    before = {(s, n): peaks for s, n, peaks in memory_rows(old)}
+    after = memory_rows(new)
+    for engine in memory_engines(engines):
+        # The historical mir key can mean either source file. Memory-only
+        # runs also select a different Lambda tier than timed runs.
+        if engine.startswith("mir") and any(previous.get(k) != current.get(k)
+                                             for k in ("mode", "typed_variants")):
+            continue
+        if (engine == "lambdajs_e2e" and
+                (previous.get("js_execution_backend") or "auto") !=
+                (current.get("js_execution_backend") or "auto")):
+            continue
+        changes = []
+        for suite, name, peaks in after:
+            prev = before.get((suite, name), {}).get(engine)
+            curr = peaks.get(engine)
+            if prev and curr:
+                changes.append((curr / prev, f"{suite}/{name}", prev, curr))
+        if changes:
+            yield engine, sorted(changes, reverse=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--old", required=True)
@@ -145,6 +172,19 @@ def main():
             "suite_rows": suite_rows,
         })
 
+    memory_summary = []
+    for engine, changes in peak_changes(old, new, engines):
+        ratio = geo_mean([entry[0] for entry in changes])
+        memory_summary.append([LABELS[engine], str(len(changes)), f"{ratio - 1:+.1%}"])
+        print(f"\n{LABELS[engine]} peak RSS change {ratio - 1:+.1%} "
+              f"(geometric mean over {len(changes)} matched rows)")
+        for index, (factor, name, prev, curr) in enumerate(changes):
+            if args.top <= index < len(changes) - args.top:
+                if index == args.top:
+                    print("   ...")
+                continue
+            print(f"{name:<30} {fmt_bytes(prev):>12} -> {fmt_bytes(curr):>12}  {factor - 1:+.1%}")
+
     if args.inject:
         blocks = []
         for c in comparisons:
@@ -153,9 +193,8 @@ def main():
             blocks.append({
                 "title": f"{label} vs {args.old_label}",
                 "notes": [
-                    f"Same host, same Node.js/QuickJS versions, same 3-run median "
-                    f"`__TIMING__` protocol as {args.old_label}. Ratios are "
-                    f"{label}/Node.js deduplicated geometric means; lower is better.",
+                    f"Ratios use deduplicated geometric means of {label}/Node.js "
+                    "execution times. Lower values are faster.",
                 ],
                 "tables": [
                     {
@@ -171,6 +210,15 @@ def main():
                         "rows": c["suite_rows"],
                     },
                 ],
+            })
+        if memory_summary:
+            blocks.append({
+                "title": f"Peak RSS vs {args.old_label}",
+                "tables": [{
+                    "caption": "Geometric mean change in per-workload peak RSS",
+                    "columns": ["Engine", "Matched rows", "Change"],
+                    "rows": memory_summary,
+                }],
             })
         new.setdefault("_metadata", {})["historical_comparisons"] = blocks
         with open(args.new, "w") as f:

@@ -1,0 +1,13 @@
+#usda 1.0
+(
+    defaultPrim = "Office"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+def Xform "Office" {
+    def Xform "Worktop" (prepend references = @./composed.usda@) {
+        over "Renamed" {
+            double size = 8
+        }
+    }
+}

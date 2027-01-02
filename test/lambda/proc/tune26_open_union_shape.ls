@@ -18,6 +18,7 @@ pn main() {
         iteration = iteration + 1
     }
     var rejected = false
-    count({kind: "branch", child: 42}) ^ { rejected = true }
+    // S7.4.4: inspect the diagnostic on the handled value itself.
+    count({kind: "branch", child: 42}) ^ { rejected = contains(^.message, "got int 42") }
     print([total, rejected])
 }

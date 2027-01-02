@@ -80,13 +80,28 @@ fn streams(o) map^ {
           [(c[0],o.v[k]),(c[1]++"Domain",domain),*if (ids==null) [] else [(c[1]++"Indices",ids)]])];
     map(pairs)
 }
+fn features(v) map^ {
+    let runs=u.seq(v.creaseLengths),ids=u.seq(v.creaseIndices),weights=u.seq(v.creaseSharpnesses)
+    let per_chain=len(runs)==len(weights)
+    let corners=u.seq(v.cornerIndices),strength=u.seq(v.cornerSharpnesses)
+    let valid=if (any([for (n in runs) n<2]) or sum(runs)!=len(ids) or
+        (not per_chain and len(weights)!=len(ids)-len(runs)) or len(corners)!=len(strength))
+        raise error("USD: inconsistent subdivision sharpness arrays")
+    let offsets=if (len(runs)>0) [0,*math.cumsum(runs)^] else []
+    let creases=[for (i,count in runs) for (j in 0 to (count-2),let a=offsets[i]+j)
+        [ids[a],ids[a+1],weights[if (per_chain) i else a-i]]];
+    {*:if (len(creases)==0) {} else {creases:creases},
+     *:if (len(corners)==0) {} else {corners:[for (i,k in corners) [k,strength[i]]]},
+     *:if (v.interpolateBoundary==null) {} else {boundary:if (v.interpolateBoundary=="edgeOnly") 'edge'
+        else if (v.interpolateBoundary=="edgeAndCorner") 'corners' else 'none'}}
+}
 pub fn polygon(o,scale) map^ {
     let v=o.v
     let valid=if (o.bindings.points.field.dtype!="point3f[]" or not (v.points is array))
         raise error("USD: expected point3f[] points at "++o.path)
     let scheme=u.fallback(v.subdivisionScheme,"catmullClark");
     {positions:[for (p in v.points) p*scale],faces:faces(v.faceVertexCounts,v.faceVertexIndices)^,
-        *:streams(o)^,*:if (v.holeIndices==null) {} else {holes:v.holeIndices},
+        *:streams(o)^,*:features(v)^,*:if (v.holeIndices==null) {} else {holes:v.holeIndices},
         *:if (v.orientation=="leftHanded") {winding:'left'} else {},
         *:if (scheme=="none") {} else {subdivision:if (scheme=="catmullClark") 'catmull-clark' else symbol(scheme)}}
 }

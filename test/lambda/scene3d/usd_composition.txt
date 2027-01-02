@@ -1,0 +1,5 @@
+[[["/Desk/Tray/C", "/Desk/D", "/Desk/A", "/Desk/Renamed"], 5, true, "Sphere", "strong", 3, 7], [["/Desk/Tray/C", "/Desk/D", "/Desk/A", "/Desk/Renamed"], 5, true, "Sphere", "strong", 3, 7]]
+["Cube", true]
+[["/Office/Worktop/Tray/C", "/Office/Worktop/D", "/Office/Worktop/A", "/Office/Worktop/Renamed"], 8, "invisible"]
+"parts/grid.png"
+["/Desk/Tray/C", "/Desk/A", "/Desk/D"]

@@ -313,6 +313,13 @@ static Item js_interp_instantiate(JsInterpFrame* frame, Rooted<JsInterpEnv*>& ow
     status = js_interp_initialize_body_vars(variables, env);
     if (item_is_error(status)) return status;
     frame->env = owner.get();
+    // D8.4.3: keep dynamic, hosted and split parameter environments on ResolveBinding.
+    if (!separate && !elide && !suspended && frame->env == env &&
+            js_interp_host->ordinary_execution && !js_with_depth_active() &&
+            !frame->script->is_eval_script && !frame->script->dynamic_source &&
+            !frame->script->eval_caller_script && !env->source_module &&
+            env->binding_role == JS_INTERP_ENV_ORDINARY)
+        frame->ordinary_scope = definition->vars;
     JsInterpCompletion initialized = js_interp_initialize_function_declarations(frame, definition->vars);
     if (initialized.kind != JS_INTERP_NORMAL) return initialized.value;
     return body ? js_interp_initialize_scope(frame, body->vars).value : make_js_undefined();

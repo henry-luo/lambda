@@ -41,6 +41,7 @@ LmdFunction* function(MvpLmdProgram* p, AstNode* ast);
 bool named(String* s, const char* name);
 String* property_spelling(AstNode* key, bool computed);
 String* member_spelling(AstFieldNode* member);
+int math_operation_id(String* key);
 int math_operation(MvpLmdProgram* p, AstCallNode* call);
 MvpLmdClass* class_plan(MvpLmdProgram* p, AstClassNode* ast, LmdBinding* name = NULL);
 LmdBinding* private_binding(MvpLmdProgram* p, AstNode* site, String* name,

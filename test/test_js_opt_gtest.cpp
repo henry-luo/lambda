@@ -1693,10 +1693,18 @@ class Counter {
         for (let i = 0; i < 2; i++) total += this.sum(n - 1);
         return total;
     }
+    branch(n) {
+        if (n < 2) return this.value;
+        let total = 0;
+        for (let i = 0; i < 2; i++) total += this.branch(n - 1) + this.branch(n - 2);
+        return total;
+    }
 }
 const a = new Counter(2), b = new Counter(7);
 if (a.sum(3) !== 16 || a.value !== 2 || b.sum(2) !== 28 || b.value !== 7)
     throw new Error('recursive method receiver or local snapshot');
+if (a.branch(4) !== 56 || b.branch(3) !== 70)
+    throw new Error('branching method receiver or recursive result');
 console.log('OPT_OK');
 )JS"},
     {"NonrecursiveEarlyReturnKeepsCall", "mvp_nonrecursive_early_return", R"JS(

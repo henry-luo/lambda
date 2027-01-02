@@ -11,6 +11,13 @@ import run_benchmarks as registry
 import verify_julia_suite as micro_verifier
 
 class NativeRunnerTests(unittest.TestCase):
+    def test_macos_java_launcher_requires_a_runtime(self):
+        for status in (1, 0):
+            launcher = '/usr/bin/java'
+            with patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], status)):
+                path = native.macos_java_tool.__wrapped__(launcher)
+            self.assertEqual(path, launcher if status == 0 else None)
+
     def test_registered_coverage(self):
         entries = native.contract.benchmark_entries(True)
         self.assertEqual(78, len(entries))

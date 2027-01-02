@@ -9588,7 +9588,22 @@ TEST_F(Scene3dTest, BloomUsesUnclippedRadianceKeepsZeroIdentityAndRetainsTargets
     EXPECT_NE(strstr(scene3d_diagnostic(root),"opaque viewport"),nullptr);
 }
 
+TEST_F(Scene3dTest, LegacyShaderSourceCannotOptInThroughSceneAttributes) {
+    attr(root,"trustedShaders","true");
+    DomElement* material=mesh()->last_child->as_element();
+    attr(material,"type","shader");
+    attr(material,"vertex","void main(){gl_Position=vec4(position,1.0);}");
+    attr(material,"fragment","void main(){fragment_color=vec4(1.0);}");
+    for (auto kind : {DOM_PAGE_KIND_UNKNOWN, DOM_PAGE_KIND_GENERATED, DOM_PAGE_KIND_HTML}) {
+        doc.page_kind=kind;
+        mutated();
+        EXPECT_EQ(scene3d_snapshot(root,&ui,128,128,1),nullptr);
+        EXPECT_NE(strstr(scene3d_diagnostic(root),"shader source execution is disabled"),nullptr);
+    }
+}
+
 TEST_F(Scene3dTest, FxaaSmoothsShaderEdgesWithoutChangingFlatRegions) {
+    doc.page_kind = DOM_PAGE_KIND_LAMBDA_SCRIPT;
     attr(camera,"type","orthographic");attr(camera,"view_height","2");attr(root,"background","#000000");
     DomElement* plane=mesh();attr(plane->first_child->as_element(),"size","4 4 1");
     DomElement* material=plane->last_child->as_element();attr(material,"type","shader");
@@ -9605,6 +9620,7 @@ TEST_F(Scene3dTest, FxaaSmoothsShaderEdgesWithoutChangingFlatRegions) {
 }
 
 TEST_F(Scene3dTest, CustomColorPassesRespectDomainsCacheProgramsAndReleaseTheirResources) {
+    doc.page_kind = DOM_PAGE_KIND_LAMBDA_SCRIPT;
     attr(root,"background","#000000");mesh();
     DomElement* chain=element("postprocessing",root),*linear=element("effect",chain),*display=element("effect",chain);
     attr(linear,"type","shader");attr(linear,"fragment","void main(){fragment_color=texture(color_input,gl_FragCoord.xy/resolution).bgra;}");
@@ -9955,6 +9971,7 @@ TEST_F(Scene3dTest, OcclusionAndNormalMapsUseTheirOwnCoordinatesAndMirroredFrame
 }
 
 TEST_F(Scene3dTest, VertexAlphaCombinesWithFactorsBeforeMaskingAndKeepsOpaqueMode) {
+    doc.page_kind = DOM_PAGE_KIND_LAMBDA_SCRIPT;
     attr(camera,"type","orthographic");attr(camera,"view_height","2");
     DomElement* plane=buffer_quad(),*g=plane->first_child->as_element(),*m=plane->last_child->as_element();
     attr(g,"colors","1 0 0 .5 1 0 0 .5 1 0 0 .5 1 0 0 .5");pixel(snapshot(),64,64,128,0,0,128);
@@ -10359,6 +10376,7 @@ TEST_F(Scene3dTest, WideMorphWeightsUpdateShadowCasters) {
 }
 
 TEST_F(Scene3dTest, DeformedAndShaderGeometryUsesAuthoredEnvelopesOrStaysUnculled) {
+    doc.page_kind = DOM_PAGE_KIND_LAMBDA_SCRIPT;
     attr(camera,"type","orthographic");attr(camera,"view_height","4");
     DomElement* object=drawable("mesh","-1 -1 0 1 -1 0 0 1 0"),*g=object->first_child->as_element(),*m=object->last_child->as_element();
     attr(object,"position","10 0 0");attr(object,"morph-weights","1");attr(g,"morph-positions","-10 0 0 -10 0 0 -10 0 0");

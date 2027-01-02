@@ -11,7 +11,7 @@ import run_c2mir_benchmarks as c2mir
 import run_go_benchmarks as go
 import run_julia_benchmarks as julia
 import verify_julia_suite as verifier
-from js_benchmark_manifest import build_workloads, TUNE14_V1_PROFILE
+from js_benchmark_manifest import build_workloads, MVP_LMD_V1_PROFILE
 
 
 class JuliaMicroSuiteTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class JuliaMicroSuiteTests(unittest.TestCase):
 
     def test_manifest_and_all_language_entries(self):
         expected = json.loads((verifier.SUITE / "expected.json").read_text())
-        entries = registry.build_benchmark_list(["julia"], [], include_text=False)
+        entries = registry.build_benchmark_list(["julia"], [])
         self.assertEqual(set(expected), {entry["name"] for entry in entries})
         for name, _, ls_path, js_path, py_path in registry.JULIA_MICRO:
             with self.subTest(name=name):
@@ -37,22 +37,32 @@ class JuliaMicroSuiteTests(unittest.TestCase):
                     self.assertTrue((verifier.SUITE / f"{name}{suffix}.ls").is_file())
 
     def test_typed_and_untyped_algorithms_are_identical(self):
-        typed = (verifier.SUITE / "micro_common2.ls").read_text()
-        stripped = re.sub(r": (?:int|float|string|bool)(?:\[\])?", "", typed)
-        stripped = re.sub(r"\) (?:int|float|string|bool)(?:\[\])? \{", ") {", stripped)
-        self.assertEqual(stripped.replace("Shared typed scalar", "Shared untyped scalar"),
-                         (verifier.SUITE / "micro_common.ls").read_text())
+        def workload(filename):
+            # Compare the successful workload. The ports differ in declaration
+            # contracts and where they propagate errors (S7.6.3v3).
+            text = (verifier.SUITE / filename).read_text()
+            contract = r"(?:int|float|string|bool|any)(?:\[\])?\^?"
+            text = re.sub(r": " + contract + r"(?=[, )])", "", text)
+            text = re.sub(r"\) " + contract + r" \{", ") {", text)
+            text = re.sub(r"^(?:fn|pn) ", "def ", text, flags=re.M)
+            text = re.sub(r"if \(\((.+)\)\^\) \{", r"if (\1) {", text)
+            text = re.sub(r" = \((if .+)\)\^$", r" = \1", text, flags=re.M)
+            text = re.sub(r"\)\^$", ")", text, flags=re.M)
+            return text.replace("Shared typed scalar", "Shared untyped scalar")
+
+        self.assertEqual(workload("micro_common2.ls"), workload("micro_common.ls"))
 
     def test_shared_js_bundle_preserves_workload(self):
         common = (verifier.SUITE / "micro_common.js").read_text()
+        expected = {"julia/" + name: common + f'runJuliaMicro("{name}");\n' for name in verifier.NAMES}
         for name in verifier.NAMES:
             path = verifier.SUITE / f"{name}.js"
             expanded = Path(registry.expand_benchmark_js(str(path))).read_text()
-            self.assertEqual(common + f'runJuliaMicro("{name}");\n', expanded)
-        rows = registry.build_benchmark_list(["julia"], [], include_text=False)
-        frozen = build_workloads(vars(registry), rows, TUNE14_V1_PROFILE)
-        for workload in frozen:
-            self.assertTrue(Path(workload["source"]).read_text().startswith(common))
+            self.assertEqual(expected["julia/" + name], expanded)
+        # Tune14's frozen list predates Julia. Exercise the current population.
+        rows = registry.build_benchmark_list(["julia"], [])
+        workloads = build_workloads(vars(registry), rows, MVP_LMD_V1_PROFILE)
+        self.assertEqual({w["id"]: Path(w["source"]).read_text() for w in workloads}, expected)
 
     @unittest.skipUnless(shutil.which(registry.QJS_EXE), "QuickJS is not installed")
     def test_quickjs_synchronous_output_adapter_writes_and_reports_errors(self):

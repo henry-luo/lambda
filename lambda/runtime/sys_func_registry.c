@@ -66,6 +66,13 @@ extern Type TYPE_ARRAY;
 
 // aliased function declarations (actual names differ from JIT import names)
 extern Symbol* fn_symbol(Item item);     // JIT name: fn_symbol1
+extern Item lambda_split_spans(Item, Item);
+extern Item lambda_span_field(Item, Item, Item, int64_t);
+extern Item lambda_span_len(Item, Item);
+extern Item lambda_span_compare(Item, Item, Item, int64_t);
+extern Item lambda_span_find(Item, Item, Item);
+extern Item lambda_span_slice(Item, Item, Item, Item);
+extern Item lambda_span_int(Item, Item);
 extern Item fn_split(Item str, Item sep); // JIT name: fn_split2
 extern Item fn_replace(Item str, Item old_str, Item new_str); // JIT name: fn_replace3
 extern Item fn_replace4(Item str, Item old_str, Item new_str, Item options);
@@ -441,6 +448,28 @@ SysFuncInfo sys_func_defs[] = {
 
     {SYSFUNC_BINARY_DECODE, "binary_decode", 2, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
      C_RET_ITEM, NULL, "fn_binary_decode", FPTR(fn_binary_decode), NULL, NULL, false, 0,
+     false, NULL, true},
+
+    {SYSFUNC_BINARY_DECODE_AT, "binary_decode_at", 3, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_decode_at", FPTR(fn_binary_decode_at), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_ENCODE, "binary_encode", 2, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_encode", FPTR(fn_binary_encode), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_SIZE, "binary_size", 2, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_size", FPTR(fn_binary_size), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_BYTES, "binary_bytes", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_bytes", FPTR(fn_binary_bytes), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_ASSEMBLE, "binary_assemble", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_assemble", FPTR(fn_binary_assemble), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_USDC_PACK, "usdc_pack", 2, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_usdc_pack", FPTR(fn_usdc_pack), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_USDC_UNPACK, "usdc_unpack", 1, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_usdc_unpack", FPTR(fn_usdc_unpack), NULL, NULL, false, 0,
      false, NULL, true},
 
     {SYSFUNC_NUMBER, "number", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, false,
@@ -1916,6 +1945,7 @@ JitImport jit_runtime_imports[] = {
     {"seq_spread_item", FPTR(seq_spread_item)},
     {"array_end", FPTR(array_end)},
     {"array_end_flat", FPTR(array_end_flat)},
+    {"array_end_pointers", FPTR(array_end_pointers)},
     // These addresses must leave the symbol table with the disabled PDF backend.
 #ifndef LAMBDA_NO_PDF
     {"pdf_parse_content_stream", FPTR(pdf_parse_content_stream)},
@@ -2093,6 +2123,13 @@ JitImport jit_runtime_imports[] = {
      {JIT_EFFECT_MAY_GC, JIT_REENTRY_UNKNOWN, JIT_VALUE_BOXED_ITEM, 0,
       JIT_IMPORT_RESULT_SCALAR_STABLE}},
     // split dispatches native arrays, text and RE2 patterns without guest callbacks.
+    {"lambda_split_spans", FPTR(lambda_split_spans), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_field", FPTR(lambda_span_field), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_len", FPTR(lambda_span_len), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_compare", FPTR(lambda_span_compare), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_find", FPTR(lambda_span_find), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_slice", FPTR(lambda_span_slice), JIT_IMPORT_STABLE_ITEM},
+    {"lambda_span_int", FPTR(lambda_span_int), JIT_IMPORT_STABLE_ITEM},
     {"fn_split2", FPTR(fn_split),
      {JIT_EFFECT_MAY_GC, JIT_REENTRY_NO, JIT_VALUE_BOXED_ITEM, 0,
       JIT_IMPORT_RESULT_SCALAR_STABLE}},
@@ -2500,6 +2537,7 @@ JitImport jit_runtime_imports[] = {
     // String operations (non-sys-func entries)
     // ========================================================================
     {"fn_strcat", FPTR(fn_strcat)},
+    {"fn_strcat_chr", FPTR(fn_strcat_chr)},
     {"fn_strcat3", FPTR(fn_strcat3)},
     {"fn_strcat4", FPTR(fn_strcat4)},
     {"fn_strcat5", FPTR(fn_strcat5)},
@@ -4166,7 +4204,7 @@ const char* const* sys_func_option_names(SysFunc fn, int* options_arg_index) {
     static const char* const disk_read_options[] = {"state", "token", "block_bytes", "max_bytes", "offset", "length", NULL};
     static const char* const hash_stream_options[] = {"state", "size", NULL};
     static const char* const disk_write_options[] = {"state", "expected", "size", "hash", NULL};
-    static const char* const physics_options[] = {"steps", "sample_every", "bodies", "commands", NULL};
+    static const char* const physics_options[] = {"steps", "sample_every", "bodies", "commands", "solver", "dynamics", "effort", "desired", "external", NULL};
     static const char* const mail_open_options[] = {"user", "password", "token", "pin", "timeout", "tls", NULL};
     static const char* const mail_command_options[] = {"to", NULL};
     static const char* const mail_send_options[] = {"user", "password", "token", "pin", "timeout", "tls",

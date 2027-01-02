@@ -372,6 +372,16 @@ static void js_ast_plan_activation(AstFuncNode* function) {
 bool js_ast_publish_extension_facts(AstNode* node, struct AstIndex* index) {
     if (!node || !index) return true;
     switch (node->node_type) {
+    case AST_NODE_IDENT: {
+        // publish the name exclusion once. The environment still owns its live slot.
+        NameEntry* entry = ((JsIdentifierNode*)node)->entry;
+        if (entry && entry->name && !entry->js_plain_name) {
+            String* name = entry->name;
+            entry->js_plain_name = !(name->len == 4 && !memcmp(name->chars, "this", 4)) &&
+                !(name->len == 9 && !memcmp(name->chars, "arguments", 9));
+        }
+        return true;
+    }
     case AST_NODE_FUNC: case AST_NODE_FUNC_EXPR:
         js_ast_plan_activation((AstFuncNode*)node); return true;
     case AST_NODE_IF_EXPR: {

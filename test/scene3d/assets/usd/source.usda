@@ -1,0 +1,41 @@
+#usda 1.0
+(
+    defaultPrim = "Model"
+    upAxis = "Y"
+    metersPerUnit = 1
+)
+def Xform "Model" (
+    customData = {
+        dictionary settings = {
+            int x = 3
+            string label = "weak"
+        }
+    }
+    variants = { string model = "simple" }
+    prepend variantSets = "model"
+) {
+    rel parts = [</Model/A>, </Model/B>, </Model/C>, </Model/D>]
+    rel priority = [</Model/A>, </Model/B>, </Model/C>, </Model/D>]
+    def Cube "A" {}
+    def Cube "B" {}
+    def Cube "C" {}
+    def Cube "D" {}
+    variantSet "model" = {
+        "simple" {
+            def Cube "Default" {}
+        }
+        "detailed" (
+            variants = { string finish = "matte" }
+            prepend variantSets = "finish"
+        ) {
+            variantSet "finish" = {
+                "matte" {
+                    def Sphere "Matte" {}
+                }
+                "gloss" {
+                    def Sphere "Gloss" {}
+                }
+            }
+        }
+    }
+}

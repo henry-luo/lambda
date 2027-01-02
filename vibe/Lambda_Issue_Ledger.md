@@ -17,6 +17,109 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## LambdaJS jq peak memory and mixed query timing — 2027-01-02
+
+**Resolved.** Shared generator shapes
+(D3.4.3), bounded emission in large dynamic loops (D8.4.2) and returning
+saved stack pages on macOS (D6.1.1v3) reduced the four-query geometric
+mean peak by 87.8% in AUTO and 71.9% in MIR after the follow-up. All
+eight checksums passed. Reclaiming the same stacks on every trip through
+a deep generator chain had raised `jq_mix` execution time. A bounded
+allowance for restored stacks that yield again cut AUTO from 210.11 to
+129.49 s and MIR from 156.87 to 119.12 s. Collection still trims to
+the original low watermark (D6.1.1v3).
+See the [measurements and diagnosis](impl/Lambda_Benchmark_Result56_JS_Analysis.md#jq-peak-memory-follow-up).
+
+## LambdaJS Triangl memory and Havlak calls after P21–P25 — 2027-01-02
+
+**Triangl resolved** under D6.3.1 and D8.4.5. P21–P25 increased peak
+RSS from 105.2 to 127.9 MiB. The loop compiler emitted generic access
+paths for every unknown receiver. Rechecking array and typed-array inputs
+at handoff cut the continuation from 24,364 to 10,775 MIR instructions.
+Five paired releases measured 128.59 → 49.52 MiB and 15.8% lower execution
+time with identical output. See the [memory follow-up](impl/Lambda_Benchmark_Result56_JS_Analysis.md#triangl-peak-memory-follow-up).
+
+Havlak improved by only 1.8% over two AUTO pairs. There were 1.69 million
+outbound host calls from interpreter call expressions and 22,137 interpreted
+calls to the eight rejected arrows in a separate diagnostic. Measure the cost
+of those transitions before widening the closed admission proof.
+The jq_records generator changes reduced GC cycles from 249 to 210, with
+3.3% lower wall time in one pair. Check delegation and suspension costs on
+jq_tree before attributing a suite-wide benefit (D6.1.1v3).
+See [the P21–P25 results](impl/Lambda_Benchmark_Result56_JS_Analysis.md#release-measurements).
+
+## Untyped Prettier AST JIT after P16–P20 — 2027-01-02
+
+Open performance investigation under D8.3.1v3. Relative to `ac07cea83`,
+untyped Prettier AST took 1.8% longer in eager JIT over 20 release pairs
+and 2.4% longer over ten pairs after the builder correction. The first
+comparison had identical profiled JIT MIR after address normalization,
+helper counts and copy counters. Check native samples and repeat across
+independent builds before attributing the difference to a compiler rule.
+See [the measurements](impl/Lambda_Benchmark_Result56_Untyped_Analysis.md#controls-and-validation).
+
+## Repeated-subtraction shortcut accepted multiple writes and a changing divisor — fixed 2027-01-02
+
+Resolved under S4.1.1–S4.1.2, S4.4.2, D4.3.1 and D8.3.1v3.
+On Darwin arm64 release `ac07cea83`, the interpreter and default AUTO
+both returned `[1, 1]` for the [two small loops](impl/Lambda_Benchmark_Result56_Untyped_Analysis.md#integer-loop-reproducer).
+Eager JIT returned the expected `[-2, 3]`. The interpreter now checks for
+one subtraction, a positive invariant step and an independent optional
+accumulator before committing either slot. The general linear executor
+also sends repeated writes and reads of earlier updates to the sequential
+path. The [regression fixture](../test/lambda/proc/guarded_integer_loops.ls)
+agrees across T0, AUTO and eager JIT.
+
+## Result56 untyped jq BF timing after P6–P10 — 2027-01-01
+
+Open performance investigation under D8.3.1v3. The untyped jq BF JIT
+workload rose from 121.85 to 123.26 ms (+1.2%) on Darwin arm64 in a
+16-pair repeat against P5. P10 lost 15 pairs. The checksum, address-normalized
+MIR, helper counts and COW profile matched. The cause is unknown.
+See the [release comparison and controls](impl/Lambda_Benchmark_Result56_Prettier_Jq.md#residual-differences).
+
+<a id="result56-hashmap-js-regressions"></a>
+
+## Result56 Hashmap and forced-MIR JS timing regressions — 2027-01-01
+
+Hashmap resolved under S9.1.3v4 and D8.3.1v3. JavaScript first-call cost
+remains open under D8.4.2. On release runtime
+`b23d77fc0002746859e7e098c9decba4d9d882c9`, the unchanged Hashmap workload
+grows from v55's 12.374 ms to 4,962.590 ms in typed JIT (401.1x), and from
+44.250 ms to 4,784.770 ms untyped (108.1x). Both Lambda source hashes match
+the identities stored with v55's tuned cells. All three samples have disjoint
+old/new ranges. Default end-to-end Hashmap also regresses 24–30x.
+
+The LambdaJS forced-MIR workload metric grows 2.59x over 71 matched v55 rows;
+Queens grows from 0.474 ms to 265.467 ms with a byte-identical bundle.
+Default LambdaJS end-to-end timing improves overall.
+
+The follow-up isolated 90,000 unnecessary copies of the numeric array in
+typed Hashmap. Direct Lambda procedure calls now exclude admitted scalar
+arguments from the container alias mask. The new
+`mir_mvp_scalar_place` case checks this alongside the `var_place_alias`
+snapshot oracle on all tiers. Paired medians against the archived release
+fell to 10.89 ms typed and 40.59 ms untyped.
+
+The first Queens invocation includes lazy native generation. Repeated
+calls in the same v56 process take 0.4–0.6 ms. Bounding guarded method
+expansion and first-call optimization reduced the paired cold workload
+median from 250.60 to 61.35 ms.
+
+The [second follow-up](impl/Lambda_Benchmark_Result56_Analysis.md#matrix-startup-richards-and-lambdajs-first-use)
+closed the untyped matrix startup regression under D8.2.6. Across nine
+runs the previous patch took 110.73 ms wall time, the final patch 93.24 ms
+and archived v56 94.13 ms. Keeping small record mutators specialized brought
+Richards to 226.72 ms untyped and 83.92 ms typed under forced JIT. Limiting
+branching recursive method expansion and applying the cold optimization
+policy to private class units brought forced-MIR Queens to 31.30 ms.
+First-use generation still dominates its 0.406 ms repeated workload.
+
+Reproduce the Hashmap JIT case with `LAMBDA_EXEC_BACKEND=jit ./lambda.exe run
+test/benchmark/jetstream/hashmap2.ls`. Full timing ranges, controls and source
+checks are in the [Result56 analysis](impl/Lambda_Benchmark_Result56_Analysis.md),
+with raw samples in [v56 JSON](../test/benchmark/benchmark_results_v56.json).
+
 <a id="viewer-mir-retention"></a>
 
 - [Published worker images retain complete MIR contexts](<Lambda_Issue_Ledger (fixed).md#viewer-mir-retention>).

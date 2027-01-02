@@ -75,6 +75,12 @@ Item mvp_lmd_import_host_property(MvpLmdProgram*, Item owner, Item key,
     const JsPropertyDescriptor*);
 Item mvp_lmd_dynamic_global_this(MvpLmdProgram*, bool required = true);
 
+// D8.4.5: the interpreter rechecks each selected carrier on every loop entry.
+struct JsLoopInputKinds {
+    uint32_t arrays;
+    uint32_t views;
+};
+
 struct MvpLmdSelection {
     JsScript* script;
     uint32_t function_id;
@@ -82,6 +88,7 @@ struct MvpLmdSelection {
     uint32_t functions = 0;
     uint32_t references = 0;
     bool numeric_recursion = false;
+    JsLoopInputKinds loop_inputs = {};
 };
 StrBuf* mvp_lmd_select_satellite(MvpLmdSelection*);
 Item mvp_lmd_compile_satellite(Runtime*, const MvpLmdSelection&, StrBuf* source);

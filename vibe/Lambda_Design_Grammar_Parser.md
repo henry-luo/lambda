@@ -608,6 +608,11 @@ error field; the message carries its line/column, while packages can attach
 byte spans to their semantic diagnostics. See the diff package's
 [implementation record](impl/Lambda_Impl_Diff.md) for the motivating fixtures.
 
+S11.5.8 and D4.4.4 define [byte grammar output](Lambda_Design_Binary_Output.md#5-output-from-byte-grammars).
+The [emitter](../lambda/runtime/grammar_output.cpp) uses labeled GM14
+productions and verifies the result with the original parser. Output
+restrictions leave input grammar admission unchanged.
+
 ## 8. Errors (GM12)
 
 A failed parse returns an error (S7.4's error channel) carrying the

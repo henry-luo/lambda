@@ -1,0 +1,111 @@
+// P13–P15. generate_prettier_variant.py supplies the original AST printer,
+// fixture, timing loop and checksum from prettier_ast2.ls.
+$kinds
+
+type Doc = {kind: int, text: string, parts: Doc[], first: Doc?, second: Doc?,
+    threshold: int, width: int}
+
+$settings
+
+fn doc_leaf(kind: int, width: int) Doc =>
+    {kind: kind, text: "", parts: no_parts, first: null, second: null,
+     threshold: large_length, width: width}
+
+let line_doc: Doc = doc_leaf(DOC_LINE, 1)
+let softline_doc: Doc = doc_leaf(DOC_SOFTLINE, 0)
+let hardline_doc: Doc = doc_leaf(DOC_HARDLINE, large_length)
+
+fn text_doc(value: any) Doc^ => text_leaf(string(value))
+
+fn text_leaf(chars: string) Doc =>
+    {kind: DOC_TEXT, text: chars, parts: no_parts, first: null, second: null,
+     threshold: large_length, width: len(chars)}
+
+// saturate before adding. A hard line makes the whole group unflattenable.
+fn parts_width(parts: Doc[], index: int, size: int, acc: int) int^ {
+    if (index >= size) acc
+    else {
+        let child = parts[index].width
+        if (child >= large_length - acc) large_length
+        else parts_width(parts, index + 1, size, acc + child)
+    }
+}
+
+fn concat_docs(parts: Doc[]) Doc^ =>
+    {kind: DOC_CONCAT, text: "", parts: parts, first: null, second: null,
+     threshold: large_length, width: parts_width(parts, 0, len(parts), 0)}
+
+fn indent_doc(contents: Doc) Doc =>
+    {kind: DOC_INDENT, text: "", parts: no_parts, first: contents, second: null,
+     threshold: large_length, width: contents.width}
+
+fn group_doc(contents: Doc, break_threshold: int = large_length) Doc =>
+    {kind: DOC_GROUP, text: "", parts: no_parts, first: contents, second: null,
+     threshold: break_threshold, width: contents.width}
+
+fn if_break_doc(broken: Doc, flat: Doc = text_doc("")^) Doc^ =>
+    {kind: DOC_IF_BREAK, text: "", parts: no_parts, first: broken, second: flat,
+     threshold: large_length, width: flat.width}
+
+// defer the traversal until the separator is known. The printer passes a
+// view of the input nodes, so only the final typed child array is built.
+type Children = {nodes: array, statements: bool}
+fn print_nodes(nodes: array) Children => {nodes: nodes, statements: false}
+fn print_statements(nodes: array) Children => {nodes: nodes, statements: true}
+
+fn join_docs(separator: Doc, children: Children) Doc^ {
+    concat_docs([for (i, node in children.nodes) {
+        let child = if (children.statements) print_statement(node) else print_node(node)
+        if (i == 0) child else (separator, child)
+    }])
+}
+
+$indent
+
+// the root owns the only output. Nested calls return the new column and
+// propagate errors before the caller can observe a partially rendered string.
+pn render_into(doc: Doc?, col: int, level: int, flat: bool, var out: string) int^ {
+    if (doc == null) { return col }
+    let kind = doc.kind
+    if (kind == DOC_TEXT) {
+        out = out ++ doc.text
+        return col + doc.width
+    }
+    if (kind == DOC_CONCAT) {
+        var at_col: int = col
+        var i: int = 0
+        let parts = doc.parts
+        while (i < len(parts)) {
+            at_col = render_into(parts[i], at_col, level, flat, out)^
+            i = i + 1
+        }
+        return at_col
+    }
+    if (kind == DOC_INDENT) {
+        return render_into(doc.first, col, level + 1, flat, out)
+    }
+    if (kind == DOC_GROUP) {
+        let next_flat = flat or (doc.threshold >= doc.width and doc.width <= print_width - col)
+        return render_into(doc.first, col, level, next_flat, out)
+    }
+    if (kind == DOC_IF_BREAK) {
+        return render_into(if (flat) doc.second else doc.first, col, level, flat, out)
+    }
+    if (flat and kind == DOC_LINE) {
+        out = out ++ " "
+        return col + 1
+    }
+    if (flat and kind == DOC_SOFTLINE) { return col }
+    out = out ++ ("\n" ++ indent_string(level))
+    return level * 2
+}
+
+pn render_doc_root(doc: Doc) string^ {
+    var out: string = ""
+    let last_col = render_into(doc, 0, 0, false, out)^
+    return out
+}
+
+$literals
+
+$printer

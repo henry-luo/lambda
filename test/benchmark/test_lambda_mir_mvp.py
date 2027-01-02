@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the MVP's admission, ownership, error and emission checks."""
+import csv
 import os
 import json
 from pathlib import Path
@@ -37,8 +38,13 @@ MIR_EMISSION_METHODS = (
     'test_propagation_outcomes',
     'test_propagated_inferred_call',
     'test_string_outcome_appends',
+    'test_string_outputs',
     'test_owned_string_append_transfers',
     'test_unused_array_binders',
+    'test_typed_hot_paths',
+    'test_text_queries',
+    'test_promoted_tail_group',
+    'test_prettier_formatter',
     'test_recursive_union_constructors',
     'test_projected_scalar_hints',
     'test_logical_carriers_and_closed_outcomes',
@@ -89,6 +95,7 @@ MIR_EMISSION_METHODS = (
     'test_native_success_consumers',
     'test_float_constants_precede_loop',
     'test_pure_scalar_index_calls',
+    'test_scalar_place_borrow',
 )
 
 class LambdaMirMvpTests(unittest.TestCase):
@@ -145,6 +152,22 @@ class LambdaMirMvpTests(unittest.TestCase):
             "COW_EXEC_PROFILE_OUT": str(Path(self.scratch.name) / "scalar-keys.tsv"),
         })
         self.assertNotIn("cow_capture_value", body)
+
+    def test_scalar_place_borrow(self):
+        source = ROOT / "test/lambda/mvp/mir_mvp_scalar_place.ls"
+        for tier in ("interp", "jit", "auto"):
+            with self.subTest(tier=tier):
+                profile = Path(self.scratch.name) / f"scalar-place-{tier}.tsv"
+                self.check_golden(source, {"LAMBDA_EXEC_BACKEND": tier, "COW_EXEC_PROFILE": "1",
+                                           "COW_EXEC_PROFILE_OUT": str(profile)})
+                # The profiler omits inactive types and ends with two-column totals.
+                counters = csv.DictReader(profile.read_text().splitlines(), delimiter="\t")
+                self.assertIn("shared_copies", counters.fieldnames)
+                for row in counters:
+                    if row["shared_copies"] is not None:
+                        self.assertEqual(row["shared_copies"], "0", row)
+                self.check_golden(ROOT / "test/lambda/proc/var_place_alias.ls",
+                                  {"LAMBDA_EXEC_BACKEND": tier})
 
     def test_logical_carriers_and_closed_outcomes(self):
         self.check_gc_fixtures((ROOT / "test/lambda/mvp/mir_mvp_logical_carriers.ls",))
@@ -901,6 +924,26 @@ class LambdaMirMvpTests(unittest.TestCase):
         self.assertIn("\tcall\tfn_strcat", body)
         self.assertIn("\tcall\tfn_join", body)
 
+    def string_profile(self, source, tier, **options):
+        profile = Path(self.scratch.name) / f"{source.stem}-{tier}.tsv"
+        self.check_golden(source, {**options, "LAMBDA_EXEC_BACKEND": tier, "COW_EXEC_PROFILE": "1",
+                          "COW_EXEC_PROFILE_OUT": str(profile)})
+        rows = csv.reader(profile.read_text().splitlines(), delimiter="\t")
+        return {row[0]: int(row[1]) for row in rows if row and row[0].startswith("string_")}
+
+    def test_string_outputs(self):
+        source = ROOT / "test/lambda/mvp/mir_mvp_string_outputs.ls"
+        self.check_tier_gc_matrix(source)
+        # Both the recursive tree (256 leaves) and the 128 separate calls
+        # must reuse the buffer between snapshots.
+        for tier in ("interp", "jit", "auto"):
+            counts = self.string_profile(source, tier, LAMBDA_SATELLITE_SYNC="1", LAMBDA_FUNC_JIT_THRESHOLD="4")
+            self.assertGreater(counts["string_inplace_appends"], 350, tier)
+        # Promote the writer inside its recursion while its caller stays in T0.
+        for mode in GC_MODES:
+            self.check_golden(source, {**mode, "LAMBDA_EXEC_BACKEND": "auto",
+                              "LAMBDA_SATELLITE_SYNC": "1", "LAMBDA_FUNC_JIT_THRESHOLD": "4"})
+
     def test_unused_array_binders(self):
         source = ROOT / "test/lambda/mvp/mir_mvp_unused_array_binders.ls"
         for mode in GC_MODES:
@@ -910,6 +953,112 @@ class LambdaMirMvpTests(unittest.TestCase):
         self.assertNotIn("lambda_type_check_env_status", body)
         self.assertIn("lambda_type_check_env_status", self.function_mir(source, "observed"))
         self.assertIn("lambda_type_check_env_status", self.function_mir(source, "repeated"))
+        for tier in ("interp", "auto"):
+            self.check_golden(source, {"LAMBDA_EXEC_BACKEND": tier, "LAMBDA_SATELLITE_SYNC": "1",
+                                       "LAMBDA_FUNC_JIT_THRESHOLD": "1", "LAMBDA_DISABLE_MIR_CACHE": "1"})
+
+    def check_tier_gc_matrix(self, source):
+        for tier in ("interp", "auto", "jit"):
+            for mode in GC_MODES:
+                with self.subTest(tier=tier, mode=mode):
+                    self.check_golden(source, {**mode, "LAMBDA_EXEC_BACKEND": tier,
+                                      "LAMBDA_SATELLITE_SYNC": "1", "LAMBDA_FUNC_JIT_THRESHOLD": "1"})
+
+    def test_text_queries(self):
+        source = ROOT / "test/lambda/mvp/mir_mvp_text_queries.ls"
+        self.check_tier_gc_matrix(source)
+        for tier in ("interp", "auto", "jit"):
+            with self.subTest(tier=tier):
+                options = {"LAMBDA_EXEC_BACKEND": tier}
+                caught = self.run_script(source, options, logging=True)
+                self.assertEqual(caught.returncode, 0, caught.stderr)
+                self.assertNotIn("runtime error [318]", caught.stderr)
+                failure = ROOT / "test/lambda/negative/runtime/ledger_parameter_site.ls"
+                uncaught = self.run_script(failure, options, logging=True)
+                self.assertNotEqual(uncaught.returncode, 0)
+                self.assertEqual(uncaught.stderr.count("ledger_parameter_site.ls:3:9: error[E201]"), 1)
+                self.assertNotIn("runtime error [201]", uncaught.stderr)
+        for name in ("rows", "labels", "names"):
+            self.assertIn("array_end_pointers", self.function_mir(source, name))
+        for name in ("empty_rows", "empty_words"):
+            body = self.function_mir(source, name)
+            self.assertIn("array_end_pointers", body)
+            self.assertNotIn("lambda_type_check_lazy", body)
+        for name in ("check_count", "empty_fallback"):
+            body = self.function_mir(source, name)
+            self.assertNotIn("array_end_pointers", body)
+            self.assertIn("lambda_type_check_lazy", body)
+        self.assertIn("lambda_array_push_checked", self.function_mir(source, "append"))
+
+    def test_promoted_tail_group(self):
+        source = ROOT / "test/lambda/mvp/mir_mvp_text_queries.ls"
+        profile = Path(self.scratch.name) / "promoted-tail.tsv"
+        options = {"LAMBDA_EXEC_BACKEND": "auto", "LAMBDA_FUNC_JIT_THRESHOLD": "1",
+                   "LAMBDA_SATELLITE_SYNC": "1", "LAMBDA_EXEC_PROFILE": "1",
+                   "LAMBDA_EXEC_PROFILE_CALLERS": "1", "LAMBDA_EXEC_PROFILE_OUT": str(profile)}
+        self.check_golden(source, options)
+        rows = profile.read_text()
+        # Each peer loops in its own frame. A sibling read or a second
+        # back edge must still prevent recycling the private record.
+        for name, allocations in (("roll", 1), ("lag", 10), ("remember", 4)):
+            self.assertRegex(rows, rf"frame_entry\tmvp_\d+_{name}\t1\n")
+            self.assertRegex(rows, rf"helper\tmvp_\d+_{name} -> map_alloc_for_type\t{allocations}\n")
+        self.assertRegex(rows, r"raw\t_sample_b_\d+ -> mvp_\d+_cycle_back\t3\n")
+        self.assertRegex(rows, r"satellite_insns\tsample\t[1-9]\d*\n")
+        self.assertRegex(rows, r"satellite_publish_us\tsample\t[1-9]\d*\n")
+        for key, value in (("CLUSTER_CAP", "2"), ("CLUSTER_SKIP", "cycle_back")):
+            with self.subTest(setting=key):
+                self.check_golden(source, {**options, "LAMBDA_SATELLITE_" + key: value})
+                self.assertNotRegex(profile.read_text(), r"raw\t_sample_b_\d+ -> mvp_\d+_cycle_back")
+
+    def test_prettier_formatter(self):
+        from text.generate_prettier_variant import CONTROL, optimized_source
+        control = self.script_source(CONTROL)
+        script = Path(self.scratch.name) / "prettier_ast_optimized.ls"
+        variant = optimized_source(control)
+        script.write_text(variant)
+        shutil.copyfile(lambda_mir_mvp.lambda_golden_path(control), script.with_suffix(".txt"))
+        for tier in ("jit", "auto"):
+            with self.subTest(tier=tier):
+                self.check_golden(script, {"LAMBDA_EXEC_BACKEND": tier})
+
+        # Hold AUTO in T0 for a full document so background compilation
+        # speed cannot hide repeated copies of the accumulated prefix.
+        script.write_text(variant.replace("let iterations = 256", "let iterations = 1"))
+        counts = self.string_profile(script, "auto", LAMBDA_FUNC_JIT_THRESHOLD="1000000",
+                                     LAMBDA_LOOP_JIT_THRESHOLD="1000000")
+        self.assertGreater(counts["string_inplace_appends"], 0)
+        self.assertLess(counts["string_copied_bytes"], 8 * script.with_suffix(".txt").stat().st_size)
+
+        # Compare full documents around the additive-chain and line-width
+        # thresholds. The checksum in the timed harness applies to width 80.
+        for width in (1, 59, 60, 61, 79, 81, 1000):
+            outputs = []
+            for text in (control.read_text(), variant):
+                prefix = text[:text.index("pn main()")].replace("let print_width = 80", f"let print_width = {width}")
+                script.write_text(prefix + 'pn main() { print(print_program(input(ast_path, {type: "json"})^)^) }\n')
+                result = self.run_script(script)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertGreater(len(result.stdout), 1000)
+                outputs.append(result.stdout)
+            self.assertEqual(*outputs, msg=f"width {width}")
+
+    def test_typed_hot_paths(self):
+        source = ROOT / "test/lambda/mvp/mir_mvp_typed_hot_paths.ls"
+        self.check_tier_gc_matrix(source)
+        reads = self.function_mir(source, "read_pair")
+        # Only absence takes the deferred admission path (S7.7.2v2).
+        self.assertLess(reads.index("\tcall\tfn_type"), reads.index("\tcall\tlambda_type_check_lazy"))
+        for name in ("compare_at", "reverse_at"):
+            body = self.function_mir(source, name)
+            # The guarded scan reaches both indexed loads before any slow sum.
+            self.assertGreaterEqual(body.split("\tcall\tlambda_int_lane_add_slow")[0].count("\tlsh\t"), 2)
+        self.assertIn("\tcall\tmap_set_cow_resolved", self.function_mir(source, "connect"))
+        self.assertIn("\tcall\tlambda_map_set_checked", self.function_mir(source, "try_connect"))
+        self.assertIn("lambda_type_check_env_status", self.function_mir(source, "selected"))
+        append = self.function_mir(source, "append_code")
+        self.assertIn("\tcall\tfn_strcat_chr", append)
+        self.assertNotIn("\tcall\tfn_chr_", append)
 
     def test_recursive_union_constructors(self):
         source = ROOT / "test/lambda/mvp/mir_mvp_recursive_union_constructors.ls"

@@ -1,0 +1,8 @@
+[true, 48, 192, 576, 12, 40, false]
+[[-1, -1, -1], [-0.75, -0.75, -1], [-1, -1, -1], [0.125, 0.125, 0]]
+[[-0.75, -0.75, -1], true, true, true]
+['edge', [[0, 10]], [-1, -1, -1]]
+[true, true, true, true, true, true]
+[true, true, true, true, true, true]
+[true, true, true]
+[true, true, true, true]
