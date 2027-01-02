@@ -510,7 +510,7 @@ in full — including lines too long for a viewer — run
 | SO46 | 3595 | How an element pattern spells *content must be empty* |
 | SO48 | 3596 | PDF file content: remaining object kinds, decimal encoding, virtual source containers, direct array/scalar … |
 
-## Design — [`Lambda_Formal_Design.md`](Lambda_Formal_Design.md) v75.2.0 (2027-01-01)
+## Design — [`Lambda_Formal_Design.md`](Lambda_Formal_Design.md) v77.0.0 (2027-01-02)
 
 | ID | Line | Title |
 |---|---|---|
@@ -785,53 +785,55 @@ in full — including lines too long for a viewer — run
 | D10.1.9 | 1704 | CSS input normalizes supported WebKit box declarations |
 | D10.1.10 | 1709 | An explicit CSS requirement governs CSS behavior |
 | D10.1.11v2* | 1714 | Scene3D is a format-independent authoring language |
-| **§D10.2** | 1722 | *Document packages* |
-| D10.2.1* | 1724 | The DOM behavior package owns the editing policy |
-| D10.2.2v2* | 1734 | LaTeX is read by TeX expansion, never by TeX typesetting |
-| D10.2.3* | 1750 | Document math keeps the layout policy of its notation |
-| D10.2.4 | 1757 | Bundled fonts are shared resources |
-| D10.2.5* | 1761 | Graphical document editing keeps isolated errors read-only |
-| D10.2.6v2 | 1769 | Text editing admits correctly encoded text |
-| **§D11** | 1776 | *Security and Capabilities* |
-| **§D11.1** | 1781 | *Trust and IO* |
-| D11.1.1* | 1783 | There are three trust tiers |
-| D11.1.2* | 1791 | One central IO API is the only IO door |
-| **§D11.2** | 1797 | *Apps and scripts* |
-| D11.2.1* | 1799 | Apps and scripts run inside an admitted root |
-| D11.2.2* | 1808 | Create freely; overwrite only with approval |
-| D11.2.3* | 1816 | The trusted host owns the grant settings |
-| D11.2.4* | 1824 | Network access is denied by default; updates are a host service |
-| D11.2.5* | 1833 | Uninstall keeps private app data |
-| **§D11.3** | 1839 | *Media capabilities* |
-| D11.3.1* | 1841 | Audible output depends on the document origin |
-| D11.3.2* | 1853 | The microphone needs explicit acquisition and separate grants |
-| DO1 | 1948 | Nullable-lane residue: boxed fallback for `any`, `number` and unions; |
-| DO2 | 1952 | Scalar-home audits: result-bearing dispatch helpers, resume-slot reads, exception-peek rematerialization, the … |
-| DO3 | 1955 | Boxing: do union parameters stay boxed? Does the return type take part in unboxed-call selection? What is the … |
-| DO4 | 1957 | `MirValue`: its size (measure first), and whether the planned occurrence source replaces the actual-rep … |
-| DO25 | 1960 | Node identity (D3.1.3, S5.1.4v2): where the identity lives, the universal ID form, which operations copy it, … |
-| DO27 | 1963 | Instance type alteration (S2.1.5): can reconstruction reuse the old buffer, and how are extra fields carried? … |
-| DO28 | 1965 | Tier carrier divergence for annotated module bindings: one carrier for each declared contract at the shared … |
-| DO31 | 1968 | Can an object declaration also name an element tag, and how do the tags of a hierarchy relate? [D3.1.1] |
-| DO32 | 1970 | Virtual PDF output: wider pure-producer demand, retained-child representation (SO48), remaining object … |
-| DO5 | 1975 | Numeric GC fallback: bring the per-boundary inventory to zero, then delete the scalar heap |
-| DO6 | 1978 | Side-root slot metadata (boxed Item versus raw pointer), needed only for a moving collector; |
-| DO7 | 1981 | Stack maps (kept in view): the only route to zero rooting cost in the mutator; |
-| DO8 | 1984 | COW counts: a saturating count waits for live-corpus counters |
-| DO9 | 1986 | Memory Context stage 2, including MIR code-page bytes; |
-| DO10 | 1988 | Stack-frame checks: concat without tail-payload rebase; |
-| DO24 | 1991 | Can a compiler-generated wide temporary be live across a loop back edge under the D6.2.3 reclaim? The emitter … |
-| DO11 | 1996 | Dual functions: promotion-aware numeric inference, guard-failure counters, lazy generation of cold boxed … |
-| DO12 | 1999 | MIR cache: GC-root registry reset under L1, thunk identity under lazy generation, a growth bound for the name … |
-| DO13 | 2001 | Emission testing: guest-transpiler scope, the MT6 coupling spike, a clean zero-root-elision fixture, and the … |
-| DO14 | 2004 | Unified AST: the "views" variance tier (adopt only when a shared pass needs it) |
-| DO29 | 2006 | Typed `var` rebinding: arbitrary places, async rebinding, and a scalar-lane binding passed to an untyped … |
-| DO33 | 2008 | Interpreter tier breadth (D8.3.2): satellite budgets under MT7, cross-context promotion cells, loops outside … |
-| DO16 | 2014 | Name identity: the dynamic-intern growth bound, the pooled-flag audit, GOT rebuild on L1 hits, mapped-backing … |
-| DO17 | 2017 | Const pool: decimal sharing, datetime packing, cross-module literal dedup, mapped-leaf page retention, the … |
-| DO18 | 2020 | Sys-func registry: the public mutation convention, the public result of `splice`, and the confirmed ArrayNum … |
-| DO19 | 2022 | Jube: the globals allowlist audit, the WPT harness, the data-pack design, `dynamic_lookup` retirement, the … |
-| DO20 | 2026 | Cross-isolate lifetime for shared graph Items (promote-on-share is recommended) |
-| DO21 | 2028 | Static modules: Class F scheduling, the profile-B headless audit, the runtime-native IO inventory and Windows … |
-| DO22 | 2032 | First-class `Type*` representation needs its own design record: the kind-discriminated layout, the canonical … |
-| DO23 | 2035 | Shapes: cross-`Input` type sharing and shape serialization |
+| D10.1.12 | 1722 | GLB and glTF textures use the shared image decoders |
+| D10.1.13 | 1729 | AVIF is outside the core image service |
+| **§D10.2** | 1736 | *Document packages* |
+| D10.2.1* | 1738 | The DOM behavior package owns the editing policy |
+| D10.2.2v2* | 1748 | LaTeX is read by TeX expansion, never by TeX typesetting |
+| D10.2.3* | 1764 | Document math keeps the layout policy of its notation |
+| D10.2.4 | 1771 | Bundled fonts are shared resources |
+| D10.2.5* | 1775 | Graphical document editing keeps isolated errors read-only |
+| D10.2.6v2 | 1783 | Text editing admits correctly encoded text |
+| **§D11** | 1790 | *Security and Capabilities* |
+| **§D11.1** | 1795 | *Trust and IO* |
+| D11.1.1* | 1797 | There are three trust tiers |
+| D11.1.2* | 1805 | One central IO API is the only IO door |
+| **§D11.2** | 1811 | *Apps and scripts* |
+| D11.2.1* | 1813 | Apps and scripts run inside an admitted root |
+| D11.2.2* | 1822 | Create freely; overwrite only with approval |
+| D11.2.3* | 1830 | The trusted host owns the grant settings |
+| D11.2.4* | 1838 | Network access is denied by default; updates are a host service |
+| D11.2.5* | 1847 | Uninstall keeps private app data |
+| **§D11.3** | 1853 | *Media capabilities* |
+| D11.3.1* | 1855 | Audible output depends on the document origin |
+| D11.3.2* | 1867 | The microphone needs explicit acquisition and separate grants |
+| DO1 | 1964 | Nullable-lane residue: boxed fallback for `any`, `number` and unions; |
+| DO2 | 1968 | Scalar-home audits: result-bearing dispatch helpers, resume-slot reads, exception-peek rematerialization, the … |
+| DO3 | 1971 | Boxing: do union parameters stay boxed? Does the return type take part in unboxed-call selection? What is the … |
+| DO4 | 1973 | `MirValue`: its size (measure first), and whether the planned occurrence source replaces the actual-rep … |
+| DO25 | 1976 | Node identity (D3.1.3, S5.1.4v2): where the identity lives, the universal ID form, which operations copy it, … |
+| DO27 | 1979 | Instance type alteration (S2.1.5): can reconstruction reuse the old buffer, and how are extra fields carried? … |
+| DO28 | 1981 | Tier carrier divergence for annotated module bindings: one carrier for each declared contract at the shared … |
+| DO31 | 1984 | Can an object declaration also name an element tag, and how do the tags of a hierarchy relate? [D3.1.1] |
+| DO32 | 1986 | Virtual PDF output: wider pure-producer demand, retained-child representation (SO48), remaining object … |
+| DO5 | 1991 | Numeric GC fallback: bring the per-boundary inventory to zero, then delete the scalar heap |
+| DO6 | 1994 | Side-root slot metadata (boxed Item versus raw pointer), needed only for a moving collector; |
+| DO7 | 1997 | Stack maps (kept in view): the only route to zero rooting cost in the mutator; |
+| DO8 | 2000 | COW counts: a saturating count waits for live-corpus counters |
+| DO9 | 2002 | Memory Context stage 2, including MIR code-page bytes; |
+| DO10 | 2004 | Stack-frame checks: concat without tail-payload rebase; |
+| DO24 | 2007 | Can a compiler-generated wide temporary be live across a loop back edge under the D6.2.3 reclaim? The emitter … |
+| DO11 | 2012 | Dual functions: promotion-aware numeric inference, guard-failure counters, lazy generation of cold boxed … |
+| DO12 | 2015 | MIR cache: GC-root registry reset under L1, thunk identity under lazy generation, a growth bound for the name … |
+| DO13 | 2017 | Emission testing: guest-transpiler scope, the MT6 coupling spike, a clean zero-root-elision fixture, and the … |
+| DO14 | 2020 | Unified AST: the "views" variance tier (adopt only when a shared pass needs it) |
+| DO29 | 2022 | Typed `var` rebinding: arbitrary places, async rebinding, and a scalar-lane binding passed to an untyped … |
+| DO33 | 2024 | Interpreter tier breadth (D8.3.2): satellite budgets under MT7, cross-context promotion cells, loops outside … |
+| DO16 | 2030 | Name identity: the dynamic-intern growth bound, the pooled-flag audit, GOT rebuild on L1 hits, mapped-backing … |
+| DO17 | 2033 | Const pool: decimal sharing, datetime packing, cross-module literal dedup, mapped-leaf page retention, the … |
+| DO18 | 2036 | Sys-func registry: the public mutation convention, the public result of `splice`, and the confirmed ArrayNum … |
+| DO19 | 2038 | Jube: the globals allowlist audit, the WPT harness, the data-pack design, `dynamic_lookup` retirement, the … |
+| DO20 | 2042 | Cross-isolate lifetime for shared graph Items (promote-on-share is recommended) |
+| DO21 | 2044 | Static modules: Class F scheduling, the profile-B headless audit, the runtime-native IO inventory and Windows … |
+| DO22 | 2048 | First-class `Type*` representation needs its own design record: the kind-discriminated layout, the canonical … |
+| DO23 | 2051 | Shapes: cross-`Input` type sharing and shape serialization |

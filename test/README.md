@@ -9,6 +9,8 @@ Last verified against tree: 2026-10-11; Radiant baseline runner: 2026-10-13
 
 Input parsers, formatters and shared-library unit tests live in `../lambda-input/test`; native layout, rendering, media and host-interface tests live in `../radiant/test` (D9.1.1v4, D9.1.3v2). Lambda keeps runtime, scripting, DOM adapters and integration tests here. Existing Lambda aggregate entries resolve the owner-local sources through `LAMBDA_INPUT_ROOT` and `RADIANT_ROOT` and continue to write their executables under this checkout's `test/` directory.
 
+The `lambda.image.lottie` package (D9.3.4) has a frame and error golden in `test/lambda/image_lottie.ls`. Run `./test/test_ui_automation_gtest.exe --test radiant_view_animation_media` for the GIF and Lottie pixel checks across a virtual-time loop (D10.1.7).
+
 The graph parser and formatter integration suites live here because their source readers execute shipped Lambda packages (D9.3.4). Run `make test-graph-graphviz test-graph-mermaid test-graph-structurizr` for the hosted suites and CLI checks. The `graph_parser_sources` Lambda golden compares source Mark, parser errors and dispatch for all five migrated formats.
 
 Run `make -C lambda-input test-input-baseline` and `make -C radiant test-radiant-baseline` for the native owner suites. The input target reads its YAML corpus from `lambda-test/yaml` and uses the shared Markdown corpus; Radiant uses that checkout's layout and media corpora (D9.1.1v4). Public-network input tests are a separate `test-network-online` target. Lambda's `test-lambda-baseline` and `test-radiant-baseline` select Lambda-owned sources and integration scripts; they do not run owner-repository unit tests. The full Lambda gate also invokes the input owner's baseline.
@@ -499,12 +501,11 @@ Focused targets agents commonly need (`make help` lists ~113; the Makefile has ~
 - **Viewer navigation memory.** `make test-viewer-navigation-memory` runs the full Lambda gate's GTest in one headless release viewer. Each of 24 rounds visits 14 documents, including LaTeX, Markdown math, three diagram formats, HTML, Word, PowerPoint, Excel, PDF, EPUB, RTF, and CSV. The replay checks each preview, scrolls highlighted Markdown vertically and converted PowerPoint source horizontally, switches worksheets and EPUB chapters, and exercises typing, undo, redo, discard, and save. It samples process memory after garbage collection. The median of rounds 22–24 may grow by up to 64 MiB over the median of rounds 4–6 (D5.5.1–D5.5.3). macOS measures footprint, Linux measures RSS, and Windows measures private bytes.
 - **Other:** `test-wasm`, `test-coverage`, `lint`, `check-tutorial`, `check-doc-code`, `semantics-verify` (the semantics model as a second oracle over `test/lambda`, see §4).
 
-The shared image codec suite is `./test/test_image_io_gtest.exe` (library
-baseline). It covers PNG/JPEG/GIF/WebP/AVIF/BMP/TIFF/ICO, thumbnail planning,
+The shared image codec suite runs in `lambda-input` via `make test-input-baseline`.
+It covers PNG/JPEG/GIF/WebP/BMP/TIFF/ICO, thumbnail planning,
 structured errors/warnings, padded channel layouts and alpha conversion,
-EXIF/AVIF pixel orientation, native ownership, and allocation-failure cleanup. The
-AVIF backend is decoder-only; stored fixtures retain alpha, 10-bit and all 12
-rotation/mirror checks, and encoding requests must report `codec_unavailable`.
+EXIF pixel orientation, native ownership, and allocation-failure cleanup.
+The suite checks that AVIF input is rejected under **D10.1.13**.
 TIFF coverage includes ordinary 8-bit JPEG strips/tiles and a stored JPEG12
 fixture whose metadata remains readable while pixel decoding returns
 `unsupported_feature` under the reduced TIFF build.

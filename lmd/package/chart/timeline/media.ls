@@ -45,7 +45,7 @@ pub fn identify(record) any^ {
     let provider=if (custom!=null) c.text(custom) else if (starts_with(source,"spotify:")) "spotify" else candidates[0].id;
     let extension=lower(split(uri.path,".")[len(split(uri.path,"."))-1]);
     let kind=if (record.kind!=null and c.text(record.kind)!="auto" and c.text(record.kind)!="embed") c.text(record.kind)
-        else if (starts_with(source,"data:image/") or contains(["jpg","jpeg","png","gif","svg","webp","avif","bmp"],extension)) "image"
+        else if (starts_with(source,"data:image/") or contains(["jpg","jpeg","png","gif","svg","webp","bmp"],extension)) "image"
         else if (contains(["mp4","webm","ogv","mov","m4v"],extension)) "video"
         else if (contains(["mp3","wav","ogg","oga","m4a","aac","flac"],extension)) "audio"
         else if (extension=="pdf") "document" else if (provider!=null) c.option(c.attrs((providers |: ~.id==provider)[0]),"kind","embed")

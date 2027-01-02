@@ -5,8 +5,6 @@ from pathlib import Path
 import json
 import subprocess
 
-from PIL import Image, ImageChops, ImageDraw
-
 ROOT = Path(__file__).resolve().parents[3]
 SAMPLES = Path(__file__).resolve().parent
 WORK = ROOT / 'temp' / 'image-formats-gallery'
@@ -39,7 +37,6 @@ FORMATS = [
     ('JPEG', 'jpg', 'Quality 92; transparency flattened onto cream.', {'quality': 92}),
     ('GIF', 'gif', '255-color palette and one-bit transparency.', None),
     ('WebP', 'webp', 'Lossless color and full alpha.', {'lossless': True}),
-    ('AVIF', 'avif', 'AV1 color at quality 80 with full alpha.', {'quality': 80}),
     ('BMP', 'bmp', '24-bit RGB; transparency flattened onto cream.', {}),
     ('TIFF', 'tiff', 'Single-page DEFLATE with full alpha.', {}),
     ('ICO', 'ico', 'One 256 × 192 PNG representation with full alpha.', {}),
@@ -48,6 +45,7 @@ FORMATS = [
 
 
 def paint(image, shape):
+    from PIL import Image, ImageDraw
     kind, coords, color, *opacity = shape
     alpha = round(255 * (opacity[0] if opacity else 1))
     layer = Image.new('RGBA', image.size)
@@ -80,6 +78,7 @@ def svg_shape(shape):
 
 
 def write_source():
+    from PIL import Image, ImageChops, ImageDraw
     image = Image.new('RGBA', (WIDTH * SCALE, HEIGHT * SCALE))
     for shape in SCENE:
         paint(image, shape)

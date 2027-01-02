@@ -2942,8 +2942,8 @@ TEST(RenderOutputParity, ResponsivePicturePrintSelectionRetainsDensityAndPhysica
     strbuf_append_str(html, "<!doctype html><style>@page{size:100px 60px;margin:10px}"
         "html,body{margin:0} picture{display:block} picture+picture{break-before:page} img{display:block}</style>");
     for (const char* url : {red, blue}) {
-        // a registered codec such as AVIF must be selected even if its URL is missing.
-        strbuf_append_str(html, "<picture><source type='image/x-unsupported' srcset='missing.unsupported'>"
+        // D10.1.13 excludes AVIF before source selection, including in print.
+        strbuf_append_str(html, "<picture><source type='image/avif' srcset='missing.avif'>"
             "<source media='print' type='image/svg+xml' srcset=\"");
         strbuf_append_str(html, url); strbuf_append_str(html, " 2x\"><img src='missing-fallback.png'></picture>");
     }

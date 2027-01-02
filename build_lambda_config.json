@@ -371,7 +371,6 @@
         "lib/image/libpng",
         "lib/image/libjpeg-turbo/src",
         "lib/image/libwebp/src",
-        "lib/image/libavif/include",
         "lib/image/libtiff/libtiff",
         "lib/image/giflib",
         "lib/image/libnsbmp/include"
@@ -4632,42 +4631,6 @@
             },
             "binary": "test_audio_player_gtest.exe",
             "icon": "\ud83c\udfb5"
-          },
-          {
-            "source": "test_lottie_player_gtest.cpp",
-            "name": "Lottie Animation Tests",
-            "dependencies": [
-              "radiant",
-              "lambda-data"
-            ],
-            "libraries": [
-              "gtest",
-              "gtest_main",
-              "ThorVG",
-              "image-codecs",
-              "zlib",
-              "gomp"
-            ],
-            "macos": {
-              "exclude_libraries": [
-                "image-codecs",
-                "gomp"
-              ]
-            },
-            "linux": {
-              "exclude_libraries": [
-                "image-codecs"
-              ]
-            },
-            "additional_sources": [
-              "radiant/animation.cpp",
-              "test/test_animation_host_stubs.cpp",
-              "radiant/image_surface_generation.cpp",
-              "radiant/lottie_player.cpp",
-              "test/test_media_player_stubs.cpp"
-            ],
-            "binary": "test_lottie_player_gtest.exe",
-            "icon": "\ud83c\udfad"
           },
           {
             "source": "test/wpt/test_wpt_css_syntax_gtest.cpp",

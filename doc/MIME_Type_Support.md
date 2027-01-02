@@ -102,14 +102,14 @@ The format guide documents parser and writer limits for [markup/data](Markup_For
 | **JPEG** — `image/jpeg` | ✅ decode | ✅ encode | ✅ image view/render | ◐ painting/image API |
 | **GIF** — `image/gif` | ✅ still and animated input | ✅ GIF writer | ✅ animation playback | ◐ frame/image API |
 | **WebP** — `image/webp` | ✅ decode | ✅ encode | ◐ codec/resource route | ◐ image API |
-| **AVIF** — `image/avif` | ✅ decode | — decoder only | ✅ HTML images and CSS backgrounds | — |
+| **AVIF** — `image/avif` | — | — | — excluded from core (D10.1.13) | — |
 | **BMP** — `image/bmp` | ✅ decode | ✅ encode | ✅ HTML images and CSS backgrounds | ◐ image API |
 | **TIFF** — `image/tiff` | ✅ decode | ✅ encode | ✅ HTML images and CSS backgrounds | ◐ image API |
 | **ICO** — `image/x-icon`, `image/vnd.microsoft.icon` | ✅ decode | ✅ encode | ✅ HTML images and CSS backgrounds | ◐ image API |
 | **Photoshop PSD** — `image/vnd.adobe.photoshop` | ✅ layer-aware input | ✅ PSD output route | ✅ view/render | ◐ layer/image API |
 | **SVG** — `image/svg+xml` | ✅ HTML5 SVG parsing | ✅ DOM SVG export | ✅ view/render | ✅ DOM editing |
 | **EPS** — `application/postscript`; `.eps`, `.epsi` | ◐ EPS render input | — no EPS writer | ✅ render/view | — |
-| **Lottie animation** — `.json`, `.lottie` (`application/json` for JSON form) | ◐ viewer animation load | — no Lottie writer | ◐ plays in `lambda view`; static layout/render is blank | — |
+| **Lottie animation** — `.json` (`application/json`) | ◐ explicit [`lambda.image.lottie`](Lambda_Image.md#lottie-json-animation) import (D9.3.4) | — no Lottie writer | ◐ inline SVG frames and scripted playback | — |
 | **Lambda painting** — `application/x-lambda-painting`; `.painting` | ✅ | ✅ painting save | ✅ | ✅ painting editor |
 | **TrueType fonts** — `font/ttf` | — font resource, not a document parser | — | ◐ used as a text/font resource | — |
 | **OpenType fonts** — `font/otf` | — font resource, not a document parser | — | ◐ used as a text/font resource | — |
@@ -148,7 +148,7 @@ The format guide documents parser and writer limits for [markup/data](Markup_For
 | **Matroska video** — `video/x-matroska` | ◐ native media route | — no video encoder | ◐ local HTML media on macOS; codec-dependent | — |
 | **3GPP video** — `video/3gpp` | ◐ native media route | — no video encoder | ◐ local HTML media on macOS; codec-dependent | — |
 
-The image rows describe Lambda's image codecs and display routes. AVIF, BMP,
+The image rows describe Lambda's image codecs and display routes. BMP,
 TIFF, and ICO samples render as local-file and data-URL HTML images and as
 local-file CSS backgrounds. Support for particular image variants remains
 subject to the decoder's limits. SVG uses HTML5 SVG

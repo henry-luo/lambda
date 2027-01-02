@@ -2,7 +2,19 @@
 
 **Date:** 2026-10-15
 
-**Status:** implementation authorized by the user on 2026-10-15. The common native API, Lambda/Radiant migration, eight readers, six writers, and thumbnail planner are implemented. The 2026-10-16 decoder-only AVIF profile retires AVIF encoding to reduce native binary size; validation and supported subsets are recorded in [the implementation record](../impl/Lib_Image_Impl.md).
+## AVIF module boundary
+
+**D10.1.13 (2027-01-02)** supersedes the 2026-10-16 decoder-only profile.
+Lambda and Radiant share seven raster readers and six writers. AVIF has no
+core codec, signature detector, thumbnail path or clipboard image handler.
+The HTTP client omits it from its advertised formats. A typed AVIF source
+in `<picture>` is skipped so the next supported source can be selected.
+File servers and archives can still label or preserve the original bytes.
+
+Removing libavif and its libaom AV1 backend keeps their code and tables out
+of every core build. Any future AVIF reader or writer must be an optional
+Jube module under **D9.4.1–D9.4.3**. That module would own its dependencies.
+No module is included in this change.
 
 The 2026-10-16 size profile compiles all image codecs with size optimization
 and excludes TIFF JPEG12, PixarLog, LogLuv, NeXT, and ThunderScan. Ordinary
@@ -10,18 +22,16 @@ and excludes TIFF JPEG12, PixarLog, LogLuv, NeXT, and ThunderScan. Ordinary
 dependency inventory, profile decisions, and size policy are in
 [section 5.4](#54-build-profile-dependencies-and-size-policy); measurements and
 audit evidence are in the [retired build review](<../impl/Lib_Image_Build (retired).md>). The byte-codec boundary remains
-**D9.1.2**; JPEG12 pixel requests return an explicit checked-channel error
-under **S7.4.4**. No formal ruling changes are introduced.
+**D9.1.2v2**; JPEG12 pixel requests return an explicit checked-channel error
+under **S7.4.4**.
 
 **Confirmed source policy (2026-10-15):** the user directs that official codec source be imported under `./lib/image/` and modified directly, following the local-source approach of `lib/re2/`. Separate vendor patch files are not required for this image-library work.
 
-**Confirmed build policy (2026-10-15):** image sources, generated feature headers, CPU/platform selection, and linking are declared only in the build configuration (`build_lambda_config.json`, whose image targets and generators live in its imported `build_deps_config.json`). The ordinary Lambda build compiles the explicit image I/O source subset into one static archive. All upstream CMake and related build configurations are removed; no separate codec build system or installed-codec prefix is used (**D9.1.1**, **D9.2.2–D9.2.3**).
+**D9.1.5** places the image source lists, feature headers, CPU selection and library dependencies in `lambda-input/build_native_deps_config.json`. The ordinary Lambda build compiles the explicit image I/O source subset into one static archive. All upstream CMake and related build configurations are removed; no separate codec build system or installed-codec prefix is used (**D9.1.1**, **D9.2.2–D9.2.3**).
 
-**Scope:** one shared raster image library for Lambda, Radiant, bitmap fonts, and document import/export; retain PNG, JPEG, GIF, and WebP, and add AVIF, BMP, TIFF, and ICO.
+**Scope** includes PNG, JPEG, GIF, WebP, BMP, TIFF and ICO for Lambda, Radiant, bitmap fonts and document import/export.
 
 **Spec linkage:** D9.1.1–D9.1.3 (layering and resource I/O), D9.2.2–D9.2.3 (build profiles), D5.1.3–D5.1.4 and D5.2.5 (allocation and ownership), D6.3.3 (native rooting), S7.4.1–S7.4.5 (failure channels), S17.8.1 (option validation). See the [formal design](../../doc/Lambda_Formal_Design.md), [formal semantics](../../doc/Lambda_Formal_Semantics.md), and [documentation convention](../../doc/Doc_Convention.md).
-
-This records the approved image-library scope within the existing formal rulings. It does not change the language semantics or amend the formal specs.
 
 ## 1. Goals
 
@@ -29,7 +39,7 @@ Develop a consolidated image I/O subsystem with:
 
 1. Uniform APIs for format detection, metadata inspection, decoding, encoding, and image/frame release, shared by file and memory callers.
 2. Structured, consistent errors across formats and operations, with no dependency on parsing log text.
-3. Continued support for existing formats plus AVIF, BMP, TIFF, and ICO, with explicit read/write capabilities and supported subsets.
+3. Explicit read and write capabilities for the seven supported raster formats.
 4. Import official upstream C/C++ codec source directly under `./lib/image/` and modify it there for Lambda. Trim and consolidate allocation, byte access, pixel conversion, metadata handling, resizing, and diagnostics. Preserve upstream codec algorithms and track local changes through ordinary Git history; new Lambda code supplies the common API and integration.
 5. A thumbnail loading mode that accepts a requested pixel size and avoids unnecessary decoding, allocation, and animation work where the format permits it.
 
@@ -41,7 +51,7 @@ The initial pixel interchange format is RGBA8. Scientific TIFF preservation, HDR
 
 Use a context-free codec core in `lib/image/`, with the public native interface in `lib/image.h`. Put file/resource acquisition and output publication in `lambda/io/image_io.*`. Both expose the same image, option, status, and diagnostic types; the I/O adapter only acquires a source or sink and invokes the core.
 
-Import the codec implementations under `lib/image/<library>/`, for example `lib/image/libpng/`, `lib/image/libavif/`, and `lib/image/libtiff/`. These checked-in sources are modified directly and built with Lambda. The shared core in `lib/image/` calls the imported implementations and supplies the common utilities they reuse.
+Import the codec implementations under `lib/image/<library>/`, for example `lib/image/libpng/` and `lib/image/libtiff/`. These checked-in sources are modified directly and built with Lambda. The shared core in `lib/image/` calls the imported implementations and supplies the common utilities they reuse.
 
 ```text
 Lambda array adapters       Radiant surfaces / document export
@@ -51,7 +61,7 @@ Lambda array adapters       Radiant surfaces / document export
 Bitmap font decoder -------+------ lib/image   byte/stream codecs
                                       |
                    libpng / libjpeg-turbo / giflib / libwebp
-                         libavif / libtiff / libnsbmp
+                         libtiff / libnsbmp
 ```
 
 This follows **D9.1.1** and **D9.1.2**: raw context-free mechanisms belong in `lib`; resource I/O belongs in `lambda-io`; Radiant consumes acquired sources. Keeping byte decoding below Lambda also lets `lib/font/font_rasterize_tvg.cpp` decode embedded PNG glyphs without an upward dependency. The project gets one implementation even though resource ownership requires two entry layers.
@@ -74,7 +84,7 @@ Use a static registry rather than runtime codec plugins. Public headers expose L
 
 The implementations behind this interface are adapted upstream sources. Adapters alone are not the intended endpoint: source changes may replace duplicated utility paths with shared Lambda helpers, standardize diagnostic and allocation hooks, expose bounded thumbnail decoding, and remove features outside the supported subset. Retain the proven format and compression algorithms; the common API, integration, and extracted utilities are the main new code.
 
-Content determines the input format. Extensions and supplied MIME types are hints, not authority. Detection must be bounded and able to request more header bytes: AVIF requires parsing bounded ISO-BMFF boxes/brands rather than assuming every `ftyp` file is AVIF. Recognized but disabled formats return a specific capability error. Corruption must not trigger an unrestricted sequence of unrelated decoders.
+Content determines the input format. Detection uses bounded signature reads. Unknown formats return `IMAGE_UNKNOWN_FORMAT`. Corrupt data must not trigger a sequence of unrelated decoders.
 
 ## 3. Common native API
 
@@ -120,9 +130,9 @@ Declare source seek/random-access capabilities explicitly. A codec requiring the
 
 Decoded pixels are top-down, byte-addressed RGBA8 with straight alpha and an explicit stride. The default owned output is tightly packed; pixel views may have padding. Validate the final addressable row span against the supplied capacity, not just `width * height * channels`. No caller should infer channel order from a host-endian packed integer.
 
-Keep color identity explicit. RGBA8 describes storage, not a guarantee of sRGB conversion. Initially preserve supported SDR RGB samples and the bounded source color description; do not silently label ICC-tagged pixels sRGB. A requested conversion without an available transform returns `UNSUPPORTED_FEATURE`. AVIF YUV-to-RGB uses the declared matrix/range; high-bit-depth SDR quantization must be explicit. HDR transfer functions require an explicit supported tone-map policy or return `UNSUPPORTED_FEATURE`, rather than being clipped into an apparently successful SDR image.
+Keep color identity explicit. RGBA8 describes storage, not a guarantee of sRGB conversion. Initially preserve supported SDR RGB samples and the bounded source color description; do not silently label ICC-tagged pixels sRGB. A requested conversion without an available transform returns `UNSUPPORTED_FEATURE`. HDR transfer functions require an explicit supported tone-map policy or return `UNSUPPORTED_FEATURE`, rather than being clipped into an apparently successful SDR image.
 
-New thumbnail calls normalize display orientation by default and fit the oriented dimensions. Legacy `load` calls retain their documented raw-orientation default. Report encoded dimensions separately, clear the pending orientation after applying it, and never rotate the result twice. Carry AVIF container transforms through the same normalized transform model; do not blindly apply an additional EXIF transform.
+New thumbnail calls normalize display orientation by default and fit the oriented dimensions. Legacy `load` calls retain their documented raw-orientation default. Report encoded dimensions separately, clear the pending orientation after applying it, and never rotate the result twice.
 
 For multi-image data, distinguish **animation frames**, **document pages**, and **alternative resolutions**. GIF frame selection returns a composited canvas with timing and loop metadata. TIFF defaults to page 0 and allows explicit page selection. ICO defaults to the largest usable representation for full loading and selects by requested size for thumbnails. An ordinary second TIFF page is never an implicit thumbnail of page 0.
 
@@ -159,7 +169,7 @@ Adapter requirements:
 
 - **libpng:** install custom error/warning and I/O callbacks. Keep `setjmp`/`longjmp` inside a narrow C-compatible boundary with explicit cleanup state; never jump across C++ destructors. The upstream API provides these hooks; its default handlers print to stderr. [libpng manual](https://libpng.org/pub/png/libpng-manual.html)
 - **libjpeg-turbo:** use handle-scoped error reporting supported by the pinned API; retain native severity/code and copy the message before destroying the handle.
-- **giflib / libwebp / libavif / libnsbmp:** translate native return codes immediately, with operation context. Do not guess an `IO_ERROR` from every generic decode failure.
+- **giflib / libwebp / libnsbmp:** translate native return codes immediately, with operation context. Do not guess an `IO_ERROR` from every generic decode failure.
 - **libtiff:** use `TIFFClientOpenExt` with per-handle error/warning callbacks through `TIFFOpenOptions`, rather than changing process-global handlers. Require a version exposing those APIs. [LibTIFF open options](https://libtiff.gitlab.io/libtiff/functions/TIFFOpenOptions.html)
 
 The Lambda adapter respects existing failure channels: ordinary pure decoding failures are error values (**S7.4.1**, **S7.4.5**), effectful reader APIs use the existing raised channel (**S7.4.2**, **S7.4.5**), and actual allocation exhaustion stays a system fault (**S7.4.3**), not a recoverable image-format error. Quota rejection remains a deliberate checked error. Map diagnostics into existing rich error construction with code, message, and source location (**S7.4.4**). Any reclassification of legacy `load`/`save` effects needs separate review; this proposal does not silently change their language signatures.
@@ -176,7 +186,6 @@ For path output, success includes successful encoding, writing, flushing/closing
 | JPEG | [libjpeg-turbo](https://www.libjpeg-turbo.org/Documentation/Documentation), existing dependency | Baseline/progressive, grayscale/RGB, EXIF orientation; CMYK/YCCK only with an explicitly supported conversion | Move existing JPEG output behind the common encoder; quality/subsampling controls |
 | GIF | [giflib](https://giflib.sourceforge.net/), existing dependency | Still and animated GIF; preserve compositing, disposal, delay, loop behavior | Deferred; capability reports read-only initially |
 | WebP | [libwebp](https://developers.google.com/speed/webp/docs/api), existing dependency | Lossy/lossless/alpha stills; animation is a separate advertised capability | Still lossy/lossless encoding |
-| AVIF | [AOMedia libavif](https://github.com/AOMediaCodec/libavif), with decoder-only libaom | Still SDR images, alpha, container transforms; explicit bit-depth/color handling | Read-only; reports `CODEC_UNAVAILABLE` |
 | BMP | [NetSurf libnsbmp](https://www.netsurf-browser.org/projects/libnsbmp/) decoder | Common Windows palette/RGB/bitfield variants; RLE4/RLE8 gated by verified upstream support | Uncompressed 24-bit Windows BMP; header/BGR row layout adapted from the pinned libjpeg-turbo `wrbmp.c` |
 | TIFF | [LibTIFF](https://libtiff.gitlab.io/libtiff/) | Classic TIFF/BigTIFF within quotas; selected pages; strips/tiles; common grayscale/palette/RGB/RGBA compression subsets | Single-page RGB/RGBA TIFF with a small explicit compression set initially |
 | ICO | libnsbmp for DIB payloads; existing libpng adapter for PNG payloads | Bounded icon directory, size selection, DIB XOR/AND masks and PNG entries | Single-entry ICO container glue around the shared upstream PNG encoder |
@@ -185,16 +194,13 @@ NetSurf's library is a C decoder for both BMP and ICO under the MIT license. The
 
 libnsbmp supplies decoding. BMP writing adapts the uncompressed header and BGR row layout of libjpeg-turbo’s IJG writer, retaining its notices. ICO writing adds the small directory wrapper around shared PNG output; no new compression codec is implemented.
 
-libavif exposes a C API and supports selectable AV1 codec dependencies. The implementation uses decoder-only libaom 3.12.1 to retain one AV1 backend with a smaller native binary; no comparative performance claim is made. `build_lambda_config.json` selects the upstream decoder source closure, disables `CONFIG_AV1_ENCODER`, and enables only libavif's AOM decoding adapter. Keep additional AV1 backends disabled. Its optional libyuv acceleration is a measured build choice, not a second image API. [libavif build documentation](https://github.com/AOMediaCodec/libavif/blob/main/README.md)
-
-Read support for all eight formats is a required milestone. Write support is tracked independently: preserve existing PNG/JPEG output, then add WebP, BMP, TIFF, and ICO. AVIF and GIF encoding and new animation encoders are deferred. A single `image_encode` interface can report unsupported operations without every format having identical capabilities.
+Read support for all seven formats is a required milestone. Write support is tracked independently: preserve existing PNG/JPEG output, then add WebP, BMP, TIFF, and ICO. GIF encoding and new animation encoders are deferred. A single `image_encode` interface can report unsupported operations without every format having identical capabilities.
 
 ### 5.2 Format-specific boundaries
 
 - **BMP:** validate DIB size, row padding, signed/top-down height, palette bounds, bit masks, and compression mode. Explicitly reject unsupported OS/2 or embedded JPEG/PNG variants. The initial writer need not implement every readable variant.
 - **ICO:** directory dimensions encoded as zero mean 256; verify the selected payload's real dimensions and bounded offset/length. Handle DIB doubled height, row alignment, legacy AND masks, and 32-bit alpha conventions with reference fixtures. Reuse one selection helper and bounded-subsource mechanism; never decode every entry just to choose a size.
 - **TIFF:** cap directory traversal, detect cycles, validate offset/byte-count pairs, and distinguish pages from reduced-resolution SubIFDs. Support a declared matrix of compression and photometric/sample layouts; a compiled LibTIFF feature does not automatically become a supported Lambda feature. Normalize its channel/alpha/row conventions explicitly. Strip/tile access is available through the upstream APIs. [LibTIFF API](https://libtiff.gitlab.io/libtiff/functions/libtiff.html)
-- **AVIF:** identification must distinguish AVIF from generic HEIF/HEIC. Bound item/grid dimensions and metadata before pixel allocation. Sequence decoding, HDR tone mapping, and opportunistic progressive/thumbnail items are later capabilities unless verified in the selected library version.
 - **PNG/JPEG/GIF/WebP:** retain the current accepted corpus and existing GIF animation contract during migration; additions must not reduce existing support.
 
 ### 5.3 Unification and trimming
@@ -211,9 +217,9 @@ Build the imported sources through `build_lambda_config.json` and generated buil
 
 ### 5.4 Build profile, dependencies, and size policy
 
-Status (2026-10-16, macOS ARM64): decoder-only AVIF, size optimization for every codec, and the reduced TIFF profile are implemented. Measurements, link-map evidence, and the full audit are kept in the [retired build review](<../impl/Lib_Image_Build (retired).md>). This section holds the standing design decisions; it changes no formal ruling.
+The size-optimized image build retains the reduced TIFF profile. The [retired build review](<../impl/Lib_Image_Build (retired).md>) records the earlier measurements and link maps.
 
-**Codec inventory.** The public registry is `lib/image_core.cpp:image_codecs`: eight readable and six writable formats. A codec being compiled does not make every upstream feature a Lambda feature.
+**Codec inventory.** The public registry is `lib/image_core.cpp:image_codecs`: seven readable and six writable formats. A codec being compiled does not make every upstream feature a Lambda feature.
 
 | Library (`lib/image/`) | Version | Role and dependencies |
 |---|---|---|
@@ -221,23 +227,20 @@ Status (2026-10-16, macOS ARM64): decoder-only AVIF, size optimization for every
 | libjpeg-turbo | 3.1.2 | JPEG read/write; also the backend for JPEG-in-TIFF |
 | giflib | 5.2.2 | GIF decoding; Lambda supplies frame composition |
 | libwebp | 1.6.0 | Still WebP read/write, with its bundled SharpYUV |
-| libavif + libaom | 1.3.0 + 3.12.1 | AVIF container and metadata; libaom is the only AV1 backend, decoder-only; a minimal bundled libyuv subset is the scaling fallback |
 | libtiff | 4.7.1 | TIFF directories, strips/tiles, compression adapters; zlib and libjpeg-turbo |
 | libnsbmp | 0.1.7 | BMP and ICO DIB decoding |
 
 **One implementation per job.** ICO's PNG entries and writer reuse the PNG adapter; BMP and ICO DIB entries share libnsbmp; ThorVG's PNG/JPEG loaders link the same libpng and libjpeg-turbo; PNG, TIFF Deflate, and ZIP share one zlib. TIFF's `tif_jpeg.c` and `tif_zip.c` adapt TIFF strip/tile framing, predictors, and tables to libjpeg-turbo and zlib, so they are not duplicate codecs and must not be replaced by the JPEG or ZIP-archive code paths. Shared linkage does not make added functionality free: codec adapters install both encode and decode callbacks, so enabling a TIFF compression pulls encoder code into a decoder-only consumer.
 
-**Compiled is not exposed.** `image_tiff_decode` admits only MINISWHITE, MINISBLACK, RGB, and PALETTE photometrics (YCbCr, CMYK/separated, and LogLuv are rejected there), and uses the direct scanline path only for 8-bit contiguous RGB/RGBA; compiled JPEG support does not imply every JPEG-compressed TIFF is accepted. Interchange pixels are RGBA8; ICC and AVIF CICP presence is reportable but there is no color-management pipeline. CMYK JPEG, HDR tone mapping, AVIF clean apertures and sequences, GIF writing, and scientific TIFF sample preservation stay outside the public subset.
-
-**AVIF is decoder-only.** `CONFIG_AV1_ENCODER=0`, `CONFIG_AV1_DECODER=1`, high-bit-depth decoding and ARM64 runtime dispatch on; libavif defines `AVIF_CODEC_AOM` and `AVIF_CODEC_AOM_DECODE` but not `AVIF_CODEC_AOM_ENCODE`; `libavif/src/write.c` and the AOM encoder closure are excluded. AVIF writing reports `CODEC_UNAVAILABLE`.
+**Compiled is not exposed.** `image_tiff_decode` admits only MINISWHITE, MINISBLACK, RGB, and PALETTE photometrics (YCbCr, CMYK/separated, and LogLuv are rejected there), and uses the direct scanline path only for 8-bit contiguous RGB/RGBA; compiled JPEG support does not imply every JPEG-compressed TIFF is accepted. Interchange pixels are RGBA8; ICC presence is reportable but there is no color-management pipeline. CMYK JPEG, HDR tone mapping, GIF writing, and scientific TIFF sample preservation stay outside the public subset.
 
 **TIFF compression profile.** Built: uncompressed, LZW, PackBits, CCITT RLE/Fax3/Fax4, ordinary 8-bit JPEG, and Deflate. Excluded: JPEG12, PixarLog, SGILog/LogLuv, NeXT, and ThunderScan (their sources and enabling definitions are removed from the build configuration); WebP, LZMA, Zstd, OJPEG, JBIG, and LERC were never enabled. CCITT stays for scanned bilevel documents despite its table size. JPEG12 is specialist geospatial compatibility: Lambda's RGBA strip/tile path rejects 12-bit samples and the writer is 8-bit Deflate, so the codec never produced working pixels through the public API. A 12-bit JPEG TIFF is recognized before pixel allocation and returns an explicit `unsupported_feature` with a specific message, preserving the rich-diagnostic rule (**S7.4.4**) while the raw mechanism stays in `lib` (**D9.1.2**). The `tif_jpeg_12.c` source stays imported for a future GeoTIFF/high-depth profile. Removing a TIFF codec must remove its registry reference in `tif_codec.c:_TIFFBuiltinCODECS` through JSON feature definitions, because dead stripping cannot see which compression tags future files use.
 
 **Feature macros.** Never define a feature to 0 when the upstream condition is `#ifdef` or `defined(...)`; omit the definition entirely.
 
-**Size policy.** `lambda-image-codecs` builds with `"optimize": "Size"` (`-Os`) for all codecs; per-file ISA flags, runtime CPU dispatch, LTO, and dead stripping are retained. Together with the AVIF and TIFF trims this shrank the production executable by about 0.58 MiB (to 24.07 MiB), at a measured median slowdown of at most 4.3% on one synthetic RGB workload; that is not a broad performance guarantee. A size-motivated trim is acceptable only when it keeps declared compatibility, an explicit recoverable error for the dropped capability, and the malformed-input and resource-limit checks. Do not call a source removable merely because its link-map contribution is zero: LTO may have inlined it elsewhere.
+**Size policy.** `lambda-image-codecs` builds with `"optimize": "Size"` (`-Os`) for all codecs; per-file ISA flags, runtime CPU dispatch, LTO, and dead stripping are retained. A size-motivated trim is acceptable only when it keeps declared compatibility, an explicit recoverable error for the dropped capability, and the malformed-input and resource-limit checks. Do not call a source removable merely because its link-map contribution is zero: LTO may have inlined it elsewhere.
 
-**Open size candidates (not implemented).** (1) libaom's decoder-only build still initializes and retains the 100 KB forward quantization matrix (`av1/common/quant_common.c:av1_qm_init`), about 98 KiB; `CONFIG_QUANT_MATRIX=0` does not remove it, so it needs a reviewed source change with decoder validation. (2) libjpeg-turbo's 12-/16-bit wrapper files and unused processing modes (precision, palette quantization, arithmetic coding) are retained by common dispatch and the TIFF integration; trace every caller before excluding anything, and never supply dummy functions. (3) A HashMap replacement for TIFF's directory-loop set and excluding members the linker already skips (`tif_print.o`, `aom_encoder.o`, ...) save nothing material and are deprioritized.
+**Open size candidate.** Review the libjpeg-turbo precision wrappers, palette quantization and arithmetic coding against all JPEG and TIFF callers before excluding any source.
 
 **Gates for profile changes.** Change the JSON and regenerate; rebuild the archive from a clean member list (stale `ar` members and same-second mtimes invalidate comparisons; Developer Guide §7); run the image GTests and the Lambda image golden, with focused JPEG-in-TIFF coverage when TIFF JPEG configuration changes; compare gallery pixels and malformed-input behavior; measure identically stripped release artifacts for any flag or SIMD change. Generic x86_64, Linux, and Windows configurations are declared but unvalidated; do not claim portability from the macOS ARM64 measurements.
 
@@ -280,14 +283,13 @@ Return the selected strategy (`native_scaled`, `selected_resolution`, `streamed_
 | PNG | Non-interlaced row decode with rolling area reduction; share it for files and memory | Entropy/filter work still covers the image; Adam7 needs an explicit bounded implementation or reported full-decode fallback |
 | WebP | Advanced decoder scaling into caller-provided output | Lossless history and alpha planes retain source-size storage; flag fallback and reject in strict mode |
 | GIF | Decode the first display frame only for a thumbnail | Avoid slurping all animation frames; existing full GIF APIs retain all-frame behavior; unsupported streaming cases use explicit fallback |
-| AVIF | Full AV1 decode followed by resize initially | Do not claim generic JPEG-like reduced decode; return a full-decode strategy, or fail when strict fast mode forbids it |
 | BMP | Reduce rows directly if the selected upstream API permits incremental access | A full-bitmap-only decoder requires budgeted fallback; RLE cannot be treated as random-access rows |
 | TIFF | Select a verified reduced-resolution SubIFD, else process bounded strips/tiles into reduction | Strip/tile decoding may still consume substantial source data and scratch; arbitrary pages are not previews |
 | ICO | Select the smallest sufficient entry, then delegate to PNG/DIB decode | Directory selection saves decoding unrelated entries; a selected DIB decoder may still allocate that entry at full size |
 
 TurboJPEG provides scaled decompression APIs, and WebP's advanced API explicitly supports rescaling during decoding. These are implementation bases, not measured speedup claims. [TurboJPEG API](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/src/turbojpeg.h), [WebP advanced decoding](https://developers.google.com/speed/webp/docs/api#advanced_decoding_api)
 
-TIFF reduced-resolution selection is conditional on equivalent image content, aspect ratio, and metadata. For ordinary AVIF stills, full YUV working planes may dominate memory even when the final RGBA thumbnail is small. Future support for layered/progressive AVIF or embedded previews must be capability-tested against the pinned API and covered by fixtures before it is advertised.
+TIFF reduced-resolution selection requires equivalent image content, aspect ratio and metadata.
 
 Use one shared alpha-correct area reduction for shrinking and existing bilinear machinery where suitable. Filtering operates on premultiplied color and alpha; output returns to straight alpha, preventing dark or colored fringes. Reuse the relevant code in `lib/image_process.cpp`, extracting a shared helper where necessary instead of copying it. A color-managed/linear-light quality mode can be added separately; fast thumbnail mode must state its sample-space behavior.
 
@@ -338,20 +340,20 @@ The following was the adoption plan. Current completion and verification evidenc
 
 1. **Common core and diagnostics:** import the existing four upstream codec bases under `./lib/image/`, record their versions/licenses, modify the source directly to use shared types/readers/sinks/diagnostics, and migrate the existing formats while preserving output. Move resource entry points to their proper provider. Do not leave a `lib` shim forwarding upward into Lambda (**D9.1.3**); memory compatibility wrappers may remain within `lib` temporarily.
 2. **Thumbnail planner:** share file/memory JPEG and PNG paths, add WebP scaling and final bounded resize, expose strategy/fallback, and preserve Radiant's at-least mode. Establish honest per-format performance baselines.
-3. **New readers:** import the BMP/ICO, TIFF, and AVIF implementations and required codec dependencies under `./lib/image/`, adapt their source directly, and integrate documented feature subsets with matching file/memory diagnostics. Reading all eight formats completes the format-expansion milestone.
-4. **Common writers and cleanup:** migrate all existing PNG/JPEG writers; add WebP/BMP/TIFF/ICO output using the locally adapted upstream implementations and common sink. Keep AVIF read-only to bound the native codec footprint. Remove superseded paths and unused sourced features after callers migrate. Verify builds use the intended local source and preserve required license notices. Report binary/dependency changes and actual duplication removed, rather than reducing lines by reformatting.
+3. **Additional readers.** Integrate BMP/ICO and TIFF with matching file and memory diagnostics.
+4. **Common writers and cleanup:** migrate all existing PNG/JPEG writers; add WebP/BMP/TIFF/ICO output using the locally adapted upstream implementations and common sink. Remove superseded paths and unused sourced features after callers migrate. Verify builds use the intended local source and preserve required license notices. Report binary/dependency changes and actual duplication removed, rather than reducing lines by reformatting.
 
 Validation must cover:
 
 - The same fixture through memory, file, and deliberately short/chunked readers; matching pixels, metadata, and stable error codes.
-- All eight formats, sniffing with wrong extensions, disabled features, truncated data, invalid offsets/dimensions, arithmetic overflow, quotas, cancellation, and failing sinks including close/publication failure.
-- PNG interlace/palette/transparency, JPEG progressive/grayscale/EXIF, WebP alpha, GIF disposal/loops, BMP padding/bitfields/RLE, ICO PNG/DIB/masks and selection, TIFF strips/tiles/SubIFDs/pages, and AVIF alpha/transforms/unsupported HDR.
+- All seven formats, sniffing with wrong extensions, disabled features, truncated data, invalid offsets/dimensions, arithmetic overflow, quotas, cancellation, and failing sinks including close/publication failure.
+- PNG interlace/palette/transparency, JPEG progressive/grayscale/EXIF, WebP alpha, GIF disposal/loops, BMP padding/bitfields/RLE, ICO PNG/DIB/masks and selection and TIFF strips/tiles/SubIFDs/pages.
 - Thumbnail bounding and rounding, portrait orientation, small sources, one-pixel outputs, alpha edges, full-decode fallback flags, strict-fast rejection, and intrinsic-size preservation during Radiant promotion.
 - Encode/decode round trips for every advertised writer: exact pixels for lossless subsets, stated tolerances for lossy encoders. Verify format signatures and metadata rather than comparing encoder bytes.
 - Concurrent independent contexts with distinct diagnostics, allocation-failure cleanup, native buffer accounting, and forced-GC adapter lifetime checks.
 
 Use existing GTest/golden conventions and add a dedicated native image suite if needed. Every added golden-driven `.ls` fixture needs its `.txt` expectation. Engine integration runs the applicable Lambda and Radiant baseline gates; dependency build checks cover native macOS, Linux, and Windows profiles and the existing layering gates.
 
-Performance measurements use release builds only, following [Developer Guide §7](../../doc/dev/Developer_Guide.md#7-worktrees-and-agent-gotchas); never run `make release` in a worktree. Keep generated artifacts under `./temp/`. Compare full-decode-plus-resize against thumbnail mode for small/large images and multiple target sizes; report wall time, peak tracked memory, process/codec working memory where measurable, bytes read, and selected strategy. Separate cold acquisition from warm decoding. Do not promise a universal speedup: JPEG/WebP scaling, ICO resolution selection, and pyramidal TIFF can save different kinds of work, while PNG and ordinary AVIF have different limits.
+Performance measurements use release builds only, following [Developer Guide §7](../../doc/dev/Developer_Guide.md#7-worktrees-and-agent-gotchas); never run `make release` in a worktree. Keep generated artifacts under `./temp/`. Compare full-decode-plus-resize against thumbnail mode for small/large images and multiple target sizes; report wall time, peak tracked memory, process/codec working memory where measurable, bytes read, and selected strategy. Separate cold acquisition from warm decoding. Do not promise a universal speedup: JPEG/WebP scaling, ICO resolution selection, and pyramidal TIFF can save different kinds of work, while PNG has different limits.
 
 The implementation record pins the format subsets, RGBA8/SDR boundary, encoding options, thumbnail fallback policy, upstream versions, and source adaptations. The required outcome is one consistent image subsystem built from upstream code imported and modified directly under `./lib/image/`, explicit errors and capabilities, and measurable thumbnail behavior without duplicated codec paths.

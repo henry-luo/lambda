@@ -55,14 +55,16 @@ without a full-page pixel allocation or a second libpng error path.
 
 ## Imported sources and build
 
+**D10.1.13 (2027-01-02)** removes the AVIF adapter, libavif, libaom and
+their generated dispatch tables from every core build. Only a future optional
+Jube module may supply AVIF. The October measurements below are historical.
+
 | Source directory | Pinned release | Role |
 |---|---|---|
 | `lib/image/libpng` | 1.6.55 | PNG read/write |
 | `lib/image/libjpeg-turbo` | 3.1.2 | JPEG read/write; BMP writer basis |
 | `lib/image/giflib` | 5.2.2 | GIF read/compositing |
 | `lib/image/libwebp` | 1.6.0 | WebP read/write |
-| `lib/image/libavif` | 1.3.0 | AVIF container/color conversion |
-| `lib/image/libaom` | 3.12.1 | One decoder-only AV1 backend |
 | `lib/image/libtiff` | 4.7.1 | TIFF read/write |
 | `lib/image/libnsbmp` | 0.1.7 | BMP/ICO DIB reading |
 
@@ -70,21 +72,18 @@ Each directory retains upstream licenses and a `VENDOR.md` provenance record.
 Unused corpora, applications, optional dependencies, and conversion tools are
 trimmed or disabled. libnsbmp uses operation-owned bitmap/palette/directory
 allocation and metadata-only probing; its DIB/palette/AND-mask bounds are
-corrected in place. Optional libavif applications and backends are omitted.
+corrected in place.
 The BMP writer adapts the imported IJG header/BGR layout;
 ICO writing is directory glue around shared PNG output.
 
-`build_lambda_config.json` now owns all image build inputs: the explicit
-`lambda-image-codecs` source target, generated feature/version headers,
-platform/CPU source sets, per-file intrinsic flags, and archive dependencies.
+Under **D9.1.5**, `lambda-input/build_native_deps_config.json` owns the
+`lambda-image-codecs` sources, generated headers, CPU rules and dependencies.
 The ordinary Premake build produces `build/lib/liblambda-image-codecs.a`.
 Consumers name the `image-codecs` provider; its `build_target` dependency makes
 the host, modules, CLI, and tests build the archive before linking. The generic
 generator also supports target includes and JSON source/flag groups.
 
-`utils/generate_image_config.py`, invoked through `code_generators`, renders
-the JSON-owned headers and runs the upstream AOM dispatch DSL generator. It
-does not compile or link code and preserves unchanged output timestamps.
+`lambda-input/scripts/generate_image_config.py` renders the configured headers.
 Generated files stay in `build_temp/image-config/`. Public source/generated
 headers precede system codec headers in every variant, preventing accidental
 ABI/configuration mixing. Upstream CMake recipes, templates, manifests,
@@ -93,14 +92,10 @@ invocation or dependency on the former codec prefix. Existing zlib is reused.
 
 The source target excludes the GIF writer, WebP mux/demux/animation providers,
 TurboJPEG packed-image file converters and lossless transforms, disabled TIFF
-compression backends and C++ streams, standalone AOM rate control, and AOM's
-optional libyuv/SVT-AV1/WebM providers. Native ARM64 retains PNG/JPEG/WebP NEON
-and AOM's per-file SIMD/runtime dispatch. x86_64 selects PNG SSE2 and WebP
-SSE2/SSE4.1, with portable JPEG and AV1 routines; that profile's runtime
-performance has not been measured. Minimal AVIF libyuv scaling remains as a
-required internal fallback. All eight formats and the thumbnail APIs remain.
+compression backends and C++ streams. ARM64 retains PNG/JPEG/WebP NEON.
+x86_64 selects PNG SSE2 and WebP SSE2/SSE4.1 with portable JPEG routines.
 
-### Decoder-only AVIF profile (2026-10-16)
+### Retired decoder-only AVIF profile (2026-10-16)
 
 The byte codec remains context-free in `lib`, as required by **D9.1.2**.
 The reduced profile is declared in `build_lambda_config.json`; no additional
@@ -245,7 +240,6 @@ Host load affects these timings; no timing threshold is imposed on UI tests.
 | JPEG | 8-bit baseline/progressive gray/RGB, EXIF; write gray/RGB with explicit alpha background | Reported native scaling factors; progressive coefficients still require source-size storage |
 | GIF | First display frame or composited selected frames; legacy all-frame timing/disposal/loops; read-only | Noninterlaced first frame reduced by rows; interlace/selected-frame full fallback |
 | WebP | Lossy/lossless/alpha stills; write lossy/lossless | Native output scaling; lossless history/alpha require source-size planes |
-| AVIF | SDR stills/alpha, irot/imir, high-depth quantization; read-only | Full AV1 planes and common resize; strict shrinking rejected |
 | BMP | Upstream Windows palette/RGB/bitfield/RLE variants; write uncompressed 24-bit with explicit alpha background | Full upstream bitmap then common resize |
 | TIFF | Classic/BigTIFF, explicit pages, strips/tiles, gray/palette/RGB/RGBA; write single-page DEFLATE | Compatible direct reduced-image SubIFDs, else strip/tile reduction |
 | ICO | Validated PNG/DIB entries and AND masks; write one PNG entry | Smallest sufficient matching-aspect entry, then shared PNG/DIB decode |
@@ -259,10 +253,10 @@ TIFF selection checks the reduced-image flag, aspect ratio, orientation, bit
 depth, samples, photometric mode, alpha presence, and ICC bytes. It visits only
 direct SubIFDs; ordinary pages never become implicit previews.
 
-ICC presence and AVIF CICP are exposed, but profiles are not converted or
-round-tripped. CMYK JPEG, animated WebP/AVIF, HDR PQ/HLG tone mapping, AVIF clean
-apertures, GIF writing, and scientific TIFF preservation are unsupported.
-Native libjpeg/WebP/libavif allocations are not all routed through the tracked
+ICC presence is exposed, but profiles are not converted or
+round-tripped. CMYK JPEG, animated WebP, HDR PQ/HLG tone mapping,
+GIF writing, and scientific TIFF preservation are unsupported.
+Native libjpeg/WebP allocations are not all routed through the tracked
 allocator: source/dimension limits and working-plane admission supplement
 tracked output/scratch quotas, which are not a total process-memory ceiling.
 Cancellation occurs at reads, rows, sink writes, and before/after native calls;

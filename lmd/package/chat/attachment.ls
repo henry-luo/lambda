@@ -5,7 +5,7 @@ import img: lambda.image
 pub let MAX_SOURCE_BYTES = 8 * 1024 * 1024
 pub let MAX_BYTES = 4 * 1024 * 1024
 pub let FRAME_BYTES = 8 * 1024 * 1024
-let IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff", "image/avif", "image/x-icon"]
+let IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff", "image/x-icon"]
 pub fn valid_name(filename) bool^ => filename is string and len(filename) > 0 and len(filename) <= 240
     and not (filename in [".", ".."]) and not contains(filename, "/")
     and not contains(filename, "\\") and not contains(filename, chr(0))

@@ -2607,7 +2607,7 @@ Finite, safely summable inputs use running sums; non-finite/overflow-risk inputs
 retain the local stencil evaluation so values do not contaminate distant windows.
 
 `load(string_path)` and `load(binary_bytes)` decode PNG, JPEG, GIF, WebP,
-AVIF, BMP, TIFF, and ICO into an `(H,W,4)` ubyte RGBA array. Plain calls retain
+BMP, TIFF, and ICO into an `(H,W,4)` ubyte RGBA array. Plain calls retain
 raw orientation. Content determines the format, including for paths with a
 misleading extension. The request form accepts a path or binary in `data`:
 
@@ -2627,7 +2627,7 @@ frame; both are zero-based. Unknown options return errors (**S17.8.1**).
 `allow_full_decode:false` requires a verified thumbnail path avoiding
 source-size pixels or planes. JPEG baseline scaling, opaque lossy WebP scaling,
 PNG row reduction, TIFF strips/tiles or compatible reduced SubIFDs, and ICO
-resolution selection can provide such paths. AVIF, BMP, Adam7 PNG, progressive
+resolution selection can provide such paths. BMP, Adam7 PNG, progressive
 JPEG, and lossless/alpha WebP can require full-size storage; these cases report
 `fast_path_unavailable` when strict mode rules out their fallback. Native
 statuses and codec messages appear in the rich image error (**S7.4.4**).
@@ -2644,8 +2644,8 @@ save(image, {path:"preview.jpg", format:'jpeg', quality:90, background:[255,255,
 `quality` is 0–100; `lossless` selects the WebP mode. PNG, BMP, TIFF,
 and ICO use their declared lossless subsets; JPEG uses its quality setting.
 JPEG/BMP output with nonopaque alpha requires an explicit RGB byte background.
-AVIF is read-only; saving AVIF reports `codec_unavailable`. GIF encoding,
-animated WebP/AVIF, HDR tone mapping, CMYK JPEG conversion, and
+The core has no AVIF reader or writer (**D10.1.13**). GIF encoding,
+animated WebP, HDR tone mapping, CMYK JPEG conversion, and
 ICC color conversion are outside this implementation. Decoding preserves
 supported SDR samples, with high-depth input reduced to RGBA8. TIFF writing is
 single-page DEFLATE; ICO writing uses one PNG entry.

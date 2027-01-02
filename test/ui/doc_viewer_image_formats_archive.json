@@ -4,7 +4,7 @@
   "prepare": [
     "python3",
     "-c",
-    "import zipfile as z;f=z.ZipFile('temp/viewer-image-formats.zip','w');[f.write('test/input/image/sample.'+('tiff' if x=='tif' else x),'sample.'+x) for x in ('ico','bmp','tiff','tif','avif','webp')];f.close()"
+    "import zipfile as z;f=z.ZipFile('temp/viewer-image-formats.zip','w');[f.write('test/input/image/sample.'+('tiff' if x=='tif' else x),'sample.'+x) for x in ('ico','bmp','tiff','tif','jpg','webp')];f.close()"
   ],
   "viewport": {
     "width": 1100,
@@ -178,7 +178,7 @@
     {
       "type": "click",
       "target": {
-        "selector": ".tree-entry[data-tree-path$='/sample.avif'] .tree-label"
+        "selector": ".tree-entry[data-tree-path$='/sample.jpg'] .tree-label"
       }
     },
     {
@@ -194,7 +194,7 @@
         "selector": "#image-preview img"
       },
       "attribute": "src",
-      "contains": "data:image/avif;base64,"
+      "contains": "data:image/jpeg;base64,"
     },
     {
       "type": "assert_rect",

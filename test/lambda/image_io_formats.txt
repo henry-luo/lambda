@@ -4,15 +4,17 @@
 ['bmp', true, [4, 6, 4], [2, 3, 4]]
 ['tiff', true, [4, 6, 4], [2, 3, 4]]
 ['ico', true, [4, 6, 4], [2, 3, 4]]
-"AVIF input:"
-[[24, 32, 4], [2, 3, 4]]
+"AVIF input unavailable:"
+true
+"AVIF thumbnail unavailable:"
+true
 "AVIF output unavailable:"
 true
 "source limit:"
 true
 "unknown option:"
 true
-"strict AVIF preview:"
+"strict BMP preview:"
 true
 "no upscale:"
 [4, 6, 4]

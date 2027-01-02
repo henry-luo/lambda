@@ -150,7 +150,7 @@
     {
       "type": "click",
       "target": {
-        "selector": ".tree-entry[data-tree-path$='/sample.avif'] .tree-label"
+        "selector": ".tree-entry[data-tree-path$='/sample.jpg'] .tree-label"
       }
     },
     {
@@ -158,7 +158,7 @@
       "target": {
         "selector": ".document-name"
       },
-      "equals": "sample.avif"
+      "equals": "sample.jpg"
     },
     {
       "type": "assert_count",

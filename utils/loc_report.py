@@ -190,7 +190,7 @@ RADIANT_SUBMODULES = [
         'render', 'display_list', 'paint_ir', 'retained_display_list',
         'surface', 'tile_pool', 'font', 'glyph_sampling', 'text_encoding',
         'image_surface_generation', 'rdt_vector', 'rdt_video', 'gif_player',
-        'lottie_player', 'animation', 'css_animation', 'frame_clock',
+        'animation', 'css_animation', 'frame_clock',
     ])),
     ('event / interaction', in_dir_with_prefix('radiant', [
         'event', 'editing', 'text_edit', 'text_control', 'clipboard',

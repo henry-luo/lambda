@@ -1,16 +1,25 @@
 {
   "name": "GIF and Lottie pixel frames render and advance",
-  "html": "test/html/animation_media_test.html",
+  "html": "test/html/animation_media_test.ls",
   "viewport": { "width": 80, "height": 70 },
   "events": [
     { "type": "assert_pixel", "x": 10, "y": 10, "min_r": 220, "max_g": 35, "max_b": 35 },
     { "type": "assert_pixel", "x": 5, "y": 40, "min_r": 220, "max_g": 35, "max_b": 35 },
+    { "type": "assert_pixel", "x": 35, "y": 40, "min_r": 220, "max_g": 35, "max_b": 35 },
     { "type": "advance_time", "ms": 150, "steps": 1 },
     { "type": "assert_pixel", "x": 10, "y": 10, "min_r": 170, "min_g": 45, "max_b": 35 },
     { "type": "advance_time", "ms": 900, "steps": 1 },
     { "type": "assert_pixel", "x": 10, "y": 10, "min_r": 170, "min_g": 45, "max_b": 35 },
     { "type": "assert_pixel", "x": 10, "y": 40, "min_r": 220, "max_g": 35, "max_b": 35 },
     { "type": "advance_time", "ms": 200, "steps": 1 },
-    { "type": "assert_pixel", "x": 10, "y": 10, "min_r": 220, "max_g": 35, "max_b": 35 }
+    { "type": "assert_pixel", "x": 10, "y": 10, "min_r": 220, "max_g": 35, "max_b": 35 },
+    { "type": "advance_time", "ms": 600, "steps": 1 },
+    { "type": "assert_pixel", "x": 14, "y": 40, "min_r": 220, "max_g": 35, "max_b": 35 },
+    { "type": "assert_pixel", "x": 5, "y": 40, "min_r": 220, "min_g": 220, "min_b": 220 },
+    { "type": "advance_time", "ms": 300, "steps": 1 },
+    { "type": "assert_pixel", "x": 5, "y": 40, "min_r": 220, "max_g": 35, "max_b": 35 },
+    { "type": "assert_pixel", "x": 14, "y": 40, "min_r": 220, "min_g": 220, "min_b": 220 },
+    { "type": "assert_pixel", "x": 44, "y": 40, "min_r": 220, "max_g": 35, "max_b": 35 },
+    { "type": "assert_pixel", "x": 35, "y": 40, "min_r": 220, "min_g": 220, "min_b": 220 }
   ]
 }

@@ -30,9 +30,10 @@ mkdir -p ./release/test/lambda/chart
 cp ./test/lambda/chart/dashboard_data.json ./release/test/lambda/chart/
 
 # Step 2c: Copy sample documents for the demo viewer to browse
-# Copy layout sample HTML files from test/html/
+# Include the animation script and its JSON and GIF assets alongside the HTML samples.
 mkdir -p ./release/test/html
-for file in flex.html grid.html table.html table_simple.html box.html position.html; do
+for file in flex.html grid.html table.html table_simple.html box.html position.html \
+            animation_media_test.ls animation_lottie_fixture.json animation_two_frame.gif; do
     if [ -f "./test/html/$file" ]; then
         cp "./test/html/$file" ./release/test/html/
     fi
