@@ -362,8 +362,13 @@ TEST(ValueRepresentationTest, ArrayCertificateIdentityStillChecksTheLiveCarrier)
         ArrayNum array = {};
         array.type_id = LMD_TYPE_ARRAY_NUM;
         array.set_elem_type(lanes[i]);
-        array.rep_cert = cert;
         Item value = {.array_num = &array};
+        // D5.1.2, D8.5.1: a unit-owned vector can outlive the admitting heap.
+        array.is_static = array.is_immortal = 1;
+        lambda_array_install_rep_cert(value, cert);
+        EXPECT_EQ(array.rep_cert, nullptr);
+        array.is_static = array.is_immortal = 0;
+        lambda_array_install_rep_cert(value, cert);
         EXPECT_TRUE(lambda_array_rep_proves_cert(value, cert, true));
         EXPECT_TRUE(lambda_array_rep_proves(value, (Type*)&equivalent, true));
         EXPECT_FALSE(lambda_array_rep_proves(value, (Type*)&nested, true));

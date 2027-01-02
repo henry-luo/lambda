@@ -137,6 +137,7 @@ MapContractRelation lambda_map_contract_relation(const TypeMap* candidate,
         const TypeMap* expected);
 // Reuse a resolved destination while checking the value's current trusted shape.
 bool lambda_map_rep_proves_contract(Item value, TypeMap* expected);
+bool lambda_map_exact_union_arm(Item value, Type* expected);
 
 // The one value a value-bearing literal contract names (S11.2.1: literal types
 // are singletons). The shared LIT_* markers type literal expressions and carry

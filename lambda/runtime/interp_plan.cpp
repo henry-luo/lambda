@@ -702,11 +702,14 @@ static void plan_destination(Pool* pool, AstNode* node, Type* contract, int dept
     }
     case AST_NODE_MAP: {
         AstMapNode* literal = (AstMapNode*)node;
-        TypeMap* target = (TypeMap*)lambda_type_nonnull_map_contract(contract);
-        if (!target || !target->is_trusted_contract || literal->has_computed_key ||
-                !ast_map_contract_storage_valid(target) ||
-                !ast_map_literal_keys_follow_contract(literal, target)) return;
+        if (literal->has_computed_key) return;
+        TypeMap* target = ast_literal_map_destination(contract, literal);
+        if (!target) return;
         literal->interp_destination = target;
+        // A union has no single layout. Only adopt the selected arm if
+        // every live value already fits, without staging conversions.
+        if (!lambda_type_nonnull_map_contract(contract) || !ast_map_contract_storage_valid(target))
+            return;
         literal->interp_fields = (InterpMapFieldPlan*)pool_calloc(pool,
             (size_t)target->length * sizeof(InterpMapFieldPlan));
         ShapeEntry* field = target->shape;
@@ -1630,6 +1633,58 @@ static void plan_mark_handoff_loops(AstFuncNode* fn) {
     }
 }
 
+// Only the outer join may consume a slot. A nested left join could mutate
+// the old value before the remaining suffix has observed it or failed.
+static LambdaAstBinaryNode* plan_direct_string_append(AstNode* value,
+        NameEntry* entry) {
+    AstNode* rhs = ast_unwrap_primary(value);
+    if (!rhs || rhs->node_type != AST_NODE_BINARY) return NULL;
+    LambdaAstBinaryNode* join = (LambdaAstBinaryNode*)rhs;
+    return join->op == OPERATOR_JOIN && mir_is_direct_binding(join->left, entry) &&
+        mir_join_rhs_does_not_observe_owner(join->right, entry) ? join : NULL;
+}
+
+static void plan_consuming_append(AstNode* value, NameEntry* entry) {
+    LambdaAstBinaryNode* join = plan_direct_string_append(value, entry);
+    if (!join) return;
+    // S9.1.2: only the consuming occurrence borrows. All other local
+    // reads seal the buffer before an alias can escape.
+    join->interp_string_append = true;
+    ((LambdaAstIdentNode*)ast_unwrap_primary(join->left))->interp_string_borrow = true;
+}
+
+// A single temporary followed immediately by its only read cannot publish
+// a snapshot between construction and transfer. Keep both admissions in T0.
+static void plan_immediate_transfer(PlanCtx* pc, AstNode* statement) {
+    AstNode* next = statement->next;
+    AstNode* decl = ((AstLetNode*)statement)->declare;
+    if (!pc->function || !next || !decl || decl->next ||
+            decl->node_type != AST_NODE_VARIABLE_DECLARATOR) return;
+    LambdaAstDeclaratorNode* local = (LambdaAstDeclaratorNode*)decl;
+    if (!local->entry || local->entry->lambda_shared_local || !local->init) return;
+    const AstIndex* index = &pc->script->ast_index;
+    if (next->node_type == AST_NODE_ASSIGN_STAM && local->declared_type == &TYPE_STRING) {
+        AstAssignStamNode* store = (AstAssignStamNode*)next;
+        NameEntry* owner = store->target_entry;
+        if (owner && owner != local->entry && owner->interp_string_local &&
+                mir_is_direct_binding(store->value, local->entry) &&
+                ast_sole_declaration_read(index, local, store->value))
+            plan_consuming_append(local->init, owner);
+    } else if (next->node_type == AST_NODE_RETURN_STAM && !local->declared_type &&
+            pc->plan->return_boundary && !pc->plan->return_boundary->uses_binder) {
+        AstNode* value = ((AstReturnNode*)next)->value;
+        AstNode* init = ast_unwrap_primary(local->init);
+        if (init && init->node_type == AST_NODE_MAP && !((AstMapNode*)init)->has_computed_key &&
+                mir_is_direct_binding(value, local->entry) &&
+                ast_sole_declaration_read(index, local, value)) {
+            AstMapNode* literal = (AstMapNode*)init;
+            literal->interp_destination = ast_literal_map_destination(
+                pc->plan->return_boundary->contract, init);
+            lambda_materialize_record_vectors(pc->script, literal);
+        }
+    }
+}
+
 // S9.1.2, D5.4.6: a var string may carry a private buffer down and back
 // through the same recursive parameter. Reject all snapshots, captures and
 // replacements, including reborrows during evaluation of an append suffix.
@@ -1651,11 +1706,7 @@ static bool plan_private_string_output(const AstIndex* index, AstFuncNode* fn,
         if (node->node_type == AST_NODE_ASSIGN_STAM) {
             AstAssignStamNode* store = (AstAssignStamNode*)node;
             if (store->target_entry != entry) continue;
-            AstNode* rhs = ast_unwrap_primary(store->value);
-            if (!ast_is_owned_string_append(node, entry) ||
-                    !mir_is_direct_binding(((AstBinaryNode*)rhs)->left, entry) ||
-                    !mir_join_rhs_does_not_observe_owner(((AstBinaryNode*)rhs)->right, entry))
-                return false;
+            if (!plan_direct_string_append(store->value, entry)) return false;
             appends = true;
         }
         if (node->node_type != AST_NODE_IDENT || ((AstIdentNode*)node)->entry != entry) continue;
@@ -1771,14 +1822,19 @@ static void plan_walk(AstNode* node, void* ctx) {
     case AST_NODE_EVENT_HANDLER:
         // The owning view plans handlers after its body bindings.
         return;
+    case AST_NODE_LET_STAM:
+    case AST_NODE_VAR_STAM:
+        plan_immediate_transfer(pc, node);
+        break;
     case AST_NODE_VARIABLE_DECLARATOR: {
         LambdaAstDeclaratorNode* declaration = (LambdaAstDeclaratorNode*)node;
         plan_assign_entry(pc, declaration->entry);
-        // A literal starts sealed. Retain a writer's buffer across calls
-        // only in an unshared local whose ordinary reads go through T0.
+        // A literal starts sealed. An untyped local must still pass both
+        // live string guards at each append (S10.6.1v3).
         NameEntry* entry = declaration->entry;
         if (pc->function && entry && entry->is_mutable && !entry->lambda_shared_local &&
-                declaration->declared_type == &TYPE_STRING && ast_string_literal_type(declaration->init) &&
+                (!declaration->declared_type || declaration->declared_type == &TYPE_STRING) &&
+                ast_string_literal_type(declaration->init) &&
                 entry->binding_storage == BINDING_STORAGE_REGISTER &&
                 !mir_body_has_nested_function(pc->function->body))
             entry->interp_string_local = true;
@@ -1802,26 +1858,6 @@ static void plan_walk(AstNode* node, void* ctx) {
                     access->interp_field->shape = shape;
                     access->interp_field->field = field;
                 }
-            }
-        }
-        break;
-    }
-    case AST_NODE_INDEX_EXPR: {
-        LambdaAstFieldNode* access = (LambdaAstFieldNode*)node;
-        AstNode* object = ast_unwrap_primary(access->object);
-        NameEntry* entry = object && object->node_type == AST_NODE_IDENT
-            ? ((LambdaAstIdentNode*)object)->entry : NULL;
-        InterpBoundaryPlan* boundary = entry ? lambda_binding_fields(entry).interp_boundary : NULL;
-        ArrayNumElemType element;
-        if (boundary && boundary->array.rank == 1 && access->field &&
-                !access->field->next && lambda_array_num_elem_type_for_contract(
-                    boundary->array.leaf_element, &element)) {
-            // the declared lane predicts a decoder; the live carrier still guards it
-            access->interp_field = (InterpFieldPlan*)pool_calloc(pc->script->pool,
-                sizeof(InterpFieldPlan));
-            if (access->interp_field) {
-                access->interp_field->numeric_index = true;
-                access->interp_field->numeric_element = element;
             }
         }
         break;
@@ -1852,10 +1888,10 @@ static void plan_walk(AstNode* node, void* ctx) {
     case AST_NODE_ASSIGN_STAM: {
         AstAssignStamNode* assignment = (AstAssignStamNode*)node;
         NameEntry* entry = assignment->target_entry;
-        if (pc->plan->string_outputs && entry && entry->is_var_param && (uint32_t)entry->slot < 32 &&
-                (pc->plan->string_outputs & (1u << entry->slot)) && ast_is_owned_string_append(node, entry)) {
-            ((LambdaAstBinaryNode*)ast_unwrap_primary(assignment->value))->interp_string_append = true;
-        }
+        bool output = entry && entry->is_var_param && (uint32_t)entry->slot < 32 &&
+            (pc->plan->string_outputs & (1u << entry->slot));
+        if (entry && (output || entry->interp_string_local))
+            plan_consuming_append(assignment->value, entry);
         assignment->interp_boundary_proven = plan_scalar_boundary_proven(assignment->value,
             assignment->target_entry ? assignment->target_entry->declared_type : NULL);
         plan_destination(pc->script->pool, assignment->value, assignment->target_entry

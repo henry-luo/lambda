@@ -288,6 +288,7 @@ static inline bool lambda_import_is_js(const AstImportNode* import) {
 bool lambda_const_materialize_script(Transpiler* tp);
 bool lambda_is_literal_text_table(AstNode* node);
 void lambda_materialize_contains_tables(Transpiler* tp);
+void lambda_materialize_record_vectors(Script* script, AstMapNode* literal);
 Input* run_script_mir(Runtime *runtime, const char* source, char* script_path,
                       bool run_main = false, Script** out_script = nullptr);
 // Load and initialize a file-backed package without synthesizing an import script.

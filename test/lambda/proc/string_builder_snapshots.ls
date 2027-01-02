@@ -1,4 +1,32 @@
 // Snapshot publication must hold across branches, loop backedges and captures.
+// S9.1.2: ordinary reads seal the private prefix even without a closure.
+fn local_appends(suffix) {
+    var text = ""
+    var typed: string = "a"
+    var i = 0
+    while (i < 6) {
+        text = text ++ "x"
+        typed = typed ++ "é"
+        i = i + 1
+    }
+    let snapshot = [text, typed]
+    text = text ++ suffix
+    typed = typed ++ "!"
+    return [snapshot, text, typed]
+}
+
+fn transfer_append() {
+    var text: string = ""
+    text = text ++ "first"
+    let before = text
+    let tmp: string = text ++ "!"
+    text = tmp
+    let retained: string = text ++ "?"
+    text = retained
+    text = text ++ "."
+    return [before, retained, text]
+}
+
 pn main() {
     var text: string = ""
     var saved: string = ""
@@ -34,4 +62,7 @@ pn main() {
     binary_text = binary_text ++ "a\u0000b" ++ "c"
     binary_text = binary_text ++ "\u0000"
     print([len(binary_text), len(slice(binary_text, 1, 3))]); print("\n")
+    print(local_appends("y")); print("\n")
+    print(local_appends([1, 2])); print("\n")
+    print(transfer_append()); print("\n")
 }

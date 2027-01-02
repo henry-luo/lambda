@@ -507,6 +507,41 @@ static inline bool ast_declared_type_is_open_any_array(Type* declared) {
     return element && element->type_id == LMD_TYPE_ANY;
 }
 
+static inline bool ast_has_integer_literal(AstNode* node) {
+    return node->node_type == AST_NODE_PRIMARY && !((AstPrimaryNode*)node)->expr &&
+        node->type == &LIT_INT &&
+        ((AstPrimaryNode*)node)->literal_value_kind == AST_PRIMARY_LITERAL_VALUE_INT;
+}
+
+static inline bool ast_sole_declaration_read(const AstIndex* index,
+        LambdaAstDeclaratorNode* declaration, AstNode* read) {
+    uint32_t count = 0, reads = 0;
+    const AstNodeId* uses = ast_index_binding_uses(index,
+        ast_index_find_binding_entry(index, declaration->entry), &count);
+    read = ast_unwrap_primary_to_leaf(read);
+    for (uint32_t i = 0; i < count; i++) {
+        AstNode* use = index->nodes[uses[i]];
+        if (use == declaration || use == declaration->id) continue;
+        if (use != read) return false;
+        reads++;
+    }
+    return reads == 1;
+}
+
+static inline bool ast_literal_map_arm_matches(TypeMap* arm, void* data) {
+    return arm->is_trusted_contract && ast_map_contract_storage_fits(arm) &&
+        ast_map_literal_keys_follow_contract((AstMapNode*)data, arm);
+}
+
+// D4.2.5: both tiers may construct directly in a single trusted arm.
+static inline TypeMap* ast_literal_map_destination(Type* target, AstNode* literal) {
+    TypeMap* shape = (TypeMap*)lambda_type_nonnull_map_contract(target);
+    if (shape) return ast_literal_map_arm_matches(shape, literal) ? shape : NULL;
+    bool ambiguous = false;
+    lambda_type_select_map_arm(target, &shape, &ambiguous, ast_literal_map_arm_matches, literal);
+    return ambiguous ? NULL : shape;
+}
+
 static inline bool ast_declared_type_is_map(Type* declared) {
     Type* semantic = type_field_unwrap_simple_decl(declared);
     // optional records retain their field boundary on every write (D4.2.5).

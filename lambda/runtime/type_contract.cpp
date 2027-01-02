@@ -1469,6 +1469,9 @@ void lambda_array_install_rep_cert(Item value, ArrayRepCert* cert) {
     TypeId type_id = get_type_id(value);
     if ((type_id == LMD_TYPE_ARRAY || type_id == LMD_TYPE_ARRAY_NUM ||
             type_id == LMD_TYPE_ELEMENT) && value.array) {
+        // D5.1.2, D8.5.1: a pooled literal may survive this heap and be
+        // read by other contexts. Its header cannot retain their certificates.
+        if (value.array->is_static || value.array->is_immortal) return;
         value.array->rep_cert = cert;
     }
 }

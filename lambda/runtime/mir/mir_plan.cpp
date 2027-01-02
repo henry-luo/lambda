@@ -164,18 +164,7 @@ MvpBinding* mvp_place_root(LambdaMvpModule* m, AstNode* node) {
 }
 
 bool mvp_sole_declaration_read(LambdaMvpModule* m, LambdaAstDeclaratorNode* declaration, AstNode* read) {
-    AstIndex* index = &m->tp->ast_index;
-    uint32_t count = 0, reads = 0;
-    const AstNodeId* uses = ast_index_binding_uses(index,
-        ast_index_find_binding_entry(index, declaration->entry), &count);
-    read = ast_unwrap_primary_to_leaf(read);
-    for (uint32_t i = 0; i < count; i++) {
-        AstNode* use = index->nodes[uses[i]];
-        if (use == declaration || use == declaration->id) continue;
-        if (use != read) return false;
-        reads++;
-    }
-    return reads == 1;
+    return ast_sole_declaration_read(&m->tp->ast_index, declaration, read);
 }
 
 bool mvp_string_append_plan(LambdaMvpModule* m, AstNode* first, MvpStringAppendPlan* plan) {
@@ -980,11 +969,6 @@ Type* mvp_contextual_contract(LambdaMvpModule* m, AstNode* literal) {
     return target;
 }
 
-static bool mvp_literal_map_arm_matches(TypeMap* arm, void* data) {
-    return arm->is_trusted_contract && ast_map_contract_storage_fits(arm) &&
-        ast_map_literal_keys_follow_contract((AstMapNode*)data, arm);
-}
-
 static Type* mvp_addressable_shape(Type* type, bool trusted) {
     TypeMap* shape = (TypeMap*)lambda_type_nonnull_map_contract(type);
     return shape && shape != &TYPE_MAP && shape != &TYPE_OBJECT && shape->is_trusted_contract == trusted &&
@@ -1179,12 +1163,7 @@ TypeMap* mvp_next_member_candidate(LambdaMvpModule* m, NameRef name,
 }
 
 TypeMap* mvp_contextual_map_contract(LambdaMvpModule* m, AstNode* literal) {
-    Type* target = mvp_contextual_contract(m, literal);
-    TypeMap* shape = (TypeMap*)lambda_type_nonnull_map_contract(target);
-    if (shape) return mvp_literal_map_arm_matches(shape, literal) ? shape : NULL;
-    bool ambiguous = false;
-    lambda_type_select_map_arm(target, &shape, &ambiguous, mvp_literal_map_arm_matches, literal);
-    return ambiguous ? NULL : shape;
+    return ast_literal_map_destination(mvp_contextual_contract(m, literal), literal);
 }
 
 bool mvp_native_range_source(LambdaMvpModule* m, AstNode* source) {
