@@ -53,6 +53,7 @@ os.chdir(PROJECT_ROOT)
 # Port coverage and invocation live with their own standalone runners so the
 # correctness scripts and this timing runner cannot drift apart.
 from benchmark_process import RSS_SOURCE, measure_process
+from generate_memory_report import memory_baselines, peak_stats, summary_cells
 import run_c2mir_benchmarks as c2mir_ports  # noqa: E402
 import run_go_benchmarks as go_ports  # noqa: E402
 import run_julia_benchmarks as julia_ports  # noqa: E402
@@ -1390,6 +1391,17 @@ def suite_cooldown(seconds, finished_suite):
     time.sleep(seconds)
 
 
+def print_peak_summary(rows, columns, metadata):
+    table = summary_cells(rows, columns, metadata)
+    if len(table) == 1:
+        return
+    widths = [max(map(len, column)) for column in zip(*table)]
+    print("\nPEAK RSS GEOMETRIC MEANS")
+    for label, *cells in table:
+        print(f"  {label:<{widths[0]}}" +
+              "".join(f"  {cell:>{width}}" for cell, width in zip(cells, widths[1:])))
+
+
 def run_time_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_path, fresh,
                   metadata, include_typed=False, cooldown_s=DEFAULT_SUITE_COOLDOWN_S):
     """Execute TIME mode: measure execution time across engines."""
@@ -1470,11 +1482,16 @@ def run_time_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_path
     labels = dict(ENGINE_LABELS, mir_auto_e2e="MIR-U auto", mir_typed_auto_e2e="MIR-T auto",
                   lambdajs_e2e="LJS default")
     print(f"  {'Suite/Bench':24s}" + "".join(f" {labels[key]:>11s}" for key in columns))
+    measurements = []
     for suite, name, row in summary:
         peaks = results[suite][name].get("_peak_rss_bytes", {})
-        cells = [f"{peaks[key] / (1 << 20):.2f}" if key in peaks and key in row else "---"
+        # A filtered rerun may merge into an older file. Count only this invocation.
+        current = {key: peaks[key] for key in row if key in peaks}
+        measurements.append((suite, name, current))
+        cells = [f"{current[key] / (1 << 20):.2f}" if key in current else "---"
                  for key in columns]
         print(f"  {suite + '/' + name:24s}" + "".join(f" {cell:>11s}" for cell in cells))
+    print_peak_summary(measurements, columns, metadata)
 
     print(f"\nDone! {len(summary)} benchmarks completed.")
 
@@ -1573,41 +1590,31 @@ def run_memory_mode(benchmarks, engines, num_runs, timeout_s, no_save, output_pa
     hdr = f"  {'Suite/Bench':24s}"
     for eng in display_engines:
         hdr += f" {ENGINE_LABELS[eng]:>10s}"
-    hdr += f" {'MIR/Node':>10s} {'MIR/Py':>10s}"
+    references = memory_baselines(summary) if "mir" in engines else []
+    if "mir" in engines and "python" in engines:
+        references.append("python")
+    reference_labels = {"nodejs": "MIR/Node", "c2mir": "MIR/C2MIR", "python": "MIR/Py"}
+    hdr += "".join(f" {reference_labels[key]:>10s}" for key in references)
     print(hdr)
-    print(f"  {'-' * (24 + 12 * len(engines) + 22)}")
+    print(f"  {'-' * (len(hdr) - 2)}")
 
-    all_mir_node, all_mir_py = [], []
     for suite, name, row in summary:
         line = f"  {suite + '/' + name:24s}"
         for eng in display_engines:
             val = row.get(eng)
             line += f" {fmt_mem(val):>10s}"
         mir_val = row.get("mir")
-        node_val = row.get("nodejs")
-        py_val = row.get("python")
-        if mir_val and node_val:
-            r = mir_val / node_val
-            all_mir_node.append(r)
-            line += f" {r:>9.2f}x"
-        else:
-            line += f" {'---':>10s}"
-        if mir_val and py_val:
-            r = mir_val / py_val
-            all_mir_py.append(r)
-            line += f" {r:>9.2f}x"
-        else:
-            line += f" {'---':>10s}"
+        for key in references:
+            reference = row.get(key)
+            line += f" {mir_val / reference:>9.2f}x" if mir_val and reference else f" {'---':>10s}"
         print(line)
 
-    if all_mir_node:
-        gm = geo_mean(all_mir_node)
-        less = sum(1 for r in all_mir_node if r < 1.0)
-        print(f"\n  Geo mean MIR/Node.js: {gm:.2f}x  (Lambda uses less: {less}/{len(all_mir_node)})")
-    if all_mir_py:
-        gm = geo_mean(all_mir_py)
-        less = sum(1 for r in all_mir_py if r < 1.0)
-        print(f"  Geo mean MIR/Python:  {gm:.2f}x  (Lambda uses less: {less}/{len(all_mir_py)})")
+    print_peak_summary(summary, display_engines, metadata)
+    if "python" in references:
+        stats = peak_stats(summary, "mir", "python")
+        if stats.matched:
+            print(f"  Geo mean MIR/Python:  {stats.geo_ratio:.2f}x  "
+                  f"(Lambda uses less: {stats.lower}/{stats.matched})")
 
     # Per-engine average
     print(f"\n{'=' * 80}")

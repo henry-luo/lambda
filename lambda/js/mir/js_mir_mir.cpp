@@ -1243,9 +1243,8 @@ static bool inside_loop(LmdCompiler* c) {
     return false;
 }
 static bool compact_property_dispatch(LmdCompiler* c) {
-    if (!c->program->dynamic_source || c->inlining || c->em.reg_counter < MVP_LMD_COMPACT_REGISTER_BUDGET) return false;
-    // large unrolled bodies need the same bound as entries; preserve function-loop specialization.
-    return !c->function->id || !inside_loop(c);
+    // generic receiver arms also multiply MIR liveness costs inside oversized loops.
+    return c->program->dynamic_source && !c->inlining && c->em.reg_counter >= MVP_LMD_COMPACT_REGISTER_BUDGET;
 }
 static bool repeated_execution(LmdCompiler* c) {
     return c->function->id || inside_loop(c);
@@ -1874,7 +1873,13 @@ static LmdValue canonical_key(LmdCompiler* c, LmdValue value, bool preserve_numb
 static MIR_reg_t reference_name(LmdCompiler* c, LmdReference ref) {
     return ref.name ? ref.name : canonical_key(c, ref.deferred_name).reg;
 }
-static LmdReference reference(LmdCompiler* c, AstNode* n, bool capture_name = false, bool defer_key = false) {
+static bool compact_mixed_read(LmdCompiler* c, unsigned kinds) {
+    return c->program->library_active && c->program->receiver_abi &&
+        (!kinds || (kinds & (kinds - 1))) && (c->program->primitives || cold_host_operation(c)) &&
+        (!repeated_execution(c) || compact_property_dispatch(c));
+}
+static LmdReference reference(LmdCompiler* c, AstNode* n, bool capture_name = false, bool defer_key = false,
+        bool read_only = false) {
     if (n->node_type == AST_NODE_CALL_EXPR) {
         // Annex B admits sloppy call targets but throws after the call, before RHS or numeric conversion.
         expression(c, n); fail(c, LMD_MVP_REFERENCE, n);
@@ -1957,6 +1962,12 @@ static LmdReference reference(LmdCompiler* c, AstNode* n, bool capture_name = fa
             index = d >= 0 && d <= (typed ? INT53_MAX : UINT32_MAX - 1.0) && d == trunc(d)
                 ? (int64_t)d : typed ? -3 : -2;
         }
+    }
+    if (read_only && !known && compact_mixed_read(c, semantic(owner)) && compact_property_dispatch(c)) {
+        // the shared reader handles both indices and names. Convert once after the nullish check,
+        // without emitting a numeric index and duplicating ToPropertyKey for each receiver arm.
+        MIR_reg_t name = canonical_key(c, key).reg;
+        return {NULL, owner, constant(c, -2), false, 0, name};
     }
     bool integral_key = false;
     if (!known && !key.integer && !c->inlining && semantic(owner) != K_OBJECT && semantic(owner) != K_MAP &&
@@ -2484,9 +2495,7 @@ static LmdValue read_reference(LmdCompiler* c, LmdReference ref, AstNode* site, 
     }
     bool consume = numeric && c->program->receiver_abi;
     // cold host reads use the same complete reader without emitting every carrier arm.
-    if (c->program->library_active && (c->program->primitives || cold_host_operation(c)) && c->program->receiver_abi &&
-            (!repeated_execution(c) || compact_property_dispatch(c)) &&
-            (!k || (k & (k - 1))) && !ref.guarded && !ref.plan && !ref.shapes.count &&
+    if (compact_mixed_read(c, k) && !ref.guarded && !ref.plan && !ref.shapes.count &&
             ref.name && !ref.deferred_name.reg && !ref.uncoerced_name) {
         // compact generic reads share runtime dispatch; specialized and deferred-key proofs stay intact.
         MIR_reg_t value = em_call_4(&c->em, "mvp_lmd_property_read", MIR_T_I64,
@@ -5352,7 +5361,7 @@ static LmdValue expression(LmdCompiler* c, AstNode* n, bool borrow_scalar, bool 
         LmdRegionRead* read = numeric_region_read(c->program, c->inlining ? c->inlining->region : NULL, n);
         if (read && c->inlining && c->inlining->region == read->region)
             return c->inlining->region_values[read->index];
-        return read_reference(c, reference(c, n), n, false, borrow_scalar, numeric);
+        return read_reference(c, reference(c, n, false, false, true), n, false, borrow_scalar, numeric);
     }
     case AST_NODE_ASSIGN: {
         AstAssignNode* a = (AstAssignNode*)n;

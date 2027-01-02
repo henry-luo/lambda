@@ -220,22 +220,7 @@ static void gc_collect(void) {
     for (int i = 0; i < prog.nconsts; i++) gc_mark_value(prog.consts[i]);
     for (int i = 0; i < noutputs; i++) gc_mark_value(outputs[i]);
     gc_drain();
-    GcHdr **link = &gc_objects;
-    while (*link) {
-        GcHdr *h = *link;
-        if (h->mark) {
-            h->mark = 0;
-            link = &h->next;
-            continue;
-        }
-        *link = h->next;
-        if (h->kind == K_ARRAY) free(((Arr *) h)->items);
-        else if (h->kind == K_OBJECT) {
-            free(((Obj *) h)->keys);
-            free(((Obj *) h)->vals);
-        }
-        free(h);
-    }
+    gc_sweep();
     gc_bytes = gc_live;
     gc_threshold = gc_live * 2 > JQ_GC_MIN_THRESHOLD ? gc_live * 2 : JQ_GC_MIN_THRESHOLD;
 }

@@ -74,6 +74,160 @@ Separate AUTO diagnostics with `/usr/bin/time -l` showed 814.4 → 779.2 billion
 
 The raw evidence in `temp/p2125/` includes `f-idle.json`, `f-forced.json`, `warm-idle.log`, `f-row-*.json`, `f-sweep.log`, `f.exe-records.err`, `r8.exe-records.err` and the corresponding Prettier logs. The runner and summary scripts are `verify.py`, `pairs.py`, `results.py` and `table.py`.
 
+## jq peak memory follow-up
+
+The jq workloads run the same JavaScript query engine in LambdaJS and
+Node.js. C2MIR runs its C port. All comparisons use whole-process peak
+resident memory, including query compilation before the script timer.
+
+### Full query results
+
+**Geometric mean peak RSS fell 87.8% in AUTO and 71.9% in MIR.** The
+comparison uses one release launch per workload and mode on Darwin arm64,
+from `5145dc5b01db` to `6fa66d49684d` (SHA-256 prefixes). All eight
+LambdaJS launches passed the original checksum checks on both builds.
+Each reference ratio uses the four matched workloads in the tuned run.
+
+| Workload | AUTO before → after, MiB | AUTO wall Δ | MIR before → after, MiB | MIR wall Δ |
+|---|---:|---:|---:|---:|
+| jq_mix | 9,457 → 3,299 | −21.0% | 9,384 → 3,035 | −14.4% |
+| jq_records | 7,037 → 762 | −1.3% | 3,453 → 1,075 | −11.9% |
+| jq_bf | 9,327 → 273 | −6.8% | 3,444 → 773 | −7.0% |
+| jq_tree | 9,279 → 1,859 | −3.4% | 5,350 → 1,483 | −4.4% |
+| **Geometric mean** | **8,711 → 1,063** | **−8.5%** | **4,943 → 1,390** | **−9.5%** |
+
+On these four queries AUTO still used 4.34× Node.js and 8.01× C2MIR.
+MIR used 5.68× Node.js and 10.48× C2MIR. Across all 72 workloads the
+LambdaJS peak dropped from 59.7 to 52.1 MiB in AUTO and 46.5 to 43.7 MiB
+in MIR. The largest increase elsewhere was Havlak MIR at 272 → 390 MiB.
+That row also varied on the intermediate build. Three alternating pairs
+against the original build had medians of 277 → 281 MiB.
+
+### Why jq_mix slowed down
+
+The first memory fix made `jq_mix` slower. The follow-up brings both modes
+below their original execution times. The full seven-round script verified
+checksum 98172625 in all six launches. Times exclude startup and parsing.
+
+| Mode | Original s | First memory fix s | With reuse s | Δ vs first fix | Δ vs original |
+|---|---:|---:|---:|---:|---:|
+| MIR | 134.47 | 156.87 | 119.12 | −24.1% | −11.4% |
+| AUTO | 164.08 | 210.11 | 129.49 | −38.4% | −21.1% |
+
+On the other three jq workloads the largest execution time change against
+the first memory fix was +1.2% (`jq_records` MIR). These are single runs.
+
+**MIR peak RSS varied.** The suite measured 2,163 → 3,035 MiB for
+`jq_mix`. Repeating just that full script in reverse order produced
+2,186 → 2,124 MiB, with both checksums correct. The timing improvement
+repeated at 156.74 → 121.36 s. The same pair reduced minor page faults
+from 32,039,192 to 13,614,524 and system CPU from 54.22 to 25.73 s.
+The report retains the suite sample. These two pairs support the speed
+improvement but leave the size of the MIR memory change uncertain.
+AUTO peak RSS was 3,320 → 3,299 MiB in the suite.
+
+The filter responsible for the peak improved in isolation. In three
+alternating release pairs the Ackermann filter fell from 7,455 to 1,916 MiB
+and median AUTO wall fell from 8.23 to 7.77 s. Three consecutive rounds in
+one process took 25.09 s before the macOS remap and 22.18 s after it.
+
+The slowdown came from repeatedly evicting the same active generator
+chains. A diagnostic query substituted the verified Ackermann result
+of 253 and ran the remaining 26 filters once. All releases returned
+148015043. Child resource usage separates the kernel cost of resetting
+and faulting pages back in from the JavaScript work.
+
+| AUTO diagnostic | Script s | System CPU s | Minor faults | Peak MiB |
+|---|---:|---:|---:|---:|
+| Before stack remap, `d48a67079ca6` | 15.21 | 3.67 | 100,078 | 505 |
+| Remap every compacted stack, `dec3d25c4f42` | 21.15 | 8.66 | 5,301,415 | 397 |
+| Bounded reuse, `6fa66d49684d` | 10.89 | 0.32 | 129,180 | 390 |
+
+The group containing repeat, recursion, pyramid and tree filters alone
+went from 2,845,833 to 55,679 minor faults and 7.58 to 1.84 s. The
+diagnostic filters and reduced round counts stayed outside the benchmark.
+
+**Stack reuse (D6.1.1v3).** A deep chain repeatedly parked more live
+pages than the 32 MiB budget. Evicting the oldest half on every pass
+made those pages fault back in on the next pass. A stack qualifies for
+extra space only after restoration from an image and a subsequent yield.
+The thread counts those pages only while parked and caps the allowance
+at four native stack budgets (128 MiB). First parks still share 32 MiB.
+Collection ignores the allowance and trims to 16 MiB. The queue order,
+precise root tracing, guard pages and saved addresses stay unchanged.
+This policy trades up to 128 MiB per thread between collections for
+fewer remaps. The limit applies to the accounted parked pages, excluding
+running stacks, oversized pinned frames and copied images.
+
+### Why memory grew
+
+- **Generator prototypes (D3.4.3, D6.3.1, D8.4.5).** A source generator
+  can need an explicit prototype link when called through its compiled
+  implementation. Each link went through `mvp_lmd_set_prototype`.
+  `map_extend_via_shape_tree` rejected the generator carrier, so every new
+  instance copied its layout into the evaluation pool. Collection reclaimed
+  instances while the layouts stayed until teardown. In a reduced one-round
+  records diagnostic, 419 of 560 pool growth traces passed through the
+  prototype setter. Letting the existing transition tree admit the generator
+  attribute face cut live pool bytes from 311.0 MB to 17.3 MB. The nominal
+  parent and key identity remain part of the transition. Each generator
+  keeps its own traced prototype slot, arguments and activation.
+- **MIR code size (D7.2.2, D8.4.2).** Loading the jq helper alone peaked at
+  3,422 MiB in forced MIR. Optimization level zero still took 3,447 MiB.
+  The emitter exempted function loops from its register budget even when
+  a large parser loop repeated the same generic property checks. Applying
+  the existing budget inside loops reduced the parser from 149,096 to
+  97,582 MIR instructions. Sending computed reads on unknown receivers
+  through the existing property reader reduced it further to 52,828.
+  The key is converted once after checking the base. Writes keep their
+  original evaluation order. Total helper volume fell from 978,201 to
+  809,298 instructions.
+- **Suspended stacks on macOS (D6.1.1v3, D6.3.6).** The first two changes
+  still left `jq_mix` above 7 GiB. A VM snapshot showed 6.4 GiB resident in
+  anonymous mappings, with only 321 MiB dirty there. The peak coincided
+  with about 141,000 suspended stacks. Splitting the filters isolated the
+  Ackermann query. A trial that collected earlier at allocation safepoints
+  still needed 7,414 MiB for that query, so the GC policy stayed unchanged.
+  Darwin can keep pages resident after `MADV_FREE_REUSABLE`. A cold fiber
+  now replaces its own writable mapping with fresh demand-zero pages once
+  its native frames and both side stacks have been saved. Its guard and
+  addresses stay fixed. If the reset fails, the existing discard and
+  reclaim path remains available. Other platforms keep that path. The
+  isolated query returned 253 at 1,938 MiB. The remaining live continuation
+  images and recursive calls are still significant.
+
+The reduced release probes used the original helper with a shorter query
+round count. With the first two changes, one records round fell from
+903 to 602 MiB in AUTO and from 3,428 to 1,105 MiB in MIR. At four
+rounds AUTO fell from 2,301 to 785 MiB.
+Both releases produced the same checksums at those round counts. These
+diagnostic runs are separate from the full workloads in the
+[memory comparison](../../test/benchmark/Memory_Comparison_20270102.md).
+
+### Verification of the jq changes
+
+All 315 JS script tests, 122 JS optimizer tests and 15 activation tests
+passed. The repeated-park test checks that the second pass over a chain
+beyond the base budget needs no new image allocation, then collects,
+resumes and abandons stacks. The Lambda baseline passed 5,366 with three
+skips. Test262 passed all 40,261 enabled cases with 2,652 skipped.
+The rebuilt release matched the benchmark binary byte for byte.
+The benchmark tooling passed 53 tests with four optional
+runtime skips. Both timing and memory-only CLI summaries matched the raw
+peaks on Sieve. An independent check reproduced both sets of headline
+ratios from 576 valid process peaks.
+
+The [known auxiliary jq VM failures](Lambda_Benchmark_Result56_Prettier_Jq.md#validation-and-separate-coverage-issue)
+reproduced on both releases. Those four launches contribute no reference
+measurements. The new native C2MIR `text/spelling` row completes coverage
+of all 72 canonical workloads. It took 0.197 ms to check 7,110 tokens,
+59.3 ms for the whole process and 31.5 MiB peak RSS. Its timer excludes
+vocabulary setup and the final comparison of 720 issue records. A separate
+check matched all 109,904 distinct dictionary entries against the Python
+implementation. Shifting the final issue offset caused validation to fail
+as expected. The standalone runner verified all 74 C ports, including two
+workloads deduplicated in the report.
+
 ## Triangl peak memory follow-up
 
 **The extra memory came from generating a large AUTO loop continuation.**

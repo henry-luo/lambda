@@ -19,6 +19,10 @@ drift apart.
 The four [Julia microbenchmarks](julia/SUITE.md) provide their own timer around
 the measured call, excluding their complete warmup and result checks. They
 compile directly without the outer timer, so each emits one timing marker.
+`text/spelling` also times its own kernel. It decodes the installed English
+dictionary and reads the fixtures before timing. It times tokenization,
+case-aware lookup and construction of the issue list, then checks all 7,110
+tokens and compares every word and offset in the 720 issues with the JSON fixture.
 
 `Overall_Result18.md` carries the resulting column. Note that it is **not** the
 retired `lambda --c2mir` transpiler path (CLAUDE rule 14) — that CLI option no
@@ -34,7 +38,7 @@ longer exists; the column measures these native C ports.
 | Kostya | 7/7 canonical workloads |
 | Larceny | 12/12 canonical workloads (`deriv` added 2026-08-19 with a tagged-struct expression tree) |
 | JetStream | 6/6 canonical rows (`crypto_sha1`, `cube3d`, `navier_stokes`, `raytrace3d`, `splay` added 2026-08-19) |
-| Text | 7/7 workloads (`prettier_ast`, `text_search`, `three_way_merge`, `log_pipeline` added 2026-09-09) |
+| Text | 12/12 workloads including spelling and the four jq filters |
 | Julia microbenchmarks | 4/4 matched scalar workloads |
 
 The two Lambda source variants (`name.ls` and `name2.ls`) represent the same

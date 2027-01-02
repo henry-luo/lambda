@@ -92,8 +92,120 @@ class BenchmarkMemoryTests(unittest.TestCase):
         rows = report.memory_rows({"text": {"a": row}})
         tables = "\n".join(report.memory_tables(rows, ["mir", "lambdajs"]))
         self.assertIn("LambdaJS default", tables)
-        self.assertNotIn("Lambda-T", tables)
+        self.assertNotIn("Lambda typed", tables)
         self.assertNotIn("| Node.js |", tables)
+
+    def test_memory_geometric_means_weight_each_workload_once(self):
+        mib = 1 << 20
+        rows = [("s1", "a", {"mir": 4 * mib, "nodejs": 16 * mib}),
+                ("s1", "b", {"mir": 8 * mib, "nodejs": 16 * mib}),
+                ("s2", "c", {"mir": 16 * mib, "nodejs": 16 * mib})]
+        stats = report.peak_stats(rows, "mir")
+        self.assertAlmostEqual(stats.geo_bytes / mib, 8)
+        self.assertAlmostEqual(stats.geo_ratio, 0.5)
+        self.assertEqual((stats.count, stats.matched, stats.lower), (3, 3, 2))
+        standalone = report.render({}, rows, "test")
+        self.assertIn("| 3 | 8.0 MiB | 0.50x | -50.0% | 2/3 |", standalone)
+        self.assertIn("| Node.js | 3 | 16.0 MiB | 1.00x |", standalone)
+        self.assertIn("| s1 | 5.7 MiB (0.35x) | 16.0 MiB |", standalone)
+        self.assertIn("| s1/a | 4.0 MiB (0.25x) | 16.0 MiB |", standalone)
+
+    def test_only_matched_positive_peaks_contribute_to_node_ratios(self):
+        data = {"suite": {
+            "a": {"_peak_rss_bytes": {"mir": 4, "nodejs": 1}},
+            "b": {"_peak_rss_bytes": {"mir": 16, "nodejs": 0}},
+            "c": {"_peak_rss_bytes": {"mir": 100, "nodejs": 50}, "_status": {"mir": "timeout"}},
+            "d": {"_peak_rss_bytes": {"mir": float("inf"), "nodejs": None}},
+        }}
+        rows = report.memory_rows(data)
+        stats = report.peak_stats(rows, "mir")
+        self.assertAlmostEqual(stats.geo_bytes, 8)
+        self.assertAlmostEqual(stats.geo_ratio, 4)
+        self.assertEqual((stats.count, stats.matched, stats.lower), (2, 1, 0))
+        self.assertIn("4.00x | +300.0% | 0/1", report.render({}, rows, "test"))
+        self.assertIsNone(report.peak_stats(rows, "lambdajs").geo_bytes)
+        without_node = [("a", "b", {"mir": 1 << 20})]
+        self.assertIsNone(report.peak_stats(without_node, "mir").geo_ratio)
+        self.assertNotIn("RSS / Node.js", report.render({}, without_node, "test"))
+
+    def test_time_and_peak_summary_keeps_separate_lambda_launches(self):
+        mib = 1 << 20
+        peaks = {"lambdajs": 2 * mib, "lambdajs_e2e": mib, "nodejs": mib, "c2mir": 4 * mib}
+        row = {"_peak_rss_bytes": peaks, "lambdajs": 4, "nodejs": 2, "c2mir": 1,
+               "lambdajs_e2e": 9, "nodejs_e2e": 3, "c2mir_e2e": 6}
+        data = {"awfy": {"test": row}}
+        with tempfile.TemporaryDirectory(dir="temp") as folder:
+            source, target = Path(folder) / "input.json", Path(folder) / "report.md"
+            args = ["generate", "--input", str(source), "--output", str(target)]
+            for has_peaks in (True, False):
+                if not has_peaks:
+                    del row["_peak_rss_bytes"]
+                source.write_text(json.dumps(data))
+                with patch.object(sys, "argv", args), patch.object(sys, "stdout", io.StringIO()), \
+                        patch.object(gen_overall_result, "read_cmd", return_value="unavailable"):
+                    gen_overall_result.main()
+                text = target.read_text()
+                if has_peaks:
+                    self.assertIn("| LambdaJS MIR | 2.00x | — | 1 | 2.0 MiB | 2.00x |", text)
+                    self.assertIn("| LambdaJS default | — | 3.00x | 1 | 1.0 MiB | 1.00x |", text)
+                    self.assertIn("| Node.js | 1.00x | 1.00x |", text)
+                    self.assertIn("| C2MIR | 0.50x | 2.00x | 1 | 4.0 MiB |", text)
+                    self.assertIn("2.0 MiB (2.00x / 0.50x)", text)
+                    self.assertIn("1.0 MiB (1.00x / 0.25x)", text)
+                else:
+                    self.assertNotIn("Peak RSS", text)
+                    self.assertNotIn("## Geometric means", text)
+
+    def test_c2mir_and_node_have_independent_matched_populations(self):
+        mib = 1 << 20
+        data = {"s1": {
+            "a": {"_peak_rss_bytes": {"mir": 4 * mib, "nodejs": 8 * mib, "c2mir": 2 * mib}},
+            "b": {"_peak_rss_bytes": {"mir": 16 * mib, "nodejs": 8 * mib, "c2mir": 4 * mib},
+                  "_status": {"c2mir": "timeout"}},
+        }, "s2": {
+            "c": {"_peak_rss_bytes": {"mir": 8 * mib, "nodejs": 0, "c2mir": 16 * mib}},
+            "d": {"_peak_rss_bytes": {"mir": 8 * mib, "nodejs": 16 * mib, "c2mir_lambda_vm": mib}},
+        }}
+        rows = report.memory_rows(data)
+        stats = report.peak_stats(rows, "mir", "c2mir")
+        self.assertAlmostEqual(stats.geo_bytes / mib, 8)
+        self.assertAlmostEqual(stats.geo_ratio, 1)
+        self.assertEqual((stats.count, stats.matched, stats.lower), (4, 2, 1))
+        table = report.summary_cells(rows, ["mir", "c2mir", "nodejs"])
+        self.assertEqual(table[1][3:], ["0.79x", "-20.6%", "2/3", "1.00x", "+0.0%", "1/2"])
+        self.assertEqual(table[2][-3:], ["1.00x", "—", "—"])
+        self.assertEqual(table[3][-3:], ["4.00x", "+300.0%", "0/1"])
+        standalone = report.render({}, rows, "test")
+        self.assertIn("RSS / C2MIR", standalone)
+        self.assertIn("| s1 | 8.0 MiB (1.00x / 2.00x, 1/2)", standalone)
+        self.assertIn("| s2/d | 8.0 MiB (0.50x / —)", standalone)
+
+    def test_memory_only_c2mir_baseline_and_no_overlap(self):
+        mib = 1 << 20
+        rows = report.memory_rows({"text": {
+            "a": {"_raw_bytes": {"lambdajs": 4 * mib, "c2mir": 2 * mib}},
+            "b": {"_raw_bytes": {"mir": mib, "c2mir_lambda_vm": 4 * mib}},
+        }})
+        table = report.summary_cells(rows, ["mir", "lambdajs"], time_ratios={"mir": "3.00x"})
+        self.assertNotIn("Node.js", " ".join(table[0]))
+        self.assertEqual(table[1][-3:], ["—", "—", "—"])
+        self.assertEqual(table[2][-3:], ["2.00x", "+100.0%", "0/1"])
+        self.assertIn("4.0 MiB (2.00x)", report.render({}, rows, "test"))
+        self.assertNotIn("RSS / C2MIR", report.render({}, rows[1:], "test"))
+
+    def test_zero_timer_does_not_remove_usable_memory(self):
+        data = {"awfy": {
+            "a": {"mir": 0, "nodejs": 1, "c2mir": 2, "_peak_rss_bytes": {"mir": 4, "nodejs": 8}},
+            "b": {"mir": 2, "nodejs": 1, "c2mir": 2, "_peak_rss_bytes": {"mir": 16, "nodejs": 8}},
+        }}
+        ceiling = gen_overall_result.collect_static_ceiling(data, ["mir", "c2mir"])
+        self.assertEqual(ceiling["covered"]["c2mir"], 1)
+        self.assertEqual(ceiling["geo"]["c2mir"], 1)
+        _, times = gen_overall_result.emit_summary_table(
+            lambda line: None, data, ["mir", "nodejs"], "nodejs")
+        table = report.summary_cells(report.memory_rows(data), ["mir"], time_ratios=times)
+        self.assertEqual(table[1][1:4], ["2.00x (1/2)", "—", "2"])
+        self.assertEqual(table[1][-1], "1/2")
 
     def test_comparison_and_old_merge_do_not_retain_stale_peaks(self):
         def artifact(peak):

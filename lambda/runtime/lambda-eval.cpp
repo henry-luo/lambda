@@ -13960,8 +13960,10 @@ static bool map_extend_via_shape_tree(Item map_item, Item key, Item value) {
     // D3.1.1: an element shares Map's attribute face (type, data, data_cap)
     Map* map = map_item.map;
     if (!map || value_type == LMD_TYPE_ERROR) return false;
+    // a generator's prototype uses the ordinary attribute face. Share its layout, never its data
+    // or suspended activation, so each invocation need not leave a private shape in the pool (D3.4.3).
     if (!is_element && container_type != LMD_TYPE_ARRAY_NUM && map->map_kind != MAP_KIND_PLAIN &&
-            map->map_kind != MAP_KIND_ORDERED) return false;
+            map->map_kind != MAP_KIND_ORDERED && map->map_kind != MAP_KIND_GENERATOR) return false;
     bool ui_mode = is_element && context && context->ui_mode && context->arena;
     bool ui_element = ui_mode && !map->is_heap && arena_owns(context->arena, map);
     if (ui_mode && !ui_element) return false;

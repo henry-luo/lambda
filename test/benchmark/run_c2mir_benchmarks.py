@@ -51,9 +51,9 @@ SUITES = {
     ],
     "awfy": [
         ("bounce", "Bounce: PASS"),
-        ("cd", "collisions=4305\nCD: PASS"),
+        ("cd", "@file:test/benchmark/awfy/cd.txt"),
         ("deltablue", "DeltaBlue: PASS"),
-        ("havlak", "Havlak: PASS"),
+        ("havlak", "@file:test/benchmark/awfy/havlak.txt"),
         ("json", "Json: PASS"),
         ("list", "List: PASS"),
         ("mandelbrot", "Mandelbrot: PASS"),
@@ -108,6 +108,7 @@ SUITES = {
         ("splay", "splay: PASS (nodes=8000)"),
     ],
     "text": [
+        ("spelling", "@file:test/benchmark/text/spelling.txt"),
         ("fast_diff", "fast_diff: CHECKSUM:748544"),
         ("microdiff", "microdiff: CHECKSUM:3278848"),
         ("hyphen", "hyphen: CHECKSUM:1183296"),
@@ -138,8 +139,9 @@ def build_command(source):
     whole-process wall time, which for c2m includes parsing and JIT-generating
     the C source and so is not comparable with any engine's __TIMING__ value.
     """
-    # These ports time only the measured call, excluding their shared full warmup.
-    if source.parent.parent.name == "julia":
+    # These ports exclude warmup or dictionary decoding and verify after timing.
+    suite = source.parent.parent.name
+    if suite == "julia" or (suite == "text" and source.stem == "spelling"):
         return [str(C2M), str(source), "-eg"]
     return [str(C2M), "-Dmain=c2mir_bench_body", str(source), str(TIMER_MAIN), "-eg"]
 

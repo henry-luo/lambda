@@ -52,7 +52,8 @@ def hashed_file_corpus(paths, root):
 def c2mir_source_corpus():
     """Hash the C ports, shared headers, timer, and runner used for comparison."""
     root = os.path.join(PROJECT_ROOT, "test", "benchmark")
-    paths = []
+    # The spelling port reads these at run time, before starting its timer.
+    paths = [os.path.join(PROJECT_ROOT, "lmd/package/doc/spelling/data/en-US.dict")]
     for directory, subdirs, filenames in os.walk(root):
         subdirs.sort()
         for filename in sorted(filenames):
@@ -60,7 +61,8 @@ def c2mir_source_corpus():
             relative = os.path.relpath(path, root).replace(os.sep, "/")
             if not os.path.isfile(path) or not (
                 ("/c2mir/" in "/" + relative and filename.endswith((".c", ".h")))
-                or relative in ("c2mir/bench_timer_main.c",
+                or relative in ("c2mir/bench_timer_main.c", "text/spelling_document.txt",
+                                "text/spelling_expected.json", "text/spelling.txt",
                                 "run_c2mir_benchmarks.py", "benchmark_provenance.py")
             ):
                 continue

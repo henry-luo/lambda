@@ -3908,6 +3908,73 @@ static void js_test_true_across_tiers(const char* source, const char* path, bool
     }
 }
 
+TEST(JsMir, GeneratorPrototypesShareShapeButKeepIndependentSlots) {
+    JsExecutionBackendScope selected("mir");
+    Runtime runtime = {};
+    runtime_init(&runtime);
+    Item result = transpile_js_to_mir(&runtime, R"JS(
+        function* values(x) { yield x; }
+        // Both instances need an explicit prototype slot. The default can be implicit.
+        let base = values.prototype;
+        let original = Object.create(base), custom = Object.create(base);
+        values.prototype = original;
+        let first = values(1);
+        values.prototype = custom;
+        let second = values(2);
+        [first, second, Object.getPrototypeOf(first) === original &&
+            Object.getPrototypeOf(second) === custom &&
+            first.next().value === 1 && second.next().value === 2]
+    )JS", "generator-prototype-shape.js", NULL);
+    ASSERT_EQ(get_type_id(result), LMD_TYPE_ARRAY);
+    ASSERT_EQ(result.array->length, 3);
+    EXPECT_EQ(result.array->items[2].item, ITEM_TRUE);
+    for (int i = 0; i < 2; i++) {
+        ASSERT_EQ(get_type_id(result.array->items[i]), LMD_TYPE_MAP);
+        ASSERT_EQ(result.array->items[i].map->map_kind, MAP_KIND_GENERATOR);
+    }
+    Map* first = result.array->items[0].map;
+    Map* second = result.array->items[1].map;
+    EXPECT_EQ(first->type, second->type);
+    EXPECT_NE(first->data, second->data);
+    runtime_cleanup(&runtime);
+}
+
+TEST(JsCompilerMetrics, LargeLoopReadsCoerceEachComputedKeyOnce) {
+    JsExecutionBackendScope selected("mir");
+    JsExecutionBackendScope timing("1", "JS_TRANSPILE_TIMING");
+    JsMirVolumeCounters volume[2] = {};
+    for (int sample = 0; sample < 2; sample++) {
+        Runtime runtime = {};
+        runtime_init(&runtime);
+        StrBuf* source = strbuf_new();
+        ASSERT_NE(source, nullptr);
+        strbuf_append_str(source, R"JS(
+            let reads = 0;
+            let key = { [Symbol.toPrimitive]() { reads++; return 0; } };
+            function read(owner, index) {
+                let total = 0;
+                for (let i = 0; i < 2; i++) {
+        )JS");
+        const int sites = sample ? 64 : 16;
+        for (int i = 0; i < sites; i++) strbuf_append_str(source, "total += owner[index];\n");
+        strbuf_append_format(source, R"JS(
+                }
+                return total;
+            }
+            read(Function("return [1]")(), key) === %d && read({0: 2}, key) === %d && reads === %d
+        )JS", 2 * sites, 4 * sites, 4 * sites);
+        Item result = transpile_js_to_mir(&runtime, source->str, "large-loop-read.js", NULL);
+        EXPECT_EQ(result.item, ITEM_TRUE);
+        js_mir_volume_counters_get(&volume[sample]);
+        js_mir_reset_last_phase_timing();
+        strbuf_free(source);
+        runtime_cleanup(&runtime);
+    }
+    // quadrupling the read sites used to clone all receiver arms nearly four times.
+    EXPECT_GT(volume[1].mir_insns_emitted, volume[0].mir_insns_emitted);
+    EXPECT_LT(volume[1].mir_insns_emitted, 3 * volume[0].mir_insns_emitted);
+}
+
 TEST(JsInterpreter, GeneratorSnapshotsAndTerminalDelegatesKeepObservableResults) {
     JsExecutionBackendScope threshold("1", "JS_FUNC_JIT_THRESHOLD");
     js_test_true_across_tiers(R"JS(

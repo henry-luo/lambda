@@ -49,8 +49,8 @@ run `python3 -m unittest discover -s test/interp -p test_lambda_process.py`.
 | **Text libraries** | `text/` | 12 | Library sources, shared fixtures, and the installed English dictionary | diff, spelling, hyphenation, formatting, search, merge, log processing, and four jq workloads |
 | **Julia microbenchmarks** | `julia/` | 4 | [Julia Microbenchmarks](https://github.com/JuliaLang/Microbenchmarks) | Integer conversion, small-matrix statistics, reciprocal-square summation and formatted output |
 
-**Total: 73 declared suite entries.** The runner keeps 67 report rows after
-deduplicating shared workloads across suites.
+The eight suites declare **78 entries**. The runner keeps **72 workloads**
+after deduplicating shared workloads across suites.
 
 Each registered benchmark has a Lambda script (`.ls`), a JavaScript equivalent
 (`.js`), a Go port (`go/cmd/<suite>/<name>/`), and a Python port (`python/`,
@@ -59,7 +59,7 @@ Each registered benchmark has a Lambda script (`.ls`), a JavaScript equivalent
 Its Go and Python ports use the same fixture data,
 round counts, algorithms, and checksums as the checked-in Node scripts.
 
-All 73 entries also have native Julia ports under `julia/<suite>/<name>.jl`.
+All 78 entries also have native Julia ports under `julia/<suite>/<name>.jl`.
 See [Julia ports](julia/README.md) for validation commands, typing choices,
 warmup accounting, and the documented Splay/DeltaBlue implementation differences.
 The `-s julia` suite has matching ports in Lambda (typed/untyped), JavaScript,
@@ -94,7 +94,11 @@ For the BENG suite, the convention is simpler: `binarytrees.ls` and `js/binarytr
 | **Julia**      | `julia`    | JIT         | `python3 test/benchmark/run_julia_benchmarks.py` |
 
 - **MIR Direct**: Lambda → MIR IR → native. Default compiler path, lowest startup.
-- **C2MIR**: Lambda → C source → MIR. Legacy path, sometimes better optimized.
+- **C2MIR** uses [native C ports](C2MIR_COVERAGE.md) compiled by the pinned
+  MIR C frontend. The standalone runner verifies 74 ports covering all 72
+  deduplicated rows. For `spelling`, only tokenization, dictionary lookup and
+  issue construction count toward execution time. Process wall time and peak
+  RSS include dictionary decoding and validation of the complete issue list.
 - **LambdaJS** defaults to AUTO. Supported units start in the AST interpreter and hot code can promote to MVP-Lmd MIR (**D8.4.2**, **D8.4.5**).
 - **Node.js**: Google V8 with optimizing JIT. Full Node.js API. **Version-pinned**: the
   runner aborts (exit 2) unless `node --version` matches `PINNED_NODE_VERSION` in
@@ -514,6 +518,35 @@ versions, use the same tier and variant settings. `compare_results.py` lists
 matched changes by suite, benchmark and launch mode, including the largest
 relative increases and reductions.
 
+### Reading the geometric means
+
+The overall report puts execution time, wall time and peak RSS together at
+the top. The memory report and terminal summary use the same RSS calculation.
+
+- **Peak RSS geo mean** takes the geometric mean of the per-workload median
+  peaks in bytes, then converts the result to MiB or GiB. Each workload
+  has equal weight, regardless of its suite size or number of repetitions.
+- **RSS / Node.js** and **RSS / C2MIR** take the geometric mean of the
+  per-workload ratios `engine peak / reference peak`. Each reference
+  is 1.00x in its own column. A ratio of 0.80x means
+  20% less memory and 1.25x means 25% more. A row requires a positive,
+  finite measurement for both engines. Time ratios use their own matched
+  populations. Missing time or memory measurements can change coverage.
+- **Lower / matched** counts strict wins out of the matched workloads for
+  that reference. Ties count only in the denominator. For example, a
+  workload without a C port can still contribute to the absolute mean and
+  the Node.js comparison. The Lambda jq VM is a separate engine and never
+  substitutes for the C2MIR port.
+
+The suite and workload tables show ratios in parentheses, in Node.js then
+C2MIR order when both are available. Execution and wall times use Node.js.
+The standard benchmark includes both memory references. For a custom run,
+select `--typed -e mir,c2mir,lambdajs,nodejs` to include all Lambda variants.
+Check the maximum as well as the geometric mean to spot workloads whose
+individual memory use could exceed a deployment limit.
+
+### Standalone memory runs
+
 For the standalone memory artifact with its original `_raw_bytes` format,
 use memory mode.
 
@@ -585,7 +618,7 @@ Memory mode measures the Lambda registry path by default and accepts `--typed` f
 ### Listing and dry-run
 
 ```bash
-# List all 56 canonical benchmarks across 6 suites
+# List all 72 canonical benchmarks across 8 suites
 python3 test/benchmark/run_benchmarks.py --list
 
 # Preview what would run without executing
@@ -712,7 +745,8 @@ Reads the selected benchmark JSON and writes a chosen `Overall_ResultN.md` with:
 - Run metadata: current date, platform, Lambda commit hash, Node.js version (observed and
   pinned), and QuickJS version
 - Per-suite tables for the selected engines
-- Geometric mean ratios against Node.js per suite and overall
+- Geometric mean time ratios against Node.js and peak RSS ratios against
+  Node.js and C2MIR per suite and overall
 - A single overall metric for current runner snapshots, because known duplicate workloads are filtered before execution
 - Legacy deduplicated/raw overall metrics when reporting historical JSON files without runner policy metadata
 - A Notable Results section with missing timings, largest LambdaJS/Node.js ratios, and LambdaJS wins

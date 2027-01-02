@@ -17,6 +17,19 @@
 > Semantic and design rulings are cited by `S#` / `D#` per CLAUDE.md rule 17;
 > where no formal ruling covers a point, the vibe ledger ID is given.
 
+## LambdaJS jq peak memory and mixed query timing — 2027-01-02
+
+**Resolved.** Shared generator shapes
+(D3.4.3), bounded emission in large dynamic loops (D8.4.2) and returning
+saved stack pages on macOS (D6.1.1v3) reduced the four-query geometric
+mean peak by 87.8% in AUTO and 71.9% in MIR after the follow-up. All
+eight checksums passed. Reclaiming the same stacks on every trip through
+a deep generator chain had raised `jq_mix` execution time. A bounded
+allowance for restored stacks that yield again cut AUTO from 210.11 to
+129.49 s and MIR from 156.87 to 119.12 s. Collection still trims to
+the original low watermark (D6.1.1v3).
+See the [measurements and diagnosis](impl/Lambda_Benchmark_Result56_JS_Analysis.md#jq-peak-memory-follow-up).
+
 ## LambdaJS Triangl memory and Havlak calls after P21–P25 — 2027-01-02
 
 **Triangl resolved** under D6.3.1 and D8.4.5. P21–P25 increased peak
