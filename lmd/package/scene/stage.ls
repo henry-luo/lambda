@@ -36,6 +36,7 @@ fn edit_fields(stage,obj,key,v) array^ {
     let f=obj.bindings[k].field
     if (key=="data") writer.custom(writer.profile(stage.options.fields)^,v)^
     else if (key=="visible" or key=="side") writer.common(map([(key,v)]))
+    else if (contains(["creases","corners","boundary"],key) and obj.schema=="Mesh") writer.sharpness(map([(key,v)]))^
     else if (key=="faces") [["int[]","faceVertexCounts",[for (face in v) len(face)]],
         ["int[]","faceVertexIndices",[for (face in v) *face]]]
     else if (key=="position" and f==null and obj.v.xformOpOrder==null) writer.transforms({position:v/stage.units})^
@@ -65,6 +66,69 @@ fn insert_override(stage,key,path,text,body) string^ {
         else slice(text,0,row.node.close)++"\n"++block++slice(text,row.node.close)
     }
 }
+fn field_type(f) string^ => replace(replace(f[0],"uniform ",""),"custom ","")
+fn numeric_value(t,v) any^ {
+    if (not (v is number)) raise error("USD: expected a numeric value for "++t)
+    else if (t=="float" or ends_with(t,"f")^) f32(v)^
+    else if (t=="half" or ends_with(t,"h")^) f16(v)^
+    else if (t=="uint64") u64(v)
+    else if (t=="int64") i64(v)^
+    else if (t=="uint") u32(v)
+    else if (t=="uchar") u8(v)
+    else if (starts_with(t,"int")^) i32(v)
+    else float(v)^
+}
+fn edit_value(t,v) any^ {
+    if (ends_with(t,"[]")^) {
+        let check=if (not (v is array)) raise error("USD: expected an array for "++t)
+        let base=slice(t,0,len(t)-2);
+        [for (x in v) edit_value(base,x)^]
+    } else if (t=="token" or t=="string" or t=="asset")
+        (if (v is symbol or v is string) string(v) else raise error("USD: expected text"))
+    else if (t=="bool") (if (v is bool) v else raise error("USD: expected boolean"))
+    else {
+        let width=if (starts_with(t,"quat")^) 4 else if (ends_with(t,"64")^) null
+            else [for (n in [2,3,4] where contains(t,string(n))^) n][0]
+        let matrix=starts_with(t,"matrix")^ or starts_with(t,"frame")^;
+        if (width==null) numeric_value(t,v)^
+        else if (not (v is array) or len(v)!=width) raise error("USD: incorrect tuple width for "++t)
+        else if (matrix) [for (row in v,let check=if (not (row is array) or len(row)!=width)
+            raise error("USD: incorrect matrix width")) [for (x in row) numeric_value(t,x)^]]
+        else [for (x in v) numeric_value(t,x)^]
+    }
+}
+fn edited_field(p,f) element^ {
+    let t=field_type(f)^
+    let check=if (p!=null and p.dtype!=t) raise error("USD: declaration mismatch at "++p.key)
+        else if (p!=null and p.value==null) raise error("USD: declaration has no editable default at "++p.key)
+    let attrs=if (p!=null) map(p) else {key:f[1],dtype:t,
+        *:if (starts_with(f[0],"custom ")^) {custom:"custom"} else {},
+        *:if (starts_with(f[0],"uniform ")^) {variability:"uniform"} else {}}
+    let updated={*:attrs,value:edit_value(t,f[2])^};
+    <prop *:updated,*u.kids(p)>
+}
+// Copy the ancestor chain and edited defaults only. Source paths can differ
+// from displayed paths when a prim is mounted through a reference.
+fn edit_children(node,parts,fields) array^ {
+    let kids=u.kids(node)
+    if (len(parts)==0) {
+        let edits=map([for (f in fields) (f[1],f)])
+        let existing=[for (c in kids where u.tag(c)^=='prop') c.key];
+        [*[for (c in kids) if (u.tag(c)^=='prop' and edits[c.key]!=null) edited_field(c,edits[c.key])^ else c],
+         *[for (f in fields where not contains(existing,f[1])^) edited_field(null,f)^]]
+    } else {
+        let child=[for (c in kids where u.tag(c)^=='spec' and c.name==parts[0]) c][0]
+        let attrs=if (child==null) {kind:"over",name:parts[0]} else map(child)
+        let replacement=<spec *:attrs,*edit_children(child,drop(parts,1),fields)^>;
+        if (child==null) [*kids,replacement]
+        else [for (c in kids) if (u.tag(c)^=='spec' and c.name==parts[0]) replacement else c]
+    }
+}
+fn edit_layer(layer,row,fields,path) element^ {
+    let parts=drop(split(u.fallback(row.source,path),"/"),1)^
+    let attrs=if (layer==null) {} else map(layer);
+    <usdLayer *:attrs,*edit_children(layer,parts,fields)^>
+}
 fn replace_fields(stage,key,source,row,fields,path) string^ {
     let matches=[for (f in fields,let p=[for (c in u.kids(row.node)^ where name(c)^=='prop' and c.key==f[1]) c][0])
         {p:p,f:f}]
@@ -77,7 +141,7 @@ fn replace_fields(stage,key,source,row,fields,path) string^ {
     var i=0
     while (i<len(chunks)) {
         let m=chunks[i],p=m.p
-        let check=if (p.dtype!=replace(replace(m.f[0],"uniform ",""),"custom ","")) raise error("USD: declaration mismatch at "++path++"."++p.key)
+        let check=if (p.dtype!=field_type(m.f)^) raise error("USD: declaration mismatch at "++path++"."++p.key)
             else if (p.begin==null) raise error("USD: declaration has no editable default at "++path)
         result=slice(result,0,p.begin)++writer.typed(p.dtype,m.f[2])^++slice(result,p.end)
         i=i+1
@@ -99,9 +163,9 @@ pub fn change_fields(source,target,path,change) map^ {
     let row=local_row(obj,key)^
     let check=if (row==null and key!=doc.root and key!=doc.session and target!=null)
         raise error("USD: edit requires an unambiguous source or a local override")
-    let original=u.fallback(doc.layers[key].source,"#usda 1.0\n")
-    let text=replace_fields(stage,key,original,row,fields,path)^
-    let layer=parse(text,'usda')^;
+    let original=doc.layers[key]
+    let layer=if (original.source==null) edit_layer(original,row,fields,path)^
+        else parse(replace_fields(stage,key,original.source,row,fields,path)^,'usda')^;
     {*:doc,layers:{*:doc.layers,*:map([(key,layer)])},*:if (target==null) {session:key} else {}}
 }
 pub fn flatten(stage,options={}) element^ {

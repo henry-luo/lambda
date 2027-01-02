@@ -13,5 +13,5 @@ pub fn render_document_file(source,options=null) element^ {
     let analytic=if (len(roots)==1 and contains(["NurbsPatch","NurbsCurves"],roots[0].schema)^)
         (nurbs.read(source,'auto') ^ { null })
     if (analytic!=null) editor.page(analytic,source++".edited",paths.basename(source)^)^
-    else docs.render_asset(source,assets.load(source,{id:"model",cage:true,preview:true})^,"USD")^
+    else docs.render_asset(source,assets.load(source,{id:"model",preview:true})^,"USD")^
 }

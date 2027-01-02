@@ -41,11 +41,14 @@ pub fn load(source, options = {}) element^ {
     let checked_prefix = if (len(prefix) == 0 or len(prefix) > 48 or contains(prefix, "."))
         raise error("scene asset: id must be nonempty, at most 48 characters, and contain no dot")
     let fmt = if (options.format == null) 'auto' else options.format
-    let source_format = if (fmt != 'auto' or source is binary) fmt
-        else if (ends_with(string(source),".usda")^ or ends_with(string(source),".usd")^) 'usda'
+    let source_format = if (fmt != 'auto') fmt
+        else if (source is binary) (
+            if (len(source)>=8 and slice(source,0,8)^==binary("PXR-USDC")^) 'usdc' else fmt)
+        else if (ends_with(string(source),".usdc")^) 'usdc'
+        else if (ends_with(string(source),".usda")^ or ends_with(string(source),".usd")^) 'usd'
         else if (ends_with(string(source),".usdz")^) 'usdz' else fmt
     // captured bytes have no source URL; external resource references cannot resolve against one.
-    let raw = if (source_format == 'usda' or source_format == 'usdz' or source_format == 'usd') usd.load(source,{*:options,format:source_format,physics:false})^
+    let raw = if (source_format == 'usdc' or source_format == 'usda' or source_format == 'usdz' or source_format == 'usd') usd.load(source,{*:options,format:source_format,physics:false})^
         else if (source is binary) parse(source, {type: 'scene3d-asset', flavor: source_format})^
         else input(source, {type: 'scene3d-asset', flavor: source_format})^
     let clips = [for (c in ((content(raw)) ^ { [] }) where ((name(c) == 'animation-clip') ^ { false })) c]

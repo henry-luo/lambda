@@ -65,3 +65,8 @@ pub fn srgb_from_linear(value) number^ {
     if (not finite(value) or value < 0 or value > 1) raise error("color: linear component must be within [0,1]")
     else if (value <= 0.0031308) 12.92 * value else 1.055 * (value ** (1.0 / 2.4)) - 0.055
 }
+
+pub fn linear_from_srgb(v) number^ {
+    if (not finite(v) or v<0 or v>1) raise error("color: sRGB component must be within [0,1]")
+    else if (v<=0.04045) v/12.92 else ((v+0.055)/1.055)**2.4
+}

@@ -976,7 +976,8 @@ static Type* sys_func_success_shape_type(Transpiler* tp, SysFuncInfo* info,
             if (get_type_id(literal) == LMD_TYPE_NULL) return &TYPE_STRING;
             if (is_text_type_id(get_type_id(literal))) {
                 bool binary = (literal.get_len() == 3 && !memcmp(literal.get_chars(), "glb", 3)) ||
-                              (literal.get_len() == 4 && !memcmp(literal.get_chars(), "usdz", 4));
+                              (literal.get_len() == 4 && (!memcmp(literal.get_chars(), "usdz", 4) ||
+                               !memcmp(literal.get_chars(), "usdc", 4)));
                 if (!binary) return &TYPE_STRING;
                 if (source && source->type && source->type->type_id == LMD_TYPE_ELEMENT) return &TYPE_BINARY;
             }
@@ -19230,7 +19231,8 @@ static bool binary_schema_validate_metadata(Transpiler* tp, AstNode* metadata,
         }
         const char* name = entry->name->chars;
         bool admitted = root ? strcmp(name, "layout") == 0 || strcmp(name, "binding") == 0 ||
-            strcmp(name, "endian") == 0 || strcmp(name, "version") == 0 : strcmp(name, "pointer") == 0 || strcmp(name, "offset") == 0;
+            strcmp(name, "endian") == 0 || strcmp(name, "version") == 0 : strcmp(name, "pointer") == 0 || strcmp(name, "offset") == 0 ||
+            (!native && (!strcmp(name, "const") || !strcmp(name, "derive")));
         if (!admitted) {
             record_semantic_error_span(tp, item->source_span, ERR_SEMANTIC_ERROR,
                 "unsupported binary schema metadata '%s'", name);
@@ -19245,6 +19247,7 @@ static bool binary_schema_validate_metadata(Transpiler* tp, AstNode* metadata,
                 valid = false;
             }
         }
+        if (!strcmp(name, "derive") || !strcmp(name, "const")) continue;
         if (strcmp(name, "offset") == 0) {
             if (native) {
                 record_semantic_error_span(tp, item->source_span, ERR_SEMANTIC_ERROR,
@@ -19388,7 +19391,7 @@ static void resolve_binary_schema(LambdaResolver* r) {
                 physical.fixed_count = (uint64_t)array->max_count;
                 count_valid = true;
             }
-            if (!native || !binary_schema_metadata_text(tp, field_metadata, "pointer", "native") || !count_valid) {
+            if (!count_valid || (native && !binary_schema_metadata_text(tp, field_metadata, "pointer", "native"))) {
                 record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                     "counted spans require a native pointer and an explicit integer or count field");
                 continue;
@@ -19403,6 +19406,10 @@ static void resolve_binary_schema(LambdaResolver* r) {
             record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                 "nested binary schemas must use the same address domain");
         }
+        if (!native && nested && nested->field_count &&
+                nested->fields[nested->field_count - 1].count_field)
+            record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
+                "nested buffer schemas must have a fixed extent");
         if (span) {
             physical.logical_type = logical;
             physical.kind = logical == &TYPE_BINARY ? BINARY_FIELD_BYTES : BINARY_FIELD_SPAN;
@@ -19414,6 +19421,18 @@ static void resolve_binary_schema(LambdaResolver* r) {
             else if (!binary_schema_field_kind(logical, &physical.element_kind, &width))
                 record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                     "native span elements require a fixed-width scalar or native record");
+            if (!native) {
+                physical.stride = nested ? nested->byte_size : logical == &TYPE_BINARY ? 1 : width;
+                if (physical.nullable || !physical.stride ||
+                        physical.fixed_count > SIZE_MAX / physical.stride)
+                    record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
+                        "inline arrays require nonnullable elements and a bounded nonzero stride");
+                else if (physical.has_fixed_count)
+                    physical.storage_size = physical.fixed_count * physical.stride;
+                else if (item->next)
+                    record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
+                        "a counted buffer array must be the last field");
+            }
         } else if (nested) {
             physical.target = nested;
             physical.kind = BINARY_FIELD_RECORD;
@@ -19435,6 +19454,22 @@ static void resolve_binary_schema(LambdaResolver* r) {
         if (physical.nullable && physical.kind != BINARY_FIELD_REFERENCE && physical.kind != BINARY_FIELD_ITEM && !span)
             record_semantic_error_span(tp, field->source_span, ERR_SEMANTIC_ERROR,
                 "nullable binary fields require a native reference or boxed native value");
+        if (AstNode* fixed = ast_literal_map_field(field_metadata, "const")) {
+            AstNode* leaf = ast_unwrap_primary_to_leaf(fixed);
+            Item literal = ItemNull;
+            if (leaf && leaf->type && leaf->type->type_id == LMD_TYPE_BINARY && leaf->type->is_literal &&
+                    physical.kind == BINARY_FIELD_BYTES && physical.has_fixed_count) {
+                physical.constant_bytes = ((TypeBinaryConst*)leaf->type)->binary;
+                physical.has_constant = physical.constant_bytes &&
+                    binary_length(physical.constant_bytes) == physical.storage_size;
+            } else if (ast_static_literal_item(tp, fixed, &literal)) {
+                physical.has_constant = binary_schema_scalar_bits(physical.kind, literal, &physical.constant_bits);
+            }
+            if (!physical.has_constant)
+                record_semantic_error_span(tp, fixed->source_span, ERR_SEMANTIC_ERROR,
+                    "binary constant must be a literal matching the field storage");
+        }
+        if (physical.has_constant || (nested && nested->checks_constants)) schema.checks_constants = true;
         AstNode* at = ast_literal_map_field(field_metadata, "offset");
         int64_t explicit_offset = 0;
         if (at && (!ast_constant_integer_value(tp, at, &explicit_offset) || explicit_offset < 0)) {
@@ -19455,7 +19490,31 @@ static void resolve_binary_schema(LambdaResolver* r) {
             if (strcmp(fields[j].name, fields[i].count_field) == 0) count = &fields[j];
         if (!count || count->kind < BINARY_FIELD_I8 || count->kind > BINARY_FIELD_U64)
             record_semantic_error_span(tp, r->object.node->source_span, ERR_SEMANTIC_ERROR,
-                "native span count must name an admitted integer field");
+                "span count must name an admitted integer field");
+        else if (!native) {
+            if (count >= &fields[i] || fields[i].offset < schema.byte_size)
+                record_semantic_error_span(tp, r->object.node->source_span, ERR_SEMANTIC_ERROR,
+                    "a counted buffer array must follow its fixed prefix");
+            fields[i].count_binding = count;
+        }
+    }
+    // A derivation inverts exactly one existing count binding, never a general expression.
+    index = 0;
+    for (AstNode* item = r->object.node->item; item; item = item->next, ++index) {
+        AstNode* meta = (AstNode*)syntax_tail(item, sizeof(AstNamedNode))[LSF_OBJECT_FIELD_LAYOUT];
+        AstNode* derive = ast_literal_map_field(meta, "derive");
+        if (!derive) continue;
+        Item name = ItemNull;
+        if (!native && !fields[index].has_constant && ast_static_literal_item(tp, derive, &name) &&
+                is_text_type_id(get_type_id(name))) {
+            for (size_t j = index + 1; j < schema.field_count; ++j)
+                if (fields[j].count_binding == fields + index && strlen(fields[j].name) == name.get_len() &&
+                        !memcmp(fields[j].name, name.get_chars(), name.get_len()))
+                    fields[index].derive_from = fields + j;
+        }
+        if (!fields[index].derive_from)
+            record_semantic_error_span(tp, derive->source_span, ERR_SEMANTIC_ERROR,
+                "derive must name the inline array counted by this field");
     }
     // This declaration describes physical storage, rather than a nominal map constructor.
     type->type_id = LMD_TYPE_TYPE;

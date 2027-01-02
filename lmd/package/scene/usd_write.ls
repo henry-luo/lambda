@@ -1,5 +1,8 @@
 // D10.1.11v2: canonical authoring bindings. Existing declarations win on source edits.
 import u: .usd_layer
+import paths: lambda.io.path
+import shade: .usd_shade
+import graph: .graph
 import geo: .usd_geometry
 import poly: .polygon
 import nurbs: .nurbs
@@ -40,7 +43,8 @@ pub fn literal(v) string^ {
     else raise error("USD: missing or unsupported value")
 }
 pub fn typed(dtype,v) string^ {
-    if (dtype=="rel") "<"++v++">"
+    if (dtype=="asset") asset_ref(v)^
+    else if (dtype=="rel") "<"++v++">"
     else if (ends_with(dtype,"[]")^) "["++join([for (x in v) literal(x)^],", ")^++"]"
     else literal(v)^
 }
@@ -49,6 +53,14 @@ fn triples(a,n) array^ {
     let valid=if (len(a)%n!=0) raise error("USD: incomplete buffer tuple");
     [for (i in 0 to ((len(a) div n)-1)) slice(a,i*n,i*n+n)]
 }
+// A crease edit must replace lengths, indices and weights together.
+pub fn sharpness(g) array^ => [
+        *if (g.boundary==null) [] else [["uniform token","interpolateBoundary",if (g.boundary=='edge') "edgeOnly"
+            else if (g.boundary=='corners') "edgeAndCorner" else "none"]],
+        *if (g.creases==null) [] else [["int[]","creaseLengths",[for (e in g.creases) 2]],
+            ["int[]","creaseIndices",[for (e in g.creases) *[e[0],e[1]]]],["float[]","creaseSharpnesses",[for (e in g.creases) e[2]]]],
+        *if (g.corners==null) [] else [["int[]","cornerIndices",[for (c in g.corners) c[0]]],
+            ["float[]","cornerSharpnesses",[for (c in g.corners) c[1]]]]]
 fn mesh_fields(g) array^ {
     let flat=g.type=='buffer'
     let rows=if (flat) triples(g.positions,3)^ else g.positions
@@ -64,6 +76,7 @@ fn mesh_fields(g) array^ {
             *if (ids==null) [] else [["int[]",key++":indices",ids]]])];
     [["point3f[]","points",rows],["int[]","faceVertexCounts",[for (face in faces) len(face)]],
         ["int[]","faceVertexIndices",[for (face in faces) *face]],["uniform token","subdivisionScheme",scheme],
+        *sharpness(g)^,
         *if (g.holes==null) [] else [["int[]","holeIndices",g.holes]],
         *if (g.winding=='left') [["uniform token","orientation","leftHanded"]] else [],*streams]
 }
@@ -83,21 +96,73 @@ pub fn transforms(n,more=[]) array^ {
     if (len(ops)==0) [] else [*ops,["uniform token[]","xformOpOrder",order]]
 }
 fn linear(text) array^ => [for (v in slice(colors.parse(text)^,0,3))
-    if (v<=0.04045) v/12.92 else ((v+0.055)/1.055)**2.4]
-fn surface(m,path,ctx) string^ {
-    let tex=if (m.texture!=null) ctx.resources[m.texture] else [for (x in u.kids(m) where name(x)^=='texture') x][0]
-    let valid=if ((m.texture!=null and tex==null) or (tex!=null and (tex.src==null or starts_with(tex.src,"data:")^)))
+    colors.linear_from_srgb(v)^]
+fn mapping(tex) array^ {
+    let t=u.fallback(tex["uv-transform"],[1,0,0,0,1,0])
+    let sx=sqrt(t[0]*t[0]+t[3]*t[3])
+    let angle=if (sx>0) math.atan2(t[3],t[0]) else math.atan2(0-t[1],t[4])
+    let sy=t[4]*cos(angle)-t[1]*sin(angle)
+    let check=if (len(t)!=6 or abs(t[1]*cos(angle)+t[4]*sin(angle))>0.000001)
+        raise error("USD: UV shear requires a multi-node transform");
+    [["float2","inputs:scale",[sx,sy]],["float","inputs:rotation",angle*180/math.pi],
+        ["float2","inputs:translation",[t[2],t[5]]]]
+}
+fn sampler(value) string^ {
+    let result=[for (k,v in shade.wrap where v==value) string(k)][0];
+    if (result==null) raise error("USD: unsupported texture sampler") else result
+}
+fn parameter_text(values) string^ => join([for (f in values) field(f)^],"")^
+fn sample_graph(m,tex,path,id,slot,ports) string^ {
+    let valid=if (tex==null or tex.src==null or starts_with(tex.src,"data:")^)
         raise error("USD: export requires a named texture asset at "++path)
-    let sample=if (tex==null) "" else
-        "def Shader \"UV\" {\nuniform token info:id = \"UsdPrimvarReader_float2\"\nstring inputs:varname = \"st\"\nfloat2 outputs:result\n}\n"++
-        "def Shader \"Albedo\" {\nuniform token info:id = \"UsdUVTexture\"\nasset inputs:file = "++asset_ref(tex.src)^++
-        "\nfloat2 inputs:st.connect = <"++path++"/Surface/UV.outputs:result>\nfloat3 outputs:rgb\n}\n"
-    let connect=if (tex==null) "" else "color3f inputs:diffuseColor.connect = <"++path++"/Surface/Albedo.outputs:rgb>\n"
+    let ref=path++"/Surface/"++id
+    let attr=if (tex["uv-set"]==1) "st1" else "st"
+    let uv="def Shader "++quote(id++"UV")^++" {\nuniform token info:id = \"UsdPrimvarReader_float2\"\nstring inputs:varname = "++
+        quote(attr)^++"\nfloat2 outputs:result\n}\n"
+    let transform=if (tex["uv-transform"]==null) "" else
+        "def Shader "++quote(id++"Map")^++" {\nuniform token info:id = \"UsdTransform2d\"\nfloat2 inputs:in.connect = <"++
+            ref++"UV.outputs:result>\n"++parameter_text(mapping(tex)^)^++"float2 outputs:result\n}\n"
+    let base=linear(u.fallback(m.color,"#ffffff"))^
+    let strength=u.fallback(m["occlusion-strength"],1)
+    let normal=2*u.fallback(m["normal-scale"],1)
+    let scale=if (slot=="normal-texture") [normal,normal,2,1] else if (slot=="texture") [*base,u.fallback(m.opacity,1)]
+        else if (slot=="occlusion-texture") [strength,1,1,1]
+        else if (slot=="metal-rough-texture") [1,u.fallback(m.roughness,1),u.fallback(m.metalness,1),1]
+        else if (slot=="emissive-texture") [*(linear(u.fallback(m.emissive,"#ffffff"))^*u.fallback(m["emissive-intensity"],1)),1]
+        else if (slot=="clearcoat-texture") [u.fallback(m.clearcoat,1),1,1,1]
+        else if (slot=="clearcoat-roughness-texture") [1,u.fallback(m["clearcoat-roughness"],1),1,1] else [1,1,1,1]
+    let fields=[["float4","inputs:scale",scale],
+        *if (slot=="normal-texture") [["float4","inputs:bias",[0-normal/2,0-normal/2,-1,0]]]
+         else if (slot=="occlusion-texture") [["float4","inputs:bias",[1-strength,0,0,0]]] else [],
+        *if (tex["color-space"]==null and (slot=="texture" or slot=="emissive-texture")) [] else
+            [["token","inputs:sourceColorSpace",if (tex["color-space"]=='srgb') "sRGB" else "raw"]],
+        *[for (i,k in ["wrap-s","wrap-t"]) ["token",if (i==0) "inputs:wrapS" else "inputs:wrapT",sampler(u.fallback(tex[k],10497))^]]]
+    let outputs=join([for (rule in ports) (if (rule[2]=="rgb") "float3" else "float")++" outputs:"++rule[2]++"\n"],"")^;
+    uv++transform++"def Shader "++quote(id)^++" {\nuniform token info:id = \"UsdUVTexture\"\nasset inputs:file = "++asset_ref(tex.src)^++
+        "\nfloat2 inputs:st.connect = <"++ref++(if (transform=="") "UV" else "Map")++".outputs:result>\n"++
+        parameter_text(fields)^++outputs++"}\n"
+}
+fn surface(material,path,ctx) string^ {
+    let m=if (material.type=='graph') graph.lower(material,graph.asset_name(material)^)^
+        else if (material.type=='shader') raise error("USD: executable shader materials are disabled")
+        else material
+    let inline_tex=[for (x in u.kids(m)^ where name(x)^=='texture') x][0]
     let fields=[["uniform token","info:id","UsdPreviewSurface"],["color3f","inputs:diffuseColor",linear(u.fallback(m.color,"#ffffff"))^],
         ["float","inputs:metallic",u.fallback(m.metalness,0)],["float","inputs:roughness",u.fallback(m.roughness,0.5)],
-        ["float","inputs:opacity",u.fallback(m.opacity,1)]];
+        ["float","inputs:opacity",u.fallback(m.opacity,1)],
+        *if (m["alpha-mode"]=='mask') [["float","inputs:opacityThreshold",u.fallback(m["alpha-cutoff"],0.5)]] else [],
+        *if (m.emissive==null) [] else [["color3f","inputs:emissiveColor",linear(m.emissive)^*u.fallback(m["emissive-intensity"],1)]],
+        *if (m.type!='physical') [] else [["float","inputs:ior",u.fallback(m.ior,1.5)],
+            ["float","inputs:clearcoat",u.fallback(m.clearcoat,0)],["float","inputs:clearcoatRoughness",u.fallback(m["clearcoat-roughness"],0.01)]]]
+    let slots=[*shade.slots,*if (m["alpha-mode"]=='mask' or m["alpha-mode"]=='blend') [["texture","opacity","a","float"]] else []]
+    let maps=[for (r in slots where m[r[0]]!=null or (r[0]=="texture" and inline_tex!=null) group by r[0] as slot into ports)
+        (let tex=if (m[slot]!=null) ctx.resources[m[slot]] else inline_tex,
+         let id="Map_"++replace(slot,"-","_"),
+         {source:sample_graph(m,tex,path,id,slot,ports)^,links:join([for (rule in ports)
+            rule[3]++" inputs:"++rule[1]++".connect = <"++path++"/Surface/"++id++".outputs:"++rule[2]++">\n"],"")^})];
     "def Material \"Surface\" {\ntoken outputs:surface.connect = <"++path++"/Surface/Preview.outputs:surface>\n"++
-        "def Shader \"Preview\" {\n"++join([for (f in fields) field(f)^],"")^++connect++"token outputs:surface\n}\n"++sample++"}\n"
+        "def Shader \"Preview\" {\n"++parameter_text(fields)^++join([for (b in maps) b.links],"")^++"token outputs:surface\n}\n"++
+        join([for (b in maps) b.source],"")^++"}\n"
 }
 fn info(n,g) any^ {
     let k=u.tag(n)
@@ -181,7 +246,7 @@ fn object_text(n,i,parent,ctx) string^ {
         let contact=if (ph.material!=null and len(ph.material)>0)
             "def Material \"Contact\" (prepend apiSchemas = [\"PhysicsMaterialAPI\"]) {\n"++
                 join([for (f in ph.material) field(f)^],"")^++"}\n" else ""
-        let apis=[*ph.apis,*if (m==null and contact=="") [] else ["MaterialBindingAPI"]]
+        let apis=[*ph.apis,*if (n.articulation==true) ["PhysicsArticulationRootAPI"] else [],*if (k=='joint') physics.joint_apis(n)^ else [],*if (m==null and contact=="") [] else ["MaterialBindingAPI"]]
         let meta=[*if (len(apis)==0) [] else ["prepend apiSchemas = "++typed("token[]",apis)^],
             *if (n.src==null) [] else ["prepend references = "++asset_ref(n.src)^]]
         let head="def "++shape[0]++" "++quote(label)^++(if (len(meta)==0) "" else " (\n"++join(meta,"\n")^++"\n)")++" {\n"
@@ -202,11 +267,15 @@ fn body_paths(nodes,parent) array^ =>
         *(let path=parent++"/"++object_name(n,i)^,let id=u.fallback(n.physics.id,n.id),
           [*if (id==null or (n.physics==null and u.tag(n)!='rigid-body')) [] else [{id:id,path:path}],*body_paths(u.kids(n),path)^])]
 pub fn layer(scene,options={}) element^ {
+    // Standalone NURBS carry layer units, axis and an explicit prim ID.
+    if (u.tag(scene)=='geometry' and nurbs.analytic(scene)) {
+        return parse(nurbs.encode(scene,'usda')^,'usda')^
+    }
     let children=if (u.tag(scene)=='layer' or u.tag(scene)=='scene') u.kids(scene) else [scene]
     let refs=[for (c in children where name(c)^=='include') asset_ref(c.src)^]
     let nodes=[for (c in children where not contains(['include','resources'],name(c)^)) c]
     // Multiple scene roots need one default reference target. Sparse layers keep their namespaces.
-    let roots=if (u.tag(scene)=='scene' and len(nodes)>1 and scene.root==null) [<group name:"World",*nodes>] else nodes
+    let roots=if (u.tag(scene)=='scene' and len(nodes)>1 and scene.root==null) [<group name:"World",articulation:scene.articulation,*nodes>] else nodes
     let resources=map([for (c in children where name(c)^=='resources') for (r in u.kids(c)^) (r.id,r)])
     let bindings=body_paths(roots,"")^
     let targets=map([for (b in bindings) (b.id,b.path)])
@@ -228,34 +297,55 @@ pub fn layer(scene,options={}) element^ {
 }
 
 // A flatten retains composed polygon topology, typed defaults and analytic nets.
-// The source text supplies the original precision even for wide integers.
-fn flattened_field(stage,b) string^ {
+// Reuse the winning typed value directly, including wide integers and dense arrays.
+// A flattened layer lives at the root anchor. Resolve from the winning
+// declaration first, including individual leaves of a composed dictionary.
+fn segments(path) array^ => [for (s in split(path,"/") where s!="" and s!=".") s]
+fn rebase(root,key,src) string^ {
+    if (src=="" or key==root) src else {
+        let base=segments(paths.dirname(paths.normal_path(root)^)^)^
+        let target=segments(u.resolve(key,src)^)^
+        let mismatch=[for (i,part in base where part!=target[i]) i]
+        let n=u.fallback(mismatch[0],len(base));
+        join([*[for (s in drop(base,n)^) ".."],*drop(target,n)],"/")^
+    }
+}
+fn authored_value(stage,b) any^ {
+    let p=b.field
+    if (p.dtype=="asset" and p.value is string) rebase(stage.document.root,b.key,p.value)^
+    else if (p.dtype=="asset[]" and p.value is array) [for (src in p.value) rebase(stage.document.root,b.key,src)^]
+    else p.value
+}
+fn flattened_field(stage,b) element^ {
     let p=b.field
     let target=p.dtype=="rel" or ends_with(p.key,".connect")^
-    let raw=slice(stage.document.layers[b.key].source,p.begin,p.end)
-    let text=if (not target or b.value==null) raw else if (b.value is array)
-        "["++join([for (v in b.value) typed("rel",v)^],", ")^++"]" else typed("rel",b.value)^
-    let meta=[for (key,m in b.metadata,let f=m.field where f.begin!=null)
-        f.key++" = "++slice(stage.document.layers[m.key].source,f.begin,f.end)];
-    (if (p.custom==null) "" else "custom ")++(if (p.variability==null) "" else p.variability++" ")++
-        p.dtype++" "++p.key++" = "++text++(if (len(meta)==0) "" else " ("++join(meta,"; ")^++")")++"\n"
+    let value=if (target) u.fallback(b.value,<block>) else authored_value(stage,b)^
+    let attrs={key:p.key,dtype:p.dtype,value:value,
+        *:if (p.custom==null) {} else {custom:p.custom},
+        *:if (p.variability==null) {} else {variability:p.variability}};
+    <prop *:attrs,*[for (key,m in b.metadata) <meta key:m.field.key,value:m.field.value>]>
 }
-fn flat_children(stage,parent) string^ {
-    let blocks=[for (o in stage.items where o.parent==parent)
-        (let api=if (len(o.apis)==0) "" else " (apiSchemas = "++typed("token[]",o.apis)^++")",
-         let props=join([for (k,b in o.bindings) flattened_field(stage,b)^],"")^,
-         let declarations=unique([for (r in o.rows) for (f in u.kids(r.node)^ where name(f)^=='prop' and
-            f.begin==null and o.bindings[f.key]==null) f.dtype++" "++f.key++"\n"]),
-         "def "++u.fallback(o.schema,"")++" "++quote(o.name)^++api++" {\n"++props++join(declarations,"")^++
-            flat_children(stage,o.path)^++"}\n")];
-    join(blocks,"")^
-}
+fn flat_dictionary(stage,entries) element^ =>
+    <dictionary *[for (e in entries,let b=e.binding)
+        <prop dtype:b.field.dtype,key:e.name,value:if (e.children!=null) flat_dictionary(stage,e.children)^ else authored_value(stage,b)^>]>
+fn flat_children(stage,parent) array^ =>
+    [for (o in stage.items where o.parent==parent)
+        (let declarations=map([for (r in reverse(o.rows)) for (f in u.kids(r.node)^ where name(f)^=='prop' and
+            f.value==null and o.bindings[f.key]==null) (f.key,f)]),
+         let attrs=if (o.schema==null) {} else {schema:o.schema},
+         <spec kind:"def",name:o.name,*:attrs,
+            *if (len(o.apis)==0) [] else [<meta key:"apiSchemas",value:o.apis>];
+            *[for (k,d in o.dictionaries) <meta key:string(k),value:flat_dictionary(stage,d.children)^>];
+            *[for (k,b in o.bindings) flattened_field(stage,b)^];
+            *[for (k,f in declarations) <prop key:f.key,dtype:f.dtype>];
+            *flat_children(stage,o.path)^>)]
 pub fn flatten(stage) element^ {
     let layer=stage.document.layers[stage.document.root]
-    let default_name=u.meta(layer,"defaultPrim")^
-    let meta=[*if (default_name==null) [] else ["defaultPrim = "++quote(default_name)^],
-        "metersPerUnit = "++literal(stage.units)^,"upAxis = "++quote(stage.up)^,
-        *if (u.meta(layer,"kilogramsPerUnit")^==null) [] else ["kilogramsPerUnit = "++literal(stage.mass)^]]
-    let text="#usda 1.0\n(\n"++join(meta,"\n")^++"\n)\n"++flat_children(stage,"")^;
-    parse(text,'usda')^
+    let default_name=u.meta(layer,"defaultPrim")^;
+    <usdLayer
+        *if (default_name==null) [] else [<meta key:"defaultPrim",value:default_name>];
+        <meta key:"metersPerUnit",value:stage.units>
+        <meta key:"upAxis",value:stage.up>;
+        *if (u.meta(layer,"kilogramsPerUnit")^==null) [] else [<meta key:"kilogramsPerUnit",value:stage.mass>];
+        *flat_children(stage,"")^>
 }

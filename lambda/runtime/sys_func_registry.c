@@ -450,6 +450,28 @@ SysFuncInfo sys_func_defs[] = {
      C_RET_ITEM, NULL, "fn_binary_decode", FPTR(fn_binary_decode), NULL, NULL, false, 0,
      false, NULL, true},
 
+    {SYSFUNC_BINARY_DECODE_AT, "binary_decode_at", 3, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_decode_at", FPTR(fn_binary_decode_at), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_ENCODE, "binary_encode", 2, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_encode", FPTR(fn_binary_encode), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_SIZE, "binary_size", 2, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_size", FPTR(fn_binary_size), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_BYTES, "binary_bytes", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_bytes", FPTR(fn_binary_bytes), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_BINARY_ASSEMBLE, "binary_assemble", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, true,
+     C_RET_ITEM, NULL, "fn_binary_assemble", FPTR(fn_binary_assemble), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_USDC_PACK, "usdc_pack", 2, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_usdc_pack", FPTR(fn_usdc_pack), NULL, NULL, false, 0,
+     false, NULL, true},
+    {SYSFUNC_USDC_UNPACK, "usdc_unpack", 1, &TYPE_ANY, false, false, false, LMD_TYPE_ANY, false,
+     C_RET_ITEM, NULL, "fn_usdc_unpack", FPTR(fn_usdc_unpack), NULL, NULL, false, 0,
+     false, NULL, true},
+
     {SYSFUNC_NUMBER, "number", 1, &TYPE_ANY, false, false, true, LMD_TYPE_ANY, false,
      C_RET_ITEM, NULL, "fn_number", NULL, NULL, NULL, false, 0},  // unimplemented
 
@@ -4182,7 +4204,7 @@ const char* const* sys_func_option_names(SysFunc fn, int* options_arg_index) {
     static const char* const disk_read_options[] = {"state", "token", "block_bytes", "max_bytes", "offset", "length", NULL};
     static const char* const hash_stream_options[] = {"state", "size", NULL};
     static const char* const disk_write_options[] = {"state", "expected", "size", "hash", NULL};
-    static const char* const physics_options[] = {"steps", "sample_every", "bodies", "commands", NULL};
+    static const char* const physics_options[] = {"steps", "sample_every", "bodies", "commands", "solver", "dynamics", "effort", "desired", "external", NULL};
     static const char* const mail_open_options[] = {"user", "password", "token", "pin", "timeout", "tls", NULL};
     static const char* const mail_command_options[] = {"to", NULL};
     static const char* const mail_send_options[] = {"user", "password", "token", "pin", "timeout", "tls",

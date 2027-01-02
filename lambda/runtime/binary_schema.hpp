@@ -17,7 +17,7 @@ enum BinarySchemaEndian : uint8_t {
 
 struct BinarySchema;
 struct BinarySchemaOwner;
-inline constexpr uint32_t BINARY_SCHEMA_BINDING_ABI = 1;
+inline constexpr uint32_t BINARY_SCHEMA_BINDING_ABI = 2;
 
 struct BinarySchemaField {
     const char* name;
@@ -38,6 +38,11 @@ struct BinarySchemaField {
     const BinarySchemaField* count_binding = nullptr;
     // the host admits an allocation extent independently of the script's count.
     bool (*extent)(const void* record, uint64_t* capacity) = nullptr;
+    // Output metadata is module-owned. Never keep heap Items in a descriptor.
+    const Binary* constant_bytes = nullptr;
+    const BinarySchemaField* derive_from = nullptr;
+    bool has_constant = false;
+    uint64_t constant_bits = 0;
 };
 
 struct BinarySchema {
@@ -50,6 +55,7 @@ struct BinarySchema {
     const BinarySchema* identity = nullptr;
     uint32_t binding_abi = BINARY_SCHEMA_BINDING_ABI;
     const char* binding_version = nullptr;
+    bool checks_constants = false;
 };
 
 // The shared declaration prefix retains module-local type indexing.
@@ -71,6 +77,16 @@ const BinarySchema* binary_schema_bind_native(BinarySchemaOwner* owner,
 Item binary_schema_native_view(const BinarySchema* schema, const void* record,
                               BinarySchemaOwner* owner);
 Item binary_schema_decode(const BinarySchema* schema, Item binary);
+bool binary_schema_scalar_width(BinaryFieldKind kind, size_t* width);
+bool binary_schema_scalar_bits(BinaryFieldKind kind, Item value, uint64_t* bits);
+bool binary_schema_little(BinarySchemaEndian endian);
+Item binary_schema_read_index(Item value, const BinarySchema* schema, size_t index);
+Item binary_grammar_encode(Item record, Item grammar);
+class MarkBuilder;
+// Return null when the native-endian lanes cannot be shared safely.
+Item binary_schema_numeric_view(MarkBuilder& builder, Binary* binary, size_t offset,
+    ArrayNumElemType type, int rank, const int64_t* dimensions);
+Item binary_schema_adopt_numeric_view(ArrayNum* source);
 // Capability-checked native helper access; no address crosses into script.
 const void* binary_schema_native_record(Item view, const char* binding);
 

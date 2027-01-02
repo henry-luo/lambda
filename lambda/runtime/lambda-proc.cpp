@@ -298,7 +298,7 @@ static Item pn_output_internal(Item source, Item target_item, const char* format
             else if (strcmp(ext, "md") == 0) effective_format = "markdown";
             else if (strcmp(ext, "csv") == 0) effective_format = "csv";
             else if (strcmp(ext, "wiki") == 0 || strcmp(ext, "mediawiki") == 0) effective_format = "wiki";
-            else if (source_type != LMD_TYPE_STRING && (!strcmp(ext, "usda") || !strcmp(ext, "usdz")))
+            else if (source_type != LMD_TYPE_STRING && (!strcmp(ext, "usda") || !strcmp(ext, "usdc") || !strcmp(ext, "usdz")))
                 effective_format = ext;
             else if (const char* script_target = script_format_target(ext)) effective_format = script_target;
             else if (strcmp(ext, "typ") == 0) effective_format = "typst";
@@ -340,12 +340,12 @@ static Item pn_output_internal(Item source, Item target_item, const char* format
     String* formatted = nullptr;
     Binary* binary = nullptr;
     if (script_format_route(effective_format).target || !strcmp(effective_format, "usda") ||
-            !strcmp(effective_format, "usdz")) {
+            !strcmp(effective_format, "usdc") || !strcmp(effective_format, "usdz")) {
         script_result.set(fn_format2(source_root.get(), Item{.item = s2it(format)}));
         if (item_is_error(script_result.get())) {
             mem_pool_destroy(temp_pool); strbuf_free(path_buf); return script_result.get();
         }
-        // USDZ is a byte sequence, including embedded NULs.
+        // USDC or USDZ is a byte sequence, including embedded NULs.
         if (get_type_id(script_result.get()) == LMD_TYPE_BINARY)
             binary = script_result.get().get_safe_binary();
         else formatted = script_result.get().get_string();

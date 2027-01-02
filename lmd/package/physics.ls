@@ -8,6 +8,8 @@ pub fn collider(id, shape, options = {}) element => <collider id: id, shape: sha
 pub fn geometry(id, shape, options = {}) element => <'collision-geometry' id: id, version: 1, shape: shape, *: options>
 pub fn joint(id, kind, body_a, body_b, options = {}) element => <joint id: id, type: kind, 'body-a': body_a, 'body-b': body_b, *: options>
 pub fn simulate(scene, options = {}) map^ => lambda.sys.physics_simulate(scene, options)^
+// Evaluate the unconstrained tree at the supplied pose without advancing time.
+pub fn dynamics(scene, options = {}) map^ => lambda.sys.physics_simulate(scene,{*:options,dynamics:true})^
 pub fn validate(scene) bool^ => lambda.sys.physics_validate(scene)^
 pub fn query(scene, queries) array^ => lambda.sys.physics_query(scene, queries)^
 // movement is a sampled-world query; the caller applies its copied target pose explicitly.

@@ -35,6 +35,8 @@ pub fn environment(kind, options = {}) element^ {
     else if (kind == 'image' and options.src != null) <environment id: string(options.id or "image"), *: options>
     else raise error("scene3d: unknown environment kind, or an image without src")
 }
+pub fn graph_material(nodes, surface, options = {}) element =>
+    <material type:'graph', nodes:nodes, surface:surface, *:options>
 pub fn material(kind = 'basic', options = {}) element => <material type: kind, color: "#ffffff", opacity: 1.0, *: options>
 // SH1: GLSL bodies behind the host prefix, and the values of the uniforms they declare
 pub fn shader_material(vertex, fragment, uniforms = {}, options = {}) element =>

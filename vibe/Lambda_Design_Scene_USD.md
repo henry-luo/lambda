@@ -4,6 +4,10 @@
 
 **Static implementation.** The [general codec](../lambda-input/lambda/input/input-usd.cpp) reads source layers and stored packages. [Stage operations](../lmd/package/scene/stage.ls) compose and edit them. [USD interchange](../lmd/package/scene/usd.ls) writes individual layers or packages. The standalone [analytic editor](../doc/Lambda_Packages.md#nurbs-modeling) remains available. Animation evaluation and baking belong to the next phase.
 
+**Advanced static projection.** Under D10.1.11v2 and D9.3.4, the composer resolves nested selections, [namespace relocations](https://openusd.org/release/glossary.html#relocates), list operations and typed dictionaries before projection. A polygon cage carries its subdivision scheme, creases and corners directly. The [subdivision evaluator](../lmd/package/scene/subdivision.ls) carries authored face IDs through refinement. The [material adapter](../lmd/package/scene/usd_shade.ls) follows connections through graph interfaces and maps supported [Preview Surface](https://openusd.org/release/spec_usdpreviewsurface.html) networks into Scene3D slots. Keep the original graph for editing. The [static profile](impl/Lambda_Impl_Scene_USD.md#remaining-static-work) lists limits.
+
+**Execution profile.** Under D10.1.11v2, standalone meshes expose [analytic limit queries](../doc/Lambda_Packages.md#static-usd-interchange) and constraints expose [per-axis controls](../doc/Lambda_Physics.md#six-axis-joints-and-articulated-bodies). Under D9.5.6v2, [portable material graphs](../doc/Lambda_Packages.md#portable-shader-graphs) evaluate data in the package. Lambda Script pages retain temporary support for legacy GLSL effects and simulations, including their draw materials. The USD adapter never executes shader source or resolves application programs. The USD adapter emits Preview Surface factors, UV connections and texture assets. Preserve unsupported source declarations as inert layer data.
+
 **Ownership decision, 2027-01-01.** `lambda.physics` owns the [USD Physics extension](Lambda_Pkg_Physics.md#91-usd-physics-ownership). This decision covers schema interpretation in both directions. The [adapter](../lmd/package/physics/usd.ls) is opt-in at projection.
 
 **Scope.** Give Lambda authors the same scene composition and analytic geometry whether they start with Lambda markup, a USDA layer or a USDZ package. Support both reading and writing. Preserve the small, direct path for existing interactive scenes.
@@ -227,9 +231,45 @@ Follow the [OpenUSD package specification](https://openusd.org/release/spec_usdz
 - **Read.** Reuse the ZIP snapshot, validated names, limits and deferred CRC checks. Require stored, unencrypted members, permitted file types and a 64-byte aligned start for every file's data. Inspect physical order by local offset. A package opened directly as a stage needs a native USD layer first. A package without one can still be inspected. The first layer and that layer's `defaultPrim` serve different purposes.
 - **Resolve.** Track the outer source and inner member as one anchored identity. Normalize relative paths inside the package, reject escapes, ambiguous names and unauthorized external access. Keep package resolution closed by default. External search paths require an explicit resolver context and host grants. Treat nested package access as explicit and charge it to the shared budget under S14.3.1v3.
 - **Write.** Compute the dependency closure across all retained layers, variants, payloads and asset-valued properties, including unselected options. Resolve naming collisions deterministically, rewrite paths relative to each output layer and preserve shared resources. Fail if any required asset cannot be packaged. Write the chosen root first, then sort the rest deterministically. Align each data offset using a valid local extra field, accounting for ZIP64 fields and padding overhead. Generate matching directory records and CRCs. Validate the completed layout before publication.
-- **Codec coverage.** First deliver USDA-rooted packages with text dependencies and supported assets. A USDC root or dependency must initially report the unsupported member when requested. Add a bounded Crate reader in lambda-input as a separate milestone for mixed and binary packages, targeting the same layer model. Export edited layers as USDA with rewritten references. Native USDC output is a separate extension. A user requesting preservation of binary encoding must receive an explicit failure until that writer exists.
+- **Codec coverage.** Under D9.1.1v4 and D9.1.3v2, lambda-input owns the
+  USDA codec and bounded USDZ archive. A binary layer remains a byte resource
+  there. The runtime owns [Crate schemas](../lmd/package/scene/usdc.ls) and
+  [native unpacking](../lambda/runtime/usdc_module.cpp). The same call
+  decodes a standalone layer, a dependency or a USDZ member.
 
-The [USDA and USDC encodings](https://openusd.org/release/glossary.html#crate-file-format) represent the same layer semantics. A ZIP reader alone cannot interpret Crate. Start with native codecs for the scoped profile and use OpenUSD as an independent reference. Before committing to a broad Crate or composition implementation, compare a pinned OpenUSD integration against native maintenance cost, distribution size, static build constraints and controlled asset resolution. A backend must consume the same admitted snapshots, surface unsupported features and respect D9.1.1v4 and D11.1.2. Avoid two competing composition engines on one stage.
+[USDA and USDC](https://openusd.org/release/glossary.html#crate-file-format)
+encode the same layer semantics. S11.5.5 and D4.4.3 cover the indexed byte
+layouts. Both paths construct the same typed `usdLayer` tree through
+`SceneAsset` and `MarkBuilder`. The runtime resolves binary paths and field
+sets directly into specs, properties, metadata, variants and arcs. Each
+property keeps its declared role independently of its numeric storage.
+D10.1.11v2 keeps the Scene3D bindings, composition logic and physics adapter
+common to both formats.
+
+Source text and spans are optional provenance. A declaration has no default
+when its value is absent. An explicit block is a `<block>` value. An empty
+array remains a default with its declared type. Crate layers record their
+encoding and byte length. Eligible dense numeric arrays share retained
+immutable storage. Compressed, misaligned or reordered values use owned
+lanes. The composer never needs a text offset.
+
+Sparse edits to structured layers replace defaults along the local source
+path, sharing unchanged branches. Existing text layers retain the original
+source and support offset-based edits. Flattening builds a fresh typed tree
+and resolves asset paths from each winning layer. Only a request to export
+a structured layer as USDA or a text member of USDZ invokes the
+[structured writer](../lambda/runtime/usd_layer.cpp). The original raw
+package retains binary members for byte preservation.
+Use OpenUSD as an independent test oracle. The runtime ships without it.
+
+The [static Crate writer](Lambda_Design_Binary_Output.md#4-usdc-as-the-driving-application)
+uses the S11.5.5 header and directory layouts in both directions.
+S11.5.6–S11.5.7 and D4.4.4 govern section sizing and placement. The
+runtime adapter handles typed values, list edits, tables and compression.
+`usd.encode(stage,'usdc')^` selects the authored root. Callers choose
+flattening explicitly. `usd.encode(stage,'usdz',{encoding:'usdc'})^`
+rewrites composition arcs to the binary members while preserving unrelated
+asset and string values. Text remains the default package encoding.
 
 ## 5. NURBS as authored geometry
 
@@ -248,7 +288,7 @@ Follow the [editable mesh and runtime buffer example](Lambda_Design_Scene_USD_Ma
 | Identity and picking | Use absolute composed paths for stage lookup. Map each path, instance context and generated part to a stable unique Scene3D ID within the current constraints. Detect collisions. Maintain the reverse relation for picking, including batch index, subset and source face or patch parameters. A rename needs explicit remapping. |
 | Coordinates and transforms | Retain ordered `xformOpOrder`, pivots, inverses, stack resets and precision. Evaluate in [USD row-vector convention](https://openusd.org/release/api/usd_geom_page_front.html), then convert once to [Scene3D matrices](../lmd/package/scene/transform.ls). Use a matrix for shear. Respect stage up axis and [metersPerUnit](https://openusd.org/release/api/group___usd_geom_linear_units__group.html) with its 0.01 fallback. Convert world units at the view boundary. Export newly authored scenes with an explicit unit scale and axis. |
 | Polygon meshes | Preserve face counts, indices, holes, orientation, subsets, creases and primvars with independent indices and interpolation. Triangulate supported polygons with corner provenance and split draw vertices at seams. Set `subdivisionScheme = "none"` for ordinary exported triangle meshes. USD's [Mesh default](https://openusd.org/release/api/class_usd_geom_mesh.html) is Catmull-Clark. Treat unsupported subdivision as preservation-only unless the user selects a cage preview. |
-| Materials | Resolve supported UsdShade bindings, including inherited and subset bindings. Map a documented UsdPreviewSurface and UV texture subset to Scene3D standard or physical materials. Track color space and UV sets explicitly. Preserve other graphs. Custom GLSL, simulations and post effects require an explicit fallback or a namespaced extension. Never execute imported custom code automatically. |
+| Materials | Resolve supported UsdShade bindings, including inherited and subset bindings. Map a documented UsdPreviewSurface and UV texture subset to Scene3D standard or physical materials. Track color space and UV sets explicitly. Preserve other graphs. Preserve unfamiliar source as inert data. Reject unsupported projection unless the caller requests a preview fallback. |
 | Cameras and lights | Convert supported perspective and orthographic lenses using aperture, focal length and clipping units. Map qualified UsdLux types with explicit intensity and exposure conversion. Report unsupported offsets, shaping, physical units or light links. |
 | Time | Distinguish the default value from a sample at time zero. Resolve the winning source of samples, including stronger defaults, before interpolation. Apply layer offsets and rate conversion. Use stage time codes per second with an explicit playback origin. Emit [native tracks](../lmd/package/scene/animation.ls) only when interpolation and transform semantics agree. Otherwise sample the stage at the requested time or require explicit baking. |
 | Instancing | Keep composition references, USD instanceable prototypes and PointInstancer distinct. Batch compatible static draws within the 16,384-matrix limit. Keep IDs, prototype choices and masks for picking. Break batches on incompatible bindings. Retain unsupported or oversized content in the stage with a diagnostic. |
@@ -261,12 +301,13 @@ Follow the [editable mesh and runtime buffer example](Lambda_Design_Scene_USD_Ma
 
 | Owner | Proposed responsibility |
 |---|---|
-| **lambda-input** | Native USDA parser and writer, USDZ layout and resolution, bounded Crate decoding, neutral layer data, a single headless composition service and shared CPU NURBS evaluation. Use the existing Mark APIs and input ownership. Accept explicit layer snapshots and return data or dependency requests. No Lambda or Radiant imports. |
+| **lambda-input** | Native USDA parser and writer, USDZ layout, neutral layer data and shared CPU NURBS evaluation. Use the existing Mark APIs and input ownership. Accept explicit layer snapshots and return data or dependency requests. No Lambda or Radiant imports. |
+| **Lambda runtime** | Binary schema views, native Crate encoding and decoding, and on-demand formatting of structured layers for Lambda and CLI callers. |
 | **Lambda** | Scene3D schemas and field bindings, stage and edit APIs, dependency orchestration, baking policy, application state and viewer controls. Bind native services through the existing module contracts. Keep all package logic in Lambda Script. |
 | **`lambda.physics`** | Own USD Physics schema mapping, diagnostics and export of explicit edits. The `lambda.physics.usd` adapter produces the same descriptions for headless simulation and live scenes. |
 | **Radiant** | Continue consuming the resolved drawables, resource updates and playback commands. Retain owned buffers and handles. Require no USD parser, layer resolver or new rendering backend. |
 
-**Current split.** Under D9.1.1v4 and D9.3.4 the native library owns parsing, archive validation, source retention and byte emission. The [headless composer](../lmd/package/scene/usd_layer.ls) currently runs in Lambda Script. A standalone lambda-input client can read and write the original layer or package. Composition and canonical scene export require the package. Moving composition to a shared native service remains an architectural target. Stage projection coordinates schema adapters through a shared set of paths, units and time. A standalone client can read, compose and write documents without a viewer. An application can generate a single NURBS patch without opening a USD file.
+**Current split.** Under D9.1.1v4 and D9.3.4 lambda-input owns USDA parsing, archive validation, source retention and byte emission. The [headless composer](../lmd/package/scene/usd_layer.ls) currently runs in Lambda Script. A standalone lambda-input client can read and write the original text layer or package and preserve opaque binary members. Composition and canonical scene export require the package. Moving composition to a shared native service remains an architectural target. Stage projection coordinates schema adapters through a shared set of paths, units and time. A standalone client can read, compose and write documents without a viewer. An application can generate a single NURBS patch without opening a USD file.
 
 For ordinary scenes, [`scene.prepare`](../lmd/package/scene/model.ls#L889) already prepares analytic geometry and `scene.normalize` returns the prepared scene. Extend that path for editable polygons and their source mappings. Stage projection uses the same preparation. Existing direct DOM consumers continue to accept prepared geometry. Raw HTML support for analytic tags would require an explicit host adapter and is outside the initial scope. Keep [Blender-style authored and evaluated geometry](Lambda_Pkg_Scene_Blender.md) distinct. A destructive conversion to a mesh is an explicit modeling operation.
 

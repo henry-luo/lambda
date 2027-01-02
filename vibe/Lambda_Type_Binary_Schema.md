@@ -2,7 +2,10 @@
 
 > **Status:** fixed-record/native-binding implementation started 2026-10-15;
 > syntax ratified 2026-10-15: trailing `& {…}` metadata is confined to binary
-> declaration slots. Broader array/serializer phases below remain proposals.
+> declaration slots. §12 covers indexed reads and inline arrays under S11.5.5
+> and D4.4.3. [Binary output](Lambda_Design_Binary_Output.md) implements
+> S11.5.6–S11.5.8 and D4.4.4. Native bindings use ABI 2 because the
+> field descriptor now carries constant and derivation metadata.
 > **Formal linkage:** S11.5.1v2, S11.5.2, S11.5.3v3, D4.1.1, D4.4.1–D4.4.2,
 > D9.5.5. The current contract is recorded in §10; older implementation
 > sketches below precede the common Velmt carrier and MIR-only runtime.
@@ -232,6 +235,11 @@ A materialized `Element` would force eager full decode and copies — fatal for 
 
 ## 6. Phase 1 — Schema-driven serialization (the round trip)
 
+The [2027-01-01 output design](Lambda_Design_Binary_Output.md) adapts
+this sketch to the implemented descriptors under D4.4.1 and D4.4.3.
+It separates canonical encoding from access to the original bytes.
+The API names below are historical proposals.
+
 One schema, both directions — the `construct`/`deku` symmetry.
 
 ```lambda
@@ -313,7 +321,7 @@ operand or a constrained-type predicate. `&` inside a nested/parenthesized
 type expression retains its ordinary intersection meaning. `that` remains a
 predicate; binary field and record predicates are explicitly rejected by the
 current physical-layout profile rather than silently treated as metadata.
-`binary_decode(bytes, Schema)` is the current buffer entry point. Root metadata
+`binary_decode(bytes, Schema)` reads at offset zero. Section 12 covers nonzero offsets. Root metadata
 selects endianness, or `layout: 'native'` with a registered `binding` name.
 An unspecified nested byte order inherits its parent; an unspecified root
 uses native order (S11.5.1v2).
@@ -342,8 +350,8 @@ before the new wrapper can publish its own trace edge (D6.3.3–D6.3.4).
 
 Fixed-width fields, nested records, explicit field offsets and typed native
 property references form the initial subset. Native counted spans and
-manifest-generated bindings are specified in §11. Buffer counted arrays,
-serialization, general relative references and cyclic graphs remain unfinished. The complete phase 1 scope
+manifest-generated bindings are specified in §11. Section 12 covers buffer arrays.
+Serialization, general relative references and cyclic graphs remain unfinished. The complete phase 1 scope
 in §8 is therefore not marked finished. Formal implementation marks remain
 until those gates close.
 
@@ -446,3 +454,31 @@ retain byte-source edges; never scan arbitrary native memory. Field
 access checks validity before touching storage. No native address or
 ownership transfer becomes script-visible. [D5.5.1, D6.3.3–D6.3.4;
 Binary_Schema §10]
+
+## 12. Indexed buffer records and inline arrays (2027-01-01)
+
+S11.5.5 and D4.4.3 extend the buffer profile using the same descriptors as
+S11.5.2. The [Crate schema](../lmd/package/scene/usdc.ls) declares an
+88-byte header with a fixed `i64[8]` reserve, a directory ending in
+`Section[count]`, a 16-byte name field and per-table row counts.
+`binary_decode_at` interprets offsets relative to the supplied byte view.
+A package member can start anywhere in its archive.
+
+The compiler binds a count to a preceding integer and requires a fixed
+element stride. Only the final field of a root can have dynamic extent.
+Decode checks the prefix and tail using remaining bytes divided by stride.
+Reading a record array creates a VArray. It retains the original binary
+through a precise GC edge. A row uses the same source and its own offset.
+Byte fields use the immutable slice path. S11.5.4 still governs native
+capacity checks, copies and invalidation.
+
+Under S11.5.5 and D4.4.3 the native numeric view helper checks the
+dimensions, element width and alignment against the current byte slice.
+The Input arena and a published Lambda array each retain the backing
+storage. A copy-on-write update detaches the lanes. A caller must supply
+a native-endian layout and use owned storage when sharing is unavailable.
+
+Keep compression, dictionary indexes and USD path reconstruction in the
+runtime codec. The general engine has no dependency on USD, LZ4 or a
+particular file header. See [array examples](../test/lambda/binary_schema_arrays.ls)
+and [lifetime tests](../test/test_binary_schema_gtest.cpp).
