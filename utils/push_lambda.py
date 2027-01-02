@@ -111,6 +111,29 @@ def pull_target(repo):
     return remote, "@{upstream}"
 
 
+def gitlink_revision(repo, ref, child_repo):
+    path = child_repo.relative_to(repo).as_posix()
+    entry = git(repo, "ls-tree", ref, "--", f":(literal){path}")
+    if entry.startswith("160000 "):
+        return entry.split("\t", 1)[0].split()[2]
+    return None
+
+
+def missing_gitlinks(node, ref):
+    repo, children = node
+    missing = []
+    for child in children:
+        child_repo, _ = child
+        revision = gitlink_revision(repo, ref, child_repo)
+        if revision is None:
+            continue
+        if git(child_repo, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}", check=False):
+            missing.extend(missing_gitlinks(child, revision))
+        else:
+            missing.append(f"{child_repo} at {revision}")
+    return missing
+
+
 def integrate(node, message):
     repo, children = node
     for child in children:
@@ -127,6 +150,13 @@ def integrate(node, message):
     remote, upstream = target
     if remote != "origin":
         git(repo, "fetch", remote, "--prune")
+    # Fetch can advance a remote-tracking ref before its submodule fetch fails.
+    # A later fetch may succeed without retrying those same gitlinks.
+    if children and not is_ancestor(repo, upstream, "HEAD"):
+        missing = missing_gitlinks(node, upstream)
+        if missing:
+            raise ValueError(f"cannot merge {upstream} into {repo}; missing submodule commits: "
+                             f"{', '.join(missing)}; publish the commits and rerun")
     merge = subprocess.run(["git", "-C", str(repo), "merge", "--no-edit", upstream],
                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if merge.returncode:
@@ -143,11 +173,9 @@ def sync_gitlinks(node):
     repo, children = node
     for child in children:
         child_repo, _ = child
-        path = child_repo.relative_to(repo).as_posix()
-        entry = git(repo, "ls-tree", "HEAD", "--", f":(literal){path}")
-        if not entry.startswith("160000 "):
+        revision = gitlink_revision(repo, "HEAD", child_repo)
+        if revision is None:
             continue
-        _, _, revision = entry.split("\t", 1)[0].split()
         # A parent merge can advance a pin after the child has been integrated.
         # Fast-forward the checkout so a retry cannot stage the previous pin.
         if revision != git(child_repo, "rev-parse", "HEAD"):
